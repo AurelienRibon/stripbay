@@ -1,0 +1,119 @@
+import { describe, expect, test } from 'bun:test';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createApp } from '../src/core/apps';
+import { USER } from '../src/core/context';
+import { addEntry } from '../src/core/journal';
+import {
+  createTicket,
+  deleteTicket,
+  getTicket,
+  getTicketDetail,
+  listTickets,
+  setStatus,
+  updateTicket,
+} from '../src/core/tickets';
+import { agent, NO_LIVE, tempDir, testStore } from './helpers';
+
+describe('tickets', () => {
+  test('get sequential ids per app, case-insensitive on input', () => {
+    const store = testStore();
+    createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO' });
+    const ids = ['stoic', 'stoic', 'loto', 'STOIC'].map((app) => createTicket(store, { app, title: 't' }, USER).id);
+    expect(ids).toEqual(['STOIC-1', 'STOIC-2', 'LOTO-1', 'STOIC-3']);
+    expect(getTicket(store, 'stoic-2').id).toBe('STOIC-2');
+    expect(() => getTicket(store, 'stoic-9')).toThrow('Ticket STOIC-9 not found');
+  });
+
+  test('have defaults, and ideas start in the backlog', () => {
+    const store = testStore();
+    const ticket = createTicket(store, { app: 'stoic', title: '  Do it  ', tags: ['ui', ' ui ', ''] }, agent('s1'));
+    expect(ticket).toMatchObject({ type: 'feature', priority: 'normal', status: 'todo', title: 'Do it', tags: ['ui'] });
+    expect(ticket.createdBy).toBe('agent');
+    expect(createTicket(store, { app: 'stoic', title: 'x', type: 'idea' }, USER).status).toBe('backlog');
+    expect(() => createTicket(store, { app: 'stoic', title: ' ' }, USER)).toThrow('Title must not be empty');
+  });
+
+  test('journal their creation and every status change, and track closedAt', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    expect(setStatus(store, id, 'done', USER, 'shipped').closedAt).not.toBeNull();
+    expect(setStatus(store, id, 'dropped', USER).closedAt).not.toBeNull();
+    expect(setStatus(store, id, 'todo', USER).closedAt).toBeNull();
+    setStatus(store, id, 'todo', USER);
+    const events = getTicketDetail(store, id, NO_LIVE).events;
+    expect(events.map((event) => [event.kind, event.title])).toEqual([
+      ['system', 'Created'],
+      ['system', 'Status: todo → done'],
+      ['system', 'Status: done → dropped'],
+      ['system', 'Status: dropped → todo'],
+    ]);
+    expect(events[1]?.body).toBe('shipped');
+  });
+
+  test('are listed by priority then seq, open only by default', () => {
+    const store = testStore();
+    createTicket(store, { app: 'stoic', title: 'low', priority: 'low' }, USER);
+    createTicket(store, { app: 'stoic', title: 'normal' }, USER);
+    createTicket(store, { app: 'stoic', title: 'urgent', priority: 'urgent', tags: ['ui'] }, USER);
+    const closed = createTicket(store, { app: 'stoic', title: 'closed', priority: 'urgent' }, USER);
+    setStatus(store, closed.id, 'done', USER);
+    const titles = (filter: Parameters<typeof listTickets>[1]) =>
+      listTickets(store, filter, NO_LIVE).map((ticket) => ticket.title);
+    expect(titles({ openOnly: true })).toEqual(['urgent', 'normal', 'low']);
+    expect(titles({})).toEqual(['urgent', 'closed', 'normal', 'low']);
+    expect(titles({ statuses: ['done'] })).toEqual(['closed']);
+    expect(titles({ tag: 'ui' })).toEqual(['urgent']);
+    expect(titles({ search: 'NORM' })).toEqual(['normal']);
+    expect(titles({ type: 'bug' })).toEqual([]);
+  });
+
+  test('summaries count journal entries and artifacts', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    addEntry(
+      store,
+      id,
+      { kind: 'progress', title: 'step', attachments: [{ type: 'link', url: 'https://x.dev', label: '' }] },
+      USER,
+    );
+    const [summary] = listTickets(store, {}, NO_LIVE);
+    expect(summary).toMatchObject({ eventCount: 1, artifactCount: 1, lastEvent: { kind: 'progress', title: 'step' } });
+  });
+
+  test('update applies a patch, status included', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const updated = updateTicket(
+      store,
+      id,
+      { title: 'New', priority: 'high', tags: ['a'], prUrl: 'https://pr', status: 'review' },
+      USER,
+    );
+    expect(updated).toMatchObject({
+      title: 'New',
+      priority: 'high',
+      tags: ['a'],
+      prUrl: 'https://pr',
+      status: 'review',
+    });
+    expect(updateTicket(store, id, { prUrl: null }, USER).prUrl).toBeNull();
+  });
+
+  test('delete removes the timeline and the artifact files', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const file = join(tempDir(), 'shot.png');
+    writeFileSync(file, 'png');
+    addEntry(
+      store,
+      id,
+      { kind: 'progress', title: 'p', attachments: [{ type: 'file', path: file, caption: '' }] },
+      USER,
+    );
+    expect(existsSync(join(store.home, 'artifacts', id))).toBe(true);
+    deleteTicket(store, id);
+    expect(existsSync(join(store.home, 'artifacts', id))).toBe(false);
+    expect(store.db.query('SELECT count(*) AS n FROM events').get()).toEqual({ n: 0 });
+  });
+});

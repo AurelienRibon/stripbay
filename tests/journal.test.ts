@@ -1,0 +1,114 @@
+import { describe, expect, test } from 'bun:test';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { artifactKind, artifactPath } from '../src/core/artifacts';
+import { USER } from '../src/core/context';
+import { addEntry } from '../src/core/journal';
+import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
+import { agent, NO_LIVE, tempDir, testStore } from './helpers';
+
+describe('journal', () => {
+  test('a question blocks the ticket, a summary moves it to review', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    setStatus(store, id, 'doing', USER);
+    addEntry(store, id, { kind: 'question', title: 'Dark mode too?' }, agent('s1'));
+    expect(getTicket(store, id).status).toBe('blocked');
+    addEntry(store, id, { kind: 'comment', title: 'Yes' }, USER);
+    expect(getTicket(store, id).status).toBe('blocked');
+    addEntry(store, id, { kind: 'summary', title: 'Fixed' }, agent('s1'));
+    expect(getTicket(store, id).status).toBe('review');
+  });
+
+  test('rejects system events and empty titles', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    expect(() => addEntry(store, id, { kind: 'system', title: 'x' }, USER)).toThrow('System events');
+    expect(() => addEntry(store, id, { kind: 'progress', title: '' }, USER)).toThrow('Title must not be empty');
+  });
+
+  test('copies attached files with collision-free names and records them', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const dirA = tempDir();
+    const dirB = tempDir();
+    writeFileSync(join(dirA, 'repro shot.png'), 'first');
+    writeFileSync(join(dirB, 'repro shot.png'), 'second');
+    writeFileSync(join(dirA, 'report.HTML'), '<h1>r</h1>');
+    const event = addEntry(
+      store,
+      id,
+      {
+        kind: 'progress',
+        title: 'Reproduced',
+        attachments: [
+          { type: 'file', path: join(dirA, 'repro shot.png'), caption: 'before' },
+          { type: 'file', path: join(dirB, 'repro shot.png'), caption: '' },
+          { type: 'file', path: join(dirA, 'report.HTML'), caption: '' },
+          { type: 'bytes', name: '../../evil.mp4', data: new Uint8Array([1, 2, 3]), caption: '' },
+          { type: 'link', url: 'https://github.com/x/y/pull/1', label: 'PR' },
+        ],
+      },
+      USER,
+    );
+    expect(readdirSync(join(store.home, 'artifacts', id)).sort()).toEqual([
+      `${event.id}-evil.mp4`,
+      `${event.id}-report.HTML`,
+      `${event.id}-repro_shot-2.png`,
+      `${event.id}-repro_shot.png`,
+    ]);
+    const [first, second, report, video, link] = event.artifacts;
+    expect(first).toMatchObject({
+      kind: 'image',
+      name: 'repro shot.png',
+      caption: 'before',
+      mime: 'image/png',
+      size: 5,
+    });
+    expect(first?.url).toBe(`/artifacts/${id}/${event.id}-repro_shot.png`);
+    expect(first && artifactPath(store.home, first)).toBe(
+      join(store.home, 'artifacts', id, `${event.id}-repro_shot.png`),
+    );
+    expect(second && readFileSync(artifactPath(store.home, second) ?? '', 'utf8')).toBe('second');
+    expect(report?.kind).toBe('html');
+    expect(video).toMatchObject({ kind: 'video', name: '../../evil.mp4', size: 3 });
+    expect(link).toMatchObject({ kind: 'link', name: 'PR', url: 'https://github.com/x/y/pull/1', size: null });
+  });
+
+  test('writes nothing when an attachment is missing or a link is not http', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const missing = { type: 'file' as const, path: '/nope/x.png', caption: '' };
+    expect(() => addEntry(store, id, { kind: 'progress', title: 'p', attachments: [missing] }, USER)).toThrow(
+      'Cannot attach /nope/x.png',
+    );
+    const bad = { type: 'link' as const, url: 'javascript:alert(1)', label: '' };
+    expect(() => addEntry(store, id, { kind: 'progress', title: 'p', attachments: [bad] }, USER)).toThrow(
+      'Invalid link',
+    );
+    expect(getTicketDetail(store, id, NO_LIVE).events).toHaveLength(1);
+    expect(existsSync(join(store.home, 'artifacts', id))).toBe(false);
+  });
+
+  test('agent entries track the session and its feature branch', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    addEntry(store, id, { kind: 'progress', title: 'on main' }, agent('s1', 'main'));
+    expect(getTicket(store, id).branch).toBeNull();
+    addEntry(store, id, { kind: 'progress', title: 'on branch' }, agent('s1', 'fix/x'));
+    expect(getTicket(store, id).branch).toBe('fix/x');
+    const [session] = getTicketDetail(store, id, NO_LIVE).sessions;
+    expect(session).toMatchObject({ sessionId: 's1', branch: 'fix/x', cwd: '/tmp', live: null });
+  });
+
+  test('artifact kinds come from the extension', () => {
+    expect(['a.PNG', 'b.avif', 'c.mov', 'd.htm', 'e.pdf', 'f'].map(artifactKind)).toEqual([
+      'image',
+      'image',
+      'video',
+      'html',
+      'file',
+      'file',
+    ]);
+  });
+});

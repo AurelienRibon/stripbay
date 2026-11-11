@@ -1,0 +1,164 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { request } from 'node:http';
+import type { Store } from '../src/core/db';
+import type { AppWithCounts, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
+import { startServer, type RunningServer } from '../src/server/main';
+import { runCli, tempDir, testStore } from './helpers';
+
+let store: Store;
+let server: RunningServer;
+let base: string;
+
+beforeAll(() => {
+  store = testStore();
+  const webDist = tempDir();
+  mkdirSync(join(webDist, 'assets'));
+  writeFileSync(join(webDist, 'index.html'), '<div id="app"></div>');
+  writeFileSync(join(webDist, 'assets', 'app.js'), 'console.log(1)');
+  server = startServer({ store, port: 0, webDist });
+  base = `http://127.0.0.1:${server.port}`;
+});
+
+afterAll(() => server.stop());
+
+describe('HTTP API', () => {
+  test('creates, reads, patches and deletes tickets', async () => {
+    const created = await api<TicketDetail>('POST', '/api/tickets', {
+      app: 'STOIC',
+      title: 'From the UI',
+      tags: ['ui'],
+    });
+    expect(created).toMatchObject({ id: 'STOIC-1', status: 'todo', createdBy: 'user', tags: ['ui'] });
+    expect(created.events.map((event) => event.title)).toEqual(['Created']);
+
+    const patched = await api<TicketDetail>('PATCH', '/api/tickets/stoic-1', { status: 'done', priority: 'urgent' });
+    expect(patched).toMatchObject({ status: 'done', priority: 'urgent' });
+    expect(patched.closedAt).not.toBeNull();
+
+    const open = await api<TicketSummary[]>('GET', '/api/tickets?app=stoic&open=1');
+    expect(open).toEqual([]);
+    const done = await api<TicketSummary[]>('GET', '/api/tickets?status=done,dropped');
+    expect(done.map((ticket) => ticket.id)).toEqual(['STOIC-1']);
+
+    const apps = await api<AppWithCounts[]>('GET', '/api/apps');
+    expect(apps[0]?.counts.done).toBe(1);
+
+    expect(await api('DELETE', '/api/tickets/STOIC-1')).toEqual({ ok: true });
+    const gone = await fetch(`${base}/api/tickets/STOIC-1`);
+    expect(gone.status).toBe(404);
+    expect(await gone.json()).toEqual({ error: 'Ticket STOIC-1 not found' });
+  });
+
+  test('validates input', async () => {
+    const bad = await fetch(`${base}/api/tickets`, {
+      method: 'POST',
+      body: JSON.stringify({ app: 'stoic', title: 'x', type: 'epic' }),
+    });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: 'Invalid type "epic", expected one of: bug, feature, idea, chore' });
+    const conflict = await fetch(`${base}/api/apps`, {
+      method: 'POST',
+      body: JSON.stringify({ key: 'stoic', name: 'x', prefix: 'X' }),
+    });
+    expect(conflict.status).toBe(409);
+    expect((await fetch(`${base}/api/health`)).status).toBe(200);
+  });
+
+  test('rejects foreign hosts and cross-site writes', async () => {
+    expect((await rawGet('/api/apps', 'evil.example:80')).status).toBe(403);
+    const crossSite = await fetch(`${base}/api/tickets`, {
+      method: 'POST',
+      headers: { Origin: 'https://evil.example' },
+      body: JSON.stringify({ app: 'stoic', title: 'x' }),
+    });
+    expect(crossSite.status).toBe(403);
+    const sameSite = await fetch(`${base}/api/tickets`, {
+      method: 'POST',
+      headers: { Origin: base },
+      body: JSON.stringify({ app: 'stoic', title: 'Same origin' }),
+    });
+    expect(sameSite.status).toBe(201);
+  });
+
+  test('stores uploaded files and serves them with ranges and a sandbox for HTML', async () => {
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Uploads' });
+    const form = new FormData();
+    form.set('kind', 'comment');
+    form.set('title', 'Look at this');
+    form.append('files', new File(['0123456789'], 'clip.mp4', { type: 'video/mp4' }));
+    form.append('files', new File(['<script>1</script>'], 'report.html'));
+    form.set('captions', JSON.stringify(['the clip']));
+    const response = await fetch(`${base}/api/tickets/${id}/events`, { method: 'POST', body: form });
+    expect(response.status).toBe(201);
+    const event: TicketEvent = JSON.parse(await response.text());
+    expect(event).toMatchObject({ kind: 'comment', author: 'user', title: 'Look at this' });
+    const [clip, report] = event.artifacts;
+    expect(clip).toMatchObject({ kind: 'video', caption: 'the clip', size: 10 });
+
+    const ranged = await fetch(`${base}${clip?.url}`, { headers: { Range: 'bytes=2-5' } });
+    expect(ranged.status).toBe(206);
+    expect(ranged.headers.get('content-range')).toBe('bytes 2-5/10');
+    expect(await ranged.text()).toBe('2345');
+
+    const html = await fetch(`${base}${report?.url}`);
+    expect(html.headers.get('content-security-policy')).toBe('sandbox allow-scripts allow-popups');
+    expect(html.headers.get('content-type')).toStartWith('text/html');
+
+    for (const path of [`/artifacts/${id}/..%2F..%2Fdocket.db`, '/artifacts/..%2F/docket.db', `/artifacts/${id}/.x`]) {
+      expect((await fetch(`${base}${path}`)).status).toBe(404);
+    }
+  });
+
+  test('serves the web UI with SPA fallback and no traversal', async () => {
+    expect(await (await fetch(`${base}/assets/app.js`)).text()).toBe('console.log(1)');
+    expect(await (await fetch(`${base}/t/STOIC-1`)).text()).toBe('<div id="app"></div>');
+    expect(await (await fetch(`${base}/..%2F..%2Fpackage.json`)).text()).toBe('<div id="app"></div>');
+    expect((await fetch(`${base}/api/nope`)).status).toBe(404);
+  });
+
+  test('streams a change event when the CLI writes', async () => {
+    const abort = new AbortController();
+    const response = await fetch(`${base}/api/stream`, { signal: abort.signal });
+    if (!response.body) throw new Error('No stream body');
+    const received = readUntil(response.body, 'event: change');
+    await runCli(store.home, ['add', 'stoic', 'Written by the CLI']);
+    expect(await received).toContain('event: change\ndata: {}');
+    abort.abort();
+  }, 15_000);
+
+  test('lists activity, newest first', async () => {
+    const activity = await api<{ title: string; ticketTitle: string }[]>('GET', '/api/activity?limit=2&app=stoic');
+    expect(activity).toHaveLength(2);
+    expect(activity[0]).toMatchObject({ title: 'Created', ticketTitle: 'Written by the CLI' });
+  });
+});
+
+async function api<T>(method: string, path: string, body?: object): Promise<T> {
+  const response = await fetch(`${base}${path}`, { method, body: body && JSON.stringify(body) });
+  if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
+  return JSON.parse(await response.text());
+}
+
+// fetch does not let us forge the Host header, node:http does.
+function rawGet(path: string, host: string): Promise<{ status: number }> {
+  return new Promise((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port: server.port, path, headers: { Host: host } }, (res) => {
+      res.resume();
+      resolve({ status: res.statusCode ?? 0 });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function readUntil(stream: ReadableStream<Uint8Array>, marker: string): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = '';
+  for await (const chunk of stream) {
+    text += decoder.decode(chunk);
+    if (text.includes(marker)) break;
+  }
+  return text;
+}

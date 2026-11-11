@@ -1,0 +1,69 @@
+import { describe, expect, test } from 'bun:test';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { TicketDetail } from '../src/core/types';
+import { runCli, tempDir } from './helpers';
+
+describe('CLI', () => {
+  test('runs the agent workflow with compact text output', async () => {
+    const home = tempDir();
+    const repo = realpathSync(tempDir());
+    mkdirSync(join(repo, 'src'));
+    const run = (args: string[], sessionId?: string) => runCli(home, args, { cwd: join(repo, 'src'), sessionId });
+
+    expect((await run(['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC', '--path', repo])).code).toBe(0);
+    expect((await run(['add', 'Fix chart glitch', '-t', 'bug', '-p', 'high', '--tag', 'ui'])).stdout).toBe(
+      'Created STOIC-1 (bug, high, todo) http://localhost:7878/t/STOIC-1\n',
+    );
+    await run(['add', 'Save charts']);
+
+    const claimed = await run(['next', '--claim'], 'session-1');
+    expect(claimed.stdout.split('\n')[0]).toBe('STOIC-1 [bug · high · doing] Fix chart glitch');
+
+    writeFileSync(join(repo, 'src', 'shot.png'), 'png');
+    const logged = await run(['log', 'stoic-1', 'progress', 'Reproduced', '--attach', 'shot.png::before'], 'session-1');
+    expect(logged.stdout).toMatch(/^Logged progress #\d+ on STOIC-1, 1 artifact\n$/);
+
+    const list = await run(['list']);
+    expect(list.stdout).toBe(
+      [
+        'STOIC-1  bug      high    doing    Fix chart glitch  (1 event, 1 artifact)',
+        'STOIC-2  feature  normal  todo     Save charts',
+        '',
+      ].join('\n'),
+    );
+
+    const shown = (await run(['show', 'STOIC-1'])).stdout;
+    expect(shown).toContain('app: stoic · branch: - · pr: - · tags: ui');
+    expect(shown).toContain('progress (agent) Reproduced');
+    expect(shown).toContain(`artifact: shot.png (image) "before" → ${join(home, 'artifacts', 'STOIC-1')}/`);
+
+    const detail: TicketDetail = JSON.parse((await run(['show', 'STOIC-1', '--json'])).stdout);
+    expect(detail.sessions[0]?.sessionId).toBe('session-1');
+  }, 30_000);
+
+  test('reads the body from stdin and reports errors on one line with exit code 1', async () => {
+    const home = tempDir();
+    await runCli(home, ['app', 'add', 'loto', '--name', 'Loto', '--prefix', 'LOTO']);
+    await runCli(home, ['add', 'loto', 'From stdin', '--body-file', '-'], { stdin: '# Title\nbody' });
+    expect((await runCli(home, ['show', 'loto-1'])).stdout).toContain('# Title\nbody');
+
+    const missing = await runCli(home, ['show', 'LOTO-9']);
+    expect(missing).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket LOTO-9 not found\n' });
+    const noApp = await runCli(home, ['add', 'No app here']);
+    expect(noApp.code).toBe(1);
+    expect(noApp.stderr).toStartWith('docket: No app is registered for');
+    const badKind = await runCli(home, ['log', 'LOTO-1', 'progres', 'x']);
+    expect(badKind.stderr).toBe(
+      'docket: Invalid kind "progres", expected one of: progress, problem, solution, decision\n',
+    );
+  }, 30_000);
+
+  test('prints the reference', async () => {
+    const help = await runCli(tempDir(), ['help']);
+    for (const command of ['next --claim', 'docket log', 'docket ask', 'docket done', 'docket open']) {
+      expect(help.stdout).toContain(command);
+    }
+    expect((await runCli(tempDir(), ['claim', '--help'])).stdout).toContain('docket claim <id> [--force]');
+  });
+});
