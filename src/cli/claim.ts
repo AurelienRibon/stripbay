@@ -1,4 +1,3 @@
-import { parseArgs } from 'node:util';
 import { resolveApp } from '../core/apps';
 import { claimNext, claimTicket, findNext } from '../core/claim';
 import { readCaller } from '../core/context';
@@ -6,16 +5,12 @@ import { openStore } from '../core/db';
 import { readLiveSessions } from '../core/live';
 import { TICKET_TYPES } from '../core/types';
 import { parseEnum } from '../core/validate';
-import { arg, expectPositionals, JSON_OPTION } from './args';
+import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { DEFAULT_EVENTS, renderTicket } from './show';
 
 // docket claim <id> [--force]
 export function claim(args: string[]): string {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: { force: { type: 'boolean' }, ...JSON_OPTION },
-  });
+  const { values, positionals } = parseCommand(args, { force: { type: 'boolean' }, ...JSON_OPTION });
   expectPositionals('claim', positionals, 1, 1);
   const store = openStore();
   const live = readLiveSessions();
@@ -25,10 +20,10 @@ export function claim(args: string[]): string {
 
 // docket next [app] [-t type] [--claim]
 export function next(args: string[]): string {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: { type: { type: 'string', short: 't' }, claim: { type: 'boolean' }, ...JSON_OPTION },
+  const { values, positionals } = parseCommand(args, {
+    type: { type: 'string', short: 't' },
+    claim: { type: 'boolean' },
+    ...JSON_OPTION,
   });
   expectPositionals('next', positionals, 0, 1);
   const store = openStore();

@@ -1,26 +1,21 @@
-import { parseArgs } from 'node:util';
 import { inferApp, resolveApp } from '../core/apps';
 import { openStore } from '../core/db';
 import { readLiveSessions } from '../core/live';
 import { listTickets } from '../core/tickets';
 import { TICKET_STATUSES, TICKET_TYPES } from '../core/types';
 import { parseEnum } from '../core/validate';
-import { expectPositionals, JSON_OPTION } from './args';
+import { expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { formatTicketList, toJson } from './format';
 
 // docket list [app] [-t type] [-s status,...] [--tag t] [--search q] [--all]
 export function list(args: string[]): string {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      type: { type: 'string', short: 't' },
-      status: { type: 'string', short: 's' },
-      tag: { type: 'string' },
-      search: { type: 'string' },
-      all: { type: 'boolean' },
-      ...JSON_OPTION,
-    },
+  const { values, positionals } = parseCommand(args, {
+    type: { type: 'string', short: 't' },
+    status: { type: 'string', short: 's' },
+    tag: { type: 'string' },
+    search: { type: 'string' },
+    all: { type: 'boolean' },
+    ...JSON_OPTION,
   });
   expectPositionals('list', positionals, 0, 1);
   const store = openStore();

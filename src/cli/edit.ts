@@ -1,26 +1,21 @@
-import { parseArgs } from 'node:util';
 import { readCaller } from '../core/context';
 import { openStore } from '../core/db';
 import { DocketError } from '../core/errors';
 import { deleteTicket, getTicket, setStatus, updateTicket, type TicketPatch } from '../core/tickets';
 import { PRIORITIES, TICKET_STATUSES, TICKET_TYPES } from '../core/types';
 import { parseEnum } from '../core/validate';
-import { arg, BODY_OPTIONS, expectPositionals, readBody } from './args';
+import { arg, BODY_OPTIONS, expectPositionals, parseCommand, readBody } from './args';
 
 // docket edit <id> [--title] [--body|--body-file] [-t] [-p] [--tag]... [--branch] [--pr]
 export async function edit(args: string[]): Promise<string> {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      title: { type: 'string' },
-      type: { type: 'string', short: 't' },
-      priority: { type: 'string', short: 'p' },
-      tag: { type: 'string', multiple: true },
-      branch: { type: 'string' },
-      pr: { type: 'string' },
-      ...BODY_OPTIONS,
-    },
+  const { values, positionals } = parseCommand(args, {
+    title: { type: 'string' },
+    type: { type: 'string', short: 't' },
+    priority: { type: 'string', short: 'p' },
+    tag: { type: 'string', multiple: true },
+    branch: { type: 'string' },
+    pr: { type: 'string' },
+    ...BODY_OPTIONS,
   });
   expectPositionals('edit', positionals, 1, 1);
   const patch: TicketPatch = {
@@ -40,11 +35,7 @@ export async function edit(args: string[]): Promise<string> {
 
 // docket status <id> <status> [--note <text>]
 export function status(args: string[]): string {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: { note: { type: 'string' } },
-  });
+  const { values, positionals } = parseCommand(args, { note: { type: 'string' } });
   expectPositionals('status', positionals, 2, 2);
   const target = parseEnum(arg(positionals, 1), TICKET_STATUSES, 'status');
   const store = openStore();
@@ -56,7 +47,7 @@ export function status(args: string[]): string {
 
 // docket rm <id> --yes
 export function rm(args: string[]): string {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { yes: { type: 'boolean' } } });
+  const { values, positionals } = parseCommand(args, { yes: { type: 'boolean' } });
   expectPositionals('rm', positionals, 1, 1);
   if (!values.yes) throw new DocketError('invalid', 'Deleting is permanent: add --yes to confirm');
   const store = openStore();

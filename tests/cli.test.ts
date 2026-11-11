@@ -38,8 +38,13 @@ describe('CLI', () => {
     expect(shown).toContain('progress (agent) Reproduced');
     expect(shown).toContain(`artifact: shot.png (image) "before" → ${join(home, 'artifacts', 'STOIC-1')}/`);
 
+    const done = await run(['done', 'STOIC-1', 'Fixed', '--body', '- debounced\n- tested'], 'session-1');
+    expect(done.stdout).toMatch(/^STOIC-1 handed over for review \(#\d+\) http:\/\/localhost:7878\/t\/STOIC-1\n$/);
+
     const detail: TicketDetail = JSON.parse((await run(['show', 'STOIC-1', '--json'])).stdout);
     expect(detail.sessions[0]?.sessionId).toBe('session-1');
+    expect(detail.events.at(-2)).toMatchObject({ kind: 'summary', body: '- debounced\n- tested' });
+    expect(detail.status).toBe('review');
   }, 30_000);
 
   test('reads the body from stdin and reports errors on one line with exit code 1', async () => {

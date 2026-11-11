@@ -1,27 +1,22 @@
-import { parseArgs } from 'node:util';
 import { resolveApp } from '../core/apps';
 import { readCaller } from '../core/context';
 import { openStore } from '../core/db';
 import { createTicket } from '../core/tickets';
 import { PRIORITIES, TICKET_TYPES } from '../core/types';
 import { parseEnum } from '../core/validate';
-import { arg, BODY_OPTIONS, expectPositionals, readBody } from './args';
+import { arg, BODY_OPTIONS, expectPositionals, parseCommand, readBody } from './args';
 import { uiUrl } from './format';
 
 const NEW_STATUSES = ['backlog', 'todo'] as const;
 
 // docket add [app] "<title>" [-t type] [-p priority] [-s backlog|todo] [--body|--body-file] [--tag t]...
 export async function add(args: string[]): Promise<string> {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      type: { type: 'string', short: 't' },
-      priority: { type: 'string', short: 'p' },
-      status: { type: 'string', short: 's' },
-      tag: { type: 'string', multiple: true },
-      ...BODY_OPTIONS,
-    },
+  const { values, positionals } = parseCommand(args, {
+    type: { type: 'string', short: 't' },
+    priority: { type: 'string', short: 'p' },
+    status: { type: 'string', short: 's' },
+    tag: { type: 'string', multiple: true },
+    ...BODY_OPTIONS,
   });
   expectPositionals('add', positionals, 1, 2);
   const store = openStore();

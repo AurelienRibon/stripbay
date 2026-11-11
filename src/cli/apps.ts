@@ -1,8 +1,7 @@
-import { parseArgs } from 'node:util';
 import { createApp, listAppsWithCounts, updateApp } from '../core/apps';
 import { openStore } from '../core/db';
 import { DocketError } from '../core/errors';
-import { arg, expectPositionals, JSON_OPTION } from './args';
+import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { formatApps, toJson } from './format';
 import { usageOf } from './help';
 
@@ -15,7 +14,7 @@ interface AppFlags {
 }
 
 export function apps(args: string[]): string {
-  const { values, positionals } = parseArgs({ args, options: JSON_OPTION, allowPositionals: true });
+  const { values, positionals } = parseCommand(args, JSON_OPTION);
   expectPositionals('apps', positionals, 0, 0);
   const list = listAppsWithCounts(openStore());
   return values.json ? toJson(list) : formatApps(list);
@@ -23,16 +22,12 @@ export function apps(args: string[]): string {
 
 // docket app add|edit <key> ...
 export function app(args: string[]): string {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      name: { type: 'string' },
-      prefix: { type: 'string' },
-      color: { type: 'string' },
-      path: { type: 'string', multiple: true },
-      desc: { type: 'string' },
-    },
+  const { values, positionals } = parseCommand(args, {
+    name: { type: 'string' },
+    prefix: { type: 'string' },
+    color: { type: 'string' },
+    path: { type: 'string', multiple: true },
+    desc: { type: 'string' },
   });
   expectPositionals('app', positionals, 2, 2);
   const action = arg(positionals, 0);

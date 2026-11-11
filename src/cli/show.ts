@@ -1,20 +1,15 @@
-import { parseArgs } from 'node:util';
 import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import { getTicketDetail } from '../core/tickets';
-import { arg, expectPositionals, JSON_OPTION } from './args';
+import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { formatTicketDetail, toJson } from './format';
 
 export const DEFAULT_EVENTS = 10;
 
 // docket show <id> [--events N|all]
 export function show(args: string[]): string {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: { events: { type: 'string' }, ...JSON_OPTION },
-  });
+  const { values, positionals } = parseCommand(args, { events: { type: 'string' }, ...JSON_OPTION });
   expectPositionals('show', positionals, 1, 1);
   const store = openStore();
   return renderTicket(store, arg(positionals, 0), readLiveSessions(), {

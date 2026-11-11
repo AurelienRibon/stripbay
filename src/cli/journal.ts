@@ -1,11 +1,10 @@
-import { parseArgs } from 'node:util';
 import { readCaller } from '../core/context';
 import { openStore } from '../core/db';
 import { addEntry } from '../core/journal';
 import { getTicket } from '../core/tickets';
 import type { EventKind, TicketEvent } from '../core/types';
 import { parseEnum } from '../core/validate';
-import { arg, ATTACH_OPTIONS, BODY_OPTIONS, expectPositionals, readAttachments, readBody } from './args';
+import { arg, ATTACH_OPTIONS, BODY_OPTIONS, expectPositionals, parseCommand, readAttachments, readBody } from './args';
 import { uiUrl } from './format';
 
 const LOG_KINDS = ['progress', 'problem', 'solution', 'decision'] as const;
@@ -48,11 +47,7 @@ interface EntryFlags {
 
 // Splits `<id> <words...>` and the shared body/attachment flags.
 function parseEntryArgs(command: string, args: string[], words: number) {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: { ...BODY_OPTIONS, ...ATTACH_OPTIONS },
-  });
+  const { values, positionals } = parseCommand(args, { ...BODY_OPTIONS, ...ATTACH_OPTIONS });
   expectPositionals(command, positionals, words + 1, words + 1);
   return { id: arg(positionals, 0), rest: positionals.slice(1), values };
 }

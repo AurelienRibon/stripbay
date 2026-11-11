@@ -1,14 +1,13 @@
 import { spawn } from 'node:child_process';
 import { openSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseArgs } from 'node:util';
 import { getApp } from '../core/apps';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { getTicket } from '../core/tickets';
 import { startServer } from '../server/main';
-import { expectPositionals } from './args';
+import { expectPositionals, parseCommand } from './args';
 import { uiUrl } from './format';
 
 const SERVER_MAIN = join(import.meta.dir, '../server/main.ts');
@@ -17,7 +16,7 @@ const STARTUP_TIMEOUT_MS = 5000;
 
 // docket serve [--port <n>]
 export function serve(args: string[]): string {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { port: { type: 'string' } } });
+  const { values, positionals } = parseCommand(args, { port: { type: 'string' } });
   expectPositionals('serve', positionals, 0, 0);
   const port = values.port === undefined ? docketPort() : Number(values.port);
   if (!Number.isInteger(port) || port <= 0) throw new DocketError('invalid', `Invalid port "${values.port}"`);
@@ -27,7 +26,7 @@ export function serve(args: string[]): string {
 
 // docket open [<id>|<app>]: starts the server in the background when it does not answer.
 export async function open(args: string[]): Promise<string> {
-  const { positionals } = parseArgs({ args, allowPositionals: true, options: {} });
+  const { positionals } = parseCommand(args, {});
   expectPositionals('open', positionals, 0, 1);
   const store = openStore();
   const url = uiUrl(positionals[0] ? targetPath(store, positionals[0]) : '/');
