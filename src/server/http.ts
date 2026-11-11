@@ -1,0 +1,59 @@
+import type { BunRequest, Server } from 'bun';
+import type { Store } from '../core/db';
+import { DocketError, type ErrorKind } from '../core/errors';
+import type { LiveMap } from '../core/live';
+import type { ChangeHub } from './changes';
+
+export interface ServerContext {
+  store: Store;
+  live: () => LiveMap; // cached view of the running Claude Code sessions
+  changes: ChangeHub;
+  webDist: string;
+}
+
+export type DocketServer = Server<undefined>;
+
+export type RouteHandler<P extends string> = (req: BunRequest<P>, server: DocketServer) => Response | Promise<Response>;
+
+const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+const STATUS_BY_KIND: Record<ErrorKind, number> = { invalid: 400, not_found: 404, conflict: 409 };
+
+// Wraps every route: local-only checks first, errors become `{ error }` JSON, and successful writes
+// notify the stream (the server's own commits do not change its data_version).
+export function guarded<P extends string>(ctx: ServerContext, handler: RouteHandler<P>): RouteHandler<P> {
+  return async (req, server) => {
+    const rejection = rejectForeign(req, server.port);
+    if (rejection) return rejection;
+    try {
+      const response = await handler(req, server);
+      if (MUTATIONS.has(req.method) && response.ok) ctx.changes.notify();
+      return response;
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
+
+// Browsers let any site reach localhost: only accept our own Host (no DNS rebinding) and, for writes,
+// no foreign Origin (no cross-site requests).
+export function rejectForeign(req: Request, port: number | undefined): Response | null {
+  const hosts = [`localhost:${port}`, `127.0.0.1:${port}`];
+  if (!hosts.includes(req.headers.get('host') ?? '')) return json({ error: 'Forbidden host' }, 403);
+  const origin = req.headers.get('origin');
+  if (MUTATIONS.has(req.method) && origin !== null && !hosts.some((host) => origin === `http://${host}`)) {
+    return json({ error: 'Forbidden origin' }, 403);
+  }
+  return null;
+}
+
+export function json(data: unknown, status = 200): Response {
+  return Response.json(data, { status });
+}
+
+export function errorResponse(error: unknown): Response {
+  if (error instanceof DocketError) return json({ error: error.message }, STATUS_BY_KIND[error.kind]);
+  if (error instanceof SyntaxError) return json({ error: `Invalid JSON: ${error.message}` }, 400);
+  console.error(error);
+  return json({ error: error instanceof Error ? error.message : String(error) }, 500);
+}

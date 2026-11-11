@@ -1,0 +1,62 @@
+import { join } from 'node:path';
+import { docketPort } from '../core/config';
+import { openStore, type Store } from '../core/db';
+import { readLiveSessions, type LiveMap } from '../core/live';
+import { appRoutes } from './apps';
+import { watchChanges } from './changes';
+import { feedRoutes } from './feed';
+import { artifactRoutes, serveStatic } from './files';
+import type { ServerContext } from './http';
+import { ticketRoutes } from './tickets';
+
+export interface ServerOptions {
+  store: Store;
+  port: number; // 0 picks a free port
+  webDist?: string;
+}
+
+export interface RunningServer {
+  port: number;
+  url: string;
+  stop(): Promise<void>;
+}
+
+const WEB_DIST = join(import.meta.dir, '../../web/dist');
+const LIVE_CACHE_MS = 2000;
+
+export function startServer(options: ServerOptions): RunningServer {
+  const ctx: ServerContext = {
+    store: options.store,
+    live: cachedLiveSessions(LIVE_CACHE_MS),
+    changes: watchChanges(options.store.db),
+    webDist: options.webDist ?? WEB_DIST,
+  };
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: options.port,
+    routes: { ...appRoutes(ctx), ...ticketRoutes(ctx), ...feedRoutes(ctx), ...artifactRoutes(ctx) },
+    fetch: (req, srv) => serveStatic(ctx, req, srv),
+  });
+  const port = server.port ?? options.port;
+  return {
+    port,
+    url: `http://localhost:${port}`,
+    async stop() {
+      ctx.changes.stop();
+      await server.stop(true);
+    },
+  };
+}
+
+function cachedLiveSessions(maxAgeMs: number): () => LiveMap {
+  let cached: { at: number; live: LiveMap } | null = null;
+  return () => {
+    if (!cached || Date.now() - cached.at > maxAgeMs) cached = { at: Date.now(), live: readLiveSessions() };
+    return cached.live;
+  };
+}
+
+if (import.meta.main) {
+  const server = startServer({ store: openStore(), port: docketPort() });
+  console.log(`Docket listening on ${server.url}`);
+}

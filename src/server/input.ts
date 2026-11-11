@@ -1,0 +1,129 @@
+import type { NewApp, AppPatch } from '../core/apps';
+import type { Attachment } from '../core/artifacts';
+import { DocketError } from '../core/errors';
+import type { NewEntry } from '../core/journal';
+import type { NewTicket, TicketPatch } from '../core/tickets';
+import { EVENT_KINDS, PRIORITIES, TICKET_STATUSES, TICKET_TYPES } from '../core/types';
+import { isRecord, parseEnum, parseStringList } from '../core/validate';
+
+// Validates request bodies into the core input shapes.
+
+type Fields = Record<string, unknown>;
+
+export function parseNewApp(body: unknown): NewApp {
+  const fields = asFields(body);
+  return {
+    key: text(fields, 'key'),
+    name: text(fields, 'name'),
+    prefix: text(fields, 'prefix'),
+    color: optText(fields, 'color'),
+    description: optText(fields, 'description'),
+    paths: optList(fields, 'paths'),
+  };
+}
+
+export function parseAppPatch(body: unknown): AppPatch {
+  const fields = asFields(body);
+  return {
+    name: optText(fields, 'name'),
+    color: optText(fields, 'color'),
+    description: optText(fields, 'description'),
+    paths: optList(fields, 'paths'),
+  };
+}
+
+export function parseNewTicket(body: unknown): NewTicket {
+  const fields = asFields(body);
+  return {
+    app: text(fields, 'app'),
+    title: text(fields, 'title'),
+    type: optEnum(fields, 'type', TICKET_TYPES),
+    priority: optEnum(fields, 'priority', PRIORITIES),
+    status: optEnum(fields, 'status', TICKET_STATUSES),
+    body: optText(fields, 'body'),
+    tags: optList(fields, 'tags'),
+  };
+}
+
+export function parseTicketPatch(body: unknown): TicketPatch {
+  const fields = asFields(body);
+  return {
+    title: optText(fields, 'title'),
+    body: optText(fields, 'body'),
+    type: optEnum(fields, 'type', TICKET_TYPES),
+    priority: optEnum(fields, 'priority', PRIORITIES),
+    status: optEnum(fields, 'status', TICKET_STATUSES),
+    tags: optList(fields, 'tags'),
+    branch: optNullableText(fields, 'branch'),
+    prUrl: optNullableText(fields, 'prUrl'),
+  };
+}
+
+// JSON `{ kind, title, body? }`, or multipart with the same fields plus `files` and a `captions` JSON array.
+export async function parseNewEntry(req: Request): Promise<NewEntry> {
+  if (!req.headers.get('content-type')?.startsWith('multipart/form-data')) {
+    const fields = asFields(await req.json());
+    return {
+      kind: parseEnum(text(fields, 'kind'), EVENT_KINDS, 'kind'),
+      title: text(fields, 'title'),
+      body: optText(fields, 'body'),
+    };
+  }
+  const form = await req.formData();
+  const field = (name: string) => {
+    const value = form.get(name);
+    return typeof value === 'string' ? value : undefined;
+  };
+  const captions = parseStringList(field('captions') ?? '[]');
+  const files = form.getAll('files').flatMap((value) => (typeof value === 'string' ? [] : [value]));
+  const attachments = await Promise.all(
+    files.map(async (file, index): Promise<Attachment> => ({
+      type: 'bytes',
+      name: file.name || 'file',
+      data: new Uint8Array(await file.arrayBuffer()),
+      caption: captions[index] ?? '',
+    })),
+  );
+  return {
+    kind: parseEnum(field('kind') ?? '', EVENT_KINDS, 'kind'),
+    title: field('title') ?? '',
+    body: field('body'),
+    attachments,
+  };
+}
+
+function asFields(body: unknown): Fields {
+  if (!isRecord(body)) throw new DocketError('invalid', 'Expected a JSON object');
+  return body;
+}
+
+function text(fields: Fields, key: string): string {
+  const value = optText(fields, key);
+  if (value === undefined) throw new DocketError('invalid', `Missing "${key}"`);
+  return value;
+}
+
+function optText(fields: Fields, key: string): string | undefined {
+  const value = fields[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') throw new DocketError('invalid', `"${key}" must be a string`);
+  return value;
+}
+
+function optNullableText(fields: Fields, key: string): string | null | undefined {
+  return fields[key] === null ? null : optText(fields, key);
+}
+
+function optEnum<T extends string>(fields: Fields, key: string, allowed: readonly T[]): T | undefined {
+  const value = optText(fields, key);
+  return value === undefined ? undefined : parseEnum(value, allowed, key);
+}
+
+function optList(fields: Fields, key: string): string[] | undefined {
+  const value = fields[key];
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || !value.every((item): item is string => typeof item === 'string')) {
+    throw new DocketError('invalid', `"${key}" must be an array of strings`);
+  }
+  return value;
+}
