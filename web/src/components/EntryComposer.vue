@@ -23,10 +23,12 @@ const props = defineProps<{
 const emit = defineEmits<{ done: [] }>();
 
 interface Pending {
+  id: number;
   file: File;
   preview: string | null; // object URL for images
 }
 
+let nextId = 0;
 const text = ref('');
 const files = ref<Pending[]>([]);
 const sending = ref(false);
@@ -67,6 +69,7 @@ async function send(): Promise<void> {
 
 function addFiles(list: FileList | null | undefined): void {
   const added = [...(list ?? [])].map((file) => ({
+    id: nextId++,
     file,
     preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
   }));
@@ -130,7 +133,7 @@ function revoke(pending: { preview: string | null }): void {
     />
 
     <ul v-if="files.length" class="files">
-      <li v-for="pending in files" :key="pending.preview ?? pending.file.name" class="file">
+      <li v-for="pending in files" :key="pending.id" class="file">
         <img v-if="pending.preview" :src="pending.preview" alt="" class="thumb" />
         <Paperclip v-else class="clip" />
         <span class="name truncate">{{ pending.file.name }}</span>

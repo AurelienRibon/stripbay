@@ -72,7 +72,7 @@ function remove(tag: string): void {
   background: none;
   color: var(--ink-3);
   cursor: pointer;
-  opacity: 0;
+  opacity: 0.55;
   transition: opacity 120ms var(--ease-out);
 }
 

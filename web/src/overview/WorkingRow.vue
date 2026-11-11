@@ -37,7 +37,7 @@ const session = computed(() => props.ticket.sessions[0] ?? null);
         <RelTime :at="ticket.lastEvent.createdAt" class="time" />
       </template>
       <template v-else>
-        <span>Claimed, nothing logged yet</span>
+        <span>Nothing logged yet</span>
         <RelTime :at="ticket.updatedAt" class="time" />
       </template>
     </div>

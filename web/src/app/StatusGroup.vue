@@ -15,6 +15,10 @@ const props = defineProps<{
 }>();
 
 const open = ref(!props.collapsible);
+
+function toggle(): void {
+  if (props.collapsible) open.value = !open.value;
+}
 </script>
 
 <template>
@@ -24,14 +28,14 @@ const open = ref(!props.collapsible);
       :type="collapsible ? 'button' : undefined"
       :class="['head', { toggle: collapsible }]"
       :aria-expanded="collapsible ? open : undefined"
-      @click="collapsible && (open = !open)"
+      @click="toggle"
     >
       <ChevronRight v-if="collapsible" :class="['chevron', { open }]" />
       <StatusIcon :status="icon" />
       <span class="label">{{ label }}</span>
       <span class="count num">{{ tickets.length }}</span>
     </component>
-    <div v-if="open" class="rows">
+    <div v-if="open || !collapsible" class="rows">
       <TicketRow v-for="ticket in tickets" :key="ticket.id" :ticket="ticket" :class="{ fresh: ticket.id === fresh }" />
     </div>
   </section>

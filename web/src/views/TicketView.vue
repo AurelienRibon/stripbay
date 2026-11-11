@@ -11,6 +11,7 @@ import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
 import { useResource } from '../composables/resource';
+import { usePageTitle } from '../composables/title';
 import { attempt } from '../composables/toast';
 import { fetchTicket, updateTicket } from '../lib/api';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
@@ -32,6 +33,7 @@ const detail = useResource(
 );
 const ticket = computed(() => detail.data.value);
 const app = computed(() => (ticket.value ? appsByKey.value.get(ticket.value.app) : undefined));
+usePageTitle(() => (ticket.value ? `${ticket.value.id} ${ticket.value.title}` : props.ticketId.toUpperCase()));
 
 // Overlays are query parameters (?media=<artifact id>, ?report=<artifact id>): deep-linkable.
 const mediaOverlay = useOverlay('media');
@@ -110,7 +112,9 @@ function openArtifact(artifact: Artifact): void {
         <section class="timeline">
           <h2 class="timeline-head">
             Timeline
-            <span class="num">{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span>
+            <span v-if="journalCount" class="num"
+              >{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span
+            >
           </h2>
           <TicketTimeline
             :events="ticket.events"

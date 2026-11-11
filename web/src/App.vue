@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppSidebar from './components/AppSidebar.vue';
 import NewTicketDialog from './components/NewTicketDialog.vue';
@@ -6,10 +7,13 @@ import ToastStack from './components/ToastStack.vue';
 import { apps } from './composables/apps';
 import { useOverlay } from './composables/overlay';
 import { useShortcuts } from './composables/shortcuts';
+import { documentTitle } from './composables/title';
 
 const route = useRoute();
 const router = useRouter();
 const newTicket = useOverlay('new');
+
+watchEffect(() => (document.title = documentTitle.value));
 
 useShortcuts({
   newTicket: () => newTicket.open(currentAppKey() ?? '1'),

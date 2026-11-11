@@ -9,6 +9,7 @@ import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
 import { apps, appsByKey, needsYouCount, openCount } from '../composables/apps';
 import { useResource } from '../composables/resource';
+import { usePageTitle } from '../composables/title';
 import { fetchTickets } from '../lib/api';
 import { TYPE_META, TYPES } from '../lib/meta';
 
@@ -19,6 +20,7 @@ const tickets = useResource(
   () => props.appKey,
 );
 const app = computed(() => appsByKey.value.get(props.appKey));
+usePageTitle(() => app.value?.name ?? props.appKey);
 const unknownApp = computed(() => !apps.loading.value && !app.value);
 
 const typeFilter = ref<TicketType | 'all'>('all');
