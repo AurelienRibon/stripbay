@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { claimNext, claimTicket, findNext } from '../src/core/claim';
 import { USER } from '../src/core/context';
+import { addEntry } from '../src/core/journal';
 import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import { agent, liveMap, NO_LIVE, testStore } from './helpers';
 
@@ -35,6 +36,19 @@ describe('claim', () => {
     const detail = getTicketDetail(store, id, live);
     expect(detail.events.at(-1)?.title).toBe('Claimed, taking over from "stoic - glitch" (s1)');
     expect(detail.sessions[0]?.sessionId).toBe('s2');
+  });
+
+  test('belongs to the claiming session, not to the last session that wrote on it', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const live = liveMap({ sessionId: 'a' }, { sessionId: 'b' });
+    claimTicket(store, id, agent('a', 'fix/a'), live);
+    addEntry(store, id, { kind: 'comment', title: 'b passing by' }, agent('b', 'fix/b'));
+    expect(claimTicket(store, id, agent('a', 'fix/a'), live).branch).toBe('fix/a');
+    expect(() => claimTicket(store, id, agent('c'), liveMap({ sessionId: 'a' }))).toThrow('running session a');
+    setStatus(store, id, 'review', USER);
+    setStatus(store, id, 'doing', USER);
+    expect(claimTicket(store, id, agent('c'), live).status).toBe('doing');
   });
 
   test('takes over a ticket whose session ended', () => {

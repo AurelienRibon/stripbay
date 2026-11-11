@@ -30,6 +30,7 @@ Conventions
   --body <md> | --body-file <path|->   markdown body, "-" reads stdin.
   --attach <path>[::<caption>]         copy a file into the ticket (repeatable).
   --link <url>[::<label>]              attach a link (repeatable).
+  A value starting with "-" goes after --: docket add -- "-5% load time".
   Types: bug feature idea chore. Priorities: urgent high normal low.
   Statuses: backlog todo doing blocked review done dropped.`;
 

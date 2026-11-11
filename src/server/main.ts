@@ -7,7 +7,7 @@ import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { feedRoutes } from './feed';
 import { artifactRoutes, serveStatic } from './files';
-import type { ServerContext } from './http';
+import { errorResponse, type ServerContext } from './http';
 import { ticketRoutes } from './tickets';
 
 export interface ServerOptions {
@@ -35,8 +35,10 @@ export function startServer(options: ServerOptions): RunningServer {
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: options.port,
+    development: false,
     routes: { ...appRoutes(ctx), ...ticketRoutes(ctx), ...feedRoutes(ctx), ...artifactRoutes(ctx) },
     fetch: (req, srv) => serveStatic(ctx, req, srv),
+    error: errorResponse, // anything a handler did not catch: a JSON message, never a stack or a path
   });
   const stopBackups = scheduleBackups(options.store);
   const port = server.port ?? options.port;

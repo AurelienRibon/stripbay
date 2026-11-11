@@ -68,6 +68,17 @@ describe('tickets', () => {
     expect(titles({ type: 'bug' })).toEqual([]);
   });
 
+  test('search ignores case and accents beyond ASCII', () => {
+    const store = testStore();
+    createTicket(store, { app: 'stoic', title: 'État des lieux' }, USER);
+    createTicket(store, { app: 'stoic', title: 'Other', body: 'Écran de démarrage' }, USER);
+    const titles = (search: string) => listTickets(store, { search }, NO_LIVE).map((ticket) => ticket.title);
+    expect(titles('état')).toEqual(['État des lieux']);
+    expect(titles('ETAT')).toEqual(['État des lieux']);
+    expect(titles('ecran DE')).toEqual(['Other']);
+    expect(titles('stoic-2')).toEqual(['Other']);
+  });
+
   test('summaries count journal entries and artifacts', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);

@@ -25,6 +25,17 @@ describe('live sessions', () => {
     expect(readLiveSessions(join(dir, 'missing')).size).toBe(0);
   });
 
+  test('skip a file whose pid now belongs to a process started at another time', () => {
+    const dir = tempDir();
+    const ps = Bun.spawnSync(['ps', '-o', 'lstart=', '-p', String(process.pid)], {
+      env: { ...process.env, TZ: 'UTC' },
+    });
+    const started = ps.stdout.toString().trim();
+    sessionFile(dir, process.pid, { sessionId: 'same', procStart: started, updatedAt: 2 });
+    sessionFile(dir, process.ppid, { sessionId: 'recycled', procStart: 'Thu Jan  1 00:00:00 1970' });
+    expect([...readLiveSessions(dir).keys()]).toEqual(['same']);
+  });
+
   test('fill TicketSession.live and list the tickets of each running session', () => {
     const store = testStore();
     const dir = tempDir();

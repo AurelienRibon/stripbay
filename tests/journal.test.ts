@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { artifactKind, artifactPath } from '../src/core/artifacts';
+import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { addEntry } from '../src/core/journal';
 import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
@@ -75,6 +76,24 @@ describe('journal', () => {
     expect(link).toMatchObject({ kind: 'link', name: 'PR', url: 'https://github.com/x/y/pull/1', size: null });
   });
 
+  test('keeps the extension of names without any Latin letter', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const data = new Uint8Array([60, 112, 62]);
+    const event = addEntry(
+      store,
+      id,
+      { kind: 'progress', title: 'Report', attachments: [{ type: 'bytes', name: 'レポート.html', data, caption: '' }] },
+      USER,
+    );
+    expect(event.artifacts[0]).toMatchObject({
+      kind: 'html',
+      name: 'レポート.html',
+      mime: 'text/html;charset=utf-8',
+      url: `/artifacts/${id}/${event.id}-file.html`,
+    });
+  });
+
   test('writes nothing when an attachment is missing or a link is not http', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
@@ -90,15 +109,19 @@ describe('journal', () => {
     expect(existsSync(join(store.home, 'artifacts', id))).toBe(false);
   });
 
-  test('agent entries track the session and its feature branch', () => {
+  test('agent entries track the session, and the claiming session its feature branch', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
-    addEntry(store, id, { kind: 'progress', title: 'on main' }, agent('s1', 'main'));
+    claimTicket(store, id, agent('s1', 'main'), NO_LIVE);
     expect(getTicket(store, id).branch).toBeNull();
     addEntry(store, id, { kind: 'progress', title: 'on branch' }, agent('s1', 'fix/x'));
     expect(getTicket(store, id).branch).toBe('fix/x');
-    const [session] = getTicketDetail(store, id, NO_LIVE).sessions;
-    expect(session).toMatchObject({ sessionId: 's1', branch: 'fix/x', cwd: '/tmp', live: null });
+    addEntry(store, id, { kind: 'comment', title: 'from elsewhere' }, agent('s2', 'other/work'));
+    expect(getTicket(store, id).branch).toBe('fix/x');
+    addEntry(store, id, { kind: 'summary', title: 'done' }, agent('s1', 'fix/y'));
+    expect(getTicket(store, id)).toMatchObject({ status: 'review', branch: 'fix/y' });
+    const sessions = getTicketDetail(store, id, NO_LIVE).sessions;
+    expect(sessions.find((session) => session.sessionId === 's1')).toMatchObject({ branch: 'fix/y', cwd: '/tmp' });
   });
 
   test('artifact kinds come from the extension', () => {

@@ -1,5 +1,6 @@
 -- Opened with: PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;
 -- Timestamps are ISO 8601 UTC strings. Lists (paths, tags) are JSON arrays.
+-- The current schema, for new databases. Existing ones are brought to it by the upgrades in db.ts.
 
 CREATE TABLE IF NOT EXISTS apps (
   key         TEXT PRIMARY KEY,
@@ -28,6 +29,7 @@ CREATE TABLE IF NOT EXISTS tickets (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   closed_at  TEXT,
+  claimed_session TEXT,      -- agent session that claimed the ticket, while it is in doing
   UNIQUE (app, seq)
 );
 CREATE INDEX IF NOT EXISTS tickets_app_status ON tickets(app, status);

@@ -1,7 +1,7 @@
 import { DocketError } from '../core/errors';
 import { add } from './add';
 import { app, apps } from './apps';
-import type { Command } from './args';
+import { HelpRequested, type Command } from './args';
 import { claim, next } from './claim';
 import { edit, rm, status } from './edit';
 import { helpText } from './help';
@@ -39,9 +39,13 @@ async function main(argv: string[]): Promise<void> {
   if (name === '--help' || name === '-h') return print(helpText());
   const command = COMMANDS.get(name);
   if (!command) throw new DocketError('invalid', `Unknown command "${name}", run "docket help"`);
-  if (args.includes('--help') || args.includes('-h')) return print(helpText(name));
-  const output = await command(args);
-  if (output) print(output);
+  try {
+    const output = await command(args);
+    if (output) print(output);
+  } catch (error) {
+    if (!(error instanceof HelpRequested)) throw error;
+    print(helpText(name));
+  }
 }
 
 function print(text: string): void {

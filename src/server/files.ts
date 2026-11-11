@@ -31,7 +31,9 @@ export async function serveStatic(ctx: ServerContext, req: Request, server: Dock
   if (pathname.startsWith('/api/') || pathname.startsWith('/artifacts/')) return json({ error: 'Not found' }, 404);
   const index = Bun.file(resolve(ctx.webDist, 'index.html'));
   if (!(await index.exists())) return new Response(PLACEHOLDER, { headers: { 'Content-Type': 'text/html' } });
-  const path = inside(ctx.webDist, safeDecode(pathname.slice(1)));
+  const relative = safeDecode(pathname.slice(1));
+  if (relative === null) return json({ error: 'Not found' }, 404);
+  const path = inside(ctx.webDist, relative);
   const asset = path ? Bun.file(path) : null;
   if (asset && (await asset.exists())) return fileResponse(req, asset, {});
   return new Response(index);
@@ -70,9 +72,11 @@ function inside(root: string, relative: string | null): string | null {
   return path.startsWith(base + sep) ? path : null;
 }
 
+// The decoded path, or null when it is malformed or holds a NUL byte (which file APIs reject).
 function safeDecode(value: string): string | null {
   try {
-    return decodeURIComponent(value);
+    const decoded = decodeURIComponent(value);
+    return decoded.includes('\0') ? null : decoded;
   } catch {
     return null;
   }

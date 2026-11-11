@@ -20,7 +20,7 @@ import {
   type TicketSummary,
   type TicketType,
 } from './types';
-import { cleanTags, parseStringList, requireText } from './validate';
+import { cleanTags, isHttpUrl, parseStringList, requireText } from './validate';
 
 export interface TicketFilter {
   app?: string; // App.key
@@ -81,7 +81,8 @@ export function getTicketDetail(store: Store, ref: string, live: LiveMap): Ticke
   return { ...ticket, events: listEvents(store, ticket.id), sessions: ticketSessions(store, ticket.id, live) };
 }
 
-// Sorted by priority, then app, then seq.
+// Sorted by priority, then app, then seq. The text search ignores case and accents ("etat" finds
+// "État"), which SQLite's lower() cannot do beyond ASCII, so it runs on the rows.
 export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): TicketSummary[] {
   const { where, params } = filterSql(filter);
   const rows = store.db
@@ -95,7 +96,8 @@ export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): 
        ${where}
        ORDER BY ${priorityRankSql('t.priority')}, t.app, t.seq`,
     )
-    .all(...params);
+    .all(...params)
+    .filter((row) => !filter.search || matchesSearch(row, filter.search));
   const ticketIds = rows.map((row) => row.id);
   const sessions = sessionsByTicket(store, ticketIds, live);
   return rows.map((row) => toSummary(row, sessions.get(row.id) ?? []));
@@ -134,8 +136,8 @@ export function setStatus(store: Store, ref: string, status: TicketStatus, calle
   return writeTx(store, () => {
     const at = nowIso();
     const ticket = getTicket(store, ref);
+    recordAgent(store, ticket.id, caller, at); // before the status change, which ends the claim
     changeStatus(store, ticket, status, caller, at, note);
-    recordAgent(store, ticket.id, caller, at);
     return getTicket(store, ticket.id);
   });
 }
@@ -146,8 +148,8 @@ export function deleteTicket(store: Store, ref: string): void {
   removeTicketArtifacts(store, ticket.id);
 }
 
-// Applies the status rules: closedAt follows done/dropped and every change is journaled.
-// Runs inside the caller's transaction. Does nothing when the status is unchanged.
+// Applies the status rules: closedAt follows done/dropped, leaving doing ends the claim, and every change
+// is journaled. Runs inside the caller's transaction. Does nothing when the status is unchanged.
 export function changeStatus(
   store: Store,
   ticket: Ticket,
@@ -158,7 +160,10 @@ export function changeStatus(
 ): void {
   if (ticket.status === status) return;
   const closedAt = CLOSED_STATUSES.has(status) ? (ticket.closedAt ?? at) : null;
-  store.db.query('UPDATE tickets SET status = ?, closed_at = ? WHERE id = ?').run(status, closedAt, ticket.id);
+  const claimed = status === 'doing' ? 'claimed_session' : 'NULL';
+  store.db
+    .query(`UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ${claimed} WHERE id = ?`)
+    .run(status, closedAt, ticket.id);
   const title = `Status: ${ticket.status} → ${status}`;
   insertEvent(store, ticket.id, { kind: 'system', title, body: note }, caller, at);
 }
@@ -213,8 +218,14 @@ function applyPatch(ticket: Ticket, patch: TicketPatch): Ticket {
     priority: patch.priority ?? ticket.priority,
     tags: patch.tags === undefined ? ticket.tags : cleanTags(patch.tags),
     branch: patch.branch === undefined ? ticket.branch : patch.branch?.trim() || null,
-    prUrl: patch.prUrl === undefined ? ticket.prUrl : patch.prUrl?.trim() || null,
+    prUrl: patch.prUrl === undefined ? ticket.prUrl : checkPrUrl(patch.prUrl?.trim() || null),
   };
+}
+
+function checkPrUrl(url: string | null): string | null {
+  if (url !== null && !isHttpUrl(url))
+    throw new DocketError('invalid', `Invalid PR URL "${url}": expected an http(s) URL`);
+  return url;
 }
 
 function filterSql(filter: TicketFilter): { where: string; params: SQLQueryBindings[] } {
@@ -229,11 +240,16 @@ function filterSql(filter: TicketFilter): { where: string; params: SQLQueryBindi
   else if (filter.openOnly) add(`t.status NOT IN ('done', 'dropped')`);
   if (filter.type) add('t.type = ?', filter.type);
   if (filter.tag) add('EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ?)', filter.tag);
-  if (filter.search) {
-    const q = filter.search.toLowerCase();
-    add('(instr(lower(t.title), ?) > 0 OR instr(lower(t.body), ?) > 0 OR instr(lower(t.id), ?) > 0)', q, q, q);
-  }
   return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
+}
+
+function matchesSearch(row: TicketRow, search: string): boolean {
+  const needle = foldText(search.trim());
+  return [row.id, row.title, row.body].some((text) => foldText(text).includes(needle));
+}
+
+function foldText(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 function toTicket(row: TicketRow): Ticket {

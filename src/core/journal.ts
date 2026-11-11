@@ -30,8 +30,8 @@ export function addEntry(store: Store, ticketRef: string, entry: NewEntry, calle
     const id = insertEvent(store, ticket.id, { kind: entry.kind, title, body: entry.body }, caller, at);
     storeAttachments(store, ticket.id, id, attachments, at);
     const status = STATUS_AFTER[entry.kind];
+    recordAgent(store, ticket.id, caller, at); // before the status change, which ends the claim
     if (status) changeStatus(store, ticket, status, caller, at);
-    recordAgent(store, ticket.id, caller, at);
     return id;
   });
   return getEvent(store, eventId);

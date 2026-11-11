@@ -55,5 +55,5 @@ export function errorResponse(error: unknown): Response {
   if (error instanceof DocketError) return json({ error: error.message }, STATUS_BY_KIND[error.kind]);
   if (error instanceof SyntaxError) return json({ error: `Invalid JSON: ${error.message}` }, 400);
   console.error(error);
-  return json({ error: error instanceof Error ? error.message : String(error) }, 500);
+  return json({ error: 'Internal error, see the server log' }, 500);
 }

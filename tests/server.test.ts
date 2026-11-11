@@ -118,6 +118,19 @@ describe('HTTP API', () => {
     expect((await fetch(`${base}/api/nope`)).status).toBe(404);
   });
 
+  test('answers malformed requests with a JSON error, never a debug page', async () => {
+    const nul = await fetch(`${base}/%00`);
+    expect(nul.status).toBe(404);
+    expect(await nul.json()).toEqual({ error: 'Not found' });
+    const form = await fetch(`${base}/api/tickets/STOIC-1/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data; boundary=xyz' },
+      body: 'garbage',
+    });
+    expect(form.status).toBe(400);
+    expect(await form.text()).toStartWith('{"error":"Invalid form data');
+  });
+
   test('streams a change event when the CLI writes', async () => {
     const abort = new AbortController();
     const response = await fetch(`${base}/api/stream`, { signal: abort.signal });

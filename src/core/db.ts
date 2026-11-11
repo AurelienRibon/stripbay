@@ -9,8 +9,18 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const WAL_ATTEMPTS = 20;
+
+// Upgrades from the previous version, by version number. Version 1 is the first released schema.
+const UPGRADES: Record<number, string[]> = {
+  2: [
+    'ALTER TABLE tickets ADD COLUMN claimed_session TEXT',
+    // Tickets in doing were held by their most recently seen session.
+    `UPDATE tickets SET claimed_session = (SELECT session_id FROM sessions s WHERE s.ticket_id = tickets.id
+       ORDER BY s.last_seen_at DESC LIMIT 1) WHERE status = 'doing'`,
+  ],
+};
 
 export function openStore(home: string = docketHome()): Store {
   mkdirSync(home, { recursive: true });
@@ -47,13 +57,20 @@ function enableWal(db: Database): void {
   }
 }
 
+// The version is read again under the write lock: when several processes open an old database at
+// once, the first one upgrades it and the others find nothing left to do.
 function migrate(db: Database): void {
   if (schemaVersion(db) >= SCHEMA_VERSION) return;
-  const schema = readFileSync(join(import.meta.dir, 'schema.sql'), 'utf8');
   db.transaction(() => {
-    db.run(schema);
+    const version = schemaVersion(db);
+    const statements = version === 0 ? [readFileSync(join(import.meta.dir, 'schema.sql'), 'utf8')] : upgrades(version);
+    for (const sql of statements) db.run(sql);
     db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   }).immediate();
+}
+
+function upgrades(fromVersion: number): string[] {
+  return Object.entries(UPGRADES).flatMap(([version, statements]) => (Number(version) > fromVersion ? statements : []));
 }
 
 function schemaVersion(db: Database): number {

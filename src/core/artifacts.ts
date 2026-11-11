@@ -3,6 +3,7 @@ import { basename, extname, join } from 'node:path';
 import type { Store } from './db';
 import { DocketError } from './errors';
 import type { Artifact, ArtifactKind } from './types';
+import { isHttpUrl } from './validate';
 
 // Something to attach to an event: a file to copy (CLI), uploaded bytes (HTTP), or an external link.
 export type Attachment = FileAttachment | BytesAttachment | LinkAttachment;
@@ -22,7 +23,7 @@ export function checkAttachments(attachments: Attachment[]): void {
     if (attachment.type === 'file' && !isFile(attachment.path)) {
       throw new DocketError('invalid', `Cannot attach ${attachment.path}: not a readable file`);
     }
-    if (attachment.type === 'link' && !/^https?:\/\//i.test(attachment.url)) {
+    if (attachment.type === 'link' && !isHttpUrl(attachment.url)) {
       throw new DocketError('invalid', `Invalid link "${attachment.url}": expected an http(s) URL`);
     }
   }
@@ -165,13 +166,14 @@ function insertArtifact(store: Store, ticketId: string, eventId: number, values:
     );
 }
 
-// Keeps stored names to a safe charset so they can be used verbatim on disk and in URLs.
+// Keeps stored names to a safe charset so they can be used verbatim on disk and in URLs. The extension
+// is cleaned on its own and always kept: it decides the type the file is served with.
 function sanitize(name: string): string {
-  const cleaned = name
-    .replace(/[^A-Za-z0-9._-]+/g, '_')
-    .replace(/^[._]+/, '')
-    .slice(-100);
-  return cleaned || 'file';
+  const ext = extname(name);
+  const clean = (part: string) => part.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+/, '');
+  const stem = clean(name.slice(0, name.length - ext.length)).slice(0, 80) || 'file';
+  const suffix = clean(ext.slice(1)).slice(0, 16);
+  return suffix ? `${stem}.${suffix}` : stem;
 }
 
 function freeName(dir: string, wanted: string): string {

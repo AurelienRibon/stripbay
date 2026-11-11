@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import type { Attachment } from '../core/artifacts';
 import { DocketError } from '../core/errors';
+import { isHttpUrl } from '../core/validate';
 import { usageOf } from './help';
 
 // A CLI command: receives the arguments after its name, returns the text to print.
@@ -16,10 +17,22 @@ export const ATTACH_OPTIONS = {
   link: { type: 'string', multiple: true },
 } as const;
 
-// util.parseArgs with positionals allowed. It refuses option values starting with "-" (a markdown list
-// in --body), so each value of a long string option is glued to it with "=" first.
+const HELP_OPTION = { help: { type: 'boolean', short: 'h' } } as const;
+
+// Thrown when a command gets --help or -h as an option: main prints the command's help instead.
+export class HelpRequested extends Error {}
+
+// util.parseArgs with positionals allowed and --help. It refuses option values starting with "-" (a
+// markdown list in --body), so each value of a long string option is glued to it with "=" first.
 export function parseCommand<T extends ParseArgsOptionsConfig>(args: string[], options: T) {
-  return parseArgs({ args: glueValues(args, options), options, allowPositionals: true, strict: true });
+  const all = { ...options, ...HELP_OPTION };
+  try {
+    const parsed = parseArgs({ args: glueValues(args, all), options: all, allowPositionals: true, strict: true });
+    if ('help' in parsed.values && parsed.values.help === true) throw new HelpRequested();
+    return parsed;
+  } catch (error) {
+    throw unknownOption(error, args, all) ?? error;
+  }
 }
 
 export function expectPositionals(command: string, positionals: string[], min: number, max: number): void {
@@ -52,7 +65,7 @@ export function readAttachments(values: { attach?: string[]; link?: string[] }):
     return { type: 'file', path: resolve(path), caption };
   });
   const links = (values.link ?? []).map((value): Attachment => {
-    const [url, label] = splitPair(value);
+    const [url, label] = splitLink(value);
     return { type: 'link', url, label };
   });
   return [...files, ...links];
@@ -73,6 +86,28 @@ function glueValues(args: string[], options: ParseArgsOptionsConfig): string[] {
     }
   }
   return glued;
+}
+
+// util.parseArgs only names the first letter of an unknown short option ("-5% faster" gives "5").
+function unknownOption(error: unknown, args: string[], options: ParseArgsOptionsConfig): DocketError | null {
+  if (!(error instanceof Error && 'code' in error && error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION')) return null;
+  const end = args.indexOf('--');
+  const token = (end < 0 ? args : args.slice(0, end)).find((value) => isUnknownOption(value, options));
+  if (token === undefined) return null;
+  const hint = /^--?[a-z][\w-]*(=|$)/i.test(token) ? '' : `. A value starting with "-" goes after --: -- "${token}"`;
+  return new DocketError('invalid', `Unknown option "${token}"${hint}`);
+}
+
+function isUnknownOption(value: string, options: ParseArgsOptionsConfig): boolean {
+  if (!value.startsWith('-') || value === '-') return false;
+  if (value.startsWith('--')) return !((value.slice(2).split('=')[0] ?? '') in options);
+  return !Object.values(options).some((option) => option.short === value.slice(1, 2));
+}
+
+// URLs may contain "::" (IPv6 hosts), labels rarely do: split on the last one, when it ends a URL.
+function splitLink(value: string): [string, string] {
+  const at = value.lastIndexOf('::');
+  return at >= 0 && isHttpUrl(value.slice(0, at)) ? [value.slice(0, at), value.slice(at + 2).trim()] : [value, ''];
 }
 
 function splitPair(value: string): [string, string] {

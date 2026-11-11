@@ -76,7 +76,9 @@ export async function parseNewEntry(req: Request): Promise<NewEntry> {
       body: optText(fields, 'body'),
     };
   }
-  const form = await req.formData();
+  const form = await req.formData().catch((error: unknown) => {
+    throw new DocketError('invalid', `Invalid form data: ${error instanceof Error ? error.message : String(error)}`);
+  });
   const field = (name: string) => {
     const value = form.get(name);
     return typeof value === 'string' ? value : undefined;

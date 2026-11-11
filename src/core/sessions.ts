@@ -5,8 +5,8 @@ import type { LiveSession, TicketSession } from './types';
 
 const MAIN_BRANCHES = new Set(['main', 'master']);
 
-// Remembers that an agent session worked on the ticket, and the feature branch it works on.
-// Runs inside the caller's transaction. No-op for the user.
+// Remembers that an agent session worked on the ticket and, for the session that claimed it, the
+// feature branch it works on. Runs inside the caller's transaction. No-op for the user.
 export function recordAgent(store: Store, ticketId: string, caller: Caller, at: string): void {
   if (caller.author !== 'agent') return;
   store.db
@@ -18,7 +18,9 @@ export function recordAgent(store: Store, ticketId: string, caller: Caller, at: 
     )
     .run(ticketId, caller.sessionId, caller.cwd, caller.branch, caller.name, at, at);
   if (caller.branch && !MAIN_BRANCHES.has(caller.branch)) {
-    store.db.query('UPDATE tickets SET branch = ? WHERE id = ?').run(caller.branch, ticketId);
+    store.db
+      .query('UPDATE tickets SET branch = ? WHERE id = ? AND claimed_session = ?')
+      .run(caller.branch, ticketId, caller.sessionId);
   }
 }
 

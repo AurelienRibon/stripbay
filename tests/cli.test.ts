@@ -64,6 +64,44 @@ describe('CLI', () => {
     );
   }, 30_000);
 
+  test('treats only real flags as help, and values after -- as positionals', async () => {
+    const home = tempDir();
+    await runCli(home, ['app', 'add', 'loto', '--name', 'Loto', '--prefix', 'LOTO']);
+    expect((await runCli(home, ['add', 'loto', 'Help body', '--body', '-h'])).stdout).toStartWith('Created LOTO-1');
+    expect((await runCli(home, ['show', 'loto-1'])).stdout).toContain('\n-h\n');
+    expect((await runCli(home, ['add', 'loto', '-h'])).stdout).toStartWith('  docket add [app]');
+    expect((await runCli(home, ['add', 'loto', '--', '-5% load time'])).stdout).toStartWith('Created LOTO-2');
+    expect((await runCli(home, ['add', 'loto', '-5% load time'])).stderr).toBe(
+      'docket: Unknown option "-5% load time". A value starting with "-" goes after --: -- "-5% load time"\n',
+    );
+    expect((await runCli(home, ['list', '--bogus'])).stderr).toBe('docket: Unknown option "--bogus"\n');
+  }, 30_000);
+
+  test('splits a link from its label on the last "::" and validates PR URLs', async () => {
+    const home = tempDir();
+    await runCli(home, ['app', 'add', 'loto', '--name', 'Loto', '--prefix', 'LOTO']);
+    await runCli(home, ['add', 'loto', 'Links']);
+    const linked = await runCli(home, [
+      'log',
+      'LOTO-1',
+      'progress',
+      'Dev server up',
+      '--link',
+      'http://[::1]:5173/::Dev server',
+      '--link',
+      'http://[::1]:5173/',
+    ]);
+    expect(linked.stderr).toBe('');
+    const detail: TicketDetail = JSON.parse((await runCli(home, ['show', 'LOTO-1', '--json'])).stdout);
+    expect(detail.events.at(-1)?.artifacts.map((artifact) => [artifact.url, artifact.name])).toEqual([
+      ['http://[::1]:5173/', 'Dev server'],
+      ['http://[::1]:5173/', 'http://[::1]:5173/'],
+    ]);
+    expect((await runCli(home, ['edit', 'LOTO-1', '--pr', 'javascript:alert(1)'])).stderr).toBe(
+      'docket: Invalid PR URL "javascript:alert(1)": expected an http(s) URL\n',
+    );
+  }, 30_000);
+
   test('prints the reference', async () => {
     const help = await runCli(tempDir(), ['help']);
     for (const command of ['next --claim', 'docket log', 'docket ask', 'docket done', 'docket open']) {

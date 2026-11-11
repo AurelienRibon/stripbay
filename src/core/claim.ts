@@ -1,4 +1,4 @@
-import type { Caller } from './context';
+import { callerSessionId, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
@@ -7,14 +7,15 @@ import { recordAgent, ticketSessions } from './sessions';
 import { changeStatus, getTicket, priorityRankSql } from './tickets';
 import type { Ticket, TicketSession, TicketType } from './types';
 
-// Puts the ticket in `doing` for the caller. A ticket already in `doing` belongs to its most recently
-// seen session: taking it from another session that is still running requires `force`.
+// Puts the ticket in `doing` for the caller. A ticket already in `doing` belongs to the session that
+// claimed it: taking it from that session while it still runs requires `force`.
 export function claimTicket(store: Store, ref: string, caller: Caller, live: LiveMap, force = false): Ticket {
   return writeTx(store, () => {
     const ticket = getTicket(store, ref);
     const at = nowIso();
     if (ticket.status === 'doing') takeOver(store, ticket, caller, live, force, at);
     else changeStatus(store, ticket, 'doing', caller, at);
+    store.db.query('UPDATE tickets SET claimed_session = ? WHERE id = ?').run(callerSessionId(caller), ticket.id);
     recordAgent(store, ticket.id, caller, at);
     return getTicket(store, ticket.id);
   });
@@ -46,19 +47,28 @@ export function claimNext(
 }
 
 function takeOver(store: Store, ticket: Ticket, caller: Caller, live: LiveMap, force: boolean, at: string): void {
-  const owner = ticketSessions(store, ticket.id, live)[0] ?? null;
-  if (owner && caller.author === 'agent' && owner.sessionId === caller.sessionId) return;
-  if (owner?.live && !force) {
+  const holder = claimedSession(store, ticket.id);
+  if (holder !== null && holder === callerSessionId(caller)) return;
+  const session = ticketSessions(store, ticket.id, live).find((candidate) => candidate.sessionId === holder);
+  if (holder !== null && live.has(holder) && !force) {
     throw new DocketError(
       'conflict',
-      `${ticket.id} is being worked on by the running session ${describe(owner)}, use --force to take it over`,
+      `${ticket.id} is being worked on by the running session ${describe(holder, session)}, use --force to take it over`,
     );
   }
-  const title = owner ? `Claimed, taking over from ${describe(owner)}` : 'Claimed';
+  const title = holder === null ? 'Claimed' : `Claimed, taking over from ${describe(holder, session)}`;
   insertEvent(store, ticket.id, { kind: 'system', title }, caller, at);
 }
 
-function describe(session: TicketSession): string {
-  const name = session.live?.name ?? session.name;
-  return name ? `"${name}" (${session.sessionId})` : session.sessionId;
+function claimedSession(store: Store, ticketId: string): string | null {
+  return (
+    store.db
+      .query<{ claimed_session: string | null }, [string]>('SELECT claimed_session FROM tickets WHERE id = ?')
+      .get(ticketId)?.claimed_session ?? null
+  );
+}
+
+function describe(sessionId: string, session: TicketSession | undefined): string {
+  const name = session?.live?.name ?? session?.name;
+  return name ? `"${name}" (${sessionId})` : sessionId;
 }
