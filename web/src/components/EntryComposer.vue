@@ -18,6 +18,7 @@ const props = defineProps<{
   requireText?: boolean;
   autofocus?: boolean;
   rows?: number;
+  compact?: boolean; // one line until focused, for lists of composers
 }>();
 const emit = defineEmits<{ done: [] }>();
 
@@ -30,8 +31,12 @@ const text = ref('');
 const files = ref<Pending[]>([]);
 const sending = ref(false);
 const dragging = ref(false);
+const focused = ref(false);
+const form = ref<HTMLFormElement>();
 const field = ref<HTMLTextAreaElement>();
 const picker = ref<HTMLInputElement>();
+
+const expanded = computed(() => !props.compact || focused.value || text.value !== '' || files.value.length > 0);
 
 const canSend = computed(
   () => !sending.value && (text.value.trim() !== '' || (!props.requireText && files.value.length > 0)),
@@ -85,6 +90,10 @@ function onDrop(event: DragEvent): void {
   addFiles(event.dataTransfer?.files);
 }
 
+function onFocusOut(event: FocusEvent): void {
+  if (!(event.relatedTarget instanceof Node && form.value?.contains(event.relatedTarget))) focused.value = false;
+}
+
 function onPick(): void {
   addFiles(picker.value?.files);
   if (picker.value) picker.value.value = '';
@@ -99,8 +108,11 @@ function revoke(pending: { preview: string | null }): void {
 
 <template>
   <form
-    :class="['composer', { dragging }]"
+    ref="form"
+    :class="['composer', { dragging, collapsed: !expanded }]"
     @submit.prevent="send"
+    @focusin="focused = true"
+    @focusout="onFocusOut"
     @dragover.prevent="dragging = true"
     @dragleave.self="dragging = false"
     @drop.prevent="onDrop"
@@ -109,7 +121,7 @@ function revoke(pending: { preview: string | null }): void {
       ref="field"
       v-model="text"
       class="text"
-      :rows="rows ?? 3"
+      :rows="expanded ? (rows ?? 3) : 1"
       :placeholder="placeholder"
       :aria-label="placeholder"
       @paste="onPaste"
@@ -134,7 +146,7 @@ function revoke(pending: { preview: string | null }): void {
       </li>
     </ul>
 
-    <div class="bar">
+    <div v-show="expanded" class="bar">
       <button type="button" class="btn btn-ghost btn-sm" @click="picker?.click()">
         <Paperclip />
         Attach
@@ -182,6 +194,11 @@ function revoke(pending: { preview: string | null }): void {
   line-height: 1.5;
   resize: none;
   field-sizing: content;
+}
+
+.collapsed .text {
+  min-height: 0;
+  padding-bottom: 9px;
 }
 
 .text:focus {

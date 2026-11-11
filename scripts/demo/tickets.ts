@@ -1,0 +1,782 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import type { EventKind, Priority, TicketStatus, TicketType } from '../../src/core/types';
+import type { AssetName } from './assets';
+
+// The demo content: six apps, their agent sessions and 25 tickets told as a sequence of steps.
+
+export interface DemoApp {
+  key: string;
+  name: string;
+  prefix: string;
+  color: string;
+  description: string;
+}
+
+export interface DemoSession {
+  name: string;
+  app: string;
+  branch: string | null;
+  live?: 'busy' | 'idle'; // running right now, as Claude Code reports it
+}
+
+export type Step =
+  | { do: 'claim'; by: string }
+  | { do: 'status'; status: TicketStatus; by?: string; note?: string }
+  | { do: 'pr'; url: string; by: string }
+  | {
+      do: 'log';
+      kind: Exclude<EventKind, 'system'>;
+      title: string;
+      body?: string;
+      by?: string; // session key, the user when absent
+      files?: [AssetName, string][];
+      links?: [string, string][];
+    };
+
+export interface DemoTicket {
+  app: string;
+  title: string;
+  type: TicketType;
+  priority: Priority;
+  body?: string;
+  tags?: string[];
+  status?: TicketStatus;
+  createdBy?: string; // session key when an agent created it
+  ageHours: number; // created this long ago
+  lastMinutesAgo: number; // the last step happened this long ago
+  steps: Step[];
+}
+
+export const DEMO_APPS: DemoApp[] = [
+  {
+    key: 'stoic',
+    name: 'STOIC',
+    prefix: 'STOIC',
+    color: '#5468ff',
+    description: 'Journal and mood tracker, iOS and Android (Expo).',
+  },
+  {
+    key: 'airbuilding',
+    name: 'AirBuilding',
+    prefix: 'AIR',
+    color: '#14a3b8',
+    description: 'Building management SaaS: tenants, maintenance, energy.',
+  },
+  { key: 'loto', name: 'Loto', prefix: 'LOTO', color: '#d4a017', description: 'Résultats et statistiques du Loto.' },
+  {
+    key: 'cardslot',
+    name: 'Cardslot',
+    prefix: 'CARD',
+    color: '#e05d8a',
+    description: 'Trading card scanner and price tracker.',
+  },
+  { key: 'artizap', name: 'Artizap', prefix: 'ART', color: '#8f6ae8', description: 'Marketplace for local artisans.' },
+  { key: 'docket', name: 'Docket', prefix: 'DOCK', color: '#64748b', description: 'This tool.' },
+];
+
+export const DEMO_SESSIONS: Record<string, DemoSession> = {
+  'stoic-chart': { name: 'stoic-chart-flicker', app: 'stoic', branch: 'fix/mood-chart-flicker' },
+  'stoic-export': { name: 'stoic-pdf-export', app: 'stoic', branch: 'feat/pdf-export' },
+  'stoic-android': { name: 'stoic-android-15', app: 'stoic', branch: 'fix/android-15-crash', live: 'busy' },
+  'stoic-sdk': { name: 'stoic-sdk-54', app: 'stoic', branch: 'chore/expo-sdk-54' },
+  'air-energy-1': { name: 'air-energy', app: 'airbuilding', branch: 'feat/energy-dashboard' },
+  'air-energy-2': { name: 'air-energy-tests', app: 'airbuilding', branch: 'feat/energy-dashboard' },
+  'air-mail': { name: 'air-duplicate-mails', app: 'airbuilding', branch: 'fix/duplicate-notifications' },
+  'air-uuid': { name: 'air-uuid-migration', app: 'airbuilding', branch: 'chore/tenant-uuids', live: 'idle' },
+  'air-dates': { name: 'air-dates', app: 'airbuilding', branch: 'fix/lease-dates' },
+  'loto-stats': { name: 'loto-stats', app: 'loto', branch: 'feat/frequences', live: 'busy' },
+  'card-scan': { name: 'cardslot-holo', app: 'cardslot', branch: 'fix/holo-glare' },
+  'card-export': { name: 'cardslot-export', app: 'cardslot', branch: 'feat/collection-export' },
+  'art-checkout': { name: 'artizap-checkout', app: 'artizap', branch: 'fix/shipping-quote' },
+  'art-deps': { name: 'artizap-deps', app: 'artizap', branch: 'chore/laravel-12' },
+  scout: { name: 'idea-scout', app: 'docket', branch: null },
+};
+
+// Running sessions not attached to any ticket.
+export const UNTRACKED_SESSIONS = [
+  { sessionId: 'b7d1c2e0-41f6-4c37-9a51-1f1e6b0f7a01', name: 'cardslot-perf', dir: 'cardslot', status: 'busy' },
+  { sessionId: 'c3a9e5d4-8b2f-4e61-a0c7-5d2b9e8f1a02', name: null, dir: 'loto', status: 'idle' },
+];
+
+export function projectDir(app: string): string {
+  return join(homedir(), 'Dev', app);
+}
+
+const claim = (by: string): Step => ({ do: 'claim', by });
+const status = (value: TicketStatus, note?: string): Step => ({ do: 'status', status: value, note });
+const comment = (title: string, body?: string): Step => ({ do: 'log', kind: 'comment', title, body });
+
+export const DEMO_TICKETS: DemoTicket[] = [
+  {
+    app: 'stoic',
+    title: "Le graphique d'humeur clignote au changement d'onglet sur iPhone",
+    type: 'bug',
+    priority: 'high',
+    tags: ['ios', 'charts'],
+    body: "Sur l'écran Humeur, passer de « Semaine » à « Mois » fait clignoter le graphique : il se dédouble une fraction de seconde. Visible surtout sur iPhone 13 et plus récents (120 Hz).\n\n**Fini quand** : le changement d'onglet est net, sans flash, sur iOS et Android.",
+    ageHours: 52,
+    lastMinutesAgo: 95,
+    steps: [
+      claim('stoic-chart'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'stoic-chart',
+        title: 'Reproduit sur iPhone 13 en build Release',
+        files: [['stoic-chart-before.png', 'Avant : le graphique se dédouble pendant la transition']],
+      },
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'stoic-chart',
+        title: "La transition d'onglet rejoue l'animation d'entrée à chaque re-render",
+        body: "Le `TabView` remonte `MoodChart` à chaque changement d'onglet, et Reanimated relance `withTiming` depuis 0.",
+      },
+      {
+        do: 'log',
+        kind: 'decision',
+        by: 'stoic-chart',
+        title: "Plus d'animation d'entrée quand le graphique a déjà été affiché",
+        body: "Plus simple que de mémoriser la position de l'animation. L'animation reste au premier affichage de l'écran.",
+      },
+      {
+        do: 'log',
+        kind: 'solution',
+        by: 'stoic-chart',
+        title: 'Le graphique garde ses points entre deux onglets',
+        body: '`useMemo` sur les points et un `isFirstMount` en ref. 14 lignes changées.',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'stoic-chart',
+        title: 'Vérifié sur iPhone 13, iPhone SE (3e gén.) et Pixel 7',
+        files: [
+          ['chart-fix.mp4', 'Passage Semaine vers Mois, après le correctif'],
+          ['chart-fix.gif', 'La même chose en gif'],
+        ],
+      },
+      { do: 'pr', url: 'https://github.com/stoic-app/stoic/pull/214', by: 'stoic-chart' },
+      {
+        do: 'log',
+        kind: 'summary',
+        by: 'stoic-chart',
+        title: "Le graphique d'humeur ne clignote plus au changement d'onglet",
+        body: "**Ce qui change** : l'animation d'entrée ne joue qu'au premier affichage, les changements d'onglet sont instantanés.\n\n**Vérifié** :\n- iPhone 13 et iPhone SE en build Release\n- Pixel 7 sous Android 15\n- tests du composant : 12/12\n\n**Risque** : faible, `MoodChart` n'est utilisé que sur l'écran Humeur.",
+        files: [
+          ['stoic-chart-after.png', 'Après : un seul tracé, pas de flash'],
+          ['stoic-chart-before.png', 'Avant, pour comparer'],
+        ],
+        links: [['https://github.com/stoic-app/stoic/pull/214', 'PR #214']],
+      },
+    ],
+  },
+  {
+    app: 'stoic',
+    title: 'Export du journal en PDF',
+    type: 'feature',
+    priority: 'normal',
+    tags: ['export'],
+    body: "Pouvoir exporter tout le journal (ou une période) en PDF depuis Réglages, pour l'imprimer ou l'archiver.",
+    ageHours: 30,
+    lastMinutesAgo: 38,
+    steps: [
+      claim('stoic-export'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'stoic-export',
+        title: 'Génération du PDF avec expo-print : 412 entrées en 6 s sur iPhone 13',
+      },
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'stoic-export',
+        title: 'Avec les photos en pleine taille, le PDF fait 80 Mo',
+        body: "Mail refuse la pièce jointe au-delà de 20 Mo, et l'aperçu iOS met 40 s à s'ouvrir.",
+      },
+      {
+        do: 'log',
+        kind: 'question',
+        by: 'stoic-export',
+        title: "Faut-il inclure les photos dans l'export PDF ?",
+        body: "Trois options :\n1. miniatures (environ 8 Mo pour un an)\n2. pas de photos du tout\n3. au choix dans l'écran d'export, miniatures par défaut\n\nJe pencherais pour la 3.",
+        files: [['stoic-export.png', "L'écran d'export avec l'option 3"]],
+      },
+    ],
+  },
+  {
+    app: 'stoic',
+    title: 'Crash au lancement sur Android 15 après la mise à jour 2.4.0',
+    type: 'bug',
+    priority: 'urgent',
+    tags: ['android', 'crash'],
+    body: 'Crashlytics : 312 crashs en 24 h, tous sur Android 15. `java.lang.NoSuchMethodError` au démarrage.',
+    ageHours: 5,
+    lastMinutesAgo: 4,
+    steps: [
+      claim('stoic-android'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'stoic-android',
+        title: 'Crash reproduit sur un émulateur Pixel 8 sous Android 15',
+      },
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'stoic-android',
+        title: 'expo-notifications 0.29 appelle une API retirée dans Android 15',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'stoic-android',
+        title: "Passage à expo-notifications 0.31, test du parcours d'autorisation en cours",
+      },
+    ],
+  },
+  {
+    app: 'stoic',
+    title: "Rappel du soir basé sur l'heure habituelle d'écriture",
+    type: 'idea',
+    priority: 'low',
+    status: 'backlog',
+    body: "Plutôt qu'une heure fixe, proposer le rappel 30 min avant l'heure à laquelle l'utilisateur écrit d'habitude.",
+    ageHours: 240,
+    lastMinutesAgo: 240 * 60,
+    steps: [],
+  },
+  {
+    app: 'stoic',
+    title: 'Mettre à jour Expo SDK 54',
+    type: 'chore',
+    priority: 'normal',
+    ageHours: 170,
+    lastMinutesAgo: 120 * 60,
+    steps: [
+      claim('stoic-sdk'),
+      { do: 'log', kind: 'progress', by: 'stoic-sdk', title: 'SDK 54 installé, 3 dépendances natives mises à jour' },
+      { do: 'log', kind: 'problem', by: 'stoic-sdk', title: 'react-native-svg 15 casse les dégradés du profil' },
+      { do: 'log', kind: 'solution', by: 'stoic-sdk', title: "Les dégradés passent par `LinearGradient` d'Expo" },
+      {
+        do: 'log',
+        kind: 'summary',
+        by: 'stoic-sdk',
+        title: 'Expo SDK 54 en place, builds iOS et Android verts',
+        body: 'Testé sur les 4 écrans principaux. Taille du bundle : -6 %.',
+      },
+      status('done'),
+    ],
+  },
+  {
+    app: 'stoic',
+    title: 'Streaks: show the longest streak on the profile screen',
+    type: 'feature',
+    priority: 'high',
+    tags: ['profile'],
+    body: 'Next to the current streak, show the longest one ever, with its dates.',
+    ageHours: 20,
+    lastMinutesAgo: 18 * 60,
+    steps: [comment('Use the same card style as the current streak, not a new component.')],
+  },
+  {
+    app: 'airbuilding',
+    title: 'Energy dashboard: monthly consumption per building with anomaly detection',
+    type: 'feature',
+    priority: 'high',
+    tags: ['energy', 'dashboard'],
+    body: 'Property managers want one page that shows, for the selected month, the consumption and estimated cost of each building, and flags the buildings that consume abnormally.\n\nData comes from the three meter providers already imported every night.',
+    ageHours: 150,
+    lastMinutesAgo: 70,
+    steps: [
+      claim('air-energy-1'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'air-energy-1',
+        title: 'Mapped the meter readings: one table per provider, 3 providers',
+      },
+      {
+        do: 'log',
+        kind: 'decision',
+        by: 'air-energy-1',
+        title: 'Normalise readings in a daily_consumption view instead of copying data',
+        body: 'No new nightly job to maintain, and the view stays in sync with the imports.',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'air-energy-1',
+        title: 'daily_consumption returns 10 220 building-days in 180 ms',
+      },
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'air-energy-1',
+        title: 'Provider B sends cumulative index values, not daily deltas',
+      },
+      {
+        do: 'log',
+        kind: 'solution',
+        by: 'air-energy-1',
+        title: 'Indexes become deltas with a window function, meter resets detected when the index drops',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'air-energy-1',
+        title: 'First draft: totals, cost estimate and one bar per building',
+        files: [['air-dashboard.png', 'First draft of the dashboard']],
+      },
+      {
+        do: 'log',
+        kind: 'question',
+        by: 'air-energy-1',
+        title: 'Should the cost use the contract price or the regulated tariff?',
+        body: 'Contract prices exist for 12 of the 14 buildings.',
+      },
+      comment(
+        'Prix du contrat, il est dans la table contracts.',
+        "Le tarif réglementé ne sert qu'aux deux résidences sans contrat.",
+      ),
+      status('todo'),
+      claim('air-energy-1'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'air-energy-1',
+        title: 'Cost uses the contract price, regulated tariff as fallback',
+      },
+      { do: 'log', kind: 'problem', by: 'air-energy-1', title: 'Two buildings showed a cost of 0 € (no contract row)' },
+      {
+        do: 'log',
+        kind: 'solution',
+        by: 'air-energy-1',
+        title: 'Fallback to the regulated tariff, flagged in the tooltip',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'air-energy-1',
+        title: 'Compared three anomaly detection methods on two years of data',
+        body: 'Full comparison in the report.',
+        files: [['anomaly-report.html', "Détection d'anomalies : trois méthodes comparées"]],
+      },
+      {
+        do: 'log',
+        kind: 'decision',
+        by: 'air-energy-1',
+        title: 'Rolling 28 day z-score, threshold 3.5',
+        body: '- catches 87 % of the annotated anomalies\n- explainable to managers: "4 times the usual spread"\n- runs in the existing SQL, no Python dependency',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'air-energy-1',
+        title: 'Anomaly band drawn on the building chart',
+        files: [['air-anomaly.png', 'Rue Pasteur 12, the boiler stayed in winter mode']],
+      },
+      { do: 'log', kind: 'problem', by: 'air-energy-1', title: 'The z-score flags every Monday for office buildings' },
+      {
+        do: 'log',
+        kind: 'solution',
+        by: 'air-energy-1',
+        title: 'Each day is compared with the same weekday of the previous 4 weeks',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'air-energy-1',
+        title: 'False positives down from 6.2 to 1.4 per month on the annotated set',
+      },
+      comment('Super. Ajoute un export CSV du mois affiché, les gestionnaires le demandent.'),
+      { do: 'log', kind: 'progress', by: 'air-energy-1', title: 'CSV export of the displayed month' },
+      { do: 'log', kind: 'problem', by: 'air-energy-1', title: 'Accents are broken when Excel opens the CSV' },
+      {
+        do: 'log',
+        kind: 'solution',
+        by: 'air-energy-1',
+        title: 'The CSV starts with a UTF-8 BOM, Excel shows « Résidence Iris » correctly',
+      },
+      claim('air-energy-2'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'air-energy-2',
+        title: 'Read the timeline and the branch, resuming with the end-to-end tests',
+      },
+      { do: 'log', kind: 'progress', by: 'air-energy-2', title: 'End-to-end tests: 14 scenarios, all green' },
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'air-energy-2',
+        title: 'The chart takes 2.4 s to render for a 14 building portfolio',
+      },
+      {
+        do: 'log',
+        kind: 'solution',
+        by: 'air-energy-2',
+        title: 'Monthly aggregation on the server: payload from 1.8 MB to 46 KB, render in 220 ms',
+      },
+      {
+        do: 'log',
+        kind: 'decision',
+        by: 'air-energy-2',
+        title: 'Kept Chart.js rather than moving to ECharts',
+        body: 'ECharts rendered 40 ms faster, not worth a second chart library.',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'air-energy-2',
+        title: 'Checked dark mode and the 1280 px layout of the office laptops',
+      },
+      { do: 'pr', url: 'https://github.com/airbuilding/app/pull/1187', by: 'air-energy-2' },
+      {
+        do: 'log',
+        kind: 'summary',
+        by: 'air-energy-2',
+        title: 'Energy dashboard ready: consumption, cost and anomalies per building',
+        body: '**For managers**: one page per month with the consumption and cost of each building, anomalies highlighted, CSV export.\n\n**Verified**: 14 end-to-end scenarios, 2 years of real data, dark mode, 1280 px.\n\n**Left out**: slow drifts over several weeks are not detected (see the report), a trend indicator could cover them later.',
+        files: [
+          ['air-dashboard.png', 'Dashboard, October 2026'],
+          ['air-anomaly.png', 'Anomaly detail'],
+        ],
+        links: [['https://github.com/airbuilding/app/pull/1187', 'PR #1187']],
+      },
+    ],
+  },
+  {
+    app: 'airbuilding',
+    title: 'Tenants receive duplicate maintenance notifications by email',
+    type: 'bug',
+    priority: 'high',
+    tags: ['email'],
+    ageHours: 26,
+    lastMinutesAgo: 12,
+    steps: [
+      claim('air-mail'),
+      { do: 'log', kind: 'progress', by: 'air-mail', title: 'Found 312 duplicates in the mail log over 30 days' },
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'air-mail',
+        title: 'The queue worker retries on timeout even when the SMTP server accepted the mail',
+      },
+      {
+        do: 'log',
+        kind: 'question',
+        by: 'air-mail',
+        title: 'Dedupe on the server, or fix the retry logic in the worker?',
+        body: 'An idempotency key per notification is safer (covers every cause) and takes half a day. Fixing the retry only covers this cause but is a one line change.',
+      },
+    ],
+  },
+  {
+    app: 'airbuilding',
+    title: 'Migrate the tenants table to UUID primary keys',
+    type: 'chore',
+    priority: 'normal',
+    tags: ['database'],
+    ageHours: 8,
+    lastMinutesAgo: 22,
+    steps: [
+      claim('air-uuid'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'air-uuid',
+        title: 'Migration script written, dry run on a copy of production: 38 s',
+      },
+      {
+        do: 'log',
+        kind: 'decision',
+        by: 'air-uuid',
+        title: 'The old integer ids stay in a legacy_id column for 3 months',
+        body: 'Two partner integrations still send integer ids.',
+      },
+    ],
+  },
+  {
+    app: 'airbuilding',
+    title: 'Import en masse des locataires depuis un CSV',
+    type: 'feature',
+    priority: 'normal',
+    tags: ['import', 'tenants'],
+    ageHours: 60,
+    lastMinutesAgo: 50 * 60,
+    body: [
+      "Les gestionnaires saisissent aujourd'hui les locataires un par un. Ils veulent importer le fichier exporté de leur ancien logiciel.",
+      '',
+      '## Format attendu',
+      '',
+      '| Colonne | Obligatoire | Exemple |',
+      '| --- | --- | --- |',
+      '| `lot` | oui | B-204 |',
+      '| `nom` | oui | Martin |',
+      '| `email` | non | c.martin@example.fr |',
+      '| `entree` | oui | 2024-09-01 |',
+      '',
+      '## Exemple',
+      '',
+      '```csv',
+      'lot;nom;email;entree',
+      'B-204;Martin;c.martin@example.fr;2024-09-01',
+      'B-205;Nguyen;;2023-03-15',
+      '```',
+      '',
+      '## Ce qui est attendu',
+      '',
+      '- [x] Détecter le séparateur (`;` ou `,`) automatiquement',
+      '- [ ] Prévisualiser les 20 premières lignes avant import',
+      "- [ ] Rapport d'erreurs ligne par ligne, sans bloquer les lignes valides",
+      '- [ ] Import idempotent : relancer le même fichier ne crée pas de doublons',
+      '',
+      '> Attention : certains exports contiennent des dates au format `01/09/2024`.',
+      '',
+      "Voir aussi la [documentation de l'ancien logiciel](https://example.com/docs/export).",
+    ].join('\n'),
+    steps: [comment("Le fichier d'exemple du syndic Foncia est dans le drive, dossier Imports.")],
+  },
+  {
+    app: 'airbuilding',
+    title: 'Lease end dates shift by one day for tenants in overseas territories',
+    type: 'bug',
+    priority: 'low',
+    ageHours: 300,
+    lastMinutesAgo: 200 * 60,
+    steps: [
+      claim('air-dates'),
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'air-dates',
+        title: 'Dates are stored at midnight UTC, displayed in Europe/Paris',
+      },
+      { do: 'log', kind: 'solution', by: 'air-dates', title: 'Lease dates become plain dates (no time, no zone)' },
+      { do: 'log', kind: 'summary', by: 'air-dates', title: 'Lease dates no longer shift, whatever the time zone' },
+      status('done'),
+    ],
+  },
+  {
+    app: 'loto',
+    title: 'Page statistiques : fréquence de sortie de chaque numéro depuis 2019',
+    type: 'feature',
+    priority: 'normal',
+    tags: ['stats', 'seo'],
+    body: 'Une grille des 49 numéros, colorée selon leur fréquence de sortie, avec le détail au survol.',
+    ageHours: 6,
+    lastMinutesAgo: 9,
+    steps: [
+      claim('loto-stats'),
+      { do: 'log', kind: 'progress', by: 'loto-stats', title: 'Import des 1 012 tirages depuis 2019 terminé' },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'loto-stats',
+        title: 'Grille de fréquence affichée, reste le détail au survol',
+        files: [['loto-stats.png', 'Grille des 49 numéros']],
+      },
+    ],
+  },
+  {
+    app: 'loto',
+    title: 'Les résultats du samedi s’affichent avec un jour de décalage',
+    type: 'bug',
+    priority: 'high',
+    tags: ['dates'],
+    body: 'Signalé par 3 utilisateurs : le tirage du samedi soir apparaît daté du dimanche. Probablement le fuseau horaire du serveur (UTC).',
+    ageHours: 14,
+    lastMinutesAgo: 14 * 60,
+    steps: [],
+  },
+  {
+    app: 'loto',
+    title: 'Simulateur : « et si j’avais joué les mêmes numéros depuis 10 ans ? »',
+    type: 'idea',
+    priority: 'normal',
+    status: 'backlog',
+    createdBy: 'scout',
+    ageHours: 90,
+    lastMinutesAgo: 90 * 60,
+    steps: [],
+  },
+  {
+    app: 'loto',
+    title: 'Remplacer Moment.js par date-fns',
+    type: 'chore',
+    priority: 'low',
+    ageHours: 400,
+    lastMinutesAgo: 310 * 60,
+    steps: [
+      comment('Plus nécessaire : on passe à Temporal avec la refonte.'),
+      status('dropped', 'Remplacé par la migration vers Temporal'),
+    ],
+  },
+  {
+    app: 'cardslot',
+    title: 'Scanner misreads holo cards under warm light',
+    type: 'bug',
+    priority: 'urgent',
+    tags: ['scanner', 'ocr'],
+    body: 'Several users report wrong prices for holo cards. All photos were taken indoors in the evening.',
+    ageHours: 20,
+    lastMinutesAgo: 26,
+    steps: [
+      claim('card-scan'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'card-scan',
+        title: 'Reproduced with 6 holo cards under a 2700 K lamp: 4 misreads',
+      },
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'card-scan',
+        title: 'Glare on the holo foil hides the card number, OCR falls back to the artwork match',
+        files: [['card-scanner.png', 'Charizard ex read as Charmander, confidence 41 %']],
+      },
+      {
+        do: 'log',
+        kind: 'question',
+        by: 'card-scan',
+        title: 'Can we ask the user to tilt the card when confidence is below 60 %?',
+        body: 'It adds a step for about 1 scan in 10, and avoids wrong prices. The alternative is a software glare filter: 2 to 3 days of work, uncertain result.',
+      },
+    ],
+  },
+  {
+    app: 'cardslot',
+    title:
+      'Price history chart: show the 30, 90 and 365 day trends with the lowest and highest sale, and let the user switch the currency between EUR, USD and GBP without reloading the collection',
+    type: 'feature',
+    priority: 'normal',
+    tags: ['prices', 'charts', 'currency'],
+    ageHours: 120,
+    lastMinutesAgo: 100 * 60,
+    steps: [],
+  },
+  {
+    app: 'cardslot',
+    title: 'Collection export to CSV and JSON',
+    type: 'feature',
+    priority: 'high',
+    tags: ['export'],
+    ageHours: 40,
+    lastMinutesAgo: 160,
+    steps: [
+      claim('card-export'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'card-export',
+        title: 'Export endpoint streams the collection, 5 000 cards in 0.8 s',
+      },
+      {
+        do: 'log',
+        kind: 'decision',
+        by: 'card-export',
+        title: 'Prices are exported in EUR with 2 decimals, whatever the display currency',
+      },
+      {
+        do: 'log',
+        kind: 'summary',
+        by: 'card-export',
+        title: 'Collections export to CSV and JSON from the settings screen',
+        body: 'Sample export attached. Columns follow the import format, so an export can be re-imported.',
+        files: [['export.csv', 'Sample export, 4 cards']],
+        links: [['https://github.com/cardslot/app/pull/88', 'PR #88']],
+      },
+    ],
+  },
+  {
+    app: 'cardslot',
+    title: 'Scan a whole binder page at once',
+    type: 'idea',
+    priority: 'low',
+    status: 'backlog',
+    ageHours: 500,
+    lastMinutesAgo: 500 * 60,
+    steps: [],
+  },
+  {
+    app: 'artizap',
+    title: 'Checkout: the shipping cost disappears when the address changes',
+    type: 'bug',
+    priority: 'normal',
+    tags: ['checkout'],
+    ageHours: 28,
+    lastMinutesAgo: 190,
+    steps: [
+      claim('art-checkout'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'art-checkout',
+        title: 'Reproduced: changing the postcode clears the shipping line',
+      },
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'art-checkout',
+        title: "The shipping quote request is cancelled by the address form's debounce",
+        files: [['art-checkout.png', 'Shipping line empty after editing the postcode']],
+      },
+    ],
+  },
+  {
+    app: 'artizap',
+    title: 'Artisan profile: gallery of past work with drag and drop reordering',
+    type: 'feature',
+    priority: 'normal',
+    tags: ['profile'],
+    ageHours: 70,
+    lastMinutesAgo: 70 * 60,
+    steps: [],
+  },
+  {
+    app: 'artizap',
+    title: 'Upgrade the API to Laravel 12',
+    type: 'chore',
+    priority: 'normal',
+    ageHours: 220,
+    lastMinutesAgo: 190 * 60,
+    steps: [
+      claim('art-deps'),
+      { do: 'log', kind: 'progress', by: 'art-deps', title: 'Laravel 12 installed, 2 deprecated helpers replaced' },
+      { do: 'log', kind: 'summary', by: 'art-deps', title: 'API on Laravel 12, test suite green (418 tests)' },
+      status('done'),
+    ],
+  },
+  {
+    app: 'docket',
+    title: 'Keyboard shortcuts cheat sheet in the UI',
+    type: 'feature',
+    priority: 'normal',
+    ageHours: 10,
+    lastMinutesAgo: 10 * 60,
+    steps: [],
+  },
+  {
+    app: 'docket',
+    title: 'Notify on macOS when a ticket gets blocked',
+    type: 'idea',
+    priority: 'normal',
+    status: 'backlog',
+    ageHours: 33,
+    lastMinutesAgo: 33 * 60,
+    steps: [],
+  },
+  {
+    app: 'docket',
+    title: '`docket list` misaligns columns when an app prefix is long',
+    type: 'bug',
+    priority: 'low',
+    ageHours: 4,
+    lastMinutesAgo: 4 * 60,
+    steps: [],
+  },
+];

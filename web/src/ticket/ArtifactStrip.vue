@@ -41,9 +41,7 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s2);
-  padding-bottom: 6px;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 </style>

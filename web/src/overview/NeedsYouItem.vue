@@ -66,6 +66,7 @@ function openArtifact(artifact: Artifact): void {
       placeholder="Your answer. The ticket goes back to todo for an agent."
       then="todo"
       require-text
+      compact
       :rows="2"
     />
     <ReviewActions v-else :ticket-id="ticket.id" />

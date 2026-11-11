@@ -12,7 +12,7 @@ import WorkingRow from '../overview/WorkingRow.vue';
 
 // Sessions start and stop without touching the database, so they are polled on top of live updates.
 const SESSION_POLL_MS = 10_000;
-const ACTIVITY_SHOWN = 30;
+const ACTIVITY_SHOWN = 20;
 
 const needsYou = useResource(loadNeedsYou);
 const working = useResource(() => fetchTickets({ statuses: ['doing'] }));
@@ -93,11 +93,8 @@ function lastMove(ticket: TicketSummary): string {
       </div>
 
       <aside class="rail">
-        <section v-if="untracked.length" class="section">
-          <h2 class="heading small">
-            Untracked sessions
-            <span class="count num">{{ untracked.length }}</span>
-          </h2>
+        <section v-if="untracked.length" class="section quiet-section">
+          <h2 class="heading small">Running without a ticket</h2>
           <LiveSessions :sessions="untracked" />
         </section>
 
@@ -156,6 +153,11 @@ function lastMove(ticket: TicketSummary): string {
 .count.attention {
   background: var(--amber-soft);
   color: var(--amber);
+}
+
+.quiet-section .heading {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
 }
 
 .stack {

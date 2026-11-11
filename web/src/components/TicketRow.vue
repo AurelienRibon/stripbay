@@ -48,7 +48,7 @@ async function setPriority(priority: Priority): Promise<void> {
           :is="KIND_META[ticket.lastEvent.kind].icon"
           :class="['kind', `tone-${KIND_META[ticket.lastEvent.kind].tone}`]"
         />
-        {{ ticket.lastEvent.title }}
+        <span class="truncate">{{ ticket.lastEvent.title }}</span>
       </template>
     </span>
 

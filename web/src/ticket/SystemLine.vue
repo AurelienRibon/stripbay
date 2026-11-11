@@ -21,6 +21,11 @@ function parseStatusChange(title: string): { from: TicketStatus; to: TicketStatu
   return isStatus(from) && isStatus(to) ? { from, to } : null;
 }
 
+// Session ids are UUIDs: their first block is enough to tell them apart.
+function shortIds(text: string): string {
+  return text.replace(/\b([0-9a-f]{8})(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/g, '$1');
+}
+
 function isStatus(value: string): value is TicketStatus {
   return Object.hasOwn(STATUS_META, value);
 }
@@ -37,7 +42,7 @@ function isStatus(value: string): value is TicketStatus {
         <span class="by">by {{ who }}</span>
       </template>
       <template v-else>
-        {{ event.title }}
+        {{ shortIds(event.title) }}
         <span class="by">by {{ who }}</span>
       </template>
       <RelTime :at="event.createdAt" class="time" />

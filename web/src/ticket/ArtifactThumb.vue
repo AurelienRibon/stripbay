@@ -25,7 +25,9 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
       <FileCode2 v-if="artifact.kind === 'html'" />
       <Link2 v-else-if="artifact.kind === 'link'" />
       <FileText v-else />
-      <span class="label truncate">{{ artifact.kind === 'link' ? hostname(artifact.url) : artifact.name }}</span>
+      <span class="label truncate">{{
+        artifact.kind === 'link' ? hostname(artifact.url) : artifact.caption || artifact.name
+      }}</span>
     </span>
   </button>
 </template>

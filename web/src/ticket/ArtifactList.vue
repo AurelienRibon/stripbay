@@ -126,7 +126,9 @@ figcaption {
 }
 
 .video video {
-  width: min(100%, 560px);
+  width: auto;
+  max-width: min(100%, 560px);
+  max-height: 420px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: #000;

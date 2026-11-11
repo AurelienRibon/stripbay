@@ -1,0 +1,184 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createApp } from '../src/core/apps';
+import type { Attachment } from '../src/core/artifacts';
+import { claimTicket } from '../src/core/claim';
+import { USER, type AgentCaller, type Caller } from '../src/core/context';
+import { openStore, type Store } from '../src/core/db';
+import { addEntry } from '../src/core/journal';
+import type { LiveMap } from '../src/core/live';
+import { createTicket, setStatus, updateTicket } from '../src/core/tickets';
+import { makeAssets, type AssetName } from './demo/assets';
+import {
+  DEMO_APPS,
+  DEMO_SESSIONS,
+  DEMO_TICKETS,
+  UNTRACKED_SESSIONS,
+  projectDir,
+  type DemoTicket,
+  type Step,
+} from './demo/tickets';
+
+// Wipes $DOCKET_HOME and fills it with demo data to develop and screenshot the web UI:
+//   DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts
+// Fake running Claude Code sessions go to $DOCKET_HOME/claude: serve with CLAUDE_CONFIG_DIR pointing there.
+
+const NO_LIVE: LiveMap = new Map();
+
+// A ticket's creation (step null) or one of its steps, at the time it is pretended to happen.
+interface Action {
+  spec: DemoTicket;
+  step: Step | null;
+  at: number;
+}
+
+const home = demoHome();
+reset(home);
+const store = openStore(home);
+const asset = await makeAssets(join(home, 'seed-assets'));
+for (const app of DEMO_APPS) createApp(store, { ...app, paths: [projectDir(app.key)] });
+
+// Replaying every step in time order keeps event ids chronological across tickets, as in real use.
+const ids = new Map<DemoTicket, string>();
+const actions = DEMO_TICKETS.flatMap(schedule).sort((a, b) => a.at - b.at);
+for (const action of actions) play(store, action, ids, asset);
+for (const id of ids.values()) alignDates(store, id);
+writeLiveSessions(join(home, 'claude', 'sessions'));
+
+console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
+  DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_PORT=7879 docket serve`);
+
+// Creation at `ageHours` ago, the last step at `lastMinutesAgo`, the others in between at uneven gaps.
+function schedule(spec: DemoTicket): Action[] {
+  const now = Date.now();
+  const end = now - spec.lastMinutesAgo * 60_000;
+  const start = Math.min(now - spec.ageHours * 3_600_000, end);
+  const times = spread(start, end, spec.steps.length + 1);
+  return [null, ...spec.steps].map((step, index) => ({ spec, step, at: times[index] ?? end }));
+}
+
+// Runs the action, then dates the events it wrote.
+function play(store: Store, action: Action, ids: Map<DemoTicket, string>, asset: (name: AssetName) => string): void {
+  const before = store.db.query<{ id: number }, []>('SELECT coalesce(max(id), 0) AS id FROM events').get()?.id ?? 0;
+  const { spec, step } = action;
+  if (step === null) {
+    const { app, title, type, priority, body, tags, status } = spec;
+    const creator = spec.createdBy ? agent(spec.createdBy) : USER;
+    ids.set(spec, createTicket(store, { app, title, type, priority, body, tags, status }, creator).id);
+  } else {
+    const id = ids.get(spec);
+    if (!id) throw new Error(`"${spec.title}" has a step before its creation`);
+    runStep(store, id, step, asset);
+  }
+  store.db.run('UPDATE events SET created_at = ? WHERE id > ?', [new Date(action.at).toISOString(), before]);
+}
+
+function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) => string): void {
+  if (step.do === 'claim') claimTicket(store, id, agent(step.by), NO_LIVE);
+  else if (step.do === 'status') setStatus(store, id, step.status, caller(step.by), step.note);
+  else if (step.do === 'pr') updateTicket(store, id, { prUrl: step.url }, agent(step.by));
+  else {
+    const attachments: Attachment[] = [
+      ...(step.files ?? []).map(([name, caption]): Attachment => ({ type: 'file', path: asset(name), caption })),
+      ...(step.links ?? []).map(([url, label]): Attachment => ({ type: 'link', url, label })),
+    ];
+    addEntry(store, id, { kind: step.kind, title: step.title, body: step.body, attachments }, caller(step.by));
+  }
+}
+
+// The ticket, artifact and session dates follow the (backdated) events.
+function alignDates(store: Store, ticketId: string): void {
+  store.db.run(
+    `UPDATE artifacts SET created_at = (SELECT created_at FROM events WHERE events.id = artifacts.event_id)
+     WHERE ticket_id = ?`,
+    [ticketId],
+  );
+  store.db.run(
+    `UPDATE tickets SET
+       created_at = (SELECT min(created_at) FROM events WHERE ticket_id = tickets.id),
+       updated_at = (SELECT max(created_at) FROM events WHERE ticket_id = tickets.id),
+       closed_at = CASE WHEN closed_at IS NULL THEN NULL
+                   ELSE (SELECT max(created_at) FROM events WHERE ticket_id = tickets.id) END
+     WHERE id = ?`,
+    [ticketId],
+  );
+  store.db.run(
+    `UPDATE sessions SET
+       first_seen_at = coalesce((SELECT min(created_at) FROM events e
+         WHERE e.ticket_id = sessions.ticket_id AND e.session_id = sessions.session_id), first_seen_at),
+       last_seen_at = coalesce((SELECT max(created_at) FROM events e
+         WHERE e.ticket_id = sessions.ticket_id AND e.session_id = sessions.session_id), last_seen_at)
+     WHERE ticket_id = ?`,
+    [ticketId],
+  );
+}
+
+// Claude Code writes one <pid>.json per running session. pid 1 always exists (kill(1, 0) answers EPERM,
+// which Docket reads as alive), so these sessions look live for as long as the files exist.
+function writeLiveSessions(dir: string): void {
+  mkdirSync(dir, { recursive: true });
+  const tracked = Object.entries(DEMO_SESSIONS).flatMap(([key, session]) =>
+    session.live
+      ? [{ sessionId: sessionId(key), name: session.name, cwd: projectDir(session.app), status: session.live }]
+      : [],
+  );
+  const untracked = UNTRACKED_SESSIONS.map((session) => ({ ...session, cwd: projectDir(session.dir) }));
+  [...tracked, ...untracked].forEach((session, index) => {
+    const file = { pid: 1, sessionId: session.sessionId, cwd: session.cwd, name: session.name, status: session.status };
+    writeFileSync(
+      join(dir, `${90001 + index}.json`),
+      JSON.stringify({ ...file, updatedAt: Date.now() - index * 47_000 }),
+    );
+  });
+}
+
+function agent(key: string): AgentCaller {
+  const session = DEMO_SESSIONS[key];
+  if (!session) throw new Error(`Unknown demo session "${key}"`);
+  return {
+    author: 'agent',
+    sessionId: sessionId(key),
+    cwd: projectDir(session.app),
+    branch: session.branch,
+    name: session.name,
+  };
+}
+
+function caller(key: string | undefined): Caller {
+  return key ? agent(key) : USER;
+}
+
+// Stable, UUID-shaped session ids, so links to sessions survive a reseed.
+function sessionId(key: string): string {
+  const hex = new Bun.CryptoHasher('md5').update(key).digest('hex');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20, 32)].join('-');
+}
+
+// `count` instants from start to end, with uneven gaps like real work.
+function spread(start: number, end: number, count: number): number[] {
+  if (count <= 1) return [start];
+  const gaps = Array.from({ length: count - 1 }, (_, index) => 0.4 + ((index * 7919) % 13) / 8);
+  const total = gaps.reduce((sum, gap) => sum + gap, 0);
+  let at = start;
+  return [start, ...gaps.map((gap) => (at += ((end - start) * gap) / total))];
+}
+
+function demoHome(): string {
+  const value = process.env.DOCKET_HOME;
+  if (!value) fail('Set DOCKET_HOME to a scratch directory (it is wiped), for example DOCKET_HOME=/tmp/docket-demo');
+  const dir = resolve(value);
+  if (dir === resolve(homedir(), '.docket')) fail('Refusing to wipe the real data dir ~/.docket');
+  return dir;
+}
+
+function reset(dir: string): void {
+  for (const name of ['docket.db', 'docket.db-wal', 'docket.db-shm', 'artifacts', 'claude', 'seed-assets']) {
+    rmSync(join(dir, name), { recursive: true, force: true });
+  }
+}
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
