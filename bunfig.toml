@@ -1,0 +1,1 @@
+# Passed explicitly by bin/docket so that a bunfig.toml in the caller's cwd is never loaded.

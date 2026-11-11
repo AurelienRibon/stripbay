@@ -1,0 +1,20 @@
+{
+  "name": "docket",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "docket": "bin/docket"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "serve": "bun src/server/main.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "prettier": "^3.10.0",
+    "typescript": "^7.0.2"
+  }
+}

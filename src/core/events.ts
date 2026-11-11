@@ -1,0 +1,99 @@
+import { artifactsByEvent } from './artifacts';
+import { callerSessionId, type Caller } from './context';
+import type { Store } from './db';
+import { DocketError } from './errors';
+import type { ActivityItem, Author, EventKind, TicketEvent } from './types';
+
+export interface EventInput {
+  kind: EventKind;
+  title: string;
+  body?: string;
+}
+
+export interface ActivityFilter {
+  limit: number;
+  app?: string; // App.key
+}
+
+// Inserts an event and marks the ticket as updated. Runs inside the caller's transaction.
+export function insertEvent(store: Store, ticketId: string, input: EventInput, caller: Caller, at: string): number {
+  store.db.query('UPDATE tickets SET updated_at = ? WHERE id = ?').run(at, ticketId);
+  const row = store.db
+    .query<{ id: number }, [string, string, string, string, string, string | null, string]>(
+      `INSERT INTO events (ticket_id, kind, author, title, body, session_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    )
+    .get(ticketId, input.kind, caller.author, input.title, input.body ?? '', callerSessionId(caller), at);
+  if (!row) throw new Error('Event insert returned no id');
+  return row.id;
+}
+
+// Events of a ticket, oldest first.
+export function listEvents(store: Store, ticketId: string): TicketEvent[] {
+  const rows = store.db.query<EventRow, [string]>('SELECT * FROM events WHERE ticket_id = ? ORDER BY id').all(ticketId);
+  return withArtifacts(store, rows, toEvent);
+}
+
+export function getEvent(store: Store, eventId: number): TicketEvent {
+  const rows = store.db.query<EventRow, [number]>('SELECT * FROM events WHERE id = ?').all(eventId);
+  const [event] = withArtifacts(store, rows, toEvent);
+  if (!event) throw new DocketError('not_found', `Event #${eventId} not found`);
+  return event;
+}
+
+// Latest events across tickets, newest first.
+export function listActivity(store: Store, filter: ActivityFilter): ActivityItem[] {
+  const rows = store.db
+    .query<ActivityRow, [string | null, string | null, number]>(
+      `SELECT e.*, t.title AS ticket_title, t.app AS app FROM events e JOIN tickets t ON t.id = e.ticket_id
+       WHERE (? IS NULL OR t.app = ?) ORDER BY e.id DESC LIMIT ?`,
+    )
+    .all(filter.app ?? null, filter.app ?? null, filter.limit);
+  return withArtifacts(store, rows, (row, artifacts) => ({
+    ...toEvent(row, artifacts),
+    ticketTitle: row.ticket_title,
+    app: row.app,
+  }));
+}
+
+interface EventRow {
+  id: number;
+  ticket_id: string;
+  kind: EventKind;
+  author: Author;
+  title: string;
+  body: string;
+  session_id: string | null;
+  created_at: string;
+}
+
+interface ActivityRow extends EventRow {
+  ticket_title: string;
+  app: string;
+}
+
+function withArtifacts<R extends EventRow, T>(
+  store: Store,
+  rows: R[],
+  build: (row: R, artifacts: TicketEvent['artifacts']) => T,
+): T[] {
+  const artifacts = artifactsByEvent(
+    store,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => build(row, artifacts.get(row.id) ?? []));
+}
+
+function toEvent(row: EventRow, artifacts: TicketEvent['artifacts']): TicketEvent {
+  return {
+    id: row.id,
+    ticketId: row.ticket_id,
+    kind: row.kind,
+    author: row.author,
+    title: row.title,
+    body: row.body,
+    sessionId: row.session_id,
+    artifacts,
+    createdAt: row.created_at,
+  };
+}

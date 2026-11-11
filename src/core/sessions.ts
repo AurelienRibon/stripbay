@@ -1,0 +1,80 @@
+import type { Caller } from './context';
+import type { Store } from './db';
+import type { LiveMap } from './live';
+import type { LiveSession, TicketSession } from './types';
+
+const MAIN_BRANCHES = new Set(['main', 'master']);
+
+// Remembers that an agent session worked on the ticket, and the feature branch it works on.
+// Runs inside the caller's transaction. No-op for the user.
+export function recordAgent(store: Store, ticketId: string, caller: Caller, at: string): void {
+  if (caller.author !== 'agent') return;
+  store.db
+    .query(
+      `INSERT INTO sessions (ticket_id, session_id, cwd, branch, name, first_seen_at, last_seen_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (ticket_id, session_id) DO UPDATE SET cwd = excluded.cwd, branch = excluded.branch,
+         name = coalesce(excluded.name, sessions.name), last_seen_at = excluded.last_seen_at`,
+    )
+    .run(ticketId, caller.sessionId, caller.cwd, caller.branch, caller.name, at, at);
+  if (caller.branch && !MAIN_BRANCHES.has(caller.branch)) {
+    store.db.query('UPDATE tickets SET branch = ? WHERE id = ?').run(caller.branch, ticketId);
+  }
+}
+
+// Sessions of each given ticket, most recently seen first.
+export function sessionsByTicket(store: Store, ticketIds: string[], live: LiveMap): Map<string, TicketSession[]> {
+  const rows = store.db
+    .query<SessionRow, [string]>(
+      `SELECT * FROM sessions WHERE ticket_id IN (SELECT value FROM json_each(?))
+       ORDER BY last_seen_at DESC, rowid DESC`,
+    )
+    .all(JSON.stringify(ticketIds));
+  const byTicket = new Map<string, TicketSession[]>();
+  for (const row of rows) byTicket.set(row.ticket_id, [...(byTicket.get(row.ticket_id) ?? []), toSession(row, live)]);
+  return byTicket;
+}
+
+export function ticketSessions(store: Store, ticketId: string, live: LiveMap): TicketSession[] {
+  return sessionsByTicket(store, [ticketId], live).get(ticketId) ?? [];
+}
+
+// Every running Claude Code session, with the tickets it worked on.
+export function listLiveSessions(store: Store, live: LiveMap): LiveSession[] {
+  const rows = store.db
+    .query<{ session_id: string; ticket_id: string }, [string]>(
+      `SELECT session_id, ticket_id FROM sessions WHERE session_id IN (SELECT value FROM json_each(?))
+       ORDER BY last_seen_at DESC`,
+    )
+    .all(JSON.stringify([...live.keys()]));
+  return [...live.values()]
+    .map((session) => ({
+      ...session,
+      ticketIds: rows.filter((row) => row.session_id === session.sessionId).map((row) => row.ticket_id),
+    }))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+interface SessionRow {
+  ticket_id: string;
+  session_id: string;
+  cwd: string;
+  branch: string | null;
+  name: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+}
+
+function toSession(row: SessionRow, live: LiveMap): TicketSession {
+  const running = live.get(row.session_id);
+  return {
+    ticketId: row.ticket_id,
+    sessionId: row.session_id,
+    cwd: row.cwd,
+    branch: row.branch,
+    name: row.name,
+    firstSeenAt: row.first_seen_at,
+    lastSeenAt: row.last_seen_at,
+    live: running ? { pid: running.pid, status: running.status, name: running.name } : null,
+  };
+}

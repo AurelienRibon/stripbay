@@ -1,0 +1,292 @@
+import type { SQLQueryBindings } from 'bun:sqlite';
+import { getApp } from './apps';
+import { removeTicketArtifacts } from './artifacts';
+import type { Caller } from './context';
+import { nowIso, writeTx, type Store } from './db';
+import { DocketError } from './errors';
+import { insertEvent, listEvents } from './events';
+import type { LiveMap } from './live';
+import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
+import {
+  PRIORITIES,
+  type Author,
+  type EventKind,
+  type Priority,
+  type Ticket,
+  type TicketDetail,
+  type TicketStatus,
+  type TicketSummary,
+  type TicketType,
+} from './types';
+import { cleanTags, parseStringList, requireText } from './validate';
+
+export interface NewTicket {
+  app: string; // key or prefix
+  title: string;
+  type?: TicketType;
+  priority?: Priority;
+  status?: TicketStatus;
+  body?: string;
+  tags?: string[];
+}
+
+export interface TicketPatch {
+  title?: string;
+  body?: string;
+  type?: TicketType;
+  priority?: Priority;
+  status?: TicketStatus;
+  tags?: string[];
+  branch?: string | null;
+  prUrl?: string | null;
+}
+
+export interface TicketFilter {
+  app?: string; // App.key
+  statuses?: TicketStatus[];
+  type?: TicketType;
+  tag?: string;
+  search?: string;
+  openOnly?: boolean; // everything but done and dropped
+}
+
+const CLOSED_STATUSES: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
+
+export function createTicket(store: Store, input: NewTicket, caller: Caller): Ticket {
+  const app = getApp(store, input.app);
+  const title = requireText(input.title, 'Title');
+  const type = input.type ?? 'feature';
+  const status = input.status ?? (type === 'idea' ? 'backlog' : 'todo');
+  return writeTx(store, () => {
+    const at = nowIso();
+    const seq = allocateSeq(store, app.key);
+    const id = `${app.prefix}-${seq}`;
+    store.db
+      .query(
+        `INSERT INTO tickets (id, app, seq, type, status, priority, title, body, tags, created_by, created_at, updated_at, closed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        app.key,
+        seq,
+        type,
+        status,
+        input.priority ?? 'normal',
+        title,
+        input.body ?? '',
+        JSON.stringify(cleanTags(input.tags ?? [])),
+        caller.author,
+        at,
+        at,
+        CLOSED_STATUSES.has(status) ? at : null,
+      );
+    insertEvent(store, id, { kind: 'system', title: 'Created' }, caller, at);
+    return getTicket(store, id);
+  });
+}
+
+// Ticket ids are case-insensitive on input: "stoic-12" finds STOIC-12.
+export function getTicket(store: Store, ref: string): Ticket {
+  const id = ref.trim().toUpperCase();
+  const row = store.db.query<TicketRow, [string]>('SELECT * FROM tickets WHERE id = ?').get(id);
+  if (!row) throw new DocketError('not_found', `Ticket ${id} not found`);
+  return toTicket(row);
+}
+
+export function getTicketDetail(store: Store, ref: string, live: LiveMap): TicketDetail {
+  const ticket = getTicket(store, ref);
+  return { ...ticket, events: listEvents(store, ticket.id), sessions: ticketSessions(store, ticket.id, live) };
+}
+
+// Sorted by priority, then app, then seq.
+export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): TicketSummary[] {
+  const { where, params } = filterSql(filter);
+  const rows = store.db
+    .query<SummaryRow, SQLQueryBindings[]>(
+      `SELECT t.*,
+         (SELECT count(*) FROM events e WHERE e.ticket_id = t.id AND e.kind != 'system') AS event_count,
+         (SELECT count(*) FROM artifacts a WHERE a.ticket_id = t.id) AS artifact_count,
+         last.kind AS last_kind, last.title AS last_title, last.created_at AS last_at
+       FROM tickets t
+       LEFT JOIN events last ON last.id = (SELECT max(id) FROM events WHERE ticket_id = t.id)
+       ${where}
+       ORDER BY ${priorityRankSql('t.priority')}, t.app, t.seq`,
+    )
+    .all(...params);
+  const sessions = sessionsByTicket(
+    store,
+    rows.map((row) => row.id),
+    live,
+  );
+  return rows.map((row) => toSummary(row, sessions.get(row.id) ?? []));
+}
+
+export function updateTicket(store: Store, ref: string, patch: TicketPatch, caller: Caller): Ticket {
+  return writeTx(store, () => {
+    const at = nowIso();
+    const id = getTicket(store, ref).id;
+    recordAgent(store, id, caller, at); // before the update, so an explicit branch in the patch wins
+    const ticket = getTicket(store, id);
+    const next = applyPatch(ticket, patch);
+    store.db
+      .query(
+        `UPDATE tickets SET title = ?, body = ?, type = ?, priority = ?, tags = ?, branch = ?, pr_url = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .run(
+        next.title,
+        next.body,
+        next.type,
+        next.priority,
+        JSON.stringify(next.tags),
+        next.branch,
+        next.prUrl,
+        at,
+        ticket.id,
+      );
+    if (patch.status) changeStatus(store, ticket, patch.status, caller, at);
+    return getTicket(store, ticket.id);
+  });
+}
+
+export function setStatus(store: Store, ref: string, status: TicketStatus, caller: Caller, note = ''): Ticket {
+  return writeTx(store, () => {
+    const at = nowIso();
+    const ticket = getTicket(store, ref);
+    changeStatus(store, ticket, status, caller, at, note);
+    recordAgent(store, ticket.id, caller, at);
+    return getTicket(store, ticket.id);
+  });
+}
+
+export function deleteTicket(store: Store, ref: string): void {
+  const ticket = getTicket(store, ref);
+  writeTx(store, () => store.db.query('DELETE FROM tickets WHERE id = ?').run(ticket.id));
+  removeTicketArtifacts(store, ticket.id);
+}
+
+// Applies the status rules: closedAt follows done/dropped and every change is journaled.
+// Runs inside the caller's transaction. Returns false when the status is unchanged.
+export function changeStatus(
+  store: Store,
+  ticket: Ticket,
+  status: TicketStatus,
+  caller: Caller,
+  at: string,
+  note = '',
+): boolean {
+  if (ticket.status === status) return false;
+  const closedAt = CLOSED_STATUSES.has(status) ? (ticket.closedAt ?? at) : null;
+  store.db.query('UPDATE tickets SET status = ?, closed_at = ? WHERE id = ?').run(status, closedAt, ticket.id);
+  const title = `Status: ${ticket.status} → ${status}`;
+  insertEvent(store, ticket.id, { kind: 'system', title, body: note }, caller, at);
+  return true;
+}
+
+// SQL expression ranking a priority column, most urgent first. Built from PRIORITIES so the order lives in one place.
+export function priorityRankSql(column: string): string {
+  return `CASE ${column} ${PRIORITIES.map((priority, rank) => `WHEN '${priority}' THEN ${rank}`).join(' ')} END`;
+}
+
+interface TicketRow {
+  id: string;
+  app: string;
+  seq: number;
+  type: TicketType;
+  status: TicketStatus;
+  priority: Priority;
+  title: string;
+  body: string;
+  tags: string;
+  branch: string | null;
+  pr_url: string | null;
+  created_by: Author;
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+}
+
+interface SummaryRow extends TicketRow {
+  event_count: number;
+  artifact_count: number;
+  last_kind: EventKind | null;
+  last_title: string | null;
+  last_at: string | null;
+}
+
+function allocateSeq(store: Store, appKey: string): number {
+  const row = store.db
+    .query<{ seq: number }, [string]>(
+      'UPDATE apps SET next_seq = next_seq + 1 WHERE key = ? RETURNING next_seq - 1 AS seq',
+    )
+    .get(appKey);
+  if (!row) throw new DocketError('not_found', `Unknown app "${appKey}"`);
+  return row.seq;
+}
+
+function applyPatch(ticket: Ticket, patch: TicketPatch): Ticket {
+  return {
+    ...ticket,
+    title: patch.title === undefined ? ticket.title : requireText(patch.title, 'Title'),
+    body: patch.body ?? ticket.body,
+    type: patch.type ?? ticket.type,
+    priority: patch.priority ?? ticket.priority,
+    tags: patch.tags === undefined ? ticket.tags : cleanTags(patch.tags),
+    branch: patch.branch === undefined ? ticket.branch : patch.branch?.trim() || null,
+    prUrl: patch.prUrl === undefined ? ticket.prUrl : patch.prUrl?.trim() || null,
+  };
+}
+
+function filterSql(filter: TicketFilter): { where: string; params: SQLQueryBindings[] } {
+  const conditions: string[] = [];
+  const params: SQLQueryBindings[] = [];
+  const add = (sql: string, ...values: SQLQueryBindings[]) => {
+    conditions.push(sql);
+    params.push(...values);
+  };
+  if (filter.app) add('t.app = ?', filter.app);
+  if (filter.statuses?.length) add('t.status IN (SELECT value FROM json_each(?))', JSON.stringify(filter.statuses));
+  else if (filter.openOnly) add(`t.status NOT IN ('done', 'dropped')`);
+  if (filter.type) add('t.type = ?', filter.type);
+  if (filter.tag) add('EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ?)', filter.tag);
+  if (filter.search) {
+    const q = filter.search.toLowerCase();
+    add('(instr(lower(t.title), ?) > 0 OR instr(lower(t.body), ?) > 0 OR instr(lower(t.id), ?) > 0)', q, q, q);
+  }
+  return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
+}
+
+function toTicket(row: TicketRow): Ticket {
+  return {
+    id: row.id,
+    app: row.app,
+    seq: row.seq,
+    type: row.type,
+    status: row.status,
+    priority: row.priority,
+    title: row.title,
+    body: row.body,
+    tags: parseStringList(row.tags),
+    branch: row.branch,
+    prUrl: row.pr_url,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    closedAt: row.closed_at,
+  };
+}
+
+function toSummary(row: SummaryRow, sessions: TicketSummary['sessions']): TicketSummary {
+  const lastEvent =
+    row.last_kind && row.last_title !== null && row.last_at
+      ? { kind: row.last_kind, title: row.last_title, createdAt: row.last_at }
+      : null;
+  return {
+    ...toTicket(row),
+    eventCount: row.event_count,
+    artifactCount: row.artifact_count,
+    lastEvent,
+    sessions,
+  };
+}

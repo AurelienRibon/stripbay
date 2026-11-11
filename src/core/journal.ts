@@ -1,0 +1,38 @@
+import { checkAttachments, storeAttachments, type Attachment } from './artifacts';
+import type { Caller } from './context';
+import { nowIso, writeTx, type Store } from './db';
+import { DocketError } from './errors';
+import { getEvent, insertEvent } from './events';
+import { recordAgent } from './sessions';
+import { changeStatus, getTicket } from './tickets';
+import type { EventKind, TicketEvent, TicketStatus } from './types';
+import { requireText } from './validate';
+
+export interface NewEntry {
+  kind: EventKind;
+  title: string;
+  body?: string;
+  attachments?: Attachment[];
+}
+
+// A question blocks the ticket until the user answers; a summary hands it over for review.
+const STATUS_AFTER: Partial<Record<EventKind, TicketStatus>> = { question: 'blocked', summary: 'review' };
+
+// Adds a journal entry (any kind but system) with its artifacts, and applies the status it implies.
+export function addEntry(store: Store, ticketRef: string, entry: NewEntry, caller: Caller): TicketEvent {
+  if (entry.kind === 'system') throw new DocketError('invalid', 'System events are written by Docket itself');
+  const title = requireText(entry.title, 'Title');
+  const attachments = entry.attachments ?? [];
+  checkAttachments(attachments);
+  const eventId = writeTx(store, () => {
+    const at = nowIso();
+    const ticket = getTicket(store, ticketRef);
+    const id = insertEvent(store, ticket.id, { kind: entry.kind, title, body: entry.body }, caller, at);
+    storeAttachments(store, ticket.id, id, attachments, at);
+    const status = STATUS_AFTER[entry.kind];
+    if (status) changeStatus(store, ticket, status, caller, at);
+    recordAgent(store, ticket.id, caller, at);
+    return id;
+  });
+  return getEvent(store, eventId);
+}

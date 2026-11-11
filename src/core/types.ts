@@ -1,0 +1,146 @@
+// Data model shared by the core library, the CLI, the HTTP API and the web UI.
+// JSON over HTTP uses exactly these shapes. Timestamps are ISO 8601 UTC strings.
+
+export const TICKET_TYPES = ['bug', 'feature', 'idea', 'chore'] as const;
+export type TicketType = (typeof TICKET_TYPES)[number];
+
+// backlog: not ready to be worked on (raw ideas, things to refine).
+// todo: ready, an agent may pick it.
+// doing: claimed by an agent session.
+// blocked: the agent needs an answer from the user.
+// review: the agent is finished, the user must validate.
+// done / dropped: closed.
+export const TICKET_STATUSES = ['backlog', 'todo', 'doing', 'blocked', 'review', 'done', 'dropped'] as const;
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+
+export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
+// progress: a major step was completed.
+// problem / solution: something went wrong / how it was resolved.
+// decision: a choice the user should know about.
+// question: the agent needs the user (moves the ticket to blocked).
+// comment: written by the user, from the UI.
+// summary: final report when the agent hands the ticket over for review.
+// system: automatic entries (created, claimed, status changes).
+export const EVENT_KINDS = [
+  'progress',
+  'problem',
+  'solution',
+  'decision',
+  'question',
+  'comment',
+  'summary',
+  'system',
+] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+export const ARTIFACT_KINDS = ['image', 'video', 'html', 'file', 'link'] as const;
+export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
+
+export type Author = 'agent' | 'user';
+
+export interface App {
+  key: string; // slug used on the command line: "stoic"
+  name: string; // display name: "STOIC"
+  prefix: string; // ticket id prefix: "STOIC" gives STOIC-12
+  color: string; // hex accent used by the UI
+  description: string;
+  paths: string[]; // directory prefixes used to infer the app from a cwd
+  createdAt: string;
+}
+
+export interface AppWithCounts extends App {
+  counts: Record<TicketStatus, number>;
+}
+
+export interface Ticket {
+  id: string; // "STOIC-12"
+  app: string; // App.key
+  seq: number;
+  type: TicketType;
+  status: TicketStatus;
+  priority: Priority;
+  title: string;
+  body: string; // markdown
+  tags: string[];
+  branch: string | null;
+  prUrl: string | null;
+  createdBy: Author;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+}
+
+// Row of a ticket list: the ticket plus what the UI needs to render a line without extra requests.
+export interface TicketSummary extends Ticket {
+  eventCount: number;
+  artifactCount: number;
+  lastEvent: Pick<TicketEvent, 'kind' | 'title' | 'createdAt'> | null;
+  sessions: TicketSession[];
+}
+
+export interface TicketDetail extends Ticket {
+  events: TicketEvent[]; // oldest first
+  sessions: TicketSession[];
+}
+
+export interface TicketEvent {
+  id: number;
+  ticketId: string;
+  kind: EventKind;
+  author: Author;
+  title: string;
+  body: string; // markdown, may be empty
+  sessionId: string | null;
+  artifacts: Artifact[];
+  createdAt: string;
+}
+
+// An artifact always belongs to one event, so it is tied to a step of the work.
+export interface Artifact {
+  id: number;
+  eventId: number;
+  ticketId: string;
+  kind: ArtifactKind;
+  name: string; // original file name, or the link label
+  caption: string;
+  url: string; // "/artifacts/<ticketId>/<file>" for stored files, the external URL for links
+  mime: string | null;
+  size: number | null; // bytes, null for links
+  createdAt: string;
+}
+
+// A Claude Code session that worked on a ticket. `claude --resume <sessionId>` from `cwd` resumes it.
+export interface TicketSession {
+  ticketId: string;
+  sessionId: string;
+  cwd: string;
+  branch: string | null;
+  name: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  live: LiveState | null; // null when the session is not running anymore
+}
+
+export interface LiveState {
+  pid: number;
+  status: string; // as reported by Claude Code: "idle", "busy"...
+  name: string | null;
+}
+
+export interface ActivityItem extends TicketEvent {
+  ticketTitle: string;
+  app: string;
+}
+
+// A Claude Code session currently running on this machine, with the tickets it worked on.
+export interface LiveSession {
+  sessionId: string;
+  pid: number;
+  cwd: string;
+  name: string | null;
+  status: string;
+  updatedAt: string;
+  ticketIds: string[];
+}
