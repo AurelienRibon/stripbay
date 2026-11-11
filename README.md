@@ -110,6 +110,7 @@ Working on the UI, against demo data rather than `~/.docket`:
 DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 25 tickets
 DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_PORT=7879 docket serve
 DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api and /artifacts
+                                                         # (DOCKET_PORT is required: never 7878 by accident)
 ```
 
 Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,

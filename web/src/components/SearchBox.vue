@@ -22,6 +22,7 @@ const active = ref(0);
 const panel = ref<HTMLDivElement>();
 const field = ref<HTMLInputElement>();
 let latest = 0;
+let searchedFor = ''; // the text `results` answer
 let debounce: ReturnType<typeof setTimeout> | undefined;
 
 const visible = computed(() => focused.value && query.value.trim().length > 0);
@@ -31,6 +32,7 @@ watch(query, (value) => {
   active.value = 0;
   if (!value.trim()) {
     results.value = [];
+    searchedFor = '';
     return;
   }
   searching.value = true;
@@ -46,12 +48,27 @@ async function search(text: string): Promise<void> {
   const request = ++latest;
   try {
     const found = await fetchTickets({ search: text });
-    if (request === latest) results.value = rank(found).slice(0, LIMIT);
+    if (request === latest) results.value = rank(found, text).slice(0, LIMIT);
   } catch {
     if (request === latest) results.value = [];
   } finally {
-    if (request === latest) searching.value = false;
+    if (request === latest) {
+      searchedFor = text;
+      searching.value = false;
+    }
   }
+}
+
+// Enter right after typing must not open a result of the previous text.
+async function openActive(): Promise<void> {
+  const text = query.value.trim();
+  if (!text) return;
+  if (searchedFor !== text) {
+    clearTimeout(debounce);
+    await search(text);
+  }
+  const ticket = results.value[active.value];
+  if (ticket) openTicket(ticket);
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -60,8 +77,7 @@ function onKeydown(event: KeyboardEvent): void {
     const step = event.key === 'ArrowDown' ? 1 : -1;
     active.value = (active.value + step + results.value.length) % Math.max(results.value.length, 1);
   } else if (event.key === 'Enter') {
-    const ticket = results.value[active.value];
-    if (ticket) openTicket(ticket);
+    void openActive();
   } else if (event.key === 'Escape') {
     event.preventDefault();
     query.value = '';
@@ -77,10 +93,14 @@ function openTicket(ticket: TicketSummary): void {
 </script>
 
 <script lang="ts">
-// Open tickets first, then the most recently updated.
-function rank(tickets: TicketSummary[]): TicketSummary[] {
+// The ticket whose id was typed first, then open tickets, then the most recently updated.
+function rank(tickets: TicketSummary[], text: string): TicketSummary[] {
+  const id = text.toUpperCase();
   return [...tickets].sort(
-    (a, b) => Number(CLOSED.has(a.status)) - Number(CLOSED.has(b.status)) || b.updatedAt.localeCompare(a.updatedAt),
+    (a, b) =>
+      Number(b.id === id) - Number(a.id === id) ||
+      Number(CLOSED.has(a.status)) - Number(CLOSED.has(b.status)) ||
+      b.updatedAt.localeCompare(a.updatedAt),
   );
 }
 </script>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
 
-// The ticket title, edited in place: click, type, Enter saves, Esc cancels.
-const props = defineProps<{ title: string }>();
-const emit = defineEmits<{ save: [title: string] }>();
+// The ticket title, edited in place: click, type, Enter saves, Esc cancels. The field stays open with
+// the draft until the save succeeds.
+const props = defineProps<{ title: string; save: (title: string) => Promise<boolean> }>();
 
 const editing = ref(false);
+const saving = ref(false);
 const draft = ref('');
 const field = ref<HTMLTextAreaElement>();
 
@@ -18,11 +19,17 @@ function edit(): void {
   });
 }
 
-function save(): void {
-  if (!editing.value) return;
-  editing.value = false;
+async function commit(): Promise<void> {
+  if (!editing.value || saving.value) return;
   const next = draft.value.replace(/\s+/g, ' ').trim();
-  if (next && next !== props.title) emit('save', next);
+  if (!next || next === props.title) {
+    editing.value = false;
+    return;
+  }
+  saving.value = true;
+  const saved = await props.save(next);
+  saving.value = false;
+  if (saved) editing.value = false;
 }
 
 function cancel(): void {
@@ -38,9 +45,10 @@ function cancel(): void {
     class="title editing"
     rows="1"
     aria-label="Title"
-    @keydown.enter.prevent="save"
+    :readonly="saving"
+    @keydown.enter.prevent="commit"
     @keydown.esc.prevent.stop="cancel"
-    @blur="save"
+    @blur="commit"
   />
   <h1 v-else class="title" tabindex="0" title="Click to edit" @click="edit" @keydown.enter.prevent="edit">
     {{ title }}

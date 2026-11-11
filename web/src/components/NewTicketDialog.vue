@@ -43,10 +43,13 @@ const app = computed(
     '',
 );
 
+// The draft survives closing (Esc, a stray click): it is cleared once the ticket is created.
 watch(
   open,
   (isOpen) => {
-    if (isOpen) reset();
+    if (!isOpen) return;
+    error.value = '';
+    void nextTick(() => titleField.value?.focus());
   },
   { immediate: true },
 );
@@ -61,7 +64,6 @@ function reset(): void {
   body.value = '';
   preview.value = false;
   error.value = '';
-  void nextTick(() => titleField.value?.focus());
 }
 
 async function submit(): Promise<void> {
@@ -83,6 +85,7 @@ async function submit(): Promise<void> {
       body: body.value,
       tags: tags.value.split(','),
     });
+    reset();
     requestRefresh();
     await router.push(`/t/${ticket.id}`);
   } catch (failure) {

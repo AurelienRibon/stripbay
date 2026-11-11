@@ -1,19 +1,32 @@
 import vue from '@vitejs/plugin-vue';
 import { defineConfig, type ProxyOptions } from 'vite';
 
-// In dev, the API and the artifacts come from a running `docket serve`.
-const target = `http://localhost:${process.env.DOCKET_PORT || 7878}`;
-
-export default defineConfig({
+// In dev, the API and the artifacts come from a running `docket serve`, on the port given explicitly
+// with DOCKET_PORT: the owner's real server (7878) is never reached by accident.
+export default defineConfig(({ command }) => ({
   plugins: [vue()],
-  server: { proxy: { '/api': docketProxy(), '/artifacts': docketProxy() } },
-});
+  server: command === 'serve' ? { proxy: proxies(docketTarget()) } : {},
+}));
 
-// The docket server refuses writes whose Origin is not its own, and changeOrigin only rewrites Host.
-function docketProxy(): ProxyOptions {
+function docketTarget(): string {
+  const port = process.env.DOCKET_PORT;
+  if (!port) throw new Error('Set DOCKET_PORT to the port of the docket server to develop against (7879 for the demo)');
+  return `http://localhost:${port}`;
+}
+
+function proxies(target: string): Record<string, ProxyOptions> {
+  return { '/api': docketProxy(target), '/artifacts': docketProxy(target) };
+}
+
+// The docket server refuses writes whose Origin is not its own. Requests from the Vite page get the
+// server's origin; any other Origin goes through unchanged, so the server still refuses cross-site writes.
+function docketProxy(target: string): ProxyOptions {
   return {
     target,
     changeOrigin: true,
-    configure: (proxy) => proxy.on('proxyReq', (request) => request.removeHeader('origin')),
+    configure: (proxy) =>
+      proxy.on('proxyReq', (proxyRequest, request) => {
+        if (request.headers.origin === `http://${request.headers.host}`) proxyRequest.setHeader('origin', target);
+      }),
   };
 }

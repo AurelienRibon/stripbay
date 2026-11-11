@@ -4,8 +4,9 @@ import { useRoute, useRouter } from 'vue-router';
 import AppDialog from './components/AppDialog.vue';
 import AppSidebar from './components/AppSidebar.vue';
 import NewTicketDialog from './components/NewTicketDialog.vue';
+import StateMessage from './components/StateMessage.vue';
 import ToastStack from './components/ToastStack.vue';
-import { appOfTicketId } from './composables/apps';
+import { appOfTicketId, apps } from './composables/apps';
 import { useOverlay } from './composables/overlay';
 import { useShortcuts } from './composables/shortcuts';
 import { documentTitle } from './composables/title';
@@ -40,7 +41,14 @@ function currentAppKey(): string | null {
   <div class="shell">
     <AppSidebar />
     <main class="main">
-      <RouterView />
+      <!-- Every page needs the apps: without them, say so rather than show an empty Docket. -->
+      <div v-if="apps.error.value && !apps.data.value" class="unreachable">
+        <StateMessage title="Could not load Docket" tone="error">
+          {{ apps.error.value }}
+          <button type="button" class="btn btn-sm" @click="apps.reload()">Retry</button>
+        </StateMessage>
+      </div>
+      <RouterView v-else />
     </main>
   </div>
   <NewTicketDialog />
@@ -57,6 +65,16 @@ function currentAppKey(): string | null {
 
 .main {
   min-width: 0;
+}
+
+.unreachable {
+  max-width: 720px;
+  padding: var(--s8) var(--s10);
+}
+
+.unreachable :deep(.btn) {
+  display: flex;
+  width: fit-content;
 }
 
 @media (max-width: 1000px) {

@@ -5,11 +5,11 @@ import MarkdownView from '../components/MarkdownView.vue';
 import { toggleTask } from '../lib/markdown';
 
 // The ticket body: rendered markdown with clickable task boxes, or a markdown editor. The draft is
-// local, so a live refresh never overwrites what is being typed.
-const props = defineProps<{ body: string }>();
-const emit = defineEmits<{ save: [body: string] }>();
+// local, so a live refresh never overwrites what is being typed, and it stays open until saved.
+const props = defineProps<{ body: string; save: (body: string) => Promise<boolean> }>();
 
 const editing = ref(false);
+const saving = ref(false);
 const preview = ref(false);
 const draft = ref('');
 const field = ref<HTMLTextAreaElement>();
@@ -21,9 +21,16 @@ function edit(): void {
   void nextTick(() => field.value?.focus());
 }
 
-function save(): void {
-  editing.value = false;
-  if (draft.value !== props.body) emit('save', draft.value);
+async function commit(): Promise<void> {
+  if (saving.value) return;
+  if (draft.value === props.body) {
+    editing.value = false;
+    return;
+  }
+  saving.value = true;
+  const saved = await props.save(draft.value);
+  saving.value = false;
+  if (saved) editing.value = false;
 }
 </script>
 
@@ -43,18 +50,18 @@ function save(): void {
           class="field text"
           aria-label="Description"
           placeholder="Markdown: context, steps to reproduce, what done looks like. - [ ] makes a checklist."
-          @keydown.meta.enter.prevent="save"
+          @keydown.meta.enter.prevent="commit"
           @keydown.esc.prevent.stop="editing = false"
         />
       </div>
       <div class="actions">
         <button type="button" class="btn btn-sm btn-ghost" @click="editing = false">Cancel</button>
-        <button type="button" class="btn btn-sm btn-primary" @click="save">Save</button>
+        <button type="button" class="btn btn-sm btn-primary" :disabled="saving" @click="commit">Save</button>
       </div>
     </template>
 
     <template v-else-if="body.trim()">
-      <MarkdownView :source="body" interactive @toggle-task="emit('save', toggleTask(body, $event))" />
+      <MarkdownView :source="body" interactive @toggle-task="save(toggleTask(body, $event))" />
       <button type="button" class="btn btn-sm btn-ghost edit" @click="edit"><Pencil />Edit description</button>
     </template>
 

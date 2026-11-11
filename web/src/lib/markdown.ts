@@ -14,27 +14,28 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 
 const TASK = /^\[([ xX])\]\s+/;
 
-// Task checkboxes are numbered with data-task in source order; `interactive` leaves them clickable.
+// Task checkboxes carry their source line in data-task-line; `interactive` leaves them clickable.
 export function renderMarkdown(source: string, options: { interactive?: boolean } = {}): string {
   const html = md.render(source, { interactive: options.interactive ?? false });
   return DOMPurify.sanitize(html, { ADD_ATTR: ['target'] });
 }
 
-// Flips the nth task marker (`- [ ]` / `- [x]`) of a markdown source.
-export function toggleTask(source: string, index: number): string {
-  let seen = -1;
-  return source.replace(/^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]/gm, (match, lead: string, mark: string) => {
-    seen++;
-    if (seen !== index) return match;
-    return `${lead}[${mark === ' ' ? 'x' : ' '}]`;
-  });
+// Flips the task marker (`- [ ]` / `- [x]`) on a line of a markdown source, quoted or not.
+export function toggleTask(source: string, line: number): string {
+  const lines = source.split('\n');
+  const target = lines[line];
+  if (target === undefined) return source;
+  lines[line] = target.replace(
+    /^((?:\s*>)*\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]/,
+    (_, lead: string, mark: string) => `${lead}[${mark === ' ' ? 'x' : ' '}]`,
+  );
+  return lines.join('\n');
 }
 
 // `- [ ] text` list items become a checkbox and a `task` class on the <li>.
 function taskLists(state: StateCore): void {
   const { tokens } = state;
   const interactive = state.env.interactive === true;
-  let index = 0;
   for (let i = 2; i < tokens.length; i++) {
     const inline = tokens[i];
     const item = tokens[i - 2];
@@ -47,7 +48,8 @@ function taskLists(state: StateCore): void {
     const checked = match[1] !== ' ';
     first.content = first.content.slice(match[0].length);
     const box = new state.Token('html_inline', '', 0);
-    box.content = `<input type="checkbox" data-task="${index++}"${checked ? ' checked' : ''}${interactive ? '' : ' disabled'}>`;
+    const line = item.map?.[0] ?? -1;
+    box.content = `<input type="checkbox" data-task-line="${line}"${checked ? ' checked' : ''}${interactive ? '' : ' disabled'}>`;
     inline.children?.unshift(box);
     item.attrJoin('class', checked ? 'task checked' : 'task');
   }

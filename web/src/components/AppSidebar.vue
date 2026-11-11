@@ -51,7 +51,7 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
           <span class="skeleton" :style="{ width: `${50 + n * 9}%`, height: '10px' }" />
         </div>
       </template>
-      <p v-else-if="!list.length" class="hint">No apps yet.</p>
+      <p v-else-if="apps.data.value && !list.length" class="hint">No apps yet.</p>
       <RouterLink
         v-for="app in list"
         :key="app.key"

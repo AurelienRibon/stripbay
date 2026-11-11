@@ -2,7 +2,8 @@
 import { onMounted, ref, watch } from 'vue';
 
 // A native modal <dialog>: top layer, focus trap and Esc for free. Esc and a click on the backdrop
-// ask the owner to close (`close`), which keeps the open state in one place (the URL, usually).
+// ask the owner to close (`close`), which keeps the open state in one place (the URL, usually). A click
+// counts on the backdrop only when it also started there: a text selection released outside does not.
 const props = defineProps<{ open: boolean; label: string; size?: 'small' | 'medium' | 'full' }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -25,8 +26,15 @@ function onCancel(event: Event): void {
   emit('close');
 }
 
+let pressedOnBackdrop = false;
+
+function onMousedown(event: MouseEvent): void {
+  pressedOnBackdrop = event.target === dialog.value;
+}
+
 function onClick(event: MouseEvent): void {
-  if (event.target === dialog.value) emit('close');
+  if (pressedOnBackdrop && event.target === dialog.value) emit('close');
+  pressedOnBackdrop = false;
 }
 </script>
 
@@ -37,6 +45,7 @@ function onClick(event: MouseEvent): void {
     :class="['modal', `modal-${size ?? 'medium'}`]"
     :aria-label="label"
     @cancel="onCancel"
+    @mousedown="onMousedown"
     @click="onClick"
   >
     <slot v-if="open" />

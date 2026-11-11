@@ -86,12 +86,18 @@ export function addEntry(id: string, entry: NewEntry, files: File[] = []): Promi
   return request('POST', `${ticketPath(id)}/events`, form);
 }
 
+// A request that hangs (server stuck, browser out of connections) fails instead of spinning forever.
+const TIMEOUT_MS = 20_000;
+
 async function request<T>(method: string, path: string, body?: string | FormData): Promise<T> {
   const headers: HeadersInit = typeof body === 'string' ? { 'Content-Type': 'application/json' } : {};
   let response: Response;
   try {
-    response = await fetch(path, { method, body, headers });
-  } catch {
+    response = await fetch(path, { method, body, headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      throw new ApiError('The docket server did not answer in time.', null);
+    }
     throw new ApiError('The docket server is not reachable. Is `docket serve` running?', null);
   }
   if (!response.ok) throw new ApiError(await errorMessage(response), response.status);

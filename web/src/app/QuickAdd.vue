@@ -9,6 +9,7 @@ import { attempt } from '../composables/toast';
 import { createTicket } from '../lib/api';
 
 // Title, type, priority, Enter: the fastest way to note a ticket. Type and priority stick between adds.
+// The field is never disabled, so it keeps the focus and the next title can be typed right away.
 const props = defineProps<{ appKey: string }>();
 const emit = defineEmits<{ created: [id: string] }>();
 
@@ -18,14 +19,15 @@ const priority = ref<Priority>('normal');
 const saving = ref(false);
 
 async function add(): Promise<void> {
-  if (!title.value.trim() || saving.value) return;
+  const submitted = title.value;
+  if (!submitted.trim() || saving.value) return;
   saving.value = true;
   const ticket = await attempt(() =>
-    createTicket({ app: props.appKey, title: title.value, type: type.value, priority: priority.value }),
+    createTicket({ app: props.appKey, title: submitted, type: type.value, priority: priority.value }),
   );
   saving.value = false;
   if (!ticket) return;
-  title.value = '';
+  if (title.value === submitted) title.value = ''; // keep what was typed meanwhile
   requestRefresh();
   emit('created', ticket.id);
 }
@@ -38,7 +40,6 @@ async function add(): Promise<void> {
       class="title"
       placeholder="Add a ticket: type a title, press Enter"
       aria-label="New ticket title"
-      :disabled="saving"
     />
     <TypeMenu :type="type" labelled @select="type = $event" />
     <PriorityMenu :priority="priority" labelled @select="priority = $event" />

@@ -53,11 +53,13 @@ async function retry(): Promise<void> {
   retrying.value = false;
 }
 
-async function save(patch: TicketPatch): Promise<void> {
+// Resolves to false when the save failed (a toast says why), so editors keep the draft.
+async function save(patch: TicketPatch): Promise<boolean> {
   const updated = await attempt(() => updateTicket(props.ticketId, patch));
-  if (!updated) return;
+  if (!updated) return false;
   detail.data.value = updated;
   requestRefresh();
+  return true;
 }
 
 function openArtifact(artifact: Artifact): void {
@@ -113,7 +115,7 @@ function openArtifact(artifact: Artifact): void {
           <span class="sep">/</span>
           <span class="num id">{{ ticket.id }}</span>
         </nav>
-        <InlineTitle :title="ticket.title" @save="save({ title: $event })" />
+        <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
         <div class="fields">
           <StatusMenu :status="ticket.status" labelled @select="save({ status: $event })" />
           <TypeMenu :type="ticket.type" labelled @select="save({ type: $event })" />
@@ -131,7 +133,7 @@ function openArtifact(artifact: Artifact): void {
 
       <div class="content">
         <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
-        <DescriptionBlock :body="ticket.body" @save="save({ body: $event })" />
+        <DescriptionBlock :body="ticket.body" :save="(body) => save({ body })" />
 
         <section class="timeline">
           <h2 class="timeline-head">

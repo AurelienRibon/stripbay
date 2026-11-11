@@ -91,7 +91,10 @@ function lastMove(ticket: TicketSummary): string {
             In progress
             <span v-if="workingSorted.length" class="count num">{{ workingSorted.length }}</span>
           </h2>
-          <div v-if="working.loading.value" class="skeleton block" style="height: 120px" />
+          <StateMessage v-if="working.error.value && !working.data.value" title="Could not load" tone="error">
+            {{ working.error.value }}
+          </StateMessage>
+          <div v-else-if="working.loading.value" class="skeleton block" style="height: 120px" />
           <p v-else-if="!workingSorted.length" class="quiet">
             No agent is on a ticket right now. To start one, copy the agent prompt of a ticket into a session.
           </p>
@@ -109,7 +112,10 @@ function lastMove(ticket: TicketSummary): string {
 
         <section class="section">
           <h2 class="heading small">Activity</h2>
-          <div v-if="activity.loading.value" class="skeleton block" style="height: 240px" />
+          <StateMessage v-if="activity.error.value && !activity.data.value" title="Could not load" tone="error">
+            {{ activity.error.value }}
+          </StateMessage>
+          <div v-else-if="activity.loading.value" class="skeleton block" style="height: 240px" />
           <p v-else-if="!journal.length" class="quiet">Journal entries from every app will appear here.</p>
           <ActivityFeed v-else :items="journal" />
         </section>

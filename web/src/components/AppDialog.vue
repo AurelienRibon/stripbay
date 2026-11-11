@@ -36,7 +36,22 @@ const prefix = computed({
   set: (value) => (prefixInput.value = value),
 });
 
-watch(open, (isOpen) => isOpen && reset(), { immediate: true });
+// What the form holds a draft for: "new", or the key of the app being edited. Reopening the same
+// target keeps the draft (closed by Esc or a stray click), another one starts from its values.
+const target = computed(() => (creating.value ? 'new' : (editing.value?.key ?? null)));
+let draftFor: string | null = null;
+
+watch(
+  target,
+  (value) => {
+    if (value === null) return;
+    if (value !== draftFor) reset();
+    draftFor = value;
+    error.value = '';
+    void nextTick(() => nameField.value?.focus());
+  },
+  { immediate: true },
+);
 
 function reset(): void {
   const app = editing.value;
@@ -46,8 +61,6 @@ function reset(): void {
   color.value = app?.color ?? APP_COLORS[(apps.data.value?.length ?? 0) % APP_COLORS.length] ?? '';
   description.value = app?.description ?? '';
   paths.value = app?.paths.join('\n') ?? '';
-  error.value = '';
-  void nextTick(() => nameField.value?.focus());
 }
 
 function close(): void {
@@ -72,6 +85,7 @@ async function submit(): Promise<void> {
     const app = editing.value;
     if (app) await updateApp(app.key, fields);
     else await createApp({ ...fields, key: key.value, prefix: prefix.value });
+    draftFor = null;
     requestRefresh();
     if (app) close();
     else await router.push(`/a/${key.value}`);

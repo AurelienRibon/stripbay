@@ -6,7 +6,7 @@ export function sessionLabel(session: Pick<TicketSession, 'sessionId' | 'name' |
 }
 
 export function resumeCommand(session: TicketSession): string {
-  return `cd ${shellQuote(session.cwd)} && claude --resume ${session.sessionId}`;
+  return `cd ${shellQuote(session.cwd)} && claude --resume ${shellQuote(session.sessionId)}`;
 }
 
 function shellQuote(value: string): string {

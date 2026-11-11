@@ -2,6 +2,7 @@
 import { Paperclip, X } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { TicketStatus } from '../../../src/core/types';
+import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { addEntry, updateTicket } from '../lib/api';
@@ -29,7 +30,7 @@ interface Pending {
 }
 
 let nextId = 0;
-const text = ref('');
+const text = useDraft(() => props.ticketId, props.submitLabel);
 const files = ref<Pending[]>([]);
 const sending = ref(false);
 const dragging = ref(false);
