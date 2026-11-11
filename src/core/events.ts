@@ -77,10 +77,8 @@ function withArtifacts<R extends EventRow, T>(
   rows: R[],
   build: (row: R, artifacts: TicketEvent['artifacts']) => T,
 ): T[] {
-  const artifacts = artifactsByEvent(
-    store,
-    rows.map((row) => row.id),
-  );
+  const eventIds = rows.map((row) => row.id);
+  const artifacts = artifactsByEvent(store, eventIds);
   return rows.map((row) => build(row, artifacts.get(row.id) ?? []));
 }
 

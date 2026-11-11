@@ -63,7 +63,8 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller): Ti
     const id = `${app.prefix}-${seq}`;
     store.db
       .query(
-        `INSERT INTO tickets (id, app, seq, type, status, priority, title, body, tags, created_by, created_at, updated_at, closed_at)
+        `INSERT INTO tickets
+           (id, app, seq, type, status, priority, title, body, tags, created_by, created_at, updated_at, closed_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
@@ -114,11 +115,8 @@ export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): 
        ORDER BY ${priorityRankSql('t.priority')}, t.app, t.seq`,
     )
     .all(...params);
-  const sessions = sessionsByTicket(
-    store,
-    rows.map((row) => row.id),
-    live,
-  );
+  const ticketIds = rows.map((row) => row.id);
+  const sessions = sessionsByTicket(store, ticketIds, live);
   return rows.map((row) => toSummary(row, sessions.get(row.id) ?? []));
 }
 
@@ -131,7 +129,8 @@ export function updateTicket(store: Store, ref: string, patch: TicketPatch, call
     const next = applyPatch(ticket, patch);
     store.db
       .query(
-        `UPDATE tickets SET title = ?, body = ?, type = ?, priority = ?, tags = ?, branch = ?, pr_url = ?, updated_at = ?
+        `UPDATE tickets
+         SET title = ?, body = ?, type = ?, priority = ?, tags = ?, branch = ?, pr_url = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -162,12 +161,12 @@ export function setStatus(store: Store, ref: string, status: TicketStatus, calle
 
 export function deleteTicket(store: Store, ref: string): void {
   const ticket = getTicket(store, ref);
-  writeTx(store, () => store.db.query('DELETE FROM tickets WHERE id = ?').run(ticket.id));
+  store.db.query('DELETE FROM tickets WHERE id = ?').run(ticket.id); // events, artifacts and sessions cascade
   removeTicketArtifacts(store, ticket.id);
 }
 
 // Applies the status rules: closedAt follows done/dropped and every change is journaled.
-// Runs inside the caller's transaction. Returns false when the status is unchanged.
+// Runs inside the caller's transaction. Does nothing when the status is unchanged.
 export function changeStatus(
   store: Store,
   ticket: Ticket,
@@ -175,13 +174,12 @@ export function changeStatus(
   caller: Caller,
   at: string,
   note = '',
-): boolean {
-  if (ticket.status === status) return false;
+): void {
+  if (ticket.status === status) return;
   const closedAt = CLOSED_STATUSES.has(status) ? (ticket.closedAt ?? at) : null;
   store.db.query('UPDATE tickets SET status = ?, closed_at = ? WHERE id = ?').run(status, closedAt, ticket.id);
   const title = `Status: ${ticket.status} → ${status}`;
   insertEvent(store, ticket.id, { kind: 'system', title, body: note }, caller, at);
-  return true;
 }
 
 // SQL expression ranking a priority column, most urgent first. Built from PRIORITIES so the order lives in one place.
