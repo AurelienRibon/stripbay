@@ -104,7 +104,10 @@ function plural(type: TicketType): string {
 
     <template v-else>
       <header class="head">
-        <div class="name">
+        <div v-if="apps.loading.value" class="name">
+          <span class="skeleton" style="width: 180px; height: 22px" />
+        </div>
+        <div v-else class="name">
           <AppDot v-if="app" :color="app.color" :size="12" />
           <h1>{{ app?.name ?? appKey }}</h1>
         </div>
@@ -112,7 +115,10 @@ function plural(type: TicketType): string {
           <span>{{ openCount(app) }} open</span>
           <span v-if="needsYouCount(app)" class="attention">{{ needsYouCount(app) }} need you</span>
         </p>
-        <p v-if="app?.description" class="description">{{ app.description }}</p>
+        <p v-if="apps.loading.value" class="description">
+          <span class="skeleton" style="width: 320px; height: 10px" />
+        </p>
+        <p v-else-if="app?.description" class="description">{{ app.description }}</p>
       </header>
 
       <QuickAdd :app-key="appKey" @created="fresh = $event" />
@@ -192,6 +198,7 @@ function plural(type: TicketType): string {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 35px;
 }
 
 h1 {

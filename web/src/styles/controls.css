@@ -220,6 +220,8 @@ kbd {
 }
 
 .skeleton {
+  display: inline-block;
+  vertical-align: middle;
   border-radius: var(--radius-xs);
   background: linear-gradient(
     90deg,

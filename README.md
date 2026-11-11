@@ -61,14 +61,41 @@ $DOCKET_HOME (default ~/.docket)
 └── server.log                    output of the server started by `docket open`
 ```
 
+## Web UI
+
+`docket serve` and `docket open` serve the UI from `web/dist`: build it once with `bun run build:web`.
+
+| Page     | Path       | What it is for                                                       |
+| -------- | ---------- | -------------------------------------------------------------------- |
+| Overview | `/`        | Questions to answer and work to review, sessions at work, activity   |
+| App      | `/a/<key>` | Tickets of one app by status, quick add, filters                     |
+| Ticket   | `/t/<id>`  | Timeline with artifacts, sessions and resume commands, review action |
+
+Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc` closes an overlay or goes back,
+`g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
+
 ## Development
 
 ```sh
 bun test            # each test uses its own temporary DOCKET_HOME
-bun run typecheck
+bun run typecheck   # and bun run typecheck:web for the UI
 bun run format
 bun run serve       # API on http://localhost:7878, UI from web/dist when built
 ```
 
+Working on the UI, against demo data rather than `~/.docket`:
+
+```sh
+(cd web && bun install)
+DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 25 tickets
+DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_PORT=7879 docket serve
+DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api and /artifacts
+```
+
+Overlays are query parameters, handy for screenshots: `?new=<app>`, `?media=<artifact id>`, `?report=<artifact id>`,
+and `?theme=dark` forces a theme for one page load.
+
 Layout: `src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per
-command group), `src/server` (HTTP API, SSE stream, artifacts and static files), `web/` (UI, built to `web/dist`).
+command group), `src/server` (HTTP API, SSE stream, artifacts and static files), `web/` (Vue 3 UI, built to
+`web/dist`: `views` per route, `overview`, `app` and `ticket` for their parts, shared `components`, `composables`
+for live data and state, `styles/tokens.css` for the design tokens), `scripts/seed-demo.ts` (demo data).
