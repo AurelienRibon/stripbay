@@ -18,7 +18,7 @@ Agent workflow
   docket log STOIC-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
   docket ask STOIC-12 "Drop Safari 15 support?"
                                     ticket becomes blocked until the owner answers
-  docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --link <pr-url>::PR
+  docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --pr <pr-url>
                                     final summary; ticket goes to review, the owner closes it
 Journal the major steps (progress, problem, solution, decision), not every command you run.
 Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
@@ -27,10 +27,12 @@ Conventions
   [app]: app key or prefix; when omitted, inferred from the current directory.
   <id>: ticket id, case-insensitive (stoic-12). Read commands accept --json.
   You act as an agent when CLAUDE_CODE_SESSION_ID is set (Claude Code sets it), else as the user.
-  --body <md> | --body-file <path|->   markdown body, "-" reads stdin.
+  --body <md|-> | --body-file <path|-> markdown body, "-" reads stdin.
   --attach <path>[::<caption>]         copy a file into the ticket (repeatable).
   --link <url>[::<label>]              attach a link (repeatable).
-  A value starting with "-" goes after --: docket add -- "-5% load time".
+  A value starting with "-" goes last, after the options and --:
+                                       docket add loto -t chore -- "-50% load time"
+  A ticket in doing belongs to the session that claimed it: other sessions only comment on it.
   Types: bug feature idea chore. Priorities: urgent high normal low.
   Statuses: backlog todo doing blocked review done dropped.`;
 
@@ -59,7 +61,10 @@ const ENTRIES: HelpEntry[] = [
       '           [--body <md> | --body-file <path|->] [--tag <t>]...',
     ],
     about: 'Create a ticket. Defaults: feature, normal, todo (ideas go to backlog).',
-    notes: ['Example: docket add "Chart flickers on resize" -t bug -p high --tag ui'],
+    notes: [
+      'Example: docket add "Chart flickers on resize" -t bug -p high --tag ui',
+      'A title starting with "-": options first, then --: docket add loto -t chore -- "-50% load time"',
+    ],
   },
   {
     command: 'list',
@@ -76,28 +81,35 @@ const ENTRIES: HelpEntry[] = [
     command: 'next',
     usage: ['docket next [app] [-t <type>] [--claim]'],
     about: 'Print the first todo ticket (priority, then oldest). --claim also claims it, atomically.',
+    notes: ['When none is left, lists the matching tickets that are blocked, in review or doing.'],
   },
   {
     command: 'claim',
     usage: ['docket claim <id> [--force]'],
     about: 'Move a ticket to doing for your session and print it.',
     notes: [
-      'Refused when another running session holds the ticket, unless --force.',
-      'Claiming a ticket you already hold is a no-op.',
+      'Refused when another running session holds the ticket: take another one.',
+      '--force takes it over: only when the user asked you to. Claiming a ticket you hold is a no-op.',
     ],
   },
   {
     command: 'log',
     usage: [
       'docket log <id> progress|problem|solution|decision "<title>" [--body <md> | --body-file <path|->]',
-      '           [--attach <path>[::<caption>]]... [--link <url>[::<label>]]...',
+      '           [--attach <path>[::<caption>]]... [--link <url>[::<label>]]... [--force]',
     ],
     about: 'Journal a major step, with its evidence.',
-    notes: ['Example: docket log STOIC-12 problem "Safari ignores the resize event" --attach safari.mov'],
+    notes: [
+      'Example: docket log STOIC-12 problem "Safari ignores the resize event" --attach safari.mov',
+      'log, ask, done and status are refused on a ticket another running session holds in doing:',
+      'comment instead. --force only if the user asked you to take that ticket over.',
+    ],
   },
   {
     command: 'ask',
-    usage: ['docket ask <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...'],
+    usage: [
+      'docket ask <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]... [--force]',
+    ],
     about: 'Ask the owner a question. The ticket moves to blocked until answered.',
     notes: ['The answer is a user comment in `docket show <id>`; `docket claim <id>` then resumes the ticket.'],
   },
@@ -105,12 +117,14 @@ const ENTRIES: HelpEntry[] = [
     command: 'done',
     usage: [
       'docket done <id> "<one-line summary>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
+      '           [--pr <url>] [--force]',
     ],
     about: 'Hand the ticket over with a final summary. It moves to review; the owner sets done.',
+    notes: ['--pr records the pull request on the ticket, like docket edit --pr.'],
   },
   {
     command: 'status',
-    usage: ['docket status <id> <status> [--note <text>]'],
+    usage: ['docket status <id> <status> [--note <text>] [--force]'],
     about: 'Set the status directly (the note is journaled with the change).',
   },
   {
@@ -124,7 +138,7 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'comment',
     usage: ['docket comment <id> "<text>"'],
-    about: 'Add a comment to the timeline.',
+    about: 'Add a comment to the timeline. Open to every session, even on a ticket another one holds.',
   },
   {
     command: 'rm',

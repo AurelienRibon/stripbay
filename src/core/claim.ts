@@ -5,7 +5,7 @@ import { insertEvent } from './events';
 import type { LiveMap } from './live';
 import { recordAgent, ticketSessions } from './sessions';
 import { changeStatus, getTicket, priorityRankSql } from './tickets';
-import type { Ticket, TicketSession, TicketType } from './types';
+import type { Ticket, TicketType } from './types';
 
 // Puts the ticket in `doing` for the caller. A ticket already in `doing` belongs to the session that
 // claimed it: taking it from that session while it still runs requires `force`.
@@ -19,6 +19,20 @@ export function claimTicket(store: Store, ref: string, caller: Caller, live: Liv
     recordAgent(store, ticket.id, caller, at);
     return getTicket(store, ticket.id);
   });
+}
+
+// Refuses an agent's journal entry or status change on a ticket that another running session holds:
+// that session owns the work. The user is never refused, and `force` overrides.
+export function checkNotHeld(store: Store, ref: string, caller: Caller, live: LiveMap, force: boolean): void {
+  if (caller.author !== 'agent' || force) return;
+  const ticket = getTicket(store, ref);
+  const holder = ticket.status === 'doing' ? claimedSession(store, ticket.id) : null;
+  if (holder === null || holder === caller.sessionId || !live.has(holder)) return;
+  throw new DocketError(
+    'conflict',
+    `${ticket.id} is held by the running session ${describeHolder(store, ticket.id, holder, live)}: ` +
+      'leave it a note with docket comment; --force only if the user asked you to take it over',
+  );
 }
 
 // The first todo ticket of the app, by priority then seq.
@@ -49,14 +63,15 @@ export function claimNext(
 function takeOver(store: Store, ticket: Ticket, caller: Caller, live: LiveMap, force: boolean, at: string): void {
   const holder = claimedSession(store, ticket.id);
   if (holder !== null && holder === callerSessionId(caller)) return;
-  const session = ticketSessions(store, ticket.id, live).find((candidate) => candidate.sessionId === holder);
+  const described = holder === null ? null : describeHolder(store, ticket.id, holder, live);
   if (holder !== null && live.has(holder) && !force) {
     throw new DocketError(
       'conflict',
-      `${ticket.id} is being worked on by the running session ${describe(holder, session)}, use --force to take it over`,
+      `${ticket.id} is held by the running session ${described}: ` +
+        'take another ticket; --force only if the user asked you to take this one over',
     );
   }
-  const title = holder === null ? 'Claimed' : `Claimed, taking over from ${describe(holder, session)}`;
+  const title = described === null ? 'Claimed' : `Claimed, taking over from ${described}`;
   insertEvent(store, ticket.id, { kind: 'system', title }, caller, at);
 }
 
@@ -68,7 +83,9 @@ function claimedSession(store: Store, ticketId: string): string | null {
   );
 }
 
-function describe(sessionId: string, session: TicketSession | undefined): string {
+// `"name" (session id)`, or the bare id when the session has no name.
+function describeHolder(store: Store, ticketId: string, sessionId: string, live: LiveMap): string {
+  const session = ticketSessions(store, ticketId, live).find((candidate) => candidate.sessionId === sessionId);
   const name = session?.live?.name ?? session?.name;
   return name ? `"${name}" (${sessionId})` : sessionId;
 }

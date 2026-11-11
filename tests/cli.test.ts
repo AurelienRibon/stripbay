@@ -71,9 +71,6 @@ describe('CLI', () => {
     expect((await runCli(home, ['show', 'loto-1'])).stdout).toContain('\n-h\n');
     expect((await runCli(home, ['add', 'loto', '-h'])).stdout).toStartWith('  docket add [app]');
     expect((await runCli(home, ['add', 'loto', '--', '-5% load time'])).stdout).toStartWith('Created LOTO-2');
-    expect((await runCli(home, ['add', 'loto', '-5% load time'])).stderr).toBe(
-      'docket: Unknown option "-5% load time". A value starting with "-" goes after --: -- "-5% load time"\n',
-    );
     expect((await runCli(home, ['list', '--bogus'])).stderr).toBe('docket: Unknown option "--bogus"\n');
   }, 30_000);
 

@@ -1,7 +1,9 @@
+import { checkNotHeld } from '../core/claim';
 import { readCaller } from '../core/context';
-import { openStore } from '../core/db';
+import { openStore, writeTx } from '../core/db';
 import { addEntry } from '../core/journal';
-import { getTicket } from '../core/tickets';
+import { readLiveSessions } from '../core/live';
+import { getTicket, updateTicket } from '../core/tickets';
 import type { EventKind, TicketEvent } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { arg, ATTACH_OPTIONS, BODY_OPTIONS, expectPositionals, parseCommand, readAttachments, readBody } from './args';
@@ -9,32 +11,40 @@ import { uiUrl } from './format';
 
 const LOG_KINDS = ['progress', 'problem', 'solution', 'decision'] as const;
 
-// docket log <id> <kind> "<title>" [--body|--body-file] [--attach]... [--link]...
+const ENTRY_OPTIONS = { ...BODY_OPTIONS, ...ATTACH_OPTIONS } as const;
+// Journal entries that move the work forward belong to the session holding the ticket.
+const HELD_OPTIONS = { ...ENTRY_OPTIONS, force: { type: 'boolean' } } as const;
+
+// docket log <id> <kind> "<title>" [--body|--body-file] [--attach]... [--link]... [--force]
 export async function log(args: string[]): Promise<string> {
-  const { id, rest, values } = parseEntryArgs('log', args, 2);
-  const kind = parseEnum(arg(rest, 0), LOG_KINDS, 'kind');
-  const event = await writeEntry(id, kind, arg(rest, 1), values);
+  const { values, positionals } = parseCommand(args, HELD_OPTIONS);
+  expectPositionals('log', positionals, 3, 3);
+  const kind = parseEnum(arg(positionals, 1), LOG_KINDS, 'kind');
+  const event = await writeEntry(arg(positionals, 0), kind, arg(positionals, 2), values);
   return `Logged ${kind} #${event.id} on ${event.ticketId}${artifactNote(event)}`;
 }
 
-// docket ask <id> "<question>" ...
+// docket ask <id> "<question>" ... [--force]
 export async function ask(args: string[]): Promise<string> {
-  const { id, rest, values } = parseEntryArgs('ask', args, 1);
-  const event = await writeEntry(id, 'question', arg(rest, 0), values);
+  const { values, positionals } = parseCommand(args, HELD_OPTIONS);
+  expectPositionals('ask', positionals, 2, 2);
+  const event = await writeEntry(arg(positionals, 0), 'question', arg(positionals, 1), values);
   return `Asked on ${event.ticketId} (#${event.id}), the ticket is blocked until the owner answers`;
 }
 
-// docket done <id> "<summary>" ...
+// docket done <id> "<summary>" ... [--pr <url>] [--force]
 export async function done(args: string[]): Promise<string> {
-  const { id, rest, values } = parseEntryArgs('done', args, 1);
-  const event = await writeEntry(id, 'summary', arg(rest, 0), values);
+  const { values, positionals } = parseCommand(args, { ...HELD_OPTIONS, pr: { type: 'string' } });
+  expectPositionals('done', positionals, 2, 2);
+  const event = await writeEntry(arg(positionals, 0), 'summary', arg(positionals, 1), values);
   return `${event.ticketId} handed over for review (#${event.id}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
 }
 
-// docket comment <id> "<text>"
+// docket comment <id> "<text>": open to every session, holder or not.
 export async function comment(args: string[]): Promise<string> {
-  const { id, rest, values } = parseEntryArgs('comment', args, 1);
-  const event = await writeEntry(id, 'comment', arg(rest, 0), values);
+  const { values, positionals } = parseCommand(args, ENTRY_OPTIONS);
+  expectPositionals('comment', positionals, 2, 2);
+  const event = await writeEntry(arg(positionals, 0), 'comment', arg(positionals, 1), values);
   return `Commented on ${event.ticketId} (#${event.id})`;
 }
 
@@ -43,20 +53,21 @@ interface EntryFlags {
   'body-file'?: string;
   attach?: string[];
   link?: string[];
-}
-
-// Splits `<id> <words...>` and the shared body/attachment flags.
-function parseEntryArgs(command: string, args: string[], words: number) {
-  const { values, positionals } = parseCommand(args, { ...BODY_OPTIONS, ...ATTACH_OPTIONS });
-  expectPositionals(command, positionals, words + 1, words + 1);
-  return { id: arg(positionals, 0), rest: positionals.slice(1), values };
+  force?: boolean;
+  pr?: string; // done only: the pull request, recorded on the ticket with the summary
 }
 
 async function writeEntry(id: string, kind: EventKind, title: string, flags: EntryFlags): Promise<TicketEvent> {
   const store = openStore();
+  const live = readLiveSessions();
+  const caller = readCaller(live);
   getTicket(store, id); // fail on an unknown ticket before reading stdin
+  if (kind !== 'comment') checkNotHeld(store, id, caller, live, flags.force ?? false);
   const entry = { kind, title, body: await readBody(flags), attachments: readAttachments(flags) };
-  return addEntry(store, id, entry, readCaller());
+  return writeTx(store, () => {
+    if (flags.pr !== undefined) updateTicket(store, id, { prUrl: flags.pr }, caller);
+    return addEntry(store, id, entry, caller);
+  });
 }
 
 function artifactNote(event: TicketEvent): string {

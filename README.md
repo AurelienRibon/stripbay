@@ -41,7 +41,7 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket claim <id> [--force]`                                     | Move to doing for the current session                 |
 | `docket log <id> <kind> "<title>" [--attach f::caption]...`       | Journal a step: progress, problem, solution, decision |
 | `docket ask <id> "<question>"`                                    | Ask the owner, the ticket goes to blocked             |
-| `docket done <id> "<summary>"`                                    | Final summary, the ticket goes to review              |
+| `docket done <id> "<summary>" [--pr <url>]`                       | Final summary, the ticket goes to review              |
 | `docket status <id> <status> [--note]`                            | Set the status                                        |
 | `docket edit <id> [--title] [--body] [-t] [-p] [--tag]... [--pr]` | Edit fields                                           |
 | `docket comment <id> "<text>"`                                    | Comment on the timeline                               |
@@ -55,6 +55,11 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 (`bunx playwright install chromium-headless-shell`), else Chrome, Chromium, Brave or Edge from `/Applications`. Full
 browser builds can hang in headless mode on some macOS versions: the headless shell is the reliable choice, and a run
 that hangs is killed after 20 seconds.
+
+A ticket in `doing` belongs to the session that claimed it. While that session runs, other sessions can comment on
+the ticket, but `claim`, `log`, `ask`, `done` and `status` are refused (`--force` overrides, for when the user asks for
+a takeover). The user is never refused. A value starting with `-` goes last, after the options and `--`:
+`docket add loto -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
 sets it), by `user` otherwise. Agent writes also record the session, its cwd and git branch on the ticket.

@@ -31,7 +31,7 @@ describe('claim', () => {
     const live = liveMap({ sessionId: 's1', name: 'stoic - glitch' });
     claimTicket(store, id, agent('s1'), live);
     expect(() => claimTicket(store, id, agent('s2'), live)).toThrow('running session "stoic - glitch" (s1)');
-    expect(() => claimTicket(store, id, USER, live)).toThrow('use --force');
+    expect(() => claimTicket(store, id, USER, live)).toThrow('take another ticket; --force only if the user asked');
     claimTicket(store, id, agent('s2'), live, true);
     const detail = getTicketDetail(store, id, live);
     expect(detail.events.at(-1)?.title).toBe('Claimed, taking over from "stoic - glitch" (s1)');

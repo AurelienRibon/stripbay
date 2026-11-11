@@ -1,7 +1,7 @@
 import { DocketError } from '../core/errors';
 import { add } from './add';
 import { app, apps } from './apps';
-import { HelpRequested, type Command } from './args';
+import { DashValue, HelpRequested, shellWord, type Command } from './args';
 import { claim, next } from './claim';
 import { edit, rm, status } from './edit';
 import { helpText } from './help';
@@ -43,8 +43,10 @@ async function main(argv: string[]): Promise<void> {
     const output = await command(args);
     if (output) print(output);
   } catch (error) {
-    if (!(error instanceof HelpRequested)) throw error;
-    print(helpText(name));
+    if (error instanceof HelpRequested) return print(helpText(name));
+    if (!(error instanceof DashValue)) throw error;
+    const fixed = ['docket', name, ...error.fixedArgs.map(shellWord)].join(' ');
+    throw new DocketError('invalid', `${error.message}. A value starting with "-" goes last, after --: ${fixed}`);
   }
 }
 

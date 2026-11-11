@@ -26,7 +26,7 @@ describe('concurrent CLI processes', () => {
     );
     expect(results.every((result) => result.code === 0)).toBe(true);
     const claimed = results.flatMap((result) => result.stdout.match(/^(STOIC-\d+) \[/)?.[1] ?? []);
-    const nothingLeft = results.filter((result) => result.stdout.startsWith('No todo ticket left'));
+    const nothingLeft = results.filter((result) => result.stdout.startsWith('No todo ticket in stoic.'));
     expect(claimed.sort()).toEqual(ids);
     expect(nothingLeft).toHaveLength(3);
     for (const id of ids) expect(getTicket(store, id).status).toBe('doing');

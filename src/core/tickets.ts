@@ -71,6 +71,11 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller): Ti
 // Ticket ids are case-insensitive on input: "stoic-12" finds STOIC-12.
 export function getTicket(store: Store, ref: string): Ticket {
   const id = ref.trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9]*-\d+$/.test(id)) {
+    const fixed = /^([A-Z]+)(\d+)$/.exec(id);
+    const example = fixed ? `${fixed[1]}-${fixed[2]}` : 'STOIC-12';
+    throw new DocketError('not_found', `"${ref.trim()}" is not a ticket id, ids look like ${example}`);
+  }
   const row = store.db.query<TicketRow, [string]>('SELECT * FROM tickets WHERE id = ?').get(id);
   if (!row) throw new DocketError('not_found', `Ticket ${id} not found`);
   return toTicket(row);

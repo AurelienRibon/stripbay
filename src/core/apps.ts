@@ -31,7 +31,7 @@ export function getApp(store: Store, ref: string): App {
        ORDER BY lower(key) = lower(?) DESC LIMIT 1`,
     )
     .get(ref, ref, ref);
-  if (!row) throw new DocketError('not_found', `Unknown app "${ref}" (see "docket apps")`);
+  if (!row) throw new DocketError('not_found', `Unknown app "${ref}"${knownApps(store)}`);
   return toApp(row);
 }
 
@@ -39,13 +39,15 @@ export function getApp(store: Store, ref: string): App {
 export function resolveApp(store: Store, ref: string | undefined, cwd: string): App {
   if (ref) return getApp(store, ref);
   const app = inferApp(store, cwd);
-  if (!app) {
-    throw new DocketError(
-      'invalid',
-      `No app is registered for ${cwd}: pass the app key, or run "docket app edit <key> --path <dir>"`,
-    );
-  }
+  if (!app) throw new DocketError('invalid', `No app is registered for ${cwd}: pass the app key${knownApps(store)}`);
   return app;
+}
+
+// ", apps: loto, stoic" for error messages, or how to register the first one.
+function knownApps(store: Store): string {
+  const keys = listApps(store).map((app) => app.key);
+  if (!keys.length) return ', no app is registered yet (docket app add)';
+  return `, apps: ${keys.join(', ')}`;
 }
 
 export function inferApp(store: Store, cwd: string): App | null {

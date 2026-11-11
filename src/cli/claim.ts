@@ -1,9 +1,10 @@
 import { resolveApp } from '../core/apps';
 import { claimNext, claimTicket, findNext } from '../core/claim';
 import { readCaller } from '../core/context';
-import { openStore } from '../core/db';
-import { readLiveSessions } from '../core/live';
-import { TICKET_TYPES } from '../core/types';
+import { openStore, type Store } from '../core/db';
+import { readLiveSessions, type LiveMap } from '../core/live';
+import { listTickets } from '../core/tickets';
+import { TICKET_TYPES, type TicketStatus, type TicketType } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { DEFAULT_EVENTS, renderTicket } from './show';
@@ -33,6 +34,25 @@ export function next(args: string[]): string {
   const ticket = values.claim
     ? claimNext(store, app.key, type, readCaller(live), live)
     : findNext(store, app.key, type);
-  if (!ticket) return values.json ? 'null' : `No todo ticket left in ${app.key}.`;
+  if (!ticket) return values.json ? 'null' : nothingNext(store, app.key, type, live);
   return renderTicket(store, ticket.id, live, { json: values.json ?? false, events: DEFAULT_EVENTS });
+}
+
+const NOT_READY_SHOWN = 5;
+const NOT_READY: Partial<Record<TicketStatus, string>> = {
+  blocked: 'blocked, waiting for the user',
+  review: 'review',
+  doing: 'doing',
+};
+
+// "No todo bug in airbuilding. Not ready: AIR-4 (blocked, waiting for the user), AIR-7 (review)."
+function nothingNext(store: Store, appKey: string, type: TicketType | undefined, live: LiveMap): string {
+  const statuses: TicketStatus[] = ['blocked', 'review', 'doing'];
+  const waiting = listTickets(store, { app: appKey, type, statuses }, live).sort(
+    (a, b) => statuses.indexOf(a.status) - statuses.indexOf(b.status),
+  );
+  const listed = waiting.slice(0, NOT_READY_SHOWN).map((ticket) => `${ticket.id} (${NOT_READY[ticket.status]})`);
+  if (waiting.length > NOT_READY_SHOWN) listed.push(`${waiting.length - NOT_READY_SHOWN} more`);
+  const none = `No todo ${type ?? 'ticket'} in ${appKey}.`;
+  return listed.length ? `${none} Not ready: ${listed.join(', ')}.` : none;
 }

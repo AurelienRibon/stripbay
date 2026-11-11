@@ -22,6 +22,19 @@ const HELP_OPTION = { help: { type: 'boolean', short: 'h' } } as const;
 // Thrown when a command gets --help or -h as an option: main prints the command's help instead.
 export class HelpRequested extends Error {}
 
+// Thrown for a value starting with "-" read as an option ("-50% load time"). Main names the command
+// in the working form it suggests: `fixedArgs` puts the options first and the value after --.
+export class DashValue extends Error {
+  readonly token: string;
+  readonly fixedArgs: string[];
+
+  constructor(token: string, fixedArgs: string[]) {
+    super(`Unknown option "${token}"`);
+    this.token = token;
+    this.fixedArgs = fixedArgs;
+  }
+}
+
 // util.parseArgs with positionals allowed and --help. It refuses option values starting with "-" (a
 // markdown list in --body), so each value of a long string option is glued to it with "=" first.
 export function parseCommand<T extends ParseArgsOptionsConfig>(args: string[], options: T) {
@@ -36,7 +49,19 @@ export function parseCommand<T extends ParseArgsOptionsConfig>(args: string[], o
 }
 
 export function expectPositionals(command: string, positionals: string[], min: number, max: number): void {
-  if (positionals.length < min || positionals.length > max) throw new DocketError('invalid', usageOf(command));
+  if (positionals.length < min) throw new DocketError('invalid', usageOf(command));
+  if (positionals.length <= max) return;
+  // Options written after -- end up here, read as plain values.
+  const why = positionals.some((value) => /^--?[a-z][\w-]*$/i.test(value))
+    ? ' (options after -- are read as plain values: put them before --)'
+    : '';
+  const extra = positionals.slice(max).map(shellWord).join(' ');
+  throw new DocketError('invalid', `Too many arguments: ${extra}${why}. ${usageOf(command)}`);
+}
+
+// A value as it would be typed in a shell, quoted when needed.
+export function shellWord(value: string): string {
+  return /^[\w@%+=:,./-]+$/.test(value) ? value : `"${value.replace(/(["\\$`])/g, '\\$1')}"`;
 }
 
 // The positional at index, which expectPositionals guaranteed to exist.
@@ -50,7 +75,7 @@ export async function readBody(values: { body?: string; 'body-file'?: string }):
   if (values.body !== undefined && values['body-file'] !== undefined) {
     throw new DocketError('invalid', 'Use either --body or --body-file, not both');
   }
-  const file = values['body-file'];
+  const file = values['body-file'] ?? (values.body === '-' ? '-' : undefined);
   if (file === undefined) return values.body;
   if (file === '-') return Bun.stdin.text();
   const source = Bun.file(resolve(file));
@@ -89,19 +114,42 @@ function glueValues(args: string[], options: ParseArgsOptionsConfig): string[] {
 }
 
 // util.parseArgs only names the first letter of an unknown short option ("-5% faster" gives "5").
-function unknownOption(error: unknown, args: string[], options: ParseArgsOptionsConfig): DocketError | null {
+function unknownOption(error: unknown, args: string[], options: ParseArgsOptionsConfig): Error | null {
   if (!(error instanceof Error && 'code' in error && error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION')) return null;
   const end = args.indexOf('--');
-  const token = (end < 0 ? args : args.slice(0, end)).find((value) => isUnknownOption(value, options));
+  const token = (end < 0 ? args : args.slice(0, end)).find(
+    (value) => value.startsWith('-') && value !== '-' && !optionOf(value, options),
+  );
   if (token === undefined) return null;
-  const hint = /^--?[a-z][\w-]*(=|$)/i.test(token) ? '' : `. A value starting with "-" goes after --: -- "${token}"`;
-  return new DocketError('invalid', `Unknown option "${token}"${hint}`);
+  if (/^--?[a-z][\w-]*(=|$)/i.test(token)) return new DocketError('invalid', `Unknown option "${token}"`);
+  return new DashValue(token, valuesLast(args, options));
 }
 
-function isUnknownOption(value: string, options: ParseArgsOptionsConfig): boolean {
-  if (!value.startsWith('-') || value === '-') return false;
-  if (value.startsWith('--')) return !((value.slice(2).split('=')[0] ?? '') in options);
-  return !Object.values(options).some((option) => option.short === value.slice(1, 2));
+// The arguments with the options first, then --, then the values from the first one starting with "-".
+function valuesLast(args: string[], options: ParseArgsOptionsConfig): string[] {
+  const flags: string[] = [];
+  const values: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const current = args[i] ?? '';
+    if (current === '--') {
+      values.push(...args.slice(i + 1));
+      break;
+    }
+    const option = optionOf(current, options);
+    if (!option) values.push(current);
+    else if (option.type === 'string' && !current.includes('=') && i + 1 < args.length)
+      flags.push(current, args[++i] ?? '');
+    else flags.push(current);
+  }
+  const dash = values.findIndex((value) => value.startsWith('-'));
+  return dash < 0 ? [...values, ...flags] : [...values.slice(0, dash), ...flags, '--', ...values.slice(dash)];
+}
+
+// The config of a known option written as --name, --name=value or -x.
+function optionOf(value: string, options: ParseArgsOptionsConfig): ParseArgsOptionsConfig[string] | undefined {
+  if (value.startsWith('--')) return options[value.slice(2).split('=')[0] ?? ''];
+  if (value.length !== 2 || !value.startsWith('-')) return undefined;
+  return Object.values(options).find((option) => option.short === value.slice(1));
 }
 
 // URLs may contain "::" (IPv6 hosts), labels rarely do: split on the last one, when it ends a URL.
