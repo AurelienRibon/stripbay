@@ -137,9 +137,10 @@ function onStageClick(event: MouseEvent): void {
   min-height: 0;
 }
 
+/* The dialog is the viewport minus 48px; the bar and the caption take about 130px of it. */
 .media {
   max-width: calc(100% - 120px);
-  max-height: 100%;
+  max-height: calc(100vh - 180px);
   border-radius: var(--radius-sm);
   box-shadow: 0 20px 60px -10px rgb(0 0 0 / 0.6);
   animation: appear 200ms var(--ease-out);
