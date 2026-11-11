@@ -12,10 +12,14 @@ Ticket ids look like `STOIC-12`. `[app]` can be omitted when the cwd is inside t
 
 ## Adding tickets
 
-`docket add <app> "<title>" -t bug|feature|idea|chore [-p urgent|high|normal|low] [--body "<markdown>"]`
+`docket add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [--body "<markdown>"]`
+
+Long body: `--body-file <path>` or `--body-file -` (stdin, heredoc). A title starting with a dash goes last, after
+`--`, with the options before it: `docket add loto -t chore -- "-50% load time"`.
 
 - The title says the outcome ("Chart switch no longer glitches on phones"), the body carries what a fresh agent
-  with zero context needs: where, how to reproduce, what done looks like. Write tickets and journal entries in the language the user speaks to you.
+  with zero context needs: where, how to reproduce, what done looks like. Write tickets and journal entries in
+  the language the user speaks to you.
 - One ticket per deliverable. Several asks in one sentence means several tickets.
 - Adding a ticket is not a request to work on it. Add, confirm in one line with the id, stop.
 
@@ -23,18 +27,22 @@ Ticket ids look like `STOIC-12`. `[app]` can be omitted when the cwd is inside t
 
 1. Pick: `docket next <app> [-t bug] --claim` (first ready ticket by priority) or `docket claim <id>`. Both print
    the ticket and its timeline. `docket list <app> [-t bug]` to see the queue. "All the bug tickets" means: loop
-   on `next -t bug --claim` until it reports nothing left, finishing each ticket before the next.
+   on `next -t bug --claim` until it reports nothing left, finishing each ticket before the next. When nothing
+   is ready, relay what `next` says is blocked or in review instead of "nothing to do".
 2. Read the whole ticket, including the user's comments in the timeline: they are instructions.
 3. Work on a branch (never on main). The branch and your session id are recorded automatically at each `docket`
    call made from the repo, so the user can resume your session from the ticket.
 4. Journal the major steps as they happen, not at the end:
    `docket log <id> progress|problem|solution|decision "<title>" [--body "<md>"] [--attach <file>::<caption>]`
-5. Finish: `docket done <id> "<one-line result>" --body "<md>" --attach ...` moves it to review. Only the user
-   sets `done`. If you opened a PR: `docket edit <id> --pr <url>`.
+5. Finish: `docket done <id> "<one-line result>" --body "<md>" --attach ... [--pr <url>]` moves it to review.
+   Only the user sets `done`.
 6. Stuck on something only the user can decide: `docket ask <id> "<question>"` (ticket goes to blocked), then
    move to another ticket or stop. Do not guess on product decisions, do not block on what you can find out.
+   Once the user has answered (their comment is in the timeline, the ticket is usually back in todo),
+   `docket claim <id>` resumes it.
 
-A claim refused because another live session holds the ticket means: leave it, take another one.
+A ticket held by another live session is not yours: a refused claim or write means leave it and take another
+one. `--force` only when the user asks you to take that ticket over.
 
 ## What goes in the journal
 
