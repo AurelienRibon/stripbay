@@ -1,0 +1,294 @@
+<script setup lang="ts">
+import { X } from 'lucide-vue-next';
+import { computed, nextTick, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { APP_COLORS } from '../../../src/core/types';
+import { apps, appsByKey } from '../composables/apps';
+import { requestRefresh } from '../composables/live';
+import { useOverlay } from '../composables/overlay';
+import { createApp, updateApp } from '../lib/api';
+import ModalDialog from './ModalDialog.vue';
+
+// Creates an app (`?new-app=1`) or edits one (`?edit-app=<key>`). The key and the prefix are set once:
+// every ticket id carries them.
+const createOverlay = useOverlay('new-app');
+const editOverlay = useOverlay('edit-app');
+const router = useRouter();
+
+const editing = computed(() => (editOverlay.value.value ? appsByKey.value.get(editOverlay.value.value) : undefined));
+const creating = computed(() => createOverlay.value.value !== null);
+const open = computed(() => creating.value || editing.value !== undefined);
+
+const name = ref('');
+const keyInput = ref<string | null>(null);
+const prefixInput = ref<string | null>(null);
+const color = ref('');
+const description = ref('');
+const paths = ref('');
+const saving = ref(false);
+const error = ref('');
+const nameField = ref<HTMLInputElement>();
+
+// Derived from the name until edited by hand.
+const key = computed({ get: () => keyInput.value ?? keyOf(name.value), set: (value) => (keyInput.value = value) });
+const prefix = computed({
+  get: () => prefixInput.value ?? prefixOf(name.value),
+  set: (value) => (prefixInput.value = value),
+});
+
+watch(open, (isOpen) => isOpen && reset(), { immediate: true });
+
+function reset(): void {
+  const app = editing.value;
+  name.value = app?.name ?? '';
+  keyInput.value = null;
+  prefixInput.value = null;
+  color.value = app?.color ?? APP_COLORS[(apps.data.value?.length ?? 0) % APP_COLORS.length] ?? '';
+  description.value = app?.description ?? '';
+  paths.value = app?.paths.join('\n') ?? '';
+  error.value = '';
+  void nextTick(() => nameField.value?.focus());
+}
+
+function close(): void {
+  if (creating.value) createOverlay.close();
+  else editOverlay.close();
+}
+
+async function submit(): Promise<void> {
+  if (saving.value) return;
+  saving.value = true;
+  error.value = '';
+  const fields = {
+    name: name.value,
+    color: color.value,
+    description: description.value,
+    paths: paths.value
+      .split('\n')
+      .map((path) => path.trim())
+      .filter(Boolean),
+  };
+  try {
+    const app = editing.value;
+    if (app) await updateApp(app.key, fields);
+    else await createApp({ ...fields, key: key.value, prefix: prefix.value });
+    requestRefresh();
+    if (app) close();
+    else await router.push(`/a/${key.value}`);
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : String(failure);
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<script lang="ts">
+function keyOf(name: string): string {
+  return plain(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+// The first word, in capitals: "Stoic mobile" gives STOIC.
+function prefixOf(name: string): string {
+  const word = plain(name).split(/\s+/).find(Boolean) ?? '';
+  return word
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .replace(/^[0-9]+/, '')
+    .slice(0, 8);
+}
+
+// Without accents: "Écran" gives "Ecran".
+function plain(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+</script>
+
+<template>
+  <ModalDialog :open="open" :label="editing ? `Edit ${editing.name}` : 'New app'" size="small" @close="close">
+    <form class="form" @submit.prevent="submit">
+      <header class="head">
+        <h2>{{ editing ? `Edit ${editing.name}` : 'New app' }}</h2>
+        <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="Close" @click="close">
+          <X />
+        </button>
+      </header>
+
+      <label class="row">
+        <span class="label">Name</span>
+        <input ref="nameField" v-model="name" class="field" placeholder="Stoic" />
+      </label>
+
+      <div v-if="editing" class="ids">
+        Key <code>{{ editing.key }}</code>, tickets <code>{{ editing.prefix }}-1</code>,
+        <code>{{ editing.prefix }}-2</code>…
+      </div>
+      <div v-else class="pair">
+        <label class="row">
+          <span class="label">Key</span>
+          <input v-model="key" class="field mono" placeholder="stoic" />
+        </label>
+        <label class="row">
+          <span class="label">Ticket prefix</span>
+          <input v-model="prefix" class="field mono" placeholder="STOIC" />
+        </label>
+      </div>
+
+      <div class="row">
+        <span class="label">Color</span>
+        <div class="colors" role="radiogroup" aria-label="Color">
+          <button
+            v-for="value in APP_COLORS"
+            :key="value"
+            type="button"
+            role="radio"
+            :aria-checked="color === value"
+            :aria-label="value"
+            :class="['swatch', { selected: color === value }]"
+            :style="{ '--swatch': value }"
+            @click="color = value"
+          />
+          <input v-model="color" type="color" class="custom" aria-label="Custom color" title="Custom color" />
+        </div>
+      </div>
+
+      <label class="row">
+        <span class="label">Description</span>
+        <textarea v-model="description" class="field" rows="2" placeholder="What the app is, in a line or two." />
+      </label>
+
+      <label class="row">
+        <span class="label">Directories</span>
+        <textarea v-model="paths" class="field mono paths" rows="2" placeholder="~/Dev/stoic" />
+        <span class="hint">One per line. Agents working inside them file tickets to this app.</span>
+      </label>
+
+      <footer class="foot">
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <button type="button" class="btn btn-ghost" @click="close">Cancel</button>
+        <button type="submit" class="btn btn-primary" :disabled="saving">
+          {{ editing ? 'Save' : 'Create app' }}
+        </button>
+      </footer>
+    </form>
+  </ModalDialog>
+</template>
+
+<style scoped>
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--s5) var(--s6) var(--s6);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.head h2 {
+  font-size: var(--text-xl);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+}
+
+.ids {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.ids code {
+  color: var(--ink-2);
+}
+
+.field.mono {
+  font-size: var(--text-sm);
+}
+
+.paths {
+  min-height: 0;
+}
+
+.hint {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.swatch.selected {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--swatch);
+}
+
+.custom {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.custom::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+
+.custom::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2);
+  margin-top: var(--s1);
+}
+
+.error {
+  flex: 1;
+  color: var(--red);
+  font-size: var(--text-sm);
+}
+</style>

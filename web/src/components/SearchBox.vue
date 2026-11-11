@@ -9,7 +9,8 @@ import { CLOSED } from '../lib/meta';
 import AppDot from './AppDot.vue';
 import StatusIcon from './StatusIcon.vue';
 
-// Global search by id, title or body. Results float over the page next to the sidebar.
+// Global search by id, title or body. Results float over the page, anchored under the field (CSS anchor
+// positioning keeps them there when the layout moves).
 const LIMIT = 12;
 
 const router = useRouter();
@@ -37,13 +38,8 @@ watch(query, (value) => {
 });
 
 watch(visible, (show) => {
-  if (!panel.value || !field.value) return;
-  if (show) {
-    panel.value.showPopover();
-    const box = field.value.getBoundingClientRect();
-    panel.value.style.top = `${box.bottom + 6}px`;
-    panel.value.style.left = `${box.left}px`;
-  } else panel.value.hidePopover();
+  if (show) panel.value?.showPopover();
+  else panel.value?.hidePopover();
 });
 
 async function search(text: string): Promise<void> {
@@ -136,6 +132,7 @@ function rank(tickets: TicketSummary[]): TicketSummary[] {
   position: relative;
   display: flex;
   align-items: center;
+  anchor-name: --global-search;
 }
 
 .icon {
@@ -181,8 +178,11 @@ kbd {
 }
 
 .results {
+  position-anchor: --global-search;
   inset: auto;
-  margin: 0;
+  top: anchor(bottom);
+  left: anchor(left);
+  margin: 6px 0 0;
   width: min(520px, calc(100vw - 32px));
   max-height: min(480px, 70vh);
   overflow-y: auto;

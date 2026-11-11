@@ -3,26 +3,8 @@ import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { nowIso, type Store } from './db';
 import { DocketError } from './errors';
-import type { App, AppWithCounts, TicketStatus } from './types';
+import { APP_COLORS, type App, type AppPatch, type AppWithCounts, type NewApp, type TicketStatus } from './types';
 import { parseStringList, requireText } from './validate';
-
-export interface NewApp {
-  key: string;
-  name: string;
-  prefix: string;
-  color?: string;
-  description?: string;
-  paths?: string[];
-}
-
-export interface AppPatch {
-  name?: string;
-  color?: string;
-  description?: string;
-  paths?: string[];
-}
-
-const PALETTE = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6'];
 
 export function listApps(store: Store): App[] {
   return store.db.query<AppRow, []>('SELECT * FROM apps ORDER BY key').all().map(toApp);
@@ -95,7 +77,7 @@ export function createApp(store: Store, input: NewApp): App {
       key,
       requireText(input.name, 'App name'),
       prefix,
-      input.color === undefined ? (PALETTE[appCount % PALETTE.length] ?? '#6366f1') : checkColor(input.color),
+      input.color === undefined ? (APP_COLORS[appCount % APP_COLORS.length] ?? '#6366f1') : checkColor(input.color),
       input.description?.trim() ?? '',
       JSON.stringify((input.paths ?? []).map(normalizePath)),
       nowIso(),

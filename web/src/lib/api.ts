@@ -1,7 +1,10 @@
 import type {
   ActivityItem,
+  App,
+  AppPatch,
   AppWithCounts,
   LiveSession,
+  NewApp,
   NewTicket,
   TicketDetail,
   TicketEvent,
@@ -20,10 +23,25 @@ export interface TicketQuery {
 
 export type NewEntry = Pick<TicketEvent, 'kind' | 'title' | 'body'>;
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  readonly status: number | null; // null when the server could not be reached
+
+  constructor(message: string, status: number | null) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export function fetchApps(): Promise<AppWithCounts[]> {
   return request('GET', '/api/apps');
+}
+
+export function createApp(input: NewApp): Promise<App> {
+  return request('POST', '/api/apps', JSON.stringify(input));
+}
+
+export function updateApp(key: string, patch: AppPatch): Promise<App> {
+  return request('PATCH', `/api/apps/${encodeURIComponent(key)}`, JSON.stringify(patch));
 }
 
 export function fetchTickets(query: TicketQuery): Promise<TicketSummary[]> {
@@ -74,9 +92,9 @@ async function request<T>(method: string, path: string, body?: string | FormData
   try {
     response = await fetch(path, { method, body, headers });
   } catch {
-    throw new ApiError('The docket server is not reachable. Is `docket serve` running?');
+    throw new ApiError('The docket server is not reachable. Is `docket serve` running?', null);
   }
-  if (!response.ok) throw new ApiError(await errorMessage(response));
+  if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
   return response.json();
 }
 

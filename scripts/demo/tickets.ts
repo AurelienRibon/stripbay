@@ -97,6 +97,17 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
 export const UNTRACKED_SESSIONS = [
   { sessionId: 'b7d1c2e0-41f6-4c37-9a51-1f1e6b0f7a01', name: 'cardslot-perf', dir: 'cardslot', status: 'busy' },
   { sessionId: 'c3a9e5d4-8b2f-4e61-a0c7-5d2b9e8f1a02', name: null, dir: 'loto', status: 'idle' },
+  { sessionId: 'd4b0f6e5-9c3a-4f72-b1d8-6e3c0f9a2b03', name: 'stoic-onboarding-copy', dir: 'stoic', status: 'busy' },
+  { sessionId: 'e5c1a7f6-ad4b-4083-82e9-7f4d1a0b3c04', name: 'dotfiles', dir: 'dotfiles', status: 'idle' },
+  { sessionId: 'f6d2b8a7-be5c-4194-93fa-8a5e2b1c4d05', name: 'artizap-seo-audit', dir: 'artizap', status: 'busy' },
+  { sessionId: 'a7e3c9b8-cf6d-42a5-a40b-9b6f3c2d5e06', name: null, dir: 'blog', status: 'idle' },
+  {
+    sessionId: 'b8f4dac9-d07e-43b6-b51c-ac704d3e6f07',
+    name: 'air-invoices-export',
+    dir: 'airbuilding',
+    status: 'idle',
+  },
+  { sessionId: 'c905ebda-e18f-44c7-862d-bd815e4f7a08', name: 'scratch', dir: 'scratch', status: 'idle' },
 ];
 
 export function projectDir(app: string): string {

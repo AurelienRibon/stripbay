@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { Artifact, TicketPatch } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
 import EntryComposer from '../components/EntryComposer.vue';
@@ -7,7 +7,7 @@ import PriorityMenu from '../components/PriorityMenu.vue';
 import StateMessage from '../components/StateMessage.vue';
 import StatusMenu from '../components/StatusMenu.vue';
 import TypeMenu from '../components/TypeMenu.vue';
-import { appsByKey } from '../composables/apps';
+import { appOfTicketId, appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
 import { useResource } from '../composables/resource';
@@ -44,6 +44,14 @@ const report = computed(
   () => artifacts.value.find((item) => String(item.artifact.id) === reportOverlay.value.value)?.artifact ?? null,
 );
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
+const missingApp = computed(() => appOfTicketId(props.ticketId));
+const retrying = ref(false);
+
+async function retry(): Promise<void> {
+  retrying.value = true;
+  await detail.reload();
+  retrying.value = false;
+}
 
 async function save(patch: TicketPatch): Promise<void> {
   const updated = await attempt(() => updateTicket(props.ticketId, patch));
@@ -62,14 +70,22 @@ function openArtifact(artifact: Artifact): void {
 
 <template>
   <div class="page">
+    <StateMessage v-if="detail.notFound.value" :title="`${ticketId.toUpperCase()} not found`" class="missing">
+      It was deleted, or never existed.
+      <RouterLink v-if="missingApp" :to="`/a/${missingApp.key}`" class="btn btn-sm"
+        >Open {{ missingApp.name }}</RouterLink
+      >
+      <RouterLink v-else to="/" class="btn btn-sm">Go to the overview</RouterLink>
+    </StateMessage>
+
     <StateMessage
-      v-if="detail.error.value && !ticket"
+      v-else-if="detail.error.value && !ticket"
       :title="`Could not open ${ticketId.toUpperCase()}`"
       tone="error"
       class="missing"
     >
       {{ detail.error.value }}
-      <RouterLink to="/" class="btn btn-sm">Go to the overview</RouterLink>
+      <button type="button" class="btn btn-sm" :disabled="retrying" @click="retry">Retry</button>
     </StateMessage>
 
     <div v-else-if="!ticket" class="loading" aria-label="Loading">
@@ -80,6 +96,14 @@ function openArtifact(artifact: Artifact): void {
     </div>
 
     <template v-else>
+      <div v-if="detail.error.value" class="stale" role="alert">
+        <p>
+          <strong>Could not refresh, this may be out of date.</strong>
+          {{ detail.error.value }}
+        </p>
+        <button type="button" class="btn btn-sm" :disabled="retrying" @click="retry">Retry</button>
+      </div>
+
       <header class="header">
         <nav class="crumbs" aria-label="Breadcrumb">
           <RouterLink v-if="app" :to="`/a/${app.key}`" class="crumb">
@@ -147,13 +171,35 @@ function openArtifact(artifact: Artifact): void {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 288px;
   grid-template-areas:
+    'stale stale'
     'header side'
     'banner side'
     'content side';
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto auto 1fr;
   column-gap: var(--s12);
   max-width: 1240px;
   padding: var(--s6) var(--s10) var(--s12);
+}
+
+.stale {
+  grid-area: stale;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  max-width: 820px;
+  margin-bottom: var(--s5);
+  padding: 8px 8px 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.stale strong {
+  color: var(--amber);
+  font-weight: 600;
 }
 
 .header {
@@ -273,6 +319,7 @@ function openArtifact(artifact: Artifact): void {
   .page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
+      'stale'
       'header'
       'banner'
       'side'

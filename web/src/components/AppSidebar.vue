@@ -12,6 +12,7 @@ import ThemeSwitch from './ThemeSwitch.vue';
 
 const route = useRoute();
 const newTicket = useOverlay('new');
+const newApp = useOverlay('new-app');
 
 const list = computed(() => apps.data.value ?? []);
 const totalNeedsYou = computed(() => list.value.reduce((sum, app) => sum + needsYouCount(app), 0));
@@ -39,7 +40,12 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
         <span v-if="totalNeedsYou" class="attention num" :title="`${totalNeedsYou} need you`">{{ totalNeedsYou }}</span>
       </RouterLink>
 
-      <h2 class="group">Apps</h2>
+      <h2 class="group">
+        Apps
+        <button type="button" class="group-add" title="New app" aria-label="New app" @click="newApp.open()">
+          <Plus />
+        </button>
+      </h2>
       <template v-if="apps.loading.value">
         <div v-for="n in 4" :key="n" class="item">
           <span class="skeleton" :style="{ width: `${50 + n * 9}%`, height: '10px' }" />
@@ -131,10 +137,36 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
 }
 
 .group {
-  margin: var(--s5) 8px var(--s1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--s5) 4px var(--s1) 8px;
   color: var(--ink-3);
   font-size: var(--text-xs);
   font-weight: 500;
+}
+
+.group-add {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.group-add:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+
+.group-add svg {
+  width: 14px;
+  height: 14px;
 }
 
 .item {

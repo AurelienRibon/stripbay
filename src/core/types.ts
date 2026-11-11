@@ -54,6 +54,27 @@ export interface AppWithCounts extends App {
   counts: Record<TicketStatus, number>;
 }
 
+// Accent colors offered for apps; a new app without a color gets the next one.
+export const APP_COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6'];
+
+// Body of POST /api/apps.
+export interface NewApp {
+  key: string;
+  name: string;
+  prefix: string;
+  color?: string;
+  description?: string;
+  paths?: string[];
+}
+
+// Body of PATCH /api/apps/:key. The key and the prefix never change: they are in every ticket id.
+export interface AppPatch {
+  name?: string;
+  color?: string;
+  description?: string;
+  paths?: string[];
+}
+
 export interface Ticket {
   id: string; // "STOIC-12"
   app: string; // App.key

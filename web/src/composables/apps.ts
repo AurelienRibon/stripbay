@@ -8,6 +8,12 @@ export const apps = useResource(fetchApps);
 
 export const appsByKey = computed(() => new Map((apps.data.value ?? []).map((app) => [app.key, app])));
 
+// The app of a ticket id, by its prefix: known even when the ticket itself is not loaded.
+export function appOfTicketId(ticketId: string): AppWithCounts | undefined {
+  const prefix = ticketId.slice(0, ticketId.lastIndexOf('-')).toUpperCase();
+  return apps.data.value?.find((app) => app.prefix === prefix);
+}
+
 export function openCount(app: AppWithCounts): number {
   const { backlog, todo, doing, blocked, review } = app.counts;
   return backlog + todo + doing + blocked + review;

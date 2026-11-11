@@ -1,4 +1,3 @@
-import type { NewApp, AppPatch } from '../core/apps';
 import type { Attachment } from '../core/artifacts';
 import { DocketError } from '../core/errors';
 import type { NewEntry } from '../core/journal';
@@ -7,6 +6,8 @@ import {
   PRIORITIES,
   TICKET_STATUSES,
   TICKET_TYPES,
+  type AppPatch,
+  type NewApp,
   type NewTicket,
   type TicketPatch,
 } from '../core/types';

@@ -1,16 +1,26 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue';
 import type { LiveSession } from '../../../src/core/types';
+import CopyButton from '../components/CopyButton.vue';
 import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { baseName, tildePath } from '../lib/format';
 
 // Claude Code sessions running without a ticket: work happening that Docket does not track.
-defineProps<{ sessions: LiveSession[] }>();
+// Each row copies a prompt to paste into that session to bring it under tracking.
+const props = defineProps<{ sessions: LiveSession[] }>();
+
+const COLLAPSED = 6;
+const TRACK_PROMPT =
+  'Use the docket skill: create a ticket for the work of this session in the right app, claim it, and journal where you are.';
+
+const expanded = ref(false);
+const shown = computed(() => (expanded.value ? props.sessions : props.sessions.slice(0, COLLAPSED)));
 </script>
 
 <template>
   <ul class="sessions">
-    <li v-for="session in sessions" :key="session.sessionId" class="session" :title="session.cwd">
+    <li v-for="session in shown" :key="session.sessionId" class="session" :title="session.cwd">
       <LiveDot :status="session.status" />
       <span class="text">
         <span class="name truncate">{{ session.name ?? baseName(session.cwd) }}</span>
@@ -20,8 +30,12 @@ defineProps<{ sessions: LiveSession[] }>();
         <span class="status">{{ session.status }}</span>
         <RelTime :at="session.updatedAt" />
       </span>
+      <CopyButton :text="TRACK_PROMPT" title="Copy a prompt that makes this session track its work" class="copy" />
     </li>
   </ul>
+  <button v-if="sessions.length > COLLAPSED" type="button" class="more" @click="expanded = !expanded">
+    {{ expanded ? 'Show less' : `Show all ${sessions.length}` }}
+  </button>
 </template>
 
 <style scoped>
@@ -32,6 +46,7 @@ defineProps<{ sessions: LiveSession[] }>();
 }
 
 .session {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -67,5 +82,45 @@ defineProps<{ sessions: LiveSession[] }>();
 .status {
   color: var(--green);
   font-weight: 500;
+}
+
+/* The copy button takes the place of the status and time on hover. */
+.side,
+.copy {
+  transition: opacity 150ms var(--ease-out);
+}
+
+.copy {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  translate: 0 -50%;
+  color: var(--ink-2);
+  opacity: 0;
+}
+
+.session:hover .copy,
+.session:focus-within .copy {
+  opacity: 1;
+}
+
+.session:hover .side,
+.session:focus-within .side {
+  opacity: 0;
+}
+
+.more {
+  margin-top: 2px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--ink);
 }
 </style>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import AppDialog from './components/AppDialog.vue';
 import AppSidebar from './components/AppSidebar.vue';
 import NewTicketDialog from './components/NewTicketDialog.vue';
 import ToastStack from './components/ToastStack.vue';
-import { apps } from './composables/apps';
+import { appOfTicketId } from './composables/apps';
 import { useOverlay } from './composables/overlay';
 import { useShortcuts } from './composables/shortcuts';
 import { documentTitle } from './composables/title';
@@ -30,13 +31,8 @@ useShortcuts({
 // The app the user is looking at: the app page, or the app of the open ticket (by id prefix).
 function currentAppKey(): string | null {
   if (route.name === 'app') return String(route.params.appKey);
-  if (route.name === 'ticket') return appKeyOfTicket(String(route.params.ticketId));
+  if (route.name === 'ticket') return appOfTicketId(String(route.params.ticketId))?.key ?? null;
   return null;
-}
-
-function appKeyOfTicket(ticketId: string): string | null {
-  const prefix = ticketId.slice(0, ticketId.lastIndexOf('-')).toUpperCase();
-  return apps.data.value?.find((app) => app.prefix === prefix)?.key ?? null;
 }
 </script>
 
@@ -48,6 +44,7 @@ function appKeyOfTicket(ticketId: string): string | null {
     </main>
   </div>
   <NewTicketDialog />
+  <AppDialog />
   <ToastStack />
 </template>
 

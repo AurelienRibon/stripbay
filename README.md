@@ -77,6 +77,7 @@ $DOCKET_HOME (default ~/.docket)
 | App      | `/a/<key>` | Tickets of one app by status, quick add, filters                     |
 | Ticket   | `/t/<id>`  | Timeline with artifacts, sessions and resume commands, review action |
 
+Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc` closes an overlay or goes back,
 `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
 
@@ -98,8 +99,8 @@ DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_PO
 DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api and /artifacts
 ```
 
-Overlays are query parameters, handy for screenshots: `?new=<app>`, `?media=<artifact id>`, `?report=<artifact id>`,
-and `?theme=dark` forces a theme for one page load.
+Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,
+`?media=<artifact id>`, `?report=<artifact id>`, and `?theme=dark` forces a theme for one page load.
 
 Layout: `src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per
 command group), `src/server` (HTTP API, SSE stream, artifacts and static files), `web/` (Vue 3 UI, built to

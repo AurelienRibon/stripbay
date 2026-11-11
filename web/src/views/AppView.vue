@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Search } from 'lucide-vue-next';
+import { Pencil, Search } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import type { TicketStatus, TicketSummary, TicketType } from '../../../src/core/types';
 import QuickAdd from '../app/QuickAdd.vue';
@@ -8,6 +8,7 @@ import AppDot from '../components/AppDot.vue';
 import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
 import { apps, appsByKey, needsYouCount, openCount } from '../composables/apps';
+import { useOverlay } from '../composables/overlay';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { fetchTickets } from '../lib/api';
@@ -26,6 +27,7 @@ const unknownApp = computed(() => !apps.loading.value && !app.value);
 const typeFilter = ref<TicketType | 'all'>('all');
 const textFilter = ref('');
 const fresh = ref<string | null>(null);
+const editApp = useOverlay('edit-app');
 
 watch(
   () => props.appKey,
@@ -111,10 +113,14 @@ function plural(type: TicketType): string {
           <AppDot v-if="app" :color="app.color" :size="12" />
           <h1>{{ app?.name ?? appKey }}</h1>
         </div>
-        <p v-if="app" class="summary num">
+        <div v-if="app" class="summary num">
           <span>{{ openCount(app) }} open</span>
           <span v-if="needsYouCount(app)" class="attention">{{ needsYouCount(app) }} need you</span>
-        </p>
+          <button type="button" class="btn btn-ghost btn-sm" @click="editApp.open(app.key)">
+            <Pencil />
+            Edit app
+          </button>
+        </div>
         <p v-if="apps.loading.value" class="description">
           <span class="skeleton" style="width: 320px; height: 10px" />
         </p>
@@ -208,6 +214,7 @@ h1 {
 
 .summary {
   display: flex;
+  align-items: center;
   gap: 14px;
   color: var(--ink-3);
   font-weight: 500;
