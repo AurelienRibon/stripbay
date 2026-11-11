@@ -19,7 +19,7 @@ const overlay = useOverlay('new');
 const router = useRouter();
 const open = computed(() => overlay.value.value !== null);
 
-const app = ref('');
+const chosenApp = ref<string | null>(null);
 const title = ref('');
 const type = ref<TicketType>('feature');
 const priority = ref<Priority>('normal');
@@ -34,11 +34,25 @@ const titleField = ref<HTMLInputElement>();
 // Ideas start in the backlog, like on the command line, until a status is picked.
 const status = computed(() => chosenStatus.value ?? (type.value === 'idea' ? 'backlog' : 'todo'));
 const appList = computed(() => apps.data.value ?? []);
+// The app of `?new=<key>`, else the first one, until the user picks another.
+const app = computed(
+  () =>
+    chosenApp.value ??
+    appList.value.find((candidate) => candidate.key === overlay.value.value)?.key ??
+    appList.value[0]?.key ??
+    '',
+);
 
-watch(open, (isOpen) => {
-  if (!isOpen) return;
-  const wanted = appList.value.find((candidate) => candidate.key === overlay.value.value);
-  app.value = wanted?.key ?? appList.value[0]?.key ?? '';
+watch(
+  open,
+  (isOpen) => {
+    if (isOpen) reset();
+  },
+  { immediate: true },
+);
+
+function reset(): void {
+  chosenApp.value = null;
   title.value = '';
   type.value = 'feature';
   priority.value = 'normal';
@@ -48,7 +62,7 @@ watch(open, (isOpen) => {
   preview.value = false;
   error.value = '';
   void nextTick(() => titleField.value?.focus());
-});
+}
 
 async function submit(): Promise<void> {
   if (saving.value) return;
@@ -101,7 +115,7 @@ async function submit(): Promise<void> {
           role="radio"
           :aria-checked="app === candidate.key"
           :class="['app', { selected: app === candidate.key }]"
-          @click="app = candidate.key"
+          @click="chosenApp = candidate.key"
         >
           <AppDot :color="candidate.color" />
           {{ candidate.name }}
@@ -224,8 +238,9 @@ async function submit(): Promise<void> {
 
 .app.selected {
   border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 7%, var(--surface));
   color: var(--ink);
-  box-shadow: inset 0 0 0 0.5px var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 
 .title {

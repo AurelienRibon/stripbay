@@ -97,10 +97,13 @@ function openArtifact(artifact: Artifact): void {
         </div>
       </header>
 
-      <ContextPanel :ticket="ticket" class="side" />
+      <StatusBanner v-if="ticket.status === 'blocked' || ticket.status === 'review'" :ticket="ticket" class="banner" />
+
+      <div class="side">
+        <ContextPanel :ticket="ticket" />
+      </div>
 
       <div class="content">
-        <StatusBanner v-if="ticket.status === 'blocked' || ticket.status === 'review'" :ticket="ticket" />
         <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
         <DescriptionBlock :body="ticket.body" @save="save({ body: $event })" />
 
@@ -141,8 +144,9 @@ function openArtifact(artifact: Artifact): void {
   grid-template-columns: minmax(0, 1fr) 288px;
   grid-template-areas:
     'header side'
+    'banner side'
     'content side';
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto 1fr;
   column-gap: var(--s12);
   max-width: 1240px;
   padding: var(--s6) var(--s10) var(--s12);
@@ -157,12 +161,19 @@ function openArtifact(artifact: Artifact): void {
   margin-bottom: var(--s6);
 }
 
+.banner {
+  grid-area: banner;
+  max-width: 820px;
+  margin-bottom: var(--s6);
+}
+
 .side {
   grid-area: side;
   align-self: start;
   position: sticky;
   top: var(--s6);
   padding-top: 34px;
+  container-type: inline-size;
 }
 
 .content {
@@ -259,14 +270,16 @@ function openArtifact(artifact: Artifact): void {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'header'
+      'banner'
       'side'
       'content';
   }
 
   .side {
     position: static;
-    padding-top: 0;
+    padding: var(--s4) 0 var(--s5);
     margin-bottom: var(--s6);
+    border-block: 1px solid var(--line);
   }
 }
 

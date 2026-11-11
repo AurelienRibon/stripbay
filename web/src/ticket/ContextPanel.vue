@@ -41,7 +41,7 @@ async function remove(): Promise<void> {
       class="prompt"
     />
 
-    <section class="block">
+    <section class="block branch">
       <h2>Branch</h2>
       <p v-if="ticket.branch" class="value">
         <GitBranch class="icon" />
@@ -57,7 +57,7 @@ async function remove(): Promise<void> {
       </p>
     </section>
 
-    <section class="block">
+    <section class="block sessions">
       <h2>
         Sessions
         <span v-if="ticket.sessions.length" class="num count">{{ ticket.sessions.length }}</span>
@@ -66,7 +66,7 @@ async function remove(): Promise<void> {
       <SessionItem v-for="session in ticket.sessions" :key="session.sessionId" :session="session" />
     </section>
 
-    <section class="block">
+    <section class="block dates-block">
       <h2>Dates</h2>
       <dl class="dates">
         <dt>Created</dt>
@@ -197,5 +197,42 @@ dd {
 .delete {
   align-self: flex-start;
   margin-left: -8px;
+}
+
+/* Full width (narrow windows): two columns, sessions on the right. */
+@container (min-width: 560px) {
+  .context {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'prompt sessions'
+      'branch sessions'
+      'dates sessions'
+      'delete sessions';
+    grid-template-rows: auto auto auto 1fr;
+    gap: var(--s4) var(--s8);
+  }
+
+  .prompt {
+    grid-area: prompt;
+  }
+
+  .branch {
+    grid-area: branch;
+  }
+
+  .sessions {
+    grid-area: sessions;
+  }
+
+  .dates-block {
+    grid-area: dates;
+  }
+
+  .delete {
+    grid-area: delete;
+    align-self: start;
+    justify-self: start;
+  }
 }
 </style>

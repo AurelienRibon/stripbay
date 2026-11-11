@@ -13,10 +13,14 @@ const index = computed(() => props.items.findIndex((item) => String(item.artifac
 const current = computed(() => props.items[index.value] ?? null);
 const open = computed(() => current.value !== null);
 
-watch(open, (isOpen) => {
-  if (isOpen) window.addEventListener('keydown', onKeydown);
-  else window.removeEventListener('keydown', onKeydown);
-});
+watch(
+  open,
+  (isOpen) => {
+    if (isOpen) window.addEventListener('keydown', onKeydown);
+    else window.removeEventListener('keydown', onKeydown);
+  },
+  { immediate: true },
+);
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
 function move(step: number): void {

@@ -45,10 +45,7 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
           <span class="skeleton" :style="{ width: `${50 + n * 9}%`, height: '10px' }" />
         </div>
       </template>
-      <p v-else-if="!list.length" class="hint">
-        No apps yet. Register one from a terminal:
-        <code>docket app add &lt;key&gt; --name &lt;Name&gt; --prefix &lt;P&gt;</code>
-      </p>
+      <p v-else-if="!list.length" class="hint">No apps yet.</p>
       <RouterLink
         v-for="app in list"
         :key="app.key"
@@ -205,13 +202,6 @@ svg.item-icon {
   color: var(--ink-3);
   font-size: var(--text-sm);
   line-height: 1.5;
-}
-
-.hint code {
-  display: block;
-  margin-top: 6px;
-  font-size: 11.5px;
-  color: var(--ink-2);
 }
 
 .foot {

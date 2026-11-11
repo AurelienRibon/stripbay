@@ -6,6 +6,7 @@ import { apps } from '../composables/apps';
 import { useResource } from '../composables/resource';
 import { fetchActivity, fetchLiveSessions, fetchTicket, fetchTickets } from '../lib/api';
 import ActivityFeed from '../overview/ActivityFeed.vue';
+import FirstLaunch from '../overview/FirstLaunch.vue';
 import LiveSessions from '../overview/LiveSessions.vue';
 import NeedsYouItem from '../overview/NeedsYouItem.vue';
 import WorkingRow from '../overview/WorkingRow.vue';
@@ -29,6 +30,13 @@ const untracked = computed(() => (sessions.data.value ?? []).filter((session) =>
 const journal = computed(() =>
   (activity.data.value ?? []).filter((item) => item.kind !== 'system').slice(0, ACTIVITY_SHOWN),
 );
+const breakdown = computed(() => {
+  const tickets = needsYou.data.value ?? [];
+  const questions = tickets.filter((ticket) => ticket.status === 'blocked').length;
+  const reviews = tickets.length - questions;
+  const parts = [plural(questions, 'question'), reviews ? `${reviews} to review` : ''].filter(Boolean);
+  return parts.join(', ');
+});
 const firstLaunch = computed(() => !apps.loading.value && !apps.data.value?.length);
 </script>
 
@@ -42,6 +50,11 @@ async function loadNeedsYou(): Promise<TicketDetail[]> {
   );
 }
 
+function plural(count: number, word: string): string {
+  if (!count) return '';
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
 function lastMove(ticket: TicketSummary): string {
   return ticket.lastEvent?.createdAt ?? ticket.updatedAt;
 }
@@ -51,11 +64,7 @@ function lastMove(ticket: TicketSummary): string {
   <div class="page">
     <h1 class="visually-hidden">Overview</h1>
 
-    <StateMessage v-if="firstLaunch" title="Docket is empty">
-      Register the apps you work on, then add tickets here or let your agents add them.
-      <pre class="setup">docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic</pre>
-      Agents use the docket skill: <code>Use the docket skill: take the next ticket for stoic.</code>
-    </StateMessage>
+    <FirstLaunch v-if="firstLaunch" />
 
     <div v-else class="layout">
       <div class="main">
@@ -63,6 +72,7 @@ function lastMove(ticket: TicketSummary): string {
           <h2 class="heading">
             Needs you
             <span v-if="needsYou.data.value?.length" class="count num attention">{{ needsYou.data.value.length }}</span>
+            <span v-if="breakdown" class="breakdown">{{ breakdown }}</span>
           </h2>
           <StateMessage v-if="needsYou.error.value && !needsYou.data.value" title="Could not load" tone="error">
             {{ needsYou.error.value }}
@@ -83,8 +93,7 @@ function lastMove(ticket: TicketSummary): string {
           </h2>
           <div v-if="working.loading.value" class="skeleton block" style="height: 120px" />
           <p v-else-if="!workingSorted.length" class="quiet">
-            No agent is on a ticket right now. Tell a session
-            <code>Use the docket skill: take the next ticket for &lt;app&gt;.</code>
+            No agent is on a ticket right now. To start one, copy the agent prompt of a ticket into a session.
           </p>
           <div v-else class="panel">
             <WorkingRow v-for="ticket in workingSorted" :key="ticket.id" :ticket="ticket" />
@@ -150,6 +159,13 @@ function lastMove(ticket: TicketSummary): string {
   font-weight: 600;
 }
 
+.breakdown {
+  color: var(--ink-3);
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
 .count.attention {
   background: var(--amber-soft);
   color: var(--amber);
@@ -190,15 +206,6 @@ function lastMove(ticket: TicketSummary): string {
 
 .rail {
   padding-top: 6px;
-}
-
-.setup {
-  margin: 10px 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  font-size: var(--text-sm);
-  overflow-x: auto;
 }
 
 @media (max-width: 1180px) {
