@@ -64,8 +64,13 @@ sets it), by `user` otherwise. Agent writes also record the session, its cwd and
 $DOCKET_HOME (default ~/.docket)
 ├── docket.db                     SQLite: apps, tickets, events, artifacts, sessions
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
+├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
 └── server.log                    output of the server started by `docket open`
 ```
+
+The server writes a backup when it starts, then once a day while it runs (`VACUUM INTO`, consistent even during
+writes). To restore one, stop the server and copy it over `docket.db` (remove `docket.db-wal` and `docket.db-shm`).
+Artifact files are not in the snapshots.
 
 ## Web UI
 

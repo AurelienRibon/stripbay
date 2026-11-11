@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { scheduleBackups } from '../core/backup';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { readLiveSessions, type LiveMap } from '../core/live';
@@ -37,11 +38,13 @@ export function startServer(options: ServerOptions): RunningServer {
     routes: { ...appRoutes(ctx), ...ticketRoutes(ctx), ...feedRoutes(ctx), ...artifactRoutes(ctx) },
     fetch: (req, srv) => serveStatic(ctx, req, srv),
   });
+  const stopBackups = scheduleBackups(options.store);
   const port = server.port ?? options.port;
   return {
     port,
     url: `http://localhost:${port}`,
     async stop() {
+      stopBackups();
       ctx.changes.stop();
       await server.stop(true);
     },
