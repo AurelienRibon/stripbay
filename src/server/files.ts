@@ -7,21 +7,20 @@ import { guarded, json, rejectForeign, type DocketServer, type ServerContext } f
 // call the API even when opened directly. PDFs are left out because browsers refuse to render them sandboxed.
 const ARTIFACT_CSP = { 'Content-Security-Policy': 'sandbox allow-scripts allow-popups' };
 
+type ArtifactRequest = BunRequest<'/artifacts/:ticketId/:file'>;
+
 export function artifactRoutes(ctx: ServerContext) {
-  return {
-    '/artifacts/:ticketId/:file': {
-      GET: guarded(ctx, async (req: BunRequest<'/artifacts/:ticketId/:file'>) => {
-        const { ticketId, file } = req.params;
-        if (!/^[A-Z][A-Z0-9]*-\d+$/.test(ticketId) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(file)) {
-          return json({ error: 'Not found' }, 404);
-        }
-        const path = inside(ticketArtifactsDir(ctx.store.home, ticketId), file);
-        const source = path ? Bun.file(path) : null;
-        if (!source || !(await source.exists())) return json({ error: 'Not found' }, 404);
-        return fileResponse(req, source, source.type.startsWith('application/pdf') ? {} : ARTIFACT_CSP);
-      }),
-    },
-  };
+  const serveArtifact = guarded(ctx, async (req: ArtifactRequest) => {
+    const { ticketId, file } = req.params;
+    if (!/^[A-Z][A-Z0-9]*-\d+$/.test(ticketId) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(file)) {
+      return json({ error: 'Not found' }, 404);
+    }
+    const path = inside(ticketArtifactsDir(ctx.store.home, ticketId), file);
+    const source = path ? Bun.file(path) : null;
+    if (!source || !(await source.exists())) return json({ error: 'Not found' }, 404);
+    return fileResponse(req, source, source.type.startsWith('application/pdf') ? {} : ARTIFACT_CSP);
+  });
+  return { '/artifacts/:ticketId/:file': { GET: serveArtifact, HEAD: serveArtifact } };
 }
 
 // Everything that is not a route: the built web UI, with SPA fallback to index.html.

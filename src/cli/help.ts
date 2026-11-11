@@ -12,13 +12,14 @@ interface HelpEntry {
 const INTRO = `docket: local ticket tracker shared by the owner (web UI) and Claude Code agents (this CLI).
 
 Agent workflow
-  docket next --claim                       claim the most urgent todo ticket of this app and print it
-  docket claim STOIC-12                     or claim a given ticket
+  docket next --claim               claim the most urgent todo ticket of this app and print it
+  docket claim STOIC-12             or claim a given ticket
   docket log STOIC-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
   docket log STOIC-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
-  docket ask STOIC-12 "Drop Safari 15 support?"   ticket becomes blocked until the owner answers
+  docket ask STOIC-12 "Drop Safari 15 support?"
+                                    ticket becomes blocked until the owner answers
   docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --link <pr-url>::PR
-                                            final summary; ticket goes to review, the owner closes it
+                                    final summary; ticket goes to review, the owner closes it
 Journal the major steps (progress, problem, solution, decision), not every command you run.
 Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
 
@@ -96,7 +97,8 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'ask',
     usage: ['docket ask <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...'],
-    about: 'Ask the owner a question. The ticket moves to blocked; check `docket show` for the answer.',
+    about: 'Ask the owner a question. The ticket moves to blocked until answered.',
+    notes: ['The answer is a user comment in `docket show <id>`; `docket claim <id>` then resumes the ticket.'],
   },
   {
     command: 'done',
@@ -152,11 +154,10 @@ export function helpText(command?: string): string {
   return summaryLines(findEntry(command)).join('\n');
 }
 
-// One line, for error messages.
+// One line, for error messages: continuation lines are joined, alternative forms separated by " | ".
 export function usageOf(command: string): string {
-  return `Usage: ${findEntry(command)
-    .usage.map((line) => line.trim())
-    .join(' ')}`;
+  const usage = findEntry(command).usage.join('\n');
+  return `Usage: ${usage.replace(/\n\s+/g, ' ').replaceAll('\n', ' | ')}`;
 }
 
 function findEntry(command: string): HelpEntry {

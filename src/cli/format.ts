@@ -23,11 +23,8 @@ export function formatTicketList(tickets: TicketSummary[]): string {
 export function formatTicketDetail(detail: TicketDetail, home: string, eventLimit: number | 'all'): string {
   const total = detail.events.length;
   const shown = eventLimit === 'all' ? detail.events : detail.events.slice(Math.max(0, total - eventLimit));
-  const lines = [
-    `${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`,
-    `app: ${detail.app} · branch: ${detail.branch ?? '-'} · pr: ${detail.prUrl ?? '-'} · tags: ${detail.tags.join(', ') || '-'}`,
-    datesLine(detail),
-  ];
+  const lines = [`${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`];
+  lines.push(fieldsLine(detail), datesLine(detail));
   if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
   if (detail.body.trim()) lines.push('', detail.body.trim());
   lines.push('', timelineHeader(shown.length, total));
@@ -39,15 +36,7 @@ export function formatApps(apps: AppWithCounts[]): string {
   if (!apps.length) return 'No apps. Create one with: docket app add <key> --name <name> --prefix <PREFIX>';
   const keyWidth = Math.max(...apps.map((app) => app.key.length));
   const prefixWidth = Math.max(...apps.map((app) => app.prefix.length));
-  return apps
-    .map((app) => {
-      const counts = OPEN_STATUSES.filter((status) => app.counts[status] > 0)
-        .map((status) => `${app.counts[status]} ${status}`)
-        .join(', ');
-      const paths = app.paths.length ? app.paths.join(', ') : 'no path';
-      return `${app.key.padEnd(keyWidth)}  ${app.prefix.padEnd(prefixWidth)}  ${app.name} (${counts || 'no open ticket'})  ${paths}`;
-    })
-    .join('\n');
+  return apps.map((app) => appLine(app, keyWidth, prefixWidth)).join('\n');
 }
 
 export function uiUrl(path = '/'): string {
@@ -77,6 +66,11 @@ function ticketLine(ticket: TicketSummary, idWidth: number): string {
   return `${columns.join('  ')}  ${ticket.title}${suffix}`;
 }
 
+function fieldsLine(detail: TicketDetail): string {
+  const tags = detail.tags.join(', ') || '-';
+  return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · pr: ${detail.prUrl ?? '-'} · tags: ${tags}`;
+}
+
 function datesLine(detail: TicketDetail): string {
   const closed = detail.closedAt ? ` · closed ${shortDate(detail.closedAt)}` : '';
   return `created ${shortDate(detail.createdAt)} by ${detail.createdBy} · updated ${shortDate(detail.updatedAt)}${closed}`;
@@ -104,6 +98,19 @@ function artifactLine(artifact: Artifact, home: string): string {
   }
   const caption = artifact.caption ? ` "${artifact.caption}"` : '';
   return `artifact: ${artifact.name} (${artifact.kind})${caption} → ${artifactPath(home, artifact)}`;
+}
+
+function appLine(app: AppWithCounts, keyWidth: number, prefixWidth: number): string {
+  const counts = OPEN_STATUSES.filter((status) => app.counts[status] > 0)
+    .map((status) => `${app.counts[status]} ${status}`)
+    .join(', ');
+  const paths = app.paths.length ? app.paths.join(', ') : 'no path';
+  const columns = [
+    app.key.padEnd(keyWidth),
+    app.prefix.padEnd(prefixWidth),
+    `${app.name} (${counts || 'no open ticket'})`,
+  ];
+  return `${columns.join('  ')}  ${paths}`;
 }
 
 function indent(line: string): string {

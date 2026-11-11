@@ -74,7 +74,7 @@ export interface Ticket {
 
 // Row of a ticket list: the ticket plus what the UI needs to render a line without extra requests.
 export interface TicketSummary extends Ticket {
-  eventCount: number;
+  eventCount: number; // journal entries, system events excluded
   artifactCount: number;
   lastEvent: Pick<TicketEvent, 'kind' | 'title' | 'createdAt'> | null;
   sessions: TicketSession[];
