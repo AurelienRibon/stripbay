@@ -141,6 +141,17 @@ const ENTRIES: HelpEntry[] = [
     about: 'Open the web UI in the browser, starting the server in the background if needed.',
   },
   {
+    command: 'shot',
+    usage: ['docket shot <url> <out.png> [--size <W>x<H>] [--full] [--dark] [--wait <ms>]'],
+    about: 'Screenshot a web page with a headless browser, to attach it with --attach.',
+    notes: [
+      'Defaults: 1440x900, light, waits 1000 ms after load for the page to settle.',
+      '--full captures the whole page height. <url> may be a local file or host:port.',
+      'Browser: $DOCKET_BROWSER, else Playwright chrome-headless-shell, else Chrome, Chromium, Brave, Edge.',
+      'Example: docket shot localhost:5173/settings after.png --full',
+    ],
+  },
+  {
     command: 'help',
     usage: ['docket help [command]'],
     about: 'Print this reference, or the entry of one command.',

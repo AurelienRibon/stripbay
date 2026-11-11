@@ -48,6 +48,12 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket rm <id> --yes`                                            | Delete a ticket and its artifacts                     |
 | `docket serve [--port n]`                                         | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
 | `docket open [<id>\|<app>]`                                       | Open the UI, starting the server in the background    |
+| `docket shot <url> <out.png> [--size WxH] [--full] [--dark]`      | Screenshot a web page with a headless browser         |
+
+`docket shot` uses `$DOCKET_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
+(`bunx playwright install chromium-headless-shell`), else Chrome, Chromium, Brave or Edge from `/Applications`. Full
+browser builds can hang in headless mode on some macOS versions: the headless shell is the reliable choice, and a run
+that hangs is killed after 20 seconds.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
 sets it), by `user` otherwise. Agent writes also record the session, its cwd and git branch on the ticket.

@@ -53,7 +53,8 @@ Attach evidence to the step it proves: `--attach <path>::<caption>` (repeatable,
 `--link <url>::<label>`. Images, videos (mp4, webm, mov, gif) and HTML reports open inline in the UI.
 
 - Anything visible changed: attach a screenshot of the result to the summary, and a before one when it helps.
-- Web page: `docket shot <url> <out.png> [--size 1440x900] [--full]` takes a headless Chrome screenshot.
+- Web page: `docket shot <url> <out.png> [--size 1440x900] [--full] [--dark] [--wait <ms>]` takes a headless
+  Chrome screenshot (`--wait` defaults to 1000 ms after load, raise it for slow pages).
   iOS simulator: `xcrun simctl io booted screenshot <out.png>`. Android: `adb exec-out screencap -p > <out.png>`.
 - A long analysis or a comparison: write a standalone HTML report and attach it, keep the event body short.
 - Video only when motion is the point (an animation, a flow) and it is cheap to record.
