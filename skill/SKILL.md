@@ -1,0 +1,66 @@
+---
+name: docket
+description: The user's local ticket manager (CLI `docket`). Use whenever the user mentions a ticket or Docket: "add a ticket for...", "note this idea/bug for <app>", "take the next ticket for <app>", "do all the bug tickets of <app>", "work on STOIC-12", "what is left on <app>". Covers adding tickets, picking and claiming one, journaling the work with artifacts (screenshots, reports), asking the user a question and handing the ticket over for review.
+user-invocable: true
+argument-hint: "[ticket id, app, or what to add]"
+---
+
+`docket` is in PATH. Output is plain text, cheap to read; add `--json` only to parse it. `docket help` is the full
+reference. The user reads tickets in a web UI (`docket open [id]`), you never need the UI.
+
+Ticket ids look like `STOIC-12`. `[app]` can be omitted when the cwd is inside the app's repo. `docket apps` lists them.
+
+## Adding tickets
+
+`docket add <app> "<title>" -t bug|feature|idea|chore [-p urgent|high|normal|low] [--body "<markdown>"]`
+
+- The title says the outcome ("Chart switch no longer glitches on phones"), the body carries what a fresh agent
+  with zero context needs: where, how to reproduce, what done looks like. Write it in the user's language.
+- One ticket per deliverable. Several asks in one sentence means several tickets.
+- Adding a ticket is not a request to work on it. Add, confirm in one line with the id, stop.
+
+## Working on tickets
+
+1. Pick: `docket next <app> [-t bug] --claim` (first ready ticket by priority) or `docket claim <id>`. Both print
+   the ticket and its timeline. `docket list <app> [-t bug]` to see the queue. "All the bug tickets" means: loop
+   on `next -t bug --claim` until it reports nothing left, finishing each ticket before the next.
+2. Read the whole ticket, including the user's comments in the timeline: they are instructions.
+3. Work on a branch (never on main). The branch and your session id are recorded automatically at each `docket`
+   call made from the repo, so the user can resume your session from the ticket.
+4. Journal the major steps as they happen, not at the end:
+   `docket log <id> progress|problem|solution|decision "<title>" [--body "<md>"] [--attach <file>::<caption>]`
+5. Finish: `docket done <id> "<one-line result>" --body "<md>" --attach ...` moves it to review. Only the user
+   sets `done`. If you opened a PR: `docket edit <id> --pr <url>`.
+6. Stuck on something only the user can decide: `docket ask <id> "<question>"` (ticket goes to blocked), then
+   move to another ticket or stop. Do not guess on product decisions, do not block on what you can find out.
+
+A claim refused because another live session holds the ticket means: leave it, take another one.
+
+## What goes in the journal
+
+The user reads the timeline to judge the work in one minute, without opening the code.
+
+- Log: a milestone reached, a problem that cost time or changed the plan, how it was solved, a decision the user
+  might have made differently, anything left undone. Aim for 3 to 8 entries on a normal ticket.
+- Do not log: file reads, routine commands, every commit, restating the ticket.
+- Titles are full short sentences with the fact in them ("Glitch comes from the tab transition replaying on
+  resize"), not labels ("Investigation"). The body is optional: numbers, the why, a short list. No code dumps.
+- The summary (`done`) says what changed for the user, how it was verified, and what is left or risky.
+
+## Artifacts
+
+Attach evidence to the step it proves: `--attach <path>::<caption>` (repeatable, the file is copied) or
+`--link <url>::<label>`. Images, videos (mp4, webm, mov, gif) and HTML reports open inline in the UI.
+
+- Anything visible changed: attach a screenshot of the result to the summary, and a before one when it helps.
+- Web page: `docket shot <url> <out.png> [--size 1440x900] [--full]` takes a headless Chrome screenshot.
+  iOS simulator: `xcrun simctl io booted screenshot <out.png>`. Android: `adb exec-out screencap -p > <out.png>`.
+- A long analysis or a comparison: write a standalone HTML report and attach it, keep the event body short.
+- Video only when motion is the point (an animation, a flow) and it is cheap to record.
+- Never attach secrets, dumps of the codebase, or files over a few MB.
+
+## Other commands
+
+`docket show <id> [--events all]`, `docket status <id> <status> [--note ...]`, `docket comment <id> "<text>"`,
+`docket edit <id> [--title] [--body] [-t] [-p] [--tag]`. Statuses: backlog, todo, doing, blocked, review, done,
+dropped.
