@@ -15,7 +15,7 @@ Ticket ids look like `STOIC-12`. `[app]` can be omitted when the cwd is inside t
 `docket add <app> "<title>" -t bug|feature|idea|chore [-p urgent|high|normal|low] [--body "<markdown>"]`
 
 - The title says the outcome ("Chart switch no longer glitches on phones"), the body carries what a fresh agent
-  with zero context needs: where, how to reproduce, what done looks like. Write it in the user's language.
+  with zero context needs: where, how to reproduce, what done looks like. Write tickets and journal entries in the language the user speaks to you.
 - One ticket per deliverable. Several asks in one sentence means several tickets.
 - Adding a ticket is not a request to work on it. Add, confirm in one line with the id, stop.
 
