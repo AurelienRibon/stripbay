@@ -1,0 +1,41 @@
+/* Semantic hues, applied by components through `--tone` and `--tone-soft`. */
+
+.tone-amber {
+  --tone: var(--amber);
+  --tone-soft: var(--amber-soft);
+}
+
+.tone-violet {
+  --tone: var(--violet);
+  --tone-soft: var(--violet-soft);
+}
+
+.tone-green {
+  --tone: var(--green);
+  --tone-soft: var(--green-soft);
+}
+
+.tone-red {
+  --tone: var(--red);
+  --tone-soft: var(--red-soft);
+}
+
+.tone-teal {
+  --tone: var(--teal);
+  --tone-soft: var(--teal-soft);
+}
+
+.tone-blue {
+  --tone: var(--blue);
+  --tone-soft: var(--blue-soft);
+}
+
+.tone-neutral {
+  --tone: var(--ink-2);
+  --tone-soft: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.tone-muted {
+  --tone: var(--ink-3);
+  --tone-soft: color-mix(in srgb, var(--ink) 5%, transparent);
+}

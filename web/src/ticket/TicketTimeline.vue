@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import { TerminalSquare } from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
+import type { Artifact, TicketEvent, TicketSession } from '../../../src/core/types';
+import { sessionLabel } from './sessions';
+import TimelineEntry from './TimelineEntry.vue';
+
+// The ticket's story, oldest first. A divider marks each time another agent session takes over, and
+// entries that arrive live are briefly highlighted.
+const props = defineProps<{ events: TicketEvent[]; sessions: TicketSession[] }>();
+const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
+
+const fresh = ref(new Set<number>());
+let known: Set<number> | null = null;
+
+watch(
+  () => props.events,
+  (events) => {
+    const ids = new Set(events.map((event) => event.id));
+    if (known) fresh.value = new Set([...ids].filter((id) => !known?.has(id)));
+    known = ids;
+  },
+  { immediate: true },
+);
+
+const rows = computed(() => {
+  const byId = new Map(props.sessions.map((session) => [session.sessionId, session]));
+  let current: string | null = null;
+  return props.events.map((event) => {
+    const takesOver = event.author === 'agent' && event.sessionId !== null && event.sessionId !== current;
+    if (takesOver) current = event.sessionId;
+    const session = takesOver && event.sessionId ? (byId.get(event.sessionId) ?? null) : null;
+    return { event, divider: takesOver ? dividerLabel(event.sessionId, session) : null, branch: session?.branch };
+  });
+});
+
+function dividerLabel(sessionId: string | null, session: TicketSession | null): string {
+  if (session) return sessionLabel(session);
+  return sessionId ? sessionId.slice(0, 8) : 'Unknown session';
+}
+</script>
+
+<template>
+  <ol class="timeline">
+    <template v-for="row in rows" :key="row.event.id">
+      <li v-if="row.divider" class="divider">
+        <span class="divider-icon" aria-hidden="true"><TerminalSquare /></span>
+        <span class="divider-text">
+          Session <strong>{{ row.divider }}</strong>
+          <span v-if="row.branch" class="mono branch">{{ row.branch }}</span>
+        </span>
+      </li>
+      <TimelineEntry
+        :event="row.event"
+        :class="{ fresh: fresh.has(row.event.id) }"
+        @media="emit('media', $event)"
+        @report="emit('report', $event)"
+      />
+    </template>
+  </ol>
+</template>
+
+<style scoped>
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.divider {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding-bottom: var(--s4);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12.5px;
+  width: 1px;
+  background: var(--line);
+}
+
+.divider-icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  height: 22px;
+  background: var(--canvas);
+}
+
+.divider-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.divider-text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.divider-text strong {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.branch {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font-size: 11.5px;
+}
+
+.fresh :deep(.content) {
+  animation: fresh 2.6s var(--ease-out);
+}
+
+@keyframes fresh {
+  from {
+    box-shadow: 0 0 0 6px var(--accent-soft);
+    background-color: var(--accent-soft);
+  }
+}
+</style>

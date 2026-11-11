@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { Artifact, TicketEvent } from '../../../src/core/types';
+import MarkdownView from '../components/MarkdownView.vue';
+import RelTime from '../components/RelTime.vue';
+import { entryMarkdown } from '../lib/entry';
+import { KIND_META } from '../lib/meta';
+import ArtifactList from './ArtifactList.vue';
+import SystemLine from './SystemLine.vue';
+
+// One journal entry on the timeline spine. Kinds differ by marker, color and weight; the summary is
+// a panel of its own, the user's comments read as messages, system events as one muted line.
+const props = defineProps<{ event: TicketEvent }>();
+const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
+
+const meta = computed(() => KIND_META[props.event.kind]);
+const author = computed(() => (props.event.author === 'user' ? 'You' : 'Agent'));
+</script>
+
+<template>
+  <SystemLine v-if="event.kind === 'system'" :id="`e-${event.id}`" :event="event" />
+  <li v-else :id="`e-${event.id}`" :class="['entry', `kind-${event.kind}`, `tone-${meta.tone}`]">
+    <span class="marker" aria-hidden="true"><component :is="meta.icon" /></span>
+    <div class="content">
+      <header class="head">
+        <span class="kind">{{ meta.label }}</span>
+        <span class="author">{{ author }}</span>
+        <RelTime :at="event.createdAt" class="time" />
+      </header>
+      <MarkdownView v-if="event.kind === 'comment'" :source="entryMarkdown(event)" small class="comment" />
+      <template v-else>
+        <h3 class="title">{{ event.title }}</h3>
+        <MarkdownView v-if="event.body" :source="event.body" small class="body" />
+      </template>
+      <ArtifactList
+        v-if="event.artifacts.length"
+        :artifacts="event.artifacts"
+        class="artifacts"
+        @media="emit('media', $event)"
+        @report="emit('report', $event)"
+      />
+    </div>
+  </li>
+</template>
+
+<style scoped>
+.entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: var(--s6);
+}
+
+/* The spine, from under this marker to the next entry. */
+.entry::before {
+  content: '';
+  position: absolute;
+  top: 30px;
+  bottom: 2px;
+  left: 12.5px;
+  width: 1px;
+  background: var(--line);
+}
+
+.marker {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--tone-soft);
+  color: var(--tone);
+  box-shadow: 0 0 0 4px var(--canvas);
+}
+
+.marker svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+.content {
+  min-width: 0;
+  padding-top: 3px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+
+.kind {
+  color: var(--tone);
+  font-weight: 600;
+}
+
+.title {
+  margin-top: 3px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.body {
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+
+.artifacts {
+  margin-top: var(--s3);
+}
+
+.comment {
+  margin-top: 6px;
+  padding: 10px 14px;
+  border-radius: 4px var(--radius-md) var(--radius-md) var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  max-width: 72ch;
+}
+
+.kind-comment .author {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.kind-comment .kind {
+  display: none;
+}
+
+.kind-comment .marker {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+/* The summary is what the owner reads first: a panel, larger title. */
+.kind-summary .content {
+  margin-top: -2px;
+  padding: 14px 18px 16px;
+  border: 1px solid var(--violet-line);
+  border-radius: var(--radius-md);
+  background: var(--violet-soft);
+}
+
+.kind-summary .title {
+  font-size: var(--text-xl);
+  letter-spacing: -0.005em;
+}
+
+.kind-summary .body {
+  color: var(--ink);
+}
+
+.kind-question .title {
+  color: var(--ink);
+}
+
+.kind-question .content {
+  margin-top: -2px;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+}
+
+.kind-problem .title {
+  color: var(--ink);
+}
+</style>

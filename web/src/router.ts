@@ -1,0 +1,17 @@
+import { createRouter, createWebHistory } from 'vue-router';
+import AppView from './views/AppView.vue';
+import NotFoundView from './views/NotFoundView.vue';
+import OverviewView from './views/OverviewView.vue';
+import TicketView from './views/TicketView.vue';
+
+// `docket open` links to these exact paths.
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', name: 'overview', component: OverviewView },
+    { path: '/a/:appKey', name: 'app', component: AppView, props: true },
+    { path: '/t/:ticketId', name: 'ticket', component: TicketView, props: true },
+    { path: '/:rest(.*)*', name: 'not-found', component: NotFoundView },
+  ],
+  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
+});

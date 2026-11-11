@@ -1,0 +1,86 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { TicketSession } from '../../../src/core/types';
+import CopyButton from '../components/CopyButton.vue';
+import LiveDot from '../components/LiveDot.vue';
+import RelTime from '../components/RelTime.vue';
+import { tildePath } from '../lib/format';
+import { resumeCommand, sessionLabel } from './sessions';
+
+// A Claude Code session that worked on the ticket, and the command that resumes it.
+const props = defineProps<{ session: TicketSession }>();
+
+const command = computed(() => resumeCommand(props.session));
+</script>
+
+<template>
+  <div :class="['session', { live: session.live }]">
+    <div class="head">
+      <LiveDot v-if="session.live" :status="session.live.status" />
+      <span v-else class="ended" />
+      <span class="name truncate" :title="session.sessionId">{{ sessionLabel(session) }}</span>
+      <span class="state">{{ session.live ? session.live.status : 'ended' }}</span>
+    </div>
+    <p class="where mono truncate" :title="session.cwd">
+      {{ tildePath(session.cwd) }}<template v-if="session.branch"> on {{ session.branch }}</template>
+    </p>
+    <p class="seen">Last seen <RelTime :at="session.lastSeenAt" /></p>
+    <CopyButton :text="command" label="Copy resume command" :title="command" class="resume" />
+  </div>
+</template>
+
+<style scoped>
+.session {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ended {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--ink-4);
+  border-radius: 50%;
+}
+
+.name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.state {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.live .state {
+  color: var(--green);
+}
+
+.where {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.seen {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.resume {
+  align-self: flex-start;
+  margin: 4px 0 0 -8px;
+}
+</style>

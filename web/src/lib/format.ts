@@ -1,0 +1,33 @@
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export function hostname(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+// "github.com/owner/repo/pull/42": an external URL without its scheme.
+export function shortUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${hostname(url)}${parsed.pathname.replace(/\/$/, '')}`;
+  } catch {
+    return url;
+  }
+}
+
+// Last segment of a path: the project folder of a session's cwd.
+export function baseName(path: string): string {
+  return path.replace(/\/+$/, '').split('/').pop() || path;
+}
+
+// Shortens the home directory to ~ in paths shown to the user.
+export function tildePath(path: string): string {
+  return path.replace(/^\/Users\/[^/]+/, '~');
+}

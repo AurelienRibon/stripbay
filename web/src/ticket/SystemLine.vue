@@ -1,0 +1,114 @@
+<script setup lang="ts">
+import { ArrowRight } from 'lucide-vue-next';
+import { computed } from 'vue';
+import type { TicketEvent, TicketStatus } from '../../../src/core/types';
+import RelTime from '../components/RelTime.vue';
+import StatusIcon from '../components/StatusIcon.vue';
+import { STATUS_META } from '../lib/meta';
+
+// An automatic event (created, claimed, status change) as a small muted line on the spine.
+const props = defineProps<{ event: TicketEvent }>();
+
+const change = computed(() => parseStatusChange(props.event.title));
+const who = computed(() => (props.event.author === 'user' ? 'you' : 'an agent'));
+</script>
+
+<script lang="ts">
+// Docket writes status changes as "Status: <from> → <to>".
+function parseStatusChange(title: string): { from: TicketStatus; to: TicketStatus } | null {
+  const match = /^Status: (\w+) → (\w+)$/.exec(title);
+  const [, from = '', to = ''] = match ?? [];
+  return isStatus(from) && isStatus(to) ? { from, to } : null;
+}
+
+function isStatus(value: string): value is TicketStatus {
+  return Object.hasOwn(STATUS_META, value);
+}
+</script>
+
+<template>
+  <li class="system">
+    <span class="dot" aria-hidden="true" />
+    <span class="text">
+      <template v-if="change">
+        <span class="status"><StatusIcon :status="change.from" :size="12" />{{ STATUS_META[change.from].label }}</span>
+        <ArrowRight class="arrow" />
+        <span class="status"><StatusIcon :status="change.to" :size="12" />{{ STATUS_META[change.to].label }}</span>
+        <span class="by">by {{ who }}</span>
+      </template>
+      <template v-else>
+        {{ event.title }}
+        <span class="by">by {{ who }}</span>
+      </template>
+      <RelTime :at="event.createdAt" class="time" />
+      <span v-if="event.body" class="note">{{ event.body }}</span>
+    </span>
+  </li>
+</template>
+
+<style scoped>
+.system {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: var(--s4);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.system::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12.5px;
+  width: 1px;
+  background: var(--line);
+}
+
+.dot {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--canvas);
+  box-shadow:
+    0 0 0 1.5px var(--line-strong),
+    0 0 0 4px var(--canvas);
+}
+
+.text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.arrow {
+  width: 12px;
+  height: 12px;
+}
+
+.note {
+  flex-basis: 100%;
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.time {
+  margin-left: 6px;
+}
+</style>

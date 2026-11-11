@@ -1,0 +1,278 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { Artifact, TicketPatch } from '../../../src/core/types';
+import AppDot from '../components/AppDot.vue';
+import EntryComposer from '../components/EntryComposer.vue';
+import PriorityMenu from '../components/PriorityMenu.vue';
+import StateMessage from '../components/StateMessage.vue';
+import StatusMenu from '../components/StatusMenu.vue';
+import TypeMenu from '../components/TypeMenu.vue';
+import { appsByKey } from '../composables/apps';
+import { requestRefresh } from '../composables/live';
+import { useOverlay } from '../composables/overlay';
+import { useResource } from '../composables/resource';
+import { attempt } from '../composables/toast';
+import { fetchTicket, updateTicket } from '../lib/api';
+import ArtifactStrip from '../ticket/ArtifactStrip.vue';
+import ContextPanel from '../ticket/ContextPanel.vue';
+import DescriptionBlock from '../ticket/DescriptionBlock.vue';
+import InlineTitle from '../ticket/InlineTitle.vue';
+import { artifactsOf, isMedia } from '../ticket/media';
+import MediaViewer from '../ticket/MediaViewer.vue';
+import ReportViewer from '../ticket/ReportViewer.vue';
+import StatusBanner from '../ticket/StatusBanner.vue';
+import TagEditor from '../ticket/TagEditor.vue';
+import TicketTimeline from '../ticket/TicketTimeline.vue';
+
+const props = defineProps<{ ticketId: string }>();
+
+const detail = useResource(
+  () => fetchTicket(props.ticketId),
+  () => props.ticketId,
+);
+const ticket = computed(() => detail.data.value);
+const app = computed(() => (ticket.value ? appsByKey.value.get(ticket.value.app) : undefined));
+
+// Overlays are query parameters (?media=<artifact id>, ?report=<artifact id>): deep-linkable.
+const mediaOverlay = useOverlay('media');
+const reportOverlay = useOverlay('report');
+const artifacts = computed(() => artifactsOf(ticket.value?.events ?? []));
+const media = computed(() => artifacts.value.filter((item) => isMedia(item.artifact)));
+const report = computed(
+  () => artifacts.value.find((item) => String(item.artifact.id) === reportOverlay.value.value)?.artifact ?? null,
+);
+const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
+
+async function save(patch: TicketPatch): Promise<void> {
+  const updated = await attempt(() => updateTicket(props.ticketId, patch));
+  if (!updated) return;
+  detail.data.value = updated;
+  requestRefresh();
+}
+
+function openArtifact(artifact: Artifact): void {
+  if (isMedia(artifact)) mediaOverlay.open(String(artifact.id));
+  else if (artifact.kind === 'html') reportOverlay.open(String(artifact.id));
+  else if (artifact.kind === 'link') window.open(artifact.url, '_blank', 'noopener');
+  else window.location.assign(artifact.url);
+}
+</script>
+
+<template>
+  <div class="page">
+    <StateMessage
+      v-if="detail.error.value && !ticket"
+      :title="`Could not open ${ticketId.toUpperCase()}`"
+      tone="error"
+      class="missing"
+    >
+      {{ detail.error.value }}
+      <RouterLink to="/" class="btn btn-sm">Go to the overview</RouterLink>
+    </StateMessage>
+
+    <div v-else-if="!ticket" class="loading" aria-label="Loading">
+      <span class="skeleton" style="width: 140px; height: 12px" />
+      <span class="skeleton" style="width: 70%; height: 26px; margin-top: 14px" />
+      <span class="skeleton" style="width: 40%; height: 20px; margin-top: 14px" />
+      <span class="skeleton" style="width: 100%; height: 160px; margin-top: 36px" />
+    </div>
+
+    <template v-else>
+      <header class="header">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <RouterLink v-if="app" :to="`/a/${app.key}`" class="crumb">
+            <AppDot :color="app.color" />
+            {{ app.name }}
+          </RouterLink>
+          <span class="sep">/</span>
+          <span class="num id">{{ ticket.id }}</span>
+        </nav>
+        <InlineTitle :title="ticket.title" @save="save({ title: $event })" />
+        <div class="fields">
+          <StatusMenu :status="ticket.status" labelled @select="save({ status: $event })" />
+          <TypeMenu :type="ticket.type" labelled @select="save({ type: $event })" />
+          <PriorityMenu :priority="ticket.priority" labelled @select="save({ priority: $event })" />
+          <span class="divider" />
+          <TagEditor :tags="ticket.tags" @save="save({ tags: $event })" />
+        </div>
+      </header>
+
+      <ContextPanel :ticket="ticket" class="side" />
+
+      <div class="content">
+        <StatusBanner v-if="ticket.status === 'blocked' || ticket.status === 'review'" :ticket="ticket" />
+        <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
+        <DescriptionBlock :body="ticket.body" @save="save({ body: $event })" />
+
+        <section class="timeline">
+          <h2 class="timeline-head">
+            Timeline
+            <span class="num">{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span>
+          </h2>
+          <TicketTimeline
+            :events="ticket.events"
+            :sessions="ticket.sessions"
+            @media="openArtifact"
+            @report="openArtifact"
+          />
+          <EntryComposer
+            :ticket-id="ticket.id"
+            submit-label="Comment"
+            placeholder="Comment for the agents on this ticket. They read it before resuming."
+            class="composer"
+          />
+        </section>
+      </div>
+
+      <MediaViewer
+        :items="media"
+        :current-id="mediaOverlay.value.value"
+        @close="mediaOverlay.close()"
+        @show="mediaOverlay.open($event)"
+      />
+      <ReportViewer :report="report" @close="reportOverlay.close()" />
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 288px;
+  grid-template-areas:
+    'header side'
+    'content side';
+  grid-template-rows: auto 1fr;
+  column-gap: var(--s12);
+  max-width: 1240px;
+  padding: var(--s6) var(--s10) var(--s12);
+}
+
+.header {
+  grid-area: header;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 820px;
+  margin-bottom: var(--s6);
+}
+
+.side {
+  grid-area: side;
+  align-self: start;
+  position: sticky;
+  top: var(--s6);
+  padding-top: 34px;
+}
+
+.content {
+  grid-area: content;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  max-width: 820px;
+  min-width: 0;
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-2);
+}
+
+.crumb:hover {
+  color: var(--ink);
+}
+
+.sep {
+  color: var(--ink-4);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--line-strong);
+}
+
+.timeline {
+  margin-top: var(--s4);
+}
+
+.timeline-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: var(--s5);
+  font-size: var(--text-xl);
+}
+
+.timeline-head .num {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.composer {
+  margin-left: 40px;
+}
+
+.loading {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  max-width: 820px;
+  padding-top: var(--s4);
+}
+
+.missing {
+  grid-column: 1 / -1;
+  max-width: 640px;
+  margin-top: var(--s4);
+}
+
+.missing :deep(.btn) {
+  display: flex;
+  width: fit-content;
+}
+
+@media (max-width: 1180px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'header'
+      'side'
+      'content';
+  }
+
+  .side {
+    position: static;
+    padding-top: 0;
+    margin-bottom: var(--s6);
+  }
+}
+
+@media (max-width: 1000px) {
+  .page {
+    padding: var(--s5) var(--s6) var(--s10);
+  }
+}
+</style>

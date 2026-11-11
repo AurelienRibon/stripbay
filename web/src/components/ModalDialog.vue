@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import { onMounted, ref, watch } from 'vue';
+
+// A native modal <dialog>: top layer, focus trap and Esc for free. Esc and a click on the backdrop
+// ask the owner to close (`close`), which keeps the open state in one place (the URL, usually).
+const props = defineProps<{ open: boolean; label: string; size?: 'small' | 'medium' | 'full' }>();
+const emit = defineEmits<{ close: [] }>();
+
+const dialog = ref<HTMLDialogElement>();
+
+onMounted(sync);
+watch(() => props.open, sync, { flush: 'post' });
+
+function sync(): void {
+  const element = dialog.value;
+  if (!element) return;
+  if (props.open && !element.open) element.showModal();
+  else if (!props.open && element.open) element.close();
+}
+
+function onCancel(event: Event): void {
+  event.preventDefault();
+  emit('close');
+}
+
+function onClick(event: MouseEvent): void {
+  if (event.target === dialog.value) emit('close');
+}
+</script>
+
+<template>
+  <dialog
+    ref="dialog"
+    :class="['modal', `modal-${size ?? 'medium'}`]"
+    :aria-label="label"
+    @cancel="onCancel"
+    @click="onClick"
+  >
+    <slot v-if="open" />
+  </dialog>
+</template>
+
+<style scoped>
+.modal {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  transform: translateY(6px) scale(0.985);
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    display 180ms allow-discrete,
+    overlay 180ms allow-discrete;
+}
+
+.modal[open] {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .modal[open] {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+.modal-small {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.modal-medium {
+  width: min(680px, calc(100vw - 32px));
+  margin-top: 10vh;
+}
+
+.modal-full {
+  width: calc(100vw - 48px);
+  height: calc(100vh - 48px);
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.modal-full::backdrop {
+  background: rgb(8 10 11 / 0.86);
+  backdrop-filter: none;
+}
+</style>

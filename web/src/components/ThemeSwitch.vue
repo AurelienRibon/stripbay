@@ -1,0 +1,32 @@
+<script setup lang="ts">
+import { Monitor, Moon, Sun } from 'lucide-vue-next';
+import { setTheme, theme, type ThemeChoice } from '../composables/theme';
+
+const CHOICES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
+  { value: 'system', label: 'Follow the system', icon: Monitor },
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+];
+</script>
+
+<template>
+  <div class="segmented" role="group" aria-label="Theme">
+    <button
+      v-for="choice in CHOICES"
+      :key="choice.value"
+      type="button"
+      :title="choice.label"
+      :aria-label="choice.label"
+      :aria-pressed="theme === choice.value"
+      @click="setTheme(choice.value)"
+    >
+      <component :is="choice.icon" />
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.segmented button {
+  padding: 0 8px;
+}
+</style>

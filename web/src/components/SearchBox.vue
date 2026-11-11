@@ -1,0 +1,242 @@
+<script setup lang="ts">
+import { Search } from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import type { TicketSummary } from '../../../src/core/types';
+import { appsByKey } from '../composables/apps';
+import { fetchTickets } from '../lib/api';
+import { CLOSED } from '../lib/meta';
+import AppDot from './AppDot.vue';
+import StatusIcon from './StatusIcon.vue';
+
+// Global search by id, title or body. Results float over the page next to the sidebar.
+const LIMIT = 12;
+
+const router = useRouter();
+const query = ref('');
+const focused = ref(false);
+const results = ref<TicketSummary[]>([]);
+const searching = ref(false);
+const active = ref(0);
+const panel = ref<HTMLDivElement>();
+const field = ref<HTMLInputElement>();
+let latest = 0;
+let debounce: ReturnType<typeof setTimeout> | undefined;
+
+const visible = computed(() => focused.value && query.value.trim().length > 0);
+
+watch(query, (value) => {
+  clearTimeout(debounce);
+  active.value = 0;
+  if (!value.trim()) {
+    results.value = [];
+    return;
+  }
+  searching.value = true;
+  debounce = setTimeout(() => void search(value.trim()), 120);
+});
+
+watch(visible, (show) => {
+  if (!panel.value || !field.value) return;
+  if (show) {
+    panel.value.showPopover();
+    const box = field.value.getBoundingClientRect();
+    panel.value.style.top = `${box.bottom + 6}px`;
+    panel.value.style.left = `${box.left}px`;
+  } else panel.value.hidePopover();
+});
+
+async function search(text: string): Promise<void> {
+  const request = ++latest;
+  try {
+    const found = await fetchTickets({ search: text });
+    if (request === latest) results.value = rank(found).slice(0, LIMIT);
+  } catch {
+    if (request === latest) results.value = [];
+  } finally {
+    if (request === latest) searching.value = false;
+  }
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    active.value = (active.value + step + results.value.length) % Math.max(results.value.length, 1);
+  } else if (event.key === 'Enter') {
+    const ticket = results.value[active.value];
+    if (ticket) openTicket(ticket);
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    query.value = '';
+    field.value?.blur();
+  }
+}
+
+function openTicket(ticket: TicketSummary): void {
+  query.value = '';
+  field.value?.blur();
+  void router.push(`/t/${ticket.id}`);
+}
+</script>
+
+<script lang="ts">
+// Open tickets first, then the most recently updated.
+function rank(tickets: TicketSummary[]): TicketSummary[] {
+  return [...tickets].sort(
+    (a, b) => Number(CLOSED.has(a.status)) - Number(CLOSED.has(b.status)) || b.updatedAt.localeCompare(a.updatedAt),
+  );
+}
+</script>
+
+<template>
+  <div class="search">
+    <Search class="icon" />
+    <input
+      id="global-search"
+      ref="field"
+      v-model="query"
+      class="input"
+      type="search"
+      placeholder="Search tickets"
+      autocomplete="off"
+      spellcheck="false"
+      aria-label="Search tickets by id, title or description"
+      @focus="focused = true"
+      @blur="focused = false"
+      @keydown="onKeydown"
+    />
+    <kbd v-if="!query">/</kbd>
+  </div>
+  <div ref="panel" popover="manual" class="results" role="listbox" @mousedown.prevent>
+    <p v-if="!results.length" class="empty">{{ searching ? 'Searching…' : `No ticket matches “${query.trim()}”.` }}</p>
+    <button
+      v-for="(ticket, index) in results"
+      :key="ticket.id"
+      type="button"
+      role="option"
+      :aria-selected="index === active"
+      :class="['result', { active: index === active }]"
+      @mouseenter="active = index"
+      @click="openTicket(ticket)"
+    >
+      <StatusIcon :status="ticket.status" />
+      <span class="id num">{{ ticket.id }}</span>
+      <span :class="['title', 'truncate', { closed: CLOSED.has(ticket.status) }]">{{ ticket.title }}</span>
+      <span v-if="appsByKey.get(ticket.app)" class="app">
+        <AppDot :color="appsByKey.get(ticket.app)?.color ?? ''" :size="7" />
+        {{ appsByKey.get(ticket.app)?.name }}
+      </span>
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.icon {
+  position: absolute;
+  left: 9px;
+  width: 15px;
+  height: 15px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.input {
+  width: 100%;
+  height: 32px;
+  padding: 0 30px 0 31px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-md);
+  transition:
+    border-color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+
+.input::placeholder {
+  color: var(--ink-3);
+}
+
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+kbd {
+  position: absolute;
+  right: 7px;
+  pointer-events: none;
+}
+
+.results {
+  inset: auto;
+  margin: 0;
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(480px, 70vh);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.empty {
+  padding: 10px 10px;
+  color: var(--ink-3);
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.result.active {
+  background: var(--surface-2);
+}
+
+.id {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.title {
+  flex: 1;
+}
+
+.title.closed {
+  color: var(--ink-3);
+}
+
+.app {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+</style>

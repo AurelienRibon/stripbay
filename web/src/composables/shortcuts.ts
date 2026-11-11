@@ -1,0 +1,61 @@
+import { onBeforeUnmount, onMounted } from 'vue';
+
+export interface ShortcutActions {
+  newTicket: () => void;
+  focusSearch: () => void;
+  goOverview: () => void;
+  back: () => void;
+}
+
+const CHORD_MS = 1000;
+
+// Single-key shortcuts: c, /, j, k, Esc, and the "g o" chord. They never fire while typing, and Esc
+// is left to an open dialog or menu, which closes itself.
+export function useShortcuts(actions: ShortcutActions): void {
+  let chordAt = 0;
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 'Escape') {
+      if (!overlayOpen() && !isTyping(event.target)) actions.back();
+      return;
+    }
+    if (isTyping(event.target) || overlayOpen()) return;
+    const chord = Date.now() - chordAt < CHORD_MS;
+    chordAt = 0;
+    if (chord && event.key === 'o') return run(event, actions.goOverview);
+    if (event.key === 'g') chordAt = Date.now();
+    else if (event.key === 'c') run(event, actions.newTicket);
+    else if (event.key === '/') run(event, actions.focusSearch);
+    else if (event.key === 'j') run(event, () => moveFocus(1));
+    else if (event.key === 'k') run(event, () => moveFocus(-1));
+  }
+
+  onMounted(() => document.addEventListener('keydown', onKeydown));
+  onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
+}
+
+function run(event: KeyboardEvent, action: () => void): void {
+  event.preventDefault();
+  action();
+}
+
+// j/k walk the [data-nav] elements of the page (ticket links), in document order.
+function moveFocus(step: number): void {
+  const items = [...document.querySelectorAll<HTMLElement>('main [data-nav]')];
+  if (!items.length) return;
+  const current = items.findIndex((item) => item === document.activeElement);
+  const next = current === -1 ? (step > 0 ? 0 : items.length - 1) : current + step;
+  const target = items[Math.min(Math.max(next, 0), items.length - 1)];
+  target?.focus();
+  target?.scrollIntoView({ block: 'nearest' });
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
+
+function overlayOpen(): boolean {
+  return document.querySelector('dialog[open], :popover-open') !== null;
+}

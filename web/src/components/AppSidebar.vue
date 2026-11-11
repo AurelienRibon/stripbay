@@ -1,0 +1,230 @@
+<script setup lang="ts">
+import { LayoutGrid, Plus } from 'lucide-vue-next';
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
+import { apps, needsYouCount, openCount } from '../composables/apps';
+import { connected } from '../composables/live';
+import { useOverlay } from '../composables/overlay';
+import AppDot from './AppDot.vue';
+import BrandMark from './BrandMark.vue';
+import SearchBox from './SearchBox.vue';
+import ThemeSwitch from './ThemeSwitch.vue';
+
+const route = useRoute();
+const newTicket = useOverlay('new');
+
+const list = computed(() => apps.data.value ?? []);
+const totalNeedsYou = computed(() => list.value.reduce((sum, app) => sum + needsYouCount(app), 0));
+const currentApp = computed(() => (route.name === 'app' ? String(route.params.appKey) : null));
+</script>
+
+<template>
+  <aside class="sidebar">
+    <div class="brand">
+      <BrandMark />
+      <span>Docket</span>
+    </div>
+
+    <SearchBox />
+    <button type="button" class="new" @click="newTicket.open(currentApp ?? '1')">
+      <Plus />
+      <span>New ticket</span>
+      <kbd>C</kbd>
+    </button>
+
+    <nav class="nav" aria-label="Main">
+      <RouterLink to="/" class="item" exact-active-class="active">
+        <LayoutGrid class="item-icon" />
+        <span class="item-name">Overview</span>
+        <span v-if="totalNeedsYou" class="attention num" :title="`${totalNeedsYou} need you`">{{ totalNeedsYou }}</span>
+      </RouterLink>
+
+      <h2 class="group">Apps</h2>
+      <template v-if="apps.loading.value">
+        <div v-for="n in 4" :key="n" class="item">
+          <span class="skeleton" :style="{ width: `${50 + n * 9}%`, height: '10px' }" />
+        </div>
+      </template>
+      <p v-else-if="!list.length" class="hint">
+        No apps yet. Register one from a terminal:
+        <code>docket app add &lt;key&gt; --name &lt;Name&gt; --prefix &lt;P&gt;</code>
+      </p>
+      <RouterLink
+        v-for="app in list"
+        :key="app.key"
+        :to="`/a/${app.key}`"
+        class="item"
+        active-class="active"
+        :title="app.description || app.name"
+      >
+        <AppDot :color="app.color" class="item-icon" />
+        <span class="item-name truncate">{{ app.name }}</span>
+        <span v-if="needsYouCount(app)" class="marker" :title="`${needsYouCount(app)} need you`" />
+        <span class="count num">{{ openCount(app) || '' }}</span>
+      </RouterLink>
+    </nav>
+
+    <footer class="foot">
+      <ThemeSwitch />
+      <span v-if="!connected" class="offline" title="Live updates paused, reconnecting">Offline</span>
+    </footer>
+  </aside>
+</template>
+
+<style scoped>
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  height: 100vh;
+  padding: var(--s4) var(--s3) var(--s3);
+  border-right: 1px solid var(--line);
+  background: var(--chrome);
+  overflow-y: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 28px;
+  padding: 0 6px;
+  margin-bottom: var(--s2);
+  font-size: var(--text-lg);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.new:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+
+.new svg {
+  width: 16px;
+  height: 16px;
+}
+
+.new span {
+  flex: 1;
+  text-align: left;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: var(--s2);
+}
+
+.group {
+  margin: var(--s5) 8px var(--s1);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-weight: 500;
+  transition: background-color 150ms var(--ease-out);
+}
+
+.item:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+}
+
+.item.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.item-icon {
+  width: 16px;
+  height: 16px;
+  margin: 0 4px;
+}
+
+svg.item-icon {
+  margin: 0;
+}
+
+.item-name {
+  flex: 1;
+}
+
+.count {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.marker {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.attention {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: center;
+}
+
+.hint {
+  padding: 4px 8px;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.hint code {
+  display: block;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: var(--s3);
+}
+
+.offline {
+  color: var(--amber);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+</style>

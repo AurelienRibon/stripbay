@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { TicketSummary } from '../../../src/core/types';
+import AppDot from '../components/AppDot.vue';
+import LiveDot from '../components/LiveDot.vue';
+import RelTime from '../components/RelTime.vue';
+import { appsByKey } from '../composables/apps';
+import { KIND_META } from '../lib/meta';
+import { sessionLabel } from '../ticket/sessions';
+
+// A ticket in `doing`: who is on it, whether that session still runs, and the last step it logged.
+const props = defineProps<{ ticket: TicketSummary }>();
+
+const app = computed(() => appsByKey.value.get(props.ticket.app));
+const session = computed(() => props.ticket.sessions[0] ?? null);
+</script>
+
+<template>
+  <div class="row">
+    <div class="line">
+      <AppDot v-if="app" :color="app.color" :size="8" />
+      <span class="id num">{{ ticket.id }}</span>
+      <RouterLink :to="`/t/${ticket.id}`" class="title truncate" data-nav>{{ ticket.title }}</RouterLink>
+      <span v-if="session" :class="['session', { gone: !session.live }]" :title="session.cwd">
+        <LiveDot v-if="session.live" :status="session.live.status" />
+        <span class="session-name truncate">{{ sessionLabel(session) }}</span>
+        <span class="session-status">{{ session.live ? session.live.status : 'ended' }}</span>
+      </span>
+    </div>
+    <div class="line last">
+      <template v-if="ticket.lastEvent">
+        <component
+          :is="KIND_META[ticket.lastEvent.kind].icon"
+          :class="['kind', `tone-${KIND_META[ticket.lastEvent.kind].tone}`]"
+        />
+        <span class="truncate">{{ ticket.lastEvent.title }}</span>
+        <RelTime :at="ticket.lastEvent.createdAt" class="time" />
+      </template>
+      <template v-else>
+        <span>Claimed, nothing logged yet</span>
+        <RelTime :at="ticket.updatedAt" class="time" />
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 16px 12px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.row:has(.title:focus-visible) {
+  background: var(--accent-soft);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.id {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.title {
+  flex: 1;
+  font-weight: 600;
+}
+
+.title:focus-visible {
+  outline: none;
+}
+
+.title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.session {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  max-width: 40%;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.session-status {
+  color: var(--green);
+}
+
+.gone .session-status {
+  color: var(--ink-3);
+}
+
+.last {
+  padding-left: 18px;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.kind {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--tone);
+}
+
+.time {
+  flex: none;
+  margin-left: auto;
+}
+</style>

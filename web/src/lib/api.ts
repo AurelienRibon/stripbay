@@ -1,0 +1,97 @@
+import type {
+  ActivityItem,
+  AppWithCounts,
+  LiveSession,
+  NewTicket,
+  TicketDetail,
+  TicketEvent,
+  TicketPatch,
+  TicketStatus,
+  TicketSummary,
+} from '../../../src/core/types';
+
+// Typed calls to the docket HTTP API. Errors carry the server's message.
+
+export interface TicketQuery {
+  app?: string;
+  statuses?: TicketStatus[];
+  search?: string;
+}
+
+export type NewEntry = Pick<TicketEvent, 'kind' | 'title' | 'body'>;
+
+export class ApiError extends Error {}
+
+export function fetchApps(): Promise<AppWithCounts[]> {
+  return request('GET', '/api/apps');
+}
+
+export function fetchTickets(query: TicketQuery): Promise<TicketSummary[]> {
+  const params = new URLSearchParams();
+  if (query.app) params.set('app', query.app);
+  if (query.statuses?.length) params.set('status', query.statuses.join(','));
+  if (query.search) params.set('q', query.search);
+  return request('GET', `/api/tickets?${params}`);
+}
+
+export function fetchTicket(id: string): Promise<TicketDetail> {
+  return request('GET', ticketPath(id));
+}
+
+export function fetchActivity(limit: number): Promise<ActivityItem[]> {
+  return request('GET', `/api/activity?limit=${limit}`);
+}
+
+export function fetchLiveSessions(): Promise<LiveSession[]> {
+  return request('GET', '/api/live-sessions');
+}
+
+export function createTicket(input: NewTicket): Promise<TicketDetail> {
+  return request('POST', '/api/tickets', JSON.stringify(input));
+}
+
+export function updateTicket(id: string, patch: TicketPatch): Promise<TicketDetail> {
+  return request('PATCH', ticketPath(id), JSON.stringify(patch));
+}
+
+export function deleteTicket(id: string): Promise<{ ok: boolean }> {
+  return request('DELETE', ticketPath(id));
+}
+
+// Always multipart, so the same call carries pasted images or nothing.
+export function addEntry(id: string, entry: NewEntry, files: File[] = []): Promise<TicketEvent> {
+  const form = new FormData();
+  form.set('kind', entry.kind);
+  form.set('title', entry.title);
+  form.set('body', entry.body);
+  for (const file of files) form.append('files', file);
+  return request('POST', `${ticketPath(id)}/events`, form);
+}
+
+async function request<T>(method: string, path: string, body?: string | FormData): Promise<T> {
+  const headers: HeadersInit = typeof body === 'string' ? { 'Content-Type': 'application/json' } : {};
+  let response: Response;
+  try {
+    response = await fetch(path, { method, body, headers });
+  } catch {
+    throw new ApiError('The docket server is not reachable. Is `docket serve` running?');
+  }
+  if (!response.ok) throw new ApiError(await errorMessage(response));
+  return response.json();
+}
+
+async function errorMessage(response: Response): Promise<string> {
+  try {
+    const data: unknown = await response.json();
+    if (typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string') {
+      return data.error;
+    }
+  } catch {
+    // not JSON: fall through to the status line
+  }
+  return `${response.status} ${response.statusText}`;
+}
+
+function ticketPath(id: string): string {
+  return `/api/tickets/${encodeURIComponent(id)}`;
+}

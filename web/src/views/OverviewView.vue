@@ -1,0 +1,213 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount } from 'vue';
+import type { TicketDetail, TicketSummary } from '../../../src/core/types';
+import StateMessage from '../components/StateMessage.vue';
+import { apps } from '../composables/apps';
+import { useResource } from '../composables/resource';
+import { fetchActivity, fetchLiveSessions, fetchTicket, fetchTickets } from '../lib/api';
+import ActivityFeed from '../overview/ActivityFeed.vue';
+import LiveSessions from '../overview/LiveSessions.vue';
+import NeedsYouItem from '../overview/NeedsYouItem.vue';
+import WorkingRow from '../overview/WorkingRow.vue';
+
+// Sessions start and stop without touching the database, so they are polled on top of live updates.
+const SESSION_POLL_MS = 10_000;
+const ACTIVITY_SHOWN = 30;
+
+const needsYou = useResource(loadNeedsYou);
+const working = useResource(() => fetchTickets({ statuses: ['doing'] }));
+const sessions = useResource(fetchLiveSessions);
+const activity = useResource(() => fetchActivity(120));
+
+const poll = setInterval(() => void sessions.reload(), SESSION_POLL_MS);
+onBeforeUnmount(() => clearInterval(poll));
+
+const workingSorted = computed(() =>
+  [...(working.data.value ?? [])].sort((a, b) => lastMove(b).localeCompare(lastMove(a))),
+);
+const untracked = computed(() => (sessions.data.value ?? []).filter((session) => !session.ticketIds.length));
+const journal = computed(() =>
+  (activity.data.value ?? []).filter((item) => item.kind !== 'system').slice(0, ACTIVITY_SHOWN),
+);
+const firstLaunch = computed(() => !apps.loading.value && !apps.data.value?.length);
+</script>
+
+<script lang="ts">
+// Questions first (an agent is stuck), then work to validate; most recent first in each.
+async function loadNeedsYou(): Promise<TicketDetail[]> {
+  const tickets = await fetchTickets({ statuses: ['blocked', 'review'] });
+  const details = await Promise.all(tickets.map((ticket) => fetchTicket(ticket.id)));
+  return details.sort(
+    (a, b) => Number(a.status !== 'blocked') - Number(b.status !== 'blocked') || b.updatedAt.localeCompare(a.updatedAt),
+  );
+}
+
+function lastMove(ticket: TicketSummary): string {
+  return ticket.lastEvent?.createdAt ?? ticket.updatedAt;
+}
+</script>
+
+<template>
+  <div class="page">
+    <h1 class="visually-hidden">Overview</h1>
+
+    <StateMessage v-if="firstLaunch" title="Docket is empty">
+      Register the apps you work on, then add tickets here or let your agents add them.
+      <pre class="setup">docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic</pre>
+      Agents use the docket skill: <code>Use the docket skill: take the next ticket for stoic.</code>
+    </StateMessage>
+
+    <div v-else class="layout">
+      <div class="main">
+        <section class="section">
+          <h2 class="heading">
+            Needs you
+            <span v-if="needsYou.data.value?.length" class="count num attention">{{ needsYou.data.value.length }}</span>
+          </h2>
+          <StateMessage v-if="needsYou.error.value && !needsYou.data.value" title="Could not load" tone="error">
+            {{ needsYou.error.value }}
+          </StateMessage>
+          <div v-else-if="needsYou.loading.value" class="skeleton block" style="height: 180px" />
+          <p v-else-if="!needsYou.data.value?.length" class="quiet">
+            Nothing waits on you. Agent questions and finished work to review show up here.
+          </p>
+          <div v-else class="stack">
+            <NeedsYouItem v-for="ticket in needsYou.data.value" :key="ticket.id" :ticket="ticket" />
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="heading">
+            In progress
+            <span v-if="workingSorted.length" class="count num">{{ workingSorted.length }}</span>
+          </h2>
+          <div v-if="working.loading.value" class="skeleton block" style="height: 120px" />
+          <p v-else-if="!workingSorted.length" class="quiet">
+            No agent is on a ticket right now. Tell a session
+            <code>Use the docket skill: take the next ticket for &lt;app&gt;.</code>
+          </p>
+          <div v-else class="panel">
+            <WorkingRow v-for="ticket in workingSorted" :key="ticket.id" :ticket="ticket" />
+          </div>
+        </section>
+      </div>
+
+      <aside class="rail">
+        <section v-if="untracked.length" class="section">
+          <h2 class="heading small">
+            Untracked sessions
+            <span class="count num">{{ untracked.length }}</span>
+          </h2>
+          <LiveSessions :sessions="untracked" />
+        </section>
+
+        <section class="section">
+          <h2 class="heading small">Activity</h2>
+          <div v-if="activity.loading.value" class="skeleton block" style="height: 240px" />
+          <p v-else-if="!journal.length" class="quiet">Journal entries from every app will appear here.</p>
+          <ActivityFeed v-else :items="journal" />
+        </section>
+      </aside>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.page {
+  max-width: 1320px;
+  padding: var(--s8) var(--s10) var(--s12);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--s12);
+  align-items: start;
+}
+
+.section + .section {
+  margin-top: var(--s10);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--s4);
+  font-size: var(--text-2xl);
+  letter-spacing: -0.01em;
+}
+
+.heading.small {
+  margin-bottom: var(--s3);
+  font-size: var(--text-lg);
+  letter-spacing: 0;
+}
+
+.count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.count.attention {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.quiet {
+  max-width: 64ch;
+  color: var(--ink-3);
+}
+
+.quiet code,
+.state code {
+  font-size: 0.86em;
+}
+
+.block {
+  border-radius: var(--radius-md);
+}
+
+.rail {
+  padding-top: 6px;
+}
+
+.setup {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  overflow-x: auto;
+}
+
+@media (max-width: 1180px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1000px) {
+  .page {
+    padding: var(--s6) var(--s6) var(--s10);
+  }
+}
+</style>

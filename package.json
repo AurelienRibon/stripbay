@@ -10,7 +10,10 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
-    "serve": "bun src/server/main.ts"
+    "serve": "bun src/server/main.ts",
+    "build:web": "cd web && bun run build",
+    "typecheck:web": "cd web && bun run typecheck",
+    "dev:web": "cd web && bun run dev"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",
