@@ -1,0 +1,173 @@
+import { DocketError } from '../core/errors';
+
+// The canonical documentation agents read: `docket help` prints everything, `docket help <command>` one entry.
+
+interface HelpEntry {
+  command: string;
+  usage: string[];
+  about: string;
+  notes?: string[];
+}
+
+const INTRO = `docket: local ticket tracker shared by the owner (web UI) and Claude Code agents (this CLI).
+
+Agent workflow
+  docket next --claim                       claim the most urgent todo ticket of this app and print it
+  docket claim STOIC-12                     or claim a given ticket
+  docket log STOIC-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
+  docket log STOIC-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
+  docket ask STOIC-12 "Drop Safari 15 support?"   ticket becomes blocked until the owner answers
+  docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --link <pr-url>::PR
+                                            final summary; ticket goes to review, the owner closes it
+Journal the major steps (progress, problem, solution, decision), not every command you run.
+Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
+
+Conventions
+  [app]: app key or prefix; when omitted, inferred from the current directory.
+  <id>: ticket id, case-insensitive (stoic-12). Read commands accept --json.
+  You act as an agent when CLAUDE_CODE_SESSION_ID is set (Claude Code sets it), else as the user.
+  --body <md> | --body-file <path|->   markdown body, "-" reads stdin.
+  --attach <path>[::<caption>]         copy a file into the ticket (repeatable).
+  --link <url>[::<label>]              attach a link (repeatable).
+  Types: bug feature idea chore. Priorities: urgent high normal low.
+  Statuses: backlog todo doing blocked review done dropped.`;
+
+const ENTRIES: HelpEntry[] = [
+  {
+    command: 'apps',
+    usage: ['docket apps'],
+    about: 'List apps with their open ticket counts and paths.',
+  },
+  {
+    command: 'app',
+    usage: [
+      'docket app add <key> --name <name> --prefix <P> [--color #hex] [--path <dir>]... [--desc <text>]',
+      'docket app edit <key> [--name <name>] [--color #hex] [--path <dir>]... [--desc <text>]',
+    ],
+    about: 'Register or edit an app. --path dirs are used to infer the app from the cwd.',
+    notes: [
+      'edit --path replaces the whole path list.',
+      'Example: docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic',
+    ],
+  },
+  {
+    command: 'add',
+    usage: [
+      'docket add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [-s backlog|todo]',
+      '           [--body <md> | --body-file <path|->] [--tag <t>]...',
+    ],
+    about: 'Create a ticket. Defaults: feature, normal, todo (ideas go to backlog).',
+    notes: ['Example: docket add "Chart flickers on resize" -t bug -p high --tag ui'],
+  },
+  {
+    command: 'list',
+    usage: ['docket list [app] [-t <type>] [-s <status>[,<status>]] [--tag <t>] [--search <q>] [--all]'],
+    about: 'List open tickets (not done/dropped) by priority. --all includes closed ones.',
+    notes: ['Without [app] and outside any app path, lists every app.'],
+  },
+  {
+    command: 'show',
+    usage: ['docket show <id> [--events <N>|all]'],
+    about: 'Print a ticket with its last 10 timeline events and artifact paths.',
+  },
+  {
+    command: 'next',
+    usage: ['docket next [app] [-t <type>] [--claim]'],
+    about: 'Print the first todo ticket (priority, then oldest). --claim also claims it, atomically.',
+  },
+  {
+    command: 'claim',
+    usage: ['docket claim <id> [--force]'],
+    about: 'Move a ticket to doing for your session and print it.',
+    notes: [
+      'Refused when another running session holds the ticket, unless --force.',
+      'Claiming a ticket you already hold is a no-op.',
+    ],
+  },
+  {
+    command: 'log',
+    usage: [
+      'docket log <id> progress|problem|solution|decision "<title>" [--body <md> | --body-file <path|->]',
+      '           [--attach <path>[::<caption>]]... [--link <url>[::<label>]]...',
+    ],
+    about: 'Journal a major step, with its evidence.',
+    notes: ['Example: docket log STOIC-12 problem "Safari ignores the resize event" --attach safari.mov'],
+  },
+  {
+    command: 'ask',
+    usage: ['docket ask <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...'],
+    about: 'Ask the owner a question. The ticket moves to blocked; check `docket show` for the answer.',
+  },
+  {
+    command: 'done',
+    usage: [
+      'docket done <id> "<one-line summary>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
+    ],
+    about: 'Hand the ticket over with a final summary. It moves to review; the owner sets done.',
+  },
+  {
+    command: 'status',
+    usage: ['docket status <id> <status> [--note <text>]'],
+    about: 'Set the status directly (the note is journaled with the change).',
+  },
+  {
+    command: 'edit',
+    usage: [
+      'docket edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
+      '           [--tag <t>]... [--branch <b>] [--pr <url>]',
+    ],
+    about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --branch/--pr.',
+  },
+  {
+    command: 'comment',
+    usage: ['docket comment <id> "<text>"'],
+    about: 'Add a comment to the timeline.',
+  },
+  {
+    command: 'rm',
+    usage: ['docket rm <id> --yes'],
+    about: 'Delete a ticket, its timeline and its artifact files.',
+  },
+  {
+    command: 'serve',
+    usage: ['docket serve [--port <n>]'],
+    about: 'Run the web UI and API in the foreground (default port 7878, or $DOCKET_PORT).',
+  },
+  {
+    command: 'open',
+    usage: ['docket open [<id>|<app>]'],
+    about: 'Open the web UI in the browser, starting the server in the background if needed.',
+  },
+  {
+    command: 'help',
+    usage: ['docket help [command]'],
+    about: 'Print this reference, or the entry of one command.',
+  },
+];
+
+const OUTRO = 'Data: $DOCKET_HOME (default ~/.docket). Web UI: http://localhost:7878/t/<id>.';
+
+export function helpText(command?: string): string {
+  if (!command) return [INTRO, '', 'Commands', ...ENTRIES.flatMap(summaryLines), '', OUTRO].join('\n');
+  return summaryLines(findEntry(command)).join('\n');
+}
+
+// One line, for error messages.
+export function usageOf(command: string): string {
+  return `Usage: ${findEntry(command)
+    .usage.map((line) => line.trim())
+    .join(' ')}`;
+}
+
+function findEntry(command: string): HelpEntry {
+  const entry = ENTRIES.find((candidate) => candidate.command === command);
+  if (!entry) throw new DocketError('invalid', `Unknown command "${command}", run "docket help"`);
+  return entry;
+}
+
+function summaryLines(entry: HelpEntry): string[] {
+  return [
+    ...entry.usage.map((line) => `  ${line}`),
+    ...[entry.about, ...(entry.notes ?? [])].map((line) => `      ${line}`),
+  ];
+}

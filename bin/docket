@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs the Docket CLI with bun. Resolves symlinks so it works when linked into a PATH directory.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=$(dirname "$self")/$target ;;
+  esac
+done
+root=$(cd "$(dirname "$self")/.." && pwd -P)
+
+bun=/Users/aurelien/.bun/bin/bun
+[ -x "$bun" ] || bun=bun
+
+# Ignore the caller's .env and bunfig.toml: docket runs in other projects' directories.
+exec "$bun" --no-env-file --config="$root/bunfig.toml" "$root/src/cli/main.ts" "$@"
