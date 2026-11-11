@@ -11,35 +11,16 @@ import {
   PRIORITIES,
   type Author,
   type EventKind,
+  type NewTicket,
   type Priority,
   type Ticket,
   type TicketDetail,
+  type TicketPatch,
   type TicketStatus,
   type TicketSummary,
   type TicketType,
 } from './types';
 import { cleanTags, parseStringList, requireText } from './validate';
-
-export interface NewTicket {
-  app: string; // key or prefix
-  title: string;
-  type?: TicketType;
-  priority?: Priority;
-  status?: TicketStatus;
-  body?: string;
-  tags?: string[];
-}
-
-export interface TicketPatch {
-  title?: string;
-  body?: string;
-  type?: TicketType;
-  priority?: Priority;
-  status?: TicketStatus;
-  tags?: string[];
-  branch?: string | null;
-  prUrl?: string | null;
-}
 
 export interface TicketFilter {
   app?: string; // App.key
@@ -110,7 +91,7 @@ export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): 
          (SELECT count(*) FROM artifacts a WHERE a.ticket_id = t.id) AS artifact_count,
          last.kind AS last_kind, last.title AS last_title, last.created_at AS last_at
        FROM tickets t
-       LEFT JOIN events last ON last.id = (SELECT max(id) FROM events WHERE ticket_id = t.id)
+       LEFT JOIN events last ON last.id = (SELECT max(id) FROM events WHERE ticket_id = t.id AND kind != 'system')
        ${where}
        ORDER BY ${priorityRankSql('t.priority')}, t.app, t.seq`,
     )

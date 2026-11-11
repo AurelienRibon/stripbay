@@ -2,8 +2,14 @@ import type { NewApp, AppPatch } from '../core/apps';
 import type { Attachment } from '../core/artifacts';
 import { DocketError } from '../core/errors';
 import type { NewEntry } from '../core/journal';
-import type { NewTicket, TicketPatch } from '../core/tickets';
-import { EVENT_KINDS, PRIORITIES, TICKET_STATUSES, TICKET_TYPES } from '../core/types';
+import {
+  EVENT_KINDS,
+  PRIORITIES,
+  TICKET_STATUSES,
+  TICKET_TYPES,
+  type NewTicket,
+  type TicketPatch,
+} from '../core/types';
 import { isRecord, parseEnum, parseStringList } from '../core/validate';
 
 // Validates request bodies into the core input shapes.

@@ -81,6 +81,15 @@ describe('tickets', () => {
     expect(summary).toMatchObject({ eventCount: 1, artifactCount: 1, lastEvent: { kind: 'progress', title: 'step' } });
   });
 
+  test('the last event of a summary skips system events', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    expect(listTickets(store, {}, NO_LIVE)[0]?.lastEvent).toBeNull();
+    addEntry(store, id, { kind: 'question', title: 'Keep Safari 15?' }, USER);
+    const [summary] = listTickets(store, {}, NO_LIVE);
+    expect(summary).toMatchObject({ status: 'blocked', lastEvent: { kind: 'question', title: 'Keep Safari 15?' } });
+  });
+
   test('update applies a patch, status included', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);

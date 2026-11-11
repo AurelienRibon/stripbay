@@ -72,11 +72,34 @@ export interface Ticket {
   closedAt: string | null;
 }
 
+// Body of POST /api/tickets.
+export interface NewTicket {
+  app: string; // key or prefix
+  title: string;
+  type?: TicketType;
+  priority?: Priority;
+  status?: TicketStatus;
+  body?: string;
+  tags?: string[];
+}
+
+// Body of PATCH /api/tickets/:id. Absent fields are left unchanged, null clears branch and prUrl.
+export interface TicketPatch {
+  title?: string;
+  body?: string;
+  type?: TicketType;
+  priority?: Priority;
+  status?: TicketStatus;
+  tags?: string[];
+  branch?: string | null;
+  prUrl?: string | null;
+}
+
 // Row of a ticket list: the ticket plus what the UI needs to render a line without extra requests.
 export interface TicketSummary extends Ticket {
   eventCount: number; // journal entries, system events excluded
   artifactCount: number;
-  lastEvent: Pick<TicketEvent, 'kind' | 'title' | 'createdAt'> | null;
+  lastEvent: Pick<TicketEvent, 'kind' | 'title' | 'createdAt'> | null; // last journal entry, system events excluded
   sessions: TicketSession[];
 }
 

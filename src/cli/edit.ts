@@ -1,8 +1,8 @@
 import { readCaller } from '../core/context';
 import { openStore } from '../core/db';
 import { DocketError } from '../core/errors';
-import { deleteTicket, getTicket, setStatus, updateTicket, type TicketPatch } from '../core/tickets';
-import { PRIORITIES, TICKET_STATUSES, TICKET_TYPES } from '../core/types';
+import { deleteTicket, getTicket, setStatus, updateTicket } from '../core/tickets';
+import { PRIORITIES, TICKET_STATUSES, TICKET_TYPES, type TicketPatch } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { arg, BODY_OPTIONS, expectPositionals, parseCommand, readBody } from './args';
 
