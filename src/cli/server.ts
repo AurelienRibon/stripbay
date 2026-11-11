@@ -10,8 +10,8 @@ import { startServer } from '../server/main';
 import { expectPositionals, parseCommand } from './args';
 import { uiUrl } from './format';
 
-const SERVER_MAIN = join(import.meta.dir, '../server/main.ts');
-const ROOT = join(import.meta.dir, '../..');
+export const SERVER_MAIN = join(import.meta.dir, '../server/main.ts');
+export const ROOT = join(import.meta.dir, '../..');
 const STARTUP_TIMEOUT_MS = 5000;
 
 // docket serve [--port <n>]
@@ -58,9 +58,9 @@ async function startInBackground(store: Store): Promise<void> {
   throw new DocketError('conflict', `The server did not start, see ${join(store.home, 'server.log')}`);
 }
 
-async function isUp(): Promise<boolean> {
+export async function isUp(port: number = docketPort()): Promise<boolean> {
   try {
-    const response = await fetch(`http://127.0.0.1:${docketPort()}/api/health`, { signal: AbortSignal.timeout(500) });
+    const response = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(500) });
     return response.ok;
   } catch {
     return false;

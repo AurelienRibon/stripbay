@@ -8,6 +8,7 @@ import { helpText } from './help';
 import { ask, comment, done, log } from './journal';
 import { list } from './list';
 import { open, serve } from './server';
+import { service } from './service';
 import { shot } from './shot';
 import { show } from './show';
 
@@ -29,6 +30,7 @@ const COMMANDS = new Map<string, Command>([
   ['serve', serve],
   ['open', open],
   ['shot', shot],
+  ['service', service],
   ['help', (args) => helpText(args[0])],
 ]);
 

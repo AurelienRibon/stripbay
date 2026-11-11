@@ -49,6 +49,7 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket serve [--port n]`                                         | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
 | `docket open [<id>\|<app>]`                                       | Open the UI, starting the server in the background    |
 | `docket shot <url> <out.png> [--size WxH] [--full] [--dark]`      | Screenshot a web page with a headless browser         |
+| `docket service install\|uninstall\|status [--label <l>]`         | Keep the server running with launchd (macOS, opt-in)  |
 
 `docket shot` uses `$DOCKET_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
 (`bunx playwright install chromium-headless-shell`), else Chrome, Chromium, Brave or Edge from `/Applications`. Full
@@ -57,6 +58,13 @@ that hangs is killed after 20 seconds.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
 sets it), by `user` otherwise. Agent writes also record the session, its cwd and git branch on the ticket.
+
+## Keep the UI up
+
+`docket service install` registers the server as a macOS LaunchAgent (`~/Library/LaunchAgents/dev.docket.server.plist`):
+it starts at login and launchd restarts it if it stops. It keeps `DOCKET_HOME` and `DOCKET_PORT` when they are set and
+logs to `$DOCKET_HOME/server.log`. Stop a server started by `docket open` first, install refuses a busy port.
+`docket service status` tells whether it is loaded and answering, `docket service uninstall` removes it.
 
 ## Where data lives
 

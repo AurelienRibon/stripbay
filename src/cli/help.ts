@@ -141,6 +141,15 @@ const ENTRIES: HelpEntry[] = [
     about: 'Open the web UI in the browser, starting the server in the background if needed.',
   },
   {
+    command: 'service',
+    usage: ['docket service install|uninstall|status [--label <label>]'],
+    about: 'Run the server as a macOS LaunchAgent: up after login, restarted if it stops (opt-in).',
+    notes: [
+      'install writes ~/Library/LaunchAgents/<label>.plist (default dev.docket.server) and loads it.',
+      'It keeps DOCKET_HOME and DOCKET_PORT when they are set, and logs to $DOCKET_HOME/server.log.',
+    ],
+  },
+  {
     command: 'shot',
     usage: ['docket shot <url> <out.png> [--size <W>x<H>] [--full] [--dark] [--wait <ms>]'],
     about: 'Screenshot a web page with a headless browser, to attach it with --attach.',
