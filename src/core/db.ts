@@ -1,4 +1,4 @@
-import { Database } from 'bun:sqlite';
+import { Database, SQLiteError } from 'bun:sqlite';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { docketHome } from './config';
@@ -10,12 +10,13 @@ export interface Store {
 }
 
 const SCHEMA_VERSION = 1;
+const WAL_ATTEMPTS = 20;
 
 export function openStore(home: string = docketHome()): Store {
   mkdirSync(home, { recursive: true });
   const db = new Database(join(home, 'docket.db'), { create: true, strict: true });
   db.run('PRAGMA busy_timeout = 5000');
-  db.run('PRAGMA journal_mode = WAL');
+  enableWal(db);
   db.run('PRAGMA foreign_keys = ON');
   migrate(db);
   return { db, home };
@@ -29,6 +30,21 @@ export function writeTx<T>(store: Store, fn: () => T): T {
 
 export function nowIso(): string {
   return new Date().toISOString();
+}
+
+// Switching a new database to WAL fails with SQLITE_BUSY, without waiting on busy_timeout, when other
+// processes open it at the same moment. Retry for a while instead.
+function enableWal(db: Database): void {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      db.run('PRAGMA journal_mode = WAL');
+      return;
+    } catch (error) {
+      const busy = error instanceof SQLiteError && error.code === 'SQLITE_BUSY';
+      if (!busy || attempt === WAL_ATTEMPTS) throw error;
+      Bun.sleepSync(10 * attempt);
+    }
+  }
 }
 
 function migrate(db: Database): void {
