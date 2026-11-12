@@ -16,7 +16,7 @@ import {
 // then whatever the new commits touched is brought into service.
 export interface Updater {
   status(): UpdateStatus;
-  check(): Promise<void>; // looks for an update now
+  check(): Promise<void>; // looks for an update now; never settles when the update ends in a restart
   stop(): void;
 }
 
@@ -74,11 +74,13 @@ export function startUpdater(
     }
   };
 
-  // One at a time: a check asked while one runs gets that one.
-  const check = (): Promise<void> => (running ??= update().finally(() => (running = null)));
-  const tick = () => void check().catch((error: unknown) => console.error('Update check failed:', error));
-  const timer = setInterval(tick, everyMs);
-  tick();
+  // One at a time: a check asked while one runs gets that one. It never rejects.
+  const check = (): Promise<void> =>
+    (running ??= update()
+      .catch((error: unknown) => console.error('Update check failed:', error))
+      .finally(() => (running = null)));
+  const timer = setInterval(() => void check(), everyMs);
+  void check();
 
   return { status: () => status, check, stop: () => clearInterval(timer) };
 }
