@@ -7,12 +7,17 @@ import type { PrHost } from '../core/pr-sync';
 import type { TicketRewriter } from '../core/rewrite';
 import { ghHost } from '../github/gh';
 import { claudeRewriter } from '../llm/rewriter';
+import { selfUpdateRoot } from '../update/checkout';
+import { PREFLIGHT, updateSteps } from '../update/steps';
+import { startUpdater } from '../update/updater';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { feedRoutes } from './feed';
 import { artifactRoutes, serveStatic } from './files';
 import { errorResponse, type ServerContext } from './http';
 import { prRoutes, startPrSync } from './prs';
+import { ROOT } from './spawn';
+import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 
 export interface ServerOptions {
@@ -21,6 +26,7 @@ export interface ServerOptions {
   webDist?: string;
   rewriter?: TicketRewriter | null; // rewrites quick add tickets, off when absent
   prHost?: PrHost | null; // reads and merges pull requests, off when absent
+  selfUpdateRoot?: string | null; // the checkout this server runs from, kept on origin/main; off when absent
 }
 
 export interface RunningServer {
@@ -33,14 +39,20 @@ const WEB_DIST = join(import.meta.dir, '../../web/dist');
 const LIVE_CACHE_MS = 2000;
 
 export function startServer(options: ServerOptions): RunningServer {
-  const changes = watchChanges(options.store.db);
+  const { store, selfUpdateRoot: root } = options;
+  const changes = watchChanges(store.db);
+  const restart = () => relaunch(running, store.home);
+  const updater = root ? startUpdater(root, updateSteps(root, store.home, restart), changes.notify) : null;
+  // A pull request Docket merges may be one of its own: the update does not wait for the next check.
+  const checkForUpdate = () => void updater?.check();
   const ctx: ServerContext = {
-    store: options.store,
+    store,
     live: cachedLiveSessions(LIVE_CACHE_MS),
     changes,
     webDist: options.webDist ?? WEB_DIST,
     rewriter: options.rewriter ?? null,
-    prs: options.prHost ? startPrSync(options.store, options.prHost, changes) : null,
+    prs: options.prHost ? startPrSync(store, options.prHost, changes, checkForUpdate) : null,
+    updater,
   };
   const server = Bun.serve({
     hostname: '127.0.0.1',
@@ -50,24 +62,27 @@ export function startServer(options: ServerOptions): RunningServer {
       ...appRoutes(ctx),
       ...ticketRoutes(ctx),
       ...prRoutes(ctx),
+      ...updateRoutes(ctx),
       ...feedRoutes(ctx),
       ...artifactRoutes(ctx),
     },
     fetch: (req, srv) => serveStatic(ctx, req, srv),
     error: errorResponse, // anything a handler did not catch: a JSON message, never a stack or a path
   });
-  const stopBackups = scheduleBackups(options.store);
+  const stopBackups = scheduleBackups(store);
   const port = server.port ?? options.port;
-  return {
+  const running: RunningServer = {
     port,
     url: `http://localhost:${port}`,
     async stop() {
       stopBackups();
+      updater?.stop();
       ctx.prs?.stop();
       ctx.changes.stop();
       await server.stop(true);
     },
   };
+  return running;
 }
 
 function cachedLiveSessions(maxAgeMs: number): () => LiveMap {
@@ -80,11 +95,14 @@ function cachedLiveSessions(maxAgeMs: number): () => LiveMap {
 
 if (import.meta.main) {
   const store = openStore();
+  // The updater's dry run: getting here proves this code loads and its schema is in place.
+  if (Bun.argv.includes(PREFLIGHT)) process.exit(0);
   const server = startServer({
     store,
     port: docketPort(),
     rewriter: claudeRewriter(store.home),
     prHost: ghHost(),
+    selfUpdateRoot: await selfUpdateRoot(ROOT),
   });
   console.log(`Docket listening on ${server.url}`);
 }

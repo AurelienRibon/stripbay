@@ -27,8 +27,15 @@ export function prRoutes(ctx: ServerContext) {
   };
 }
 
-// Syncs at start, then every minute, the pull requests whose state may still matter.
-export function startPrSync(store: Store, host: PrHost, changes: ChangeHub, everyMs = SYNC_EVERY_MS): PrSync {
+// Syncs at start, then every minute, the pull requests whose state may still matter. `onMerged` is
+// called when a sync finds or makes one merged.
+export function startPrSync(
+  store: Store,
+  host: PrHost,
+  changes: ChangeHub,
+  onMerged: () => void = () => {},
+  everyMs = SYNC_EVERY_MS,
+): PrSync {
   const running = new Map<string, Promise<void>>();
 
   // A pull request already being synced is not synced twice at once: it would be merged twice.
@@ -42,8 +49,10 @@ export function startPrSync(store: Store, host: PrHost, changes: ChangeHub, ever
 
   const sync = async (urls: string[]): Promise<void> => {
     const before = shownState(store, urls);
+    const mergedBefore = mergedAmong(store, urls);
     await Promise.all(urls.map(syncOne));
     if (shownState(store, urls) !== before) changes.notify();
+    if (mergedAmong(store, urls) > mergedBefore) onMerged();
   };
 
   const tick = () => void sync(prsToWatch(store)).catch((error: unknown) => console.error('PR sync failed:', error));
@@ -57,6 +66,10 @@ export function startPrSync(store: Store, host: PrHost, changes: ChangeHub, ever
     },
     stop: () => clearInterval(timer),
   };
+}
+
+function mergedAmong(store: Store, urls: string[]): number {
+  return urls.filter((url) => getPr(store, url)?.state === 'merged').length;
 }
 
 // What the UI shows of the pull requests: a sync that changes none of it needs no live update.

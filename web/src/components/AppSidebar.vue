@@ -11,6 +11,7 @@ import BrandMark from './BrandMark.vue';
 import PrivateToggle from './PrivateToggle.vue';
 import SearchBox from './SearchBox.vue';
 import ThemeSwitch from './ThemeSwitch.vue';
+import UpdateNotice from './UpdateNotice.vue';
 
 const route = useRoute();
 const newTicket = useOverlay('new');
@@ -68,6 +69,7 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
       </RouterLink>
     </nav>
 
+    <UpdateNotice class="notice" />
     <footer class="foot">
       <ThemeSwitch />
       <PrivateToggle />
@@ -238,12 +240,21 @@ svg.item-icon {
   line-height: 1.5;
 }
 
+/* The bottom of the sidebar: the notice when there is one, then the footer. */
+.notice {
+  margin-top: auto;
+}
+
 .foot {
   display: flex;
   align-items: center;
   gap: var(--s2);
   margin-top: auto;
   padding-top: var(--s3);
+}
+
+.notice + .foot {
+  margin-top: 0;
 }
 
 .offline {

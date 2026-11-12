@@ -1,6 +1,3 @@
-import { spawn } from 'node:child_process';
-import { openSync } from 'node:fs';
-import { join } from 'node:path';
 import { getApp } from '../core/apps';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
@@ -9,21 +6,27 @@ import { getTicket } from '../core/tickets';
 import { ghHost } from '../github/gh';
 import { claudeRewriter } from '../llm/rewriter';
 import { startServer } from '../server/main';
+import { ROOT, serverLog, spawnServer } from '../server/spawn';
+import { selfUpdateRoot } from '../update/checkout';
 import { expectPositionals, parseCommand } from './args';
 import { uiUrl } from './format';
 
-export const SERVER_MAIN = join(import.meta.dir, '../server/main.ts');
-export const ROOT = join(import.meta.dir, '../..');
 const STARTUP_TIMEOUT_MS = 5000;
 
 // docket serve [--port <n>]
-export function serve(args: string[]): string {
+export async function serve(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, { port: { type: 'string' } });
   expectPositionals('serve', positionals, 0, 0);
   const port = values.port === undefined ? docketPort() : Number(values.port);
   if (!Number.isInteger(port) || port <= 0) throw new DocketError('invalid', `Invalid port "${values.port}"`);
   const store = openStore();
-  const server = startServer({ store, port, rewriter: claudeRewriter(store.home), prHost: ghHost() });
+  const server = startServer({
+    store,
+    port,
+    rewriter: claudeRewriter(store.home),
+    prHost: ghHost(),
+    selfUpdateRoot: await selfUpdateRoot(ROOT),
+  });
   return `Docket listening on ${server.url}`;
 }
 
@@ -45,20 +48,13 @@ function targetPath(store: Store, target: string): string {
 }
 
 async function startInBackground(store: Store): Promise<void> {
-  const log = openSync(join(store.home, 'server.log'), 'a');
-  const child = spawn(process.execPath, [SERVER_MAIN], {
-    cwd: ROOT,
-    detached: true,
-    stdio: ['ignore', log, log],
-    env: { ...process.env, DOCKET_HOME: store.home, DOCKET_PORT: String(docketPort()) },
-  });
-  child.unref();
+  spawnServer(store.home, docketPort());
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
   while (Date.now() < deadline) {
     if (await isUp()) return;
     await Bun.sleep(100);
   }
-  throw new DocketError('conflict', `The server did not start, see ${join(store.home, 'server.log')}`);
+  throw new DocketError('conflict', `The server did not start, see ${serverLog(store.home)}`);
 }
 
 export async function isUp(port: number = docketPort()): Promise<boolean> {
