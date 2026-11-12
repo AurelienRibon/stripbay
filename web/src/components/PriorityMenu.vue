@@ -25,7 +25,7 @@ const options = PRIORITIES.map((value) => ({ value, label: PRIORITY_META[value].
       <span :class="labelled ? 'chip' : 'icon-hit'">
         <PriorityIcon v-if="priority" :priority="priority" />
         <AutoIcon v-else />
-        <template v-if="labelled">{{ priority ? PRIORITY_META[priority].label : 'Auto priority' }}</template>
+        <template v-if="labelled">{{ priority ? PRIORITY_META[priority].label : 'Auto' }}</template>
       </span>
     </template>
     <template #option="{ value }"><PriorityIcon :priority="value" /></template>

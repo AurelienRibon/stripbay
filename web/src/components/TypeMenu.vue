@@ -25,7 +25,7 @@ const options = TYPES.map((value) => ({ value, label: TYPE_META[value].label }))
       <span :class="labelled ? 'chip' : 'icon-hit'">
         <TypeIcon v-if="type" :type="type" />
         <AutoIcon v-else />
-        <template v-if="labelled">{{ type ? TYPE_META[type].label : 'Auto type' }}</template>
+        <template v-if="labelled">{{ type ? TYPE_META[type].label : 'Auto' }}</template>
       </span>
     </template>
     <template #option="{ value }"><TypeIcon :type="value" /></template>
