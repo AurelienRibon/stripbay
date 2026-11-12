@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronRight, GitMerge } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { TicketStatus, TicketSummary } from '../../../src/core/types';
 import StatusIcon from '../components/StatusIcon.vue';
 import TicketRow from '../components/TicketRow.vue';
@@ -8,6 +8,7 @@ import type { Flashes } from '../composables/flashes';
 
 // A titled block of rows. Collapsible groups (closed tickets) start folded.
 const props = defineProps<{
+  groupKey: string;
   label: string;
   icon: GroupIcon;
   tickets: TicketSummary[];
@@ -21,14 +22,19 @@ function toggle(): void {
   if (props.collapsible) open.value = !open.value;
 }
 
-// Two identical animations: switching from one to the other replays the flash on a row already flashing.
 function flashClass(id: string): string | undefined {
-  const round = props.flashing?.get(id);
-  return round === undefined ? undefined : `flash-${round % 2}`;
+  return roundClass('flash', props.flashing?.rows.get(id));
 }
+
+const pingClass = computed(() => roundClass('ping', props.flashing?.groups.get(props.groupKey)));
 </script>
 
 <script lang="ts">
+// Two identical animations: switching from one to the other replays it on an element still animating.
+function roundClass(name: string, round: number | undefined): string | undefined {
+  return round === undefined ? undefined : `${name}-${round % 2}`;
+}
+
 // merging: approved tickets whose pull requests Docket has not merged yet.
 export type GroupIcon = TicketStatus | 'merging';
 </script>
@@ -43,8 +49,10 @@ export type GroupIcon = TicketStatus | 'merging';
       @click="toggle"
     >
       <ChevronRight v-if="collapsible" :class="['chevron', { open }]" />
-      <GitMerge v-if="icon === 'merging'" class="merging tone-violet" />
-      <StatusIcon v-else :status="icon" />
+      <span :class="['icon', pingClass]">
+        <GitMerge v-if="icon === 'merging'" class="merging tone-violet" />
+        <StatusIcon v-else :status="icon" />
+      </span>
       <span class="label">{{ label }}</span>
       <span class="count num">{{ tickets.length }}</span>
     </component>
@@ -113,38 +121,92 @@ export type GroupIcon = TicketStatus | 'merging';
   color: var(--tone);
 }
 
-/* Blinks three times, then fades: a row that just appeared or changed, easy to spot in a long list. */
+/* One flash that fades slowly: a row that just appeared or changed, easy to spot in a long list. */
 .flash-0 {
-  animation: flash-0 2.6s ease-out;
+  animation: flash-0 1.8s ease-in;
 }
 
 .flash-1 {
-  animation: flash-1 2.6s ease-out;
+  animation: flash-1 1.8s ease-in;
 }
 
 @keyframes flash-0 {
-  0%,
-  22%,
-  44% {
+  from {
     background: color-mix(in srgb, var(--accent) 18%, transparent);
     box-shadow: inset 3px 0 0 var(--accent);
-  }
-  11%,
-  33% {
-    background: transparent;
   }
 }
 
 @keyframes flash-1 {
-  0%,
-  22%,
-  44% {
+  from {
     background: color-mix(in srgb, var(--accent) 18%, transparent);
     box-shadow: inset 3px 0 0 var(--accent);
   }
-  11%,
-  33% {
-    background: transparent;
+}
+
+/* A ring spreads from the icon of a group a ticket just landed in, folded or not. */
+.icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.icon::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ping-0 > :first-child {
+  animation: ping-bump-0 1.2s var(--ease-out);
+}
+
+.ping-1 > :first-child {
+  animation: ping-bump-1 1.2s var(--ease-out);
+}
+
+.ping-0::after {
+  animation: ping-ring-0 1.2s var(--ease-out);
+}
+
+.ping-1::after {
+  animation: ping-ring-1 1.2s var(--ease-out);
+}
+
+@keyframes ping-bump-0 {
+  20% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes ping-bump-1 {
+  20% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes ping-ring-0 {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes ping-ring-1 {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
   }
 }
 </style>

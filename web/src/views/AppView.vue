@@ -31,7 +31,11 @@ const unknownApp = computed(() => !apps.loading.value && !app.value);
 
 const typeFilter = ref<TicketType | 'all'>('all');
 const textFilter = ref('');
-const flashing = useFlashes(() => tickets.data.value);
+// Waits for the app: the Merging group depends on it.
+const flashing = useFlashes(
+  () => (app.value ? tickets.data.value : undefined),
+  (ticket) => groupOf(ticket, app.value),
+);
 const editApp = useOverlay('edit-app');
 
 watch(
@@ -198,6 +202,7 @@ function plural(type: TicketType): string {
           <StatusGroup
             v-for="group in groups"
             :key="group.key"
+            :group-key="group.key"
             :label="group.label"
             :icon="group.icon"
             :tickets="group.tickets"
