@@ -2,11 +2,12 @@ import { callerSessionId, readCaller } from '../core/context';
 import { dataVersion, openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { markSeen } from '../core/sessions';
+import { artifactLine, indent } from '../core/ticket-text';
 import { getTicket } from '../core/tickets';
 import type { OwnerAction, OwnerActionKind, WaitReport } from '../core/types';
 import { checkOwnerActions, type OwnerCheck } from '../core/wait';
 import { expectPositionals, JSON_OPTION, parseCommand } from './args';
-import { artifactLine, indent, toJson } from './format';
+import { toJson } from './format';
 
 const DEFAULT_TIMEOUT_MINUTES = 110; // fits in a 2 hour background task
 const POLL_MS = 2000;
