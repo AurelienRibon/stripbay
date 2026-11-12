@@ -30,6 +30,10 @@ const level = computed({
 });
 const heat = computed(() => ({ '--ratio': level.value / LAST, '--heat': EFFORT_COLORS[choice.value.effort] }));
 
+function isChosen(preset: Preset): boolean {
+  return preset.model === choice.value.model && preset.effort === choice.value.effort;
+}
+
 async function launch(): Promise<void> {
   launching.value = true;
   const launched = await attempt(() => launchAgent(props.ticket.id, choice.value));
@@ -81,6 +85,21 @@ async function launch(): Promise<void> {
       </div>
     </div>
 
+    <div class="presets">
+      <button
+        v-for="preset in PRESETS"
+        :key="preset.label"
+        type="button"
+        :class="['preset', { current: isChosen(preset) }]"
+        :style="{ '--mark': EFFORT_COLORS[preset.effort] }"
+        :aria-pressed="isChosen(preset)"
+        :title="`${AGENT_MODEL_NAMES[preset.model]}, ${EFFORT_LABELS[preset.effort]} effort`"
+        @click="choice = { model: preset.model, effort: preset.effort }"
+      >
+        {{ preset.label }}
+      </button>
+    </div>
+
     <button type="button" class="btn btn-primary launch" :disabled="launching" @click="launch">
       <Play />
       {{ launching ? 'Launching…' : 'Launch agent' }}
@@ -94,6 +113,17 @@ const DEFAULT: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
 const LAST = AGENT_EFFORTS.length - 1;
 
 const MODELS = AGENT_MODELS.map((value) => ({ value, label: AGENT_MODEL_NAMES[value] }));
+
+// The setups used most, one click away: picking one only sets the card, it launches nothing.
+interface Preset extends AgentLaunch {
+  label: string;
+}
+
+const PRESETS: Preset[] = [
+  { label: 'Fable Medium', model: 'claude-fable-5-2', effort: 'medium' },
+  { label: 'Fable High', model: 'claude-fable-5-2', effort: 'high' },
+  { label: 'Opus X-High', model: 'claude-opus-5-5', effort: 'xhigh' },
+];
 
 const EFFORT_LABELS: Record<AgentEffort, string> = {
   low: 'Low',
@@ -275,6 +305,40 @@ function storedChoice(): AgentLaunch {
 .stop.current {
   color: var(--ink);
   font-weight: 600;
+}
+
+/* Quiet links, each underlined in the color its effort takes on the slider. */
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s1) var(--s4);
+}
+
+.preset {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--mark) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease-out),
+    text-decoration-color 150ms var(--ease-out);
+}
+
+.preset:hover,
+.preset.current {
+  color: var(--ink);
+  text-decoration-color: var(--mark);
+}
+
+.preset.current {
+  text-decoration-thickness: 2px;
 }
 
 .launch {
