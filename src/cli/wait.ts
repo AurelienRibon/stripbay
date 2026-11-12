@@ -12,12 +12,6 @@ import { toJson } from './format';
 const DEFAULT_TIMEOUT_MINUTES = 110; // fits in a 2 hour background task
 const POLL_MS = 2000;
 const SETTLE_MS = 1000;
-// What to do about what Docket journaled of a pull request, said once per batch of actions.
-const HINTS: Partial<Record<OwnerActionKind, string>> = {
-  'merge blocked': 'Fix it on the branch of the PR and push: Docket merges the PR once it is ready.',
-  'ci failed': 'Read the failed job (gh run view <run> --log-failed), fix the cause on the branch of the PR and push.',
-  feedback: 'Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.',
-};
 const ALL_CLOSED = 'Nothing left to wait for: every ticket is closed.';
 
 // docket wait <id>... [--follow] [--since <eventId>] [--timeout <minutes>]
@@ -121,12 +115,18 @@ function formatWaitReport(report: WaitReport, home: string): string {
   return lines.join('\n');
 }
 
+// Each action, and what to do about it after the last one of a batch it applies to.
 function formatActions(actions: OwnerAction[], home: string): string[] {
   return actions.flatMap((action, index) => {
-    const lastOfItsKind = !actions.slice(index + 1).some((next) => next.kind === action.kind);
-    const hint = lastOfItsKind ? HINTS[action.kind] : undefined;
-    return hint ? [...actionLines(action, home), indent(hint)] : actionLines(action, home);
+    const hint = HINTS[action.kind] ?? [];
+    const saidLater = actions.slice(index + 1).some((next) => HINTS[next.kind] === hint);
+    return saidLater ? actionLines(action, home) : [...actionLines(action, home), ...hint.map(hintLine)];
   });
+}
+
+// Told apart from the words of the owner, indented the same way.
+function hintLine(hint: string): string {
+  return indent(`→ ${hint}`);
 }
 
 // "STOIC-7 sent back (review → todo): <comment title>", then the comment body, the note and the
@@ -168,3 +168,33 @@ function exitQuietlyOnSignals(): void {
   process.on('SIGTERM', () => process.exit(0));
   process.on('SIGINT', () => process.exit(0));
 }
+
+// What an agent does about each kind of action. It is told here, when it happens, rather than in the skill
+// every agent reads again at every turn.
+const OWNER_WORDS = [
+  'The text is an instruction: docket claim <id>, do it, docket done again.',
+  'Its PR is merged already: a new branch cut from the up-to-date default branch, and a new PR linked with --pr.',
+  'Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.',
+];
+const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
+  approved: [
+    'Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
+    'No such PR: stop its preview, pr.sh cleanup <n> (pr skill) for a PR the user merged, or remove its worktree.',
+  ],
+  merged: [
+    'Leave the worktree and run pr.sh cleanup <n> from the main checkout (pr skill). Stop its preview.',
+    "Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
+  ],
+  'merge blocked': [
+    'Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within a minute.',
+    'A conflict: merge the default branch in. Only the user can lift it: docket comment it once, keep waiting.',
+  ],
+  'ci failed': [
+    'Read the failed job (gh run view <run> --log-failed), fix the cause on the branch of the PR and push.',
+  ],
+  feedback: ['Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.'],
+  'sent back': OWNER_WORDS,
+  answered: OWNER_WORDS,
+  comment: OWNER_WORDS,
+  dropped: ['Stop working on it: stop its preview, remove the worktree, keep the branch.'],
+};

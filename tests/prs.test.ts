@@ -320,10 +320,10 @@ describe('what GitHub says of a pull request', () => {
     expect((await runCli(store.home, ['wait', id, '--timeout', '0.01'])).stdout).toBe(
       [
         `${id}: PR #1: CI failed on abc123: test (https://ci/test)`,
-        '    Read the failed job (gh run view <run> --log-failed), fix the cause on the branch of the PR and push.',
+        '    → Read the failed job (gh run view <run> --log-failed), fix the cause on the branch of the PR and push.',
         `${id}: PR #1: review from ada (commented, 1 comment): Looks odd (${PR_1}#R1)`,
         `${id}: PR #1: comment from ada: Any news? (${PR_1}#C1)`,
-        '    Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.',
+        '    → Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.',
         `Still open: ${id}`,
         `Relaunch: docket wait ${id} --since ${check.since}`,
         '',
