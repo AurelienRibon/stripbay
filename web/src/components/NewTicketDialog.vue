@@ -3,18 +3,22 @@ import { X } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Priority, TicketStatus, TicketType } from '../../../src/core/types';
+import { useAttachments } from '../composables/attachments';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
 import { visibleApps, visibleAppsByKey } from '../composables/privacy';
 import { createTicket } from '../lib/api';
 import { PRIORITIES, PRIORITY_META, TYPE_META, TYPES } from '../lib/meta';
 import AppDot from './AppDot.vue';
+import AttachButton from './AttachButton.vue';
 import MarkdownView from './MarkdownView.vue';
 import ModalDialog from './ModalDialog.vue';
+import PendingFiles from './PendingFiles.vue';
 import PriorityIcon from './PriorityIcon.vue';
 import TypeIcon from './TypeIcon.vue';
 
-// The full form, opened with `?new=1` or `?new=<appKey>` (the C shortcut, the sidebar button).
+// The full form, opened with `?new=1` or `?new=<appKey>` (the C shortcut, the sidebar button). Files
+// pasted or dropped anywhere in it (screenshots) are kept with the ticket.
 const overlay = useOverlay('new');
 const router = useRouter();
 const open = computed(() => overlay.value.value !== null);
@@ -30,6 +34,8 @@ const preview = ref(false);
 const saving = ref(false);
 const error = ref('');
 const titleField = ref<HTMLInputElement>();
+const attachments = useAttachments();
+const { pending, files, dragging } = attachments;
 
 // Ideas start in the backlog, like on the command line, until a status is picked.
 const status = computed(() => chosenStatus.value ?? (type.value === 'idea' ? 'backlog' : 'todo'));
@@ -62,6 +68,7 @@ function reset(): void {
   body.value = '';
   preview.value = false;
   error.value = '';
+  attachments.clear();
 }
 
 async function submit(): Promise<void> {
@@ -74,15 +81,18 @@ async function submit(): Promise<void> {
   saving.value = true;
   error.value = '';
   try {
-    const ticket = await createTicket({
-      app: app.value,
-      title: title.value,
-      type: type.value,
-      priority: priority.value,
-      status: status.value,
-      body: body.value,
-      tags: tags.value.split(','),
-    });
+    const ticket = await createTicket(
+      {
+        app: app.value,
+        title: title.value,
+        type: type.value,
+        priority: priority.value,
+        status: status.value,
+        body: body.value,
+        tags: tags.value.split(','),
+      },
+      { files: files.value },
+    );
     reset();
     requestRefresh();
     await router.push(`/t/${ticket.id}`);
@@ -96,7 +106,15 @@ async function submit(): Promise<void> {
 
 <template>
   <ModalDialog :open="open" label="New ticket" @close="overlay.close()">
-    <form class="form" @submit.prevent="submit" @keydown.meta.enter.prevent="submit">
+    <form
+      :class="['form', { dragging }]"
+      @submit.prevent="submit"
+      @keydown.meta.enter.prevent="submit"
+      @paste="attachments.onPaste"
+      @dragover.prevent="dragging = true"
+      @dragleave.self="dragging = false"
+      @drop.prevent="attachments.onDrop"
+    >
       <header class="head">
         <h2>New ticket</h2>
         <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="Close" @click="overlay.close()">
@@ -174,15 +192,17 @@ async function submit(): Promise<void> {
           v-model="body"
           class="field"
           rows="8"
-          placeholder="Description in markdown: where, how to reproduce, what done looks like."
+          placeholder="Description in markdown: where, how to reproduce, what done looks like. Paste or drop images."
           aria-label="Description"
         />
       </div>
+      <PendingFiles :items="pending" @remove="attachments.remove" />
 
       <input v-model="tags" class="field" placeholder="Tags, separated by commas" aria-label="Tags" />
 
       <footer class="foot">
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <AttachButton @pick="attachments.add" />
+        <p class="error" role="alert">{{ error }}</p>
         <button type="button" class="btn btn-ghost" @click="overlay.close()">Cancel</button>
         <button type="submit" class="btn btn-primary" :disabled="saving || !app">
           Create ticket
@@ -199,6 +219,11 @@ async function submit(): Promise<void> {
   flex-direction: column;
   gap: var(--s3);
   padding: var(--s5) var(--s6) var(--s6);
+}
+
+.form.dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
 }
 
 .head {

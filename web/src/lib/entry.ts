@@ -4,11 +4,16 @@ import type { NewEntry } from './api';
 // A journal entry has a one-line title and an optional markdown body. A comment typed in the UI is
 // free markdown: its first line becomes the title, the rest the body, so `docket show` reads well.
 export function commentEntry(text: string, files: File[]): NewEntry {
+  const { title, body } = splitTitle(text);
+  return { kind: 'comment', title: title || attachedTitle(files), body };
+}
+
+// The first line of what was typed, and the rest.
+export function splitTitle(text: string): { title: string; body: string } {
   const source = text.trim();
   const newline = source.indexOf('\n');
-  const title = newline === -1 ? source : source.slice(0, newline).trim();
-  const body = newline === -1 ? '' : source.slice(newline + 1).trim();
-  return { kind: 'comment', title: title || attachedTitle(files), body };
+  if (newline === -1) return { title: source, body: '' };
+  return { title: source.slice(0, newline).trim(), body: source.slice(newline + 1).trim() };
 }
 
 // The markdown of an entry as it was written: title line, then body.

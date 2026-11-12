@@ -16,6 +16,7 @@ import { isRecord, parseEnum, parseStringList } from '../core/validate';
 // Validates request bodies into the core input shapes.
 
 type Fields = Record<string, unknown>;
+type Form = Awaited<ReturnType<Request['formData']>>;
 
 export function parseNewApp(body: unknown): NewApp {
   const fields = asFields(body);
@@ -69,9 +70,17 @@ export function parseTicketPatch(body: unknown): TicketPatch {
   };
 }
 
+// JSON, or multipart with the same object in a `ticket` JSON field plus `files`.
+export async function parseNewTicketRequest(req: Request): Promise<{ ticket: NewTicket; attachments: Attachment[] }> {
+  if (!isMultipart(req)) return { ticket: parseNewTicket(await req.json()), attachments: [] };
+  const form = await readForm(req);
+  const ticket = parseNewTicket(parseJson(formText(form, 'ticket') ?? '', 'ticket'));
+  return { ticket, attachments: await uploadedFiles(form) };
+}
+
 // JSON `{ kind, title, body? }`, or multipart with the same fields plus `files` and a `captions` JSON array.
 export async function parseNewEntry(req: Request): Promise<NewEntry> {
-  if (!req.headers.get('content-type')?.startsWith('multipart/form-data')) {
+  if (!isMultipart(req)) {
     const fields = asFields(await req.json());
     return {
       kind: parseEnum(text(fields, 'kind'), EVENT_KINDS, 'kind'),
@@ -79,16 +88,35 @@ export async function parseNewEntry(req: Request): Promise<NewEntry> {
       body: optText(fields, 'body'),
     };
   }
-  const form = await req.formData().catch((error: unknown) => {
+  const form = await readForm(req);
+  return {
+    kind: parseEnum(formText(form, 'kind') ?? '', EVENT_KINDS, 'kind'),
+    title: formText(form, 'title') ?? '',
+    body: formText(form, 'body'),
+    attachments: await uploadedFiles(form),
+  };
+}
+
+function isMultipart(req: Request): boolean {
+  return req.headers.get('content-type')?.startsWith('multipart/form-data') ?? false;
+}
+
+async function readForm(req: Request): Promise<Form> {
+  return req.formData().catch((error: unknown) => {
     throw new DocketError('invalid', `Invalid form data: ${error instanceof Error ? error.message : String(error)}`);
   });
-  const field = (name: string) => {
-    const value = form.get(name);
-    return typeof value === 'string' ? value : undefined;
-  };
-  const captions = parseStringList(field('captions') ?? '[]');
+}
+
+function formText(form: Form, name: string): string | undefined {
+  const value = form.get(name);
+  return typeof value === 'string' ? value : undefined;
+}
+
+// The `files` of a form, each with the caption at its index in the `captions` JSON array.
+async function uploadedFiles(form: Form): Promise<Attachment[]> {
+  const captions = parseStringList(formText(form, 'captions') ?? '[]');
   const files = form.getAll('files').flatMap((value) => (typeof value === 'string' ? [] : [value]));
-  const attachments = await Promise.all(
+  return Promise.all(
     files.map(async (file, index): Promise<Attachment> => ({
       type: 'bytes',
       name: file.name || 'file',
@@ -96,12 +124,14 @@ export async function parseNewEntry(req: Request): Promise<NewEntry> {
       caption: captions[index] ?? '',
     })),
   );
-  return {
-    kind: parseEnum(field('kind') ?? '', EVENT_KINDS, 'kind'),
-    title: field('title') ?? '',
-    body: field('body'),
-    attachments,
-  };
+}
+
+function parseJson(source: string, field: string): unknown {
+  try {
+    return JSON.parse(source);
+  } catch {
+    throw new DocketError('invalid', `"${field}" must be JSON`);
+  }
 }
 
 function asFields(body: unknown): Fields {

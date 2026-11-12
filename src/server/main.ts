@@ -15,6 +15,7 @@ import { watchChanges } from './changes';
 import { feedRoutes } from './feed';
 import { artifactRoutes, serveStatic } from './files';
 import { errorResponse, type ServerContext } from './http';
+import { notifyHandovers, systemNotifier, type Notifier } from './notify';
 import { prRoutes, startPrSync } from './prs';
 import { ROOT } from './spawn';
 import { relaunch, updateRoutes } from './update';
@@ -27,6 +28,7 @@ export interface ServerOptions {
   rewriter?: TicketRewriter | null; // rewrites quick add tickets, off when absent
   prHost?: PrHost | null; // reads and merges pull requests, off when absent
   selfUpdateRoot?: string | null; // the checkout this server runs from, kept on origin/main; off when absent
+  notifier?: Notifier | null; // tells the owner when an agent hands a ticket over, off when absent
 }
 
 export interface RunningServer {
@@ -70,12 +72,14 @@ export function startServer(options: ServerOptions): RunningServer {
     error: errorResponse, // anything a handler did not catch: a JSON message, never a stack or a path
   });
   const stopBackups = scheduleBackups(store);
+  const stopNotices = options.notifier ? notifyHandovers(store, changes, options.notifier) : () => {};
   const port = server.port ?? options.port;
   const running: RunningServer = {
     port,
     url: `http://localhost:${port}`,
     async stop() {
       stopBackups();
+      stopNotices();
       updater?.stop();
       ctx.prs?.stop();
       ctx.changes.stop();
@@ -103,6 +107,7 @@ if (import.meta.main) {
     rewriter: claudeRewriter(store.home),
     prHost: ghHost(),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
+    notifier: systemNotifier(),
   });
   console.log(`Docket listening on ${server.url}`);
 }

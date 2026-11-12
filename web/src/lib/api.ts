@@ -81,10 +81,13 @@ export function fetchUpdateStatus(): Promise<UpdateStatus | null> {
   return request('GET', '/api/update');
 }
 
-// `rewrite`: the title is a line typed in a hurry, the server turns it into a title and a description
-// shortly after the ticket is created.
-export function createTicket(input: NewTicket, options: { rewrite?: boolean } = {}): Promise<TicketDetail> {
-  return request('POST', `/api/tickets${options.rewrite ? '?rewrite=1' : ''}`, JSON.stringify(input));
+// `rewrite`: the ticket was typed in a hurry, the server turns it into a title and a description shortly
+// after it is created. `files` (pasted screenshots) are kept with the ticket.
+export function createTicket(
+  input: NewTicket,
+  options: { rewrite?: boolean; files?: File[] } = {},
+): Promise<TicketDetail> {
+  return request('POST', `/api/tickets${options.rewrite ? '?rewrite=1' : ''}`, ticketBody(input, options.files ?? []));
 }
 
 export function updateTicket(id: string, patch: TicketPatch): Promise<TicketDetail> {
@@ -133,6 +136,15 @@ async function errorMessage(response: Response): Promise<string> {
     // not JSON: fall through to the status line
   }
   return `${response.status} ${response.statusText}`;
+}
+
+// JSON alone, or a form carrying it with the files.
+function ticketBody(input: NewTicket, files: File[]): string | FormData {
+  if (!files.length) return JSON.stringify(input);
+  const form = new FormData();
+  form.set('ticket', JSON.stringify(input));
+  for (const file of files) form.append('files', file);
+  return form;
 }
 
 function ticketPath(id: string): string {

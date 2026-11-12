@@ -14,7 +14,8 @@ import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { attempt } from '../composables/toast';
-import { fetchTicket, updateTicket } from '../lib/api';
+import { addEntry, fetchTicket, updateTicket } from '../lib/api';
+import { commentEntry } from '../lib/entry';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
 import ContextPanel from '../ticket/ContextPanel.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
@@ -65,6 +66,13 @@ async function save(patch: TicketPatch): Promise<boolean> {
   detail.data.value = updated;
   requestRefresh();
   return true;
+}
+
+// Files given in the description editor join the ticket as a comment that carries them.
+async function attach(files: File[]): Promise<boolean> {
+  const attached = await attempt(() => addEntry(props.ticketId, commentEntry('', files), files));
+  if (attached) requestRefresh();
+  return attached !== null;
 }
 
 function openArtifact(artifact: Artifact): void {
@@ -138,7 +146,7 @@ function openArtifact(artifact: Artifact): void {
 
       <div class="content">
         <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
-        <DescriptionBlock :body="ticket.body" :save="(body) => save({ body })" />
+        <DescriptionBlock :body="ticket.body" :save="(body) => save({ body })" :attach="attach" />
 
         <section class="timeline">
           <h2 class="timeline-head">

@@ -28,6 +28,9 @@ export function formatTicketDetail(detail: TicketDetail, home: string, eventLimi
   lines.push(fieldsLine(detail), ...detail.prs.map((pr) => prLine(pr, detail.id)), datesLine(detail));
   if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
   if (detail.body.trim()) lines.push('', detail.body.trim());
+  // Files given with the ticket sit on its first event: they stay listed when the timeline leaves it out.
+  const given = shown.length < total ? (detail.events[0]?.artifacts ?? []) : [];
+  if (given.length) lines.push('', ...given.map((artifact) => artifactLine(artifact, home)));
   lines.push('', timelineHeader(shown.length, total));
   for (const event of shown) lines.push(...eventLines(event, home));
   return lines.join('\n');
