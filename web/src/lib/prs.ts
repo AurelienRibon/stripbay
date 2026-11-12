@@ -53,7 +53,10 @@ export function prSentence(pr: PullRequest): string {
 }
 
 // Pull requests the owner approved with the ticket and that Docket has not merged yet.
-export function awaitingMerge(ticket: TicketDetail, app: App | undefined): PullRequest[] {
+export function awaitingMerge(
+  ticket: Pick<TicketDetail, 'id' | 'status' | 'prs'>,
+  app: App | undefined,
+): PullRequest[] {
   if (ticket.status !== 'done' || !app || app.manualMerge) return [];
   return ticket.prs.filter((pr) => isUnmerged(pr) && isApproved(pr, ticket.id));
 }

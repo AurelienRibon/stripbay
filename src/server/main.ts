@@ -53,6 +53,7 @@ export function startServer(options: ServerOptions): RunningServer {
     changes,
     webDist: options.webDist ?? WEB_DIST,
     rewriter: options.rewriter ?? null,
+    rewriting: new Set(),
     prs: options.prHost ? startPrSync(store, options.prHost, changes, checkForUpdate) : null,
     updater,
   };

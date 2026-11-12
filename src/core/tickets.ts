@@ -100,7 +100,13 @@ export function getTicketDetail(store: Store, ref: string, live: LiveMap): Ticke
 
 // Sorted by priority, then app, then seq. The text search ignores case and accents ("etat" finds
 // "État"), which SQLite's lower() cannot do beyond ASCII, so it runs on the rows.
-export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): TicketSummary[] {
+// `rewriting`: the tickets a language model is rewriting, which only the server knows.
+export function listTickets(
+  store: Store,
+  filter: TicketFilter,
+  live: LiveMap,
+  rewriting: ReadonlySet<string> = new Set(),
+): TicketSummary[] {
   const { where, params } = filterSql(filter);
   const rows = store.db
     .query<SummaryRow, SQLQueryBindings[]>(
@@ -118,7 +124,7 @@ export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): 
   const ticketIds = rows.map((row) => row.id);
   const sessions = sessionsByTicket(store, ticketIds, live);
   const prs = prsByTicket(store, ticketIds);
-  return rows.map((row) => toSummary(row, sessions.get(row.id) ?? [], prs.get(row.id) ?? []));
+  return rows.map((row) => toSummary(row, sessions.get(row.id) ?? [], prs.get(row.id) ?? [], rewriting.has(row.id)));
 }
 
 export function updateTicket(store: Store, ref: string, patch: TicketPatch, caller: Caller): Ticket {
@@ -279,7 +285,7 @@ function toTicket(row: TicketRow): Ticket {
   };
 }
 
-function toSummary(row: SummaryRow, sessions: TicketSession[], prs: PullRequest[]): TicketSummary {
+function toSummary(row: SummaryRow, sessions: TicketSession[], prs: PullRequest[], rewriting: boolean): TicketSummary {
   const lastEvent =
     row.last_kind && row.last_title !== null && row.last_at
       ? { kind: row.last_kind, title: row.last_title, createdAt: row.last_at }
@@ -291,5 +297,6 @@ function toSummary(row: SummaryRow, sessions: TicketSession[], prs: PullRequest[
     lastEvent,
     sessions,
     prs,
+    rewriting,
   };
 }

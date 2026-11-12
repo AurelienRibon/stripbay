@@ -78,6 +78,15 @@ describe('HTTP API', () => {
     expect((await api<TicketDetail>('GET', `/api/tickets/${failing.id}`)).title).toBe('boom');
   });
 
+  test('lists a quick add ticket as rewriting until the model answers', async () => {
+    const { id } = await api<TicketDetail>('POST', '/api/tickets?rewrite=1', { app: 'stoic', title: SLOW });
+    const listed = async () => (await api<TicketSummary[]>('GET', '/api/tickets?app=stoic')).find((t) => t.id === id);
+    expect((await listed())?.rewriting).toBe(true);
+    releaseSlow();
+    await waitForTicket(id, (ticket) => ticket.title !== SLOW);
+    expect((await listed())?.rewriting).toBe(false);
+  });
+
   test('keeps the screenshots sent with a new ticket', async () => {
     const form = new FormData();
     form.set('ticket', JSON.stringify({ app: 'stoic', title: 'Chart glitch', type: 'bug' }));
@@ -279,8 +288,14 @@ describe('HTTP API', () => {
   });
 });
 
+// A line the model answers only once the test releases it.
+const SLOW = 'slow to rewrite';
+let releaseSlow = () => {};
+const slowAnswer = new Promise<void>((resolve) => (releaseSlow = resolve));
+
 const fakeRewriter: TicketRewriter = async (draft) => {
   if (draft.text === 'boom') throw new Error('The model is down');
+  if (draft.text === SLOW) await slowAnswer;
   const chosen = draft.type ? `, a ${draft.type}` : '';
   return {
     title: 'Short title',

@@ -18,7 +18,6 @@ import { splitTitle } from '../lib/entry';
 // text while it rewrites the ticket. A choice sticks between adds. The field is never disabled, so it
 // keeps the focus and the next ticket can be typed right away.
 const props = defineProps<{ appKey: string }>();
-const emit = defineEmits<{ created: [id: string] }>();
 
 const text = ref('');
 const type = ref<TicketType | null>(null);
@@ -48,7 +47,6 @@ async function add(): Promise<void> {
   if (text.value === submitted) text.value = ''; // keep what was typed meanwhile
   sent.forEach(attachments.remove); // and what was pasted meanwhile
   requestRefresh();
-  emit('created', ticket.id);
 }
 
 // Enter adds the ticket, Shift+Enter breaks the line. Enter that confirms an input method does neither.

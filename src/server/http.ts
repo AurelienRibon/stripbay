@@ -12,6 +12,7 @@ export interface ServerContext {
   live: () => LiveMap; // cached view of the running Claude Code sessions
   changes: ChangeHub;
   rewriter: TicketRewriter | null; // null leaves quick add tickets as typed
+  rewriting: Set<string>; // ids of the tickets the rewriter is working on
   prs: PrSync | null; // null leaves pull requests as last read, and merges none
   updater: Updater | null; // null leaves the server on the code it started with
   webDist: string;
