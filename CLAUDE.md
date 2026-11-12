@@ -15,12 +15,14 @@ The owner's tickets live in `~/.docket` and his server runs on port 7878, from t
 
 `bun test`, `bun run typecheck`, `bun run typecheck:web`, `bunx prettier --check .`
 
-## After merging into main
+## After a PR is merged
 
-The running server only picks the change up once this is done, from the main checkout:
+Changes land through pull requests only, never by a local merge into `main`. The running server picks a merged
+change up once this is done, from the main checkout (`/Users/aurelien/Dev/my/docket`, which stays on `main`):
 
-1. `bun install` (root and `web/`) if dependencies changed.
-2. `bun run build:web` if `web/` changed (the server serves `web/dist`).
-3. Restart the server if `src/` changed. `docket service status` says whether a LaunchAgent runs it: if so
+1. `git pull --ff-only`. If the main checkout is dirty or not on `main`, do not force it: tell the user.
+2. `bun install` (root and `web/`) if dependencies changed.
+3. `bun run build:web` if `web/` changed (the server serves `web/dist`).
+4. Restart the server if `src/` changed. `docket service status` says whether a LaunchAgent runs it: if so
    `launchctl kickstart -k gui/$(id -u)/dev.docket.server`, otherwise kill the process listening on 7878 and
    run `nohup docket serve >> ~/.docket/server.log 2>&1 &`.
