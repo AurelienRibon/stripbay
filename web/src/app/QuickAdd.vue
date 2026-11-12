@@ -113,10 +113,10 @@ function onEnter(event: KeyboardEvent): void {
   background: var(--accent-soft);
 }
 
-/* The controls stay on the last line of the text as it grows. */
+/* The controls stay at the top right, level with the first line, as the text grows. */
 .line {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 6px;
   min-height: 44px;
   padding: 7px 0;
