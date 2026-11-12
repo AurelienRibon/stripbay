@@ -2,6 +2,7 @@ import { getApp } from '../core/apps';
 import { listActivity } from '../core/events';
 import { listLiveSessions } from '../core/sessions';
 import { guarded, json, type ServerContext } from './http';
+import { uiVersion } from './update';
 
 const HEARTBEAT_MS = 20_000;
 
@@ -26,6 +27,8 @@ export function feedRoutes(ctx: ServerContext) {
 }
 
 // Server-sent events: `event: change` whenever the database changes, plus a heartbeat comment.
+// `event: version` names the build of the UI in service, at first and whenever it changes: a page
+// built from another one reloads.
 function changeStream(ctx: ServerContext, req: Request): Response {
   const encoder = new TextEncoder();
   let close = () => {};
@@ -38,7 +41,16 @@ function changeStream(ctx: ServerContext, req: Request): Response {
           close();
         }
       };
-      const unsubscribe = ctx.changes.subscribe(() => send('event: change\ndata: {}\n\n'));
+      let sentVersion: string | null = null;
+      const sendVersion = () => {
+        const version = uiVersion(ctx.webDist);
+        if (version !== sentVersion) send(`event: version\ndata: ${version}\n\n`);
+        sentVersion = version;
+      };
+      const unsubscribe = ctx.changes.subscribe(() => {
+        sendVersion();
+        send('event: change\ndata: {}\n\n');
+      });
       const heartbeat = setInterval(() => send(': ping\n\n'), HEARTBEAT_MS);
       close = () => {
         unsubscribe();
@@ -46,6 +58,7 @@ function changeStream(ctx: ServerContext, req: Request): Response {
       };
       req.signal.addEventListener('abort', close);
       send('retry: 2000\n\n');
+      sendVersion();
     },
     cancel: () => close(),
   });

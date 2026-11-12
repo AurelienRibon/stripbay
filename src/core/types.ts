@@ -225,6 +225,16 @@ export interface LiveSession {
   ticketIds: string[];
 }
 
+// Where the server stands with origin/main, which it follows by itself (GET /api/update).
+// blocked: an update waits on the main checkout (wrong branch, uncommitted changes).
+// failed: a commit could not be brought into service, the previous version still runs.
+export interface UpdateStatus {
+  state: 'current' | 'updating' | 'blocked' | 'failed';
+  message: string; // why it is blocked or failed, empty otherwise
+  commit: string; // the commit in service, empty until the first check
+  checkedAt: string | null;
+}
+
 // What `docket wait` prints (`--json`): what the owner did on the tickets an agent waits on.
 export interface WaitReport {
   actions: OwnerAction[]; // ticket by ticket, in the given order, oldest first

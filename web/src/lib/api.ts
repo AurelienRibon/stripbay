@@ -11,6 +11,7 @@ import type {
   TicketPatch,
   TicketStatus,
   TicketSummary,
+  UpdateStatus,
 } from '../../../src/core/types';
 
 // Typed calls to the docket HTTP API. Errors carry the server's message.
@@ -73,6 +74,11 @@ export function fetchActivity(limit: number): Promise<ActivityItem[]> {
 
 export function fetchLiveSessions(): Promise<LiveSession[]> {
   return request('GET', '/api/live-sessions');
+}
+
+// Null when the server does not follow its main branch (a development server).
+export function fetchUpdateStatus(): Promise<UpdateStatus | null> {
+  return request('GET', '/api/update');
 }
 
 // `rewrite`: the title is a line typed in a hurry, the server turns it into a title and a description

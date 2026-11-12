@@ -10,12 +10,13 @@ import { fakePrHost, runCli, tempDir, testStore } from './helpers';
 
 const prHost = fakePrHost();
 let store: Store;
+let webDist: string;
 let server: RunningServer;
 let base: string;
 
 beforeAll(() => {
   store = testStore();
-  const webDist = tempDir();
+  webDist = tempDir();
   mkdirSync(join(webDist, 'assets'));
   writeFileSync(join(webDist, 'index.html'), '<div id="app"></div>');
   writeFileSync(join(webDist, 'assets', 'app.js'), 'console.log(1)');
@@ -227,6 +228,25 @@ describe('HTTP API', () => {
     abort.abort();
   }, 15_000);
 
+  test('names the build of the UI on the stream, and again once a new one is in service', async () => {
+    const abort = new AbortController();
+    const response = await fetch(`${base}/api/stream`, { signal: abort.signal });
+    if (!response.body) throw new Error('No stream body');
+    const received = readUntil(response.body, /event: version\ndata: \S+\n[^]*event: version\ndata: \S+\n/);
+    await Bun.sleep(50);
+    writeFileSync(join(webDist, 'index.html'), '<div id="app"></div><script src="/assets/next.js"></script>');
+    await api('PATCH', '/api/apps/stoic', { name: 'STOIC' }); // any write tells the open pages
+    const versions = [...(await received).matchAll(/event: version\ndata: (\S+)/g)].map((match) => match[1]);
+    expect(versions).toHaveLength(2);
+    expect(versions[0]).not.toBe(versions[1]);
+    abort.abort();
+    writeFileSync(join(webDist, 'index.html'), '<div id="app"></div>');
+  }, 15_000);
+
+  test('does not follow main unless asked to', async () => {
+    expect(await api('GET', '/api/update')).toBeNull();
+  });
+
   test('lists activity, newest first', async () => {
     const activity = await api<{ title: string; ticketTitle: string }[]>('GET', '/api/activity?limit=2&app=stoic');
     expect(activity).toHaveLength(2);
@@ -266,12 +286,12 @@ function rawGet(path: string, host: string): Promise<{ status: number }> {
   });
 }
 
-async function readUntil(stream: ReadableStream<Uint8Array>, marker: string): Promise<string> {
+async function readUntil(stream: ReadableStream<Uint8Array>, marker: string | RegExp): Promise<string> {
   const decoder = new TextDecoder();
   let text = '';
   for await (const chunk of stream) {
     text += decoder.decode(chunk);
-    if (text.includes(marker)) break;
+    if (typeof marker === 'string' ? text.includes(marker) : marker.test(text)) break;
   }
   return text;
 }

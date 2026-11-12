@@ -81,9 +81,9 @@ export function fakePrHost(): FakePrHost {
       if (!snapshot) throw new Error(`no pull requests found for ${pr.url}\nsecond line`);
       return snapshot;
     },
-    async merge(pr, head) {
+    async merge(pr, read) {
       if (host.mergeError) throw new Error(host.mergeError);
-      if (prs.get(pr.url)?.head !== head) throw new Error('Head branch was modified');
+      if (prs.get(pr.url)?.head !== read.head) throw new Error('Head branch was modified');
       host.set(pr.url, { state: 'merged' });
       host.merges.push(pr.url);
     },

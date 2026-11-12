@@ -60,7 +60,10 @@ id, then ONE `wait` on the union.
 
 - `approved`: the result is accepted. Never merge a PR yourself, in any repo: Docket merges the ticket's PRs
   (in an app set to manual merge, the user merged them on GitHub before approving). While a merge is pending
-  the ticket stays in the `Relaunch:` line: keep waiting.
+  the ticket stays in the `Relaunch:` line: keep waiting. Docket squashes each PR into one commit named after
+  it, so the PR title is what the default branch's history will read: write it as a commit subject. Only when
+  the user tells you to merge one yourself, do it the same way, never with a merge commit:
+  `gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch`.
 - `<id>: PR #N merged`: the `pr` skill's watch cleans up the worktree and branches when it sees the merge, then
   apply the repo's post-merge steps if its CLAUDE.md has some and log one `progress` line saying the PR is merged.
 - `<id>: PR #N not merged: <reason>` (conflict, CI failed, draft, changes requested, or GitHub's own refusal):

@@ -37,7 +37,7 @@ async function commit(): Promise<void> {
 <template>
   <section class="description">
     <template v-if="editing">
-      <div class="editor">
+      <div class="editor" data-unsaved>
         <div class="segmented tabs" role="group" aria-label="Description mode">
           <button type="button" :aria-pressed="!preview" @click="preview = false">Write</button>
           <button type="button" :aria-pressed="preview" @click="preview = true">Preview</button>

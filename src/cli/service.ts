@@ -5,7 +5,8 @@ import { DocketError } from '../core/errors';
 import { bootout, bootstrap, jobPid, plistPath, plistXml } from '../service/launchd';
 import { arg, expectPositionals, parseCommand } from './args';
 import { usageOf } from './help';
-import { isUp, ROOT, SERVER_MAIN } from './server';
+import { ROOT, SERVER_MAIN } from '../server/spawn';
+import { isUp } from './server';
 
 const DEFAULT_LABEL = 'dev.docket.server';
 const WAIT_MS = 10_000;

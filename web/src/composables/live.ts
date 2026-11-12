@@ -1,4 +1,5 @@
 import { readonly, ref } from 'vue';
+import { onUiVersion } from './version';
 
 // Live updates: the server streams `change` whenever the database changes (UI or CLI writes).
 // Views watch `revision` and refetch what they show.
@@ -43,6 +44,7 @@ function connect(): void {
   const stream = new EventSource('/api/stream');
   source = stream;
   stream.addEventListener('change', requestRefresh);
+  stream.addEventListener('version', (event) => onUiVersion(event.data));
   stream.addEventListener('open', () => {
     if (!connectedRef.value) requestRefresh(); // changes may have been missed while offline
     connectedRef.value = true;

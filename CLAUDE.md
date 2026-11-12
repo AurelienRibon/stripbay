@@ -11,6 +11,8 @@ The owner's tickets live in `~/.docket` and his server runs on port 7878, from t
 - Serve the demo with `DOCKET_GH=$PWD/scripts/demo/gh.ts`: the server merges pull requests for real with `gh`,
   this stand-in keeps it away from GitHub.
 - In a worktree, run the CLI as `bun src/cli/main.ts ...`: the `docket` in PATH runs the main checkout's code.
+- A demo server started from the main checkout takes `DOCKET_SELF_UPDATE=off`: only the real server moves that
+  checkout. Started from a worktree, it never follows main.
 - A schema change needs a versioned upgrade in `src/core/db.ts`, tested from the previous schema.
 
 ## Checks before each commit
@@ -19,8 +21,17 @@ The owner's tickets live in `~/.docket` and his server runs on port 7878, from t
 
 ## After a PR is merged
 
-Changes land through pull requests only, never by a local merge into `main`. The running server picks a merged
-change up once this is done, from the main checkout (`/Users/aurelien/Dev/my/docket`, which stays on `main`):
+Changes land through pull requests only, never by a local merge into `main`. The running server follows
+`origin/main` by itself, from the main checkout (`/Users/aurelien/Dev/my/docket`, which stays on `main`): within a
+minute of the merge it pulls, installs, rebuilds the UI and restarts as the commits require. Nothing to run, only
+to check: `curl -s localhost:7878/api/update`.
+
+- `current`, on the merged commit: it is in service.
+- `blocked` (the main checkout is dirty or not on `main`): do not force it, tell the user.
+- `failed`: the previous version keeps running, the reason is in `~/.docket/server.log`. Tell the user, and fix it
+  with a new pull request.
+
+Only when the server does not follow main (`null`, or no answer), do it by hand from the main checkout:
 
 1. `git pull --ff-only`. If the main checkout is dirty or not on `main`, do not force it: tell the user.
 2. `bun install` (root and `web/`) if dependencies changed.

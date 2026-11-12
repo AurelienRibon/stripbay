@@ -3,7 +3,7 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PrChecks } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
-import { tempDir } from './helpers';
+import { OPEN_PR, tempDir } from './helpers';
 
 const PR = { url: 'https://github.com/acme/stoic/pull/7', host: 'github.com', repo: 'acme/stoic', number: 7 };
 const VIEW = {
@@ -77,11 +77,11 @@ describe('gh', () => {
     expect((await ghHost().view(PR)).checks).toBe(expected);
   });
 
-  test('merges with a merge commit at the commit it read, deletes the branch, away from any checkout', async () => {
+  test('squashes under the title of the pull request, at the commit it read, away from any checkout', async () => {
     const dir = fakeGh('');
-    await ghHost().merge(PR, 'abc123');
+    await ghHost().merge(PR, { ...OPEN_PR, title: 'Fix the chart', head: 'abc123' });
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
-      'pr merge 7 --repo github.com/acme/stoic --merge --delete-branch --match-head-commit abc123\n',
+      'pr merge 7 --repo github.com/acme/stoic --squash --subject Fix the chart (#7) --delete-branch --match-head-commit abc123\n',
     );
     expect(readFileSync(join(dir, 'cwd'), 'utf8').trim()).not.toBe(process.cwd());
   });

@@ -4,6 +4,7 @@ import { DocketError, type ErrorKind } from '../core/errors';
 import type { LiveMap } from '../core/live';
 import type { TicketRewriter } from '../core/rewrite';
 import type { ChangeHub } from './changes';
+import type { Updater } from '../update/updater';
 import type { PrSync } from './prs';
 
 export interface ServerContext {
@@ -12,6 +13,7 @@ export interface ServerContext {
   changes: ChangeHub;
   rewriter: TicketRewriter | null; // null leaves quick add tickets as typed
   prs: PrSync | null; // null leaves pull requests as last read, and merges none
+  updater: Updater | null; // null leaves the server on the code it started with
   webDist: string;
 }
 

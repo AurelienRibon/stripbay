@@ -1,9 +1,13 @@
-import { computed, reactive, type WritableComputedRef } from 'vue';
+import { computed, reactive, watch, type WritableComputedRef } from 'vue';
 
-// Text typed in a composer, kept per ticket and purpose for the life of the page: a live refresh that
-// changes the ticket's status can unmount the composer while the owner types, and the text comes back
-// when it shows again.
-const drafts = reactive(new Map<string, string>());
+// Text typed in a composer, kept per ticket and purpose for the life of the tab: a live refresh that
+// changes the ticket's status can unmount the composer while the owner types, and the page reloads by
+// itself on a new version. The text comes back when the composer shows again.
+const STORAGE_KEY = 'docket-drafts';
+
+const drafts = reactive(new Map<string, string>(stored()));
+
+watch(drafts, () => sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...drafts])));
 
 export function useDraft(ticketId: () => string, purpose: string): WritableComputedRef<string> {
   const key = () => `${ticketId()}/${purpose}`;
@@ -11,4 +15,17 @@ export function useDraft(ticketId: () => string, purpose: string): WritableCompu
     get: () => drafts.get(key()) ?? '',
     set: (text) => (text ? drafts.set(key(), text) : drafts.delete(key())),
   });
+}
+
+function stored(): [string, string][] {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]');
+    return Array.isArray(value) ? value.filter(isEntry) : [];
+  } catch {
+    return [];
+  }
+}
+
+function isEntry(value: unknown): value is [string, string] {
+  return Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === 'string');
 }

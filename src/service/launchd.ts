@@ -64,6 +64,13 @@ export function jobPid(label: string): number | null {
   return Number(/^\s*pid = (\d+)$/m.exec(result.stdout.toString())?.[1] ?? 0);
 }
 
+// Whether this process is a job launchd keeps running: launchd names the job in its environment, and
+// starts it again when it exits.
+export function isLaunchdJob(): boolean {
+  const label = process.env.XPC_SERVICE_NAME;
+  return process.platform === 'darwin' && !!label && jobPid(label) === process.pid;
+}
+
 function launchctl(...args: string[]): void {
   const result = Bun.spawnSync(['launchctl', ...args], { stdout: 'pipe', stderr: 'pipe' });
   if (result.exitCode === 0) return;

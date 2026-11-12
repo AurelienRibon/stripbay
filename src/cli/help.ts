@@ -139,8 +139,9 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'A ticket may have several pull requests (a follow-up after a send back), a pull request several tickets.',
       'docket show lists them with their state, CI, reviews and conflicts, as the server reads them with gh.',
-      'Approving a ticket makes Docket merge its open pull requests (merge commit, branch deleted), each one',
-      'once all its tickets are approved and its CI is green. Linked after the approval, it is not merged.',
+      'Approving a ticket makes Docket merge its open pull requests (squashed into one commit named after the',
+      'pull request, branch deleted), each one once all its tickets are approved and its CI is green. Linked',
+      'after the approval, it is not merged.',
       '--remove unlinks it. Example: docket pr https://github.com/acme/stoic/pull/214 STOIC-12 STOIC-14',
     ],
   },
@@ -190,6 +191,10 @@ const ENTRIES: HelpEntry[] = [
     command: 'serve',
     usage: ['docket serve [--port <n>]'],
     about: 'Run the web UI and API in the foreground (default port 7878, or $DOCKET_PORT).',
+    notes: [
+      'Run from a clone of Docket on main, the server follows origin/main by itself: it pulls, installs,',
+      'rebuilds the UI and restarts as the new commits require. DOCKET_SELF_UPDATE=off turns that off.',
+    ],
   },
   {
     command: 'open',
