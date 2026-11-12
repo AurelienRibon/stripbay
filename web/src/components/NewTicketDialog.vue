@@ -8,7 +8,7 @@ import ModalDialog from './ModalDialog.vue';
 import QuickAdd from './QuickAdd.vue';
 
 // The quick add bar in a popup, from anywhere: opened with `?new=1` or `?new=<appKey>` (the C shortcut,
-// the sidebar button). Adding the ticket closes it. What was typed survives Esc or a stray click.
+// the sidebar button). Adding the ticket closes it, and its toast opens it. What was typed survives Esc or a stray click.
 const overlay = useOverlay('new');
 const open = computed(() => overlay.value.value !== null);
 const chosenApp = ref<string | null>(null);
@@ -39,7 +39,7 @@ function pick(key: string): void {
 function onCreated(id: string): void {
   chosenApp.value = null;
   overlay.close();
-  showToast(`${id} added`);
+  showToast(`${id} added`, 'info', `/t/${id}`);
 }
 </script>
 
