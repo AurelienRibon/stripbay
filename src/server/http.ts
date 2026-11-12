@@ -1,6 +1,7 @@
 import type { BunRequest, Server } from 'bun';
 import type { Store } from '../core/db';
 import { DocketError, type ErrorKind } from '../core/errors';
+import type { AgentLauncher } from '../core/launch';
 import type { LiveMap } from '../core/live';
 import type { TicketRewriter } from '../core/rewrite';
 import type { ChangeHub } from './changes';
@@ -10,9 +11,11 @@ import type { PrSync } from './prs';
 export interface ServerContext {
   store: Store;
   live: () => LiveMap; // cached view of the running Claude Code sessions
+  readLive: () => LiveMap; // the same read again now: a session that just started is in it
   changes: ChangeHub;
   rewriter: TicketRewriter | null; // null leaves quick add tickets as typed
   prs: PrSync | null; // null leaves pull requests as last read, and merges none
+  launcher: AgentLauncher | null; // null launches no agent
   updater: Updater | null; // null leaves the server on the code it started with
   webDist: string;
 }
@@ -23,7 +26,7 @@ export type RouteHandler<P extends string> = (req: BunRequest<P>, server: Docket
 
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-const STATUS_BY_KIND: Record<ErrorKind, number> = { invalid: 400, not_found: 404, conflict: 409 };
+const STATUS_BY_KIND: Record<ErrorKind, number> = { invalid: 400, not_found: 404, conflict: 409, failed: 502 };
 
 // Wraps every route: local-only checks first, errors become `{ error }` JSON, and successful writes
 // notify the stream (the server's own commits do not change its data_version).

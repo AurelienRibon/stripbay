@@ -1,0 +1,85 @@
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { DocketError } from '../core/errors';
+import type { AgentLauncher, LaunchRequest } from '../core/launch';
+
+// Starts agents as Claude Code background sessions (`claude --bg`): they run on the owner's Claude login,
+// outlive this server, and `claude attach <id>` or `claude --resume <session id>` joins one while it works.
+// Binary: $DOCKET_CLAUDE, else `claude` in PATH, else where its installers put it (a LaunchAgent has a
+// bare PATH).
+
+const KNOWN_PATHS = [join(homedir(), '.local/bin/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'];
+const TIMEOUT_MS = 30_000;
+const LISTED_WITHIN_MS = 5000;
+const LIST_EVERY_MS = 250;
+
+export function claudeLauncher(): AgentLauncher {
+  return {
+    async launch(request) {
+      const started = await claude(startArgs(request), request.cwd);
+      const jobId = /^backgrounded · (\S+)/m.exec(started)?.[1];
+      if (!jobId) throw new DocketError('failed', `Claude Code started no background session: ${firstLine(started)}`);
+      return sessionIdOf(jobId, request.cwd);
+    },
+  };
+}
+
+// Auto mode: nobody is there to answer a permission prompt, Claude Code judges each action itself.
+function startArgs(request: LaunchRequest): string[] {
+  const options = ['--model', request.model, '--effort', request.effort, '--permission-mode', 'auto'];
+  return ['--bg', ...options, '--', request.prompt];
+}
+
+// `claude --bg` prints a short job id; `claude agents --json` maps it to the session id, once the session
+// is listed.
+async function sessionIdOf(jobId: string, cwd: string): Promise<string> {
+  const deadline = Date.now() + LISTED_WITHIN_MS;
+  for (;;) {
+    const agents = Agents.parse(JSON.parse(await claude(['agents', '--json'], cwd)));
+    const sessionId = agents.find((agent) => agent.id === jobId)?.sessionId;
+    if (sessionId) return sessionId;
+    if (Date.now() > deadline) {
+      throw new DocketError('failed', `Claude Code started the session ${jobId} but does not list it`);
+    }
+    await Bun.sleep(LIST_EVERY_MS);
+  }
+}
+
+// Interactive sessions are listed too, without a job id.
+const Agents = z.array(z.object({ id: z.string().optional(), sessionId: z.string() }));
+
+// Rejects with Claude Code's own message ("Workspace not trusted. Run `claude` in ... once").
+async function claude(args: string[], cwd: string): Promise<string> {
+  const binary = process.env.DOCKET_CLAUDE || Bun.which('claude') || KNOWN_PATHS.find((path) => existsSync(path));
+  if (!binary) throw new DocketError('failed', 'Claude Code (claude) is not installed: Docket launches agents with it');
+  const child = Bun.spawn([binary, ...args], {
+    cwd,
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+    timeout: TIMEOUT_MS,
+    env: launchEnv(),
+  });
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  if (code !== 0) {
+    throw new DocketError('failed', firstLine(stderr) || firstLine(stdout) || `claude failed with code ${code}`);
+  }
+  return stdout;
+}
+
+// Only what Claude Code needs to find the owner's login: an API key in the environment would be billed
+// instead of the plan.
+function launchEnv(): Record<string, string | undefined> {
+  const { HOME, PATH, USER, LANG, CLAUDE_CONFIG_DIR } = process.env;
+  return { HOME, PATH, USER, LANG, CLAUDE_CONFIG_DIR };
+}
+
+function firstLine(text: string): string {
+  return text.trim().split('\n')[0] ?? '';
+}

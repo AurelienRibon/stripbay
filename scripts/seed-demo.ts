@@ -30,6 +30,7 @@ import {
 
 const NO_LIVE: LiveMap = new Map();
 const DEMO_GH = join(import.meta.dir, 'demo/gh.ts');
+const DEMO_CLAUDE = join(import.meta.dir, 'demo/claude.ts');
 
 // A ticket's creation (step null) or one of its steps, at the time it is pretended to happen.
 interface Action {
@@ -53,7 +54,8 @@ for (const id of ids.values()) alignDates(store, id);
 writeLiveSessions(join(home, 'claude', 'sessions'));
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
-  DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_GH=${DEMO_GH} DOCKET_PORT=7879 docket serve`);
+  DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_GH=${DEMO_GH} DOCKET_CLAUDE=${DEMO_CLAUDE} \\
+    DOCKET_PORT=7879 docket serve`);
 
 // Creation at `ageHours` ago, the last step at `lastMinutesAgo`, the others in between at uneven gaps.
 function schedule(spec: DemoTicket): Action[] {

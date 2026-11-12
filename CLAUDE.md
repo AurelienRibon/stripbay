@@ -10,6 +10,8 @@ The owner's tickets live in `~/.docket` and his server runs on port 7878, from t
 - Develop and test with `DOCKET_HOME=/tmp/docket-demo DOCKET_PORT=7879` (seed: `bun scripts/seed-demo.ts`).
 - Serve the demo with `DOCKET_GH=$PWD/scripts/demo/gh.ts`: the server merges pull requests for real with `gh`,
   this stand-in keeps it away from GitHub.
+- Serve it with `DOCKET_CLAUDE=$PWD/scripts/demo/claude.ts` too: the server launches agents for real with
+  `claude`, and a real agent would work with the owner's `docket`. This stand-in starts none.
 - In a worktree, run the CLI as `bun src/cli/main.ts ...`: the `docket` in PATH runs the main checkout's code.
 - A demo server started from the main checkout takes `DOCKET_SELF_UPDATE=off`: only the real server moves that
   checkout. Started from a worktree, it never follows main. Any demo server takes `DOCKET_NOTIFY=off`: only the

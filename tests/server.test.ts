@@ -2,13 +2,15 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { request } from 'node:http';
+import { updateApp } from '../src/core/apps';
 import type { Store } from '../src/core/db';
 import type { TicketRewriter } from '../src/core/rewrite';
 import type { App, AppWithCounts, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
-import { fakePrHost, runCli, tempDir, testStore } from './helpers';
+import { fakeLauncher, fakePrHost, runCli, tempDir, testStore } from './helpers';
 
 const prHost = fakePrHost();
+const launcher = fakeLauncher();
 let store: Store;
 let webDist: string;
 let server: RunningServer;
@@ -20,7 +22,7 @@ beforeAll(() => {
   mkdirSync(join(webDist, 'assets'));
   writeFileSync(join(webDist, 'index.html'), '<div id="app"></div>');
   writeFileSync(join(webDist, 'assets', 'app.js'), 'console.log(1)');
-  server = startServer({ store, port: 0, webDist, rewriter: fakeRewriter, prHost });
+  server = startServer({ store, port: 0, webDist, rewriter: fakeRewriter, prHost, launcher });
   base = `http://127.0.0.1:${server.port}`;
 });
 
@@ -161,6 +163,30 @@ describe('HTTP API', () => {
     expect(created.manualMerge).toBe(false);
     expect((await api<App>('PATCH', '/api/apps/hand', { manualMerge: true })).manualMerge).toBe(true);
     await api('DELETE', '/api/apps/hand');
+  });
+
+  test('launches an agent on a ticket, with the model and the effort asked for', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'For an agent' });
+    const agentPath = `/api/tickets/${id}/agent`;
+    const bad = await fetch(`${base}${agentPath}`, {
+      method: 'POST',
+      body: JSON.stringify({ model: 'gpt', effort: 'low' }),
+    });
+    expect(bad.status).toBe(400);
+    const launched = await api<TicketDetail>('POST', agentPath, { model: 'claude-haiku-5-5', effort: 'low' });
+    expect(launched.status).toBe('doing');
+    expect(launched.sessions).toHaveLength(1);
+    expect(launched.events.map((event) => event.title)).toContain('Agent launched: Haiku 5.5, low effort');
+    expect(launcher.requests.at(-1)).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' });
+    launcher.error = 'Workspace not trusted';
+    const failed = await fetch(`${base}${agentPath}`, {
+      method: 'POST',
+      body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
+    });
+    expect(failed.status).toBe(502);
+    expect(await failed.json()).toEqual({ error: 'Workspace not trusted' });
+    launcher.error = null;
   });
 
   test('validates input', async () => {

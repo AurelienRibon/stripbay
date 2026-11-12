@@ -2,10 +2,13 @@ import type { Attachment } from '../core/artifacts';
 import { DocketError } from '../core/errors';
 import type { NewEntry } from '../core/journal';
 import {
+  AGENT_EFFORTS,
+  AGENT_MODELS,
   EVENT_KINDS,
   PRIORITIES,
   TICKET_STATUSES,
   TICKET_TYPES,
+  type AgentLaunch,
   type AppPatch,
   type NewApp,
   type NewTicket,
@@ -67,6 +70,14 @@ export function parseTicketPatch(body: unknown): TicketPatch {
     status: optEnum(fields, 'status', TICKET_STATUSES),
     tags: optList(fields, 'tags'),
     branch: optNullableText(fields, 'branch'),
+  };
+}
+
+export function parseAgentLaunch(body: unknown): AgentLaunch {
+  const fields = asFields(body);
+  return {
+    model: parseEnum(text(fields, 'model'), AGENT_MODELS, 'model'),
+    effort: parseEnum(text(fields, 'effort'), AGENT_EFFORTS, 'effort'),
   };
 }
 

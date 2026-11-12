@@ -8,7 +8,8 @@ import { run } from '../src/update/run';
 // from this code, and a server on a port of its own that outlives the agent who started it.
 //   bun scripts/preview.ts <name>          starts it (again) and prints its URL: put it on the ticket
 //   bun scripts/preview.ts <name> --stop   stops it
-// <name> is the ticket (dock-7). The preview never reaches GitHub, follows no branch, notifies nobody.
+// <name> is the ticket (dock-7). The preview never reaches GitHub, starts no real agent, follows no branch,
+// notifies nobody.
 
 const FIRST_PORT = 7900;
 const PORTS = 100;
@@ -40,6 +41,7 @@ async function start(): Promise<string> {
   const port = freePort();
   Object.assign(process.env, {
     DOCKET_GH: join(ROOT, 'scripts/demo/gh.ts'),
+    DOCKET_CLAUDE: join(ROOT, 'scripts/demo/claude.ts'),
     CLAUDE_CONFIG_DIR: join(home, 'claude'),
     DOCKET_SELF_UPDATE: 'off',
     DOCKET_NOTIFY: 'off',

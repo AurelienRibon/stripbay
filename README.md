@@ -180,6 +180,12 @@ adds the ticket, Shift+Enter starts a new line (the first line is the title, the
 Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the new ticket form, the
 description editor and the comments. They are stored with the ticket's other artifacts, and `docket show` gives agents
 their path.
+Launch agent, on a ticket still to do, starts a Claude Code agent on it in the background (`claude --bg`, in auto
+mode), in the first folder of its app, on the model and at the effort set in its card (the last ones used, kept by
+the browser). The agent runs on your
+Claude login, never on an API key, and outlives the server. The ticket goes to `doing` and shows the session at once:
+its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched again.
+`$DOCKET_CLAUDE` overrides the `claude` binary.
 Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc` closes an overlay or goes back,
 `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
 
@@ -198,6 +204,7 @@ Working on the UI, against demo data rather than `~/.docket`:
 (cd web && bun install)
 DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 25 tickets
 DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_GH=$PWD/scripts/demo/gh.ts \
+  DOCKET_CLAUDE=$PWD/scripts/demo/claude.ts \
   DOCKET_SELF_UPDATE=off DOCKET_NOTIFY=off DOCKET_PORT=7879 docket serve   # only the real server follows main
                                                                            # and notifies
 DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api and /artifacts
@@ -210,7 +217,8 @@ prints. `--stop` stops it.
 
 `scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
 `/tmp/docket-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
-turning green, a conflict fixed).
+turning green, a conflict fixed). `scripts/demo/claude.ts` stands in for Claude Code: Launch agent starts no agent
+there, the session it shows as running is a file.
 
 Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,
 `?media=<artifact id>`, `?report=<artifact id>`, and `?theme=dark` forces a theme for one page load.
