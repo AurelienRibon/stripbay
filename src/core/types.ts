@@ -268,7 +268,8 @@ export interface WaitReport {
   timedOut: boolean;
 }
 
-// approved: review → done. sent back: review → todo. answered: blocked → todo with a comment.
+// approved: review → done, left out when it says nothing and Docket has a pull request to merge for it.
+// sent back: review → todo. answered: blocked → todo with a comment.
 // dropped: any → dropped. status: any other status change. comment: the owner's words alone.
 // merged / merge blocked: what Docket did with a pull request of an approved ticket.
 export type OwnerActionKind =

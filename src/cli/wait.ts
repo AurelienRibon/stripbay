@@ -122,8 +122,11 @@ function formatActions(actions: OwnerAction[], home: string): string[] {
 // "STOIC-7 sent back (review → todo): <comment title>", then the comment body, the note and the
 // paths of attached files, indented.
 function actionLines(action: OwnerAction, home: string): string[] {
-  if (action.kind === 'merged') return [`${action.ticketId}: ${action.note}`];
-  if (action.kind === 'merge blocked') return [`${action.ticketId}: ${action.note}`, indent(MERGE_BLOCKED_HINT)];
+  // Docket merges for approved tickets only: the outcome of the merge tells the approval too.
+  if (action.kind === 'merged') return [`${action.ticketId} approved, ${action.note}`];
+  if (action.kind === 'merge blocked') {
+    return [`${action.ticketId} approved, ${action.note}`, indent(MERGE_BLOCKED_HINT)];
+  }
   const head = `${action.ticketId} ${actionLabel(action)}`;
   const { comment } = action;
   const texts = [comment?.body.trim() ?? '', action.note].filter(Boolean).flatMap((text) => text.split('\n'));

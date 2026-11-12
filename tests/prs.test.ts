@@ -74,7 +74,8 @@ describe('approving a ticket', () => {
     ]);
 
     setStatus(store, id, 'done', USER);
-    expect(checkOwnerActions(store, [id], null)).toMatchObject({ actions: [{ kind: 'approved' }], open: [id] });
+    // The approval alone is no news: the merge will tell it.
+    expect(checkOwnerActions(store, [id], null)).toMatchObject({ actions: [], open: [id] });
     await sync(store, host);
     expect(host.merges.sort()).toEqual([PR_1, PR_2]);
     expect(ticketPrs(store, id).map((pr) => pr.state)).toEqual(['merged', 'merged']);
@@ -82,7 +83,6 @@ describe('approving a ticket', () => {
 
     const check = checkOwnerActions(store, [id], null);
     expect(check.actions.map((action) => [action.kind, action.note]).sort()).toEqual([
-      ['approved', ''],
       ['merged', `PR #1 merged (${PR_1})`],
       ['merged', `PR #2 merged (${PR_2})`],
     ]);
@@ -108,7 +108,6 @@ describe('approving a ticket', () => {
     expect(listAppsWithCounts(store)[0]?.unmerged).toBe(1);
     const blocked = checkOwnerActions(store, [id], null);
     expect(blocked.actions.map((action) => [action.kind, action.note])).toEqual([
-      ['approved', ''],
       ['merge blocked', `PR #1 not merged: conflict (${PR_1})`],
     ]);
     expect(blocked.open).toEqual([id]);
@@ -197,7 +196,7 @@ describe('approving a ticket', () => {
     await sync(store, host);
     expect(host.merges).toEqual([PR_1]);
     for (const id of [first, second]) {
-      expect(checkOwnerActions(store, [id], null).actions.map((action) => action.kind)).toEqual(['approved', 'merged']);
+      expect(checkOwnerActions(store, [id], null).actions.map((action) => action.kind)).toEqual(['merged']);
     }
   });
 
@@ -250,7 +249,7 @@ describe('an app merged by hand', () => {
     setStatus(store, open, 'done', USER);
     await sync(store, host);
     expect(host.merges).toEqual([]);
-    expect(checkOwnerActions(store, [open], null).open).toEqual([]);
+    expect(checkOwnerActions(store, [open], null)).toMatchObject({ actions: [{ kind: 'approved' }], open: [] });
 
     // Done was no order to merge: switching the app to automatic merges nothing after the fact.
     updateApp(store, 'manual', { manualMerge: false });

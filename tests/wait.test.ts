@@ -3,14 +3,17 @@ import { join } from 'node:path';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
-import type { Store } from '../src/core/db';
+import { nowIso, writeTx, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
+import { syncPrs } from '../src/core/pr-sync';
+import { linkPr } from '../src/core/prs';
 import { createTicket, setStatus, updateTicket } from '../src/core/tickets';
 import type { TicketStatus } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/wait';
-import { agent, NO_LIVE, runCli, testStore } from './helpers';
+import { agent, fakePrHost, NO_LIVE, runCli, testStore } from './helpers';
 
 const AGENT = agent('s1');
+const PR = 'https://github.com/acme/stoic/pull/7';
 
 describe('owner actions', () => {
   test('without a cursor, start after the last agent entry: an approval made before the wait is reported', () => {
@@ -154,6 +157,35 @@ describe('docket wait', () => {
     expect(unknown).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket STOIC-99 not found\n' });
   }, 30_000);
 
+  test('tells an approval once, with what became of the pull request, unless the owner wrote something', async () => {
+    const store = testStore();
+    const host = fakePrHost();
+    host.set(PR, { mergeable: 'conflicting' });
+    const silent = inReview(store, 'Approved without a word');
+    const worded = inReview(store, 'Approved with a comment');
+    for (const id of [silent, worded]) writeTx(store, () => linkPr(store, id, PR, AGENT, nowIso()));
+
+    setStatus(store, silent, 'done', USER);
+    const quiet = await runCli(store.home, ['wait', silent, '--timeout', '0.01']);
+    expect(quiet.stdout).toStartWith('No owner action yet.\n');
+    commentThenStatus(store, worded, 'Nice work', 'done');
+    const atOnce = await runCli(store.home, ['wait', worded, '--timeout', '0.01']);
+    expect(atOnce.stdout).toStartWith(`${worded} approved (review → done): Nice work\nStill open: ${worded}\n`);
+
+    await syncPrs(store, host, [PR]);
+    host.set(PR, { mergeable: 'mergeable' });
+    await syncPrs(store, host, [PR]);
+    expect((await runCli(store.home, ['wait', silent])).stdout).toBe(
+      [
+        `${silent} approved, PR #7 not merged: conflict (${PR})`,
+        '    Fix it on the branch of the PR and push: Docket merges the PR once it is ready.',
+        `${silent} approved, PR #7 merged (${PR})`,
+        'Nothing left to wait for: every ticket is closed.',
+        '',
+      ].join('\n'),
+    );
+  }, 30_000);
+
   test('end to end: exits soon after the owner acts while it waits, the send back reported whole', async () => {
     const store = testStore();
     const approved = inReview(store, 'Approved');
@@ -194,7 +226,7 @@ describe('docket wait --follow', () => {
     addEntry(store, first, { kind: 'comment', title: 'One thing' }, USER);
     await Bun.sleep(2500); // printed by now: what follows comes while it is still running
     addEntry(store, first, { kind: 'comment', title: 'And another' }, USER);
-    await Bun.sleep(2500);
+    addEntry(store, first, { kind: 'progress', title: 'Both done' }, AGENT); // keeps the approval apart
     updateTicket(store, first, { status: 'done' }, USER);
     updateTicket(store, second, { status: 'dropped' }, USER);
 

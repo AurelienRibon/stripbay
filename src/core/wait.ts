@@ -39,7 +39,9 @@ export function checkOwnerActions(
       const ticket = getTicket(store, id);
       return { ticket, events: listEvents(store, ticket.id, since ?? startOf(store, ticket.id, watcher)) };
     });
-    const actions = tickets.flatMap(({ ticket, events }) => groupActions(ticket.id, events));
+    const actions = tickets.flatMap(({ ticket, events }) =>
+      withoutSilentApprovals(groupActions(ticket.id, events), hasPendingMerge(store, ticket.id)),
+    );
     const acted = new Set(actions.map((action) => action.ticketId));
     // An approved ticket is still watched while Docket has a pull request of it to merge.
     const open = tickets.filter(({ ticket }) => !CLOSED.has(ticket.status) || hasPendingMerge(store, ticket.id));
@@ -73,6 +75,19 @@ function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
     const pairedWithNext = next !== undefined && ownerStatusChange(next) !== null;
     return isOwnerWords(event) && !pairedWithNext ? [ownerAction(ticketId, null, event, '')] : [];
   });
+}
+
+// An approval with nothing said is no news while Docket has a pull request of the ticket to merge: the
+// merge, or why it is blocked, says it. One action then tells the agent both.
+function withoutSilentApprovals(actions: OwnerAction[], pendingMerge: boolean): OwnerAction[] {
+  return actions.filter((action, index) => {
+    if (action.kind !== 'approved' || action.comment || action.note) return true;
+    return !pendingMerge && !actions.slice(index + 1).some(isMergeOutcome);
+  });
+}
+
+function isMergeOutcome(action: OwnerAction): boolean {
+  return action.kind === 'merged' || action.kind === 'merge blocked';
 }
 
 function ownerAction(
