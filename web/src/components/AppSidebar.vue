@@ -5,8 +5,10 @@ import { useRoute } from 'vue-router';
 import { apps, needsYouCount, openCount } from '../composables/apps';
 import { connected } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
+import { visibleApps } from '../composables/privacy';
 import AppDot from './AppDot.vue';
 import BrandMark from './BrandMark.vue';
+import PrivateToggle from './PrivateToggle.vue';
 import SearchBox from './SearchBox.vue';
 import ThemeSwitch from './ThemeSwitch.vue';
 
@@ -14,8 +16,7 @@ const route = useRoute();
 const newTicket = useOverlay('new');
 const newApp = useOverlay('new-app');
 
-const list = computed(() => apps.data.value ?? []);
-const totalNeedsYou = computed(() => list.value.reduce((sum, app) => sum + needsYouCount(app), 0));
+const totalNeedsYou = computed(() => visibleApps.value.reduce((sum, app) => sum + needsYouCount(app), 0));
 const currentApp = computed(() => (route.name === 'app' ? String(route.params.appKey) : null));
 </script>
 
@@ -51,9 +52,9 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
           <span class="skeleton" :style="{ width: `${50 + n * 9}%`, height: '10px' }" />
         </div>
       </template>
-      <p v-else-if="apps.data.value && !list.length" class="hint">No apps yet.</p>
+      <p v-else-if="apps.data.value && !visibleApps.length" class="hint">No apps yet.</p>
       <RouterLink
-        v-for="app in list"
+        v-for="app in visibleApps"
         :key="app.key"
         :to="`/a/${app.key}`"
         class="item"
@@ -69,6 +70,7 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
 
     <footer class="foot">
       <ThemeSwitch />
+      <PrivateToggle />
       <span v-if="!connected" class="offline" title="Live updates paused, reconnecting">Offline</span>
     </footer>
   </aside>
@@ -239,12 +241,13 @@ svg.item-icon {
 .foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--s2);
   margin-top: auto;
   padding-top: var(--s3);
 }
 
 .offline {
+  margin-left: auto;
   color: var(--amber);
   font-size: var(--text-xs);
   font-weight: 500;

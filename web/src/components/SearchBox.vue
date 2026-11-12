@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
+import { isVisible } from '../composables/privacy';
 import { fetchTickets } from '../lib/api';
 import { CLOSED } from '../lib/meta';
 import AppDot from './AppDot.vue';
@@ -16,22 +17,23 @@ const LIMIT = 12;
 const router = useRouter();
 const query = ref('');
 const focused = ref(false);
-const results = ref<TicketSummary[]>([]);
+const matches = ref<TicketSummary[]>([]); // ranked, before hiding private apps
 const searching = ref(false);
 const active = ref(0);
 const panel = ref<HTMLDivElement>();
 const field = ref<HTMLInputElement>();
 let latest = 0;
-let searchedFor = ''; // the text `results` answer
+let searchedFor = ''; // the text `matches` answer
 let debounce: ReturnType<typeof setTimeout> | undefined;
 
 const visible = computed(() => focused.value && query.value.trim().length > 0);
+const results = computed(() => matches.value.filter(isVisible).slice(0, LIMIT));
 
 watch(query, (value) => {
   clearTimeout(debounce);
   active.value = 0;
   if (!value.trim()) {
-    results.value = [];
+    matches.value = [];
     searchedFor = '';
     return;
   }
@@ -48,9 +50,9 @@ async function search(text: string): Promise<void> {
   const request = ++latest;
   try {
     const found = await fetchTickets({ search: text });
-    if (request === latest) results.value = rank(found, text).slice(0, LIMIT);
+    if (request === latest) matches.value = rank(found, text);
   } catch {
-    if (request === latest) results.value = [];
+    if (request === latest) matches.value = [];
   } finally {
     if (request === latest) {
       searchedFor = text;

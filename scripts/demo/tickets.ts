@@ -11,6 +11,7 @@ export interface DemoApp {
   prefix: string;
   color: string;
   description: string;
+  private?: boolean; // a personal app, left out while the UI hides private apps
 }
 
 export interface DemoSession {
@@ -63,13 +64,21 @@ export const DEMO_APPS: DemoApp[] = [
     color: '#14a3b8',
     description: 'Building management SaaS: tenants, maintenance, energy.',
   },
-  { key: 'loto', name: 'Loto', prefix: 'LOTO', color: '#d4a017', description: 'Résultats et statistiques du Loto.' },
+  {
+    key: 'loto',
+    name: 'Loto',
+    prefix: 'LOTO',
+    color: '#d4a017',
+    description: 'Résultats et statistiques du Loto.',
+    private: true,
+  },
   {
     key: 'cardslot',
     name: 'Cardslot',
     prefix: 'CARD',
     color: '#e05d8a',
     description: 'Trading card scanner and price tracker.',
+    private: true,
   },
   { key: 'artizap', name: 'Artizap', prefix: 'ART', color: '#8f6ae8', description: 'Marketplace for local artisans.' },
   { key: 'docket', name: 'Docket', prefix: 'DOCK', color: '#64748b', description: 'This tool.' },

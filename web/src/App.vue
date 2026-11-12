@@ -6,8 +6,9 @@ import AppSidebar from './components/AppSidebar.vue';
 import NewTicketDialog from './components/NewTicketDialog.vue';
 import StateMessage from './components/StateMessage.vue';
 import ToastStack from './components/ToastStack.vue';
-import { appOfTicketId, apps } from './composables/apps';
+import { apps } from './composables/apps';
 import { useOverlay } from './composables/overlay';
+import { visibleAppOfTicketId } from './composables/privacy';
 import { useShortcuts } from './composables/shortcuts';
 import { documentTitle } from './composables/title';
 
@@ -32,7 +33,7 @@ useShortcuts({
 // The app the user is looking at: the app page, or the app of the open ticket (by id prefix).
 function currentAppKey(): string | null {
   if (route.name === 'app') return String(route.params.appKey);
-  if (route.name === 'ticket') return appOfTicketId(String(route.params.ticketId))?.key ?? null;
+  if (route.name === 'ticket') return visibleAppOfTicketId(String(route.params.ticketId))?.key ?? null;
   return null;
 }
 </script>
