@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { agentPresets } from '../src/core/agent-presets';
 import { getApp } from '../src/core/apps';
 import { openStore, type Store } from '../src/core/db';
 import { ticketPrs } from '../src/core/prs';
@@ -9,7 +10,7 @@ import { seenEventId } from '../src/core/sessions';
 import { getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 5;
+const CURRENT_VERSION = 6;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -108,6 +109,37 @@ describe('schema upgrade', () => {
     expect(ticketPrs(store, 'STOIC-1')).toMatchObject([{ url: OLD_PR, state: 'open' }]);
     expect(seenEventId(store, 'STOIC-1', 's1')).toBe(0);
     expect(store.db.query('SELECT reported FROM pull_requests').all()).toEqual([{ reported: '[]' }]);
+  });
+
+  test('turns the launch events of a version 5 database into launches the presets count', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v5.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 5');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    const insert = old.query(
+      `INSERT INTO events (ticket_id, kind, author, title, created_at) VALUES ('STOIC-1', ?, 'user', ?, ?)`,
+    );
+    insert.run('system', 'Agent launched: Fable 5.2, medium effort', '2026-01-01T10:00:00Z');
+    insert.run('comment', 'Agent launched: Opus 5.5, max effort', '2026-01-01T11:00:00Z');
+    insert.run('system', 'Agent launched: Opus 4, high effort', '2026-01-01T12:00:00Z');
+    insert.run('system', 'Agent launched: Opus 5.5, xhigh effort', '2026-01-01T13:00:00Z');
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(store.db.query('SELECT model, effort, launched_at FROM agent_launches ORDER BY id').all()).toEqual([
+      { model: 'claude-fable-5-2', effort: 'medium', launched_at: '2026-01-01T10:00:00Z' },
+      { model: 'claude-opus-5-5', effort: 'xhigh', launched_at: '2026-01-01T13:00:00Z' },
+    ]);
+    expect(agentPresets(store)).toEqual([
+      { model: 'claude-opus-5-5', effort: 'xhigh' },
+      { model: 'claude-fable-5-2', effort: 'medium' },
+    ]);
   });
 
   test.each([1, 2, 3] as const)(

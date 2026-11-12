@@ -70,6 +70,11 @@ export function launchAgent(id: string, options: AgentLaunch): Promise<TicketDet
   return request('POST', `${ticketPath(id)}/agent`, JSON.stringify(options));
 }
 
+// The setups the owner launches agents with most, for one-click presets.
+export function fetchAgentPresets(): Promise<AgentLaunch[]> {
+  return request('GET', '/api/agent-presets');
+}
+
 export function fetchTicket(id: string): Promise<TicketDetail> {
   return request('GET', ticketPath(id));
 }

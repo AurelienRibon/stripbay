@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown, Play } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import {
   AGENT_EFFORTS,
   AGENT_MODEL_NAMES,
@@ -12,14 +12,17 @@ import {
 import OptionMenu from '../components/OptionMenu.vue';
 import { requestRefresh } from '../composables/live';
 import { attempt, showToast } from '../composables/toast';
-import { launchAgent } from '../lib/api';
+import { fetchAgentPresets, launchAgent } from '../lib/api';
 
 // Starts a Claude Code agent on the ticket, on the model and at the effort set here: the card says all of
-// what will run. The choice is kept for the next ticket.
+// what will run. The choice is kept for the next ticket, and the setups launched most are one click away.
 const props = defineProps<{ ticket: TicketDetail }>();
 
 const choice = ref(storedChoice());
+const presets = ref<AgentLaunch[]>([]);
 const launching = ref(false);
+
+onMounted(async () => (presets.value = (await attempt(fetchAgentPresets)) ?? []));
 
 watch(choice, (value) => localStorage.setItem(STORAGE_KEY, JSON.stringify(value)), { deep: true });
 
@@ -30,7 +33,7 @@ const level = computed({
 });
 const heat = computed(() => ({ '--ratio': level.value / LAST, '--heat': EFFORT_COLORS[choice.value.effort] }));
 
-function isChosen(preset: Preset): boolean {
+function isChosen(preset: AgentLaunch): boolean {
   return preset.model === choice.value.model && preset.effort === choice.value.effort;
 }
 
@@ -85,18 +88,17 @@ async function launch(): Promise<void> {
       </div>
     </div>
 
-    <div class="presets">
+    <div v-if="presets.length" class="presets">
       <button
-        v-for="preset in PRESETS"
-        :key="preset.label"
+        v-for="preset in presets"
+        :key="`${preset.model} ${preset.effort}`"
         type="button"
         :class="['preset', { current: isChosen(preset) }]"
-        :style="{ '--mark': EFFORT_COLORS[preset.effort] }"
         :aria-pressed="isChosen(preset)"
         :title="`${AGENT_MODEL_NAMES[preset.model]}, ${EFFORT_LABELS[preset.effort]} effort`"
-        @click="choice = { model: preset.model, effort: preset.effort }"
+        @click="choice = { ...preset }"
       >
-        {{ preset.label }}
+        {{ presetLabel(preset) }}
       </button>
     </div>
 
@@ -113,17 +115,6 @@ const DEFAULT: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
 const LAST = AGENT_EFFORTS.length - 1;
 
 const MODELS = AGENT_MODELS.map((value) => ({ value, label: AGENT_MODEL_NAMES[value] }));
-
-// The setups used most, one click away: picking one only sets the card, it launches nothing.
-interface Preset extends AgentLaunch {
-  label: string;
-}
-
-const PRESETS: Preset[] = [
-  { label: 'Fable Medium', model: 'claude-fable-5-2', effort: 'medium' },
-  { label: 'Fable High', model: 'claude-fable-5-2', effort: 'high' },
-  { label: 'Opus X-High', model: 'claude-opus-5-5', effort: 'xhigh' },
-];
 
 const EFFORT_LABELS: Record<AgentEffort, string> = {
   low: 'Low',
@@ -153,6 +144,12 @@ function storedChoice(): AgentLaunch {
   } catch {
     return { ...DEFAULT };
   }
+}
+
+// Short enough for three in a row: the model family ("Opus"), the full name is in the tooltip.
+function presetLabel(preset: AgentLaunch): string {
+  const [family] = AGENT_MODEL_NAMES[preset.model].split(' ');
+  return `${family} ${EFFORT_LABELS[preset.effort]}`;
 }
 </script>
 
@@ -307,38 +304,42 @@ function storedChoice(): AgentLaunch {
   font-weight: 600;
 }
 
-/* Quiet links, each underlined in the color its effort takes on the slider. */
+/* Quiet and all alike: none says it is better than another. They fill the row, each as wide as its name. */
 .presets {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--s1) var(--s4);
+  gap: 6px;
 }
 
 .preset {
-  padding: 2px 0;
-  border: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--ink-3);
-  font-size: var(--text-xs);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--mark) 45%, transparent);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition:
     color 150ms var(--ease-out),
-    text-decoration-color 150ms var(--ease-out);
+    border-color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
 }
 
-.preset:hover,
-.preset.current {
+.preset:hover {
+  border-color: var(--line-strong);
   color: var(--ink);
-  text-decoration-color: var(--mark);
 }
 
 .preset.current {
-  text-decoration-thickness: 2px;
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .launch {

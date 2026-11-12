@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { recordLaunch } from './agent-presets';
 import { getApp } from './apps';
 import { claimTicket, runningHolder } from './claim';
 import { USER, type AgentCaller } from './context';
@@ -51,6 +52,7 @@ export async function launchAgent(
   return writeTx(store, () => {
     const title = `Agent launched: ${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`;
     insertEvent(store, ticket.id, { kind: 'system', title }, USER, nowIso());
+    recordLaunch(store, options);
     return claimTicket(store, ticket.id, agent, live);
   });
 }
