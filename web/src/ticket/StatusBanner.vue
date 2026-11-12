@@ -7,12 +7,15 @@ import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
+import { useLeaveTicket } from '../composables/leave';
 import { awaitingMerge } from '../lib/prs';
 import MergeStatus from './MergeStatus.vue';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
 // or see why an approved pull request is not merged yet. Renders nothing otherwise.
+// Approving ends the visit: back to the list the owner came from, for the next ticket.
 const props = defineProps<{ ticket: TicketDetail }>();
+const leave = useLeaveTicket();
 
 const blocked = computed(() => props.ticket.status === 'blocked');
 const pivot = computed(
@@ -60,7 +63,7 @@ const stuck = computed(() => merging.value.some((pr) => pr.mergeBlocker !== null
 
     <template v-else>
       <a v-if="pivot" :href="`#e-${pivot.id}`" class="title link">{{ pivot.title }}</a>
-      <ReviewActions :ticket="ticket" class="actions" />
+      <ReviewActions :ticket="ticket" class="actions" @approved="leave" />
     </template>
   </section>
 </template>

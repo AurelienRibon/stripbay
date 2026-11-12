@@ -13,6 +13,7 @@ import EntryComposer from './EntryComposer.vue';
 // Validate an agent's work: Approve closes the ticket and has Docket merge its pull requests, Send back
 // asks for a comment and reopens it. In an app merged by hand, Approve waits for the merge on GitHub.
 const props = defineProps<{ ticket: TicketDetail }>();
+const emit = defineEmits<{ approved: [] }>();
 
 const SEND_BACK = 'Send back';
 
@@ -40,7 +41,9 @@ async function approve(): Promise<void> {
   approving.value = true;
   const done = await attempt(() => updateTicket(props.ticket.id, { status: 'done' }));
   approving.value = false;
-  if (done) requestRefresh();
+  if (!done) return;
+  requestRefresh();
+  emit('approved');
 }
 </script>
 

@@ -7,6 +7,7 @@ import NewTicketDialog from './components/NewTicketDialog.vue';
 import StateMessage from './components/StateMessage.vue';
 import ToastStack from './components/ToastStack.vue';
 import { apps } from './composables/apps';
+import { useLeaveTicket } from './composables/leave';
 import { useOverlay } from './composables/overlay';
 import { visibleAppOfTicketId } from './composables/privacy';
 import { useShortcuts } from './composables/shortcuts';
@@ -22,12 +23,7 @@ useShortcuts({
   newTicket: () => newTicket.open(currentAppKey() ?? '1'),
   focusSearch: () => document.getElementById('global-search')?.focus(),
   goOverview: () => void router.push('/'),
-  back: () => {
-    if (route.name !== 'ticket') return;
-    const appKey = currentAppKey();
-    if (window.history.state?.back) router.back();
-    else void router.push(appKey ? `/a/${appKey}` : '/');
-  },
+  back: useLeaveTicket(),
 });
 
 // The app the user is looking at: the app page, or the app of the open ticket (by id prefix).
