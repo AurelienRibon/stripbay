@@ -30,19 +30,39 @@ Long body: `--body-file <path>` or `--body-file -` (stdin, heredoc). A title sta
    on `next -t bug --claim` until it reports nothing left, finishing each ticket before the next. When nothing
    is ready, relay what `next` says is blocked or in review instead of "nothing to do".
 2. Read the whole ticket, including the user's comments in the timeline: they are instructions.
-3. Work on a branch (never on main). The branch and your session id are recorded automatically at each `docket`
-   call made from the repo, so the user can resume your session from the ticket.
+3. Work in a git worktree of your own, one per ticket, on a new branch cut from the up-to-date default branch
+   (EnterWorktree, or `git worktree add <repo>/.claude/worktrees/<name> -b <branch> <default-branch>`). Never
+   switch branches or commit in the main checkout: other sessions share it. Only exception: the ticket asks for
+   the main checkout. Run `docket` from inside the worktree: the branch and your session id are recorded at each
+   call, so the user can resume your session from the ticket.
 4. Journal the major steps as they happen, not at the end:
    `docket log <id> progress|problem|solution|decision "<title>" [--body "<md>"] [--attach <file>::<caption>]`
 5. Finish: `docket done <id> "<one-line result>" --body "<md>" --attach ... [--pr <url>]` moves it to review.
-   Only the user sets `done`.
+   Only the user sets `done`. Then watch it (next section).
 6. Stuck on something only the user can decide: `docket ask <id> "<question>"` (ticket goes to blocked), then
    move to another ticket or stop. Do not guess on product decisions, do not block on what you can find out.
-   Once the user has answered (their comment is in the timeline, the ticket is usually back in todo),
-   `docket claim <id>` resumes it.
+   Watch it too (next section): the answer comes back through `docket wait`.
 
 A ticket held by another live session is not yours: a refused claim or write means leave it and take another
 one. `--force` only when the user asks you to take that ticket over.
+
+## After `done` or `ask`: watch your tickets
+
+Run `docket wait <id>...` with Bash `run_in_background: true`, `timeout: 7200000`. ONE `wait` for all your pending
+tickets (`docket wait STOIC-12 STOIC-14`), never one per ticket. It exits as soon as the user acts, so its exit
+notification IS the event: read its output, act, then relaunch it with the `Relaunch:` line it prints last (same
+after a timeout, without commenting). A new ticket to watch while a `wait` runs: TaskStop that `wait` by its task
+id, then ONE `wait` on the union.
+
+- `approved`: the work is accepted, land it.
+  - Ticket with a PR: the repo's PR flow decides (the `pr` skill), merge nothing yourself.
+  - No PR: update your branch from the default branch if it moved and rerun the checks, merge it from the main
+    checkout (`git -C <main-checkout> merge <branch>`), apply the repo's post-merge steps if its CLAUDE.md has
+    some, then remove your worktree and delete the branch. If the main checkout is dirty or not on the default
+    branch, do not force it: say so to the user.
+  - Log one `progress` line saying where it landed.
+- `sent back`, `answered`, `comment`: the text is an instruction. `docket claim <id>`, do it, `done` again.
+- `dropped`: stop. Remove the worktree, keep the branch.
 
 ## What goes in the journal
 
