@@ -6,7 +6,7 @@ import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { updateTicket } from '../lib/api';
-import { CLOSED, KIND_META } from '../lib/meta';
+import { CLOSED } from '../lib/meta';
 import { awaitingMerge } from '../lib/prs';
 import AppDot from './AppDot.vue';
 import ApproveButton from './ApproveButton.vue';
@@ -17,8 +17,8 @@ import RelTime from './RelTime.vue';
 import StatusMenu from './StatusMenu.vue';
 import TypeIcon from './TypeIcon.vue';
 
-// One row per ticket: the title on the full width, the last journal entry under it. The whole row opens
-// the ticket; status and priority change in place, and a ticket in review is approved from here.
+// One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
+// priority change in place, and a ticket in review is approved from here.
 // A spinner before the title says a language model is rewriting it.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean }>();
 
@@ -45,7 +45,7 @@ async function setPriority(priority: Priority): Promise<void> {
 
     <span class="main">
       <LoaderCircle v-if="ticket.rewriting" class="rewriting" aria-label="Being rewritten" />
-      <RouterLink :to="`/t/${ticket.id}`" class="link" data-nav>{{ ticket.title }}</RouterLink>
+      <RouterLink :to="`/t/${ticket.id}`" class="link truncate" data-nav>{{ ticket.title }}</RouterLink>
       <span v-for="tag in ticket.tags.slice(0, 3)" :key="tag" class="tag">{{ tag }}</span>
     </span>
 
@@ -62,29 +62,19 @@ async function setPriority(priority: Priority): Promise<void> {
     </span>
 
     <RelTime :at="ticket.updatedAt" class="time" />
-
-    <span v-if="ticket.lastEvent" class="last">
-      <component
-        :is="KIND_META[ticket.lastEvent.kind].icon"
-        :class="['kind', `tone-${KIND_META[ticket.lastEvent.kind].tone}`]"
-      />
-      <span class="truncate">{{ ticket.lastEvent.title }}</span>
-    </span>
   </div>
 </template>
 
 <style scoped>
-/* The first line is 24px high whatever wraps under it: controls, id and time stay level with the title. */
 .row {
   position: relative;
   display: grid;
   grid-template-columns: 24px 76px 24px 16px minmax(0, 1fr) auto 76px;
-  align-items: start;
-  gap: 1px 8px;
-  min-height: 40px;
-  padding: 8px 12px 8px 8px;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px 0 8px;
   border-radius: var(--radius-sm);
-  line-height: 24px;
   transition: background-color 120ms var(--ease-out);
 }
 
@@ -108,39 +98,28 @@ async function setPriority(priority: Priority): Promise<void> {
   font-weight: 500;
 }
 
-.type {
-  margin-top: 4px;
-}
-
-/* The title wraps on a second line before it is cut. */
 .main {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-  padding: 2px 0;
-  line-height: 20px;
-  text-wrap: pretty;
 }
 
+/* A long line is hard to read: the title stops after about 90 characters, earlier when the row is narrow. */
 .link {
-  margin-right: 6px;
+  max-width: 76ch;
   color: var(--ink);
   font-weight: 500;
 }
 
 .tag {
-  margin-right: 6px;
-  vertical-align: 1px;
+  flex: none;
 }
 
 .rewriting {
+  flex: none;
   width: 13px;
   height: 13px;
-  margin-right: 6px;
-  vertical-align: -2px;
   color: var(--accent);
   animation: spin 900ms linear infinite;
 }
@@ -167,30 +146,11 @@ async function setPriority(priority: Priority): Promise<void> {
   color: var(--ink-3);
 }
 
-.last {
-  grid-column: 5 / -1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--ink-3);
-  font-size: var(--text-sm);
-  line-height: 18px;
-}
-
-.kind {
-  flex: none;
-  width: 13px;
-  height: 13px;
-  color: var(--tone);
-}
-
 .meta {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  min-height: 24px;
   color: var(--ink-3);
   font-size: var(--text-sm);
 }
