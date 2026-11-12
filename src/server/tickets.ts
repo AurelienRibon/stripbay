@@ -24,11 +24,14 @@ export function ticketRoutes(ctx: ServerContext) {
   return {
     '/api/tickets': {
       GET: guarded(ctx, (req) => json(listTickets(store, ticketFilter(ctx, new URL(req.url)), ctx.live()))),
-      // ?rewrite=1: the title is a line typed in a hurry, a model turns it into a title and a description.
+      // ?rewrite=1: the title is a line typed in a hurry, a model turns it into a title and a description,
+      // and picks the type and the priority the request leaves out.
       POST: guarded(ctx, async (req) => {
         const { ticket: input, attachments } = await parseNewTicketRequest(req);
         const ticket = createTicket(store, input, USER, attachments);
-        if (new URL(req.url).searchParams.get('rewrite') === '1') rewriteInBackground(ctx, ticket);
+        if (new URL(req.url).searchParams.get('rewrite') === '1') {
+          rewriteInBackground(ctx, ticket, { type: input.type === undefined, priority: input.priority === undefined });
+        }
         return json(getTicketDetail(store, ticket.id, ctx.live()), 201);
       }),
     },

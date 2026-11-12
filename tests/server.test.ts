@@ -61,12 +61,14 @@ describe('HTTP API', () => {
 
     const rewritten = await waitForTicket(created.id, (ticket) => ticket.title !== typed);
     expect(rewritten).toMatchObject({ title: 'Short title', body: `About STOIC: ${typed}` });
+    expect(rewritten).toMatchObject({ type: 'bug', priority: 'high' }); // left out of the request: picked by the model
     expect(rewritten.events.at(-1)).toMatchObject({ kind: 'system', body: typed });
 
-    const lines = { app: 'stoic', title: 'chart glitch', body: 'only on phones' };
+    const lines = { app: 'stoic', title: 'chart glitch', body: 'only on phones', type: 'chore', priority: 'low' };
     const several = await api<TicketDetail>('POST', '/api/tickets?rewrite=1', lines);
     const whole = await waitForTicket(several.id, (ticket) => ticket.title !== lines.title);
-    expect(whole.body).toBe('About STOIC: chart glitch\nonly on phones');
+    expect(whole.body).toBe('About STOIC, a chore: chart glitch\nonly on phones');
+    expect(whole).toMatchObject({ type: 'chore', priority: 'low' });
     expect(whole.events.at(-1)?.body).toBe('chart glitch\nonly on phones');
 
     const plain = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Left as typed' });
@@ -279,7 +281,13 @@ describe('HTTP API', () => {
 
 const fakeRewriter: TicketRewriter = async (draft) => {
   if (draft.text === 'boom') throw new Error('The model is down');
-  return { title: 'Short title', body: `About ${draft.app.name}: ${draft.text}` };
+  const chosen = draft.type ? `, a ${draft.type}` : '';
+  return {
+    title: 'Short title',
+    body: `About ${draft.app.name}${chosen}: ${draft.text}`,
+    type: 'bug',
+    priority: 'high',
+  };
 };
 
 async function waitForTicket(id: string, done: (ticket: TicketDetail) => boolean): Promise<TicketDetail> {

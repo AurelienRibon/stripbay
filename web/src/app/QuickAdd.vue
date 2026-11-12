@@ -14,14 +14,15 @@ import { splitTitle } from '../lib/entry';
 
 // A few words, type, priority, Enter: the fastest way to note a ticket. The field grows with what is
 // typed (Shift+Enter starts a new line: the first line is the title, the rest the description) and takes
-// pasted or dropped screenshots. Type and priority stick between adds. The field is never disabled, so
-// it keeps the focus and the next ticket can be typed right away.
+// pasted or dropped screenshots. Type and priority start on auto (null): the server picks them from the
+// text while it rewrites the ticket. A choice sticks between adds. The field is never disabled, so it
+// keeps the focus and the next ticket can be typed right away.
 const props = defineProps<{ appKey: string }>();
 const emit = defineEmits<{ created: [id: string] }>();
 
 const text = ref('');
-const type = ref<TicketType>('feature');
-const priority = ref<Priority>('normal');
+const type = ref<TicketType | null>(null);
+const priority = ref<Priority | null>(null);
 const saving = ref(false);
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;
@@ -33,7 +34,12 @@ async function add(): Promise<void> {
   const sent = pending.value;
   const ticket = await attempt(() =>
     createTicket(
-      { app: props.appKey, ...splitTitle(submitted), type: type.value, priority: priority.value },
+      {
+        app: props.appKey,
+        ...splitTitle(submitted),
+        type: type.value ?? undefined,
+        priority: priority.value ?? undefined,
+      },
       { rewrite: true, files: files.value },
     ),
   );
@@ -73,8 +79,8 @@ function onEnter(event: KeyboardEvent): void {
         @paste="attachments.onPaste"
       />
       <AttachButton compact @pick="attachments.add" />
-      <TypeMenu :type="type" labelled @select="type = $event" />
-      <PriorityMenu :priority="priority" labelled @select="priority = $event" />
+      <TypeMenu :type="type" labelled auto @select="type = $event" @auto="type = null" />
+      <PriorityMenu :priority="priority" labelled auto @select="priority = $event" @auto="priority = null" />
       <button type="submit" class="btn btn-sm btn-primary" :disabled="!text.trim() || saving">
         Add
         <CornerDownLeft />

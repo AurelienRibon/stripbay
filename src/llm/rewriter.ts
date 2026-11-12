@@ -3,11 +3,12 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { anthropicApiKey } from '../core/config';
 import type { TicketDraft, TicketRewrite, TicketRewriter } from '../core/rewrite';
+import { PRIORITIES, TICKET_TYPES } from '../core/types';
 
 const MODEL = 'claude-sonnet-5-5';
 const TIMEOUT_MS = 30_000;
 
-// Rewrites quick add tickets with Claude Sonnet. The key is read at each call, so it can be added or changed
+// Rewrites quick add tickets with Claude Sonnet, which also tells their type and priority. The key is read at each call, so it can be added or changed
 // while the server runs; without one, tickets stay as typed.
 export function claudeRewriter(home: string): TicketRewriter {
   return async (draft) => {
@@ -34,16 +35,26 @@ async function rewrite(client: Anthropic, draft: TicketDraft): Promise<TicketRew
 const Rewrite = z.object({
   title: z.string(),
   body: z.string(),
+  type: z.enum(TICKET_TYPES),
+  priority: z.enum(PRIORITIES),
 });
 
 const SYSTEM = `You turn a line typed in a hurry into a ticket of a personal ticket manager. A coding agent picks \
 the ticket up later, and the author reads it as their own words.
 
-Return two fields:
+Return four fields:
 - title: the expected outcome in ten words at most, without a final period or a "bug:" style prefix. \
 It names the thing and what changes, the rest goes to the body.
 - body: what the line says, reworded in clean markdown so it is quick to read: what is wanted, then every \
 detail, constraint, doubt or example the line gives. No headings. It is about as long as the line, or shorter.
+- type: "bug" when something that exists misbehaves, "feature" for something new or a change in how the app \
+behaves, "idea" for a thought to explore that the author has not decided to do, "chore" for upkeep that \
+changes nothing for the users of the app (cleanup, dependencies, tooling, docs). When the author chose the \
+type, it comes with the line: return it unchanged.
+- priority: how much the ticket matters, judged from the line alone. "urgent" when the app is unusable, data \
+or money is being lost, or the author says it cannot wait. "high" when it hurts in everyday use or the author \
+insists on it. "low" when it is cosmetic, minor, or for some day. "normal" for everything else, and whenever \
+the line does not tell.
 
 The body is a faithful rewording, never an expansion. Everything in it comes from the line: the agent takes \
 each sentence as an instruction from the author, so a requirement, step, cause, check or piece of advice the \
@@ -57,5 +68,6 @@ Write both fields in the language of the typed line.`;
 
 function describe(draft: TicketDraft): string {
   const app = draft.app.description ? `${draft.app.name} (${draft.app.description})` : draft.app.name;
-  return `App: ${app}\nTicket type: ${draft.type}\nTyped line:\n${draft.text}`;
+  const type = draft.type ? `Ticket type, chosen by the author: ${draft.type}\n` : '';
+  return `App: ${app}\n${type}Typed line:\n${draft.text}`;
 }
