@@ -74,7 +74,10 @@ export function createApp(store: Store, input: NewApp): App {
   if (exists) throw new DocketError('conflict', `An app already uses the key "${key}" or the prefix "${prefix}"`);
   const appCount = store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM apps').get()?.n ?? 0;
   store.db
-    .query('INSERT INTO apps (key, name, prefix, color, description, paths, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .query(
+      `INSERT INTO apps (key, name, prefix, color, description, paths, private, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
     .run(
       key,
       requireText(input.name, 'App name'),
@@ -82,6 +85,7 @@ export function createApp(store: Store, input: NewApp): App {
       input.color === undefined ? (APP_COLORS[appCount % APP_COLORS.length] ?? '#6366f1') : checkColor(input.color),
       input.description?.trim() ?? '',
       JSON.stringify((input.paths ?? []).map(normalizePath)),
+      input.private ? 1 : 0,
       nowIso(),
     );
   return getApp(store, key);
@@ -95,11 +99,22 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
     color: patch.color === undefined ? app.color : checkColor(patch.color),
     description: patch.description === undefined ? app.description : patch.description.trim(),
     paths: patch.paths === undefined ? app.paths : patch.paths.map(normalizePath),
+    private: patch.private ?? app.private,
   };
   store.db
-    .query('UPDATE apps SET name = ?, color = ?, description = ?, paths = ? WHERE key = ?')
-    .run(next.name, next.color, next.description, JSON.stringify(next.paths), app.key);
+    .query('UPDATE apps SET name = ?, color = ?, description = ?, paths = ?, private = ? WHERE key = ?')
+    .run(next.name, next.color, next.description, JSON.stringify(next.paths), next.private ? 1 : 0, app.key);
   return next;
+}
+
+// Only an app without tickets can go: ticket ids carry its prefix and must stay unique for good.
+export function deleteApp(store: Store, ref: string): void {
+  const app = getApp(store, ref);
+  const { changes } = store.db
+    .query('DELETE FROM apps WHERE key = ? AND NOT EXISTS (SELECT 1 FROM tickets WHERE app = ?)')
+    .run(app.key, app.key);
+  if (!changes)
+    throw new DocketError('conflict', `App "${app.key}" still has tickets: only an empty app can be deleted`);
 }
 
 interface AppRow {
@@ -109,6 +124,7 @@ interface AppRow {
   color: string;
   description: string;
   paths: string;
+  private: number;
   next_seq: number;
   created_at: string;
 }
@@ -121,6 +137,7 @@ function toApp(row: AppRow): App {
     color: row.color,
     description: row.description,
     paths: parseStringList(row.paths),
+    private: row.private === 1,
     createdAt: row.created_at,
   };
 }

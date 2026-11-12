@@ -26,6 +26,7 @@ export function parseNewApp(body: unknown): NewApp {
     color: optText(fields, 'color'),
     description: optText(fields, 'description'),
     paths: optList(fields, 'paths'),
+    private: optBoolean(fields, 'private'),
   };
 }
 
@@ -36,6 +37,7 @@ export function parseAppPatch(body: unknown): AppPatch {
     color: optText(fields, 'color'),
     description: optText(fields, 'description'),
     paths: optList(fields, 'paths'),
+    private: optBoolean(fields, 'private'),
   };
 }
 
@@ -121,6 +123,13 @@ function optText(fields: Fields, key: string): string | undefined {
 
 function optNullableText(fields: Fields, key: string): string | null | undefined {
   return fields[key] === null ? null : optText(fields, key);
+}
+
+function optBoolean(fields: Fields, key: string): boolean | undefined {
+  const value = fields[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'boolean') throw new DocketError('invalid', `"${key}" must be true or false`);
+  return value;
 }
 
 function optEnum<T extends string>(fields: Fields, key: string, allowed: readonly T[]): T | undefined {

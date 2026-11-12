@@ -11,6 +11,8 @@ interface AppFlags {
   color?: string;
   path?: string[];
   desc?: string;
+  private?: boolean;
+  public?: boolean;
 }
 
 export function apps(args: string[]): string {
@@ -28,6 +30,8 @@ export function app(args: string[]): string {
     color: { type: 'string' },
     path: { type: 'string', multiple: true },
     desc: { type: 'string' },
+    private: { type: 'boolean' },
+    public: { type: 'boolean' },
   });
   expectPositionals('app', positionals, 2, 2);
   const action = arg(positionals, 0);
@@ -45,6 +49,7 @@ function addApp(key: string, flags: AppFlags): string {
     color: flags.color,
     description: flags.desc,
     paths: flags.path,
+    private: privacyOf(flags),
   });
   return `Created app ${created.key}, tickets will be ${created.prefix}-1, ${created.prefix}-2...`;
 }
@@ -56,6 +61,14 @@ function editApp(key: string, flags: AppFlags): string {
     color: flags.color,
     description: flags.desc,
     paths: flags.path,
+    private: privacyOf(flags),
   });
   return `Updated app ${updated.key}`;
+}
+
+// --private or --public, undefined when neither is given.
+function privacyOf(flags: AppFlags): boolean | undefined {
+  if (flags.private && flags.public) throw new DocketError('invalid', 'Use either --private or --public, not both');
+  if (flags.private) return true;
+  return flags.public ? false : undefined;
 }

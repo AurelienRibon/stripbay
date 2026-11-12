@@ -1,11 +1,12 @@
 import { computed, onBeforeUnmount, ref, watchEffect } from 'vue';
-import { apps, needsYouCount } from './apps';
+import { needsYouCount } from './apps';
+import { visibleApps } from './privacy';
 
 const page = ref('');
 
 // The tab title: what needs the owner, then the page, so a background tab still tells him.
 export const documentTitle = computed(() => {
-  const waiting = (apps.data.value ?? []).reduce((sum, app) => sum + needsYouCount(app), 0);
+  const waiting = visibleApps.value.reduce((sum, app) => sum + needsYouCount(app), 0);
   return [waiting ? `(${waiting})` : '', page.value, page.value ? '| Docket' : 'Docket'].filter(Boolean).join(' ');
 });
 

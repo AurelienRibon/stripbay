@@ -3,9 +3,9 @@ import { X } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Priority, TicketStatus, TicketType } from '../../../src/core/types';
-import { apps } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
+import { visibleApps, visibleAppsByKey } from '../composables/privacy';
 import { createTicket } from '../lib/api';
 import { PRIORITIES, PRIORITY_META, TYPE_META, TYPES } from '../lib/meta';
 import AppDot from './AppDot.vue';
@@ -33,13 +33,11 @@ const titleField = ref<HTMLInputElement>();
 
 // Ideas start in the backlog, like on the command line, until a status is picked.
 const status = computed(() => chosenStatus.value ?? (type.value === 'idea' ? 'backlog' : 'todo'));
-const appList = computed(() => apps.data.value ?? []);
-// The app of `?new=<key>`, else the first one, until the user picks another.
+// The app picked, else the app of `?new=<key>`, else the first one: always an app on screen.
 const app = computed(
   () =>
-    chosenApp.value ??
-    appList.value.find((candidate) => candidate.key === overlay.value.value)?.key ??
-    appList.value[0]?.key ??
+    [chosenApp.value, overlay.value.value].find((key) => key !== null && visibleAppsByKey.value.has(key)) ??
+    visibleApps.value[0]?.key ??
     '',
 );
 
@@ -106,13 +104,13 @@ async function submit(): Promise<void> {
         </button>
       </header>
 
-      <p v-if="!appList.length" class="notice">
+      <p v-if="!visibleApps.length" class="notice">
         Register an app first: <code>docket app add &lt;key&gt; --name &lt;Name&gt; --prefix &lt;P&gt;</code>
       </p>
 
       <div class="apps" role="radiogroup" aria-label="App">
         <button
-          v-for="candidate in appList"
+          v-for="candidate in visibleApps"
           :key="candidate.key"
           type="button"
           role="radio"

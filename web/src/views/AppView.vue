@@ -4,11 +4,13 @@ import { computed, ref, watch } from 'vue';
 import type { TicketStatus, TicketSummary, TicketType } from '../../../src/core/types';
 import QuickAdd from '../app/QuickAdd.vue';
 import StatusGroup from '../app/StatusGroup.vue';
+import DeleteApp from '../app/DeleteApp.vue';
 import AppDot from '../components/AppDot.vue';
 import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
-import { apps, appsByKey, needsYouCount, openCount } from '../composables/apps';
+import { apps, needsYouCount, openCount, ticketCount } from '../composables/apps';
 import { useOverlay } from '../composables/overlay';
+import { visibleAppsByKey } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { fetchTickets } from '../lib/api';
@@ -20,7 +22,8 @@ const tickets = useResource(
   () => fetchTickets({ app: props.appKey }),
   () => props.appKey,
 );
-const app = computed(() => appsByKey.value.get(props.appKey));
+// A hidden private app reads as unknown, and its tickets wait until the app shows.
+const app = computed(() => visibleAppsByKey.value.get(props.appKey));
 usePageTitle(() => app.value?.name ?? props.appKey);
 const unknownApp = computed(() => !apps.loading.value && !app.value);
 
@@ -120,6 +123,7 @@ function plural(type: TicketType): string {
             <Pencil />
             Edit app
           </button>
+          <DeleteApp v-if="!ticketCount(app)" :app="app" />
         </div>
         <p v-if="apps.loading.value" class="description">
           <span class="skeleton" style="width: 320px; height: 10px" />
@@ -157,7 +161,7 @@ function plural(type: TicketType): string {
         <StateMessage v-if="tickets.error.value && !tickets.data.value" title="Could not load the tickets" tone="error">
           {{ tickets.error.value }}
         </StateMessage>
-        <div v-else-if="tickets.loading.value" class="skeletons" aria-label="Loading">
+        <div v-else-if="tickets.loading.value || !app" class="skeletons" aria-label="Loading">
           <div v-for="n in 7" :key="n" class="skeleton-row">
             <span class="skeleton" style="width: 60px; height: 10px" />
             <span class="skeleton" :style="{ width: `${30 + ((n * 17) % 40)}%`, height: '10px' }" />

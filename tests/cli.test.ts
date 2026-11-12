@@ -74,6 +74,24 @@ describe('CLI', () => {
     expect((await runCli(home, ['list', '--bogus'])).stderr).toBe('docket: Unknown option "--bogus"\n');
   }, 30_000);
 
+  test('marks private apps in the app list and edits the flag', async () => {
+    const home = tempDir();
+    await runCli(home, ['app', 'add', 'loto', '--name', 'Loto', '--prefix', 'LOTO', '--private']);
+    await runCli(home, ['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC']);
+    expect((await runCli(home, ['apps'])).stdout).toBe(
+      [
+        'loto   LOTO   Loto (no open ticket)  private  no path',
+        'stoic  STOIC  STOIC (no open ticket)  no path',
+        '',
+      ].join('\n'),
+    );
+    await runCli(home, ['app', 'edit', 'loto', '--public']);
+    expect((await runCli(home, ['apps'])).stdout).not.toContain('private');
+    expect((await runCli(home, ['app', 'edit', 'loto', '--private', '--public'])).stderr).toBe(
+      'docket: Use either --private or --public, not both\n',
+    );
+  }, 30_000);
+
   test('splits a link from its label on the last "::" and validates PR URLs', async () => {
     const home = tempDir();
     await runCli(home, ['app', 'add', 'loto', '--name', 'Loto', '--prefix', 'LOTO']);

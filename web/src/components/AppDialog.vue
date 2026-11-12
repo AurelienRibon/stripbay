@@ -3,9 +3,10 @@ import { X } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { APP_COLORS } from '../../../src/core/types';
-import { apps, appsByKey } from '../composables/apps';
+import { apps } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
+import { hidePrivate, visibleAppsByKey } from '../composables/privacy';
 import { createApp, updateApp } from '../lib/api';
 import ModalDialog from './ModalDialog.vue';
 
@@ -15,7 +16,9 @@ const createOverlay = useOverlay('new-app');
 const editOverlay = useOverlay('edit-app');
 const router = useRouter();
 
-const editing = computed(() => (editOverlay.value.value ? appsByKey.value.get(editOverlay.value.value) : undefined));
+const editing = computed(() =>
+  editOverlay.value.value ? visibleAppsByKey.value.get(editOverlay.value.value) : undefined,
+);
 const creating = computed(() => createOverlay.value.value !== null);
 const open = computed(() => creating.value || editing.value !== undefined);
 
@@ -25,6 +28,7 @@ const prefixInput = ref<string | null>(null);
 const color = ref('');
 const description = ref('');
 const paths = ref('');
+const isPrivate = ref(false);
 const saving = ref(false);
 const error = ref('');
 const nameField = ref<HTMLInputElement>();
@@ -61,6 +65,7 @@ function reset(): void {
   color.value = app?.color ?? APP_COLORS[(apps.data.value?.length ?? 0) % APP_COLORS.length] ?? '';
   description.value = app?.description ?? '';
   paths.value = app?.paths.join('\n') ?? '';
+  isPrivate.value = app?.private ?? false;
 }
 
 function close(): void {
@@ -80,6 +85,7 @@ async function submit(): Promise<void> {
       .split('\n')
       .map((path) => path.trim())
       .filter(Boolean),
+    private: isPrivate.value,
   };
   try {
     const app = editing.value;
@@ -88,7 +94,8 @@ async function submit(): Promise<void> {
     draftFor = null;
     requestRefresh();
     if (app) close();
-    else await router.push(`/a/${key.value}`);
+    // A private app created while they are hidden has no page to land on.
+    else await router.push(isPrivate.value && hidePrivate.value ? '/' : `/a/${key.value}`);
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : String(failure);
   } finally {
@@ -180,6 +187,12 @@ function plain(text: string): string {
         <span class="hint">One per line. Agents working inside them file tickets to this app.</span>
       </label>
 
+      <label class="check">
+        <input v-model="isPrivate" type="checkbox" />
+        <span class="label">Private</span>
+        <span class="hint">Hidden when private apps are hidden.</span>
+      </label>
+
       <footer class="foot">
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <button type="button" class="btn btn-ghost" @click="close">Cancel</button>
@@ -247,6 +260,21 @@ function plain(text: string): string {
 .hint {
   color: var(--ink-3);
   font-size: var(--text-xs);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  cursor: pointer;
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .colors {

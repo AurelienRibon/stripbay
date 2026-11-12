@@ -109,6 +109,7 @@ function appLine(app: AppWithCounts, keyWidth: number, prefixWidth: number): str
     app.key.padEnd(keyWidth),
     app.prefix.padEnd(prefixWidth),
     `${app.name} (${counts || 'no open ticket'})`,
+    ...(app.private ? ['private'] : []),
   ];
   return `${columns.join('  ')}  ${paths}`;
 }

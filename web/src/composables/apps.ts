@@ -19,6 +19,10 @@ export function openCount(app: AppWithCounts): number {
   return backlog + todo + doing + blocked + review;
 }
 
+export function ticketCount(app: AppWithCounts): number {
+  return Object.values(app.counts).reduce((total, count) => total + count, 0);
+}
+
 export function needsYouCount(app: AppWithCounts): number {
   return app.counts.blocked + app.counts.review;
 }

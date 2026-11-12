@@ -45,12 +45,13 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'app',
     usage: [
-      'docket app add <key> --name <name> --prefix <P> [--color #hex] [--path <dir>]... [--desc <text>]',
-      'docket app edit <key> [--name <name>] [--color #hex] [--path <dir>]... [--desc <text>]',
+      'docket app add <key> --name <name> --prefix <P> [--color #hex] [--path <dir>]... [--desc <text>] [--private]',
+      'docket app edit <key> [--name <name>] [--color #hex] [--path <dir>]... [--desc <text>] [--private|--public]',
     ],
     about: 'Register or edit an app. --path dirs are used to infer the app from the cwd.',
     notes: [
       'edit --path replaces the whole path list.',
+      '--private: the web UI leaves the app out while the owner hides private apps. The CLI shows it as usual.',
       'Example: docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic',
     ],
   },

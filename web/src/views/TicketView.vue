@@ -7,9 +7,10 @@ import PriorityMenu from '../components/PriorityMenu.vue';
 import StateMessage from '../components/StateMessage.vue';
 import StatusMenu from '../components/StatusMenu.vue';
 import TypeMenu from '../components/TypeMenu.vue';
-import { appOfTicketId, appsByKey } from '../composables/apps';
+import { apps, appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
+import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { attempt } from '../composables/toast';
@@ -31,7 +32,11 @@ const detail = useResource(
   () => fetchTicket(props.ticketId),
   () => props.ticketId,
 );
-const ticket = computed(() => detail.data.value);
+// A ticket of a hidden private app reads as missing, once the apps tell which ones are private.
+const ticket = computed(() => (detail.data.value && isVisible(detail.data.value) ? detail.data.value : undefined));
+const missing = computed(
+  () => detail.notFound.value || (detail.data.value !== undefined && !ticket.value && !apps.loading.value),
+);
 const app = computed(() => (ticket.value ? appsByKey.value.get(ticket.value.app) : undefined));
 usePageTitle(() => (ticket.value ? `${ticket.value.id} ${ticket.value.title}` : props.ticketId.toUpperCase()));
 
@@ -44,7 +49,7 @@ const report = computed(
   () => artifacts.value.find((item) => String(item.artifact.id) === reportOverlay.value.value)?.artifact ?? null,
 );
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
-const missingApp = computed(() => appOfTicketId(props.ticketId));
+const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
 
 async function retry(): Promise<void> {
@@ -72,7 +77,7 @@ function openArtifact(artifact: Artifact): void {
 
 <template>
   <div class="page">
-    <StateMessage v-if="detail.notFound.value" :title="`${ticketId.toUpperCase()} not found`" class="missing">
+    <StateMessage v-if="missing" :title="`${ticketId.toUpperCase()} not found`" class="missing">
       It was deleted, or never existed.
       <RouterLink v-if="missingApp" :to="`/a/${missingApp.key}`" class="btn btn-sm"
         >Open {{ missingApp.name }}</RouterLink

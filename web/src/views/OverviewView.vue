@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount } from 'vue';
 import type { TicketDetail, TicketSummary } from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
 import { apps } from '../composables/apps';
+import { isVisible, isVisibleSession, visibleApps } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { fetchActivity, fetchLiveSessions, fetchTicket, fetchTickets } from '../lib/api';
 import ActivityFeed from '../overview/ActivityFeed.vue';
@@ -23,21 +24,24 @@ const activity = useResource(() => fetchActivity(120));
 const poll = setInterval(() => void sessions.reload(), SESSION_POLL_MS);
 onBeforeUnmount(() => clearInterval(poll));
 
+const waiting = computed(() => (needsYou.data.value ?? []).filter(isVisible));
 const workingSorted = computed(() =>
-  [...(working.data.value ?? [])].sort((a, b) => lastMove(b).localeCompare(lastMove(a))),
+  (working.data.value ?? []).filter(isVisible).sort((a, b) => lastMove(b).localeCompare(lastMove(a))),
 );
-const untracked = computed(() => (sessions.data.value ?? []).filter((session) => !session.ticketIds.length));
+const untracked = computed(() =>
+  (sessions.data.value ?? []).filter((session) => !session.ticketIds.length && isVisibleSession(session)),
+);
 const journal = computed(() =>
-  (activity.data.value ?? []).filter((item) => item.kind !== 'system').slice(0, ACTIVITY_SHOWN),
+  (activity.data.value ?? []).filter((item) => item.kind !== 'system' && isVisible(item)).slice(0, ACTIVITY_SHOWN),
 );
 const breakdown = computed(() => {
-  const tickets = needsYou.data.value ?? [];
+  const tickets = waiting.value;
   const questions = tickets.filter((ticket) => ticket.status === 'blocked').length;
   const reviews = tickets.length - questions;
   const parts = [plural(questions, 'question'), reviews ? `${reviews} to review` : ''].filter(Boolean);
   return parts.join(', ');
 });
-const firstLaunch = computed(() => !apps.loading.value && !apps.data.value?.length);
+const firstLaunch = computed(() => !apps.loading.value && !visibleApps.value.length);
 </script>
 
 <script lang="ts">
@@ -71,18 +75,18 @@ function lastMove(ticket: TicketSummary): string {
         <section class="section">
           <h2 class="heading">
             Needs you
-            <span v-if="needsYou.data.value?.length" class="count num attention">{{ needsYou.data.value.length }}</span>
+            <span v-if="waiting.length" class="count num attention">{{ waiting.length }}</span>
             <span v-if="breakdown" class="breakdown">{{ breakdown }}</span>
           </h2>
           <StateMessage v-if="needsYou.error.value && !needsYou.data.value" title="Could not load" tone="error">
             {{ needsYou.error.value }}
           </StateMessage>
           <div v-else-if="needsYou.loading.value" class="skeleton block" style="height: 180px" />
-          <p v-else-if="!needsYou.data.value?.length" class="quiet">
+          <p v-else-if="!waiting.length" class="quiet">
             Nothing waits on you. Agent questions and finished work to review show up here.
           </p>
           <div v-else class="stack">
-            <NeedsYouItem v-for="ticket in needsYou.data.value" :key="ticket.id" :ticket="ticket" />
+            <NeedsYouItem v-for="ticket in waiting" :key="ticket.id" :ticket="ticket" />
           </div>
         </section>
 
