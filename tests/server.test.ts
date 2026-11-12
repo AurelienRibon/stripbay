@@ -51,6 +51,20 @@ describe('HTTP API', () => {
     expect(await gone.json()).toEqual({ error: 'Ticket STOIC-1 not found' });
   });
 
+  test('deletes an app only when it has no tickets', async () => {
+    await api('POST', '/api/apps', { key: 'tmp', name: 'Tmp', prefix: 'TMP' });
+    await api('POST', '/api/tickets', { app: 'tmp', title: 'Keeps the app alive' });
+    const refused = await fetch(`${base}/api/apps/tmp`, { method: 'DELETE' });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: 'App "tmp" still has tickets: only an empty app can be deleted' });
+
+    await api('DELETE', '/api/tickets/TMP-1');
+    expect(await api('DELETE', '/api/apps/tmp')).toEqual({ ok: true });
+    const apps = await api<AppWithCounts[]>('GET', '/api/apps');
+    expect(apps.map((app) => app.key)).toEqual(['stoic']);
+    expect((await fetch(`${base}/api/apps/tmp`, { method: 'DELETE' })).status).toBe(404);
+  });
+
   test('validates input', async () => {
     const bad = await fetch(`${base}/api/tickets`, {
       method: 'POST',

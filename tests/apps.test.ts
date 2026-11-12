@@ -1,10 +1,19 @@
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { createApp, getApp, inferApp, listAppsWithCounts, resolveApp, updateApp } from '../src/core/apps';
+import {
+  createApp,
+  deleteApp,
+  getApp,
+  inferApp,
+  listApps,
+  listAppsWithCounts,
+  resolveApp,
+  updateApp,
+} from '../src/core/apps';
 import { USER } from '../src/core/context';
 import { openStore } from '../src/core/db';
-import { createTicket } from '../src/core/tickets';
+import { createTicket, deleteTicket } from '../src/core/tickets';
 import { tempDir, testStore } from './helpers';
 
 describe('apps', () => {
@@ -45,6 +54,16 @@ describe('apps', () => {
     const updated = updateApp(store, 'stoic', { name: 'Stoic', paths: ['/a', '/b'], color: '#ABCDEF' });
     expect(updated).toMatchObject({ name: 'Stoic', prefix: 'STOIC', paths: ['/a', '/b'], color: '#abcdef' });
     expect(updateApp(store, 'stoic', { paths: ['/c'] }).paths).toEqual(['/c']);
+  });
+
+  test('are deleted only when they have no tickets', () => {
+    const store = testStore();
+    const ticket = createTicket(store, { app: 'stoic', title: 'a' }, USER);
+    expect(() => deleteApp(store, 'stoic')).toThrow('still has tickets');
+    expect(() => deleteApp(store, 'nope')).toThrow('Unknown app "nope"');
+    deleteTicket(store, ticket.id);
+    deleteApp(store, 'STOIC');
+    expect(listApps(store)).toEqual([]);
   });
 
   test('count tickets per status', () => {

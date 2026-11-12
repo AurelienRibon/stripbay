@@ -4,10 +4,11 @@ import { computed, ref, watch } from 'vue';
 import type { TicketStatus, TicketSummary, TicketType } from '../../../src/core/types';
 import QuickAdd from '../app/QuickAdd.vue';
 import StatusGroup from '../app/StatusGroup.vue';
+import DeleteApp from '../app/DeleteApp.vue';
 import AppDot from '../components/AppDot.vue';
 import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
-import { apps, appsByKey, needsYouCount, openCount } from '../composables/apps';
+import { apps, appsByKey, needsYouCount, openCount, ticketCount } from '../composables/apps';
 import { useOverlay } from '../composables/overlay';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
@@ -120,6 +121,7 @@ function plural(type: TicketType): string {
             <Pencil />
             Edit app
           </button>
+          <DeleteApp v-if="!ticketCount(app)" :app="app" />
         </div>
         <p v-if="apps.loading.value" class="description">
           <span class="skeleton" style="width: 320px; height: 10px" />

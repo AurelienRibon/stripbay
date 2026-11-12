@@ -44,6 +44,10 @@ export function updateApp(key: string, patch: AppPatch): Promise<App> {
   return request('PATCH', `/api/apps/${encodeURIComponent(key)}`, JSON.stringify(patch));
 }
 
+export function deleteApp(key: string): Promise<{ ok: boolean }> {
+  return request('DELETE', `/api/apps/${encodeURIComponent(key)}`);
+}
+
 export function fetchTickets(query: TicketQuery): Promise<TicketSummary[]> {
   const params = new URLSearchParams();
   if (query.app) params.set('app', query.app);

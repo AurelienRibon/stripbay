@@ -1,8 +1,10 @@
 import type { BunRequest } from 'bun';
 import pkg from '../../package.json';
-import { createApp, listAppsWithCounts, updateApp } from '../core/apps';
+import { createApp, deleteApp, listAppsWithCounts, updateApp } from '../core/apps';
 import { guarded, json, type ServerContext } from './http';
 import { parseAppPatch, parseNewApp } from './input';
+
+type AppRequest = BunRequest<'/api/apps/:key'>;
 
 export function appRoutes(ctx: ServerContext) {
   return {
@@ -12,9 +14,13 @@ export function appRoutes(ctx: ServerContext) {
       POST: guarded(ctx, async (req) => json(createApp(ctx.store, parseNewApp(await req.json())), 201)),
     },
     '/api/apps/:key': {
-      PATCH: guarded(ctx, async (req: BunRequest<'/api/apps/:key'>) =>
+      PATCH: guarded(ctx, async (req: AppRequest) =>
         json(updateApp(ctx.store, req.params.key, parseAppPatch(await req.json()))),
       ),
+      DELETE: guarded(ctx, (req: AppRequest) => {
+        deleteApp(ctx.store, req.params.key);
+        return json({ ok: true });
+      }),
     },
   };
 }

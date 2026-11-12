@@ -102,6 +102,16 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
   return next;
 }
 
+// Only an app without tickets can go: ticket ids carry its prefix and must stay unique for good.
+export function deleteApp(store: Store, ref: string): void {
+  const app = getApp(store, ref);
+  const { changes } = store.db
+    .query('DELETE FROM apps WHERE key = ? AND NOT EXISTS (SELECT 1 FROM tickets WHERE app = ?)')
+    .run(app.key, app.key);
+  if (!changes)
+    throw new DocketError('conflict', `App "${app.key}" still has tickets: only an empty app can be deleted`);
+}
+
 interface AppRow {
   key: string;
   name: string;
