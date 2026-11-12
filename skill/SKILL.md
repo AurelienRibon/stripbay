@@ -38,9 +38,9 @@ Long body: `--body-file <path>` or `--body-file -` (stdin, heredoc). A title sta
    call, so the user can resume your session from the ticket.
 4. Journal the major steps as they happen, not at the end:
    `docket log <id> progress|problem|solution|decision "<title>" [--body "<md>"] [--attach <file>::<caption>]`
-5. Finish with a pull request, in every repo: push your branch and open the PR with the `pr` skill (it watches
-   CI and reviews), then `docket done <id> "<one-line result>" --pr <url> --body "<md>" --attach ...` moves the
-   ticket to review. Only the user sets `done`. Then watch it (next section). Nothing is ever merged locally
+5. Finish with a pull request, in every repo: push your branch and open the PR as the `pr` skill says, but do
+   not start its `pr.sh wait` (Docket watches the CI and the reviews of a ticket's PRs), then
+   `docket done <id> "<one-line result>" --pr <url> --body "<md>" --attach ...` moves the ticket to review. Only the user sets `done`. Then watch it (next section). Nothing is ever merged locally
    into the default branch. A ticket that changed no code (an analysis, a report) needs no PR.
    Several PRs for one ticket: repeat `--pr`. One PR for several tickets, or a PR that exists before the work
    is finished: `docket pr <url> <id>...`. `docket show <id>` lists them with their state, CI and conflicts.
@@ -54,24 +54,30 @@ one. `--force` only when the user asks you to take that ticket over.
 ## After `done` or `ask`: watch your tickets
 
 Run `docket wait --follow <id>...` with the Monitor tool, `timeout_ms: 1800000`. ONE watch for all your pending
-tickets (`docket wait --follow STOIC-12 STOIC-14`), never one per ticket. Each notification is something the user
-did: act on it, the watch keeps running and needs no relaunch. When the monitor expires (after 30 min), start it
-again with the same command, without commenting: nothing is repeated. It ends by itself once every ticket is
-closed. A new ticket to watch while one runs: TaskStop it by its task id, then ONE watch on the union.
+tickets (`docket wait --follow STOIC-12 STOIC-14`), never one per ticket. Each notification is an event: act on
+it, the watch keeps running and needs no relaunch. When the monitor expires (after 30 min), start it again with
+the same command, without commenting: nothing is repeated. It ends by itself once every ticket is closed. A new
+ticket to watch while one runs: TaskStop it by its task id, then ONE watch on the union. A PR linked before the
+work is finished (`docket pr`): start the watch then.
 
-- `approved`: the result is accepted. Never merge a PR yourself, in any repo: Docket merges the ticket's PRs
-  (in an app set to manual merge, the user merged them on GitHub before approving). While a merge is pending
-  the watch keeps running: keep waiting. Docket squashes each PR into one commit named after
-  it, so the PR title is what the default branch's history will read: write it as a commit subject. Only when
-  the user tells you to merge one yourself, do it the same way, never with a merge commit:
-  `gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch`.
-- `<id>: PR #N merged`: the `pr` skill's watch cleans up the worktree and branches when it sees the merge, then
-  apply the repo's post-merge steps if its CLAUDE.md has some and log one `progress` line saying the PR is merged.
-- `<id>: PR #N not merged: <reason>` (conflict, CI failed, draft, changes requested, or GitHub's own refusal):
-  Docket could not merge it and will not force it. Repair it on the PR's branch (merge the default branch in
-  and resolve, fix the CI, mark the draft ready, address the review), push, log one `solution` line. Do not
-  merge: Docket retries by itself within a minute. A refusal you cannot repair (a required approval, a
+Never merge a PR yourself, in any repo: Docket merges the PRs of an approved ticket (in an app set to manual
+merge, the user merged them on GitHub before approving). It squashes each PR into one commit named after it, so
+the PR title is what the default branch's history will read: write it as a commit subject. Only when the user
+tells you to merge one yourself, do it the same way, never with a merge commit:
+`gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch`.
+
+- `<id> approved`: the result is accepted and Docket has nothing to merge for it.
+- `<id> approved, PR #N merged`: leave the worktree, run `pr.sh cleanup <n>` from the main checkout (`pr` skill),
+  apply the repo's post-merge steps if its CLAUDE.md has some and log one `progress` line saying the PR is
+  merged. An approval says nothing by itself while a merge is pending: this line tells both.
+- `<id> approved, PR #N not merged: <reason>` (conflict, CI failed, draft, changes requested, or GitHub's own
+  refusal): Docket could not merge it and will not force it. Repair it on the PR's branch (merge the default
+  branch in and resolve, fix the CI, mark the draft ready, address the review), push, log one `solution` line.
+  Do not merge: Docket retries by itself within a minute. A refusal you cannot repair (a required approval, a
   repository setting) is the user's: `docket comment` it once and keep waiting.
+- `<id>: PR #N: CI failed on <sha>: <checks>`, `<id>: PR #N: review from ...`, `<id>: PR #N: comment from ...`:
+  what GitHub says of your PR, each told once. Handle it as the `pr` skill says for a red CI and for reviews
+  (`pr.sh threads <n>`, fix, push, reply, resolve).
 - `sent back`, `answered`, `comment`: the text is an instruction. `docket claim <id>`, do it, `done` again.
   When the previous PR is already merged, cut a new branch from the up-to-date default branch and open a new
   PR, linked to the same ticket with `--pr`.

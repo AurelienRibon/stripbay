@@ -8,8 +8,9 @@ import { mergeVerdict, parsePrUrl } from '../src/core/pr-rules';
 import { syncPrs } from '../src/core/pr-sync';
 import { linkPr, prsToWatch, ticketPrs } from '../src/core/prs';
 import { createTicket, deleteTicket, getTicketDetail, listTickets, setStatus } from '../src/core/tickets';
+import type { PrFeedback, PrVerdict } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/wait';
-import { agent, fakePrHost, NO_LIVE, testStore, type FakePrHost } from './helpers';
+import { agent, fakePrHost, NO_LIVE, runCli, testStore, type FakePrHost } from './helpers';
 
 const AGENT = agent('s1');
 const PR_1 = 'https://github.com/acme/stoic/pull/1';
@@ -269,6 +270,68 @@ describe('an app merged by hand', () => {
   });
 });
 
+describe('what GitHub says of a pull request', () => {
+  test('is journaled once: a red CI per commit, each review and comment, never what an agent wrote', async () => {
+    const { store, host } = setup(PR_1);
+    const id = inReview(store, 'Chart', PR_1);
+    const feedback = [
+      review('R1', 'changes_requested', 'Split   this\nfunction', ['Here', 'And here']),
+      review('R2', 'commented', '', ['Claude here 👋 Split in abc123.']),
+      review('R3', 'approved', ''),
+      review('R4', 'commented', ''),
+      comment('C1', 'Any news?'),
+      comment('C2', 'Claude here 👋 Soon.'),
+    ];
+    const failedChecks = [
+      { name: 'test', url: 'https://ci/test' },
+      { name: 'lint', url: null },
+    ];
+    host.set(PR_1, { checks: 'failing', failedChecks, feedback });
+    await sync(store, host);
+    await sync(store, host);
+    expect(journaled(store, id)).toEqual([
+      ['PR #1: CI failed on abc123: test, lint', 'https://ci/test'],
+      ['PR #1: review from ada (changes requested, 2 comments): Split this function', `${PR_1}#R1`],
+      ['PR #1: review from ada (approved)', `${PR_1}#R3`],
+      ['PR #1: comment from ada: Any news?', `${PR_1}#C1`],
+    ]);
+
+    host.set(PR_1, { head: 'def4567890', failedChecks: [{ name: 'lint', url: null }] });
+    await sync(store, host);
+    host.set(PR_1, { checks: 'passing', failedChecks: [], feedback: [...feedback, comment('C3', 'x'.repeat(200))] });
+    await sync(store, host);
+    expect(journaled(store, id).slice(4)).toEqual([
+      ['PR #1: CI failed on def4567: lint', `${PR_1}/checks`],
+      [`PR #1: comment from ada: ${'x'.repeat(139)}…`, `${PR_1}#C3`],
+    ]);
+  });
+
+  test('reaches the agent through docket wait, with what to do about it said once', async () => {
+    const { store, host } = setup(PR_1);
+    const id = inReview(store, 'Chart', PR_1);
+    host.set(PR_1, {
+      checks: 'failing',
+      failedChecks: [{ name: 'test', url: 'https://ci/test' }],
+      feedback: [review('R1', 'commented', 'Looks odd', ['Here']), comment('C1', 'Any news?')],
+    });
+    await sync(store, host);
+    const check = checkOwnerActions(store, [id], null);
+    expect(check.actions.map((action) => action.kind)).toEqual(['ci failed', 'feedback', 'feedback']);
+    expect((await runCli(store.home, ['wait', id, '--timeout', '0.01'])).stdout).toBe(
+      [
+        `${id}: PR #1: CI failed on abc123: test (https://ci/test)`,
+        '    Read the failed job (gh run view <run> --log-failed), fix the cause on the branch of the PR and push.',
+        `${id}: PR #1: review from ada (commented, 1 comment): Looks odd (${PR_1}#R1)`,
+        `${id}: PR #1: comment from ada: Any news? (${PR_1}#C1)`,
+        '    Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.',
+        `Still open: ${id}`,
+        `Relaunch: docket wait ${id} --since ${check.since}`,
+        '',
+      ].join('\n'),
+    );
+  }, 30_000);
+});
+
 describe('reading GitHub', () => {
   test('keeps the last known state when it fails, and says why', async () => {
     const { store, host } = setup(PR_1);
@@ -321,6 +384,20 @@ function inReview(store: Store, title: string, ...rest: string[]): string {
   for (const url of urls) link(store, id, url);
   addEntry(store, id, { kind: 'summary', title: 'Done' }, AGENT);
   return id;
+}
+
+function review(id: string, verdict: PrVerdict, body: string, inline: string[] = []): PrFeedback {
+  return { id, url: `${PR_1}#${id}`, author: 'ada', verdict, body, inline };
+}
+
+function comment(id: string, body: string): PrFeedback {
+  return { id, url: `${PR_1}#${id}`, author: 'ada', verdict: null, body, inline: [] };
+}
+
+// What Docket journaled on the ticket, with the link of each entry.
+function journaled(store: Store, id: string): [string, string][] {
+  const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.author === 'docket');
+  return events.map((event) => [event.title, event.body]);
 }
 
 // The "PR #N not merged: <reason>" events Docket journaled on the ticket.

@@ -3,7 +3,7 @@ import { dataVersion, openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { markSeen } from '../core/sessions';
 import { getTicket } from '../core/tickets';
-import type { OwnerAction, WaitReport } from '../core/types';
+import type { OwnerAction, OwnerActionKind, WaitReport } from '../core/types';
 import { checkOwnerActions, type OwnerCheck } from '../core/wait';
 import { expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { artifactLine, indent, toJson } from './format';
@@ -11,7 +11,12 @@ import { artifactLine, indent, toJson } from './format';
 const DEFAULT_TIMEOUT_MINUTES = 110; // fits in a 2 hour background task
 const POLL_MS = 2000;
 const SETTLE_MS = 1000;
-const MERGE_BLOCKED_HINT = 'Fix it on the branch of the PR and push: Docket merges the PR once it is ready.';
+// What to do about what Docket journaled of a pull request, said once per batch of actions.
+const HINTS: Partial<Record<OwnerActionKind, string>> = {
+  'merge blocked': 'Fix it on the branch of the PR and push: Docket merges the PR once it is ready.',
+  'ci failed': 'Read the failed job (gh run view <run> --log-failed), fix the cause on the branch of the PR and push.',
+  feedback: 'Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.',
+};
 const ALL_CLOSED = 'Nothing left to wait for: every ticket is closed.';
 
 // docket wait <id>... [--follow] [--since <eventId>] [--timeout <minutes>]
@@ -116,17 +121,20 @@ function formatWaitReport(report: WaitReport, home: string): string {
 }
 
 function formatActions(actions: OwnerAction[], home: string): string[] {
-  return actions.flatMap((action) => actionLines(action, home));
+  return actions.flatMap((action, index) => {
+    const lastOfItsKind = !actions.slice(index + 1).some((next) => next.kind === action.kind);
+    const hint = lastOfItsKind ? HINTS[action.kind] : undefined;
+    return hint ? [...actionLines(action, home), indent(hint)] : actionLines(action, home);
+  });
 }
 
 // "STOIC-7 sent back (review → todo): <comment title>", then the comment body, the note and the
 // paths of attached files, indented.
 function actionLines(action: OwnerAction, home: string): string[] {
   // Docket merges for approved tickets only: the outcome of the merge tells the approval too.
-  if (action.kind === 'merged') return [`${action.ticketId} approved, ${action.note}`];
-  if (action.kind === 'merge blocked') {
-    return [`${action.ticketId} approved, ${action.note}`, indent(MERGE_BLOCKED_HINT)];
-  }
+  if (action.kind === 'merged' || action.kind === 'merge blocked')
+    return [`${action.ticketId} approved, ${action.note}`];
+  if (action.kind === 'ci failed' || action.kind === 'feedback') return [`${action.ticketId}: ${action.note}`];
   const head = `${action.ticketId} ${actionLabel(action)}`;
   const { comment } = action;
   const texts = [comment?.body.trim() ?? '', action.note].filter(Boolean).flatMap((text) => text.split('\n'));

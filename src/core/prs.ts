@@ -4,7 +4,7 @@ import { DocketError } from './errors';
 import { insertEvent } from './events';
 import { parsePrUrl, type PrRef } from './pr-rules';
 import { recordAgent } from './sessions';
-import type { PrChecks, PrLink, PrMergeable, PrReview, PrState, PullRequest } from './types';
+import type { PrCheck, PrChecks, PrFeedback, PrLink, PrMergeable, PrReview, PrState, PullRequest } from './types';
 
 // Pull requests and their links to tickets: several PRs per ticket, several tickets per PR.
 // The state columns are written by the server's sync (pr-sync.ts), everything here is local.
@@ -17,6 +17,8 @@ export interface PrSnapshot {
   review: PrReview;
   mergeable: PrMergeable;
   head: string; // sha of the last commit
+  failedChecks: PrCheck[]; // on that commit
+  feedback: PrFeedback[]; // the latest reviews, then the latest comments of the conversation
 }
 
 // SQL condition on a ticket `t`: it is approved but one of its pull requests could not be merged.
@@ -151,6 +153,21 @@ export function setMergeBlocker(store: Store, url: string, blocker: string | nul
     .query('UPDATE pull_requests SET merge_blocker = ? WHERE url = ? AND merge_blocker IS NOT ?')
     .run(blocker, url, blocker);
   return changes > 0;
+}
+
+// Remembers what was journaled about the pull request, by key. Returns the keys that were not yet.
+export function markReported(store: Store, url: string, keys: string[]): Set<string> {
+  const row = store.db
+    .query<{ reported: string }, [string]>('SELECT reported FROM pull_requests WHERE url = ?')
+    .get(url);
+  const reported: string[] = row ? JSON.parse(row.reported) : [];
+  const fresh = new Set(keys.filter((key) => !reported.includes(key)));
+  if (fresh.size) {
+    store.db
+      .query('UPDATE pull_requests SET reported = ? WHERE url = ?')
+      .run(JSON.stringify([...reported, ...fresh]), url);
+  }
+  return fresh;
 }
 
 export function markMerged(store: Store, url: string): void {

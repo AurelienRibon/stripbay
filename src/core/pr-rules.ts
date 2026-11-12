@@ -1,4 +1,4 @@
-import type { PullRequest } from './types';
+import type { PrCheck, PrEventKind, PrFeedback, PrVerdict, PullRequest } from './types';
 
 // Rules about pull requests that need no database: shared by the server, the CLI and the web UI.
 
@@ -7,6 +7,14 @@ export interface PrRef {
   host: string;
   repo: string; // <owner>/<repo>
   number: number;
+}
+
+// Something GitHub says of a pull request that the agents working on it have to know. It is journaled on
+// the tickets once: `key` names it for good.
+export interface PrNews {
+  key: string;
+  title: string;
+  url: string;
 }
 
 // What Docket does with a pull request whose tickets are all approved.
@@ -45,7 +53,27 @@ export function isUnmerged(pr: Pick<PullRequest, 'state'>): boolean {
   return pr.state !== 'merged' && pr.state !== 'closed';
 }
 
-// Docket journals what it did with a pull request as system events with these titles.
+// A red CI, once per head commit, then each review and comment worth reading.
+export function prNews(pr: PrRef, read: { head: string; failedChecks: PrCheck[]; feedback: PrFeedback[] }): PrNews[] {
+  const [failed] = read.failedChecks;
+  const ci: PrNews[] = failed
+    ? [
+        {
+          key: `ci:${read.head}`,
+          title: ciFailedTitle(pr.number, read.head, read.failedChecks),
+          url: failed.url ?? `${pr.url}/checks`,
+        },
+      ]
+    : [];
+  const feedback = read.feedback.flatMap((item) => {
+    const title = feedbackTitle(pr.number, item);
+    return title ? [{ key: item.id, title, url: item.url }] : [];
+  });
+  return [...ci, ...feedback];
+}
+
+// Docket journals what it did with a pull request, and what it read about it, as system events with these
+// titles.
 export function mergedTitle(number: number): string {
   return `PR #${number} merged`;
 }
@@ -54,7 +82,49 @@ export function notMergedTitle(number: number, why: string): string {
   return `PR #${number} not merged: ${why}`;
 }
 
-export function parseMergeTitle(title: string): 'merged' | 'merge blocked' | null {
+export function parsePrTitle(title: string): PrEventKind | null {
   if (/^PR #\d+ merged$/.test(title)) return 'merged';
-  return /^PR #\d+ not merged: /.test(title) ? 'merge blocked' : null;
+  if (/^PR #\d+ not merged: /.test(title)) return 'merge blocked';
+  if (/^PR #\d+: CI failed /.test(title)) return 'ci failed';
+  return /^PR #\d+: (review|comment) from /.test(title) ? 'feedback' : null;
+}
+
+const SHORT_SHA = 7;
+const EXCERPT_LENGTH = 140;
+const VERDICTS: Record<PrVerdict, string> = {
+  approved: 'approved',
+  changes_requested: 'changes requested',
+  commented: 'commented',
+};
+
+function ciFailedTitle(number: number, head: string, failed: PrCheck[]): string {
+  return `PR #${number}: CI failed on ${head.slice(0, SHORT_SHA)}: ${failed.map((check) => check.name).join(', ')}`;
+}
+
+// "PR #12: review from ada (changes requested, 2 comments): <first words>", or "PR #12: comment from ada:
+// <first words>". Null when there is nothing to tell: only words of the agents, or a review saying nothing.
+function feedbackTitle(number: number, feedback: PrFeedback): string | null {
+  const [words] = [feedback.body, ...feedback.inline].filter((text) => text.trim() && !isAgentReply(text));
+  const decides = feedback.verdict === 'approved' || feedback.verdict === 'changes_requested';
+  if (words === undefined && !decides) return null;
+  const from = `PR #${number}: ${feedback.verdict ? 'review' : 'comment'} from ${feedback.author}`;
+  const details = feedback.verdict
+    ? ` (${[VERDICTS[feedback.verdict], inlineCount(feedback)].filter(Boolean).join(', ')})`
+    : '';
+  return words === undefined ? `${from}${details}` : `${from}${details}: ${excerpt(words)}`;
+}
+
+// Agents open what they write on a pull request with these words: no news to them.
+function isAgentReply(text: string): boolean {
+  return text.trimStart().startsWith('Claude here');
+}
+
+function inlineCount({ inline }: PrFeedback): string {
+  if (!inline.length) return '';
+  return inline.length === 1 ? '1 comment' : `${inline.length} comments`;
+}
+
+function excerpt(text: string): string {
+  const line = text.trim().replace(/\s+/g, ' ');
+  return line.length > EXCERPT_LENGTH ? `${line.slice(0, EXCERPT_LENGTH - 1)}…` : line;
 }

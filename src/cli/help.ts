@@ -25,7 +25,8 @@ Agent workflow
                                     back, answers, comments) as he does it, until both are closed
 Pull requests: never merge one yourself. When the owner approves a ticket, Docket merges its PRs (or the
 owner does, in an app set to manual merge). A PR it cannot merge (conflict, red CI, draft, changes requested)
-comes back through docket wait: fix it on its branch and push, Docket retries.
+comes back through docket wait: fix it on its branch and push, Docket retries. So do a red CI and the
+reviews and comments posted on the PR.
 Journal the major steps (progress, problem, solution, decision), not every command you run.
 Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
 
@@ -158,6 +159,8 @@ const ENTRIES: HelpEntry[] = [
       'one line tells it with the merge ("STOIC-12 approved, PR #214 merged"), or with why the merge is blocked',
       '("STOIC-12 approved, PR #214 not merged: conflict"), to fix on the branch and push. An approval the',
       'owner wrote something with is reported at once.',
+      'What the server reads on GitHub about the pull requests of a ticket is reported too, once each: a red',
+      'CI ("STOIC-12: PR #214: CI failed on 4f2a9c1: test"), a review, a comment. No other watch is needed.',
       'The output ends with the open tickets and the command to relaunch, with --since so nothing replays.',
       'After --timeout (default 110 minutes) it prints "No owner action yet." and that command.',
       'Example: docket wait STOIC-12 STOIC-14',

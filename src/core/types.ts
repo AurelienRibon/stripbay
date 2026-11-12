@@ -183,6 +183,24 @@ export interface PullRequest {
   refreshError: string | null; // why the last read failed: the state above may be out of date
 }
 
+// A check that failed on the last commit of a pull request.
+export interface PrCheck {
+  name: string;
+  url: string | null; // its page on the CI, when it has one
+}
+
+export type PrVerdict = 'approved' | 'changes_requested' | 'commented';
+
+// What someone wrote on a pull request: a review with its inline comments, or a comment of the conversation.
+export interface PrFeedback {
+  id: string; // GitHub's own, never reused
+  url: string;
+  author: string;
+  verdict: PrVerdict | null; // of a review, null for a comment of the conversation
+  body: string; // may be empty
+  inline: string[]; // the inline comments of a review
+}
+
 export interface PrLink {
   ticketId: string;
   approved: boolean; // the owner approved the ticket with this PR linked
@@ -272,15 +290,18 @@ export interface WaitReport {
 // sent back: review → todo. answered: blocked → todo with a comment.
 // dropped: any → dropped. status: any other status change. comment: the owner's words alone.
 // merged / merge blocked: what Docket did with a pull request of an approved ticket.
-export type OwnerActionKind =
-  'approved' | 'sent back' | 'answered' | 'dropped' | 'status' | 'comment' | 'merged' | 'merge blocked';
+// ci failed / feedback: what Docket read on GitHub about a pull request of the ticket.
+export type OwnerActionKind = 'approved' | 'sent back' | 'answered' | 'dropped' | 'status' | 'comment' | PrEventKind;
+
+// What Docket journals about a pull request, on its tickets.
+export type PrEventKind = 'merged' | 'merge blocked' | 'ci failed' | 'feedback';
 
 export interface OwnerAction {
   ticketId: string;
   kind: OwnerActionKind;
   change: StatusChange | null; // null for a comment alone
   comment: TicketEvent | null; // the owner's comment, alone or written just before the status change
-  note: string; // note of the status change (`docket status --note`), or the pull request and why: may be empty
+  note: string; // note of the status change (`docket status --note`), or what Docket journaled: may be empty
 }
 
 export interface StatusChange {

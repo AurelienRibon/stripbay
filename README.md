@@ -67,8 +67,9 @@ a takeover). The user is never refused. A value starting with `-` goes last, aft
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
 sets it), by `user` otherwise. Agent writes also record the session, its cwd and git branch on the ticket.
 
-`docket wait` tells an agent what the owner did. It checks the database every 2 seconds (no server needed) and
-prints one line per action: the owner approves, sends back, answers, comments on or drops one of the tickets.
+`docket wait` tells an agent what the owner did. It checks the database every 2 seconds and prints one line per
+action: the owner approves, sends back, answers, comments on or drops one of the tickets. It also tells what the
+server journaled of the ticket's pull requests (next section), so an agent needs no watch of its own on GitHub.
 
 - `docket wait --follow <id>...` prints each action as it comes and stops once every ticket is closed. An agent runs
   it under Claude Code's Monitor tool: each action is a notification, nothing to read or relaunch. It remembers what
@@ -83,6 +84,10 @@ A ticket has as many pull requests as it takes (a follow-up after a send back), 
 several tickets: `docket done --pr <url>` or `docket pr <url> <id>...` links them. The server reads their state, CI,
 reviews and conflicts with the [GitHub CLI](https://cli.github.com) (`gh`, logged in), when a ticket is opened, every
 minute for open tickets, and on the refresh button.
+
+What an agent has to act on is journaled on the tickets of the pull request, once each, and `docket wait` reports
+it: a red CI (per head commit, with the checks that failed), a review with its inline comments, a comment. What
+agents write themselves (it opens with "Claude here") is left out.
 
 ```
  agent: docket done --pr <url> ──> review ──> you: Approve ──> done

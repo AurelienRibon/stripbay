@@ -4,20 +4,36 @@ import { z } from 'zod';
 import type { PrRef } from '../core/pr-rules';
 import type { PrSnapshot } from '../core/prs';
 import type { PrHost } from '../core/pr-sync';
-import type { PrChecks, PrMergeable, PrReview, PrState } from '../core/types';
+import type { PrCheck, PrChecks, PrFeedback, PrMergeable, PrReview, PrState, PrVerdict } from '../core/types';
 
 // Reads and merges pull requests with the GitHub CLI, which carries the owner's GitHub login.
 // Binary: $DOCKET_GH, else `gh` in PATH, else where Homebrew puts it (a LaunchAgent has a bare PATH).
 
 const HOMEBREW_PATHS = ['/opt/homebrew/bin/gh', '/usr/local/bin/gh'];
-const VIEW_FIELDS = 'title,state,isDraft,mergeable,reviewDecision,statusCheckRollup,headRefOid';
 const TIMEOUT_MS = 30_000;
+
+// One call says everything Docket shows and journals of a pull request.
+const VIEW_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      title state isDraft mergeable reviewDecision headRefOid
+      comments(last: 50) { nodes { id url body author { login } } }
+      reviews(last: 50) { nodes { id url state body author { login } comments(first: 50) { nodes { body } } } }
+      commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
+        ... on CheckRun { name status conclusion detailsUrl startedAt }
+        ... on StatusContext { context state targetUrl createdAt }
+      } } } } } }
+    }
+  }
+}`;
 
 export function ghHost(): PrHost {
   return {
     async view(pr) {
-      const output = await gh(['pr', 'view', String(pr.number), ...repoOf(pr), '--json', VIEW_FIELDS]);
-      return toSnapshot(View.parse(JSON.parse(output)));
+      const [owner = '', name = ''] = pr.repo.split('/');
+      const variables = ['-f', `owner=${owner}`, '-f', `name=${name}`, '-F', `number=${pr.number}`];
+      const output = await gh(['api', 'graphql', '--hostname', pr.host, ...variables, '-f', `query=${VIEW_QUERY}`]);
+      return toSnapshot(Reply.parse(JSON.parse(output)).data.repository.pullRequest);
     },
     // One commit on the default branch, titled like GitHub titles a squash: the pull request's title and
     // number. With --repo, gh leaves local branches alone: only the remote one is deleted.
@@ -29,12 +45,20 @@ export function ghHost(): PrHost {
   };
 }
 
-// Check runs report a status then a conclusion, commit statuses a single state.
+// Check runs report a status then a conclusion and have a name, commit statuses a single state and a context.
 const Check = z.object({
+  name: z.string().nullish(),
   status: z.string().nullish(),
   conclusion: z.string().nullish(),
+  detailsUrl: z.string().nullish(),
+  startedAt: z.string().nullish(),
+  context: z.string().nullish(),
   state: z.string().nullish(),
+  targetUrl: z.string().nullish(),
+  createdAt: z.string().nullish(),
 });
+
+const Author = z.object({ login: z.string() }).nullish(); // null: the account was deleted
 
 const View = z.object({
   title: z.string(),
@@ -42,9 +66,34 @@ const View = z.object({
   isDraft: z.boolean(),
   mergeable: z.string(),
   reviewDecision: z.string().nullish(),
-  statusCheckRollup: z.array(Check).nullish(),
   headRefOid: z.string(),
+  comments: z.object({
+    nodes: z.array(z.object({ id: z.string(), url: z.string(), body: z.string(), author: Author })),
+  }),
+  reviews: z.object({
+    nodes: z.array(
+      z.object({
+        id: z.string(),
+        url: z.string(),
+        state: z.string(),
+        body: z.string(),
+        author: Author,
+        comments: z.object({ nodes: z.array(z.object({ body: z.string() })) }),
+      }),
+    ),
+  }),
+  commits: z.object({
+    nodes: z.array(
+      z.object({
+        commit: z.object({ statusCheckRollup: z.object({ contexts: z.object({ nodes: z.array(Check) }) }).nullish() }),
+      }),
+    ),
+  }),
 });
+
+const Reply = z.object({ data: z.object({ repository: z.object({ pullRequest: View }) }) });
+
+type Outcome = 'passing' | 'pending' | 'failing';
 
 const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 const RUNNING = new Set(['PENDING', 'EXPECTED']);
@@ -54,16 +103,26 @@ const REVIEWS: Record<string, PrReview> = {
   CHANGES_REQUESTED: 'changes_requested',
   REVIEW_REQUIRED: 'review_required',
 };
+// A review not submitted yet, or dismissed, says nothing.
+const VERDICTS: Record<string, PrVerdict> = {
+  APPROVED: 'approved',
+  CHANGES_REQUESTED: 'changes_requested',
+  COMMENTED: 'commented',
+};
 const MERGEABLE: Record<string, PrMergeable> = { MERGEABLE: 'mergeable', CONFLICTING: 'conflicting' };
+const GHOST = 'ghost';
 
 function toSnapshot(view: z.infer<typeof View>): PrSnapshot {
+  const checks = latestRuns(view.commits.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? []);
   return {
     title: view.title,
     state: stateOf(view),
-    checks: rollup(view.statusCheckRollup ?? []),
+    checks: rollup(checks.map(outcomeOf)),
     review: REVIEWS[view.reviewDecision ?? ''] ?? 'none',
     mergeable: MERGEABLE[view.mergeable] ?? 'unknown',
     head: view.headRefOid,
+    failedChecks: checks.filter((check) => outcomeOf(check) === 'failing').map(toFailedCheck),
+    feedback: feedbackOf(view),
   };
 }
 
@@ -73,16 +132,60 @@ function stateOf(view: z.infer<typeof View>): PrState {
   return view.isDraft ? 'draft' : 'open';
 }
 
+// A check run again leaves its previous runs under the same name: only the latest one counts.
+function latestRuns(checks: z.infer<typeof Check>[]): z.infer<typeof Check>[] {
+  const latest = new Map<string, z.infer<typeof Check>>();
+  for (const check of checks) {
+    const previous = latest.get(nameOf(check));
+    if (!previous || startOf(check) >= startOf(previous)) latest.set(nameOf(check), check);
+  }
+  return [...latest.values()];
+}
+
+function outcomeOf(check: z.infer<typeof Check>): Outcome {
+  if (check.state) return PASSED.has(check.state) ? 'passing' : RUNNING.has(check.state) ? 'pending' : 'failing';
+  if (check.status !== 'COMPLETED') return 'pending';
+  return PASSED.has(check.conclusion ?? '') ? 'passing' : 'failing';
+}
+
 // One failure makes the CI red, else one check still running makes it pending.
-function rollup(checks: z.infer<typeof Check>[]): PrChecks {
-  const results = checks.map((check): PrChecks => {
-    if (check.state) return PASSED.has(check.state) ? 'passing' : RUNNING.has(check.state) ? 'pending' : 'failing';
-    if (check.status !== 'COMPLETED') return 'pending';
-    return PASSED.has(check.conclusion ?? '') ? 'passing' : 'failing';
+function rollup(outcomes: Outcome[]): PrChecks {
+  if (outcomes.includes('failing')) return 'failing';
+  if (outcomes.includes('pending')) return 'pending';
+  return outcomes.length ? 'passing' : 'none';
+}
+
+function toFailedCheck(check: z.infer<typeof Check>): PrCheck {
+  return { name: nameOf(check), url: check.detailsUrl ?? check.targetUrl ?? null };
+}
+
+function nameOf(check: z.infer<typeof Check>): string {
+  return check.name ?? check.context ?? '';
+}
+
+function startOf(check: z.infer<typeof Check>): string {
+  return check.startedAt ?? check.createdAt ?? '';
+}
+
+// The reviews, each with its inline comments, then the comments of the conversation.
+function feedbackOf(view: z.infer<typeof View>): PrFeedback[] {
+  const reviews = view.reviews.nodes.flatMap((review): PrFeedback[] => {
+    const verdict = VERDICTS[review.state];
+    if (!verdict) return [];
+    const inline = review.comments.nodes.map((comment) => comment.body);
+    return [
+      { id: review.id, url: review.url, author: review.author?.login ?? GHOST, verdict, body: review.body, inline },
+    ];
   });
-  if (results.includes('failing')) return 'failing';
-  if (results.includes('pending')) return 'pending';
-  return results.length ? 'passing' : 'none';
+  const comments = view.comments.nodes.map((comment): PrFeedback => ({
+    id: comment.id,
+    url: comment.url,
+    author: comment.author?.login ?? GHOST,
+    verdict: null,
+    body: comment.body,
+    inline: [],
+  }));
+  return [...reviews, ...comments];
 }
 
 function repoOf(pr: PrRef): string[] {
