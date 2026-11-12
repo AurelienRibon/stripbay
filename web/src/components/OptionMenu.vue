@@ -1,11 +1,22 @@
 <script setup lang="ts" generic="T extends string">
 import { Check } from 'lucide-vue-next';
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
+import AutoIcon from './AutoIcon.vue';
 
 // A trigger that opens a small menu to pick one value. The menu is a popover, so it sits in the top
 // layer (never clipped by a scrolling container) and closes on Esc or an outside click by itself.
-const props = defineProps<{ options: { value: T; label: string }[]; modelValue: T; label: string }>();
-const emit = defineEmits<{ select: [value: T] }>();
+// `auto` adds a first choice that picks no value: the model value is null while it is chosen.
+const props = defineProps<{
+  options: { value: T; label: string }[];
+  modelValue: T | null;
+  label: string;
+  auto?: boolean;
+}>();
+const emit = defineEmits<{ select: [value: T]; auto: [] }>();
+
+const choices = computed<{ value: T | null; label: string }[]>(() =>
+  props.auto ? [{ value: null, label: 'Auto' }, ...props.options] : props.options,
+);
 
 const trigger = ref<HTMLButtonElement>();
 const menu = ref<HTMLDivElement>();
@@ -27,10 +38,12 @@ function onToggle(event: Event): void {
   open.value = event instanceof ToggleEvent && event.newState === 'open';
 }
 
-function choose(value: T): void {
+function choose(value: T | null): void {
   menu.value?.hidePopover();
   trigger.value?.focus();
-  if (value !== props.modelValue) emit('select', value);
+  if (value === props.modelValue) return;
+  if (value === null) emit('auto');
+  else emit('select', value);
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -58,15 +71,18 @@ function onKeydown(event: KeyboardEvent): void {
   </button>
   <div ref="menu" popover="auto" class="menu" role="menu" :aria-label="label" @toggle="onToggle" @keydown="onKeydown">
     <button
-      v-for="option in options"
-      :key="option.value"
+      v-for="option in choices"
+      :key="option.value ?? ''"
       type="button"
       role="menuitemradio"
       class="menu-item"
       :aria-checked="option.value === modelValue"
       @click="choose(option.value)"
     >
-      <span class="menu-icon"><slot name="option" :value="option.value" /></span>
+      <span class="menu-icon">
+        <AutoIcon v-if="option.value === null" />
+        <slot v-else name="option" :value="option.value" />
+      </span>
       <span class="menu-label">{{ option.label }}</span>
       <Check v-if="option.value === modelValue" class="menu-check" />
     </button>

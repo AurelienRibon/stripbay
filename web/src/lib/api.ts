@@ -82,7 +82,8 @@ export function fetchUpdateStatus(): Promise<UpdateStatus | null> {
 }
 
 // `rewrite`: the ticket was typed in a hurry, the server turns it into a title and a description shortly
-// after it is created. `files` (pasted screenshots) are kept with the ticket.
+// after it is created, and picks the type and priority left out. `files` (pasted screenshots) are kept
+// with the ticket.
 export function createTicket(
   input: NewTicket,
   options: { rewrite?: boolean; files?: File[] } = {},

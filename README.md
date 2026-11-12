@@ -169,8 +169,10 @@ Apps are created from the `+` next to Apps in the sidebar and edited from their 
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
 The quick add bar of an app takes a few words typed in a hurry: the ticket is created at once, then Claude Sonnet
 turns them into a short title and a description, a moment later and only if the ticket was not edited meanwhile. What
-was typed stays in the timeline. It needs `ANTHROPIC_API_KEY` in `$DOCKET_HOME/.env` (a file rather than an exported
-variable, which Claude Code would pick up too); without it, tickets stay as typed. The bar grows with the text: Enter
+was typed stays in the timeline. Type and priority start on Auto: the same pass picks them from the text (an idea
+goes to the backlog), unless one was chosen in the bar or changed meanwhile. It needs `ANTHROPIC_API_KEY` in
+`$DOCKET_HOME/.env` (a file rather than an exported variable, which Claude Code would pick up too); without it,
+tickets stay as typed, as features of normal priority. The bar grows with the text: Enter
 adds the ticket, Shift+Enter starts a new line (the first line is the title, the rest the description).
 Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the new ticket form, the
 description editor and the comments. They are stored with the ticket's other artifacts, and `docket show` gives agents
