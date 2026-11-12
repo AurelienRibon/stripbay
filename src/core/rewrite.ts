@@ -38,4 +38,5 @@ export function applyRewrite(store: Store, typed: Ticket, rewrite: TicketRewrite
   });
 }
 
-const REWRITTEN = 'Title and description written from the quick add';
+// The UI appends "by you" to it.
+const REWRITTEN = 'Rewritten by a language model from the line typed';
