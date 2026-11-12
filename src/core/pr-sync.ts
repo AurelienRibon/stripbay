@@ -38,9 +38,12 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
   if (!ready) return;
   const failure = await host.merge(pr, snapshot.head).then(() => null, reason);
   writeTx(store, () => {
-    if (failure !== null) return recordBlocker(store, pr, failure);
-    markMerged(store, pr.url);
-    journal(store, pr, mergedTitle(pr.number));
+    if (failure === null) {
+      markMerged(store, pr.url);
+      journal(store, pr, mergedTitle(pr.number));
+    } else if (docketMayMerge(store, pr.url)) {
+      recordBlocker(store, pr, failure); // unless the approval was withdrawn meanwhile
+    }
   });
 }
 
@@ -53,8 +56,11 @@ function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot): boolean 
     return false;
   }
   const verdict = mergeVerdict(snapshot);
+  // A blocker stays until GitHub says otherwise: a merge about to be tried again, or a conflict check
+  // still running, must not journal the same reason twice.
+  const undecided = verdict.action === 'merge' || (verdict.action === 'wait' && snapshot.mergeable === 'unknown');
   if (verdict.action === 'blocked') recordBlocker(store, pr, verdict.why);
-  else setMergeBlocker(store, pr.url, null);
+  else if (!undecided) setMergeBlocker(store, pr.url, null);
   if (snapshot.state === 'merged' && !wasMerged) journal(store, pr, mergedTitle(pr.number));
   return verdict.action === 'merge';
 }

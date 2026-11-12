@@ -12,8 +12,9 @@ export interface Store {
 const SCHEMA_VERSION = 4;
 const WAL_ATTEMPTS = 20;
 
-// Only pull request URLs are kept: https://<host>/<owner>/<repo>/pull/<number>.
-const LEGACY_PR_URL = `pr_url GLOB 'https://*/*/*/pull/[0-9]*'`;
+// Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
+// They are stored in lowercase, their canonical form (pr-rules.ts).
+const LEGACY_PR_URL = `pr_url GLOB 'https://*/*/*/pull/[0-9]*' AND pr_url NOT GLOB '*/pull/*[^0-9]*'`;
 
 // Upgrades from the previous version, by version number. Version 1 is the first released schema.
 const UPGRADES: Record<number, string[]> = {
@@ -49,9 +50,9 @@ const UPGRADES: Record<number, string[]> = {
     // The single PR of a ticket becomes its first link. It is not approved: Docket merges nothing
     // for tickets closed before it knew how.
     `INSERT INTO pull_requests (url, created_at)
-       SELECT pr_url, min(updated_at) FROM tickets WHERE ${LEGACY_PR_URL} GROUP BY pr_url`,
+       SELECT lower(pr_url), min(updated_at) FROM tickets WHERE ${LEGACY_PR_URL} GROUP BY lower(pr_url)`,
     `INSERT INTO ticket_prs (ticket_id, pr_url, created_at)
-       SELECT id, pr_url, updated_at FROM tickets WHERE ${LEGACY_PR_URL}`,
+       SELECT id, lower(pr_url), updated_at FROM tickets WHERE ${LEGACY_PR_URL}`,
     'ALTER TABLE tickets DROP COLUMN pr_url',
   ],
 };

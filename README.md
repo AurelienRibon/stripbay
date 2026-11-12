@@ -85,7 +85,8 @@ minute for open tickets, and on the refresh button.
                     Docket merges each open PR ◄──┘   merge commit, branch deleted
                       ├─ CI still running      waits, merges when it is green
                       ├─ conflict, red CI,     never forced: shown on the ticket and in Needs you,
-                      │  draft                 reported by docket wait, merged once fixed and pushed
+                      │  draft, changes        reported by docket wait, merged once fixed and pushed
+                      │  requested
                       └─ shared with another   waits until that ticket is approved too
                          ticket
 ```

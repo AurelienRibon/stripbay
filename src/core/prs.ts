@@ -21,7 +21,7 @@ export interface PrSnapshot {
 
 // SQL condition on a ticket `t`: it is approved but one of its pull requests could not be merged.
 export const MERGE_BLOCKED_SQL = `EXISTS (SELECT 1 FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
-  WHERE l.ticket_id = t.id AND p.merge_blocker IS NOT NULL)`;
+  WHERE l.ticket_id = t.id AND l.approved_at IS NOT NULL AND p.merge_blocker IS NOT NULL)`;
 
 // Links the pull request to the ticket and journals it. Does nothing when it is already linked.
 // Runs inside the caller's transaction.
@@ -90,26 +90,29 @@ export function setPrApproval(store: Store, ticketId: string, approvedAt: string
     .run(ticketId);
 }
 
-// Docket merges a pull request once every ticket it covers is approved, and never for an app whose
-// owner merges by hand.
+// Docket merges a pull request once every ticket it covers is approved, and never when one of them
+// belongs to an app whose owner merges by hand. Dropped tickets have no say.
 export function docketMayMerge(store: Store, url: string): boolean {
   const row = store.db
     .query<{ links: number; refusing: number | null }, [string]>(
       `SELECT count(*) AS links, sum(l.approved_at IS NULL OR a.manual_merge = 1) AS refusing
-       FROM ticket_prs l JOIN tickets t ON t.id = l.ticket_id JOIN apps a ON a.key = t.app WHERE l.pr_url = ?`,
+       FROM ticket_prs l JOIN tickets t ON t.id = l.ticket_id JOIN apps a ON a.key = t.app
+       WHERE l.pr_url = ? AND t.status != 'dropped'`,
     )
     .get(url);
   return row !== null && row.links > 0 && !row.refusing;
 }
 
-// The ticket is approved and Docket still has one of its pull requests to merge.
+// The ticket is approved and Docket still has one of its pull requests to merge: an open one that
+// no app merged by hand keeps out of its reach.
 export function hasPendingMerge(store: Store, ticketId: string): boolean {
   const row = store.db
     .query<{ n: number }, [string]>(
-      `SELECT count(*) AS n FROM ticket_prs l
-       JOIN pull_requests p ON p.url = l.pr_url JOIN tickets t ON t.id = l.ticket_id JOIN apps a ON a.key = t.app
-       WHERE l.ticket_id = ? AND l.approved_at IS NOT NULL AND a.manual_merge = 0
-         AND p.state NOT IN ('merged', 'closed')`,
+      `SELECT count(*) AS n FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
+       WHERE l.ticket_id = ? AND l.approved_at IS NOT NULL AND p.state NOT IN ('merged', 'closed')
+         AND NOT EXISTS (
+           SELECT 1 FROM ticket_prs o JOIN tickets t ON t.id = o.ticket_id JOIN apps a ON a.key = t.app
+           WHERE o.pr_url = l.pr_url AND a.manual_merge = 1 AND t.status != 'dropped')`,
     )
     .get(ticketId);
   return (row?.n ?? 0) > 0;
@@ -186,10 +189,10 @@ function linksByPr(store: Store, urls: string[]): Map<string, PrLink[]> {
   return byPr;
 }
 
-// Null for a stored URL that is not a pull request URL: nothing can be read or merged there.
+// Null for a stored URL that is not a canonical pull request URL: nothing can be read or merged there.
 function toPullRequest(row: PrRow, links: PrLink[]): PullRequest | null {
   const ref = parsePrUrl(row.url);
-  if (!ref) return null;
+  if (ref?.url !== row.url) return null;
   return {
     url: row.url,
     number: ref.number,

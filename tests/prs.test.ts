@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createApp, listAppsWithCounts } from '../src/core/apps';
+import { createApp, listAppsWithCounts, updateApp } from '../src/core/apps';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
@@ -30,12 +30,27 @@ describe('pull request URLs', () => {
     const id = inReview(store, 'Chart');
     expect(() => link(store, id, 'https://github.com/acme/stoic/issues/1')).toThrow('Invalid PR URL');
   });
+
+  test('name one pull request however they are typed, so two tickets share it', () => {
+    expect(parsePrUrl('HTTP://www.GitHub.com/Acme/Stoic/pull/001')?.url).toBe(PR_1);
+    const store = testStore();
+    const first = inReview(store, 'Chart', PR_1);
+    const second = inReview(store, 'Legend');
+    link(store, second, 'http://GitHub.com/ACME/stoic/pull/1/files');
+    expect(ticketPrs(store, first)[0]?.links.map((link) => link.ticketId)).toEqual([first, second]);
+    expect(store.db.query('SELECT url FROM pull_requests').all()).toEqual([{ url: PR_1 }]);
+  });
 });
 
 describe('merge verdict', () => {
-  test('never forces: a draft, a conflict or a red CI block, a running CI waits', () => {
-    const ready = { state: 'open', checks: 'passing', mergeable: 'mergeable' } as const;
+  test('never forces: a draft, a conflict, a red CI or requested changes block, a running CI waits', () => {
+    const ready = { state: 'open', checks: 'passing', mergeable: 'mergeable', review: 'none' } as const;
     expect(mergeVerdict(ready)).toEqual({ action: 'merge' });
+    expect(mergeVerdict({ ...ready, review: 'review_required' })).toEqual({ action: 'merge' });
+    expect(mergeVerdict({ ...ready, review: 'changes_requested' })).toEqual({
+      action: 'blocked',
+      why: 'changes requested',
+    });
     expect(mergeVerdict({ ...ready, checks: 'none' })).toEqual({ action: 'merge' });
     expect(mergeVerdict({ ...ready, state: 'draft' })).toEqual({ action: 'blocked', why: 'draft' });
     expect(mergeVerdict({ ...ready, mergeable: 'conflicting' })).toEqual({ action: 'blocked', why: 'conflict' });
@@ -132,11 +147,37 @@ describe('approving a ticket', () => {
     setStatus(store, id, 'done', USER);
     host.mergeError = 'Pull request is not mergeable: 1 approving review is required\nmore';
     await sync(store, host);
+    await sync(store, host);
     expect(ticketPrs(store, id)[0]?.mergeBlocker).toBe('Pull request is not mergeable: 1 approving review is required');
+    expect(notMerged(store, id)).toHaveLength(1);
 
     host.mergeError = null;
     await sync(store, host);
     expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'merged', mergeBlocker: null });
+  });
+
+  test('does not flag a conflict again while GitHub checks it again', async () => {
+    const { store, host } = setup(PR_1);
+    host.set(PR_1, { mergeable: 'conflicting' });
+    const id = inReview(store, 'Chart', PR_1);
+    setStatus(store, id, 'done', USER);
+    await sync(store, host);
+    host.set(PR_1, { mergeable: 'unknown' });
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]?.mergeBlocker).toBe('conflict');
+    host.set(PR_1, { mergeable: 'conflicting' });
+    await sync(store, host);
+    expect(notMerged(store, id)).toHaveLength(1);
+  });
+
+  test('a dropped ticket does not hold back the pull request it shares', async () => {
+    const { store, host } = setup(PR_1);
+    const kept = inReview(store, 'Chart', PR_1);
+    const dropped = inReview(store, 'Legend', PR_1);
+    setStatus(store, kept, 'done', USER);
+    setStatus(store, dropped, 'dropped', USER);
+    await sync(store, host);
+    expect(host.merges).toEqual([PR_1]);
   });
 
   test('merges a pull request shared by two tickets only once both are approved', async () => {
@@ -210,6 +251,22 @@ describe('an app merged by hand', () => {
     await sync(store, host);
     expect(host.merges).toEqual([]);
     expect(checkOwnerActions(store, [open], null).open).toEqual([]);
+
+    // Done was no order to merge: switching the app to automatic merges nothing after the fact.
+    updateApp(store, 'manual', { manualMerge: false });
+    await sync(store, host, ['https://github.com/acme/stoic/pull/3']);
+    expect(host.merges).toEqual([]);
+  });
+
+  test('keeps a pull request it shares with an automatic app out of reach, without making agents wait', async () => {
+    const { store, host } = setup(PR_1);
+    createApp(store, { key: 'manual', name: 'Manual', prefix: 'MAN', manualMerge: true });
+    const auto = inReview(store, 'Chart', PR_1);
+    inReview(store, 'Legend', PR_1, 'manual');
+    setStatus(store, auto, 'done', USER);
+    await sync(store, host);
+    expect(host.merges).toEqual([]);
+    expect(checkOwnerActions(store, [auto], null).open).toEqual([]);
   });
 });
 
@@ -265,6 +322,12 @@ function inReview(store: Store, title: string, ...rest: string[]): string {
   for (const url of urls) link(store, id, url);
   addEntry(store, id, { kind: 'summary', title: 'Done' }, AGENT);
   return id;
+}
+
+// The "PR #N not merged: <reason>" events Docket journaled on the ticket.
+function notMerged(store: Store, id: string): string[] {
+  const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.author === 'docket');
+  return events.map((event) => event.title).filter((title) => title.includes('not merged'));
 }
 
 function link(store: Store, id: string, url: string): void {

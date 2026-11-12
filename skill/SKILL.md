@@ -63,9 +63,11 @@ id, then ONE `wait` on the union.
   the ticket stays in the `Relaunch:` line: keep waiting.
 - `<id>: PR #N merged`: the `pr` skill's watch cleans up the worktree and branches when it sees the merge, then
   apply the repo's post-merge steps if its CLAUDE.md has some and log one `progress` line saying the PR is merged.
-- `<id>: PR #N not merged: <reason>` (conflict, CI failed, draft, or GitHub's refusal): Docket could not merge
-  it and will not force it. Repair it on the PR's branch (merge the default branch in and resolve, fix the CI,
-  mark the draft ready), push, log one `solution` line. Do not merge: Docket retries by itself within a minute.
+- `<id>: PR #N not merged: <reason>` (conflict, CI failed, draft, changes requested, or GitHub's own refusal):
+  Docket could not merge it and will not force it. Repair it on the PR's branch (merge the default branch in
+  and resolve, fix the CI, mark the draft ready, address the review), push, log one `solution` line. Do not
+  merge: Docket retries by itself within a minute. A refusal you cannot repair (a required approval, a
+  repository setting) is the user's: `docket comment` it once and keep waiting.
 - `sent back`, `answered`, `comment`: the text is an instruction. `docket claim <id>`, do it, `done` again.
   When the previous PR is already merged, cut a new branch from the up-to-date default branch and open a new
   PR, linked to the same ticket with `--pr`.

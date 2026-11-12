@@ -173,7 +173,9 @@ export function changeStatus(
   store.db
     .query(`UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ${claimed} WHERE id = ?`)
     .run(status, closedAt, ticket.id);
-  setPrApproval(store, ticket.id, status === 'done' && caller.author === 'user' ? at : null);
+  // In an app merged by hand, done is no order to merge: none is kept for the day the app changes mode.
+  const approves = status === 'done' && caller.author === 'user' && !getApp(store, ticket.app).manualMerge;
+  setPrApproval(store, ticket.id, approves ? at : null);
   const title = `Status: ${ticket.status} → ${status}`;
   insertEvent(store, ticket.id, { kind: 'system', title, body: note }, caller, at);
 }

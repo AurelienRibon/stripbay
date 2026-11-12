@@ -60,8 +60,9 @@ describe('schema upgrade', () => {
       `INSERT INTO tickets (id, app, seq, type, status, priority, title, pr_url, created_by, created_at, updated_at)
        VALUES (?, 'stoic', ?, 'bug', 'done', 'high', ?, ?, 'user', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z')`,
     );
-    insert.run('STOIC-2', 2, 'Same PR', OLD_PR);
+    insert.run('STOIC-2', 2, 'Same PR', 'https://GitHub.com/Acme/stoic/pull/7');
     insert.run('STOIC-3', 3, 'Not a PR', 'https://example.com/x');
+    insert.run('STOIC-4', 4, 'Not the PR itself', `${OLD_PR}/files`);
     old.close();
 
     const store = openStore(home);
@@ -79,6 +80,7 @@ describe('schema upgrade', () => {
       },
     ]);
     expect(ticketPrs(store, 'STOIC-3')).toEqual([]);
+    expect(ticketPrs(store, 'STOIC-4')).toEqual([]);
     expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', status: 'doing', branch: 'fix/old' });
   });
 

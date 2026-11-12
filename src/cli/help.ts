@@ -23,8 +23,8 @@ Agent workflow
   docket wait STOIC-12 STOIC-14     in the background: exits when the owner approves, sends back, answers
                                     or comments on one of them, and prints what he did
 Pull requests: never merge one yourself. When the owner approves a ticket, Docket merges its PRs (or the
-owner does, in an app set to manual merge). A PR it cannot merge (conflict, red CI, draft) comes back
-through docket wait: fix it on its branch and push, Docket retries.
+owner does, in an app set to manual merge). A PR it cannot merge (conflict, red CI, draft, changes requested)
+comes back through docket wait: fix it on its branch and push, Docket retries.
 Journal the major steps (progress, problem, solution, decision), not every command you run.
 Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
 
