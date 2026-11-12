@@ -4,6 +4,7 @@ import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import type { TicketRewriter } from '../core/rewrite';
+import { claudeRewriter } from '../llm/rewriter';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { feedRoutes } from './feed';
@@ -65,6 +66,7 @@ function cachedLiveSessions(maxAgeMs: number): () => LiveMap {
 }
 
 if (import.meta.main) {
-  const server = startServer({ store: openStore(), port: docketPort() });
+  const store = openStore();
+  const server = startServer({ store, port: docketPort(), rewriter: claudeRewriter(store.home) });
   console.log(`Docket listening on ${server.url}`);
 }

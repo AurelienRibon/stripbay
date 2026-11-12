@@ -6,6 +6,7 @@ import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { getTicket } from '../core/tickets';
+import { claudeRewriter } from '../llm/rewriter';
 import { startServer } from '../server/main';
 import { expectPositionals, parseCommand } from './args';
 import { uiUrl } from './format';
@@ -20,7 +21,8 @@ export function serve(args: string[]): string {
   expectPositionals('serve', positionals, 0, 0);
   const port = values.port === undefined ? docketPort() : Number(values.port);
   if (!Number.isInteger(port) || port <= 0) throw new DocketError('invalid', `Invalid port "${values.port}"`);
-  const server = startServer({ store: openStore(), port });
+  const store = openStore();
+  const server = startServer({ store, port, rewriter: claudeRewriter(store.home) });
   return `Docket listening on ${server.url}`;
 }
 

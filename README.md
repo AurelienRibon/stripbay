@@ -78,7 +78,8 @@ $DOCKET_HOME (default ~/.docket)
 ├── docket.db                     SQLite: apps, tickets, events, artifacts, sessions
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
-└── server.log                    output of the server started by `docket open`
+├── server.log                    output of the server started by `docket open`
+└── .env                          optional, `ANTHROPIC_API_KEY=...` for the quick add rewrite
 ```
 
 The server writes a backup when it starts, then once a day while it runs (`VACUUM INTO`, consistent even during
@@ -97,6 +98,10 @@ Artifact files are not in the snapshots.
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
+The quick add bar of an app takes a line typed in a hurry: the ticket is created at once, then Claude Haiku turns the
+line into a short title and a description, a moment later and only if the ticket was not edited meanwhile. The typed
+line stays in the timeline. It needs `ANTHROPIC_API_KEY` in `$DOCKET_HOME/.env` (a file rather than an exported
+variable, which Claude Code would pick up too); without it, tickets stay as typed.
 Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc` closes an overlay or goes back,
 `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
 

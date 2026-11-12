@@ -9,7 +9,7 @@ export interface ServerContext {
   store: Store;
   live: () => LiveMap; // cached view of the running Claude Code sessions
   changes: ChangeHub;
-  rewriter: TicketRewriter | null; // null when no language model is configured
+  rewriter: TicketRewriter | null; // null leaves quick add tickets as typed
   webDist: string;
 }
 
