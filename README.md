@@ -205,6 +205,7 @@ Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc`
 ```sh
 bun test            # each test uses its own temporary DOCKET_HOME
 bun run typecheck   # and bun run typecheck:web for the UI
+bun run check       # both, the tests and prettier at once: prints only what failed
 bun run format
 bun run serve       # API on http://localhost:7878, UI from web/dist when built
 ```
@@ -224,7 +225,7 @@ DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload,
 
 `bun scripts/preview.ts <name>` does all of that for a branch to show: it seeds demo data of its own
 (`/tmp/docket-preview-<name>`), builds the UI and leaves a server running on a free port from 7900, whose URL it
-prints. `--stop` stops it.
+prints, with the page of a demo app. `--stop` stops it.
 
 `scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
 `/tmp/docket-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
