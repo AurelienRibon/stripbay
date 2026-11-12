@@ -22,6 +22,16 @@ export async function run(command: string[], cwd: string, env: Record<string, st
     child.exited,
   ]);
   if (code === 0) return stdout;
-  const said = `${stdout}\n${stderr}`.trim().split('\n').at(-1)?.trim();
-  throw new Error(said || `${command.slice(0, 2).join(' ')} failed with code ${code}`);
+  const output = `${stdout}\n${stderr}`.trim();
+  const said = output.split('\n').at(-1)?.trim();
+  throw new CommandError(said || `${command.slice(0, 2).join(' ')} failed with code ${code}`, output);
+}
+
+export class CommandError extends Error {
+  readonly output: string; // all the command wrote
+
+  constructor(message: string, output: string) {
+    super(message);
+    this.output = output;
+  }
 }
