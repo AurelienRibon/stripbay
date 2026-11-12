@@ -23,7 +23,9 @@ export function ticketRoutes(ctx: ServerContext) {
   const { store } = ctx;
   return {
     '/api/tickets': {
-      GET: guarded(ctx, (req) => json(listTickets(store, ticketFilter(ctx, new URL(req.url)), ctx.live()))),
+      GET: guarded(ctx, (req) =>
+        json(listTickets(store, ticketFilter(ctx, new URL(req.url)), ctx.live(), ctx.rewriting)),
+      ),
       // ?rewrite=1: the title is a line typed in a hurry, a model turns it into a title and a description,
       // and picks the type and the priority the request leaves out.
       POST: guarded(ctx, async (req) => {

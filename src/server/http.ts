@@ -14,6 +14,7 @@ export interface ServerContext {
   readLive: () => LiveMap; // the same read again now: a session that just started is in it
   changes: ChangeHub;
   rewriter: TicketRewriter | null; // null leaves quick add tickets as typed
+  rewriting: Set<string>; // ids of the tickets the rewriter is working on
   prs: PrSync | null; // null leaves pull requests as last read, and merges none
   launcher: AgentLauncher | null; // null launches no agent
   updater: Updater | null; // null leaves the server on the code it started with
