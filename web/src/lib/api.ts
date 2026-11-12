@@ -1,5 +1,6 @@
 import type {
   ActivityItem,
+  AgentLaunch,
   App,
   AppPatch,
   AppWithCounts,
@@ -62,6 +63,11 @@ export function fetchTickets(query: TicketQuery): Promise<TicketSummary[]> {
 // Has the server read the ticket's pull requests on GitHub again, and merge what is ready.
 export function refreshPrs(id: string): Promise<TicketDetail> {
   return request('POST', `${ticketPath(id)}/prs/refresh`);
+}
+
+// Starts a Claude Code agent on the ticket, in the background, and claims the ticket for it.
+export function launchAgent(id: string, options: AgentLaunch): Promise<TicketDetail> {
+  return request('POST', `${ticketPath(id)}/agent`, JSON.stringify(options));
 }
 
 export function fetchTicket(id: string): Promise<TicketDetail> {

@@ -5,9 +5,10 @@ import { USER, type AgentCaller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
+import { isLaunchable } from './launch-rules';
 import type { LiveMap } from './live';
 import { getTicket } from './tickets';
-import type { AgentLaunch, Ticket, TicketStatus } from './types';
+import type { AgentLaunch, Ticket } from './types';
 
 // Starts Claude Code sessions that work on their own, in the background.
 export interface AgentLauncher {
@@ -19,9 +20,6 @@ export interface LaunchRequest extends AgentLaunch {
   cwd: string;
   prompt: string;
 }
-
-// A ticket still to do, or one whose agent is gone.
-const LAUNCHABLE: TicketStatus[] = ['backlog', 'todo', 'doing'];
 
 // Starts an agent on the ticket, in the folder of its app, and claims the ticket for it: the session shows
 // on the ticket at once, and no other agent picks the ticket in the meantime. `readLive` reads the running
@@ -52,7 +50,7 @@ export function agentPrompt(ticket: Pick<Ticket, 'id' | 'title'>): string {
 }
 
 function checkLaunchable(store: Store, ticket: Ticket, live: LiveMap): void {
-  if (!LAUNCHABLE.includes(ticket.status)) {
+  if (!isLaunchable(ticket.status)) {
     throw new DocketError('conflict', `${ticket.id} is in ${ticket.status}: an agent starts on a ticket still to do`);
   }
   const holder = runningHolder(store, ticket, live);
