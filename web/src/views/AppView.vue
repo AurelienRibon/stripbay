@@ -2,7 +2,7 @@
 import { Pencil, Search } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import type { TicketStatus, TicketSummary, TicketType } from '../../../src/core/types';
-import QuickAdd from '../app/QuickAdd.vue';
+import QuickAdd from '../components/QuickAdd.vue';
 import StatusGroup from '../app/StatusGroup.vue';
 import DeleteApp from '../app/DeleteApp.vue';
 import AppDot from '../components/AppDot.vue';

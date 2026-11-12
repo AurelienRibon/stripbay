@@ -4,7 +4,8 @@ import { onMounted, ref, watch } from 'vue';
 // A native modal <dialog>: top layer, focus trap and Esc for free. Esc and a click on the backdrop
 // ask the owner to close (`close`), which keeps the open state in one place (the URL, usually). A click
 // counts on the backdrop only when it also started there: a text selection released outside does not.
-const props = defineProps<{ open: boolean; label: string; size?: 'small' | 'medium' | 'full' }>();
+// `keep` leaves the content mounted while closed, so what was typed in it survives a close.
+const props = defineProps<{ open: boolean; label: string; size?: 'small' | 'medium' | 'full'; keep?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 
 const dialog = ref<HTMLDialogElement>();
@@ -48,7 +49,7 @@ function onClick(event: MouseEvent): void {
     @mousedown="onMousedown"
     @click="onClick"
   >
-    <slot v-if="open" />
+    <slot v-if="open || keep" />
   </dialog>
 </template>
 

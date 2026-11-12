@@ -2,10 +2,10 @@
 import { CornerDownLeft } from 'lucide-vue-next';
 import { ref } from 'vue';
 import type { Priority, TicketType } from '../../../src/core/types';
-import AttachButton from '../components/AttachButton.vue';
-import PendingFiles from '../components/PendingFiles.vue';
-import PriorityMenu from '../components/PriorityMenu.vue';
-import TypeMenu from '../components/TypeMenu.vue';
+import AttachButton from './AttachButton.vue';
+import PendingFiles from './PendingFiles.vue';
+import PriorityMenu from './PriorityMenu.vue';
+import TypeMenu from './TypeMenu.vue';
 import { useAttachments } from '../composables/attachments';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
@@ -24,6 +24,7 @@ const text = ref('');
 const type = ref<TicketType | null>(null);
 const priority = ref<Priority | null>(null);
 const saving = ref(false);
+const field = ref<HTMLTextAreaElement>();
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;
 
@@ -51,6 +52,12 @@ async function add(): Promise<void> {
   emit('created', ticket.id);
 }
 
+function focus(): void {
+  field.value?.focus();
+}
+
+defineExpose({ focus });
+
 // Enter adds the ticket, Shift+Enter breaks the line. Enter that confirms an input method does neither.
 function onEnter(event: KeyboardEvent): void {
   if (event.shiftKey || event.isComposing) return;
@@ -70,6 +77,7 @@ function onEnter(event: KeyboardEvent): void {
   >
     <div class="line">
       <textarea
+        ref="field"
         v-model="text"
         class="text"
         rows="1"
