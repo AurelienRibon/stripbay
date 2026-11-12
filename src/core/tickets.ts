@@ -1,6 +1,6 @@
 import type { SQLQueryBindings } from 'bun:sqlite';
 import { getApp } from './apps';
-import { removeTicketArtifacts } from './artifacts';
+import { checkAttachments, removeTicketArtifacts, storeAttachments, type Attachment } from './artifacts';
 import type { Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
@@ -37,9 +37,11 @@ export interface TicketFilter {
 
 const CLOSED_STATUSES: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 
-export function createTicket(store: Store, input: NewTicket, caller: Caller): Ticket {
+// `attachments` (screenshots pasted with the ticket) are kept on its "Created" event.
+export function createTicket(store: Store, input: NewTicket, caller: Caller, attachments: Attachment[] = []): Ticket {
   const app = getApp(store, input.app);
   const title = requireText(input.title, 'Title');
+  checkAttachments(attachments);
   const type = input.type ?? 'feature';
   const status = input.status ?? (type === 'idea' ? 'backlog' : 'todo');
   return writeTx(store, () => {
@@ -67,7 +69,8 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller): Ti
         at,
         CLOSED_STATUSES.has(status) ? at : null,
       );
-    insertEvent(store, id, { kind: 'system', title: 'Created' }, caller, at);
+    const created = insertEvent(store, id, { kind: 'system', title: 'Created' }, caller, at);
+    storeAttachments(store, id, created, attachments, at);
     return getTicket(store, id);
   });
 }

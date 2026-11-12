@@ -3,7 +3,7 @@ import { nowIso, writeTx, type Store } from './db';
 import { insertEvent } from './events';
 import type { App, Ticket, TicketType } from './types';
 
-// What the quick add bar captured: one line typed in a hurry, to turn into a proper ticket.
+// What the quick add bar captured: a few words typed in a hurry, to turn into a proper ticket.
 export interface TicketDraft {
   text: string;
   type: TicketType;
@@ -33,9 +33,14 @@ export function applyRewrite(store: Store, typed: Ticket, rewrite: TicketRewrite
       .query('UPDATE tickets SET title = ?, body = ? WHERE id = ? AND title = ? AND body = ?')
       .run(title, body, typed.id, typed.title, typed.body);
     if (!changes) return false;
-    insertEvent(store, typed.id, { kind: 'system', title: REWRITTEN, body: typed.title }, USER, at);
+    insertEvent(store, typed.id, { kind: 'system', title: REWRITTEN, body: typedText(typed) }, USER, at);
     return true;
   });
+}
+
+// What was typed in the quick add bar: its first line became the title, the rest the description.
+export function typedText(typed: Pick<Ticket, 'title' | 'body'>): string {
+  return typed.body ? `${typed.title}\n${typed.body}` : typed.title;
 }
 
 // The UI appends "by you" to it.

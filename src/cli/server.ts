@@ -6,6 +6,7 @@ import { getTicket } from '../core/tickets';
 import { ghHost } from '../github/gh';
 import { claudeRewriter } from '../llm/rewriter';
 import { startServer } from '../server/main';
+import { systemNotifier } from '../server/notify';
 import { ROOT, serverLog, spawnServer } from '../server/spawn';
 import { selfUpdateRoot } from '../update/checkout';
 import { expectPositionals, parseCommand } from './args';
@@ -26,6 +27,7 @@ export async function serve(args: string[]): Promise<string> {
     rewriter: claudeRewriter(store.home),
     prHost: ghHost(),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
+    notifier: systemNotifier(),
   });
   return `Docket listening on ${server.url}`;
 }

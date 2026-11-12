@@ -1,0 +1,89 @@
+#!/usr/bin/env bun
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, serverLog, spawnServer } from '../src/server/spawn';
+import { run } from '../src/update/run';
+
+// A preview of this checkout for the owner to try before approving: demo data of its own, the UI built
+// from this code, and a server on a port of its own that outlives the agent who started it.
+//   bun scripts/preview.ts <name>          starts it (again) and prints its URL: put it on the ticket
+//   bun scripts/preview.ts <name> --stop   stops it
+// <name> is the ticket (dock-7). The preview never reaches GitHub, follows no branch, notifies nobody.
+
+const FIRST_PORT = 7900;
+const PORTS = 100;
+const STARTUP_TIMEOUT_MS = 10_000;
+
+interface Preview {
+  pid: number;
+  port: number;
+}
+
+const [name, flag] = Bun.argv.slice(2);
+if (!name || !/^[a-z0-9-]+$/i.test(name) || (flag !== undefined && flag !== '--stop')) {
+  console.error('Usage: bun scripts/preview.ts <name> [--stop]');
+  process.exit(1);
+}
+const home = `/tmp/docket-preview-${name.toLowerCase()}`;
+const stateFile = join(home, 'preview.json');
+
+stop();
+if (flag === '--stop') console.log(`Preview ${name} stopped`);
+else console.log(await start());
+
+async function start(): Promise<string> {
+  const bun = process.execPath;
+  await run([bun, 'install', '--frozen-lockfile'], ROOT);
+  await run([bun, 'install', '--frozen-lockfile'], join(ROOT, 'web'));
+  await run([bun, 'run', 'build:web'], ROOT);
+  await run([bun, 'scripts/seed-demo.ts'], ROOT, { DOCKET_HOME: home }); // wipes the previous one
+  const port = freePort();
+  Object.assign(process.env, {
+    DOCKET_GH: join(ROOT, 'scripts/demo/gh.ts'),
+    CLAUDE_CONFIG_DIR: join(home, 'claude'),
+    DOCKET_SELF_UPDATE: 'off',
+    DOCKET_NOTIFY: 'off',
+  });
+  const pid = spawnServer(home, port);
+  if (pid === undefined) throw new Error('The preview server did not start');
+  const preview: Preview = { pid, port };
+  writeFileSync(stateFile, JSON.stringify(preview));
+  const url = `http://localhost:${port}`;
+  if (!(await answers(url))) throw new Error(`The preview server did not answer, see ${serverLog(home)}`);
+  return url;
+}
+
+function stop(): void {
+  if (!existsSync(stateFile)) return;
+  const preview: Preview = JSON.parse(readFileSync(stateFile, 'utf8'));
+  try {
+    process.kill(preview.pid);
+  } catch {
+    // already gone
+  }
+}
+
+function freePort(): number {
+  for (let port = FIRST_PORT; port < FIRST_PORT + PORTS; port++) {
+    try {
+      Bun.listen({ hostname: '127.0.0.1', port, socket: { data() {} } }).stop();
+      return port;
+    } catch {
+      // taken, by another preview most likely
+    }
+  }
+  throw new Error(`No free port from ${FIRST_PORT} to ${FIRST_PORT + PORTS - 1}`);
+}
+
+async function answers(url: string): Promise<boolean> {
+  const deadline = Date.now() + STARTUP_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const up = await fetch(`${url}/api/apps`).then(
+      (response) => response.ok,
+      () => false,
+    );
+    if (up) return true;
+    await Bun.sleep(100);
+  }
+  return false;
+}

@@ -107,6 +107,9 @@ it starts at login and launchd restarts it if it stops. It keeps `DOCKET_HOME` a
 logs to `$DOCKET_HOME/server.log`. Stop a server started by `docket open` first, install refuses a busy port.
 `docket service status` tells whether it is loaded and answering, `docket service uninstall` removes it.
 
+On macOS the server posts a notification when an agent asks a question or hands a ticket over for review, so the tab
+does not have to be watched. A ticket of a private app is named by its id only. `DOCKET_NOTIFY=off` turns it off.
+
 ## Stays on main by itself
 
 A server running from a clone of Docket follows `origin/main`: it looks every minute, and right after it merges a pull
@@ -164,10 +167,14 @@ Artifact files are not in the snapshots.
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
-The quick add bar of an app takes a line typed in a hurry: the ticket is created at once, then Claude Sonnet turns the
-line into a short title and a description, a moment later and only if the ticket was not edited meanwhile. The typed
-line stays in the timeline. It needs `ANTHROPIC_API_KEY` in `$DOCKET_HOME/.env` (a file rather than an exported
-variable, which Claude Code would pick up too); without it, tickets stay as typed.
+The quick add bar of an app takes a few words typed in a hurry: the ticket is created at once, then Claude Sonnet
+turns them into a short title and a description, a moment later and only if the ticket was not edited meanwhile. What
+was typed stays in the timeline. It needs `ANTHROPIC_API_KEY` in `$DOCKET_HOME/.env` (a file rather than an exported
+variable, which Claude Code would pick up too); without it, tickets stay as typed. The bar grows with the text: Enter
+adds the ticket, Shift+Enter starts a new line (the first line is the title, the rest the description).
+Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the new ticket form, the
+description editor and the comments. They are stored with the ticket's other artifacts, and `docket show` gives agents
+their path.
 Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc` closes an overlay or goes back,
 `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
 
@@ -186,10 +193,15 @@ Working on the UI, against demo data rather than `~/.docket`:
 (cd web && bun install)
 DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 25 tickets
 DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_GH=$PWD/scripts/demo/gh.ts \
-  DOCKET_SELF_UPDATE=off DOCKET_PORT=7879 docket serve   # one server per checkout follows main: the real one
+  DOCKET_SELF_UPDATE=off DOCKET_NOTIFY=off DOCKET_PORT=7879 docket serve   # only the real server follows main
+                                                                           # and notifies
 DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api and /artifacts
                                                          # (DOCKET_PORT is required: never 7878 by accident)
 ```
+
+`bun scripts/preview.ts <name>` does all of that for a branch to show: it seeds demo data of its own
+(`/tmp/docket-preview-<name>`), builds the UI and leaves a server running on a free port from 7900, whose URL it
+prints. `--stop` stops it.
 
 `scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
 `/tmp/docket-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI

@@ -29,7 +29,8 @@ Long body: `--body-file <path>` or `--body-file -` (stdin, heredoc). A title sta
    the ticket and its timeline. `docket list <app> [-t bug]` to see the queue. "All the bug tickets" means: loop
    on `next -t bug --claim` until it reports nothing left, finishing each ticket before the next. When nothing
    is ready, relay what `next` says is blocked or in review instead of "nothing to do".
-2. Read the whole ticket, including the user's comments in the timeline: they are instructions.
+2. Read the whole ticket, including the user's comments in the timeline: they are instructions. Screenshots
+   the user pasted show as `artifact: <name> (image) → <path>` lines: read the ones the text refers to.
 3. Work in a git worktree of your own, one per ticket, on a new branch cut from the up-to-date default branch
    (EnterWorktree, or `git worktree add <repo>/.claude/worktrees/<name> -b <branch> <default-branch>`). Never
    switch branches or commit in the main checkout: other sessions share it. Only exception: the ticket asks for
@@ -96,6 +97,12 @@ Attach evidence to the step it proves: `--attach <path>::<caption>` (repeatable,
 - Web page: `docket shot <url> <out.png> [--size 1440x900] [--full] [--dark] [--wait <ms>]` takes a headless
   Chrome screenshot (`--wait` defaults to 1000 ms after load, raise it for slow pages).
   iOS simulator: `xcrun simctl io booted screenshot <out.png>`. Android: `adb exec-out screencap -p > <out.png>`.
+- Something the user can try (a web app, a dashboard, an API): leave a development version of your branch
+  running on a port of its own, on demo or development data, never on the user's real data, and link it on the
+  summary: `--link http://localhost:<port>::Preview`. The user reads the ticket hours later, with several
+  agents at work: the link is how they know which preview goes with which pull request. The repo's CLAUDE.md
+  says how to start one when it has a way; otherwise start its dev server detached (`nohup ... &`) on a free
+  port. Stop it once the PR is merged or the ticket dropped, before the worktree is removed.
 - A long analysis or a comparison: write a standalone HTML report and attach it, keep the event body short.
 - Video only when motion is the point (an animation, a flow) and it is cheap to record.
 - Never attach secrets, dumps of the codebase, or files over a few MB.

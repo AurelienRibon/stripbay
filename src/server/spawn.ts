@@ -9,8 +9,8 @@ export function serverLog(home: string): string {
   return join(home, 'server.log');
 }
 
-// Starts a server of its own, outliving this process, that logs to <home>/server.log.
-export function spawnServer(home: string, port: number): void {
+// Starts a server of its own, outliving this process, that logs to <home>/server.log. Returns its pid.
+export function spawnServer(home: string, port: number): number | undefined {
   const log = openSync(serverLog(home), 'a');
   const child = spawn(process.execPath, [SERVER_MAIN], {
     cwd: ROOT,
@@ -19,4 +19,5 @@ export function spawnServer(home: string, port: number): void {
     env: { ...process.env, DOCKET_HOME: home, DOCKET_PORT: String(port) },
   });
   child.unref();
+  return child.pid;
 }

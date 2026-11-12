@@ -6,6 +6,7 @@ import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { addEntry } from '../src/core/journal';
 import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
+import { formatTicketDetail } from '../src/cli/format';
 import { agent, NO_LIVE, tempDir, testStore } from './helpers';
 
 describe('journal', () => {
@@ -19,6 +20,29 @@ describe('journal', () => {
     expect(getTicket(store, id).status).toBe('blocked');
     addEntry(store, id, { kind: 'summary', title: 'Fixed' }, agent('s1'));
     expect(getTicket(store, id).status).toBe('review');
+  });
+
+  test('keeps the files given with a new ticket on its creation, listed even when the timeline is cut', () => {
+    const store = testStore();
+    const shot = {
+      type: 'bytes' as const,
+      name: 'Screenshot 1.png',
+      data: new TextEncoder().encode('png'),
+      caption: '',
+    };
+    const { id } = createTicket(store, { app: 'stoic', title: 'Chart glitch' }, USER, [shot]);
+    addEntry(store, id, { kind: 'comment', title: 'On phones only' }, USER);
+
+    const detail = getTicketDetail(store, id, NO_LIVE);
+    const [given] = detail.events[0]?.artifacts ?? [];
+    expect(given).toMatchObject({ kind: 'image', name: 'Screenshot 1.png', size: 3 });
+    const line = `artifact: Screenshot 1.png (image) → ${given && artifactPath(store.home, given)}`;
+    expect(formatTicketDetail(detail, store.home, 'all').split('\n')).toContain(`    ${line}`);
+    expect(formatTicketDetail(detail, store.home, 1).split('\n')).toContain(line);
+
+    const missing = { type: 'file' as const, path: join(tempDir(), 'nope.png'), caption: '' };
+    expect(() => createTicket(store, { app: 'stoic', title: 'Not created' }, USER, [missing])).toThrow('Cannot attach');
+    expect(() => getTicket(store, 'STOIC-2')).toThrow();
   });
 
   test('rejects system events and empty titles', () => {

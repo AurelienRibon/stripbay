@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { Paperclip, X } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import type { TicketStatus } from '../../../src/core/types';
+import { useAttachments } from '../composables/attachments';
 import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { addEntry, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
-import { formatBytes } from '../lib/format';
+import AttachButton from './AttachButton.vue';
+import PendingFiles from './PendingFiles.vue';
 
 // Writes a user comment (markdown, pasted or dropped files), then optionally moves the ticket to
 // `then`: answering a question or sending work back both reopen it as todo for an agent.
@@ -23,21 +24,13 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ done: [] }>();
 
-interface Pending {
-  id: number;
-  file: File;
-  preview: string | null; // object URL for images
-}
-
-let nextId = 0;
 const text = useDraft(() => props.ticketId, props.submitLabel);
-const files = ref<Pending[]>([]);
+const attachments = useAttachments();
+const { pending, files, dragging } = attachments;
 const sending = ref(false);
-const dragging = ref(false);
 const focused = ref(false);
 const form = ref<HTMLFormElement>();
 const field = ref<HTMLTextAreaElement>();
-const picker = ref<HTMLInputElement>();
 
 const expanded = computed(() => !props.compact || focused.value || text.value !== '' || files.value.length > 0);
 
@@ -48,12 +41,11 @@ const canSend = computed(
 onMounted(() => {
   if (props.autofocus) field.value?.focus();
 });
-onBeforeUnmount(() => files.value.forEach(revoke));
 
 async function send(): Promise<void> {
   if (!canSend.value) return;
   sending.value = true;
-  const attached = files.value.map((pending) => pending.file);
+  const attached = files.value;
   const posted = await attempt(async () => {
     await addEntry(props.ticketId, commentEntry(text.value, attached), attached);
     if (props.then) await updateTicket(props.ticketId, { status: props.then });
@@ -62,51 +54,13 @@ async function send(): Promise<void> {
   sending.value = false;
   if (!posted) return;
   text.value = '';
-  files.value.forEach(revoke);
-  files.value = [];
+  attachments.clear();
   requestRefresh();
   emit('done');
 }
 
-function addFiles(list: FileList | null | undefined): void {
-  const added = [...(list ?? [])].map((file) => ({
-    id: nextId++,
-    file,
-    preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
-  }));
-  files.value = [...files.value, ...added];
-}
-
-function remove(pending: Pending): void {
-  revoke(pending);
-  files.value = files.value.filter((candidate) => candidate !== pending);
-}
-
-function onPaste(event: ClipboardEvent): void {
-  const pasted = event.clipboardData?.files;
-  if (!pasted?.length) return;
-  event.preventDefault();
-  addFiles(pasted);
-}
-
-function onDrop(event: DragEvent): void {
-  dragging.value = false;
-  addFiles(event.dataTransfer?.files);
-}
-
 function onFocusOut(event: FocusEvent): void {
   if (!(event.relatedTarget instanceof Node && form.value?.contains(event.relatedTarget))) focused.value = false;
-}
-
-function onPick(): void {
-  addFiles(picker.value?.files);
-  if (picker.value) picker.value.value = '';
-}
-</script>
-
-<script lang="ts">
-function revoke(pending: { preview: string | null }): void {
-  if (pending.preview) URL.revokeObjectURL(pending.preview);
 }
 </script>
 
@@ -119,7 +73,7 @@ function revoke(pending: { preview: string | null }): void {
     @focusout="onFocusOut"
     @dragover.prevent="dragging = true"
     @dragleave.self="dragging = false"
-    @drop.prevent="onDrop"
+    @drop.prevent="attachments.onDrop"
   >
     <textarea
       ref="field"
@@ -128,34 +82,15 @@ function revoke(pending: { preview: string | null }): void {
       :rows="expanded ? (rows ?? 3) : 1"
       :placeholder="placeholder"
       :aria-label="placeholder"
-      @paste="onPaste"
+      @paste="attachments.onPaste"
       @keydown.meta.enter.prevent="send"
       @keydown.ctrl.enter.prevent="send"
     />
 
-    <ul v-if="files.length" class="files">
-      <li v-for="pending in files" :key="pending.id" class="file">
-        <img v-if="pending.preview" :src="pending.preview" alt="" class="thumb" />
-        <Paperclip v-else class="clip" />
-        <span class="name truncate">{{ pending.file.name }}</span>
-        <span class="size num">{{ formatBytes(pending.file.size) }}</span>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-icon"
-          :aria-label="`Remove ${pending.file.name}`"
-          @click="remove(pending)"
-        >
-          <X />
-        </button>
-      </li>
-    </ul>
+    <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
 
     <div v-show="expanded" class="bar">
-      <button type="button" class="btn btn-ghost btn-sm" @click="picker?.click()">
-        <Paperclip />
-        Attach
-      </button>
-      <input ref="picker" type="file" multiple hidden @change="onPick" />
+      <AttachButton @pick="attachments.add" />
       <span class="hint">Markdown. Paste or drop images.</span>
       <slot name="extra" />
       <button type="submit" class="btn btn-sm btn-primary" :disabled="!canSend">
@@ -213,45 +148,8 @@ function revoke(pending: { preview: string | null }): void {
   color: var(--ink-3);
 }
 
-.files {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
+.composer .pending {
   padding: 4px 8px;
-  list-style: none;
-}
-
-.file {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 3px 4px 3px 3px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  font-size: var(--text-sm);
-}
-
-.thumb {
-  width: 40px;
-  height: 28px;
-  border-radius: 3px;
-  object-fit: cover;
-}
-
-.clip {
-  width: 14px;
-  height: 14px;
-  margin: 0 6px;
-  color: var(--ink-3);
-}
-
-.name {
-  flex: 1;
-}
-
-.size {
-  color: var(--ink-3);
 }
 
 .bar {

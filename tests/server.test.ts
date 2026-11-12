@@ -63,11 +63,34 @@ describe('HTTP API', () => {
     expect(rewritten).toMatchObject({ title: 'Short title', body: `About STOIC: ${typed}` });
     expect(rewritten.events.at(-1)).toMatchObject({ kind: 'system', body: typed });
 
+    const lines = { app: 'stoic', title: 'chart glitch', body: 'only on phones' };
+    const several = await api<TicketDetail>('POST', '/api/tickets?rewrite=1', lines);
+    const whole = await waitForTicket(several.id, (ticket) => ticket.title !== lines.title);
+    expect(whole.body).toBe('About STOIC: chart glitch\nonly on phones');
+    expect(whole.events.at(-1)?.body).toBe('chart glitch\nonly on phones');
+
     const plain = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Left as typed' });
     const failing = await api<TicketDetail>('POST', '/api/tickets?rewrite=1', { app: 'stoic', title: 'boom' });
     await Bun.sleep(50);
     expect((await api<TicketDetail>('GET', `/api/tickets/${plain.id}`)).title).toBe('Left as typed');
     expect((await api<TicketDetail>('GET', `/api/tickets/${failing.id}`)).title).toBe('boom');
+  });
+
+  test('keeps the screenshots sent with a new ticket', async () => {
+    const form = new FormData();
+    form.set('ticket', JSON.stringify({ app: 'stoic', title: 'Chart glitch', type: 'bug' }));
+    form.append('files', new File(['png bytes'], 'Screenshot 1.png', { type: 'image/png' }));
+    const response = await fetch(`${base}/api/tickets`, { method: 'POST', body: form });
+    expect(response.status).toBe(201);
+    const ticket: TicketDetail = JSON.parse(await response.text());
+    expect(ticket).toMatchObject({ title: 'Chart glitch', type: 'bug' });
+    const [created] = ticket.events;
+    expect(created).toMatchObject({ kind: 'system', title: 'Created' });
+    expect(created?.artifacts).toMatchObject([{ kind: 'image', name: 'Screenshot 1.png', size: 9 }]);
+    expect(await (await fetch(`${base}${created?.artifacts[0]?.url}`)).text()).toBe('png bytes');
+
+    form.set('ticket', 'not json');
+    expect((await fetch(`${base}/api/tickets`, { method: 'POST', body: form })).status).toBe(400);
   });
 
   test('deletes an app only when it has no tickets', async () => {

@@ -2,63 +2,90 @@
 import { CornerDownLeft } from 'lucide-vue-next';
 import { ref } from 'vue';
 import type { Priority, TicketType } from '../../../src/core/types';
+import AttachButton from '../components/AttachButton.vue';
+import PendingFiles from '../components/PendingFiles.vue';
 import PriorityMenu from '../components/PriorityMenu.vue';
 import TypeMenu from '../components/TypeMenu.vue';
+import { useAttachments } from '../composables/attachments';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { createTicket } from '../lib/api';
+import { splitTitle } from '../lib/entry';
 
-// Title, type, priority, Enter: the fastest way to note a ticket. Type and priority stick between adds.
-// The field is never disabled, so it keeps the focus and the next title can be typed right away.
+// A few words, type, priority, Enter: the fastest way to note a ticket. The field grows with what is
+// typed (Shift+Enter starts a new line: the first line is the title, the rest the description) and takes
+// pasted or dropped screenshots. Type and priority stick between adds. The field is never disabled, so
+// it keeps the focus and the next ticket can be typed right away.
 const props = defineProps<{ appKey: string }>();
 const emit = defineEmits<{ created: [id: string] }>();
 
-const title = ref('');
+const text = ref('');
 const type = ref<TicketType>('feature');
 const priority = ref<Priority>('normal');
 const saving = ref(false);
+const attachments = useAttachments();
+const { pending, files, dragging } = attachments;
 
 async function add(): Promise<void> {
-  const submitted = title.value;
+  const submitted = text.value;
   if (!submitted.trim() || saving.value) return;
   saving.value = true;
+  const sent = pending.value;
   const ticket = await attempt(() =>
     createTicket(
-      { app: props.appKey, title: submitted, type: type.value, priority: priority.value },
-      { rewrite: true },
+      { app: props.appKey, ...splitTitle(submitted), type: type.value, priority: priority.value },
+      { rewrite: true, files: files.value },
     ),
   );
   saving.value = false;
   if (!ticket) return;
-  if (title.value === submitted) title.value = ''; // keep what was typed meanwhile
+  if (text.value === submitted) text.value = ''; // keep what was typed meanwhile
+  sent.forEach(attachments.remove); // and what was pasted meanwhile
   requestRefresh();
   emit('created', ticket.id);
+}
+
+// Enter adds the ticket, Shift+Enter breaks the line. Enter that confirms an input method does neither.
+function onEnter(event: KeyboardEvent): void {
+  if (event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  void add();
 }
 </script>
 
 <template>
-  <form class="quick-add" @submit.prevent="add">
-    <input
-      v-model="title"
-      class="title"
-      placeholder="Add a ticket: type a title, press Enter"
-      aria-label="New ticket title"
-    />
-    <TypeMenu :type="type" labelled @select="type = $event" />
-    <PriorityMenu :priority="priority" labelled @select="priority = $event" />
-    <button type="submit" class="btn btn-sm btn-primary" :disabled="!title.trim() || saving">
-      Add
-      <CornerDownLeft />
-    </button>
+  <form
+    :class="['quick-add', { dragging }]"
+    :data-unsaved="text || pending.length ? '' : undefined"
+    @submit.prevent="add"
+    @dragover.prevent="dragging = true"
+    @dragleave.self="dragging = false"
+    @drop.prevent="attachments.onDrop"
+  >
+    <div class="line">
+      <textarea
+        v-model="text"
+        class="text"
+        rows="1"
+        placeholder="Add a ticket: type it, press Enter"
+        aria-label="New ticket"
+        @keydown.enter="onEnter"
+        @paste="attachments.onPaste"
+      />
+      <AttachButton compact @pick="attachments.add" />
+      <TypeMenu :type="type" labelled @select="type = $event" />
+      <PriorityMenu :priority="priority" labelled @select="priority = $event" />
+      <button type="submit" class="btn btn-sm btn-primary" :disabled="!text.trim() || saving">
+        Add
+        <CornerDownLeft />
+      </button>
+    </div>
+    <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
   </form>
 </template>
 
 <style scoped>
 .quick-add {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 46px;
   padding: 0 7px 0 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -74,20 +101,44 @@ async function add(): Promise<void> {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
-.title {
+.quick-add.dragging {
+  border-color: var(--accent);
+  border-style: dashed;
+  background: var(--accent-soft);
+}
+
+/* The controls stay on the last line of the text as it grows. */
+.line {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 44px;
+  padding: 7px 0;
+}
+
+.text {
   flex: 1;
   min-width: 0;
-  height: 100%;
+  max-height: 40vh;
+  padding: 2px 0;
   border: 0;
   background: none;
   font-size: var(--text-lg);
+  line-height: 1.45;
+  resize: none;
+  field-sizing: content;
 }
 
-.title:focus {
+.text:focus {
   outline: none;
 }
 
-.title::placeholder {
+.text::placeholder {
   color: var(--ink-3);
+}
+
+.quick-add .pending {
+  margin-left: -7px;
+  padding-bottom: 7px;
 }
 </style>
