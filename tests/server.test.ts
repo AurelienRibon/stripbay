@@ -6,8 +6,9 @@ import type { Store } from '../src/core/db';
 import type { TicketRewriter } from '../src/core/rewrite';
 import type { App, AppWithCounts, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
-import { runCli, tempDir, testStore } from './helpers';
+import { fakePrHost, runCli, tempDir, testStore } from './helpers';
 
+const prHost = fakePrHost();
 let store: Store;
 let server: RunningServer;
 let base: string;
@@ -18,7 +19,7 @@ beforeAll(() => {
   mkdirSync(join(webDist, 'assets'));
   writeFileSync(join(webDist, 'index.html'), '<div id="app"></div>');
   writeFileSync(join(webDist, 'assets', 'app.js'), 'console.log(1)');
-  server = startServer({ store, port: 0, webDist, rewriter: fakeRewriter });
+  server = startServer({ store, port: 0, webDist, rewriter: fakeRewriter, prHost });
   base = `http://127.0.0.1:${server.port}`;
 });
 
@@ -94,6 +95,46 @@ describe('HTTP API', () => {
     const bad = await fetch(`${base}/api/apps/diary`, { method: 'PATCH', body: JSON.stringify({ private: 'yes' }) });
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ error: '"private" must be true or false' });
+  });
+
+  test('approving merges the pull requests at once, refresh reads GitHub again', async () => {
+    const url = 'https://github.com/acme/stoic/pull/31';
+    prHost.set(url, { checks: 'pending', title: 'Fix the chart' });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With a PR' });
+    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
+
+    const refreshed = await api<TicketDetail>('POST', `/api/tickets/${id}/prs/refresh`);
+    expect(refreshed.prs).toMatchObject([{ number: 31, title: 'Fix the chart', state: 'open', checks: 'pending' }]);
+
+    await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
+    await Bun.sleep(50);
+    expect(prHost.merges).toEqual([]);
+    prHost.set(url, { checks: 'failing' });
+    await api('POST', `/api/tickets/${id}/prs/refresh`);
+    const blocked = await api<TicketSummary[]>('GET', '/api/tickets?merge=blocked');
+    expect(blocked.map((ticket) => [ticket.id, ticket.prs[0]?.mergeBlocker])).toEqual([[id, 'CI failed']]);
+    expect((await api<AppWithCounts[]>('GET', '/api/apps')).find((app) => app.key === 'stoic')?.unmerged).toBe(1);
+
+    prHost.set(url, { checks: 'passing' });
+    const merged = await api<TicketDetail>('POST', `/api/tickets/${id}/prs/refresh`);
+    expect(merged.prs).toMatchObject([{ state: 'merged', mergeBlocker: null }]);
+    expect(prHost.merges).toEqual([url]);
+    expect(await api<TicketSummary[]>('GET', '/api/tickets?merge=blocked')).toEqual([]);
+
+    const next = 'https://github.com/acme/stoic/pull/32';
+    prHost.set(next, {});
+    const second = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Merged on approval' });
+    await runCli(store.home, ['done', second.id, 'Shipped', '--pr', next], { sessionId: 's1' });
+    await api('PATCH', `/api/tickets/${second.id}`, { status: 'done' });
+    const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
+    expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
+  }, 30_000);
+
+  test('an app can be set to manual merge', async () => {
+    const created = await api<App>('POST', '/api/apps', { key: 'hand', name: 'Hand', prefix: 'HAND' });
+    expect(created.manualMerge).toBe(false);
+    expect((await api<App>('PATCH', '/api/apps/hand', { manualMerge: true })).manualMerge).toBe(true);
+    await api('DELETE', '/api/apps/hand');
   });
 
   test('validates input', async () => {

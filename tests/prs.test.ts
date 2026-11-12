@@ -1,0 +1,272 @@
+import { describe, expect, test } from 'bun:test';
+import { createApp, listAppsWithCounts } from '../src/core/apps';
+import { claimTicket } from '../src/core/claim';
+import { USER } from '../src/core/context';
+import { nowIso, writeTx, type Store } from '../src/core/db';
+import { addEntry } from '../src/core/journal';
+import { mergeVerdict, parsePrUrl } from '../src/core/pr-rules';
+import { syncPrs } from '../src/core/pr-sync';
+import { linkPr, prsToWatch, ticketPrs } from '../src/core/prs';
+import { createTicket, deleteTicket, getTicketDetail, listTickets, setStatus } from '../src/core/tickets';
+import { checkOwnerActions } from '../src/core/wait';
+import { agent, fakePrHost, NO_LIVE, testStore, type FakePrHost } from './helpers';
+
+const AGENT = agent('s1');
+const PR_1 = 'https://github.com/acme/stoic/pull/1';
+const PR_2 = 'https://github.com/acme/stoic/pull/2';
+
+describe('pull request URLs', () => {
+  test('are reduced to the pull request itself, anything else is refused', () => {
+    expect(parsePrUrl(`${PR_1}/files?diff=split#top`)).toEqual({
+      url: PR_1,
+      host: 'github.com',
+      repo: 'acme/stoic',
+      number: 1,
+    });
+    for (const url of ['nope', 'https://github.com/acme/stoic', 'https://github.com/acme/stoic/issues/1', `${PR_1}x`]) {
+      expect(parsePrUrl(url)).toBeNull();
+    }
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    expect(() => link(store, id, 'https://github.com/acme/stoic/issues/1')).toThrow('Invalid PR URL');
+  });
+});
+
+describe('merge verdict', () => {
+  test('never forces: a draft, a conflict or a red CI block, a running CI waits', () => {
+    const ready = { state: 'open', checks: 'passing', mergeable: 'mergeable' } as const;
+    expect(mergeVerdict(ready)).toEqual({ action: 'merge' });
+    expect(mergeVerdict({ ...ready, checks: 'none' })).toEqual({ action: 'merge' });
+    expect(mergeVerdict({ ...ready, state: 'draft' })).toEqual({ action: 'blocked', why: 'draft' });
+    expect(mergeVerdict({ ...ready, mergeable: 'conflicting' })).toEqual({ action: 'blocked', why: 'conflict' });
+    expect(mergeVerdict({ ...ready, checks: 'failing' })).toEqual({ action: 'blocked', why: 'CI failed' });
+    expect(mergeVerdict({ ...ready, checks: 'pending' }).action).toBe('wait');
+    expect(mergeVerdict({ ...ready, mergeable: 'unknown' }).action).toBe('wait');
+    expect(mergeVerdict({ ...ready, state: 'merged' })).toEqual({ action: 'none' });
+    expect(mergeVerdict({ ...ready, state: 'closed' })).toEqual({ action: 'none' });
+  });
+});
+
+describe('approving a ticket', () => {
+  test('merges its two pull requests with one approval, and tells the agent waiting on it', async () => {
+    const { store, host } = setup(PR_1, PR_2);
+    const id = inReview(store, 'Chart', PR_1, PR_2);
+    await sync(store, host);
+    expect(host.merges).toEqual([]);
+    expect(ticketPrs(store, id).map((pr) => [pr.number, pr.state, pr.title])).toEqual([
+      [1, 'open', 'A pull request'],
+      [2, 'open', 'A pull request'],
+    ]);
+
+    setStatus(store, id, 'done', USER);
+    expect(checkOwnerActions(store, [id], null)).toMatchObject({ actions: [{ kind: 'approved' }], open: [id] });
+    await sync(store, host);
+    expect(host.merges.sort()).toEqual([PR_1, PR_2]);
+    expect(ticketPrs(store, id).map((pr) => pr.state)).toEqual(['merged', 'merged']);
+    expect(prsToWatch(store)).toEqual([]);
+
+    const check = checkOwnerActions(store, [id], null);
+    expect(check.actions.map((action) => [action.kind, action.note]).sort()).toEqual([
+      ['approved', ''],
+      ['merged', `PR #1 merged (${PR_1})`],
+      ['merged', `PR #2 merged (${PR_2})`],
+    ]);
+    expect(check.open).toEqual([]);
+    const merged = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.title.endsWith('merged'));
+    expect(merged.map((event) => [event.kind, event.author])).toEqual([
+      ['system', 'docket'],
+      ['system', 'docket'],
+    ]);
+  });
+
+  test('flags a conflicting pull request once, then merges it after the fix', async () => {
+    const { store, host } = setup(PR_1);
+    host.set(PR_1, { mergeable: 'conflicting' });
+    const id = inReview(store, 'Chart', PR_1);
+    setStatus(store, id, 'done', USER);
+    await sync(store, host);
+    await sync(store, host);
+
+    expect(host.merges).toEqual([]);
+    expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'open', mergeBlocker: 'conflict' });
+    expect(listTickets(store, { mergeBlocked: true }, NO_LIVE).map((ticket) => ticket.id)).toEqual([id]);
+    expect(listAppsWithCounts(store)[0]?.unmerged).toBe(1);
+    const blocked = checkOwnerActions(store, [id], null);
+    expect(blocked.actions.map((action) => [action.kind, action.note])).toEqual([
+      ['approved', ''],
+      ['merge blocked', `PR #1 not merged: conflict (${PR_1})`],
+    ]);
+    expect(blocked.open).toEqual([id]);
+
+    host.set(PR_1, { mergeable: 'mergeable', head: 'def456' });
+    await sync(store, host);
+    expect(host.merges).toEqual([PR_1]);
+    expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'merged', mergeBlocker: null });
+    expect(listTickets(store, { mergeBlocked: true }, NO_LIVE)).toEqual([]);
+    const after = checkOwnerActions(store, [id], blocked.since);
+    expect(after.actions.map((action) => action.kind)).toEqual(['merged']);
+    expect(after.open).toEqual([]);
+  });
+
+  test('waits for a running CI, does not force a red one, merges once it is green', async () => {
+    const { store, host } = setup(PR_1);
+    host.set(PR_1, { checks: 'pending' });
+    const id = inReview(store, 'Chart', PR_1);
+    setStatus(store, id, 'done', USER);
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'open', checks: 'pending', mergeBlocker: null });
+
+    host.set(PR_1, { checks: 'failing' });
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]?.mergeBlocker).toBe('CI failed');
+    expect(host.merges).toEqual([]);
+
+    host.set(PR_1, { checks: 'passing' });
+    await sync(store, host);
+    expect(host.merges).toEqual([PR_1]);
+  });
+
+  test('reports why GitHub refused the merge, and retries', async () => {
+    const { store, host } = setup(PR_1);
+    const id = inReview(store, 'Chart', PR_1);
+    setStatus(store, id, 'done', USER);
+    host.mergeError = 'Pull request is not mergeable: 1 approving review is required\nmore';
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]?.mergeBlocker).toBe('Pull request is not mergeable: 1 approving review is required');
+
+    host.mergeError = null;
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'merged', mergeBlocker: null });
+  });
+
+  test('merges a pull request shared by two tickets only once both are approved', async () => {
+    const { store, host } = setup(PR_1);
+    const first = inReview(store, 'Chart', PR_1);
+    const second = inReview(store, 'Legend', PR_1);
+    setStatus(store, first, 'done', USER);
+    await sync(store, host);
+    expect(host.merges).toEqual([]);
+    expect(ticketPrs(store, first)[0]?.links).toEqual([
+      { ticketId: first, approved: true },
+      { ticketId: second, approved: false },
+    ]);
+    expect(checkOwnerActions(store, [first], null).open).toEqual([first]);
+
+    setStatus(store, second, 'done', USER);
+    await sync(store, host);
+    expect(host.merges).toEqual([PR_1]);
+    for (const id of [first, second]) {
+      expect(checkOwnerActions(store, [id], null).actions.map((action) => action.kind)).toEqual(['approved', 'merged']);
+    }
+  });
+
+  test('only the owner approves: an agent setting done, or a pull request linked afterwards, merges nothing', async () => {
+    const { store, host } = setup(PR_1, PR_2);
+    const byAgent = inReview(store, 'Chart', PR_1);
+    setStatus(store, byAgent, 'done', AGENT);
+    const late = inReview(store, 'Legend');
+    setStatus(store, late, 'done', USER);
+    link(store, late, PR_2);
+    await sync(store, host, [PR_1, PR_2]);
+    expect(host.merges).toEqual([]);
+    expect(checkOwnerActions(store, [late], null).open).toEqual([]);
+  });
+
+  test('reopening the ticket withdraws the approval and clears what was flagged', async () => {
+    const { store, host } = setup(PR_1);
+    host.set(PR_1, { state: 'draft' });
+    const id = inReview(store, 'Chart', PR_1);
+    setStatus(store, id, 'done', USER);
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]?.mergeBlocker).toBe('draft');
+
+    setStatus(store, id, 'todo', USER);
+    expect(ticketPrs(store, id)[0]).toMatchObject({ mergeBlocker: null, links: [{ ticketId: id, approved: false }] });
+    host.set(PR_1, { state: 'open' });
+    await sync(store, host);
+    expect(host.merges).toEqual([]);
+  });
+});
+
+describe('an app merged by hand', () => {
+  test('is never merged by Docket, and a merge on GitHub leaves the ticket in review', async () => {
+    const { store, host } = setup(PR_1, PR_2);
+    createApp(store, { key: 'manual', name: 'Manual', prefix: 'MAN', manualMerge: true });
+    const manual = inReview(store, 'Chart', PR_1, 'manual');
+    const auto = inReview(store, 'Legend', PR_2);
+
+    host.set(PR_1, { state: 'merged' });
+    host.set(PR_2, { state: 'merged' });
+    await sync(store, host);
+    for (const id of [manual, auto]) {
+      const detail = getTicketDetail(store, id, NO_LIVE);
+      expect(detail).toMatchObject({ status: 'review', prs: [{ state: 'merged' }] });
+      expect(detail.events.filter((event) => event.author === 'docket')).toEqual([]);
+    }
+
+    const open = inReview(store, 'Axis', 'https://github.com/acme/stoic/pull/3', 'manual');
+    host.set('https://github.com/acme/stoic/pull/3', {});
+    setStatus(store, open, 'done', USER);
+    await sync(store, host);
+    expect(host.merges).toEqual([]);
+    expect(checkOwnerActions(store, [open], null).open).toEqual([]);
+  });
+});
+
+describe('reading GitHub', () => {
+  test('keeps the last known state when it fails, and says why', async () => {
+    const { store, host } = setup(PR_1);
+    const id = inReview(store, 'Chart', PR_1);
+    await sync(store, host);
+    host.prs.delete(PR_1);
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]).toMatchObject({
+      state: 'open',
+      refreshError: `no pull requests found for ${PR_1}`,
+    });
+    host.set(PR_1, { state: 'closed' });
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'closed', refreshError: null });
+  });
+
+  test('watches the pull requests of open tickets, and forgets those of a deleted ticket', async () => {
+    const { store, host } = setup(PR_1, PR_2);
+    const open = inReview(store, 'Chart', PR_1);
+    const closed = inReview(store, 'Legend', PR_2);
+    setStatus(store, closed, 'dropped', USER);
+    expect(prsToWatch(store)).toEqual([PR_1]);
+    await sync(store, host);
+    expect(ticketPrs(store, closed)[0]?.state).toBe('unknown');
+
+    deleteTicket(store, open);
+    expect(prsToWatch(store)).toEqual([]);
+    expect(store.db.query('SELECT url FROM pull_requests').all()).toEqual([{ url: PR_2 }]);
+  });
+});
+
+function setup(...urls: string[]): { store: Store; host: FakePrHost } {
+  const host = fakePrHost();
+  for (const url of urls) host.set(url, {});
+  return { store: testStore(), host };
+}
+
+// What the server does every minute.
+function sync(store: Store, host: FakePrHost, urls: string[] = prsToWatch(store)): Promise<void> {
+  return syncPrs(store, host, urls);
+}
+
+// A ticket an agent claimed and handed over for review, with its pull requests. A last argument that
+// is not a URL is the app.
+function inReview(store: Store, title: string, ...rest: string[]): string {
+  const urls = rest.filter((value) => value.startsWith('https://'));
+  const app = rest.find((value) => !value.startsWith('https://')) ?? 'stoic';
+  const { id } = createTicket(store, { app, title }, USER);
+  claimTicket(store, id, AGENT, NO_LIVE);
+  for (const url of urls) link(store, id, url);
+  addEntry(store, id, { kind: 'summary', title: 'Done' }, AGENT);
+  return id;
+}
+
+function link(store: Store, id: string, url: string): void {
+  writeTx(store, () => linkPr(store, id, url, AGENT, nowIso()));
+}

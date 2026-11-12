@@ -6,6 +6,7 @@ import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent, listEvents } from './events';
 import type { LiveMap } from './live';
+import { dropOrphanPrs, MERGE_BLOCKED_SQL, prsByTicket, setPrApproval, ticketPrs } from './prs';
 import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
 import {
   PRIORITIES,
@@ -15,12 +16,14 @@ import {
   type Priority,
   type Ticket,
   type TicketDetail,
+  type PullRequest,
   type TicketPatch,
+  type TicketSession,
   type TicketStatus,
   type TicketSummary,
   type TicketType,
 } from './types';
-import { cleanTags, isHttpUrl, parseStringList, requireText } from './validate';
+import { cleanTags, parseStringList, requireText } from './validate';
 
 export interface TicketFilter {
   app?: string; // App.key
@@ -29,6 +32,7 @@ export interface TicketFilter {
   tag?: string;
   search?: string;
   openOnly?: boolean; // everything but done and dropped
+  mergeBlocked?: boolean; // approved, with a pull request Docket could not merge
 }
 
 const CLOSED_STATUSES: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
@@ -83,7 +87,12 @@ export function getTicket(store: Store, ref: string): Ticket {
 
 export function getTicketDetail(store: Store, ref: string, live: LiveMap): TicketDetail {
   const ticket = getTicket(store, ref);
-  return { ...ticket, events: listEvents(store, ticket.id), sessions: ticketSessions(store, ticket.id, live) };
+  return {
+    ...ticket,
+    events: listEvents(store, ticket.id),
+    sessions: ticketSessions(store, ticket.id, live),
+    prs: ticketPrs(store, ticket.id),
+  };
 }
 
 // Sorted by priority, then app, then seq. The text search ignores case and accents ("etat" finds
@@ -105,7 +114,8 @@ export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): 
     .filter((row) => !filter.search || matchesSearch(row, filter.search));
   const ticketIds = rows.map((row) => row.id);
   const sessions = sessionsByTicket(store, ticketIds, live);
-  return rows.map((row) => toSummary(row, sessions.get(row.id) ?? []));
+  const prs = prsByTicket(store, ticketIds);
+  return rows.map((row) => toSummary(row, sessions.get(row.id) ?? [], prs.get(row.id) ?? []));
 }
 
 export function updateTicket(store: Store, ref: string, patch: TicketPatch, caller: Caller): Ticket {
@@ -118,20 +128,10 @@ export function updateTicket(store: Store, ref: string, patch: TicketPatch, call
     store.db
       .query(
         `UPDATE tickets
-         SET title = ?, body = ?, type = ?, priority = ?, tags = ?, branch = ?, pr_url = ?, updated_at = ?
+         SET title = ?, body = ?, type = ?, priority = ?, tags = ?, branch = ?, updated_at = ?
          WHERE id = ?`,
       )
-      .run(
-        next.title,
-        next.body,
-        next.type,
-        next.priority,
-        JSON.stringify(next.tags),
-        next.branch,
-        next.prUrl,
-        at,
-        ticket.id,
-      );
+      .run(next.title, next.body, next.type, next.priority, JSON.stringify(next.tags), next.branch, at, ticket.id);
     if (patch.status) changeStatus(store, ticket, patch.status, caller, at);
     return getTicket(store, ticket.id);
   });
@@ -149,12 +149,16 @@ export function setStatus(store: Store, ref: string, status: TicketStatus, calle
 
 export function deleteTicket(store: Store, ref: string): void {
   const ticket = getTicket(store, ref);
-  store.db.query('DELETE FROM tickets WHERE id = ?').run(ticket.id); // events, artifacts and sessions cascade
+  writeTx(store, () => {
+    store.db.query('DELETE FROM tickets WHERE id = ?').run(ticket.id); // events, artifacts, sessions, PR links cascade
+    dropOrphanPrs(store);
+  });
   removeTicketArtifacts(store, ticket.id);
 }
 
-// Applies the status rules: closedAt follows done/dropped, leaving doing ends the claim, and every change
-// is journaled. Runs inside the caller's transaction. Does nothing when the status is unchanged.
+// Applies the status rules: closedAt follows done/dropped, leaving doing ends the claim, the owner
+// setting done approves the ticket's pull requests, and every change is journaled. Runs inside the
+// caller's transaction. Does nothing when the status is unchanged.
 export function changeStatus(
   store: Store,
   ticket: Ticket,
@@ -169,6 +173,7 @@ export function changeStatus(
   store.db
     .query(`UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ${claimed} WHERE id = ?`)
     .run(status, closedAt, ticket.id);
+  setPrApproval(store, ticket.id, status === 'done' && caller.author === 'user' ? at : null);
   const title = `Status: ${ticket.status} → ${status}`;
   insertEvent(store, ticket.id, { kind: 'system', title, body: note }, caller, at);
 }
@@ -189,7 +194,6 @@ interface TicketRow {
   body: string;
   tags: string;
   branch: string | null;
-  pr_url: string | null;
   created_by: Author;
   created_at: string;
   updated_at: string;
@@ -223,14 +227,7 @@ function applyPatch(ticket: Ticket, patch: TicketPatch): Ticket {
     priority: patch.priority ?? ticket.priority,
     tags: patch.tags === undefined ? ticket.tags : cleanTags(patch.tags),
     branch: patch.branch === undefined ? ticket.branch : patch.branch?.trim() || null,
-    prUrl: patch.prUrl === undefined ? ticket.prUrl : checkPrUrl(patch.prUrl?.trim() || null),
   };
-}
-
-function checkPrUrl(url: string | null): string | null {
-  if (url !== null && !isHttpUrl(url))
-    throw new DocketError('invalid', `Invalid PR URL "${url}": expected an http(s) URL`);
-  return url;
 }
 
 function filterSql(filter: TicketFilter): { where: string; params: SQLQueryBindings[] } {
@@ -245,6 +242,7 @@ function filterSql(filter: TicketFilter): { where: string; params: SQLQueryBindi
   else if (filter.openOnly) add(`t.status NOT IN ('done', 'dropped')`);
   if (filter.type) add('t.type = ?', filter.type);
   if (filter.tag) add('EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ?)', filter.tag);
+  if (filter.mergeBlocked) add(MERGE_BLOCKED_SQL);
   return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
 }
 
@@ -269,7 +267,6 @@ function toTicket(row: TicketRow): Ticket {
     body: row.body,
     tags: parseStringList(row.tags),
     branch: row.branch,
-    prUrl: row.pr_url,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -277,7 +274,7 @@ function toTicket(row: TicketRow): Ticket {
   };
 }
 
-function toSummary(row: SummaryRow, sessions: TicketSummary['sessions']): TicketSummary {
+function toSummary(row: SummaryRow, sessions: TicketSession[], prs: PullRequest[]): TicketSummary {
   const lastEvent =
     row.last_kind && row.last_title !== null && row.last_at
       ? { kind: row.last_kind, title: row.last_title, createdAt: row.last_at }
@@ -288,5 +285,6 @@ function toSummary(row: SummaryRow, sessions: TicketSummary['sessions']): Ticket
     artifactCount: row.artifact_count,
     lastEvent,
     sessions,
+    prs,
   };
 }

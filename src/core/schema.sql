@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS apps (
   paths       TEXT NOT NULL DEFAULT '[]',
   next_seq    INTEGER NOT NULL DEFAULT 1,
   created_at  TEXT NOT NULL,
-  private     INTEGER NOT NULL DEFAULT 0  -- 1: left out of the web UI while it hides private apps
+  private     INTEGER NOT NULL DEFAULT 0, -- 1: left out of the web UI while it hides private apps
+  manual_merge INTEGER NOT NULL DEFAULT 0 -- 1: the owner merges pull requests himself, Docket never does
 );
 
 CREATE TABLE IF NOT EXISTS tickets (
@@ -25,7 +26,6 @@ CREATE TABLE IF NOT EXISTS tickets (
   body       TEXT NOT NULL DEFAULT '',
   tags       TEXT NOT NULL DEFAULT '[]',
   branch     TEXT,
-  pr_url     TEXT,
   created_by TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -72,3 +72,27 @@ CREATE TABLE IF NOT EXISTS sessions (
   last_seen_at  TEXT NOT NULL,
   PRIMARY KEY (ticket_id, session_id)
 );
+
+-- GitHub pull requests, with their state as the server last read it with gh.
+CREATE TABLE IF NOT EXISTS pull_requests (
+  url           TEXT PRIMARY KEY, -- https://<host>/<owner>/<repo>/pull/<number>
+  title         TEXT NOT NULL DEFAULT '',
+  state         TEXT NOT NULL DEFAULT 'unknown',
+  checks        TEXT NOT NULL DEFAULT 'none',
+  review        TEXT NOT NULL DEFAULT 'none',
+  mergeable     TEXT NOT NULL DEFAULT 'unknown',
+  merge_blocker TEXT,             -- why Docket could not merge it though all its tickets are approved
+  refreshed_at  TEXT,
+  refresh_error TEXT,             -- why the last read failed
+  created_at    TEXT NOT NULL
+);
+
+-- A ticket may have several pull requests, a pull request may cover several tickets.
+CREATE TABLE IF NOT EXISTS ticket_prs (
+  ticket_id   TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  pr_url      TEXT NOT NULL REFERENCES pull_requests(url) ON DELETE CASCADE,
+  approved_at TEXT,               -- when the owner approved the ticket with this PR linked
+  created_at  TEXT NOT NULL,
+  PRIMARY KEY (ticket_id, pr_url)
+);
+CREATE INDEX IF NOT EXISTS ticket_prs_pr ON ticket_prs(pr_url);

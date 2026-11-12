@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GitBranch, GitPullRequest, Trash2 } from 'lucide-vue-next';
+import { GitBranch, Trash2 } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import type { TicketDetail } from '../../../src/core/types';
@@ -9,11 +9,11 @@ import RelTime from '../components/RelTime.vue';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { deleteTicket } from '../lib/api';
-import { shortUrl } from '../lib/format';
 import { absoluteTime } from '../lib/time';
+import PullRequestList from './PullRequestList.vue';
 import SessionItem from './SessionItem.vue';
 
-// Where the work lives (branch, PR), who did it (sessions, resumable), when, and the ticket's
+// Where the work lives (branch, pull requests), who did it (sessions, resumable), when, and the ticket's
 // own actions.
 const props = defineProps<{ ticket: TicketDetail }>();
 
@@ -49,13 +49,9 @@ async function remove(): Promise<void> {
         <CopyButton :text="ticket.branch" title="Copy the branch name" />
       </p>
       <p v-else class="none">No branch yet</p>
-      <p v-if="ticket.prUrl" class="value">
-        <GitPullRequest class="icon" />
-        <a :href="ticket.prUrl" target="_blank" rel="noopener noreferrer" class="link truncate">
-          {{ shortUrl(ticket.prUrl) }}
-        </a>
-      </p>
     </section>
+
+    <PullRequestList :ticket="ticket" class="prs" />
 
     <section class="block sessions">
       <h2>
@@ -159,15 +155,6 @@ h2 {
   flex: 1;
 }
 
-.link {
-  color: var(--accent);
-}
-
-.link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .none {
   color: var(--ink-3);
   font-size: var(--text-sm);
@@ -207,9 +194,10 @@ dd {
     grid-template-areas:
       'prompt sessions'
       'branch sessions'
+      'prs sessions'
       'dates sessions'
       'delete sessions';
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-rows: auto auto auto auto 1fr;
     gap: var(--s4) var(--s8);
   }
 
@@ -219,6 +207,10 @@ dd {
 
   .branch {
     grid-area: branch;
+  }
+
+  .prs {
+    grid-area: prs;
   }
 
   .sessions {

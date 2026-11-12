@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount } from 'vue';
-import type { TicketDetail, TicketSummary } from '../../../src/core/types';
+import type { TicketDetail, TicketStatus, TicketSummary } from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
 import { apps } from '../composables/apps';
 import { isVisible, isVisibleSession, visibleApps } from '../composables/privacy';
@@ -35,23 +35,27 @@ const journal = computed(() =>
   (activity.data.value ?? []).filter((item) => item.kind !== 'system' && isVisible(item)).slice(0, ACTIVITY_SHOWN),
 );
 const breakdown = computed(() => {
-  const tickets = waiting.value;
-  const questions = tickets.filter((ticket) => ticket.status === 'blocked').length;
-  const reviews = tickets.length - questions;
-  const parts = [plural(questions, 'question'), reviews ? `${reviews} to review` : ''].filter(Boolean);
-  return parts.join(', ');
+  const count = (status: TicketStatus) => waiting.value.filter((ticket) => ticket.status === status).length;
+  const [reviews, unmerged] = [count('review'), count('done')];
+  const parts = [plural(count('blocked'), 'question'), reviews ? `${reviews} to review` : ''];
+  return [...parts, unmerged ? `${unmerged} not merged` : ''].filter(Boolean).join(', ');
 });
 const firstLaunch = computed(() => !apps.loading.value && !visibleApps.value.length);
 </script>
 
 <script lang="ts">
-// Questions first (an agent is stuck), then work to validate; most recent first in each.
+// Questions first (an agent is stuck), then approved work Docket could not merge, then work to validate;
+// most recent first in each.
+const NEEDS_YOU_ORDER: TicketStatus[] = ['blocked', 'done', 'review'];
+
 async function loadNeedsYou(): Promise<TicketDetail[]> {
-  const tickets = await fetchTickets({ statuses: ['blocked', 'review'] });
-  const details = await Promise.all(tickets.map((ticket) => fetchTicket(ticket.id)));
-  return details.sort(
-    (a, b) => Number(a.status !== 'blocked') - Number(b.status !== 'blocked') || b.updatedAt.localeCompare(a.updatedAt),
-  );
+  const [waiting, unmerged] = await Promise.all([
+    fetchTickets({ statuses: ['blocked', 'review'] }),
+    fetchTickets({ mergeBlocked: true }),
+  ]);
+  const details = await Promise.all([...waiting, ...unmerged].map((ticket) => fetchTicket(ticket.id)));
+  const rank = (ticket: TicketDetail) => NEEDS_YOU_ORDER.indexOf(ticket.status);
+  return details.sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt));
 }
 
 function plural(count: number, word: string): string {
@@ -83,7 +87,8 @@ function lastMove(ticket: TicketSummary): string {
           </StateMessage>
           <div v-else-if="needsYou.loading.value" class="skeleton block" style="height: 180px" />
           <p v-else-if="!waiting.length" class="quiet">
-            Nothing waits on you. Agent questions and finished work to review show up here.
+            Nothing waits on you. Agent questions, finished work to review and pull requests that could not be merged
+            show up here.
           </p>
           <div v-else class="stack">
             <NeedsYouItem v-for="ticket in waiting" :key="ticket.id" :ticket="ticket" />

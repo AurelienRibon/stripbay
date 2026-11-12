@@ -3,6 +3,7 @@ import { docketPort } from '../core/config';
 import type {
   AppWithCounts,
   Artifact,
+  PullRequest,
   TicketDetail,
   TicketEvent,
   TicketSession,
@@ -24,7 +25,7 @@ export function formatTicketDetail(detail: TicketDetail, home: string, eventLimi
   const total = detail.events.length;
   const shown = eventLimit === 'all' ? detail.events : detail.events.slice(Math.max(0, total - eventLimit));
   const lines = [`${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`];
-  lines.push(fieldsLine(detail), datesLine(detail));
+  lines.push(fieldsLine(detail), ...detail.prs.map((pr) => prLine(pr, detail.id)), datesLine(detail));
   if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
   if (detail.body.trim()) lines.push('', detail.body.trim());
   lines.push('', timelineHeader(shown.length, total));
@@ -81,7 +82,21 @@ function ticketLine(ticket: TicketSummary, idWidth: number): string {
 
 function fieldsLine(detail: TicketDetail): string {
   const tags = detail.tags.join(', ') || '-';
-  return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · pr: ${detail.prUrl ?? '-'} · tags: ${tags}`;
+  return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · tags: ${tags}`;
+}
+
+// "pr: #12 open · CI passing · review approved · https://github.com/o/r/pull/12"
+function prLine(pr: PullRequest, ticketId: string): string {
+  const facts = [`#${pr.number} ${pr.state}`];
+  if (pr.state === 'open' || pr.state === 'draft') {
+    if (pr.checks !== 'none') facts.push(`CI ${pr.checks}`);
+    if (pr.review !== 'none') facts.push(`review ${pr.review.replaceAll('_', ' ')}`);
+    if (pr.mergeable === 'conflicting') facts.push('conflict');
+  }
+  if (pr.mergeBlocker) facts.push(`NOT MERGED: ${pr.mergeBlocker}`);
+  const others = pr.links.map((link) => link.ticketId).filter((id) => id !== ticketId);
+  if (others.length) facts.push(`shared with ${others.join(', ')}`);
+  return `pr: ${[...facts, pr.url].join(' · ')}`;
 }
 
 function datesLine(detail: TicketDetail): string {
@@ -115,6 +130,7 @@ function appLine(app: AppWithCounts, keyWidth: number, prefixWidth: number): str
     app.prefix.padEnd(prefixWidth),
     `${app.name} (${counts || 'no open ticket'})`,
     ...(app.private ? ['private'] : []),
+    ...(app.manualMerge ? ['manual merge'] : []),
   ];
   return `${columns.join('  ')}  ${paths}`;
 }

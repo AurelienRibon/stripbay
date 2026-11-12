@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { nowIso, type Store } from './db';
 import { DocketError } from './errors';
+import { MERGE_BLOCKED_SQL } from './prs';
 import { APP_COLORS, type App, type AppPatch, type AppWithCounts, type NewApp, type TicketStatus } from './types';
 import { parseStringList, requireText } from './validate';
 
@@ -16,10 +17,18 @@ export function listAppsWithCounts(store: Store): AppWithCounts[] {
       'SELECT app, status, count(*) AS n FROM tickets GROUP BY app, status',
     )
     .all();
+  const unmerged = new Map(
+    store.db
+      .query<{ app: string; n: number }, []>(
+        `SELECT t.app, count(*) AS n FROM tickets t WHERE ${MERGE_BLOCKED_SQL} GROUP BY t.app`,
+      )
+      .all()
+      .map((row) => [row.app, row.n]),
+  );
   return listApps(store).map((app) => {
     const counts = emptyCounts();
     for (const row of rows) if (row.app === app.key) counts[row.status] = row.n;
-    return { ...app, counts };
+    return { ...app, counts, unmerged: unmerged.get(app.key) ?? 0 };
   });
 }
 
@@ -75,8 +84,8 @@ export function createApp(store: Store, input: NewApp): App {
   const appCount = store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM apps').get()?.n ?? 0;
   store.db
     .query(
-      `INSERT INTO apps (key, name, prefix, color, description, paths, private, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO apps (key, name, prefix, color, description, paths, private, manual_merge, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       key,
@@ -86,6 +95,7 @@ export function createApp(store: Store, input: NewApp): App {
       input.description?.trim() ?? '',
       JSON.stringify((input.paths ?? []).map(normalizePath)),
       input.private ? 1 : 0,
+      input.manualMerge ? 1 : 0,
       nowIso(),
     );
   return getApp(store, key);
@@ -100,10 +110,22 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
     description: patch.description === undefined ? app.description : patch.description.trim(),
     paths: patch.paths === undefined ? app.paths : patch.paths.map(normalizePath),
     private: patch.private ?? app.private,
+    manualMerge: patch.manualMerge ?? app.manualMerge,
   };
   store.db
-    .query('UPDATE apps SET name = ?, color = ?, description = ?, paths = ?, private = ? WHERE key = ?')
-    .run(next.name, next.color, next.description, JSON.stringify(next.paths), next.private ? 1 : 0, app.key);
+    .query(
+      `UPDATE apps SET name = ?, color = ?, description = ?, paths = ?, private = ?, manual_merge = ?
+       WHERE key = ?`,
+    )
+    .run(
+      next.name,
+      next.color,
+      next.description,
+      JSON.stringify(next.paths),
+      next.private ? 1 : 0,
+      next.manualMerge ? 1 : 0,
+      app.key,
+    );
   return next;
 }
 
@@ -125,6 +147,7 @@ interface AppRow {
   description: string;
   paths: string;
   private: number;
+  manual_merge: number;
   next_seq: number;
   created_at: string;
 }
@@ -138,6 +161,7 @@ function toApp(row: AppRow): App {
     description: row.description,
     paths: parseStringList(row.paths),
     private: row.private === 1,
+    manualMerge: row.manual_merge === 1,
     createdAt: row.created_at,
   };
 }

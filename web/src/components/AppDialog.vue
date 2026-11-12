@@ -29,6 +29,7 @@ const color = ref('');
 const description = ref('');
 const paths = ref('');
 const isPrivate = ref(false);
+const manualMerge = ref(false);
 const saving = ref(false);
 const error = ref('');
 const nameField = ref<HTMLInputElement>();
@@ -66,6 +67,7 @@ function reset(): void {
   description.value = app?.description ?? '';
   paths.value = app?.paths.join('\n') ?? '';
   isPrivate.value = app?.private ?? false;
+  manualMerge.value = app?.manualMerge ?? false;
 }
 
 function close(): void {
@@ -86,6 +88,7 @@ async function submit(): Promise<void> {
       .map((path) => path.trim())
       .filter(Boolean),
     private: isPrivate.value,
+    manualMerge: manualMerge.value,
   };
   try {
     const app = editing.value;
@@ -191,6 +194,12 @@ function plain(text: string): string {
         <input v-model="isPrivate" type="checkbox" />
         <span class="label">Private</span>
         <span class="hint">Hidden when private apps are hidden.</span>
+      </label>
+
+      <label class="check">
+        <input v-model="manualMerge" type="checkbox" />
+        <span class="label">Merge by hand</span>
+        <span class="hint">You merge its pull requests on GitHub, then approve. Docket merges none.</span>
       </label>
 
       <footer class="foot">

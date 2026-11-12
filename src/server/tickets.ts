@@ -34,7 +34,9 @@ export function ticketRoutes(ctx: ServerContext) {
     '/api/tickets/:id': {
       GET: guarded(ctx, (req: TicketRequest) => json(getTicketDetail(store, req.params.id, ctx.live()))),
       PATCH: guarded(ctx, async (req: TicketRequest) => {
-        const ticket = updateTicket(store, req.params.id, parseTicketPatch(await req.json()), USER);
+        const patch = parseTicketPatch(await req.json());
+        const ticket = updateTicket(store, req.params.id, patch, USER);
+        if (patch.status === 'done') mergeInBackground(ctx, ticket.id);
         return json(getTicketDetail(store, ticket.id, ctx.live()));
       }),
       DELETE: guarded(ctx, (req: TicketRequest) => {
@@ -50,7 +52,14 @@ export function ticketRoutes(ctx: ServerContext) {
   };
 }
 
-// ?app=&status=a,b&type=&tag=&q=&open=1
+// The owner just approved the ticket: its pull requests are merged now, not at the next sync.
+function mergeInBackground(ctx: ServerContext, ticketId: string): void {
+  ctx.prs
+    ?.refreshTicket(ticketId)
+    .catch((error: unknown) => console.error(`Could not sync the pull requests of ${ticketId}:`, error));
+}
+
+// ?app=&status=a,b&type=&tag=&q=&open=1&merge=blocked
 function ticketFilter(ctx: ServerContext, url: URL): TicketFilter {
   const param = (name: string) => url.searchParams.get(name) || undefined;
   const app = param('app');
@@ -64,5 +73,6 @@ function ticketFilter(ctx: ServerContext, url: URL): TicketFilter {
     tag: param('tag'),
     search: param('q'),
     openOnly: param('open') === '1',
+    mergeBlocked: param('merge') === 'blocked',
   };
 }

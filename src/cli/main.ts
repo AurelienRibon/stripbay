@@ -7,6 +7,7 @@ import { edit, rm, status } from './edit';
 import { helpText } from './help';
 import { ask, comment, done, log } from './journal';
 import { list } from './list';
+import { pr } from './pr';
 import { open, serve } from './server';
 import { service } from './service';
 import { shot } from './shot';
@@ -24,6 +25,7 @@ const COMMANDS = new Map<string, Command>([
   ['log', log],
   ['ask', ask],
   ['done', done],
+  ['pr', pr],
   ['wait', wait],
   ['status', status],
   ['edit', edit],

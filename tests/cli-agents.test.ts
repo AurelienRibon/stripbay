@@ -61,23 +61,48 @@ describe('CLI guidance for agents', () => {
     expect((await runCli(home, ['done', 'LOTO-1', 'Taken over', '--force'], { sessionId: 'other' })).code).toBe(0);
   }, 30_000);
 
-  test('done records the PR, --body - reads stdin, edit names the fields as flags', async () => {
+  test('done links its PRs, --body - reads stdin, edit names the fields as flags', async () => {
     const home = await lotoHome();
-    await runCli(home, ['add', 'loto', 'With a PR']);
-    const pr = 'https://github.com/x/loto/pull/7';
-    const done = await runCli(home, ['done', 'LOTO-1', 'Shipped', '--pr', pr, '--body', '-'], { stdin: '- tested' });
+    await runCli(home, ['add', 'loto', 'With two PRs']);
+    const [first, second] = ['https://github.com/x/loto/pull/7', 'https://github.com/x/loto/pull/9'];
+    const done = await runCli(
+      home,
+      ['done', 'LOTO-1', 'Shipped', '--pr', `${first}/files`, '--pr', second, '--body', '-'],
+      { stdin: '- tested' },
+    );
     expect(done.code).toBe(0);
     const detail: TicketDetail = JSON.parse((await runCli(home, ['show', 'LOTO-1', '--json'])).stdout);
-    expect(detail).toMatchObject({ prUrl: pr, status: 'review' });
+    expect(detail.status).toBe('review');
+    expect(detail.prs.map((pr) => [pr.url, pr.number, pr.state])).toEqual([
+      [first, 7, 'unknown'],
+      [second, 9, 'unknown'],
+    ]);
     expect(detail.events.find((event) => event.kind === 'summary')?.body).toBe('- tested');
-    expect((await runCli(home, ['done', 'LOTO-1', 'Again', '--pr', 'nope'])).stderr).toBe(
-      'docket: Invalid PR URL "nope": expected an http(s) URL\n',
+    expect((await runCli(home, ['done', 'LOTO-1', 'Again', '--pr', 'https://nope'])).stderr).toBe(
+      'docket: Invalid PR URL "https://nope": expected https://github.com/<owner>/<repo>/pull/<number>\n',
     );
     const after: TicketDetail = JSON.parse((await runCli(home, ['show', 'LOTO-1', '--json'])).stdout);
     expect(after.events.filter((event) => event.kind === 'summary')).toHaveLength(1);
-    expect((await runCli(home, ['edit', 'LOTO-1', '--pr', pr, '--title', 'PR'])).stdout).toBe(
-      'Updated LOTO-1: title, pr\n',
+    expect((await runCli(home, ['edit', 'LOTO-1', '--branch', 'fix/pr', '--title', 'PR'])).stdout).toBe(
+      'Updated LOTO-1: title, branch\n',
     );
+  }, 30_000);
+
+  test('pr links one pull request to several tickets, show lists it, --remove unlinks it', async () => {
+    const home = await lotoHome();
+    await runCli(home, ['add', 'loto', 'First']);
+    await runCli(home, ['add', 'loto', 'Second']);
+    const url = 'https://github.com/x/loto/pull/7';
+    expect((await runCli(home, ['pr', url, 'loto-1', 'LOTO-2'], { sessionId: 's1' })).stdout).toBe(
+      'Linked PR #7 to LOTO-1, LOTO-2\n',
+    );
+    expect((await runCli(home, ['show', 'LOTO-1'])).stdout).toContain(`pr: #7 unknown · shared with LOTO-2 · ${url}\n`);
+    expect((await runCli(home, ['pr', url, 'LOTO-2', '--remove'])).stdout).toBe('Unlinked PR #7 from LOTO-2\n');
+    expect((await runCli(home, ['show', 'LOTO-1'])).stdout).toContain(`pr: #7 unknown · ${url}\n`);
+    expect((await runCli(home, ['pr', url, 'LOTO-2', '--remove'])).stderr).toBe(
+      `docket: LOTO-2 is not linked to ${url}\n`,
+    );
+    expect((await runCli(home, ['pr', 'LOTO-1', url])).stderr).toStartWith('docket: Invalid PR URL "LOTO-1"');
   }, 30_000);
 
   test('a value starting with "-" gets a working command, extra arguments say why', async () => {

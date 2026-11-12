@@ -104,20 +104,9 @@ describe('tickets', () => {
   test('update applies a patch, status included', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
-    const updated = updateTicket(
-      store,
-      id,
-      { title: 'New', priority: 'high', tags: ['a'], prUrl: 'https://pr', status: 'review' },
-      USER,
-    );
-    expect(updated).toMatchObject({
-      title: 'New',
-      priority: 'high',
-      tags: ['a'],
-      prUrl: 'https://pr',
-      status: 'review',
-    });
-    expect(updateTicket(store, id, { prUrl: null }, USER).prUrl).toBeNull();
+    const patch = { title: 'New', priority: 'high', tags: ['a'], branch: 'fix/new', status: 'review' } as const;
+    expect(updateTicket(store, id, { ...patch, tags: ['a'] }, USER)).toMatchObject(patch);
+    expect(updateTicket(store, id, { branch: null }, USER).branch).toBeNull();
   });
 
   test('delete removes the timeline and the artifact files', () => {

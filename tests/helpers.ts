@@ -5,6 +5,8 @@ import { createApp } from '../src/core/apps';
 import type { AgentCaller } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
 import type { LiveMap, RunningSession } from '../src/core/live';
+import type { PrHost } from '../src/core/pr-sync';
+import type { PrSnapshot } from '../src/core/prs';
 
 const CLI = join(import.meta.dir, '../src/cli/main.ts');
 
@@ -46,6 +48,47 @@ export function liveMap(...sessions: Partial<RunningSession>[]): LiveMap {
       return [full.sessionId, full];
     }),
   );
+}
+
+// GitHub for tests: the pull requests it knows by URL, edited by the test as GitHub would change them.
+export interface FakePrHost extends PrHost {
+  prs: Map<string, PrSnapshot>;
+  merges: string[]; // URLs merged, in order
+  mergeError: string | null; // when set, every merge is refused with it
+  set(url: string, patch: Partial<PrSnapshot>): void;
+}
+
+export const OPEN_PR: PrSnapshot = {
+  title: 'A pull request',
+  state: 'open',
+  checks: 'passing',
+  review: 'none',
+  mergeable: 'mergeable',
+  head: 'abc123',
+};
+
+export function fakePrHost(): FakePrHost {
+  const prs = new Map<string, PrSnapshot>();
+  const host: FakePrHost = {
+    prs,
+    merges: [],
+    mergeError: null,
+    set(url, patch) {
+      prs.set(url, { ...OPEN_PR, ...prs.get(url), ...patch });
+    },
+    async view(pr) {
+      const snapshot = prs.get(pr.url);
+      if (!snapshot) throw new Error(`no pull requests found for ${pr.url}\nsecond line`);
+      return snapshot;
+    },
+    async merge(pr, head) {
+      if (host.mergeError) throw new Error(host.mergeError);
+      if (prs.get(pr.url)?.head !== head) throw new Error('Head branch was modified');
+      host.set(pr.url, { state: 'merged' });
+      host.merges.push(pr.url);
+    },
+  };
+  return host;
 }
 
 // Runs the CLI in a child process against the given data dir, as the user unless a session id is given.

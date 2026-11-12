@@ -1,23 +1,29 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import type { Artifact, TicketDetail } from '../../../src/core/types';
+import type { Artifact, TicketDetail, TicketStatus } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
 import EntryComposer from '../components/EntryComposer.vue';
 import MarkdownView from '../components/MarkdownView.vue';
+import PrBadge from '../components/PrBadge.vue';
 import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
-import { STATUS_META } from '../lib/meta';
+import type { Tone } from '../lib/meta';
+import { awaitingMerge } from '../lib/prs';
 import ArtifactThumb from '../ticket/ArtifactThumb.vue';
+import MergeStatus from '../ticket/MergeStatus.vue';
 
 // A ticket waiting on the owner, with what he needs to act without opening it: the agent's question
-// and an answer box, or the summary, its evidence and the review buttons.
+// and an answer box, or the summary, its evidence and the review buttons, or the approved pull
+// requests Docket could not merge.
 const props = defineProps<{ ticket: TicketDetail }>();
 
 const router = useRouter();
 const app = computed(() => appsByKey.value.get(props.ticket.app));
+const unmerged = computed(() => awaitingMerge(props.ticket, app.value));
+const mode = computed(() => MODES[props.ticket.status] ?? MODES.review);
 const pivotKind = computed(() => (props.ticket.status === 'blocked' ? 'question' : 'summary'));
 const pivot = computed(() => props.ticket.events.findLast((event) => event.kind === pivotKind.value) ?? null);
 
@@ -31,21 +37,35 @@ function openArtifact(artifact: Artifact): void {
 }
 </script>
 
+<script lang="ts">
+// Why the ticket is here, by status. A done ticket is here for a pull request that could not be merged.
+const MODES: Partial<Record<TicketStatus, { label: string; tone: Tone }>> & { review: { label: string; tone: Tone } } =
+  {
+    blocked: { label: 'Question', tone: 'amber' },
+    review: { label: 'Ready for review', tone: 'violet' },
+    done: { label: 'Approved, not merged', tone: 'red' },
+  };
+</script>
+
 <template>
-  <article :class="['item', `tone-${STATUS_META[ticket.status].tone}`]">
+  <article :class="['item', `tone-${mode.tone}`]">
     <header class="meta">
       <span class="status">
         <StatusIcon :status="ticket.status" />
-        {{ ticket.status === 'blocked' ? 'Question' : 'Ready for review' }}
+        {{ mode.label }}
       </span>
       <span v-if="app" class="app"><AppDot :color="app.color" :size="7" />{{ app.name }}</span>
       <span class="id num">{{ ticket.id }}</span>
-      <RelTime :at="pivot?.createdAt ?? ticket.updatedAt" class="time" />
+      <PrBadge v-if="ticket.status === 'review'" :prs="ticket.prs" />
+      <RelTime :at="(ticket.status === 'done' ? null : pivot?.createdAt) ?? ticket.updatedAt" class="time" />
     </header>
 
     <RouterLink :to="`/t/${ticket.id}`" class="title" data-nav>{{ ticket.title }}</RouterLink>
 
-    <div v-if="pivot" class="pivot">
+    <div v-if="ticket.status === 'done'" class="pivot">
+      <MergeStatus :ticket-id="ticket.id" :prs="unmerged" />
+    </div>
+    <div v-else-if="pivot" class="pivot">
       <p class="pivot-title">{{ pivot.title }}</p>
       <MarkdownView v-if="pivot.body" :source="pivot.body" small class="pivot-body" />
       <div v-if="pivot.artifacts.length" class="thumbs">
@@ -69,7 +89,7 @@ function openArtifact(artifact: Artifact): void {
       compact
       :rows="2"
     />
-    <ReviewActions v-else :ticket-id="ticket.id" />
+    <ReviewActions v-else-if="ticket.status === 'review'" :ticket="ticket" />
   </article>
 </template>
 

@@ -5,11 +5,15 @@ import { createApp } from '../src/core/apps';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
 import { USER, type AgentCaller, type Caller } from '../src/core/context';
-import { openStore, type Store } from '../src/core/db';
+import { nowIso, openStore, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import type { LiveMap } from '../src/core/live';
-import { createTicket, setStatus, updateTicket } from '../src/core/tickets';
+import { syncPrs } from '../src/core/pr-sync';
+import { linkPr } from '../src/core/prs';
+import { createTicket, setStatus } from '../src/core/tickets';
+import { ghHost } from '../src/github/gh';
 import { makeAssets, type AssetName } from './demo/assets';
+import { DEMO_PRS, demoPrsFile } from './demo/prs';
 import {
   DEMO_APPS,
   DEMO_SESSIONS,
@@ -25,6 +29,7 @@ import {
 // Fake running Claude Code sessions go to $DOCKET_HOME/claude: serve with CLAUDE_CONFIG_DIR pointing there.
 
 const NO_LIVE: LiveMap = new Map();
+const DEMO_GH = join(import.meta.dir, 'demo/gh.ts');
 
 // A ticket's creation (step null) or one of its steps, at the time it is pretended to happen.
 interface Action {
@@ -43,11 +48,12 @@ for (const app of DEMO_APPS) createApp(store, { ...app, paths: [projectDir(app.k
 const ids = new Map<DemoTicket, string>();
 const actions = DEMO_TICKETS.flatMap(schedule).sort((a, b) => a.at - b.at);
 for (const action of actions) play(store, action, ids, asset);
+await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
 writeLiveSessions(join(home, 'claude', 'sessions'));
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
-  DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_PORT=7879 docket serve`);
+  DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_GH=${DEMO_GH} DOCKET_PORT=7879 docket serve`);
 
 // Creation at `ageHours` ago, the last step at `lastMinutesAgo`, the others in between at uneven gaps.
 function schedule(spec: DemoTicket): Action[] {
@@ -77,7 +83,7 @@ function play(store: Store, action: Action, ids: Map<DemoTicket, string>, asset:
 function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) => string): void {
   if (step.do === 'claim') claimTicket(store, id, agent(step.by), NO_LIVE);
   else if (step.do === 'status') setStatus(store, id, step.status, caller(step.by), step.note);
-  else if (step.do === 'pr') updateTicket(store, id, { prUrl: step.url }, agent(step.by));
+  else if (step.do === 'pr') linkPr(store, id, step.url, agent(step.by), nowIso());
   else {
     const attachments: Attachment[] = [
       ...(step.files ?? []).map(([name, caption]): Attachment => ({ type: 'file', path: asset(name), caption })),
@@ -85,6 +91,15 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
     ];
     addEntry(store, id, { kind: step.kind, title: step.title, body: step.body, attachments }, caller(step.by));
   }
+}
+
+// Reads every demo pull request once through the demo gh, as the server does every minute: the approved
+// tickets get their merges, or the reason their pull request cannot be merged.
+async function readDemoPrs(store: Store): Promise<void> {
+  writeFileSync(demoPrsFile(store.home), JSON.stringify(DEMO_PRS, null, 2));
+  process.env.DOCKET_GH = DEMO_GH;
+  process.env.DOCKET_HOME = store.home;
+  await syncPrs(store, ghHost(), Object.keys(DEMO_PRS));
 }
 
 // The ticket, artifact and session dates follow the (backdated) events.

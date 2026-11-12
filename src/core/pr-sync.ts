@@ -1,0 +1,77 @@
+import { DOCKET } from './context';
+import { nowIso, writeTx, type Store } from './db';
+import { insertEvent } from './events';
+import { mergedTitle, mergeVerdict, notMergedTitle, parsePrUrl, type PrRef } from './pr-rules';
+import {
+  docketMayMerge,
+  getPr,
+  markMerged,
+  saveRefreshError,
+  savePrSnapshot,
+  setMergeBlocker,
+  type PrSnapshot,
+} from './prs';
+
+// Where pull requests live. Both calls reject with a one-line reason.
+export interface PrHost {
+  view(pr: PrRef): Promise<PrSnapshot>;
+  // Merge commit, remote branch deleted. Refused by the host when `head` is not the last commit anymore.
+  merge(pr: PrRef, head: string): Promise<void>;
+}
+
+// Reads the pull requests again, then merges those Docket may merge and that are ready. One it cannot
+// merge is journaled on its tickets, once per reason, and retried at every sync.
+export async function syncPrs(store: Store, host: PrHost, urls: string[]): Promise<void> {
+  await Promise.all(urls.map((url) => syncPr(store, host, url)));
+}
+
+async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
+  const pr = parsePrUrl(url);
+  if (!pr) return;
+  let snapshot: PrSnapshot;
+  try {
+    snapshot = await host.view(pr);
+  } catch (error) {
+    return saveRefreshError(store, url, reason(error));
+  }
+  const ready = writeTx(store, () => recordSnapshot(store, pr, snapshot));
+  if (!ready) return;
+  const failure = await host.merge(pr, snapshot.head).then(() => null, reason);
+  writeTx(store, () => {
+    if (failure !== null) return recordBlocker(store, pr, failure);
+    markMerged(store, pr.url);
+    journal(store, pr, mergedTitle(pr.number));
+  });
+}
+
+// Stores what GitHub says and what it means for the approved tickets. Returns whether to merge now.
+function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot): boolean {
+  const wasMerged = getPr(store, pr.url)?.state === 'merged';
+  savePrSnapshot(store, pr.url, snapshot, nowIso());
+  if (!docketMayMerge(store, pr.url)) {
+    setMergeBlocker(store, pr.url, null);
+    return false;
+  }
+  const verdict = mergeVerdict(snapshot);
+  if (verdict.action === 'blocked') recordBlocker(store, pr, verdict.why);
+  else setMergeBlocker(store, pr.url, null);
+  if (snapshot.state === 'merged' && !wasMerged) journal(store, pr, mergedTitle(pr.number));
+  return verdict.action === 'merge';
+}
+
+function recordBlocker(store: Store, pr: PrRef, why: string): void {
+  if (setMergeBlocker(store, pr.url, why)) journal(store, pr, notMergedTitle(pr.number, why));
+}
+
+// On every ticket of the pull request: `docket wait` reports it to the agents watching them.
+function journal(store: Store, pr: PrRef, title: string): void {
+  const at = nowIso();
+  for (const { ticketId } of getPr(store, pr.url)?.links ?? []) {
+    insertEvent(store, ticketId, { kind: 'system', title, body: pr.url }, DOCKET, at);
+  }
+}
+
+function reason(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.trim().split('\n')[0] ?? '';
+}

@@ -27,6 +27,7 @@ export function parseNewApp(body: unknown): NewApp {
     description: optText(fields, 'description'),
     paths: optList(fields, 'paths'),
     private: optBoolean(fields, 'private'),
+    manualMerge: optBoolean(fields, 'manualMerge'),
   };
 }
 
@@ -38,6 +39,7 @@ export function parseAppPatch(body: unknown): AppPatch {
     description: optText(fields, 'description'),
     paths: optList(fields, 'paths'),
     private: optBoolean(fields, 'private'),
+    manualMerge: optBoolean(fields, 'manualMerge'),
   };
 }
 
@@ -64,7 +66,6 @@ export function parseTicketPatch(body: unknown): TicketPatch {
     status: optEnum(fields, 'status', TICKET_STATUSES),
     tags: optList(fields, 'tags'),
     branch: optNullableText(fields, 'branch'),
-    prUrl: optNullableText(fields, 'prUrl'),
   };
 }
 

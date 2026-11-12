@@ -22,6 +22,9 @@ Agent workflow
                                     final summary; ticket goes to review, the owner closes it
   docket wait STOIC-12 STOIC-14     in the background: exits when the owner approves, sends back, answers
                                     or comments on one of them, and prints what he did
+Pull requests: never merge one yourself. When the owner approves a ticket, Docket merges its PRs (or the
+owner does, in an app set to manual merge). A PR it cannot merge (conflict, red CI, draft) comes back
+through docket wait: fix it on its branch and push, Docket retries.
 Journal the major steps (progress, problem, solution, decision), not every command you run.
 Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
 
@@ -48,12 +51,16 @@ const ENTRIES: HelpEntry[] = [
     command: 'app',
     usage: [
       'docket app add <key> --name <name> --prefix <P> [--color #hex] [--path <dir>]... [--desc <text>] [--private]',
+      '           [--manual-merge]',
       'docket app edit <key> [--name <name>] [--color #hex] [--path <dir>]... [--desc <text>] [--private|--public]',
+      '           [--manual-merge|--auto-merge]',
     ],
     about: 'Register or edit an app. --path dirs are used to infer the app from the cwd.',
     notes: [
       'edit --path replaces the whole path list.',
       '--private: the web UI leaves the app out while the owner hides private apps. The CLI shows it as usual.',
+      '--manual-merge: the owner merges the pull requests on GitHub himself, and approves a ticket once they',
+      'are merged. Default (--auto-merge): approving a ticket makes Docket merge its pull requests.',
       'Example: docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic',
     ],
   },
@@ -120,10 +127,22 @@ const ENTRIES: HelpEntry[] = [
     command: 'done',
     usage: [
       'docket done <id> "<one-line summary>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
-      '           [--pr <url>] [--force]',
+      '           [--pr <url>]... [--force]',
     ],
     about: 'Hand the ticket over with a final summary. It moves to review; the owner sets done.',
-    notes: ['--pr records the pull request on the ticket, like docket edit --pr.'],
+    notes: ['--pr links a pull request to the ticket, like docket pr. Repeat it for several pull requests.'],
+  },
+  {
+    command: 'pr',
+    usage: ['docket pr <url> <id>... [--remove] [--force]'],
+    about: 'Link a GitHub pull request to the tickets it covers, as soon as it exists.',
+    notes: [
+      'A ticket may have several pull requests (a follow-up after a send back), a pull request several tickets.',
+      'docket show lists them with their state, CI, reviews and conflicts, as the server reads them with gh.',
+      'Approving a ticket makes Docket merge its open pull requests (merge commit, branch deleted), each one',
+      'once all its tickets are approved and its CI is green. Linked after the approval, it is not merged.',
+      '--remove unlinks it. Example: docket pr https://github.com/acme/stoic/pull/214 STOIC-12 STOIC-14',
+    ],
   },
   {
     command: 'wait',
@@ -133,6 +152,8 @@ const ENTRIES: HelpEntry[] = [
       'Owner actions: approve, send back, answer, comment, drop, any status change. Agent entries never wake it.',
       'Without --since, what the owner did after the last agent entry of each ticket counts: an approval made',
       'before the command started is reported at once. Closed tickets with nothing new are not waited on.',
+      'An approved ticket stays open while Docket has a pull request of it to merge: the merge is reported,',
+      'or why it is blocked ("STOIC-12: PR #214 not merged: conflict"), to fix on the branch and push.',
       'The output ends with the open tickets and the command to relaunch, with --since so nothing replays.',
       'After --timeout (default 110 minutes) it prints "No owner action yet." and that command.',
       'Example: docket wait STOIC-12 STOIC-14',
@@ -151,9 +172,9 @@ const ENTRIES: HelpEntry[] = [
     command: 'edit',
     usage: [
       'docket edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
-      '           [--tag <t>]... [--branch <b>] [--pr <url>]',
+      '           [--tag <t>]... [--branch <b>]',
     ],
-    about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --branch/--pr.',
+    about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --branch.',
   },
   {
     command: 'comment',

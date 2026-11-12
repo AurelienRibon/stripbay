@@ -12,6 +12,7 @@ export interface DemoApp {
   color: string;
   description: string;
   private?: boolean; // a personal app, left out while the UI hides private apps
+  manualMerge?: boolean; // its owner merges the pull requests on GitHub himself
 }
 
 export interface DemoSession {
@@ -56,6 +57,7 @@ export const DEMO_APPS: DemoApp[] = [
     prefix: 'STOIC',
     color: '#5468ff',
     description: 'Journal and mood tracker, iOS and Android (Expo).',
+    manualMerge: true,
   },
   {
     key: 'airbuilding',
@@ -280,6 +282,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
       { do: 'log', kind: 'progress', by: 'stoic-sdk', title: 'SDK 54 installé, 3 dépendances natives mises à jour' },
       { do: 'log', kind: 'problem', by: 'stoic-sdk', title: 'react-native-svg 15 casse les dégradés du profil' },
       { do: 'log', kind: 'solution', by: 'stoic-sdk', title: "Les dégradés passent par `LinearGradient` d'Expo" },
+      { do: 'pr', url: 'https://github.com/stoic-app/stoic/pull/209', by: 'stoic-sdk' },
       {
         do: 'log',
         kind: 'summary',
@@ -454,6 +457,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
         title: 'Checked dark mode and the 1280 px layout of the office laptops',
       },
       { do: 'pr', url: 'https://github.com/airbuilding/app/pull/1187', by: 'air-energy-2' },
+      { do: 'pr', url: 'https://github.com/airbuilding/app/pull/1191', by: 'air-energy-2' },
       {
         do: 'log',
         kind: 'summary',
@@ -576,6 +580,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
         title: 'Dates are stored at midnight UTC, displayed in Europe/Paris',
       },
       { do: 'log', kind: 'solution', by: 'air-dates', title: 'Lease dates become plain dates (no time, no zone)' },
+      { do: 'pr', url: 'https://github.com/airbuilding/app/pull/1175', by: 'air-dates' },
       { do: 'log', kind: 'summary', by: 'air-dates', title: 'Lease dates no longer shift, whatever the time zone' },
       status('done'),
     ],
@@ -745,6 +750,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
         title: "The shipping quote request is cancelled by the address form's debounce",
         files: [['art-checkout.png', 'Shipping line empty after editing the postcode']],
       },
+      { do: 'pr', url: 'https://github.com/artizap/web/pull/92', by: 'art-checkout' },
     ],
   },
   {
@@ -767,6 +773,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
     steps: [
       claim('art-deps'),
       { do: 'log', kind: 'progress', by: 'art-deps', title: 'Laravel 12 installed, 2 deprecated helpers replaced' },
+      { do: 'pr', url: 'https://github.com/artizap/api/pull/88', by: 'art-deps' },
       { do: 'log', kind: 'summary', by: 'art-deps', title: 'API on Laravel 12, test suite green (418 tests)' },
       status('done'),
     ],

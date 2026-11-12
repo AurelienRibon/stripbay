@@ -9,8 +9,11 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const WAL_ATTEMPTS = 20;
+
+// Only pull request URLs are kept: https://<host>/<owner>/<repo>/pull/<number>.
+const LEGACY_PR_URL = `pr_url GLOB 'https://*/*/*/pull/[0-9]*'`;
 
 // Upgrades from the previous version, by version number. Version 1 is the first released schema.
 const UPGRADES: Record<number, string[]> = {
@@ -21,6 +24,36 @@ const UPGRADES: Record<number, string[]> = {
        ORDER BY s.last_seen_at DESC LIMIT 1) WHERE status = 'doing'`,
   ],
   3: ['ALTER TABLE apps ADD COLUMN private INTEGER NOT NULL DEFAULT 0'],
+  4: [
+    'ALTER TABLE apps ADD COLUMN manual_merge INTEGER NOT NULL DEFAULT 0',
+    `CREATE TABLE pull_requests (
+       url TEXT PRIMARY KEY,
+       title TEXT NOT NULL DEFAULT '',
+       state TEXT NOT NULL DEFAULT 'unknown',
+       checks TEXT NOT NULL DEFAULT 'none',
+       review TEXT NOT NULL DEFAULT 'none',
+       mergeable TEXT NOT NULL DEFAULT 'unknown',
+       merge_blocker TEXT,
+       refreshed_at TEXT,
+       refresh_error TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE ticket_prs (
+       ticket_id TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+       pr_url TEXT NOT NULL REFERENCES pull_requests(url) ON DELETE CASCADE,
+       approved_at TEXT,
+       created_at TEXT NOT NULL,
+       PRIMARY KEY (ticket_id, pr_url)
+     )`,
+    'CREATE INDEX ticket_prs_pr ON ticket_prs(pr_url)',
+    // The single PR of a ticket becomes its first link. It is not approved: Docket merges nothing
+    // for tickets closed before it knew how.
+    `INSERT INTO pull_requests (url, created_at)
+       SELECT pr_url, min(updated_at) FROM tickets WHERE ${LEGACY_PR_URL} GROUP BY pr_url`,
+    `INSERT INTO ticket_prs (ticket_id, pr_url, created_at)
+       SELECT id, pr_url, updated_at FROM tickets WHERE ${LEGACY_PR_URL}`,
+    'ALTER TABLE tickets DROP COLUMN pr_url',
+  ],
 };
 
 export function openStore(home: string = docketHome()): Store {

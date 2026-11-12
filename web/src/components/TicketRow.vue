@@ -9,6 +9,7 @@ import { updateTicket } from '../lib/api';
 import { CLOSED, KIND_META } from '../lib/meta';
 import AppDot from './AppDot.vue';
 import LiveDot from './LiveDot.vue';
+import PrBadge from './PrBadge.vue';
 import PriorityMenu from './PriorityMenu.vue';
 import RelTime from './RelTime.vue';
 import StatusMenu from './StatusMenu.vue';
@@ -56,6 +57,7 @@ async function setPriority(priority: Priority): Promise<void> {
       <span v-if="showApp && app" class="app" :title="app.name"
         ><AppDot :color="app.color" :size="7" />{{ app.name }}</span
       >
+      <PrBadge :prs="ticket.prs" />
       <span v-if="ticket.artifactCount" class="count num" :title="`${ticket.artifactCount} artifacts`">
         <Paperclip />{{ ticket.artifactCount }}
       </span>
