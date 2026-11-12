@@ -2,6 +2,7 @@ import type { Store } from './db';
 import { listEvents } from './events';
 import { parseMergeTitle } from './pr-rules';
 import { hasPendingMerge } from './prs';
+import { seenEventId } from './sessions';
 import { getTicket } from './tickets';
 import {
   TICKET_STATUSES,
@@ -23,14 +24,20 @@ export interface OwnerCheck extends Omit<WaitReport, 'relaunch' | 'timedOut'> {
 const CLOSED: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 const AWAITING_OWNER: ReadonlySet<TicketStatus> = new Set(['review', 'blocked']);
 
-// What the owner did on the tickets after the cursor, and what Docket did with their pull requests. Without a cursor, each ticket starts after its last
-// agent event, so an approval written between the agent's `done` and the start of `wait` is reported.
+// What the owner did on the tickets after the cursor, and what Docket did with their pull requests. Without
+// a cursor, each ticket starts after its last agent event, so an approval written between the agent's `done`
+// and the start of `wait` is reported, and after what `watcher` (a session) was already told.
 // Every read shares one snapshot, so the returned cursor covers exactly what was seen.
-export function checkOwnerActions(store: Store, ticketIds: string[], since: number | null): OwnerCheck {
+export function checkOwnerActions(
+  store: Store,
+  ticketIds: string[],
+  since: number | null,
+  watcher: string | null = null,
+): OwnerCheck {
   return store.db.transaction(() => {
     const tickets = ticketIds.map((id) => {
       const ticket = getTicket(store, id);
-      return { ticket, events: listEvents(store, ticket.id, since ?? lastAgentEventId(store, ticket.id)) };
+      return { ticket, events: listEvents(store, ticket.id, since ?? startOf(store, ticket.id, watcher)) };
     });
     const actions = tickets.flatMap(({ ticket, events }) => groupActions(ticket.id, events));
     const acted = new Set(actions.map((action) => action.ticketId));
@@ -106,6 +113,11 @@ function ownerStatusChange(event: TicketEvent): StatusChange | null {
 // (created, claimed) are not actions.
 function isOwnerWords(event: TicketEvent): boolean {
   return event.author === 'user' && event.kind !== 'system';
+}
+
+function startOf(store: Store, ticketId: string, watcher: string | null): number {
+  const told = watcher === null ? 0 : seenEventId(store, ticketId, watcher);
+  return Math.max(lastAgentEventId(store, ticketId), told);
 }
 
 function lastAgentEventId(store: Store, ticketId: string): number {

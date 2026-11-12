@@ -53,15 +53,15 @@ one. `--force` only when the user asks you to take that ticket over.
 
 ## After `done` or `ask`: watch your tickets
 
-Run `docket wait <id>...` with Bash `run_in_background: true`, `timeout: 7200000`. ONE `wait` for all your pending
-tickets (`docket wait STOIC-12 STOIC-14`), never one per ticket. It exits as soon as the user acts, so its exit
-notification IS the event: read its output, act, then relaunch it with the `Relaunch:` line it prints last (same
-after a timeout, without commenting). A new ticket to watch while a `wait` runs: TaskStop that `wait` by its task
-id, then ONE `wait` on the union.
+Run `docket wait --follow <id>...` with the Monitor tool, `timeout_ms: 1800000`. ONE watch for all your pending
+tickets (`docket wait --follow STOIC-12 STOIC-14`), never one per ticket. Each notification is something the user
+did: act on it, the watch keeps running and needs no relaunch. When the monitor expires (after 30 min), start it
+again with the same command, without commenting: nothing is repeated. It ends by itself once every ticket is
+closed. A new ticket to watch while one runs: TaskStop it by its task id, then ONE watch on the union.
 
 - `approved`: the result is accepted. Never merge a PR yourself, in any repo: Docket merges the ticket's PRs
   (in an app set to manual merge, the user merged them on GitHub before approving). While a merge is pending
-  the ticket stays in the `Relaunch:` line: keep waiting. Docket squashes each PR into one commit named after
+  the watch keeps running: keep waiting. Docket squashes each PR into one commit named after
   it, so the PR title is what the default branch's history will read: write it as a commit subject. Only when
   the user tells you to merge one yourself, do it the same way, never with a merge commit:
   `gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch`.

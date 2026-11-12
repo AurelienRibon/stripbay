@@ -9,7 +9,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -54,6 +54,10 @@ const UPGRADES: Record<number, string[]> = {
     `INSERT INTO ticket_prs (ticket_id, pr_url, created_at)
        SELECT id, lower(pr_url), updated_at FROM tickets WHERE ${LEGACY_PR_URL}`,
     'ALTER TABLE tickets DROP COLUMN pr_url',
+  ],
+  5: [
+    'ALTER TABLE sessions ADD COLUMN seen_event INTEGER NOT NULL DEFAULT 0',
+    `ALTER TABLE pull_requests ADD COLUMN reported TEXT NOT NULL DEFAULT '[]'`,
   ],
 };
 

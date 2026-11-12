@@ -20,8 +20,9 @@ Agent workflow
                                     ticket becomes blocked until the owner answers
   docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --pr <pr-url>
                                     final summary; ticket goes to review, the owner closes it
-  docket wait STOIC-12 STOIC-14     in the background: exits when the owner approves, sends back, answers
-                                    or comments on one of them, and prints what he did
+  docket wait --follow STOIC-12 STOIC-14
+                                    under a monitor: prints what the owner does on them (approves, sends
+                                    back, answers, comments) as he does it, until both are closed
 Pull requests: never merge one yourself. When the owner approves a ticket, Docket merges its PRs (or the
 owner does, in an app set to manual merge). A PR it cannot merge (conflict, red CI, draft, changes requested)
 comes back through docket wait: fix it on its branch and push, Docket retries.
@@ -147,7 +148,7 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'wait',
-    usage: ['docket wait <id>... [--since <eventId>] [--timeout <minutes>]'],
+    usage: ['docket wait <id>... [--follow] [--since <eventId>] [--timeout <minutes>]'],
     about: 'Block until the owner acts on one of the tickets, print what he did and exit. Run it in the background.',
     notes: [
       'Owner actions: approve, send back, answer, comment, drop, any status change. Agent entries never wake it.',
@@ -162,6 +163,10 @@ const ENTRIES: HelpEntry[] = [
       '  STOIC-14 sent back (review → todo): Keep the old icon',
       '  Still open: STOIC-14',
       '  Relaunch: docket wait STOIC-14 --since 412',
+      '--follow keeps going instead: it prints each action as it comes and exits once every ticket is closed.',
+      'Run it under a monitor (Claude Code: the Monitor tool), each print is a notification. It remembers what',
+      'it printed to your session: started again with the same command, it repeats nothing. No timeout unless',
+      '--timeout is given.',
     ],
   },
   {

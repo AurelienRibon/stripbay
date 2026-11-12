@@ -183,6 +183,52 @@ describe('docket wait', () => {
   }, 30_000);
 });
 
+describe('docket wait --follow', () => {
+  test('prints each owner action as it comes, and stops once every ticket is closed', async () => {
+    const store = testStore();
+    const first = inReview(store, 'First');
+    const second = inReview(store, 'Second');
+    const following = runCli(store.home, ['wait', '--follow', first, second], { sessionId: 's1' });
+    await Bun.sleep(800);
+
+    addEntry(store, first, { kind: 'comment', title: 'One thing' }, USER);
+    await Bun.sleep(2500); // printed by now: what follows comes while it is still running
+    addEntry(store, first, { kind: 'comment', title: 'And another' }, USER);
+    await Bun.sleep(2500);
+    updateTicket(store, first, { status: 'done' }, USER);
+    updateTicket(store, second, { status: 'dropped' }, USER);
+
+    expect(await following).toEqual({
+      code: 0,
+      stdout: [
+        `${first} comment: One thing`,
+        `${first} comment: And another`,
+        `${first} approved (review → done)`,
+        `${second} dropped`,
+        'Nothing left to wait for: every ticket is closed.',
+        '',
+      ].join('\n'),
+      stderr: '',
+    });
+  }, 30_000);
+
+  test('started again by the same session, repeats nothing of what it printed', async () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    setStatus(store, id, 'backlog', USER, 'After the release');
+    const follow = (sessionId: string) =>
+      runCli(store.home, ['wait', '--follow', id, '--timeout', '0.02'], { sessionId });
+
+    expect((await follow('s1')).stdout).toBe(`${id} status: review → backlog\n    After the release\n`);
+    expect(await follow('s1')).toEqual({ code: 0, stdout: '', stderr: '' });
+    addEntry(store, id, { kind: 'comment', title: 'Take it back' }, USER);
+    expect((await follow('s1')).stdout).toBe(`${id} comment: Take it back\n`);
+
+    const refused = await runCli(store.home, ['wait', '--follow', '--json', id]);
+    expect(refused).toEqual({ code: 1, stdout: '', stderr: 'docket: --follow prints text, not --json\n' });
+  }, 30_000);
+});
+
 // A ticket an agent claimed and handed over for review.
 function inReview(store: Store, title: string): string {
   const { id } = createTicket(store, { app: 'stoic', title }, USER);

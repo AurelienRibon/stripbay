@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   name          TEXT,
   first_seen_at TEXT NOT NULL,
   last_seen_at  TEXT NOT NULL,
+  seen_event    INTEGER NOT NULL DEFAULT 0, -- last event `docket wait --follow` reported to the session
   PRIMARY KEY (ticket_id, session_id)
 );
 
@@ -84,7 +85,8 @@ CREATE TABLE IF NOT EXISTS pull_requests (
   merge_blocker TEXT,             -- why Docket could not merge it though all its tickets are approved
   refreshed_at  TEXT,
   refresh_error TEXT,             -- why the last read failed
-  created_at    TEXT NOT NULL
+  created_at    TEXT NOT NULL,
+  reported      TEXT NOT NULL DEFAULT '[]' -- keys of the red CIs, reviews and comments already journaled
 );
 
 -- A ticket may have several pull requests, a pull request may cover several tickets.

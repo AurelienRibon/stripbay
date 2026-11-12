@@ -44,7 +44,7 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket ask <id> "<question>"`                                   | Ask the owner, the ticket goes to blocked             |
 | `docket done <id> "<summary>" [--pr <url>]...`                   | Final summary, the ticket goes to review              |
 | `docket pr <url> <id>... [--remove]`                             | Link a GitHub pull request to the tickets it covers   |
-| `docket wait <id>... [--since <eventId>] [--timeout <min>]`      | Wait until the owner acts on the tickets, print it    |
+| `docket wait <id>... [--follow] [--since <eventId>]`             | Wait until the owner acts on the tickets, print it    |
 | `docket status <id> <status> [--note]`                           | Set the status                                        |
 | `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields                                           |
 | `docket comment <id> "<text>"`                                   | Comment on the timeline                               |
@@ -67,10 +67,15 @@ a takeover). The user is never refused. A value starting with `-` goes last, aft
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
 sets it), by `user` otherwise. Agent writes also record the session, its cwd and git branch on the ticket.
 
-`docket wait` tells an agent what the owner did: run in the background after `done` or `ask`, it checks the database
-every 2 seconds (no server needed) and exits as soon as the owner approves, sends back, answers, comments on or drops
-one of the tickets, one line per action. Its last line is the command to run it again with `--since`, so nothing is
-reported twice. It gives up after 110 minutes by default (`--timeout`), printing that same line.
+`docket wait` tells an agent what the owner did. It checks the database every 2 seconds (no server needed) and
+prints one line per action: the owner approves, sends back, answers, comments on or drops one of the tickets.
+
+- `docket wait --follow <id>...` prints each action as it comes and stops once every ticket is closed. An agent runs
+  it under Claude Code's Monitor tool: each action is a notification, nothing to read or relaunch. It remembers what
+  it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing.
+- `docket wait <id>...` exits at the first action, for a harness that only notifies when a background command
+  ends. Its last line is the command to run it again with `--since`, so nothing is reported twice. It gives up
+  after 110 minutes by default (`--timeout`), printing that same line.
 
 ## Pull requests
 
