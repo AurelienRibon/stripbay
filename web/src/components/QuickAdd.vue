@@ -2,10 +2,10 @@
 import { CornerDownLeft } from 'lucide-vue-next';
 import { ref } from 'vue';
 import type { Priority, TicketType } from '../../../src/core/types';
-import AttachButton from '../components/AttachButton.vue';
-import PendingFiles from '../components/PendingFiles.vue';
-import PriorityMenu from '../components/PriorityMenu.vue';
-import TypeMenu from '../components/TypeMenu.vue';
+import AttachButton from './AttachButton.vue';
+import PendingFiles from './PendingFiles.vue';
+import PriorityMenu from './PriorityMenu.vue';
+import TypeMenu from './TypeMenu.vue';
 import { useAttachments } from '../composables/attachments';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
@@ -18,11 +18,13 @@ import { splitTitle } from '../lib/entry';
 // text while it rewrites the ticket. A choice sticks between adds. The field is never disabled, so it
 // keeps the focus and the next ticket can be typed right away.
 const props = defineProps<{ appKey: string }>();
+const emit = defineEmits<{ created: [id: string] }>();
 
 const text = ref('');
 const type = ref<TicketType | null>(null);
 const priority = ref<Priority | null>(null);
 const saving = ref(false);
+const field = ref<HTMLTextAreaElement>();
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;
 
@@ -47,7 +49,14 @@ async function add(): Promise<void> {
   if (text.value === submitted) text.value = ''; // keep what was typed meanwhile
   sent.forEach(attachments.remove); // and what was pasted meanwhile
   requestRefresh();
+  emit('created', ticket.id);
 }
+
+function focus(): void {
+  field.value?.focus();
+}
+
+defineExpose({ focus });
 
 // Enter adds the ticket, Shift+Enter breaks the line. Enter that confirms an input method does neither.
 function onEnter(event: KeyboardEvent): void {
@@ -68,6 +77,7 @@ function onEnter(event: KeyboardEvent): void {
   >
     <div class="line">
       <textarea
+        ref="field"
         v-model="text"
         class="text"
         rows="1"
