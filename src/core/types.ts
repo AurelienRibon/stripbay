@@ -35,6 +35,19 @@ export const EVENT_KINDS = [
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
+// What an agent launched from a ticket runs with, as Claude Code names them.
+export const AGENT_MODELS = ['haiku', 'sonnet', 'opus', 'fable'] as const;
+export type AgentModel = (typeof AGENT_MODELS)[number];
+
+export const AGENT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type AgentEffort = (typeof AGENT_EFFORTS)[number];
+
+// Body of POST /api/tickets/:id/agent.
+export interface AgentLaunch {
+  model: AgentModel;
+  effort: AgentEffort;
+}
+
 export const ARTIFACT_KINDS = ['image', 'video', 'html', 'file', 'link'] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 

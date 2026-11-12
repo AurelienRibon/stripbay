@@ -1,0 +1,28 @@
+import type { BunRequest } from 'bun';
+import { DocketError } from '../core/errors';
+import { launchAgent } from '../core/launch';
+import { getTicket, getTicketDetail } from '../core/tickets';
+import { guarded, json, type ServerContext } from './http';
+import { parseAgentLaunch } from './input';
+
+export function agentRoutes(ctx: ServerContext) {
+  // Starting a session takes a second or two: a second click in the meantime would start another one.
+  const launching = new Set<string>();
+  return {
+    '/api/tickets/:id/agent': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/agent'>) => {
+        if (!ctx.launcher) throw new DocketError('invalid', 'This server launches no agent');
+        const options = parseAgentLaunch(await req.json());
+        const { id } = getTicket(ctx.store, req.params.id);
+        if (launching.has(id)) throw new DocketError('conflict', `An agent is already being launched on ${id}`);
+        launching.add(id);
+        try {
+          await launchAgent(ctx.store, ctx.launcher, id, options, ctx.readLive);
+        } finally {
+          launching.delete(id);
+        }
+        return json(getTicketDetail(ctx.store, id, ctx.readLive()), 201);
+      }),
+    },
+  };
+}
