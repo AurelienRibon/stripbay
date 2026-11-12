@@ -9,7 +9,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const WAL_ATTEMPTS = 20;
 
 // Upgrades from the previous version, by version number. Version 1 is the first released schema.
@@ -20,6 +20,7 @@ const UPGRADES: Record<number, string[]> = {
     `UPDATE tickets SET claimed_session = (SELECT session_id FROM sessions s WHERE s.ticket_id = tickets.id
        ORDER BY s.last_seen_at DESC LIMIT 1) WHERE status = 'doing'`,
   ],
+  3: ['ALTER TABLE apps ADD COLUMN private INTEGER NOT NULL DEFAULT 0'],
 };
 
 export function openStore(home: string = docketHome()): Store {

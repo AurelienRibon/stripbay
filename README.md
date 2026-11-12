@@ -96,6 +96,7 @@ Artifact files are not in the snapshots.
 | Ticket   | `/t/<id>`  | Timeline with artifacts, sessions and resume commands, review action |
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
+The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
 Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc` closes an overlay or goes back,
 `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
 

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { request } from 'node:http';
 import type { Store } from '../src/core/db';
-import type { AppWithCounts, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
+import type { App, AppWithCounts, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
 import { runCli, tempDir, testStore } from './helpers';
 
@@ -63,6 +63,20 @@ describe('HTTP API', () => {
     const apps = await api<AppWithCounts[]>('GET', '/api/apps');
     expect(apps.map((app) => app.key)).toEqual(['stoic']);
     expect((await fetch(`${base}/api/apps/tmp`, { method: 'DELETE' })).status).toBe(404);
+  });
+
+  test('creates and edits private apps', async () => {
+    const created = await api<App>('POST', '/api/apps', { key: 'diary', name: 'Diary', prefix: 'DIA', private: true });
+    expect(created.private).toBe(true);
+    expect((await api<App>('PATCH', '/api/apps/diary', { private: false })).private).toBe(false);
+    const apps = await api<AppWithCounts[]>('GET', '/api/apps');
+    expect(apps.map((app) => [app.key, app.private])).toEqual([
+      ['diary', false],
+      ['stoic', false],
+    ]);
+    const bad = await fetch(`${base}/api/apps/diary`, { method: 'PATCH', body: JSON.stringify({ private: 'yes' }) });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: '"private" must be true or false' });
   });
 
   test('validates input', async () => {

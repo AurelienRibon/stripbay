@@ -47,6 +47,7 @@ export interface App {
   color: string; // hex accent used by the UI
   description: string;
   paths: string[]; // directory prefixes used to infer the app from a cwd
+  private: boolean; // left out of the web UI while it hides private apps (screenshots)
   createdAt: string;
 }
 
@@ -65,6 +66,7 @@ export interface NewApp {
   color?: string;
   description?: string;
   paths?: string[];
+  private?: boolean;
 }
 
 // Body of PATCH /api/apps/:key. The key and the prefix never change: they are in every ticket id.
@@ -73,6 +75,7 @@ export interface AppPatch {
   color?: string;
   description?: string;
   paths?: string[];
+  private?: boolean;
 }
 
 export interface Ticket {

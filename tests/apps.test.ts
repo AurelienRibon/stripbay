@@ -66,6 +66,19 @@ describe('apps', () => {
     expect(listApps(store)).toEqual([]);
   });
 
+  test('are public unless created or edited as private', () => {
+    const store = testStore();
+    expect(getApp(store, 'stoic').private).toBe(false);
+    expect(createApp(store, { key: 'diary', name: 'Diary', prefix: 'DIA', private: true }).private).toBe(true);
+    expect(updateApp(store, 'stoic', { private: true }).private).toBe(true);
+    expect(updateApp(store, 'stoic', { name: 'Stoic' }).private).toBe(true);
+    expect(updateApp(store, 'diary', { private: false }).private).toBe(false);
+    expect(listAppsWithCounts(store).map((app) => [app.key, app.private])).toEqual([
+      ['diary', false],
+      ['stoic', true],
+    ]);
+  });
+
   test('count tickets per status', () => {
     const store = testStore();
     createTicket(store, { app: 'stoic', title: 'a' }, USER);

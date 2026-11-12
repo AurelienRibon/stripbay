@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS apps (
   description TEXT NOT NULL DEFAULT '',
   paths       TEXT NOT NULL DEFAULT '[]',
   next_seq    INTEGER NOT NULL DEFAULT 1,
-  created_at  TEXT NOT NULL
+  created_at  TEXT NOT NULL,
+  private     INTEGER NOT NULL DEFAULT 0  -- 1: left out of the web UI while it hides private apps
 );
 
 CREATE TABLE IF NOT EXISTS tickets (
