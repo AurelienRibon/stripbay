@@ -199,7 +199,7 @@ function plain(text: string): string {
       <label class="check">
         <input v-model="manualMerge" type="checkbox" />
         <span class="label">Merge by hand</span>
-        <span class="hint">You merge its pull requests on GitHub, then approve. Docket merges none.</span>
+        <span class="hint">You merge on GitHub, Docket never does.</span>
       </label>
 
       <footer class="foot">
@@ -277,6 +277,10 @@ function plain(text: string): string {
   gap: 8px;
   width: fit-content;
   cursor: pointer;
+}
+
+.check .label {
+  white-space: nowrap;
 }
 
 .check input {
