@@ -174,15 +174,15 @@ describe('HTTP API', () => {
       body: JSON.stringify({ model: 'gpt', effort: 'low' }),
     });
     expect(bad.status).toBe(400);
-    const launched = await api<TicketDetail>('POST', agentPath, { model: 'haiku', effort: 'low' });
+    const launched = await api<TicketDetail>('POST', agentPath, { model: 'claude-haiku-5-5', effort: 'low' });
     expect(launched.status).toBe('doing');
     expect(launched.sessions).toHaveLength(1);
-    expect(launched.events.map((event) => event.title)).toContain('Agent launched: haiku, low effort');
-    expect(launcher.requests.at(-1)).toMatchObject({ model: 'haiku', effort: 'low' });
+    expect(launched.events.map((event) => event.title)).toContain('Agent launched: Haiku 5.5, low effort');
+    expect(launcher.requests.at(-1)).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' });
     launcher.error = 'Workspace not trusted';
     const failed = await fetch(`${base}${agentPath}`, {
       method: 'POST',
-      body: JSON.stringify({ model: 'opus', effort: 'max' }),
+      body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
     });
     expect(failed.status).toBe(502);
     expect(await failed.json()).toEqual({ error: 'Workspace not trusted' });

@@ -8,7 +8,7 @@ import { insertEvent } from './events';
 import { isLaunchable } from './launch-rules';
 import type { LiveMap } from './live';
 import { getTicket } from './tickets';
-import type { AgentLaunch, Ticket } from './types';
+import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket } from './types';
 
 // Starts Claude Code sessions that work on their own, in the background.
 export interface AgentLauncher {
@@ -38,7 +38,7 @@ export async function launchAgent(
   const agent: AgentCaller = { author: 'agent', sessionId, cwd, branch: null, name: null };
   const live = readLive();
   return writeTx(store, () => {
-    const title = `Agent launched: ${options.model}, ${options.effort} effort`;
+    const title = `Agent launched: ${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`;
     insertEvent(store, ticket.id, { kind: 'system', title }, USER, nowIso());
     return claimTicket(store, ticket.id, agent, live);
   });

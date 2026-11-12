@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ChevronDown, Play } from 'lucide-vue-next';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   AGENT_EFFORTS,
+  AGENT_MODEL_NAMES,
   AGENT_MODELS,
   type AgentEffort,
   type AgentLaunch,
-  type AgentModel,
   type TicketDetail,
 } from '../../../src/core/types';
 import OptionMenu from '../components/OptionMenu.vue';
@@ -14,14 +14,21 @@ import { requestRefresh } from '../composables/live';
 import { attempt, showToast } from '../composables/toast';
 import { launchAgent } from '../lib/api';
 
-// Starts a Claude Code agent on the ticket, with the model and the effort picked here. The choice is kept
-// for the next ticket.
+// Starts a Claude Code agent on the ticket, on the model and at the effort set here: the card says all of
+// what will run. The choice is kept for the next ticket.
 const props = defineProps<{ ticket: TicketDetail }>();
 
 const choice = ref(storedChoice());
 const launching = ref(false);
 
 watch(choice, (value) => localStorage.setItem(STORAGE_KEY, JSON.stringify(value)), { deep: true });
+
+// The slider moves over the efforts by their rank.
+const level = computed({
+  get: () => AGENT_EFFORTS.indexOf(choice.value.effort),
+  set: (rank: number) => (choice.value.effort = AGENT_EFFORTS[rank] ?? DEFAULT.effort),
+});
+const heat = computed(() => ({ '--ratio': level.value / LAST, '--heat': EFFORT_COLORS[choice.value.effort] }));
 
 async function launch(): Promise<void> {
   launching.value = true;
@@ -34,33 +41,76 @@ async function launch(): Promise<void> {
 </script>
 
 <template>
-  <div class="launcher">
+  <section class="launcher" :style="heat">
+    <div class="row">
+      <span class="name">Model</span>
+      <OptionMenu :options="MODELS" :model-value="choice.model" label="Change model" @select="choice.model = $event">
+        <template #trigger>
+          <span class="chip">{{ AGENT_MODEL_NAMES[choice.model] }}<ChevronDown /></span>
+        </template>
+      </OptionMenu>
+    </div>
+
+    <div class="effort">
+      <div class="row">
+        <label class="name" :for="`effort-${ticket.id}`">Effort</label>
+        <span class="level">{{ EFFORT_LABELS[choice.effort] }}</span>
+      </div>
+      <input
+        :id="`effort-${ticket.id}`"
+        v-model.number="level"
+        type="range"
+        class="slider"
+        min="0"
+        :max="LAST"
+        step="1"
+        :aria-valuetext="EFFORT_LABELS[choice.effort]"
+      />
+      <div class="stops">
+        <button
+          v-for="(effort, rank) in AGENT_EFFORTS"
+          :key="effort"
+          type="button"
+          tabindex="-1"
+          :class="['stop', { current: effort === choice.effort }]"
+          :style="{ '--at': rank / LAST }"
+          @click="choice.effort = effort"
+        >
+          {{ EFFORT_LABELS[effort] }}
+        </button>
+      </div>
+    </div>
+
     <button type="button" class="btn btn-primary launch" :disabled="launching" @click="launch">
       <Play />
       {{ launching ? 'Launching…' : 'Launch agent' }}
     </button>
-    <div class="with">
-      <OptionMenu :options="MODELS" :model-value="choice.model" label="Model" @select="choice.model = $event">
-        <template #trigger>
-          <span class="pick">{{ MODEL_LABELS[choice.model] }}<ChevronDown /></span>
-        </template>
-      </OptionMenu>
-      <OptionMenu :options="EFFORTS" :model-value="choice.effort" label="Effort" @select="choice.effort = $event">
-        <template #trigger>
-          <span class="pick">{{ choice.effort }} effort<ChevronDown /></span>
-        </template>
-      </OptionMenu>
-    </div>
-  </div>
+  </section>
 </template>
 
 <script lang="ts">
 const STORAGE_KEY = 'docket-agent';
-const DEFAULT: AgentLaunch = { model: 'opus', effort: 'high' };
+const DEFAULT: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
+const LAST = AGENT_EFFORTS.length - 1;
 
-const MODEL_LABELS: Record<AgentModel, string> = { haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable' };
-const MODELS = AGENT_MODELS.map((value) => ({ value, label: MODEL_LABELS[value] }));
-const EFFORTS = AGENT_EFFORTS.map((value) => ({ value, label: value }));
+const MODELS = AGENT_MODELS.map((value) => ({ value, label: AGENT_MODEL_NAMES[value] }));
+
+const EFFORT_LABELS: Record<AgentEffort, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'X-High',
+  max: 'Max',
+};
+
+// The slider heats up with the effort: the track shows these in a row, up to the level chosen.
+const EFFORT_COLORS: Record<AgentEffort, string> = {
+  low: 'var(--green)',
+  medium: 'var(--teal)',
+  high: 'var(--amber)',
+  xhigh: 'var(--red)',
+  max: 'var(--violet)',
+};
 
 // The last choice, or the default when there is none or it names a model or an effort that is gone.
 function storedChoice(): AgentLaunch {
@@ -78,43 +128,156 @@ function storedChoice(): AgentLaunch {
 
 <style scoped>
 .launcher {
+  --thumb: 16px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 26px;
+}
+
+.name {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.chip {
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.chip svg {
+  width: 12px;
+  height: 12px;
+  color: var(--ink-3);
+}
+
+.effort {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.level {
+  color: var(--heat);
+  font-size: var(--text-md);
+  font-weight: 600;
+  transition: color 200ms var(--ease-out);
+}
+
+/* The whole ramp lies under the track, covered from the thumb on. */
+.slider {
+  --fill: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--ratio));
+  --track:
+    linear-gradient(to right, transparent var(--fill), var(--surface-2) var(--fill)),
+    linear-gradient(to right, var(--green), var(--teal), var(--amber), var(--red), var(--violet));
+  appearance: none;
+  width: 100%;
+  height: var(--thumb);
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.slider::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: -5px;
+  border: 2px solid var(--heat);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 200ms var(--ease-out);
+}
+
+.slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 2px solid var(--heat);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.slider:focus-visible {
+  outline: none;
+}
+
+.slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.slider:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Each name sits under the place the thumb takes for it; the first and the last stay inside the card. */
+.stops {
+  position: relative;
+  height: 18px;
+}
+
+.stop {
+  position: absolute;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at));
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translateX(-50%);
+  transition: color 150ms var(--ease-out);
+}
+
+.stop:first-child {
+  transform: translateX(calc(var(--thumb) / -2));
+}
+
+.stop:last-child {
+  transform: translateX(calc(-100% + var(--thumb) / 2));
+}
+
+.stop:hover {
+  color: var(--ink);
+}
+
+.stop.current {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .launch {
   align-self: stretch;
-}
-
-.with {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: -6px;
-}
-
-.pick {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 24px;
-  padding: 0 6px;
-  border-radius: var(--radius-xs);
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  transition: background-color 150ms var(--ease-out);
-}
-
-.pick:hover {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  color: var(--ink);
-}
-
-.pick svg {
-  width: 12px;
-  height: 12px;
-  color: var(--ink-3);
 }
 </style>

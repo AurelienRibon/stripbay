@@ -181,7 +181,8 @@ Screenshots can be pasted or dropped wherever a ticket is written: the quick add
 description editor and the comments. They are stored with the ticket's other artifacts, and `docket show` gives agents
 their path.
 Launch agent, on a ticket still to do, starts a Claude Code agent on it in the background (`claude --bg`, in auto
-mode), in the first folder of its app, with the model and the effort picked under the button. The agent runs on your
+mode), in the first folder of its app, on the model and at the effort set in its card (the last ones used, kept by
+the browser). The agent runs on your
 Claude login, never on an API key, and outlives the server. The ticket goes to `doing` and shows the session at once:
 its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched again.
 `$DOCKET_CLAUDE` overrides the `claude` binary.

@@ -7,7 +7,7 @@ import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import type { AgentLaunch } from '../src/core/types';
 import { fakeLauncher, liveMap, NO_LIVE, tempDir, testStore } from './helpers';
 
-const OPUS: AgentLaunch = { model: 'opus', effort: 'high' };
+const OPUS: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
 
 // The test app, with a folder for agents to work in.
 function storeWithFolder(): { store: Store; folder: string } {
@@ -30,7 +30,7 @@ describe('launch', () => {
     const detail = getTicketDetail(store, id, NO_LIVE);
     expect(detail.sessions).toMatchObject([{ sessionId: 's1', cwd: folder }]);
     expect(detail.events.slice(1)).toMatchObject([
-      { kind: 'system', author: 'user', title: 'Agent launched: opus, high effort' },
+      { kind: 'system', author: 'user', title: 'Agent launched: Opus 5.5, high effort' },
       { kind: 'system', author: 'agent', title: 'Status: todo → doing', sessionId: 's1' },
     ]);
   });

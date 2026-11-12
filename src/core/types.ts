@@ -35,10 +35,19 @@ export const EVENT_KINDS = [
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
-// What an agent launched from a ticket runs with, as Claude Code names them.
-export const AGENT_MODELS = ['haiku', 'sonnet', 'opus', 'fable'] as const;
+// The models an agent launched from a ticket can run on, by the id Claude Code takes, lightest first. Each
+// is one precise version, so the ticket tells what ran: new ones are added here as they come out.
+export const AGENT_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2'] as const;
 export type AgentModel = (typeof AGENT_MODELS)[number];
 
+export const AGENT_MODEL_NAMES: Record<AgentModel, string> = {
+  'claude-haiku-5-5': 'Haiku 5.5',
+  'claude-sonnet-5-5': 'Sonnet 5.5',
+  'claude-opus-5-5': 'Opus 5.5',
+  'claude-fable-5-2': 'Fable 5.2',
+};
+
+// How hard the agent thinks, as Claude Code names the levels, lightest first.
 export const AGENT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type AgentEffort = (typeof AGENT_EFFORTS)[number];
 
