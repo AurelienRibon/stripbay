@@ -1,0 +1,83 @@
+import { artifactPath } from './artifacts';
+import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
+
+// A ticket as plain text meant to be read by LLM agents: what `docket show` prints, and what an agent
+// launched by the server gets in its prompt.
+
+// The events `claim` and `show` print by default: the end of the timeline.
+export const DEFAULT_EVENTS = 10;
+
+export function formatTicketDetail(detail: TicketDetail, home: string, eventLimit: number | 'all'): string {
+  const total = detail.events.length;
+  const shown = eventLimit === 'all' ? detail.events : detail.events.slice(Math.max(0, total - eventLimit));
+  const lines = [`${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`];
+  lines.push(fieldsLine(detail), ...detail.prs.map((pr) => prLine(pr, detail.id)), datesLine(detail));
+  if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
+  if (detail.body.trim()) lines.push('', detail.body.trim());
+  // Files given with the ticket sit on its first event: they stay listed when the timeline leaves it out.
+  const given = shown.length < total ? (detail.events[0]?.artifacts ?? []) : [];
+  if (given.length) lines.push('', ...given.map((artifact) => artifactLine(artifact, home)));
+  lines.push('', timelineHeader(shown.length, total));
+  for (const event of shown) lines.push(...eventLines(event, home));
+  return lines.join('\n');
+}
+
+// One artifact of an event: the link, or the stored file's path for the agent to open.
+export function artifactLine(artifact: Artifact, home: string): string {
+  if (artifact.kind === 'link') {
+    return artifact.name === artifact.url ? `link: ${artifact.url}` : `link: ${artifact.name} → ${artifact.url}`;
+  }
+  const caption = artifact.caption ? ` "${artifact.caption}"` : '';
+  return `artifact: ${artifact.name} (${artifact.kind})${caption} → ${artifactPath(home, artifact)}`;
+}
+
+export function indent(line: string): string {
+  return `    ${line}`;
+}
+
+function fieldsLine(detail: TicketDetail): string {
+  const tags = detail.tags.join(', ') || '-';
+  return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · tags: ${tags}`;
+}
+
+// "pr: #12 open · CI passing · review approved · https://github.com/o/r/pull/12"
+function prLine(pr: PullRequest, ticketId: string): string {
+  const facts = [`#${pr.number} ${pr.state}`];
+  if (pr.state === 'open' || pr.state === 'draft') {
+    if (pr.checks !== 'none') facts.push(`CI ${pr.checks}`);
+    if (pr.review !== 'none') facts.push(`review ${pr.review.replaceAll('_', ' ')}`);
+    if (pr.mergeable === 'conflicting') facts.push('conflict');
+  }
+  if (pr.mergeBlocker) facts.push(`NOT MERGED: ${pr.mergeBlocker}`);
+  const others = pr.links.map((link) => link.ticketId).filter((id) => id !== ticketId);
+  if (others.length) facts.push(`shared with ${others.join(', ')}`);
+  return `pr: ${[...facts, pr.url].join(' · ')}`;
+}
+
+function datesLine(detail: TicketDetail): string {
+  const closed = detail.closedAt ? ` · closed ${shortDate(detail.closedAt)}` : '';
+  return `created ${shortDate(detail.createdAt)} by ${detail.createdBy} · updated ${shortDate(detail.updatedAt)}${closed}`;
+}
+
+function sessionLabel(session: TicketSession): string {
+  const name = session.live?.name ?? session.name;
+  const state = session.live ? `running, ${session.live.status}` : 'ended';
+  return `${name ? `"${name}" ` : ''}${session.sessionId.slice(0, 8)} (${state})`;
+}
+
+function timelineHeader(shown: number, total: number): string {
+  return shown < total ? `Timeline (last ${shown} of ${total}, use --events all):` : 'Timeline:';
+}
+
+function eventLines(event: TicketEvent, home: string): string[] {
+  const head = `#${event.id} ${shortDate(event.createdAt)} ${event.kind} (${event.author}) ${event.title}`;
+  const body = event.body.trim() ? event.body.trim().split('\n').map(indent) : [];
+  return [head, ...body, ...event.artifacts.map((artifact) => indent(artifactLine(artifact, home)))];
+}
+
+// Local time, MM-DD HH:mm.
+function shortDate(iso: string): string {
+  const date = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}

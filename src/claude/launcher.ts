@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { DocketError } from '../core/errors';
 import type { AgentLauncher, LaunchRequest } from '../core/launch';
+import { agentWorktree } from '../git/worktree';
 
 // Starts agents as Claude Code background sessions (`claude --bg`): they run on the owner's Claude login,
 // outlive this server, and `claude attach <id>` or `claude --resume <session id>` joins one while it works.
@@ -14,9 +15,21 @@ const KNOWN_PATHS = [join(homedir(), '.local/bin/claude'), '/opt/homebrew/bin/cl
 const TIMEOUT_MS = 30_000;
 const LISTED_WITHIN_MS = 5000;
 const LIST_EVERY_MS = 250;
+// Tools of no use to a session nobody sits in front of. Their definitions would be read again at each
+// turn: close to a quarter of the context it starts with. A question goes through `docket ask`, and Docket
+// notifies the owner itself.
+const UNUSED_TOOLS = [
+  'AskUserQuestion',
+  'ScheduleWakeup',
+  'Workflow',
+  'ReportFindings',
+  'SendFeedback',
+  'PushNotification',
+];
 
 export function claudeLauncher(): AgentLauncher {
   return {
+    worktree: agentWorktree,
     async launch(request) {
       const started = await claude(startArgs(request), request.cwd);
       const jobId = /^backgrounded · (\S+)/m.exec(started)?.[1];
@@ -29,7 +42,7 @@ export function claudeLauncher(): AgentLauncher {
 // Auto mode: nobody is there to answer a permission prompt, Claude Code judges each action itself.
 function startArgs(request: LaunchRequest): string[] {
   const options = ['--model', request.model, '--effort', request.effort, '--permission-mode', 'auto'];
-  return ['--bg', ...options, '--', request.prompt];
+  return ['--bg', ...options, '--disallowedTools', ...UNUSED_TOOLS, '--', request.prompt];
 }
 
 // `claude --bg` prints a short job id; `claude agents --json` maps it to the session id, once the session

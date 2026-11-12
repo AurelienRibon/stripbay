@@ -192,11 +192,22 @@ Screenshots can be pasted or dropped wherever a ticket is written: the quick add
 description editor and the comments. They are stored with the ticket's other artifacts, and `docket show` gives agents
 their path.
 Launch agent, on a ticket still to do, starts a Claude Code agent on it in the background (`claude --bg`, in auto
-mode), in the first folder of its app, on the model and at the effort set in its card (the last ones used, kept by
-the browser). The agent runs on your
-Claude login, never on an API key, and outlives the server. The ticket goes to `doing` and shows the session at once:
-its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched again.
-`$DOCKET_CLAUDE` overrides the `claude` binary.
+mode), on the model and at the effort set in its card (the last ones used, kept by the browser). The agent runs on
+your Claude login, never on an API key, and outlives the server. The ticket goes to `doing` and shows the session at
+once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
+again. `$DOCKET_CLAUDE` overrides the `claude` binary.
+
+The agent starts with all it needs, so its first turn is already work:
+
+- A git worktree of its own, `<repository>/.claude/worktrees/<ticket id>`, on a branch named after the ticket and
+  cut from the default branch of `origin`, fetched at that moment. One left by an earlier agent is taken as it is.
+  When the first folder of the app is in no git repository (several repositories side by side), the agent starts
+  in that folder and makes its worktree where it works.
+- A prompt that is the `/docket` command followed by the ticket as `docket show` prints it: Claude Code loads the
+  skill with it, and the ticket is already claimed.
+- No tool it has no use for (`AskUserQuestion`, `ScheduleWakeup`, `Workflow`, `ReportFindings`, `SendFeedback`,
+  `PushNotification`): their definitions would be read again at every turn.
+
 Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc` closes an overlay or goes back,
 `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
 
@@ -205,6 +216,7 @@ Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc`
 ```sh
 bun test            # each test uses its own temporary DOCKET_HOME
 bun run typecheck   # and bun run typecheck:web for the UI
+bun run check       # both, the tests and prettier at once: prints only what failed
 bun run format
 bun run serve       # API on http://localhost:7878, UI from web/dist when built
 ```
@@ -224,7 +236,7 @@ DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload,
 
 `bun scripts/preview.ts <name>` does all of that for a branch to show: it seeds demo data of its own
 (`/tmp/docket-preview-<name>`), builds the UI and leaves a server running on a free port from 7900, whose URL it
-prints. `--stop` stops it.
+prints, with the page of a demo app. `--stop` stops it.
 
 `scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
 `/tmp/docket-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI

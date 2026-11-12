@@ -5,8 +5,8 @@ import { artifactKind, artifactPath } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { addEntry } from '../src/core/journal';
+import { formatTicketDetail } from '../src/core/ticket-text';
 import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
-import { formatTicketDetail } from '../src/cli/format';
 import { agent, NO_LIVE, tempDir, testStore } from './helpers';
 
 describe('journal', () => {

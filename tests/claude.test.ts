@@ -47,7 +47,8 @@ describe('claude', () => {
     const asked = request();
     expect(await claudeLauncher().launch(asked)).toBe(SESSION);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
-      '--bg --model claude-sonnet-5-5 --effort low --permission-mode auto -- Work on STOIC-1\nagents --json\n',
+      '--bg --model claude-sonnet-5-5 --effort low --permission-mode auto --disallowedTools AskUserQuestion ' +
+        'ScheduleWakeup Workflow ReportFindings SendFeedback PushNotification -- Work on STOIC-1\nagents --json\n',
     );
     expect(readFileSync(join(dir, 'cwd'), 'utf8').split('\n')[0]).toBe(asked.cwd);
   });

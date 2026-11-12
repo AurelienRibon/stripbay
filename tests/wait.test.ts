@@ -119,7 +119,7 @@ describe('docket wait', () => {
     const ids = [closed, approved, sentBack, waiting];
     const result = await runCli(store.home, ['wait', ...ids, '--since', String(since)]);
     const shotPath = join(store.home, 'artifacts', sentBack, `${comment.id}-shot.png`);
-    expect(result).toEqual({
+    expect({ ...result, stdout: withoutHints(result.stdout) }).toEqual({
       code: 0,
       stdout: [
         `${approved} approved (review → done)`,
@@ -170,7 +170,9 @@ describe('docket wait', () => {
     expect(quiet.stdout).toStartWith('No owner action yet.\n');
     commentThenStatus(store, worded, 'Nice work', 'done');
     const atOnce = await runCli(store.home, ['wait', worded, '--timeout', '0.01']);
-    expect(atOnce.stdout).toStartWith(`${worded} approved (review → done): Nice work\nStill open: ${worded}\n`);
+    expect(withoutHints(atOnce.stdout)).toStartWith(
+      `${worded} approved (review → done): Nice work\nStill open: ${worded}\n`,
+    );
 
     await syncPrs(store, host, [PR]);
     host.set(PR, { mergeable: 'mergeable' });
@@ -178,12 +180,40 @@ describe('docket wait', () => {
     expect((await runCli(store.home, ['wait', silent])).stdout).toBe(
       [
         `${silent} approved, PR #7 not merged: conflict (${PR})`,
-        '    Fix it on the branch of the PR and push: Docket merges the PR once it is ready.',
+        '    → Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within a minute.',
+        '    → A conflict: merge the default branch in. Only the user can lift it: docket comment it once, keep waiting.',
         `${silent} approved, PR #7 merged (${PR})`,
+        '    → Leave the worktree and run pr.sh cleanup <n> from the main checkout (pr skill). Stop its preview.',
+        "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
         'Nothing left to wait for: every ticket is closed.',
         '',
       ].join('\n'),
     );
+  }, 30_000);
+
+  test('says what to do about each kind of action, once for the actions of a batch it applies to', async () => {
+    const store = testStore();
+    const approved = inReview(store, 'A');
+    const sentBack = inReview(store, 'B');
+    const commented = inReview(store, 'C');
+    const dropped = inReview(store, 'D');
+    setStatus(store, approved, 'done', USER);
+    commentThenStatus(store, sentBack, 'Keep the old icon', 'todo');
+    addEntry(store, commented, { kind: 'comment', title: 'Also the font' }, USER);
+    setStatus(store, dropped, 'dropped', USER);
+    const { stdout } = await runCli(store.home, ['wait', approved, sentBack, commented, dropped]);
+    expect(stdout.split('\n').slice(0, -3)).toEqual([
+      `${approved} approved (review → done)`,
+      '    → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
+      '    → No such PR: stop its preview, pr.sh cleanup <n> (pr skill) for a PR the user merged, or remove its worktree.',
+      `${sentBack} sent back (review → todo): Keep the old icon`,
+      `${commented} comment: Also the font`,
+      '    → The text is an instruction: docket claim <id>, do it, docket done again.',
+      '    → Its PR is merged already: a new branch cut from the up-to-date default branch, and a new PR linked with --pr.',
+      '    → Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.',
+      `${dropped} dropped`,
+      '    → Stop working on it: stop its preview, remove the worktree, keep the branch.',
+    ]);
   }, 30_000);
 
   test('end to end: exits soon after the owner acts while it waits, the send back reported whole', async () => {
@@ -201,7 +231,7 @@ describe('docket wait', () => {
     updateTicket(store, sentBack, { status: 'todo' }, USER);
 
     const result = await waiting;
-    expect(result.stdout).toBe(
+    expect(withoutHints(result.stdout)).toBe(
       [
         `${approved} approved (review → done)`,
         `${sentBack} sent back (review → todo): Keep the old icon`,
@@ -230,7 +260,8 @@ describe('docket wait --follow', () => {
     updateTicket(store, first, { status: 'done' }, USER);
     updateTicket(store, second, { status: 'dropped' }, USER);
 
-    expect(await following).toEqual({
+    const followed = await following;
+    expect({ ...followed, stdout: withoutHints(followed.stdout) }).toEqual({
       code: 0,
       stdout: [
         `${first} comment: One thing`,
@@ -254,12 +285,20 @@ describe('docket wait --follow', () => {
     expect((await follow('s1')).stdout).toBe(`${id} status: review → backlog\n    After the release\n`);
     expect(await follow('s1')).toEqual({ code: 0, stdout: '', stderr: '' });
     addEntry(store, id, { kind: 'comment', title: 'Take it back' }, USER);
-    expect((await follow('s1')).stdout).toBe(`${id} comment: Take it back\n`);
+    expect(withoutHints((await follow('s1')).stdout)).toBe(`${id} comment: Take it back\n`);
 
     const refused = await runCli(store.home, ['wait', '--follow', '--json', id]);
     expect(refused).toEqual({ code: 1, stdout: '', stderr: 'docket: --follow prints text, not --json\n' });
   }, 30_000);
 });
+
+// What the owner did, without the lines that tell the agent what to do about it.
+function withoutHints(stdout: string): string {
+  return stdout
+    .split('\n')
+    .filter((line) => !line.startsWith('    → '))
+    .join('\n');
+}
 
 // A ticket an agent claimed and handed over for review.
 function inReview(store: Store, title: string): string {
