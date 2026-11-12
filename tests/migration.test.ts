@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { getApp } from '../src/core/apps';
 import { openStore, type Store } from '../src/core/db';
 import { ticketPrs } from '../src/core/prs';
+import { seenEventId } from '../src/core/sessions';
 import { getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 4;
+const CURRENT_VERSION = 5;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -82,6 +83,31 @@ describe('schema upgrade', () => {
     expect(ticketPrs(store, 'STOIC-3')).toEqual([]);
     expect(ticketPrs(store, 'STOIC-4')).toEqual([]);
     expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', status: 'doing', branch: 'fix/old' });
+  });
+
+  test('keeps the sessions and pull requests of a version 4 database, with nothing reported yet', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v4.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 4');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'review', 'high', 'Old ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO sessions (ticket_id, session_id, cwd, first_seen_at, last_seen_at)
+             VALUES ('STOIC-1', 's1', '/x', '2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z')`);
+    old.run(`INSERT INTO pull_requests (url, state, created_at) VALUES ('${OLD_PR}', 'open', '2026-01-01T00:00:00Z')`);
+    old.run(
+      `INSERT INTO ticket_prs (ticket_id, pr_url, created_at) VALUES ('STOIC-1', '${OLD_PR}', '2026-01-01T00:00:00Z')`,
+    );
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(ticketPrs(store, 'STOIC-1')).toMatchObject([{ url: OLD_PR, state: 'open' }]);
+    expect(seenEventId(store, 'STOIC-1', 's1')).toBe(0);
+    expect(store.db.query('SELECT reported FROM pull_requests').all()).toEqual([{ reported: '[]' }]);
   });
 
   test.each([1, 2, 3] as const)(

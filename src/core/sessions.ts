@@ -1,5 +1,5 @@
 import type { Caller } from './context';
-import type { Store } from './db';
+import { writeTx, type Store } from './db';
 import type { LiveMap } from './live';
 import type { LiveSession, TicketSession } from './types';
 
@@ -22,6 +22,28 @@ export function recordAgent(store: Store, ticketId: string, caller: Caller, at: 
       .query('UPDATE tickets SET branch = ? WHERE id = ? AND claimed_session = ?')
       .run(caller.branch, ticketId, caller.sessionId);
   }
+}
+
+// The last event of the ticket `docket wait --follow` reported to the session, 0 when it reported none.
+export function seenEventId(store: Store, ticketId: string, sessionId: string): number {
+  return (
+    store.db
+      .query<{ seen_event: number }, [string, string]>(
+        'SELECT seen_event FROM sessions WHERE ticket_id = ? AND session_id = ?',
+      )
+      .get(ticketId, sessionId)?.seen_event ?? 0
+  );
+}
+
+// The session was told everything up to the event: a watch started again repeats none of it.
+export function markSeen(store: Store, ticketIds: string[], sessionId: string, eventId: number): void {
+  writeTx(store, () =>
+    store.db
+      .query(
+        'UPDATE sessions SET seen_event = ? WHERE session_id = ? AND ticket_id IN (SELECT value FROM json_each(?))',
+      )
+      .run(eventId, sessionId, JSON.stringify(ticketIds)),
+  );
 }
 
 // Sessions of each given ticket, most recently seen first.

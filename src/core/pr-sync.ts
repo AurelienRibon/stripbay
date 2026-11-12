@@ -1,11 +1,12 @@
 import { DOCKET } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent } from './events';
-import { mergedTitle, mergeVerdict, notMergedTitle, parsePrUrl, type PrRef } from './pr-rules';
+import { mergedTitle, mergeVerdict, notMergedTitle, parsePrUrl, prNews, type PrRef } from './pr-rules';
 import {
   docketMayMerge,
   getPr,
   markMerged,
+  markReported,
   saveRefreshError,
   savePrSnapshot,
   setMergeBlocker,
@@ -21,7 +22,8 @@ export interface PrHost {
 }
 
 // Reads the pull requests again, then merges those Docket may merge and that are ready. One it cannot
-// merge is journaled on its tickets, once per reason, and retried at every sync.
+// merge is journaled on its tickets, once per reason, and retried at every sync. So are a red CI, a review
+// and a comment, once each: the agents watching the tickets need no watch of their own on GitHub.
 export async function syncPrs(store: Store, host: PrHost, urls: string[]): Promise<void> {
   await Promise.all(urls.map((url) => syncPr(store, host, url)));
 }
@@ -52,6 +54,7 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
 function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot): boolean {
   const wasMerged = getPr(store, pr.url)?.state === 'merged';
   savePrSnapshot(store, pr.url, snapshot, nowIso());
+  journalNews(store, pr, snapshot);
   if (!docketMayMerge(store, pr.url)) {
     setMergeBlocker(store, pr.url, null);
     return false;
@@ -66,15 +69,25 @@ function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot): boolean 
   return verdict.action === 'merge';
 }
 
+function journalNews(store: Store, pr: PrRef, snapshot: PrSnapshot): void {
+  const news = prNews(pr, snapshot);
+  const fresh = markReported(
+    store,
+    pr.url,
+    news.map((item) => item.key),
+  );
+  for (const item of news) if (fresh.has(item.key)) journal(store, pr, item.title, item.url);
+}
+
 function recordBlocker(store: Store, pr: PrRef, why: string): void {
   if (setMergeBlocker(store, pr.url, why)) journal(store, pr, notMergedTitle(pr.number, why));
 }
 
 // On every ticket of the pull request: `docket wait` reports it to the agents watching them.
-function journal(store: Store, pr: PrRef, title: string): void {
+function journal(store: Store, pr: PrRef, title: string, link = pr.url): void {
   const at = nowIso();
   for (const { ticketId } of getPr(store, pr.url)?.links ?? []) {
-    insertEvent(store, ticketId, { kind: 'system', title, body: pr.url }, DOCKET, at);
+    insertEvent(store, ticketId, { kind: 'system', title, body: link }, DOCKET, at);
   }
 }
 

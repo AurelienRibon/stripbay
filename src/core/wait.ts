@@ -1,7 +1,8 @@
 import type { Store } from './db';
 import { listEvents } from './events';
-import { parseMergeTitle } from './pr-rules';
+import { parsePrTitle } from './pr-rules';
 import { hasPendingMerge } from './prs';
+import { seenEventId } from './sessions';
 import { getTicket } from './tickets';
 import {
   TICKET_STATUSES,
@@ -23,16 +24,25 @@ export interface OwnerCheck extends Omit<WaitReport, 'relaunch' | 'timedOut'> {
 const CLOSED: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 const AWAITING_OWNER: ReadonlySet<TicketStatus> = new Set(['review', 'blocked']);
 
-// What the owner did on the tickets after the cursor, and what Docket did with their pull requests. Without a cursor, each ticket starts after its last
-// agent event, so an approval written between the agent's `done` and the start of `wait` is reported.
+// What the owner did on the tickets after the cursor, and what Docket journaled of their pull requests.
+// Without a cursor, each ticket starts after what `watcher` (a session) was last told. One never told
+// anything starts after the last agent event of the ticket, so an approval written between the agent's
+// `done` and the start of `wait` is reported.
 // Every read shares one snapshot, so the returned cursor covers exactly what was seen.
-export function checkOwnerActions(store: Store, ticketIds: string[], since: number | null): OwnerCheck {
+export function checkOwnerActions(
+  store: Store,
+  ticketIds: string[],
+  since: number | null,
+  watcher: string | null = null,
+): OwnerCheck {
   return store.db.transaction(() => {
     const tickets = ticketIds.map((id) => {
       const ticket = getTicket(store, id);
-      return { ticket, events: listEvents(store, ticket.id, since ?? lastAgentEventId(store, ticket.id)) };
+      return { ticket, events: listEvents(store, ticket.id, since ?? startOf(store, ticket.id, watcher)) };
     });
-    const actions = tickets.flatMap(({ ticket, events }) => groupActions(ticket.id, events));
+    const actions = tickets.flatMap(({ ticket, events }) =>
+      withoutSilentApprovals(groupActions(ticket.id, events), hasPendingMerge(store, ticket.id)),
+    );
     const acted = new Set(actions.map((action) => action.ticketId));
     // An approved ticket is still watched while Docket has a pull request of it to merge.
     const open = tickets.filter(({ ticket }) => !CLOSED.has(ticket.status) || hasPendingMerge(store, ticket.id));
@@ -54,8 +64,8 @@ export function checkOwnerActions(store: Store, ticketIds: string[], since: numb
 // The owner's events as actions. A comment directly followed by a status change is one action with it.
 function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
   return events.flatMap((event, index): OwnerAction[] => {
-    const merge = mergeAction(ticketId, event);
-    if (merge) return [merge];
+    const journaled = docketAction(ticketId, event);
+    if (journaled) return [journaled];
     const change = ownerStatusChange(event);
     if (change) {
       const previous = events[index - 1];
@@ -68,6 +78,19 @@ function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
   });
 }
 
+// An approval with nothing said is no news while Docket has a pull request of the ticket to merge: the
+// merge, or why it is blocked, says it. One action then tells the agent both.
+function withoutSilentApprovals(actions: OwnerAction[], pendingMerge: boolean): OwnerAction[] {
+  return actions.filter((action, index) => {
+    if (action.kind !== 'approved' || action.comment || action.note) return true;
+    return !pendingMerge && !actions.slice(index + 1).some(isMergeOutcome);
+  });
+}
+
+function isMergeOutcome(action: OwnerAction): boolean {
+  return action.kind === 'merged' || action.kind === 'merge blocked';
+}
+
 function ownerAction(
   ticketId: string,
   change: StatusChange | null,
@@ -77,9 +100,10 @@ function ownerAction(
   return { ticketId, kind: actionKind(change, comment !== null || note !== ''), change, comment, note };
 }
 
-// Docket journals a merge, or why it could not merge, as a system event of its own (pr-sync.ts).
-function mergeAction(ticketId: string, event: TicketEvent): OwnerAction | null {
-  const kind = event.author === 'docket' && event.kind === 'system' ? parseMergeTitle(event.title) : null;
+// Docket journals what becomes of a pull request (merged or not, a red CI, a review) as system events of
+// its own (pr-sync.ts).
+function docketAction(ticketId: string, event: TicketEvent): OwnerAction | null {
+  const kind = event.author === 'docket' && event.kind === 'system' ? parsePrTitle(event.title) : null;
   if (!kind) return null;
   return { ticketId, kind, change: null, comment: null, note: `${event.title} (${event.body.trim()})` };
 }
@@ -106,6 +130,11 @@ function ownerStatusChange(event: TicketEvent): StatusChange | null {
 // (created, claimed) are not actions.
 function isOwnerWords(event: TicketEvent): boolean {
   return event.author === 'user' && event.kind !== 'system';
+}
+
+function startOf(store: Store, ticketId: string, watcher: string | null): number {
+  const told = watcher === null ? 0 : seenEventId(store, ticketId, watcher);
+  return told || lastAgentEventId(store, ticketId);
 }
 
 function lastAgentEventId(store: Store, ticketId: string): number {

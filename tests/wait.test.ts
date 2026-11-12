@@ -3,14 +3,17 @@ import { join } from 'node:path';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
-import type { Store } from '../src/core/db';
+import { nowIso, writeTx, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
+import { syncPrs } from '../src/core/pr-sync';
+import { linkPr } from '../src/core/prs';
 import { createTicket, setStatus, updateTicket } from '../src/core/tickets';
 import type { TicketStatus } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/wait';
-import { agent, NO_LIVE, runCli, testStore } from './helpers';
+import { agent, fakePrHost, NO_LIVE, runCli, testStore } from './helpers';
 
 const AGENT = agent('s1');
+const PR = 'https://github.com/acme/stoic/pull/7';
 
 describe('owner actions', () => {
   test('without a cursor, start after the last agent entry: an approval made before the wait is reported', () => {
@@ -154,6 +157,35 @@ describe('docket wait', () => {
     expect(unknown).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket STOIC-99 not found\n' });
   }, 30_000);
 
+  test('tells an approval once, with what became of the pull request, unless the owner wrote something', async () => {
+    const store = testStore();
+    const host = fakePrHost();
+    host.set(PR, { mergeable: 'conflicting' });
+    const silent = inReview(store, 'Approved without a word');
+    const worded = inReview(store, 'Approved with a comment');
+    for (const id of [silent, worded]) writeTx(store, () => linkPr(store, id, PR, AGENT, nowIso()));
+
+    setStatus(store, silent, 'done', USER);
+    const quiet = await runCli(store.home, ['wait', silent, '--timeout', '0.01']);
+    expect(quiet.stdout).toStartWith('No owner action yet.\n');
+    commentThenStatus(store, worded, 'Nice work', 'done');
+    const atOnce = await runCli(store.home, ['wait', worded, '--timeout', '0.01']);
+    expect(atOnce.stdout).toStartWith(`${worded} approved (review → done): Nice work\nStill open: ${worded}\n`);
+
+    await syncPrs(store, host, [PR]);
+    host.set(PR, { mergeable: 'mergeable' });
+    await syncPrs(store, host, [PR]);
+    expect((await runCli(store.home, ['wait', silent])).stdout).toBe(
+      [
+        `${silent} approved, PR #7 not merged: conflict (${PR})`,
+        '    Fix it on the branch of the PR and push: Docket merges the PR once it is ready.',
+        `${silent} approved, PR #7 merged (${PR})`,
+        'Nothing left to wait for: every ticket is closed.',
+        '',
+      ].join('\n'),
+    );
+  }, 30_000);
+
   test('end to end: exits soon after the owner acts while it waits, the send back reported whole', async () => {
     const store = testStore();
     const approved = inReview(store, 'Approved');
@@ -180,6 +212,52 @@ describe('docket wait', () => {
     );
     expect(result.code).toBe(0);
     expect(Date.now() - acted).toBeLessThan(5_000);
+  }, 30_000);
+});
+
+describe('docket wait --follow', () => {
+  test('prints each owner action as it comes, and stops once every ticket is closed', async () => {
+    const store = testStore();
+    const first = inReview(store, 'First');
+    const second = inReview(store, 'Second');
+    const following = runCli(store.home, ['wait', '--follow', first, second], { sessionId: 's1' });
+    await Bun.sleep(800);
+
+    addEntry(store, first, { kind: 'comment', title: 'One thing' }, USER);
+    await Bun.sleep(2500); // printed by now: what follows comes while it is still running
+    addEntry(store, first, { kind: 'comment', title: 'And another' }, USER);
+    addEntry(store, first, { kind: 'progress', title: 'Both done' }, AGENT); // keeps the approval apart
+    updateTicket(store, first, { status: 'done' }, USER);
+    updateTicket(store, second, { status: 'dropped' }, USER);
+
+    expect(await following).toEqual({
+      code: 0,
+      stdout: [
+        `${first} comment: One thing`,
+        `${first} comment: And another`,
+        `${first} approved (review → done)`,
+        `${second} dropped`,
+        'Nothing left to wait for: every ticket is closed.',
+        '',
+      ].join('\n'),
+      stderr: '',
+    });
+  }, 30_000);
+
+  test('started again by the same session, repeats nothing of what it printed', async () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    setStatus(store, id, 'backlog', USER, 'After the release');
+    const follow = (sessionId: string) =>
+      runCli(store.home, ['wait', '--follow', id, '--timeout', '0.02'], { sessionId });
+
+    expect((await follow('s1')).stdout).toBe(`${id} status: review → backlog\n    After the release\n`);
+    expect(await follow('s1')).toEqual({ code: 0, stdout: '', stderr: '' });
+    addEntry(store, id, { kind: 'comment', title: 'Take it back' }, USER);
+    expect((await follow('s1')).stdout).toBe(`${id} comment: Take it back\n`);
+
+    const refused = await runCli(store.home, ['wait', '--follow', '--json', id]);
+    expect(refused).toEqual({ code: 1, stdout: '', stderr: 'docket: --follow prints text, not --json\n' });
   }, 30_000);
 });
 

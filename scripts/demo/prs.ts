@@ -11,6 +11,8 @@ const READY: PrSnapshot = {
   review: 'none',
   mergeable: 'mergeable',
   head: '4f2a9c1',
+  failedChecks: [],
+  feedback: [],
 };
 
 export const DEMO_PRS: Record<string, PrSnapshot> = {
@@ -33,6 +35,17 @@ export const DEMO_PRS: Record<string, PrSnapshot> = {
     title: 'Keep the shipping quote when the address changes',
     state: 'draft',
     checks: 'failing',
+    failedChecks: [{ name: 'e2e / checkout', url: 'https://github.com/artizap/web/actions/runs/7731/job/21544' }],
+    feedback: [
+      {
+        id: 'review-1',
+        url: 'https://github.com/artizap/web/pull/92#pullrequestreview-1',
+        author: 'copilot-pull-request-reviewer',
+        verdict: 'commented',
+        body: 'The quote is kept, but it is not refreshed when the new address changes the shipping zone.',
+        inline: ['`keepQuote` ignores the zone of the new address.'],
+      },
+    ],
   },
 };
 

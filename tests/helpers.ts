@@ -67,6 +67,8 @@ export const OPEN_PR: PrSnapshot = {
   review: 'none',
   mergeable: 'mergeable',
   head: 'abc123',
+  failedChecks: [],
+  feedback: [],
 };
 
 export function fakePrHost(): FakePrHost {
