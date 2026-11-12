@@ -3,6 +3,7 @@ import { scheduleBackups } from '../core/backup';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { readLiveSessions, type LiveMap } from '../core/live';
+import type { TicketRewriter } from '../core/rewrite';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { feedRoutes } from './feed';
@@ -14,6 +15,7 @@ export interface ServerOptions {
   store: Store;
   port: number; // 0 picks a free port
   webDist?: string;
+  rewriter?: TicketRewriter | null; // rewrites quick add tickets, off when absent
 }
 
 export interface RunningServer {
@@ -31,6 +33,7 @@ export function startServer(options: ServerOptions): RunningServer {
     live: cachedLiveSessions(LIVE_CACHE_MS),
     changes: watchChanges(options.store.db),
     webDist: options.webDist ?? WEB_DIST,
+    rewriter: options.rewriter ?? null,
   };
   const server = Bun.serve({
     hostname: '127.0.0.1',

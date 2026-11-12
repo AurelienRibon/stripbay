@@ -2,12 +2,14 @@ import type { BunRequest, Server } from 'bun';
 import type { Store } from '../core/db';
 import { DocketError, type ErrorKind } from '../core/errors';
 import type { LiveMap } from '../core/live';
+import type { TicketRewriter } from '../core/rewrite';
 import type { ChangeHub } from './changes';
 
 export interface ServerContext {
   store: Store;
   live: () => LiveMap; // cached view of the running Claude Code sessions
   changes: ChangeHub;
+  rewriter: TicketRewriter | null; // null when no language model is configured
   webDist: string;
 }
 

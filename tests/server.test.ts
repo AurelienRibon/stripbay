@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { request } from 'node:http';
 import type { Store } from '../src/core/db';
+import type { TicketRewriter } from '../src/core/rewrite';
 import type { AppWithCounts, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
 import { runCli, tempDir, testStore } from './helpers';
@@ -17,7 +18,7 @@ beforeAll(() => {
   mkdirSync(join(webDist, 'assets'));
   writeFileSync(join(webDist, 'index.html'), '<div id="app"></div>');
   writeFileSync(join(webDist, 'assets', 'app.js'), 'console.log(1)');
-  server = startServer({ store, port: 0, webDist });
+  server = startServer({ store, port: 0, webDist, rewriter: fakeRewriter });
   base = `http://127.0.0.1:${server.port}`;
 });
 
@@ -49,6 +50,22 @@ describe('HTTP API', () => {
     const gone = await fetch(`${base}/api/tickets/STOIC-1`);
     expect(gone.status).toBe(404);
     expect(await gone.json()).toEqual({ error: 'Ticket STOIC-1 not found' });
+  });
+
+  test('rewrites a quick add ticket after answering, and only when asked', async () => {
+    const typed = 'the chart glitches when i switch tabs on my phone, fix it';
+    const created = await api<TicketDetail>('POST', '/api/tickets?rewrite=1', { app: 'stoic', title: typed });
+    expect(created).toMatchObject({ title: typed, body: '' });
+
+    const rewritten = await waitForTicket(created.id, (ticket) => ticket.title !== typed);
+    expect(rewritten).toMatchObject({ title: 'Short title', body: `About STOIC: ${typed}` });
+    expect(rewritten.events.at(-1)).toMatchObject({ kind: 'system', body: typed });
+
+    const plain = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Left as typed' });
+    const failing = await api<TicketDetail>('POST', '/api/tickets?rewrite=1', { app: 'stoic', title: 'boom' });
+    await Bun.sleep(50);
+    expect((await api<TicketDetail>('GET', `/api/tickets/${plain.id}`)).title).toBe('Left as typed');
+    expect((await api<TicketDetail>('GET', `/api/tickets/${failing.id}`)).title).toBe('boom');
   });
 
   test('validates input', async () => {
@@ -147,6 +164,20 @@ describe('HTTP API', () => {
     expect(activity[0]).toMatchObject({ title: 'Created', ticketTitle: 'Written by the CLI' });
   });
 });
+
+const fakeRewriter: TicketRewriter = async (draft) => {
+  if (draft.text === 'boom') throw new Error('The model is down');
+  return { title: 'Short title', body: `About ${draft.app.name}: ${draft.text}` };
+};
+
+async function waitForTicket(id: string, done: (ticket: TicketDetail) => boolean): Promise<TicketDetail> {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const ticket = await api<TicketDetail>('GET', `/api/tickets/${id}`);
+    if (done(ticket)) return ticket;
+    await Bun.sleep(10);
+  }
+  throw new Error(`Ticket ${id} did not change in time`);
+}
 
 async function api<T>(method: string, path: string, body?: object): Promise<T> {
   const response = await fetch(`${base}${path}`, { method, body: body && JSON.stringify(body) });

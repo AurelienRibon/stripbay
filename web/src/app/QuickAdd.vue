@@ -23,7 +23,10 @@ async function add(): Promise<void> {
   if (!submitted.trim() || saving.value) return;
   saving.value = true;
   const ticket = await attempt(() =>
-    createTicket({ app: props.appKey, title: submitted, type: type.value, priority: priority.value }),
+    createTicket(
+      { app: props.appKey, title: submitted, type: type.value, priority: priority.value },
+      { rewrite: true },
+    ),
   );
   saving.value = false;
   if (!ticket) return;

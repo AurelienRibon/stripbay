@@ -64,8 +64,10 @@ export function fetchLiveSessions(): Promise<LiveSession[]> {
   return request('GET', '/api/live-sessions');
 }
 
-export function createTicket(input: NewTicket): Promise<TicketDetail> {
-  return request('POST', '/api/tickets', JSON.stringify(input));
+// `rewrite`: the title is a line typed in a hurry, the server turns it into a title and a description
+// shortly after the ticket is created.
+export function createTicket(input: NewTicket, options: { rewrite?: boolean } = {}): Promise<TicketDetail> {
+  return request('POST', `/api/tickets${options.rewrite ? '?rewrite=1' : ''}`, JSON.stringify(input));
 }
 
 export function updateTicket(id: string, patch: TicketPatch): Promise<TicketDetail> {
