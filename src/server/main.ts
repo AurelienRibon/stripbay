@@ -1,7 +1,9 @@
 import { join } from 'node:path';
+import { claudeLauncher } from '../claude/launcher';
 import { scheduleBackups } from '../core/backup';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
+import type { AgentLauncher } from '../core/launch';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import type { PrHost } from '../core/pr-sync';
 import type { TicketRewriter } from '../core/rewrite';
@@ -10,6 +12,7 @@ import { claudeRewriter } from '../llm/rewriter';
 import { selfUpdateRoot } from '../update/checkout';
 import { PREFLIGHT, updateSteps } from '../update/steps';
 import { startUpdater } from '../update/updater';
+import { agentRoutes } from './agents';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { feedRoutes } from './feed';
@@ -27,6 +30,7 @@ export interface ServerOptions {
   webDist?: string;
   rewriter?: TicketRewriter | null; // rewrites quick add tickets, off when absent
   prHost?: PrHost | null; // reads and merges pull requests, off when absent
+  launcher?: AgentLauncher | null; // starts an agent on a ticket, off when absent
   selfUpdateRoot?: string | null; // the checkout this server runs from, kept on origin/main; off when absent
   notifier?: Notifier | null; // tells the owner when an agent hands a ticket over, off when absent
 }
@@ -47,13 +51,17 @@ export function startServer(options: ServerOptions): RunningServer {
   const updater = root ? startUpdater(root, updateSteps(root, store.home, restart), changes.notify) : null;
   // A pull request Docket merges may be one of its own: the update does not wait for the next check.
   const checkForUpdate = () => void updater?.check();
+  const live = cachedLiveSessions(LIVE_CACHE_MS);
   const ctx: ServerContext = {
     store,
-    live: cachedLiveSessions(LIVE_CACHE_MS),
+    live: live.get,
+    readLive: live.read,
     changes,
     webDist: options.webDist ?? WEB_DIST,
     rewriter: options.rewriter ?? null,
+    rewriting: new Set(),
     prs: options.prHost ? startPrSync(store, options.prHost, changes, checkForUpdate) : null,
+    launcher: options.launcher ?? null,
     updater,
   };
   const server = Bun.serve({
@@ -64,6 +72,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...appRoutes(ctx),
       ...ticketRoutes(ctx),
       ...prRoutes(ctx),
+      ...agentRoutes(ctx),
       ...updateRoutes(ctx),
       ...feedRoutes(ctx),
       ...artifactRoutes(ctx),
@@ -89,12 +98,14 @@ export function startServer(options: ServerOptions): RunningServer {
   return running;
 }
 
-function cachedLiveSessions(maxAgeMs: number): () => LiveMap {
+// The running sessions, read at most every `maxAgeMs` unless asked to read them now.
+function cachedLiveSessions(maxAgeMs: number): { get: () => LiveMap; read: () => LiveMap } {
   let cached: { at: number; live: LiveMap } | null = null;
-  return () => {
-    if (!cached || Date.now() - cached.at > maxAgeMs) cached = { at: Date.now(), live: readLiveSessions() };
+  const read = () => {
+    cached = { at: Date.now(), live: readLiveSessions() };
     return cached.live;
   };
+  return { get: () => (cached && Date.now() - cached.at <= maxAgeMs ? cached.live : read()), read };
 }
 
 if (import.meta.main) {
@@ -106,6 +117,7 @@ if (import.meta.main) {
     port: docketPort(),
     rewriter: claudeRewriter(store.home),
     prHost: ghHost(),
+    launcher: claudeLauncher(),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     notifier: systemNotifier(store.home, docketPort()),
   });

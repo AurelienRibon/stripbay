@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import { Pencil, Search } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
-import type { TicketStatus, TicketSummary, TicketType } from '../../../src/core/types';
+import type { App, TicketStatus, TicketSummary, TicketType } from '../../../src/core/types';
 import QuickAdd from '../components/QuickAdd.vue';
-import StatusGroup from '../app/StatusGroup.vue';
+import StatusGroup, { type GroupIcon } from '../app/StatusGroup.vue';
 import DeleteApp from '../app/DeleteApp.vue';
 import AppDot from '../components/AppDot.vue';
 import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
 import { apps, needsYouCount, openCount, ticketCount } from '../composables/apps';
+import { useFlashes } from '../composables/flashes';
 import { useOverlay } from '../composables/overlay';
 import { visibleAppsByKey } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { fetchTickets } from '../lib/api';
-import { TYPE_META, TYPES } from '../lib/meta';
+import { STATUSES, TYPE_META, TYPES } from '../lib/meta';
+import { awaitingMerge } from '../lib/prs';
 
 const props = defineProps<{ appKey: string }>();
 
@@ -29,7 +31,7 @@ const unknownApp = computed(() => !apps.loading.value && !app.value);
 
 const typeFilter = ref<TicketType | 'all'>('all');
 const textFilter = ref('');
-const fresh = ref<string | null>(null);
+const flashing = useFlashes(() => tickets.data.value);
 const editApp = useOverlay('edit-app');
 
 watch(
@@ -47,7 +49,7 @@ const filtered = computed(() =>
   ),
 );
 const groups = computed(() =>
-  GROUPS.map((group) => ({ ...group, tickets: inGroup(filtered.value, group.statuses) })).filter(
+  GROUPS.map((group) => ({ ...group, tickets: inGroup(filtered.value, group, app.value) })).filter(
     (group) => group.tickets.length,
   ),
 );
@@ -60,22 +62,35 @@ function clearFilters(): void {
 </script>
 
 <script lang="ts">
+type GroupKey = 'needs' | 'merging' | 'doing' | 'todo' | 'backlog' | 'closed';
+
 interface Group {
-  key: string;
+  key: GroupKey;
   label: string;
-  icon: TicketStatus;
-  statuses: TicketStatus[];
+  icon: GroupIcon;
+  closing?: boolean; // most recently closed first, rather than by priority
   collapsible?: boolean;
 }
 
-// What needs the owner first, closed work folded at the bottom.
+// What needs the owner first, then the approved work Docket is still merging, closed work folded at the bottom.
 const GROUPS: Group[] = [
-  { key: 'needs', label: 'Needs you', icon: 'blocked', statuses: ['blocked', 'review'] },
-  { key: 'doing', label: 'Doing', icon: 'doing', statuses: ['doing'] },
-  { key: 'todo', label: 'Todo', icon: 'todo', statuses: ['todo'] },
-  { key: 'backlog', label: 'Backlog', icon: 'backlog', statuses: ['backlog'] },
-  { key: 'closed', label: 'Closed', icon: 'done', statuses: ['done', 'dropped'], collapsible: true },
+  { key: 'needs', label: 'Needs you', icon: 'blocked' },
+  { key: 'merging', label: 'Merging', icon: 'merging', closing: true },
+  { key: 'doing', label: 'Doing', icon: 'doing' },
+  { key: 'todo', label: 'Todo', icon: 'todo' },
+  { key: 'backlog', label: 'Backlog', icon: 'backlog' },
+  { key: 'closed', label: 'Closed', icon: 'done', closing: true, collapsible: true },
 ];
+
+const GROUP_OF_STATUS: Record<TicketStatus, GroupKey> = {
+  blocked: 'needs',
+  review: 'needs',
+  doing: 'doing',
+  todo: 'todo',
+  backlog: 'backlog',
+  done: 'closed',
+  dropped: 'closed',
+};
 
 const TYPE_FILTERS: { value: TicketType | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -83,11 +98,16 @@ const TYPE_FILTERS: { value: TicketType | 'all'; label: string }[] = [
 ];
 
 // The API sorts by priority; groups keep that order, by status first when a group has several.
-function inGroup(tickets: TicketSummary[], statuses: TicketStatus[]): TicketSummary[] {
-  const rank = (ticket: TicketSummary) => statuses.indexOf(ticket.status);
-  const members = tickets.filter((ticket) => statuses.includes(ticket.status));
-  if (statuses.includes('done')) return members.sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
+function inGroup(tickets: TicketSummary[], group: Group, app: App | undefined): TicketSummary[] {
+  const members = tickets.filter((ticket) => groupOf(ticket, app) === group.key);
+  if (group.closing) return members.sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
+  const rank = (ticket: TicketSummary) => STATUSES.indexOf(ticket.status);
   return members.sort((a, b) => rank(a) - rank(b));
+}
+
+// An approved ticket is not finished while Docket still has one of its pull requests to merge.
+function groupOf(ticket: TicketSummary, app: App | undefined): GroupKey {
+  return awaitingMerge(ticket, app).length ? 'merging' : GROUP_OF_STATUS[ticket.status];
 }
 
 function matchesText(ticket: TicketSummary, text: string): boolean {
@@ -131,7 +151,7 @@ function plural(type: TicketType): string {
         <p v-else-if="app?.description" class="description">{{ app.description }}</p>
       </header>
 
-      <QuickAdd :app-key="appKey" @created="fresh = $event" />
+      <QuickAdd :app-key="appKey" />
 
       <div class="filters">
         <div class="segmented" role="group" aria-label="Filter by type">
@@ -182,7 +202,7 @@ function plural(type: TicketType): string {
             :icon="group.icon"
             :tickets="group.tickets"
             :collapsible="group.collapsible && !filtering"
-            :fresh="fresh"
+            :flashing="flashing"
           />
         </template>
       </div>

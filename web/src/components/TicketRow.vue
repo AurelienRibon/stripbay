@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Paperclip } from 'lucide-vue-next';
+import { LoaderCircle, Paperclip } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
@@ -7,6 +7,7 @@ import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { updateTicket } from '../lib/api';
 import { CLOSED, KIND_META } from '../lib/meta';
+import { awaitingMerge } from '../lib/prs';
 import AppDot from './AppDot.vue';
 import LiveDot from './LiveDot.vue';
 import PrBadge from './PrBadge.vue';
@@ -16,11 +17,13 @@ import StatusMenu from './StatusMenu.vue';
 import TypeIcon from './TypeIcon.vue';
 
 // One dense line per ticket. The whole row opens the ticket; status and priority change in place.
+// A spinner before the title says a language model is rewriting it.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean }>();
 
 const live = computed(() => props.ticket.sessions.find((session) => session.live)?.live ?? null);
 const app = computed(() => appsByKey.value.get(props.ticket.app));
-const closed = computed(() => CLOSED.has(props.ticket.status));
+// Approved work Docket has not merged yet is not over: it does not fade out like closed tickets.
+const closed = computed(() => CLOSED.has(props.ticket.status) && !awaitingMerge(props.ticket, app.value).length);
 
 async function setStatus(status: TicketStatus): Promise<void> {
   if (await attempt(() => updateTicket(props.ticket.id, { status }))) requestRefresh();
@@ -39,6 +42,7 @@ async function setPriority(priority: Priority): Promise<void> {
     <TypeIcon :type="ticket.type" class="type" />
 
     <span class="main">
+      <LoaderCircle v-if="ticket.rewriting" class="rewriting" aria-label="Being rewritten" />
       <RouterLink :to="`/t/${ticket.id}`" class="link truncate" data-nav>{{ ticket.title }}</RouterLink>
       <span v-for="tag in ticket.tags.slice(0, 3)" :key="tag" class="tag">{{ tag }}</span>
     </span>
@@ -111,6 +115,20 @@ async function setPriority(priority: Priority): Promise<void> {
 .link {
   color: var(--ink);
   font-weight: 500;
+}
+
+.rewriting {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .link:focus-visible {

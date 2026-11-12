@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { GitBranch, Trash2 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { isLaunchable } from '../../../src/core/launch-rules';
 import type { TicketDetail } from '../../../src/core/types';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import CopyButton from '../components/CopyButton.vue';
@@ -10,12 +11,20 @@ import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { deleteTicket } from '../lib/api';
 import { absoluteTime } from '../lib/time';
+import AgentLauncher from './AgentLauncher.vue';
 import PullRequestList from './PullRequestList.vue';
 import SessionItem from './SessionItem.vue';
 
-// Where the work lives (branch, pull requests), who did it (sessions, resumable), when, and the ticket's
-// own actions.
+// How to get the work started (an agent launched from here, or a prompt to paste), where it lives (branch,
+// pull requests), who did it (sessions, resumable), when, and the ticket's own actions.
 const props = defineProps<{ ticket: TicketDetail }>();
+
+// A ticket still to do, or one in progress whose agent is gone.
+const launchable = computed(
+  () =>
+    isLaunchable(props.ticket.status) &&
+    !(props.ticket.status === 'doing' && props.ticket.sessions.some((session) => session.live)),
+);
 
 const router = useRouter();
 const confirming = ref(false);
@@ -34,12 +43,15 @@ async function remove(): Promise<void> {
 
 <template>
   <aside class="context">
-    <CopyButton
-      :text="`Use the docket skill: claim ${ticket.id} and work on it.`"
-      label="Copy agent prompt"
-      title="A prompt to paste in a Claude Code session"
-      class="prompt"
-    />
+    <div class="start">
+      <AgentLauncher v-if="launchable" :ticket="ticket" />
+      <CopyButton
+        :text="`Use the docket skill: claim ${ticket.id} and work on it.`"
+        label="Copy agent prompt"
+        title="A prompt to paste in a Claude Code session"
+        class="prompt"
+      />
+    </div>
 
     <section class="block branch">
       <h2>Branch</h2>
@@ -102,6 +114,12 @@ async function remove(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: var(--s5);
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
 }
 
 .prompt {
@@ -192,7 +210,7 @@ dd {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
-      'prompt sessions'
+      'start sessions'
       'branch sessions'
       'prs sessions'
       'dates sessions'
@@ -201,8 +219,8 @@ dd {
     gap: var(--s4) var(--s8);
   }
 
-  .prompt {
-    grid-area: prompt;
+  .start {
+    grid-area: start;
   }
 
   .branch {

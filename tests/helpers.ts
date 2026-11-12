@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { createApp } from '../src/core/apps';
 import type { AgentCaller } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
+import { DocketError } from '../src/core/errors';
+import type { AgentLauncher, LaunchRequest } from '../src/core/launch';
 import type { LiveMap, RunningSession } from '../src/core/live';
 import type { PrHost } from '../src/core/pr-sync';
 import type { PrSnapshot } from '../src/core/prs';
@@ -89,6 +91,25 @@ export function fakePrHost(): FakePrHost {
     },
   };
   return host;
+}
+
+// Claude Code for tests: starts nothing, remembers what it was asked and names the sessions s1, s2...
+export interface FakeLauncher extends AgentLauncher {
+  requests: LaunchRequest[];
+  error: string | null; // when set, every launch fails with it
+}
+
+export function fakeLauncher(): FakeLauncher {
+  const launcher: FakeLauncher = {
+    requests: [],
+    error: null,
+    async launch(request) {
+      if (launcher.error) throw new DocketError('failed', launcher.error);
+      launcher.requests.push(request);
+      return `s${launcher.requests.length}`;
+    },
+  };
+  return launcher;
 }
 
 // Runs the CLI in a child process against the given data dir, as the user unless a session id is given.

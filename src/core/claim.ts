@@ -35,6 +35,12 @@ export function checkNotHeld(store: Store, ref: string, caller: Caller, live: Li
   );
 }
 
+// The running session that holds the ticket, described for a message; null when none does.
+export function runningHolder(store: Store, ticket: Ticket, live: LiveMap): string | null {
+  const holder = ticket.status === 'doing' ? claimedSession(store, ticket.id) : null;
+  return holder !== null && live.has(holder) ? describeHolder(store, ticket.id, holder, live) : null;
+}
+
 // The first todo ticket of the app, by priority then seq.
 export function findNext(store: Store, appKey: string, type?: TicketType): Ticket | null {
   const row = store.db
