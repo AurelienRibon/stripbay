@@ -54,6 +54,19 @@ export function shortDate(iso: string): string {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// One artifact of an event: the link, or the stored file's path for the agent to open.
+export function artifactLine(artifact: Artifact, home: string): string {
+  if (artifact.kind === 'link') {
+    return artifact.name === artifact.url ? `link: ${artifact.url}` : `link: ${artifact.name} → ${artifact.url}`;
+  }
+  const caption = artifact.caption ? ` "${artifact.caption}"` : '';
+  return `artifact: ${artifact.name} (${artifact.kind})${caption} → ${artifactPath(home, artifact)}`;
+}
+
+export function indent(line: string): string {
+  return `    ${line}`;
+}
+
 function ticketLine(ticket: TicketSummary, idWidth: number): string {
   const counts = [plural(ticket.eventCount, 'event'), plural(ticket.artifactCount, 'artifact')].filter(Boolean);
   const suffix = counts.length ? `  (${counts.join(', ')})` : '';
@@ -92,14 +105,6 @@ function eventLines(event: TicketEvent, home: string): string[] {
   return [head, ...body, ...event.artifacts.map((artifact) => indent(artifactLine(artifact, home)))];
 }
 
-function artifactLine(artifact: Artifact, home: string): string {
-  if (artifact.kind === 'link') {
-    return artifact.name === artifact.url ? `link: ${artifact.url}` : `link: ${artifact.name} → ${artifact.url}`;
-  }
-  const caption = artifact.caption ? ` "${artifact.caption}"` : '';
-  return `artifact: ${artifact.name} (${artifact.kind})${caption} → ${artifactPath(home, artifact)}`;
-}
-
 function appLine(app: AppWithCounts, keyWidth: number, prefixWidth: number): string {
   const counts = OPEN_STATUSES.filter((status) => app.counts[status] > 0)
     .map((status) => `${app.counts[status]} ${status}`)
@@ -112,10 +117,6 @@ function appLine(app: AppWithCounts, keyWidth: number, prefixWidth: number): str
     ...(app.private ? ['private'] : []),
   ];
   return `${columns.join('  ')}  ${paths}`;
-}
-
-function indent(line: string): string {
-  return `    ${line}`;
 }
 
 function plural(count: number, noun: string): string {

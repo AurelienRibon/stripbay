@@ -191,3 +191,30 @@ export interface LiveSession {
   updatedAt: string;
   ticketIds: string[];
 }
+
+// What `docket wait` prints (`--json`): what the owner did on the tickets an agent waits on.
+export interface WaitReport {
+  actions: OwnerAction[]; // ticket by ticket, in the given order, oldest first
+  open: string[]; // given tickets that are not done or dropped
+  closed: Pick<Ticket, 'id' | 'status'>[]; // given tickets closed with nothing new: not waited on
+  since: number; // cursor for the next run: the owner's events up to this id are reported
+  relaunch: string | null; // the command that waits on the open tickets from here, null when none is open
+  timedOut: boolean;
+}
+
+// approved: review → done. sent back: review → todo. answered: blocked → todo with a comment.
+// dropped: any → dropped. status: any other status change. comment: the owner's words alone.
+export type OwnerActionKind = 'approved' | 'sent back' | 'answered' | 'dropped' | 'status' | 'comment';
+
+export interface OwnerAction {
+  ticketId: string;
+  kind: OwnerActionKind;
+  change: StatusChange | null; // null for a comment alone
+  comment: TicketEvent | null; // the owner's comment, alone or written just before the status change
+  note: string; // note of the status change (`docket status --note`), may be empty
+}
+
+export interface StatusChange {
+  from: TicketStatus;
+  to: TicketStatus;
+}

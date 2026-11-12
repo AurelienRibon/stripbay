@@ -42,6 +42,7 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket log <id> <kind> "<title>" [--attach f::caption]...`       | Journal a step: progress, problem, solution, decision |
 | `docket ask <id> "<question>"`                                    | Ask the owner, the ticket goes to blocked             |
 | `docket done <id> "<summary>" [--pr <url>]`                       | Final summary, the ticket goes to review              |
+| `docket wait <id>... [--since <eventId>] [--timeout <min>]`       | Wait until the owner acts on the tickets, print it    |
 | `docket status <id> <status> [--note]`                            | Set the status                                        |
 | `docket edit <id> [--title] [--body] [-t] [-p] [--tag]... [--pr]` | Edit fields                                           |
 | `docket comment <id> "<text>"`                                    | Comment on the timeline                               |
@@ -63,6 +64,11 @@ a takeover). The user is never refused. A value starting with `-` goes last, aft
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
 sets it), by `user` otherwise. Agent writes also record the session, its cwd and git branch on the ticket.
+
+`docket wait` tells an agent what the owner did: run in the background after `done` or `ask`, it checks the database
+every 2 seconds (no server needed) and exits as soon as the owner approves, sends back, answers, comments on or drops
+one of the tickets, one line per action. Its last line is the command to run it again with `--since`, so nothing is
+reported twice. It gives up after 110 minutes by default (`--timeout`), printing that same line.
 
 ## Keep the UI up
 

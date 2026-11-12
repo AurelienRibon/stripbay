@@ -1,0 +1,210 @@
+import { describe, expect, test } from 'bun:test';
+import { join } from 'node:path';
+import type { Attachment } from '../src/core/artifacts';
+import { claimTicket } from '../src/core/claim';
+import { USER } from '../src/core/context';
+import type { Store } from '../src/core/db';
+import { addEntry } from '../src/core/journal';
+import { createTicket, setStatus, updateTicket } from '../src/core/tickets';
+import type { TicketStatus } from '../src/core/types';
+import { checkOwnerActions } from '../src/core/wait';
+import { agent, NO_LIVE, runCli, testStore } from './helpers';
+
+const AGENT = agent('s1');
+
+describe('owner actions', () => {
+  test('without a cursor, start after the last agent entry: an approval made before the wait is reported', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 'Chart' }, USER);
+    claimTicket(store, id, AGENT, NO_LIVE);
+    addEntry(store, id, { kind: 'comment', title: 'Read before the summary' }, USER);
+    addEntry(store, id, { kind: 'summary', title: 'Fixed' }, AGENT);
+    expect(checkOwnerActions(store, [id], null)).toMatchObject({ actions: [], open: [id], unsettled: false });
+
+    updateTicket(store, id, { status: 'done' }, USER);
+    expect(checkOwnerActions(store, [id], null)).toMatchObject({
+      actions: [{ ticketId: id, kind: 'approved', change: { from: 'review', to: 'done' }, comment: null, note: '' }],
+      open: [],
+      closed: [],
+    });
+  });
+
+  test('with --since, reports only newer owner events, never the agent ones', () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    commentThenStatus(store, id, 'Keep the old icon', 'todo');
+    const first = checkOwnerActions(store, [id], null);
+    expect(first.actions.map((action) => action.kind)).toEqual(['sent back']);
+    expect(checkOwnerActions(store, [id], first.since).actions).toEqual([]);
+
+    claimTicket(store, id, AGENT, NO_LIVE);
+    addEntry(store, id, { kind: 'progress', title: 'Icon restored' }, AGENT);
+    expect(checkOwnerActions(store, [id], first.since).actions).toEqual([]);
+    addEntry(store, id, { kind: 'comment', title: 'Also the font' }, USER);
+    const next = checkOwnerActions(store, [id], first.since);
+    expect(next.actions.map((action) => [action.kind, action.comment?.title])).toEqual([['comment', 'Also the font']]);
+    expect(next.since).toBeGreaterThan(first.since);
+  });
+
+  test('reports different outcomes on several tickets, ticket by ticket', () => {
+    const store = testStore();
+    const approved = inReview(store, 'A');
+    const sentBack = inReview(store, 'B');
+    const answered = blockedOnQuestion(store, 'C');
+    const commented = inReview(store, 'D');
+    const dropped = inReview(store, 'E');
+    const parked = inReview(store, 'F');
+    const untouched = inReview(store, 'G');
+    updateTicket(store, approved, { status: 'done' }, USER);
+    commentThenStatus(store, sentBack, 'Keep the old icon', 'todo');
+    commentThenStatus(store, answered, 'Green', 'todo');
+    addEntry(store, commented, { kind: 'comment', title: 'Looks good so far' }, USER);
+    updateTicket(store, dropped, { status: 'dropped' }, USER);
+    setStatus(store, parked, 'backlog', USER, 'After the release');
+
+    const ids = [approved, sentBack, answered, commented, dropped, parked, untouched];
+    const check = checkOwnerActions(store, ids, null);
+    expect(check.actions.map(({ ticketId, kind, comment, note }) => [ticketId, kind, comment?.title ?? note])).toEqual([
+      [approved, 'approved', ''],
+      [sentBack, 'sent back', 'Keep the old icon'],
+      [answered, 'answered', 'Green'],
+      [commented, 'comment', 'Looks good so far'],
+      [dropped, 'dropped', ''],
+      [parked, 'status', 'After the release'],
+    ]);
+    expect(check.open).toEqual([sentBack, answered, commented, parked, untouched]);
+  });
+
+  test('a comment on a ticket in review may be half of a send back, and pairs with the status change', () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    addEntry(store, id, { kind: 'comment', title: 'Make it blue' }, USER);
+    const half = checkOwnerActions(store, [id], null);
+    expect(half).toMatchObject({ actions: [{ kind: 'comment', change: null }], unsettled: true });
+
+    updateTicket(store, id, { status: 'todo' }, USER);
+    const whole = checkOwnerActions(store, [id], null);
+    expect(whole).toMatchObject({
+      actions: [{ kind: 'sent back', change: { from: 'review', to: 'todo' }, comment: { title: 'Make it blue' } }],
+      unsettled: false,
+    });
+
+    addEntry(store, id, { kind: 'comment', title: 'On todo, nothing follows' }, USER);
+    expect(checkOwnerActions(store, [id], whole.since).unsettled).toBe(false);
+  });
+});
+
+describe('docket wait', () => {
+  test('prints the actions with attachment paths, the closed tickets and a relaunch line without them', async () => {
+    const store = testStore();
+    const closed = inReview(store, 'Closed earlier');
+    updateTicket(store, closed, { status: 'done' }, USER);
+    const since = lastEventId(store);
+    const approved = inReview(store, 'Approved');
+    const sentBack = inReview(store, 'Sent back');
+    const waiting = inReview(store, 'Still in review');
+    updateTicket(store, approved, { status: 'done' }, USER);
+    const shot: Attachment = { type: 'bytes', name: 'shot.png', data: new Uint8Array([1]), caption: '' };
+    const comment = addEntry(
+      store,
+      sentBack,
+      { kind: 'comment', title: 'Keep the old icon', body: 'Like on this screenshot.', attachments: [shot] },
+      USER,
+    );
+    updateTicket(store, sentBack, { status: 'todo' }, USER);
+
+    const ids = [closed, approved, sentBack, waiting];
+    const result = await runCli(store.home, ['wait', ...ids, '--since', String(since)]);
+    const shotPath = join(store.home, 'artifacts', sentBack, `${comment.id}-shot.png`);
+    expect(result).toEqual({
+      code: 0,
+      stdout: [
+        `${approved} approved (review → done)`,
+        `${sentBack} sent back (review → todo): Keep the old icon`,
+        '    Like on this screenshot.',
+        `    artifact: shot.png (image) → ${shotPath}`,
+        `Already closed, nothing new: ${closed} (done)`,
+        `Still open: ${sentBack} ${waiting}`,
+        `Relaunch: docket wait ${sentBack} ${waiting} --since ${lastEventId(store)}`,
+        '',
+      ].join('\n'),
+      stderr: '',
+    });
+
+    const allClosed = await runCli(store.home, ['wait', closed, approved, '--since', String(lastEventId(store))]);
+    expect(allClosed.stdout).toBe(
+      `Already closed, nothing new: ${closed} (done), ${approved} (done)\n` +
+        'Nothing left to wait for: every ticket is closed.\n',
+    );
+  }, 30_000);
+
+  test('times out with the relaunch line, and refuses an unknown ticket before waiting', async () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    const started = Date.now();
+    const timedOut = await runCli(store.home, ['wait', id, '--timeout', '0.01']);
+    expect(timedOut).toEqual({
+      code: 0,
+      stdout: `No owner action yet.\nRelaunch: docket wait ${id} --since ${lastEventId(store)}\n`,
+      stderr: '',
+    });
+    expect(Date.now() - started).toBeLessThan(5_000);
+
+    const unknown = await runCli(store.home, ['wait', id, 'STOIC-99']);
+    expect(unknown).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket STOIC-99 not found\n' });
+  }, 30_000);
+
+  test('end to end: exits soon after the owner acts while it waits, the send back reported whole', async () => {
+    const store = testStore();
+    const approved = inReview(store, 'Approved');
+    const sentBack = inReview(store, 'Sent back');
+    const waiting = runCli(store.home, ['wait', approved, sentBack], { sessionId: 's1' });
+    await Bun.sleep(800);
+
+    // Like the UI: the comment first, then the status change in a separate request.
+    const acted = Date.now();
+    addEntry(store, sentBack, { kind: 'comment', title: 'Keep the old icon' }, USER);
+    updateTicket(store, approved, { status: 'done' }, USER);
+    await Bun.sleep(300);
+    updateTicket(store, sentBack, { status: 'todo' }, USER);
+
+    const result = await waiting;
+    expect(result.stdout).toBe(
+      [
+        `${approved} approved (review → done)`,
+        `${sentBack} sent back (review → todo): Keep the old icon`,
+        `Still open: ${sentBack}`,
+        `Relaunch: docket wait ${sentBack} --since ${lastEventId(store)}`,
+        '',
+      ].join('\n'),
+    );
+    expect(result.code).toBe(0);
+    expect(Date.now() - acted).toBeLessThan(5_000);
+  }, 30_000);
+});
+
+// A ticket an agent claimed and handed over for review.
+function inReview(store: Store, title: string): string {
+  const { id } = createTicket(store, { app: 'stoic', title }, USER);
+  claimTicket(store, id, AGENT, NO_LIVE);
+  addEntry(store, id, { kind: 'summary', title: 'Done' }, AGENT);
+  return id;
+}
+
+// A ticket an agent claimed, then asked the owner about.
+function blockedOnQuestion(store: Store, title: string): string {
+  const { id } = createTicket(store, { app: 'stoic', title }, USER);
+  claimTicket(store, id, AGENT, NO_LIVE);
+  addEntry(store, id, { kind: 'question', title: 'Blue or green?' }, AGENT);
+  return id;
+}
+
+// What the UI writes for Send back and Answer: the comment, then the status change.
+function commentThenStatus(store: Store, id: string, text: string, status: TicketStatus): void {
+  addEntry(store, id, { kind: 'comment', title: text }, USER);
+  updateTicket(store, id, { status }, USER);
+}
+
+function lastEventId(store: Store): number {
+  return store.db.query<{ id: number }, []>('SELECT max(id) AS id FROM events').get()?.id ?? 0;
+}

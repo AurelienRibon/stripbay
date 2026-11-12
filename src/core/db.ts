@@ -39,6 +39,11 @@ export function writeTx<T>(store: Store, fn: () => T): T {
   return store.db.transaction(fn).immediate();
 }
 
+// Changes whenever another connection commits: a cheap way to know whether there is anything new to read.
+export function dataVersion(store: Store): number {
+  return store.db.query<{ data_version: number }, []>('PRAGMA data_version').get()?.data_version ?? 0;
+}
+
 export function nowIso(): string {
   return new Date().toISOString();
 }
