@@ -308,7 +308,19 @@ function openArtifact(artifact: Artifact): void {
 }
 
 .composer {
+  position: relative;
   margin-left: 40px;
+}
+
+/* The timeline spine carries on beside the composer, down to its bottom (offsets account for its border). */
+.composer::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  bottom: -1px;
+  left: -28.5px;
+  width: 1px;
+  background: var(--line);
 }
 
 .loading {
