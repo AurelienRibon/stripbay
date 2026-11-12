@@ -12,8 +12,12 @@ The owner's tickets live in `~/.docket` and his server runs on port 7878, from t
   this stand-in keeps it away from GitHub.
 - In a worktree, run the CLI as `bun src/cli/main.ts ...`: the `docket` in PATH runs the main checkout's code.
 - A demo server started from the main checkout takes `DOCKET_SELF_UPDATE=off`: only the real server moves that
-  checkout. Started from a worktree, it never follows main.
+  checkout. Started from a worktree, it never follows main. Any demo server takes `DOCKET_NOTIFY=off`: only the
+  real one sends notifications.
 - A schema change needs a versioned upgrade in `src/core/db.ts`, tested from the previous schema.
+- A change the owner can see gets a preview he can try: `bun scripts/preview.ts <ticket>` from your worktree
+  (demo data and a port of its own) prints its URL. Link it on the ticket, and run it with `--stop` once the
+  pull request is merged, before the worktree goes.
 
 ## Checks before each commit
 
