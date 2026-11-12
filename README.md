@@ -109,6 +109,9 @@ logs to `$DOCKET_HOME/server.log`. Stop a server started by `docket open` first,
 
 On macOS the server posts a notification when an agent asks a question or hands a ticket over for review, so the tab
 does not have to be watched. A ticket of a private app is named by its id only. `DOCKET_NOTIFY=off` turns it off.
+The notifications come from `$DOCKET_HOME/notifier/Docket.app`, a small helper the server compiles from
+`src/notifier/notifier.swift` (Xcode command line tools): they carry the app's name and color, and a click opens the
+ticket. Without the tools they go through Script Editor, and a click opens Script Editor.
 
 ## Stays on main by itself
 
