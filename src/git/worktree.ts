@@ -32,8 +32,10 @@ async function checkoutOf(folder: string): Promise<Checkout | null> {
   return root ? { root, prefix } : null;
 }
 
-// A branch that outlived its worktree keeps its commits: it is checked out again, not cut anew.
+// A branch that outlived its worktree keeps its commits: it is checked out again, not cut anew. Pruning
+// first forgets a worktree whose folder was deleted by hand, which git would refuse to make again.
 async function addWorktree(root: string, worktree: string, branch: string): Promise<void> {
+  await git(root, 'worktree', 'prune');
   if (await hasBranch(root, branch)) {
     await git(root, 'worktree', 'add', '--quiet', worktree, branch);
     return;

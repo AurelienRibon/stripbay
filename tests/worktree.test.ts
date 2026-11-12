@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentWorktree } from '../src/git/worktree';
 import { tempDir } from './helpers';
@@ -25,7 +25,7 @@ describe('agent worktree', () => {
     push(author, { 'README.md': 'main moved on' });
     expect(await agentWorktree(checkout, 'stoic-12')).toEqual(first);
     expect(git(first.cwd, 'rev-parse', 'HEAD')).toBe(work);
-    git(checkout, 'worktree', 'remove', first.cwd);
+    rmSync(first.cwd, { recursive: true });
     expect(await agentWorktree(checkout, 'stoic-12')).toEqual(first);
     expect(git(first.cwd, 'rev-parse', 'HEAD')).toBe(work);
   });
