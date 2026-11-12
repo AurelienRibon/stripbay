@@ -190,6 +190,10 @@ const ENTRIES: HelpEntry[] = [
     command: 'serve',
     usage: ['docket serve [--port <n>]'],
     about: 'Run the web UI and API in the foreground (default port 7878, or $DOCKET_PORT).',
+    notes: [
+      'Run from a clone of Docket on main, the server follows origin/main by itself: it pulls, installs,',
+      'rebuilds the UI and restarts as the new commits require. DOCKET_SELF_UPDATE=off turns that off.',
+    ],
   },
   {
     command: 'open',

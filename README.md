@@ -107,6 +107,36 @@ it starts at login and launchd restarts it if it stops. It keeps `DOCKET_HOME` a
 logs to `$DOCKET_HOME/server.log`. Stop a server started by `docket open` first, install refuses a busy port.
 `docket service status` tells whether it is loaded and answering, `docket service uninstall` removes it.
 
+## Stays on main by itself
+
+A server running from a clone of Docket follows `origin/main`: it looks every minute, and right after it merges a pull
+request. When main has moved it fast-forwards the checkout, then does only what the new commits call for:
+
+| The commits touch                           | The server                                                        |
+| ------------------------------------------- | ----------------------------------------------------------------- |
+| `package.json`, `bun.lock` (root or `web/`) | runs `bun install --frozen-lockfile` there                        |
+| `web/`, `src/core/`                         | builds the UI aside and swaps it in once whole; open pages reload |
+| `src/`, the root dependencies               | checks the new code starts, upgrades the database, then restarts  |
+
+A page reloads on a new build of the UI, but not under your fingers: it waits while you type, a dialog is open or a
+description is being edited ("New version ready" shows in the sidebar meanwhile), and composer drafts survive it.
+
+```
+origin/main moves ──▶ on main, clean, no local commits? ──no──▶ "Update blocked: <why>", nothing is touched
+                                   │ yes
+                                   ▼
+                      fast-forward ─▶ install ─▶ build UI ─▶ dry run ─▶ restart
+                                          └──────────┴───────────┴──▶ "Update failed: <why>"
+                                                                      the previous version stays in service
+```
+
+- Blocked: the checkout is on another branch, has uncommitted changes to tracked files, or local commits. The update
+  goes through at the next check once that is sorted out.
+- Failed: the sidebar names the step, `server.log` has what its command wrote. That commit is not tried again; the
+  next one on main is, and so is a server restarted by hand.
+- A server run from a linked worktree (an agent's) never follows main. `DOCKET_SELF_UPDATE=off` turns it off anywhere.
+- `GET /api/update` tells where the server stands, `POST /api/update` makes it look now.
+
 ## Where data lives
 
 ```
@@ -156,7 +186,7 @@ Working on the UI, against demo data rather than `~/.docket`:
 (cd web && bun install)
 DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 25 tickets
 DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_GH=$PWD/scripts/demo/gh.ts \
-  DOCKET_PORT=7879 docket serve
+  DOCKET_SELF_UPDATE=off DOCKET_PORT=7879 docket serve   # one server per checkout follows main: the real one
 DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api and /artifacts
                                                          # (DOCKET_PORT is required: never 7878 by accident)
 ```
@@ -170,6 +200,6 @@ Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`
 
 Layout: `src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per
 command group), `src/server` (HTTP API, SSE stream, artifacts and static files, pull request sync), `src/github`
-(the `gh` calls), `web/` (Vue 3 UI, built to
+(the `gh` calls), `src/update` (following `origin/main`), `web/` (Vue 3 UI, built to
 `web/dist`: `views` per route, `overview`, `app` and `ticket` for their parts, shared `components`, `composables`
 for live data and state, `styles/tokens.css` for the design tokens), `scripts/seed-demo.ts` (demo data).
