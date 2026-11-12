@@ -107,7 +107,7 @@ if (import.meta.main) {
     rewriter: claudeRewriter(store.home),
     prHost: ghHost(),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
-    notifier: systemNotifier(),
+    notifier: systemNotifier(store.home, docketPort()),
   });
   console.log(`Docket listening on ${server.url}`);
 }

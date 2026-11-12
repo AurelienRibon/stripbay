@@ -6,7 +6,7 @@ export interface Handover {
   ticketId: string;
   kind: 'question' | 'summary';
   title: string; // of the question or the summary
-  private: boolean; // the ticket's app is private
+  app: { name: string; color: string; private: boolean };
 }
 
 export function lastEventId(store: Store): number {
@@ -17,7 +17,7 @@ export function lastEventId(store: Store): number {
 export function handoversAfter(store: Store, eventId: number): Handover[] {
   return store.db
     .query<HandoverRow, [number]>(
-      `SELECT e.id, e.ticket_id, e.kind, e.title, a.private
+      `SELECT e.id, e.ticket_id, e.kind, e.title, a.name, a.color, a.private
        FROM events e JOIN tickets t ON t.id = e.ticket_id JOIN apps a ON a.key = t.app
        WHERE e.id > ? AND e.kind IN ('question', 'summary') AND e.author = 'agent'
        ORDER BY e.id`,
@@ -28,7 +28,7 @@ export function handoversAfter(store: Store, eventId: number): Handover[] {
       ticketId: row.ticket_id,
       kind: row.kind,
       title: row.title,
-      private: row.private === 1,
+      app: { name: row.name, color: row.color, private: row.private === 1 },
     }));
 }
 
@@ -37,5 +37,7 @@ interface HandoverRow {
   ticket_id: string;
   kind: Handover['kind'];
   title: string;
+  name: string;
+  color: string;
   private: number;
 }
