@@ -19,9 +19,11 @@ export function ghHost(): PrHost {
       const output = await gh(['pr', 'view', String(pr.number), ...repoOf(pr), '--json', VIEW_FIELDS]);
       return toSnapshot(View.parse(JSON.parse(output)));
     },
-    // With --repo, gh leaves local branches alone: only the remote one is deleted.
-    async merge(pr, head) {
-      const options = ['--merge', '--delete-branch', '--match-head-commit', head];
+    // One commit on the default branch, titled like GitHub titles a squash: the pull request's title and
+    // number. With --repo, gh leaves local branches alone: only the remote one is deleted.
+    async merge(pr, read) {
+      const subject = `${read.title} (#${pr.number})`;
+      const options = ['--squash', '--subject', subject, '--delete-branch', '--match-head-commit', read.head];
       await gh(['pr', 'merge', String(pr.number), ...repoOf(pr), ...options]);
     },
   };

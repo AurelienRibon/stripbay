@@ -82,7 +82,7 @@ minute for open tickets, and on the refresh button.
 ```
  agent: docket done --pr <url> ──> review ──> you: Approve ──> done
                                                   │
-                    Docket merges each open PR ◄──┘   merge commit, branch deleted
+                    Docket merges each open PR ◄──┘   squashed under the PR's title, branch deleted
                       ├─ CI still running      waits, merges when it is green
                       ├─ conflict, red CI,     never forced: shown on the ticket and in Needs you,
                       │  draft, changes        reported by docket wait, merged once fixed and pushed

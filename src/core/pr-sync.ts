@@ -15,8 +15,9 @@ import {
 // Where pull requests live. Both calls reject with a one-line reason.
 export interface PrHost {
   view(pr: PrRef): Promise<PrSnapshot>;
-  // Merge commit, remote branch deleted. Refused by the host when `head` is not the last commit anymore.
-  merge(pr: PrRef, head: string): Promise<void>;
+  // Squashed into one commit named after the pull request, remote branch deleted. Refused by the host when
+  // the head of `read` is not the last commit anymore.
+  merge(pr: PrRef, read: PrSnapshot): Promise<void>;
 }
 
 // Reads the pull requests again, then merges those Docket may merge and that are ready. One it cannot
@@ -36,7 +37,7 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
   }
   const ready = writeTx(store, () => recordSnapshot(store, pr, snapshot));
   if (!ready) return;
-  const failure = await host.merge(pr, snapshot.head).then(() => null, reason);
+  const failure = await host.merge(pr, snapshot).then(() => null, reason);
   writeTx(store, () => {
     if (failure === null) {
       markMerged(store, pr.url);
