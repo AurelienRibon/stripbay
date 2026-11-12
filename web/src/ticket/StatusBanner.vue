@@ -6,18 +6,38 @@ import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
 import StatusIcon from '../components/StatusIcon.vue';
+import { appsByKey } from '../composables/apps';
+import { awaitingMerge } from '../lib/prs';
+import MergeStatus from './MergeStatus.vue';
 
-// What the owner has to do on this ticket, at the top: answer the question, or review the work.
+// What the owner has to know or do on this ticket, at the top: answer the question, review the work,
+// or see why an approved pull request is not merged yet. Renders nothing otherwise.
 const props = defineProps<{ ticket: TicketDetail }>();
 
 const blocked = computed(() => props.ticket.status === 'blocked');
 const pivot = computed(
   () => props.ticket.events.findLast((event) => event.kind === (blocked.value ? 'question' : 'summary')) ?? null,
 );
+const merging = computed(() => awaitingMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
+const stuck = computed(() => merging.value.some((pr) => pr.mergeBlocker !== null));
 </script>
 
 <template>
-  <section :class="['banner', blocked ? 'tone-amber' : 'tone-violet']">
+  <section v-if="merging.length" :class="['banner', stuck ? 'tone-red' : 'tone-violet']">
+    <header class="head">
+      <StatusIcon :status="ticket.status" />
+      <span class="label">{{ stuck ? 'Approved, not merged' : 'Approved, merge in progress' }}</span>
+    </header>
+    <MergeStatus :ticket-id="ticket.id" :prs="merging" />
+    <p v-if="stuck" class="note">
+      The agent watching this ticket is told. Docket merges the pull request once it is fixed and pushed.
+    </p>
+  </section>
+
+  <section
+    v-else-if="blocked || ticket.status === 'review'"
+    :class="['banner', blocked ? 'tone-amber' : 'tone-violet']"
+  >
     <header class="head">
       <StatusIcon :status="ticket.status" />
       <span class="label">{{ blocked ? 'Waiting for your answer' : 'Ready for your review' }}</span>
@@ -40,7 +60,7 @@ const pivot = computed(
 
     <template v-else>
       <a v-if="pivot" :href="`#e-${pivot.id}`" class="title link">{{ pivot.title }}</a>
-      <ReviewActions :ticket-id="ticket.id" class="actions" />
+      <ReviewActions :ticket="ticket" class="actions" />
     </template>
   </section>
 </template>
@@ -83,6 +103,11 @@ const pivot = computed(
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-color: color-mix(in srgb, var(--tone) 50%, transparent);
+}
+
+.note {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 
 .composer {

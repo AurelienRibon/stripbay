@@ -9,6 +9,7 @@ import { artifactLine, indent, toJson } from './format';
 const DEFAULT_TIMEOUT_MINUTES = 110; // fits in a 2 hour background task
 const POLL_MS = 2000;
 const SETTLE_MS = 1000;
+const MERGE_BLOCKED_HINT = 'Fix it on the branch of the PR and push: Docket merges the PR once it is ready.';
 
 // docket wait <id>... [--since <eventId>] [--timeout <minutes>]: blocks until the owner acts on one of the
 // tickets, prints what he did and exits. Meant to run in the background: its exit is the event.
@@ -67,6 +68,8 @@ function formatWaitReport(report: WaitReport, home: string): string {
 // "STOIC-7 sent back (review → todo): <comment title>", then the comment body, the note and the
 // paths of attached files, indented.
 function actionLines(action: OwnerAction, home: string): string[] {
+  if (action.kind === 'merged') return [`${action.ticketId}: ${action.note}`];
+  if (action.kind === 'merge blocked') return [`${action.ticketId}: ${action.note}`, indent(MERGE_BLOCKED_HINT)];
   const head = `${action.ticketId} ${actionLabel(action)}`;
   const { comment } = action;
   const texts = [comment?.body.trim() ?? '', action.note].filter(Boolean).flatMap((text) => text.split('\n'));

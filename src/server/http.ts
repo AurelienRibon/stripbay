@@ -4,12 +4,14 @@ import { DocketError, type ErrorKind } from '../core/errors';
 import type { LiveMap } from '../core/live';
 import type { TicketRewriter } from '../core/rewrite';
 import type { ChangeHub } from './changes';
+import type { PrSync } from './prs';
 
 export interface ServerContext {
   store: Store;
   live: () => LiveMap; // cached view of the running Claude Code sessions
   changes: ChangeHub;
   rewriter: TicketRewriter | null; // null leaves quick add tickets as typed
+  prs: PrSync | null; // null leaves pull requests as last read, and merges none
   webDist: string;
 }
 

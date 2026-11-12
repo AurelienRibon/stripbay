@@ -34,7 +34,7 @@ describe('CLI', () => {
     );
 
     const shown = (await run(['show', 'STOIC-1'])).stdout;
-    expect(shown).toContain('app: stoic · branch: - · pr: - · tags: ui');
+    expect(shown).toContain('app: stoic · branch: - · tags: ui');
     expect(shown).toContain('progress (agent) Reproduced');
     expect(shown).toContain(`artifact: shot.png (image) "before" → ${join(home, 'artifacts', 'STOIC-1')}/`);
 
@@ -112,8 +112,8 @@ describe('CLI', () => {
       ['http://[::1]:5173/', 'Dev server'],
       ['http://[::1]:5173/', 'http://[::1]:5173/'],
     ]);
-    expect((await runCli(home, ['edit', 'LOTO-1', '--pr', 'javascript:alert(1)'])).stderr).toBe(
-      'docket: Invalid PR URL "javascript:alert(1)": expected an http(s) URL\n',
+    expect((await runCli(home, ['pr', 'javascript:alert(1)', 'LOTO-1'])).stderr).toBe(
+      'docket: Invalid PR URL "javascript:alert(1)": expected https://github.com/<owner>/<repo>/pull/<number>\n',
     );
   }, 30_000);
 

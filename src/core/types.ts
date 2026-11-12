@@ -38,7 +38,8 @@ export type EventKind = (typeof EVENT_KINDS)[number];
 export const ARTIFACT_KINDS = ['image', 'video', 'html', 'file', 'link'] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
-export type Author = 'agent' | 'user';
+// docket: written by Docket itself, on its own schedule (a pull request it merged, or could not).
+export type Author = 'agent' | 'user' | 'docket';
 
 export interface App {
   key: string; // slug used on the command line: "stoic"
@@ -48,11 +49,13 @@ export interface App {
   description: string;
   paths: string[]; // directory prefixes used to infer the app from a cwd
   private: boolean; // left out of the web UI while it hides private apps (screenshots)
+  manualMerge: boolean; // the owner merges pull requests on GitHub himself: Docket never merges them
   createdAt: string;
 }
 
 export interface AppWithCounts extends App {
   counts: Record<TicketStatus, number>;
+  unmerged: number; // approved tickets with a pull request Docket could not merge
 }
 
 // Accent colors offered for apps; a new app without a color gets the next one.
@@ -67,6 +70,7 @@ export interface NewApp {
   description?: string;
   paths?: string[];
   private?: boolean;
+  manualMerge?: boolean;
 }
 
 // Body of PATCH /api/apps/:key. The key and the prefix never change: they are in every ticket id.
@@ -76,6 +80,7 @@ export interface AppPatch {
   description?: string;
   paths?: string[];
   private?: boolean;
+  manualMerge?: boolean;
 }
 
 export interface Ticket {
@@ -89,7 +94,6 @@ export interface Ticket {
   body: string; // markdown
   tags: string[];
   branch: string | null;
-  prUrl: string | null;
   createdBy: Author;
   createdAt: string;
   updatedAt: string;
@@ -107,7 +111,7 @@ export interface NewTicket {
   tags?: string[];
 }
 
-// Body of PATCH /api/tickets/:id. Absent fields are left unchanged, null clears branch and prUrl.
+// Body of PATCH /api/tickets/:id. Absent fields are left unchanged, null clears the branch.
 export interface TicketPatch {
   title?: string;
   body?: string;
@@ -116,7 +120,6 @@ export interface TicketPatch {
   status?: TicketStatus;
   tags?: string[];
   branch?: string | null;
-  prUrl?: string | null;
 }
 
 // Row of a ticket list: the ticket plus what the UI needs to render a line without extra requests.
@@ -125,11 +128,41 @@ export interface TicketSummary extends Ticket {
   artifactCount: number;
   lastEvent: Pick<TicketEvent, 'kind' | 'title' | 'createdAt'> | null; // last journal entry, system events excluded
   sessions: TicketSession[];
+  prs: PullRequest[];
 }
 
 export interface TicketDetail extends Ticket {
   events: TicketEvent[]; // oldest first
   sessions: TicketSession[];
+  prs: PullRequest[]; // oldest link first
+}
+
+// unknown: not read from GitHub yet.
+export const PR_STATES = ['unknown', 'open', 'draft', 'merged', 'closed'] as const;
+export type PrState = (typeof PR_STATES)[number];
+
+export type PrChecks = 'none' | 'pending' | 'passing' | 'failing'; // none: the PR has no CI
+export type PrReview = 'none' | 'approved' | 'changes_requested' | 'review_required';
+export type PrMergeable = 'unknown' | 'mergeable' | 'conflicting';
+
+// A GitHub pull request linked to one or several tickets, as the server last read it with `gh`.
+export interface PullRequest {
+  url: string; // https://github.com/<owner>/<repo>/pull/<number>
+  number: number;
+  title: string; // empty until GitHub was read
+  state: PrState;
+  checks: PrChecks;
+  review: PrReview;
+  mergeable: PrMergeable;
+  links: PrLink[]; // every ticket it is linked to
+  mergeBlocker: string | null; // why Docket could not merge it though all its tickets are approved
+  refreshedAt: string | null;
+  refreshError: string | null; // why the last read failed: the state above may be out of date
+}
+
+export interface PrLink {
+  ticketId: string;
+  approved: boolean; // the owner approved the ticket with this PR linked
 }
 
 export interface TicketEvent {
@@ -195,7 +228,7 @@ export interface LiveSession {
 // What `docket wait` prints (`--json`): what the owner did on the tickets an agent waits on.
 export interface WaitReport {
   actions: OwnerAction[]; // ticket by ticket, in the given order, oldest first
-  open: string[]; // given tickets that are not done or dropped
+  open: string[]; // given tickets that are not done or dropped, or approved with a pull request still to merge
   closed: Pick<Ticket, 'id' | 'status'>[]; // given tickets closed with nothing new: not waited on
   since: number; // cursor for the next run: the owner's events up to this id are reported
   relaunch: string | null; // the command that waits on the open tickets from here, null when none is open
@@ -204,14 +237,16 @@ export interface WaitReport {
 
 // approved: review → done. sent back: review → todo. answered: blocked → todo with a comment.
 // dropped: any → dropped. status: any other status change. comment: the owner's words alone.
-export type OwnerActionKind = 'approved' | 'sent back' | 'answered' | 'dropped' | 'status' | 'comment';
+// merged / merge blocked: what Docket did with a pull request of an approved ticket.
+export type OwnerActionKind =
+  'approved' | 'sent back' | 'answered' | 'dropped' | 'status' | 'comment' | 'merged' | 'merge blocked';
 
 export interface OwnerAction {
   ticketId: string;
   kind: OwnerActionKind;
   change: StatusChange | null; // null for a comment alone
   comment: TicketEvent | null; // the owner's comment, alone or written just before the status change
-  note: string; // note of the status change (`docket status --note`), may be empty
+  note: string; // note of the status change (`docket status --note`), or the pull request and why: may be empty
 }
 
 export interface StatusChange {

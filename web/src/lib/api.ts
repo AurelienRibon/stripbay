@@ -19,6 +19,7 @@ export interface TicketQuery {
   app?: string;
   statuses?: TicketStatus[];
   search?: string;
+  mergeBlocked?: boolean; // approved, with a pull request Docket could not merge
 }
 
 export type NewEntry = Pick<TicketEvent, 'kind' | 'title' | 'body'>;
@@ -53,7 +54,13 @@ export function fetchTickets(query: TicketQuery): Promise<TicketSummary[]> {
   if (query.app) params.set('app', query.app);
   if (query.statuses?.length) params.set('status', query.statuses.join(','));
   if (query.search) params.set('q', query.search);
+  if (query.mergeBlocked) params.set('merge', 'blocked');
   return request('GET', `/api/tickets?${params}`);
+}
+
+// Has the server read the ticket's pull requests on GitHub again, and merge what is ready.
+export function refreshPrs(id: string): Promise<TicketDetail> {
+  return request('POST', `${ticketPath(id)}/prs/refresh`);
 }
 
 export function fetchTicket(id: string): Promise<TicketDetail> {

@@ -130,7 +130,7 @@ function openArtifact(artifact: Artifact): void {
         </div>
       </header>
 
-      <StatusBanner v-if="ticket.status === 'blocked' || ticket.status === 'review'" :ticket="ticket" class="banner" />
+      <StatusBanner :ticket="ticket" class="banner" />
 
       <div class="side">
         <ContextPanel :ticket="ticket" />

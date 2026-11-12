@@ -1,0 +1,209 @@
+import type { Caller } from './context';
+import type { Store } from './db';
+import { DocketError } from './errors';
+import { insertEvent } from './events';
+import { parsePrUrl, type PrRef } from './pr-rules';
+import { recordAgent } from './sessions';
+import type { PrChecks, PrLink, PrMergeable, PrReview, PrState, PullRequest } from './types';
+
+// Pull requests and their links to tickets: several PRs per ticket, several tickets per PR.
+// The state columns are written by the server's sync (pr-sync.ts), everything here is local.
+
+// What GitHub says of a pull request.
+export interface PrSnapshot {
+  title: string;
+  state: PrState;
+  checks: PrChecks;
+  review: PrReview;
+  mergeable: PrMergeable;
+  head: string; // sha of the last commit
+}
+
+// SQL condition on a ticket `t`: it is approved but one of its pull requests could not be merged.
+export const MERGE_BLOCKED_SQL = `EXISTS (SELECT 1 FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
+  WHERE l.ticket_id = t.id AND l.approved_at IS NOT NULL AND p.merge_blocker IS NOT NULL)`;
+
+// Links the pull request to the ticket and journals it. Does nothing when it is already linked.
+// Runs inside the caller's transaction.
+export function linkPr(store: Store, ticketId: string, url: string, caller: Caller, at: string): void {
+  const pr = requirePrRef(url);
+  recordAgent(store, ticketId, caller, at);
+  store.db.query('INSERT OR IGNORE INTO pull_requests (url, created_at) VALUES (?, ?)').run(pr.url, at);
+  const { changes } = store.db
+    .query('INSERT OR IGNORE INTO ticket_prs (ticket_id, pr_url, created_at) VALUES (?, ?, ?)')
+    .run(ticketId, pr.url, at);
+  if (changes)
+    insertEvent(store, ticketId, { kind: 'system', title: `Linked PR #${pr.number}`, body: pr.url }, caller, at);
+}
+
+// Runs inside the caller's transaction.
+export function unlinkPr(store: Store, ticketId: string, url: string, caller: Caller, at: string): void {
+  const pr = requirePrRef(url);
+  const { changes } = store.db.query('DELETE FROM ticket_prs WHERE ticket_id = ? AND pr_url = ?').run(ticketId, pr.url);
+  if (!changes) throw new DocketError('not_found', `${ticketId} is not linked to ${pr.url}`);
+  recordAgent(store, ticketId, caller, at);
+  insertEvent(store, ticketId, { kind: 'system', title: `Unlinked PR #${pr.number}`, body: pr.url }, caller, at);
+  dropOrphanPrs(store);
+}
+
+export function requirePrRef(url: string): PrRef {
+  const pr = parsePrUrl(url);
+  if (pr) return pr;
+  throw new DocketError('invalid', `Invalid PR URL "${url}": expected https://github.com/<owner>/<repo>/pull/<number>`);
+}
+
+// Pull requests of each given ticket, oldest link first.
+export function prsByTicket(store: Store, ticketIds: string[]): Map<string, PullRequest[]> {
+  const rows = store.db
+    .query<PrRow & { ticket_id: string }, [string]>(
+      `SELECT l.ticket_id, p.* FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
+       WHERE l.ticket_id IN (SELECT value FROM json_each(?)) ORDER BY l.created_at, l.rowid`,
+    )
+    .all(JSON.stringify(ticketIds));
+  const links = linksByPr(store, [...new Set(rows.map((row) => row.url))]);
+  const byTicket = new Map<string, PullRequest[]>();
+  for (const row of rows) {
+    const pr = toPullRequest(row, links.get(row.url) ?? []);
+    if (pr) byTicket.set(row.ticket_id, [...(byTicket.get(row.ticket_id) ?? []), pr]);
+  }
+  return byTicket;
+}
+
+export function ticketPrs(store: Store, ticketId: string): PullRequest[] {
+  return prsByTicket(store, [ticketId]).get(ticketId) ?? [];
+}
+
+export function getPr(store: Store, url: string): PullRequest | null {
+  const row = store.db.query<PrRow, [string]>('SELECT * FROM pull_requests WHERE url = ?').get(url);
+  return row ? toPullRequest(row, linksByPr(store, [url]).get(url) ?? []) : null;
+}
+
+// The owner's approval covers the pull requests linked at that moment: one linked later is not merged
+// without him. `approvedAt` null withdraws it (the ticket left done). Runs inside the caller's transaction.
+export function setPrApproval(store: Store, ticketId: string, approvedAt: string | null): void {
+  store.db.query('UPDATE ticket_prs SET approved_at = ? WHERE ticket_id = ?').run(approvedAt, ticketId);
+  if (approvedAt !== null) return;
+  store.db
+    .query(
+      'UPDATE pull_requests SET merge_blocker = NULL WHERE url IN (SELECT pr_url FROM ticket_prs WHERE ticket_id = ?)',
+    )
+    .run(ticketId);
+}
+
+// Docket merges a pull request once every ticket it covers is approved, and never when one of them
+// belongs to an app whose owner merges by hand. Dropped tickets have no say.
+export function docketMayMerge(store: Store, url: string): boolean {
+  const row = store.db
+    .query<{ links: number; refusing: number | null }, [string]>(
+      `SELECT count(*) AS links, sum(l.approved_at IS NULL OR a.manual_merge = 1) AS refusing
+       FROM ticket_prs l JOIN tickets t ON t.id = l.ticket_id JOIN apps a ON a.key = t.app
+       WHERE l.pr_url = ? AND t.status != 'dropped'`,
+    )
+    .get(url);
+  return row !== null && row.links > 0 && !row.refusing;
+}
+
+// The ticket is approved and Docket still has one of its pull requests to merge: an open one that
+// no app merged by hand keeps out of its reach.
+export function hasPendingMerge(store: Store, ticketId: string): boolean {
+  const row = store.db
+    .query<{ n: number }, [string]>(
+      `SELECT count(*) AS n FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
+       WHERE l.ticket_id = ? AND l.approved_at IS NOT NULL AND p.state NOT IN ('merged', 'closed')
+         AND NOT EXISTS (
+           SELECT 1 FROM ticket_prs o JOIN tickets t ON t.id = o.ticket_id JOIN apps a ON a.key = t.app
+           WHERE o.pr_url = l.pr_url AND a.manual_merge = 1 AND t.status != 'dropped')`,
+    )
+    .get(ticketId);
+  return (row?.n ?? 0) > 0;
+}
+
+// Pull requests whose state may still matter: those of open tickets, and those approved tickets wait on.
+// A merged one never changes again.
+export function prsToWatch(store: Store): string[] {
+  return store.db
+    .query<{ url: string }, []>(
+      `SELECT p.url FROM pull_requests p WHERE p.state != 'merged' AND EXISTS (
+         SELECT 1 FROM ticket_prs l JOIN tickets t ON t.id = l.ticket_id WHERE l.pr_url = p.url
+           AND (t.status NOT IN ('done', 'dropped') OR (l.approved_at IS NOT NULL AND p.state != 'closed')))`,
+    )
+    .all()
+    .map((row) => row.url);
+}
+
+export function savePrSnapshot(store: Store, url: string, snapshot: PrSnapshot, at: string): void {
+  store.db
+    .query(
+      `UPDATE pull_requests SET title = ?, state = ?, checks = ?, review = ?, mergeable = ?,
+         refreshed_at = ?, refresh_error = NULL WHERE url = ?`,
+    )
+    .run(snapshot.title, snapshot.state, snapshot.checks, snapshot.review, snapshot.mergeable, at, url);
+}
+
+// The last known state stays: it is only marked as possibly out of date.
+export function saveRefreshError(store: Store, url: string, error: string): void {
+  store.db.query('UPDATE pull_requests SET refresh_error = ? WHERE url = ?').run(error, url);
+}
+
+// Returns whether the blocker changed.
+export function setMergeBlocker(store: Store, url: string, blocker: string | null): boolean {
+  const { changes } = store.db
+    .query('UPDATE pull_requests SET merge_blocker = ? WHERE url = ? AND merge_blocker IS NOT ?')
+    .run(blocker, url, blocker);
+  return changes > 0;
+}
+
+export function markMerged(store: Store, url: string): void {
+  store.db.query(`UPDATE pull_requests SET state = 'merged', merge_blocker = NULL WHERE url = ?`).run(url);
+}
+
+// Pull requests no ticket links to anymore (a ticket was deleted, a link removed).
+export function dropOrphanPrs(store: Store): void {
+  store.db.run('DELETE FROM pull_requests WHERE url NOT IN (SELECT pr_url FROM ticket_prs)');
+}
+
+interface PrRow {
+  url: string;
+  title: string;
+  state: PrState;
+  checks: PrChecks;
+  review: PrReview;
+  mergeable: PrMergeable;
+  merge_blocker: string | null;
+  refreshed_at: string | null;
+  refresh_error: string | null;
+}
+
+function linksByPr(store: Store, urls: string[]): Map<string, PrLink[]> {
+  const rows = store.db
+    .query<{ pr_url: string; ticket_id: string; approved_at: string | null }, [string]>(
+      `SELECT pr_url, ticket_id, approved_at FROM ticket_prs
+       WHERE pr_url IN (SELECT value FROM json_each(?)) ORDER BY created_at, rowid`,
+    )
+    .all(JSON.stringify(urls));
+  const byPr = new Map<string, PrLink[]>();
+  for (const row of rows) {
+    const link = { ticketId: row.ticket_id, approved: row.approved_at !== null };
+    byPr.set(row.pr_url, [...(byPr.get(row.pr_url) ?? []), link]);
+  }
+  return byPr;
+}
+
+// Null for a stored URL that is not a canonical pull request URL: nothing can be read or merged there.
+function toPullRequest(row: PrRow, links: PrLink[]): PullRequest | null {
+  const ref = parsePrUrl(row.url);
+  if (ref?.url !== row.url) return null;
+  return {
+    url: row.url,
+    number: ref.number,
+    title: row.title,
+    state: row.state,
+    checks: row.checks,
+    review: row.review,
+    mergeable: row.mergeable,
+    links,
+    mergeBlocker: row.merge_blocker,
+    refreshedAt: row.refreshed_at,
+    refreshError: row.refresh_error,
+  };
+}

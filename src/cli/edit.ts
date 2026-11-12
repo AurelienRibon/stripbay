@@ -8,7 +8,7 @@ import { PRIORITIES, TICKET_STATUSES, TICKET_TYPES, type TicketPatch } from '../
 import { parseEnum } from '../core/validate';
 import { arg, BODY_OPTIONS, expectPositionals, parseCommand, readBody } from './args';
 
-// docket edit <id> [--title] [--body|--body-file] [-t] [-p] [--tag]... [--branch] [--pr]
+// docket edit <id> [--title] [--body|--body-file] [-t] [-p] [--tag]... [--branch]
 export async function edit(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, {
     title: { type: 'string' },
@@ -16,7 +16,6 @@ export async function edit(args: string[]): Promise<string> {
     priority: { type: 'string', short: 'p' },
     tag: { type: 'string', multiple: true },
     branch: { type: 'string' },
-    pr: { type: 'string' },
     ...BODY_OPTIONS,
   });
   expectPositionals('edit', positionals, 1, 1);
@@ -27,12 +26,11 @@ export async function edit(args: string[]): Promise<string> {
     priority: values.priority === undefined ? undefined : parseEnum(values.priority, PRIORITIES, 'priority'),
     tags: values.tag,
     branch: values.branch,
-    prUrl: values.pr,
   };
   const changed = Object.entries(patch).filter(([, value]) => value !== undefined);
   if (!changed.length) throw new DocketError('invalid', 'Nothing to edit, see "docket help edit"');
   const ticket = updateTicket(openStore(), arg(positionals, 0), patch, readCaller());
-  return `Updated ${ticket.id}: ${changed.map(([field]) => (field === 'prUrl' ? 'pr' : field)).join(', ')}`;
+  return `Updated ${ticket.id}: ${changed.map(([field]) => field).join(', ')}`;
 }
 
 // docket status <id> <status> [--note <text>] [--force]

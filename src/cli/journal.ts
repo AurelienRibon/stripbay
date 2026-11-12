@@ -1,9 +1,10 @@
 import { checkNotHeld } from '../core/claim';
 import { readCaller } from '../core/context';
-import { openStore, writeTx } from '../core/db';
+import { nowIso, openStore, writeTx } from '../core/db';
 import { addEntry } from '../core/journal';
 import { readLiveSessions } from '../core/live';
-import { getTicket, updateTicket } from '../core/tickets';
+import { linkPr } from '../core/prs';
+import { getTicket } from '../core/tickets';
 import type { EventKind, TicketEvent } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { arg, ATTACH_OPTIONS, BODY_OPTIONS, expectPositionals, parseCommand, readAttachments, readBody } from './args';
@@ -32,9 +33,9 @@ export async function ask(args: string[]): Promise<string> {
   return `Asked on ${event.ticketId} (#${event.id}), the ticket is blocked until the owner answers`;
 }
 
-// docket done <id> "<summary>" ... [--pr <url>] [--force]
+// docket done <id> "<summary>" ... [--pr <url>]... [--force]
 export async function done(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, { ...HELD_OPTIONS, pr: { type: 'string' } });
+  const { values, positionals } = parseCommand(args, { ...HELD_OPTIONS, pr: { type: 'string', multiple: true } });
   expectPositionals('done', positionals, 2, 2);
   const event = await writeEntry(arg(positionals, 0), 'summary', arg(positionals, 1), values);
   return `${event.ticketId} handed over for review (#${event.id}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
@@ -54,18 +55,19 @@ interface EntryFlags {
   attach?: string[];
   link?: string[];
   force?: boolean;
-  pr?: string; // done only: the pull request, recorded on the ticket with the summary
+  pr?: string[]; // done only: the pull requests, linked to the ticket with the summary
 }
 
 async function writeEntry(id: string, kind: EventKind, title: string, flags: EntryFlags): Promise<TicketEvent> {
   const store = openStore();
   const live = readLiveSessions();
   const caller = readCaller(live);
-  getTicket(store, id); // fail on an unknown ticket before reading stdin
+  const ticket = getTicket(store, id); // fail on an unknown ticket before reading stdin
   if (kind !== 'comment') checkNotHeld(store, id, caller, live, flags.force ?? false);
   const entry = { kind, title, body: await readBody(flags), attachments: readAttachments(flags) };
   return writeTx(store, () => {
-    if (flags.pr !== undefined) updateTicket(store, id, { prUrl: flags.pr }, caller);
+    const at = nowIso();
+    for (const url of flags.pr ?? []) linkPr(store, ticket.id, url, caller, at);
     return addEntry(store, id, entry, caller);
   });
 }

@@ -1,7 +1,7 @@
 import { readLiveSessions, type LiveMap } from './live';
 
 // Who performs a write. Agents are Claude Code sessions, identified by CLAUDE_CODE_SESSION_ID.
-export type Caller = UserCaller | AgentCaller;
+export type Caller = UserCaller | AgentCaller | DocketCaller;
 
 export interface UserCaller {
   author: 'user';
@@ -15,7 +15,13 @@ export interface AgentCaller {
   name: string | null; // session name shown by Claude Code
 }
 
+// Docket itself, for what the server does on its own schedule.
+export interface DocketCaller {
+  author: 'docket';
+}
+
 export const USER: UserCaller = { author: 'user' };
+export const DOCKET: DocketCaller = { author: 'docket' };
 
 export function readCaller(live: LiveMap = readLiveSessions(), cwd: string = process.cwd()): Caller {
   const sessionId = process.env.CLAUDE_CODE_SESSION_ID;

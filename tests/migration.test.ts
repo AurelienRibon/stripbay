@@ -4,13 +4,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getApp } from '../src/core/apps';
 import { openStore, type Store } from '../src/core/db';
+import { ticketPrs } from '../src/core/prs';
 import { getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 3;
+const CURRENT_VERSION = 4;
+const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
-// A database as created by an older release, with a ticket in doing.
-function oldDatabase(version: 1 | 2): string {
+// A database as created by an older release, with a ticket in doing that has a pull request.
+function oldDatabase(version: 1 | 2 | 3): string {
   const home = tempDir();
   const db = new Database(join(home, 'docket.db'), { create: true });
   db.run('PRAGMA journal_mode = WAL');
@@ -18,8 +20,9 @@ function oldDatabase(version: 1 | 2): string {
   db.run(`PRAGMA user_version = ${version}`);
   db.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
           VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
-  db.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, branch, created_by, created_at, updated_at)
-          VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'fix/old', 'user',
+  db.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, branch, pr_url, created_by,
+                               created_at, updated_at)
+          VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'fix/old', '${OLD_PR}', 'user',
                   '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
   for (const [session, seen] of [
     ['first', '2026-01-01T10:00:00Z'],
@@ -50,7 +53,38 @@ describe('schema upgrade', () => {
     expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', status: 'doing', branch: 'fix/old' });
   });
 
-  test.each([1, 2] as const)(
+  test('turns the PR of a version 3 ticket into its first link, not approved, and apps merge automatically', () => {
+    const home = oldDatabase(3);
+    const old = new Database(join(home, 'docket.db'));
+    const insert = old.query(
+      `INSERT INTO tickets (id, app, seq, type, status, priority, title, pr_url, created_by, created_at, updated_at)
+       VALUES (?, 'stoic', ?, 'bug', 'done', 'high', ?, ?, 'user', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z')`,
+    );
+    insert.run('STOIC-2', 2, 'Same PR', 'https://GitHub.com/Acme/stoic/pull/7');
+    insert.run('STOIC-3', 3, 'Not a PR', 'https://example.com/x');
+    insert.run('STOIC-4', 4, 'Not the PR itself', `${OLD_PR}/files`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(getApp(store, 'stoic').manualMerge).toBe(false);
+    expect(ticketPrs(store, 'STOIC-1')).toMatchObject([
+      {
+        url: OLD_PR,
+        number: 7,
+        state: 'unknown',
+        links: [
+          { ticketId: 'STOIC-1', approved: false },
+          { ticketId: 'STOIC-2', approved: false },
+        ],
+      },
+    ]);
+    expect(ticketPrs(store, 'STOIC-3')).toEqual([]);
+    expect(ticketPrs(store, 'STOIC-4')).toEqual([]);
+    expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', status: 'doing', branch: 'fix/old' });
+  });
+
+  test.each([1, 2, 3] as const)(
     'is applied once when several processes open a version %i database at once',
     async (version) => {
       const home = oldDatabase(version);

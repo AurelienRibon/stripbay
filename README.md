@@ -29,28 +29,30 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 
 `docket help` is the full reference (written for agents), `docket help <command>` shows one entry.
 
-| Command                                                           | What it does                                          |
-| ----------------------------------------------------------------- | ----------------------------------------------------- |
-| `docket apps`                                                     | List apps with open ticket counts                     |
-| `docket app add <key> --name <n> --prefix <P> [--path <dir>]...`  | Register an app (paths infer the app from the cwd)    |
-| `docket app edit <key> [--name] [--color] [--path]... [--desc]`   | Edit an app (`--path` replaces the list)              |
-| `docket add [app] "<title>" [-t type] [-p priority] [--body]`     | Create a ticket                                       |
-| `docket list [app] [-t] [-s a,b] [--tag] [--search] [--all]`      | List tickets, open ones by default                    |
-| `docket show <id> [--events N\|all]`                              | Ticket, timeline and artifact paths                   |
-| `docket next [app] [-t type] [--claim]`                           | First todo ticket by priority, optionally claimed     |
-| `docket claim <id> [--force]`                                     | Move to doing for the current session                 |
-| `docket log <id> <kind> "<title>" [--attach f::caption]...`       | Journal a step: progress, problem, solution, decision |
-| `docket ask <id> "<question>"`                                    | Ask the owner, the ticket goes to blocked             |
-| `docket done <id> "<summary>" [--pr <url>]`                       | Final summary, the ticket goes to review              |
-| `docket wait <id>... [--since <eventId>] [--timeout <min>]`       | Wait until the owner acts on the tickets, print it    |
-| `docket status <id> <status> [--note]`                            | Set the status                                        |
-| `docket edit <id> [--title] [--body] [-t] [-p] [--tag]... [--pr]` | Edit fields                                           |
-| `docket comment <id> "<text>"`                                    | Comment on the timeline                               |
-| `docket rm <id> --yes`                                            | Delete a ticket and its artifacts                     |
-| `docket serve [--port n]`                                         | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
-| `docket open [<id>\|<app>]`                                       | Open the UI, starting the server in the background    |
-| `docket shot <url> <out.png> [--size WxH] [--full] [--dark]`      | Screenshot a web page with a headless browser         |
-| `docket service install\|uninstall\|status [--label <l>]`         | Keep the server running with launchd (macOS, opt-in)  |
+| Command                                                          | What it does                                          |
+| ---------------------------------------------------------------- | ----------------------------------------------------- |
+| `docket apps`                                                    | List apps with open ticket counts                     |
+| `docket app add <key> --name <n> --prefix <P> [--path <dir>]...` | Register an app (paths infer the app from the cwd)    |
+| `docket app edit <key> [--name] [--color] [--path]... [--desc]`  | Edit an app (`--path` replaces the list)              |
+| `docket app edit <key> --manual-merge\|--auto-merge`             | Who merges the app's pull requests: you, or Docket    |
+| `docket add [app] "<title>" [-t type] [-p priority] [--body]`    | Create a ticket                                       |
+| `docket list [app] [-t] [-s a,b] [--tag] [--search] [--all]`     | List tickets, open ones by default                    |
+| `docket show <id> [--events N\|all]`                             | Ticket, timeline and artifact paths                   |
+| `docket next [app] [-t type] [--claim]`                          | First todo ticket by priority, optionally claimed     |
+| `docket claim <id> [--force]`                                    | Move to doing for the current session                 |
+| `docket log <id> <kind> "<title>" [--attach f::caption]...`      | Journal a step: progress, problem, solution, decision |
+| `docket ask <id> "<question>"`                                   | Ask the owner, the ticket goes to blocked             |
+| `docket done <id> "<summary>" [--pr <url>]...`                   | Final summary, the ticket goes to review              |
+| `docket pr <url> <id>... [--remove]`                             | Link a GitHub pull request to the tickets it covers   |
+| `docket wait <id>... [--since <eventId>] [--timeout <min>]`      | Wait until the owner acts on the tickets, print it    |
+| `docket status <id> <status> [--note]`                           | Set the status                                        |
+| `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields                                           |
+| `docket comment <id> "<text>"`                                   | Comment on the timeline                               |
+| `docket rm <id> --yes`                                           | Delete a ticket and its artifacts                     |
+| `docket serve [--port n]`                                        | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
+| `docket open [<id>\|<app>]`                                      | Open the UI, starting the server in the background    |
+| `docket shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser         |
+| `docket service install\|uninstall\|status [--label <l>]`        | Keep the server running with launchd (macOS, opt-in)  |
 
 `docket shot` uses `$DOCKET_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
 (`bunx playwright install chromium-headless-shell`), else Chrome, Chromium, Brave or Edge from `/Applications`. Full
@@ -70,6 +72,34 @@ every 2 seconds (no server needed) and exits as soon as the owner approves, send
 one of the tickets, one line per action. Its last line is the command to run it again with `--since`, so nothing is
 reported twice. It gives up after 110 minutes by default (`--timeout`), printing that same line.
 
+## Pull requests
+
+A ticket has as many pull requests as it takes (a follow-up after a send back), and a pull request may cover
+several tickets: `docket done --pr <url>` or `docket pr <url> <id>...` links them. The server reads their state, CI,
+reviews and conflicts with the [GitHub CLI](https://cli.github.com) (`gh`, logged in), when a ticket is opened, every
+minute for open tickets, and on the refresh button.
+
+```
+ agent: docket done --pr <url> ──> review ──> you: Approve ──> done
+                                                  │
+                    Docket merges each open PR ◄──┘   merge commit, branch deleted
+                      ├─ CI still running      waits, merges when it is green
+                      ├─ conflict, red CI,     never forced: shown on the ticket and in Needs you,
+                      │  draft, changes        reported by docket wait, merged once fixed and pushed
+                      │  requested
+                      └─ shared with another   waits until that ticket is approved too
+                         ticket
+```
+
+| Merge mode          | Approve                                         | Who merges |
+| ------------------- | ----------------------------------------------- | ---------- |
+| Automatic (default) | Closes the ticket, Docket merges its open PRs   | Docket     |
+| By hand (per app)   | Disabled until every PR of the ticket is merged | You        |
+
+Only the owner approves: an agent setting `done` merges nothing, and neither does a pull request linked after the
+approval. Merging on GitHub yourself changes nothing in Docket: the ticket stays in review, its PR shows as merged.
+Agents never merge. `$DOCKET_GH` overrides the `gh` binary.
+
 ## Keep the UI up
 
 `docket service install` registers the server as a macOS LaunchAgent (`~/Library/LaunchAgents/dev.docket.server.plist`):
@@ -81,7 +111,7 @@ logs to `$DOCKET_HOME/server.log`. Stop a server started by `docket open` first,
 
 ```
 $DOCKET_HOME (default ~/.docket)
-├── docket.db                     SQLite: apps, tickets, events, artifacts, sessions
+├── docket.db                     SQLite: apps, tickets, events, artifacts, sessions, pull requests
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
 ├── server.log                    output of the server started by `docket open`
@@ -96,11 +126,11 @@ Artifact files are not in the snapshots.
 
 `docket serve` and `docket open` serve the UI from `web/dist`: build it once with `bun run build:web`.
 
-| Page     | Path       | What it is for                                                       |
-| -------- | ---------- | -------------------------------------------------------------------- |
-| Overview | `/`        | Questions to answer and work to review, sessions at work, activity   |
-| App      | `/a/<key>` | Tickets of one app by status, quick add, filters                     |
-| Ticket   | `/t/<id>`  | Timeline with artifacts, sessions and resume commands, review action |
+| Page     | Path       | What it is for                                                    |
+| -------- | ---------- | ----------------------------------------------------------------- |
+| Overview | `/`        | Questions to answer, work to review, merges that failed, activity |
+| App      | `/a/<key>` | Tickets of one app by status, quick add, filters                  |
+| Ticket   | `/t/<id>`  | Timeline with artifacts, pull requests, sessions, review action   |
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
@@ -125,15 +155,21 @@ Working on the UI, against demo data rather than `~/.docket`:
 ```sh
 (cd web && bun install)
 DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 25 tickets
-DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_PORT=7879 docket serve
+DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_GH=$PWD/scripts/demo/gh.ts \
+  DOCKET_PORT=7879 docket serve
 DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api and /artifacts
                                                          # (DOCKET_PORT is required: never 7878 by accident)
 ```
+
+`scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
+`/tmp/docket-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
+turning green, a conflict fixed).
 
 Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,
 `?media=<artifact id>`, `?report=<artifact id>`, and `?theme=dark` forces a theme for one page load.
 
 Layout: `src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per
-command group), `src/server` (HTTP API, SSE stream, artifacts and static files), `web/` (Vue 3 UI, built to
+command group), `src/server` (HTTP API, SSE stream, artifacts and static files, pull request sync), `src/github`
+(the `gh` calls), `web/` (Vue 3 UI, built to
 `web/dist`: `views` per route, `overview`, `app` and `ticket` for their parts, shared `components`, `composables`
 for live data and state, `styles/tokens.css` for the design tokens), `scripts/seed-demo.ts` (demo data).

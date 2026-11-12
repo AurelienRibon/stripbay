@@ -41,6 +41,8 @@ Long body: `--body-file <path>` or `--body-file -` (stdin, heredoc). A title sta
    CI and reviews), then `docket done <id> "<one-line result>" --pr <url> --body "<md>" --attach ...` moves the
    ticket to review. Only the user sets `done`. Then watch it (next section). Nothing is ever merged locally
    into the default branch. A ticket that changed no code (an analysis, a report) needs no PR.
+   Several PRs for one ticket: repeat `--pr`. One PR for several tickets, or a PR that exists before the work
+   is finished: `docket pr <url> <id>...`. `docket show <id>` lists them with their state, CI and conflicts.
 6. Stuck on something only the user can decide: `docket ask <id> "<question>"` (ticket goes to blocked), then
    move to another ticket or stop. Do not guess on product decisions, do not block on what you can find out.
    Watch it too (next section): the answer comes back through `docket wait`.
@@ -56,11 +58,19 @@ notification IS the event: read its output, act, then relaunch it with the `Rela
 after a timeout, without commenting). A new ticket to watch while a `wait` runs: TaskStop that `wait` by its task
 id, then ONE `wait` on the union.
 
-- `approved`: the result is accepted. Never merge the PR yourself: the user or the repo's reviewers merge it on
-  GitHub. Keep the `pr` skill's watch running; when it reports the PR merged, it cleans up the worktree and
-  branches, then apply the repo's post-merge steps if its CLAUDE.md has some and log one `progress` line saying
-  the PR is merged.
+- `approved`: the result is accepted. Never merge a PR yourself, in any repo: Docket merges the ticket's PRs
+  (in an app set to manual merge, the user merged them on GitHub before approving). While a merge is pending
+  the ticket stays in the `Relaunch:` line: keep waiting.
+- `<id>: PR #N merged`: the `pr` skill's watch cleans up the worktree and branches when it sees the merge, then
+  apply the repo's post-merge steps if its CLAUDE.md has some and log one `progress` line saying the PR is merged.
+- `<id>: PR #N not merged: <reason>` (conflict, CI failed, draft, changes requested, or GitHub's own refusal):
+  Docket could not merge it and will not force it. Repair it on the PR's branch (merge the default branch in
+  and resolve, fix the CI, mark the draft ready, address the review), push, log one `solution` line. Do not
+  merge: Docket retries by itself within a minute. A refusal you cannot repair (a required approval, a
+  repository setting) is the user's: `docket comment` it once and keep waiting.
 - `sent back`, `answered`, `comment`: the text is an instruction. `docket claim <id>`, do it, `done` again.
+  When the previous PR is already merged, cut a new branch from the up-to-date default branch and open a new
+  PR, linked to the same ticket with `--pr`.
 - `dropped`: stop. Remove the worktree, keep the branch.
 
 ## What goes in the journal
@@ -90,5 +100,5 @@ Attach evidence to the step it proves: `--attach <path>::<caption>` (repeatable,
 ## Other commands
 
 `docket show <id> [--events all]`, `docket status <id> <status> [--note ...]`, `docket comment <id> "<text>"`,
-`docket edit <id> [--title] [--body] [-t] [-p] [--tag]`. Statuses: backlog, todo, doing, blocked, review, done,
-dropped.
+`docket edit <id> [--title] [--body] [-t] [-p] [--tag]`, `docket pr <url> <id>... [--remove]`. Statuses: backlog,
+todo, doing, blocked, review, done, dropped.

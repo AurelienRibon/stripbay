@@ -10,7 +10,9 @@ import { STATUS_META } from '../lib/meta';
 const props = defineProps<{ event: TicketEvent }>();
 
 const change = computed(() => parseStatusChange(props.event.title));
-const who = computed(() => (props.event.author === 'user' ? 'you' : 'an agent'));
+// Docket's own events (a pull request merged, or not) name nobody.
+const who = computed(() => ({ user: 'by you', agent: 'by an agent', docket: '' })[props.event.author]);
+const link = computed(() => (/^https?:\/\/\S+$/.test(props.event.body) ? props.event.body : null));
 </script>
 
 <script lang="ts">
@@ -39,14 +41,15 @@ function isStatus(value: string): value is TicketStatus {
         <span class="status"><StatusIcon :status="change.from" :size="12" />{{ STATUS_META[change.from].label }}</span>
         <ArrowRight class="arrow" />
         <span class="status"><StatusIcon :status="change.to" :size="12" />{{ STATUS_META[change.to].label }}</span>
-        <span class="by">by {{ who }}</span>
+        <span class="by">{{ who }}</span>
       </template>
       <template v-else>
-        {{ shortIds(event.title) }}
-        <span class="by">by {{ who }}</span>
+        <a v-if="link" :href="link" target="_blank" rel="noopener noreferrer" class="linked">{{ event.title }}</a>
+        <template v-else>{{ shortIds(event.title) }}</template>
+        <span v-if="who" class="by">{{ who }}</span>
       </template>
       <RelTime :at="event.createdAt" class="time" />
-      <span v-if="event.body" class="note">{{ event.body }}</span>
+      <span v-if="event.body && !link" class="note">{{ event.body }}</span>
     </span>
   </li>
 </template>
@@ -105,6 +108,16 @@ function isStatus(value: string): value is TicketStatus {
 .arrow {
   width: 12px;
   height: 12px;
+}
+
+.linked {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.linked:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .note {

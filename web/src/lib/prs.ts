@@ -1,0 +1,78 @@
+import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, type LucideIcon } from 'lucide-vue-next';
+import { isUnmerged, mergeVerdict } from '../../../src/core/pr-rules';
+import type { App, PrState, PullRequest, TicketDetail } from '../../../src/core/types';
+import type { Tone } from './meta';
+
+// How pull requests read on screen: labels and tones of their state, CI, reviews and merge.
+
+interface Fact {
+  label: string;
+  tone: Tone;
+}
+
+export const PR_STATE_META: Record<PrState, Fact & { icon: LucideIcon }> = {
+  open: { label: 'Open', tone: 'green', icon: GitPullRequest },
+  draft: { label: 'Draft', tone: 'muted', icon: GitPullRequestDraft },
+  merged: { label: 'Merged', tone: 'violet', icon: GitMerge },
+  closed: { label: 'Closed', tone: 'red', icon: GitPullRequestClosed },
+  unknown: { label: 'Not read yet', tone: 'muted', icon: GitPullRequest },
+};
+
+// Most urgent first: what a single indicator shows for several pull requests.
+const URGENCY: Tone[] = ['red', 'amber', 'green', 'muted', 'violet'];
+
+// CI, reviews and conflicts of a pull request still to merge. Nothing once it is merged or closed.
+export function prFacts(pr: PullRequest): Fact[] {
+  if (pr.state !== 'open' && pr.state !== 'draft') return [];
+  const facts: Fact[] = [];
+  if (pr.checks === 'passing') facts.push({ label: 'CI passing', tone: 'green' });
+  if (pr.checks === 'pending') facts.push({ label: 'CI running', tone: 'amber' });
+  if (pr.checks === 'failing') facts.push({ label: 'CI failed', tone: 'red' });
+  if (pr.review === 'approved') facts.push({ label: 'Review approved', tone: 'green' });
+  if (pr.review === 'changes_requested') facts.push({ label: 'Changes requested', tone: 'red' });
+  if (pr.review === 'review_required') facts.push({ label: 'Review required', tone: 'amber' });
+  if (pr.mergeable === 'conflicting') facts.push({ label: 'Conflicts', tone: 'red' });
+  return facts;
+}
+
+// One tone for the whole pull request: its worst news, else its state.
+export function prTone(pr: PullRequest): Tone {
+  if (pr.mergeBlocker) return 'red';
+  return mostUrgent([PR_STATE_META[pr.state].tone, ...prFacts(pr).map((fact) => fact.tone)]);
+}
+
+export function mostUrgent(tones: Tone[]): Tone {
+  return URGENCY.find((tone) => tones.includes(tone)) ?? 'muted';
+}
+
+// "PR #12, open, CI failed"
+export function prSentence(pr: PullRequest): string {
+  const facts = [PR_STATE_META[pr.state].label, ...prFacts(pr).map((fact) => fact.label)];
+  if (pr.mergeBlocker) facts.push(`not merged: ${pr.mergeBlocker}`);
+  return `PR #${pr.number}, ${facts.join(', ').toLowerCase()}`;
+}
+
+// Pull requests the owner approved with the ticket and that Docket has not merged yet.
+export function awaitingMerge(ticket: TicketDetail, app: App | undefined): PullRequest[] {
+  if (ticket.status !== 'done' || !app || app.manualMerge) return [];
+  return ticket.prs.filter((pr) => isUnmerged(pr) && isApproved(pr, ticket.id));
+}
+
+// Where the merge of an approved pull request stands. `otherTickets` still wait for an approval.
+export function mergeProgress(pr: PullRequest, otherTickets: string[]): Fact {
+  if (pr.mergeBlocker) return { label: `Not merged: ${pr.mergeBlocker}`, tone: 'red' };
+  if (otherTickets.length) return { label: `Waiting for the approval of ${otherTickets.join(', ')}`, tone: 'amber' };
+  const verdict = mergeVerdict(pr);
+  if (verdict.action === 'blocked') return { label: `Not merged: ${verdict.why}`, tone: 'red' };
+  if (verdict.action === 'wait') return { label: `Waiting: ${verdict.why}`, tone: 'amber' };
+  return { label: 'Merging', tone: 'violet' };
+}
+
+// Tickets sharing the pull request that the owner has not approved yet.
+export function unapprovedTickets(pr: PullRequest, ticketId: string): string[] {
+  return pr.links.filter((link) => link.ticketId !== ticketId && !link.approved).map((link) => link.ticketId);
+}
+
+function isApproved(pr: PullRequest, ticketId: string): boolean {
+  return pr.links.some((link) => link.ticketId === ticketId && link.approved);
+}

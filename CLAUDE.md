@@ -8,6 +8,8 @@ agent skill in `skill/SKILL.md` (symlinked from `~/.claude/skills/docket`). See 
 The owner's tickets live in `~/.docket` and his server runs on port 7878, from the main checkout.
 
 - Develop and test with `DOCKET_HOME=/tmp/docket-demo DOCKET_PORT=7879` (seed: `bun scripts/seed-demo.ts`).
+- Serve the demo with `DOCKET_GH=$PWD/scripts/demo/gh.ts`: the server merges pull requests for real with `gh`,
+  this stand-in keeps it away from GitHub.
 - In a worktree, run the CLI as `bun src/cli/main.ts ...`: the `docket` in PATH runs the main checkout's code.
 - A schema change needs a versioned upgrade in `src/core/db.ts`, tested from the previous schema.
 
