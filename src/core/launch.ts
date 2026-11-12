@@ -7,13 +7,21 @@ import { DocketError } from './errors';
 import { insertEvent } from './events';
 import { isLaunchable } from './launch-rules';
 import type { LiveMap } from './live';
-import { getTicket } from './tickets';
-import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket } from './types';
+import { DEFAULT_EVENTS, formatTicketDetail } from './ticket-text';
+import { getTicket, getTicketDetail } from './tickets';
+import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket, type TicketDetail } from './types';
 
 // Starts Claude Code sessions that work on their own, in the background.
 export interface AgentLauncher {
+  // A git worktree named `name` for a session to work in, when `folder` is in a repository. Null otherwise.
+  worktree(folder: string, name: string): Promise<Worktree | null>;
   // Starts a session in `cwd` on the prompt, and resolves to its session id.
   launch(request: LaunchRequest): Promise<string>;
+}
+
+export interface Worktree {
+  cwd: string; // the folder asked for, inside the worktree
+  branch: string | null; // null on a detached HEAD
 }
 
 export interface LaunchRequest extends AgentLaunch {
@@ -21,9 +29,9 @@ export interface LaunchRequest extends AgentLaunch {
   prompt: string;
 }
 
-// Starts an agent on the ticket, in the folder of its app, and claims the ticket for it: the session shows
-// on the ticket at once, and no other agent picks the ticket in the meantime. `readLive` reads the running
-// sessions at the time it is called.
+// Starts an agent on the ticket, in a worktree of its own when the folder of its app is in a git repository,
+// and claims the ticket for it: the session shows on the ticket at once, and no other agent picks the ticket
+// in the meantime. `readLive` reads the running sessions at the time it is called.
 export async function launchAgent(
   store: Store,
   launcher: AgentLauncher,
@@ -33,9 +41,12 @@ export async function launchAgent(
 ): Promise<Ticket> {
   const ticket = getTicket(store, ref);
   checkLaunchable(store, ticket, readLive());
-  const cwd = appFolder(store, ticket);
-  const sessionId = await launcher.launch({ ...options, cwd, prompt: agentPrompt(ticket) });
-  const agent: AgentCaller = { author: 'agent', sessionId, cwd, branch: null, name: null };
+  const folder = appFolder(store, ticket);
+  const worktree = await launcher.worktree(folder, ticket.id.toLowerCase());
+  const cwd = worktree?.cwd ?? folder;
+  const prompt = agentPrompt(getTicketDetail(store, ticket.id, readLive()), worktree !== null, store.home);
+  const sessionId = await launcher.launch({ ...options, cwd, prompt });
+  const agent: AgentCaller = { author: 'agent', sessionId, cwd, branch: worktree?.branch ?? null, name: null };
   const live = readLive();
   return writeTx(store, () => {
     const title = `Agent launched: ${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`;
@@ -44,9 +55,15 @@ export async function launchAgent(
   });
 }
 
-// The title names the session: Claude Code titles it from its first prompt.
-export function agentPrompt(ticket: Pick<Ticket, 'id' | 'title'>): string {
-  return `Use the docket skill: claim ${ticket.id} (${ticket.title}) and work on it.`;
+// Everything the agent needs to start working at its first turn. A slash command: Claude Code loads the
+// docket skill with it, without a turn of the model. The first line names the session, Claude Code titles
+// it from its first prompt. Then the ticket, as `docket claim` would print it.
+export function agentPrompt(ticket: TicketDetail, inWorktree: boolean, home: string): string {
+  const where = inWorktree
+    ? 'You are in its worktree, on its branch: work here, do not make another one.'
+    : 'No worktree was made for it: make yours in the repository you work in.';
+  const brief = `/docket Work on ${ticket.id} (${ticket.title}). It is already claimed for you. ${where}`;
+  return `${brief}\n\n${formatTicketDetail(ticket, home, DEFAULT_EVENTS)}`;
 }
 
 function checkLaunchable(store: Store, ticket: Ticket, live: LiveMap): void {

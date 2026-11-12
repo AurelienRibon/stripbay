@@ -9,6 +9,7 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit",
+    "check": "bun scripts/check.ts",
     "format": "prettier --write .",
     "serve": "bun src/server/main.ts",
     "build:web": "cd web && bun run build",

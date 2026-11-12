@@ -3,11 +3,12 @@ import { claimNext, claimTicket, findNext } from '../core/claim';
 import { readCaller } from '../core/context';
 import { openStore, type Store } from '../core/db';
 import { readLiveSessions, type LiveMap } from '../core/live';
+import { DEFAULT_EVENTS } from '../core/ticket-text';
 import { listTickets } from '../core/tickets';
 import { TICKET_TYPES, type TicketStatus, type TicketType } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
-import { DEFAULT_EVENTS, renderTicket } from './show';
+import { renderTicket } from './show';
 
 // docket claim <id> [--force]
 export function claim(args: string[]): string {

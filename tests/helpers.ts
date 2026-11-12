@@ -99,12 +99,17 @@ export function fakePrHost(): FakePrHost {
 export interface FakeLauncher extends AgentLauncher {
   requests: LaunchRequest[];
   error: string | null; // when set, every launch fails with it
+  repository: boolean; // whether the folders are in a git repository: a session then gets a worktree
 }
 
 export function fakeLauncher(): FakeLauncher {
   const launcher: FakeLauncher = {
     requests: [],
     error: null,
+    repository: true,
+    async worktree(folder, name) {
+      return launcher.repository ? { cwd: join(folder, 'worktrees', name), branch: name } : null;
+    },
     async launch(request) {
       if (launcher.error) throw new DocketError('failed', launcher.error);
       launcher.requests.push(request);
