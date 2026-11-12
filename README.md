@@ -98,7 +98,7 @@ Artifact files are not in the snapshots.
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
-The quick add bar of an app takes a line typed in a hurry: the ticket is created at once, then Claude Haiku turns the
+The quick add bar of an app takes a line typed in a hurry: the ticket is created at once, then Claude Sonnet turns the
 line into a short title and a description, a moment later and only if the ticket was not edited meanwhile. The typed
 line stays in the timeline. It needs `ANTHROPIC_API_KEY` in `$DOCKET_HOME/.env` (a file rather than an exported
 variable, which Claude Code would pick up too); without it, tickets stay as typed.
