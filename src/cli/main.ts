@@ -11,6 +11,7 @@ import { open, serve } from './server';
 import { service } from './service';
 import { shot } from './shot';
 import { show } from './show';
+import { wait } from './wait';
 
 const COMMANDS = new Map<string, Command>([
   ['apps', apps],
@@ -23,6 +24,7 @@ const COMMANDS = new Map<string, Command>([
   ['log', log],
   ['ask', ask],
   ['done', done],
+  ['wait', wait],
   ['status', status],
   ['edit', edit],
   ['comment', comment],

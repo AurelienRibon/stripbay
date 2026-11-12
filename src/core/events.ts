@@ -28,9 +28,11 @@ export function insertEvent(store: Store, ticketId: string, input: EventInput, c
   return row.id;
 }
 
-// Events of a ticket, oldest first.
-export function listEvents(store: Store, ticketId: string): TicketEvent[] {
-  const rows = store.db.query<EventRow, [string]>('SELECT * FROM events WHERE ticket_id = ? ORDER BY id').all(ticketId);
+// Events of a ticket with an id greater than `afterId`, oldest first.
+export function listEvents(store: Store, ticketId: string, afterId = 0): TicketEvent[] {
+  const rows = store.db
+    .query<EventRow, [string, number]>('SELECT * FROM events WHERE ticket_id = ? AND id > ? ORDER BY id')
+    .all(ticketId, afterId);
   return withArtifacts(store, rows, toEvent);
 }
 

@@ -20,6 +20,8 @@ Agent workflow
                                     ticket becomes blocked until the owner answers
   docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --pr <pr-url>
                                     final summary; ticket goes to review, the owner closes it
+  docket wait STOIC-12 STOIC-14     in the background: exits when the owner approves, sends back, answers
+                                    or comments on one of them, and prints what he did
 Journal the major steps (progress, problem, solution, decision), not every command you run.
 Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
 
@@ -122,6 +124,23 @@ const ENTRIES: HelpEntry[] = [
     ],
     about: 'Hand the ticket over with a final summary. It moves to review; the owner sets done.',
     notes: ['--pr records the pull request on the ticket, like docket edit --pr.'],
+  },
+  {
+    command: 'wait',
+    usage: ['docket wait <id>... [--since <eventId>] [--timeout <minutes>]'],
+    about: 'Block until the owner acts on one of the tickets, print what he did and exit. Run it in the background.',
+    notes: [
+      'Owner actions: approve, send back, answer, comment, drop, any status change. Agent entries never wake it.',
+      'Without --since, what the owner did after the last agent entry of each ticket counts: an approval made',
+      'before the command started is reported at once. Closed tickets with nothing new are not waited on.',
+      'The output ends with the open tickets and the command to relaunch, with --since so nothing replays.',
+      'After --timeout (default 110 minutes) it prints "No owner action yet." and that command.',
+      'Example: docket wait STOIC-12 STOIC-14',
+      '  STOIC-12 approved (review → done)',
+      '  STOIC-14 sent back (review → todo): Keep the old icon',
+      '  Still open: STOIC-14',
+      '  Relaunch: docket wait STOIC-14 --since 412',
+    ],
   },
   {
     command: 'status',

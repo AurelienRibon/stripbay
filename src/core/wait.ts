@@ -1,0 +1,109 @@
+import type { Store } from './db';
+import { listEvents } from './events';
+import { getTicket } from './tickets';
+import {
+  TICKET_STATUSES,
+  type OwnerAction,
+  type OwnerActionKind,
+  type StatusChange,
+  type TicketEvent,
+  type TicketStatus,
+  type WaitReport,
+} from './types';
+
+// One look at the tickets an agent waits on: the report without what only the CLI knows.
+export interface OwnerCheck extends Omit<WaitReport, 'relaunch' | 'timedOut'> {
+  // The UI writes Send back and Answer as a comment, then the status change. A comment that ends the
+  // timeline of a ticket still in review or blocked may be the first half: look again shortly.
+  unsettled: boolean;
+}
+
+const CLOSED: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
+const AWAITING_OWNER: ReadonlySet<TicketStatus> = new Set(['review', 'blocked']);
+
+// What the owner did on the tickets after the cursor. Without a cursor, each ticket starts after its last
+// agent event, so an approval written between the agent's `done` and the start of `wait` is reported.
+// Every read shares one snapshot, so the returned cursor covers exactly what was seen.
+export function checkOwnerActions(store: Store, ticketIds: string[], since: number | null): OwnerCheck {
+  return store.db.transaction(() => {
+    const tickets = ticketIds.map((id) => {
+      const ticket = getTicket(store, id);
+      return { ticket, events: listEvents(store, ticket.id, since ?? lastAgentEventId(store, ticket.id)) };
+    });
+    const actions = tickets.flatMap(({ ticket, events }) => groupActions(ticket.id, events));
+    const acted = new Set(actions.map((action) => action.ticketId));
+    const closed = tickets.filter(({ ticket }) => CLOSED.has(ticket.status) && !acted.has(ticket.id));
+    return {
+      actions,
+      open: tickets.filter(({ ticket }) => !CLOSED.has(ticket.status)).map(({ ticket }) => ticket.id),
+      closed: closed.map(({ ticket }) => ({ id: ticket.id, status: ticket.status })),
+      since: Math.max(since ?? 0, lastEventId(store)),
+      unsettled: tickets.some(({ ticket, events }) => {
+        const last = events.at(-1);
+        return last !== undefined && isOwnerWords(last) && AWAITING_OWNER.has(ticket.status);
+      }),
+    };
+  })();
+}
+
+// The owner's events as actions. A comment directly followed by a status change is one action with it.
+function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
+  return events.flatMap((event, index): OwnerAction[] => {
+    const change = ownerStatusChange(event);
+    if (change) {
+      const previous = events[index - 1];
+      const comment = previous !== undefined && isOwnerWords(previous) ? previous : null;
+      return [ownerAction(ticketId, change, comment, event.body.trim())];
+    }
+    const next = events[index + 1];
+    const pairedWithNext = next !== undefined && ownerStatusChange(next) !== null;
+    return isOwnerWords(event) && !pairedWithNext ? [ownerAction(ticketId, null, event, '')] : [];
+  });
+}
+
+function ownerAction(
+  ticketId: string,
+  change: StatusChange | null,
+  comment: TicketEvent | null,
+  note: string,
+): OwnerAction {
+  return { ticketId, kind: actionKind(change, comment !== null || note !== ''), change, comment, note };
+}
+
+function actionKind(change: StatusChange | null, withWords: boolean): OwnerActionKind {
+  if (!change) return 'comment';
+  if (change.to === 'dropped') return 'dropped';
+  if (change.from === 'review' && change.to === 'done') return 'approved';
+  if (change.from === 'review' && change.to === 'todo') return 'sent back';
+  if (change.from === 'blocked' && change.to === 'todo' && withWords) return 'answered';
+  return 'status';
+}
+
+// changeStatus (tickets.ts) journals a status change as the system event "Status: <from> → <to>".
+function ownerStatusChange(event: TicketEvent): StatusChange | null {
+  if (event.author !== 'user' || event.kind !== 'system') return null;
+  const match = /^Status: (\w+) → (\w+)$/.exec(event.title);
+  const from = TICKET_STATUSES.find((status) => status === match?.[1]);
+  const to = TICKET_STATUSES.find((status) => status === match?.[2]);
+  return from && to ? { from, to } : null;
+}
+
+// Comments, and any journal entry the owner wrote himself. System events other than status changes
+// (created, claimed) are not actions.
+function isOwnerWords(event: TicketEvent): boolean {
+  return event.author === 'user' && event.kind !== 'system';
+}
+
+function lastAgentEventId(store: Store, ticketId: string): number {
+  return (
+    store.db
+      .query<{ id: number | null }, [string]>(
+        `SELECT max(id) AS id FROM events WHERE ticket_id = ? AND author = 'agent'`,
+      )
+      .get(ticketId)?.id ?? 0
+  );
+}
+
+function lastEventId(store: Store): number {
+  return store.db.query<{ id: number | null }, []>('SELECT max(id) AS id FROM events').get()?.id ?? 0;
+}
