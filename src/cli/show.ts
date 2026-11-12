@@ -1,11 +1,10 @@
 import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { readLiveSessions, type LiveMap } from '../core/live';
+import { DEFAULT_EVENTS, formatTicketDetail } from '../core/ticket-text';
 import { getTicketDetail } from '../core/tickets';
 import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
-import { formatTicketDetail, toJson } from './format';
-
-export const DEFAULT_EVENTS = 10;
+import { toJson } from './format';
 
 // docket show <id> [--events N|all]
 export function show(args: string[]): string {

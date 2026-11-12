@@ -18,12 +18,13 @@ The owner's tickets live in `~/.docket` and his server runs on port 7878, from t
   real one sends notifications.
 - A schema change needs a versioned upgrade in `src/core/db.ts`, tested from the previous schema.
 - A change the owner can see gets a preview he can try: `bun scripts/preview.ts <ticket>` from your worktree
-  (demo data and a port of its own) prints its URL. Link it on the ticket, and run it with `--stop` once the
-  pull request is merged, before the worktree goes.
+  (demo data and a port of its own) prints its URL, and the page of a demo app to capture. Link it on the ticket,
+  and run it with `--stop` once the pull request is merged, before the worktree goes.
 
 ## Checks before each commit
 
-`bun test`, `bun run typecheck`, `bun run typecheck:web`, `bunx prettier --check .`
+`bun run check` runs the four of them (`bun test`, `bun run typecheck`, `bun run typecheck:web`,
+`bunx prettier --check .`) and prints only what failed.
 
 ## After a PR is merged
 
