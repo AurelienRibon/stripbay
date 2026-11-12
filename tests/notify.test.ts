@@ -4,7 +4,7 @@ import { USER } from '../src/core/context';
 import { addEntry } from '../src/core/journal';
 import { createTicket, setStatus } from '../src/core/tickets';
 import type { ChangeHub } from '../src/server/changes';
-import { notifyHandovers } from '../src/server/notify';
+import { notifyHandovers, type Notice } from '../src/server/notify';
 import { agent, testStore } from './helpers';
 
 describe('notifications', () => {
@@ -25,9 +25,28 @@ describe('notifications', () => {
     addEntry(store, id, { kind: 'summary', title: 'Fixed the glitch' }, agent('s1'));
     hub.notify();
     hub.notify();
-    expect(notices).toEqual([
+    expect(notices.map((notice) => [notice.subtitle, notice.body])).toEqual([
       [`${id} needs your answer`, 'Dark mode too?'],
       [`${id} is ready for review`, 'Fixed the glitch'],
+    ]);
+  });
+
+  test('show the app, its color, and open the ticket on a click', () => {
+    const store = testStore();
+    createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO', color: '#0ea5e9' });
+    const { id } = createTicket(store, { app: 'loto', title: 'Draw' }, USER);
+    const { hub, notices } = watch(store);
+    addEntry(store, id, { kind: 'summary', title: 'Drawn' }, agent('s1'));
+    hub.notify();
+    expect(notices).toEqual([
+      {
+        title: 'Loto',
+        subtitle: 'LOTO-1 is ready for review',
+        body: 'Drawn',
+        color: '#0ea5e9',
+        badge: 'L',
+        path: '/t/LOTO-1',
+      },
     ]);
   });
 
@@ -38,12 +57,14 @@ describe('notifications', () => {
     const { hub, notices } = watch(store);
     addEntry(store, id, { kind: 'summary', title: 'Done with the hush thing' }, agent('s1'));
     hub.notify();
-    expect(notices).toEqual([['SEC-1 is ready for review', '']]);
+    expect(notices.map(({ title, subtitle, body }) => [title, subtitle, body])).toEqual([
+      ['Docket', 'SEC-1 is ready for review', ''],
+    ]);
   });
 });
 
 // A change hub the test fires by hand, and what the owner was told.
-function watch(store: ReturnType<typeof testStore>): { hub: ChangeHub; notices: [string, string][] } {
+function watch(store: ReturnType<typeof testStore>): { hub: ChangeHub; notices: Notice[] } {
   const listeners = new Set<() => void>();
   const hub: ChangeHub = {
     subscribe(listener) {
@@ -53,7 +74,7 @@ function watch(store: ReturnType<typeof testStore>): { hub: ChangeHub; notices: 
     notify: () => listeners.forEach((listener) => listener()),
     stop: () => {},
   };
-  const notices: [string, string][] = [];
-  notifyHandovers(store, hub, (headline, detail) => notices.push([headline, detail]));
+  const notices: Notice[] = [];
+  notifyHandovers(store, hub, (notice) => notices.push(notice));
   return { hub, notices };
 }

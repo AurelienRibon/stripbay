@@ -27,7 +27,7 @@ export async function serve(args: string[]): Promise<string> {
     rewriter: claudeRewriter(store.home),
     prHost: ghHost(),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
-    notifier: systemNotifier(),
+    notifier: systemNotifier(store.home, port),
   });
   return `Docket listening on ${server.url}`;
 }
