@@ -46,7 +46,7 @@ export async function launchAgent(
   const cwd = worktree?.cwd ?? folder;
   const prompt = agentPrompt(getTicketDetail(store, ticket.id, readLive()), worktree !== null, store.home);
   const sessionId = await launcher.launch({ ...options, cwd, prompt });
-  const agent: AgentCaller = { author: 'agent', sessionId, cwd, branch: worktree?.branch ?? null, name: null };
+  const agent: AgentCaller = { author: 'agent', sessionId, cwd: folder, branch: worktree?.branch ?? null, name: null };
   const live = readLive();
   return writeTx(store, () => {
     const title = `Agent launched: ${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`;

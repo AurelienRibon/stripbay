@@ -20,16 +20,15 @@ function storeWithFolder(): { store: Store; folder: string } {
 }
 
 describe('launch', () => {
-  test('starts an agent in a worktree of its own and claims the ticket for it', async () => {
+  test('starts an agent in a worktree of its own and claims the ticket for it, resumed from the app folder', async () => {
     const { store, folder } = storeWithFolder();
     const launcher = fakeLauncher();
     const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart' }, USER);
     const launched = await launchAgent(store, launcher, id, OPUS, () => NO_LIVE);
-    const cwd = join(folder, 'worktrees', id.toLowerCase());
-    expect(launcher.requests).toMatchObject([{ ...OPUS, cwd }]);
+    expect(launcher.requests).toMatchObject([{ ...OPUS, cwd: join(folder, 'worktrees', id.toLowerCase()) }]);
     expect(launched).toMatchObject({ status: 'doing', branch: id.toLowerCase() });
     const detail = getTicketDetail(store, id, NO_LIVE);
-    expect(detail.sessions).toMatchObject([{ sessionId: 's1', cwd, branch: id.toLowerCase() }]);
+    expect(detail.sessions).toMatchObject([{ sessionId: 's1', cwd: folder, branch: id.toLowerCase() }]);
     expect(detail.events.slice(1)).toMatchObject([
       { kind: 'system', author: 'user', title: 'Agent launched: Opus 5.5, high effort' },
       { kind: 'system', author: 'agent', title: 'Status: todo → doing', sessionId: 's1' },

@@ -1,3 +1,4 @@
+import { basename, dirname, resolve } from 'node:path';
 import { readLiveSessions, type LiveMap } from './live';
 
 // Who performs a write. Agents are Claude Code sessions, identified by CLAUDE_CODE_SESSION_ID.
@@ -10,8 +11,8 @@ export interface UserCaller {
 export interface AgentCaller {
   author: 'agent';
   sessionId: string;
-  cwd: string;
-  branch: string | null; // current git branch of cwd
+  cwd: string; // where the session resumes from: the main checkout's folder when it works in a linked worktree
+  branch: string | null; // current git branch of the folder it works in
   name: string | null; // session name shown by Claude Code
 }
 
@@ -26,7 +27,8 @@ export const DOCKET: DocketCaller = { author: 'docket' };
 export function readCaller(live: LiveMap = readLiveSessions(), cwd: string = process.cwd()): Caller {
   const sessionId = process.env.CLAUDE_CODE_SESSION_ID;
   if (!sessionId) return USER;
-  return { author: 'agent', sessionId, cwd, branch: gitBranch(cwd), name: live.get(sessionId)?.name ?? null };
+  const name = live.get(sessionId)?.name ?? null;
+  return { author: 'agent', sessionId, cwd: mainCheckoutFolder(cwd), branch: gitBranch(cwd), name };
 }
 
 export function callerSessionId(caller: Caller): string | null {
@@ -34,10 +36,23 @@ export function callerSessionId(caller: Caller): string | null {
 }
 
 function gitBranch(cwd: string): string | null {
+  return git(cwd, 'branch', '--show-current')?.trim() || null;
+}
+
+// The same folder in the repository's main checkout, when cwd is in a linked worktree: the sessions of a
+// project then resume from one place, even once their worktree is gone. Outside a repository, cwd itself.
+function mainCheckoutFolder(cwd: string): string {
+  const output = git(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir', '--show-prefix');
+  const [commonDir, prefix = ''] = output?.split('\n') ?? [];
+  if (!commonDir || basename(commonDir) !== '.git') return cwd;
+  return resolve(dirname(commonDir), prefix);
+}
+
+// Stdout of a git command, null when it fails or git is missing.
+function git(cwd: string, ...args: string[]): string | null {
   try {
-    const result = Bun.spawnSync(['git', 'branch', '--show-current'], { cwd, stdout: 'pipe', stderr: 'ignore' });
-    const branch = result.success ? result.stdout.toString().trim() : '';
-    return branch || null;
+    const result = Bun.spawnSync(['git', ...args], { cwd, stdout: 'pipe', stderr: 'ignore' });
+    return result.success ? result.stdout.toString() : null;
   } catch {
     return null;
   }
