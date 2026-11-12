@@ -37,8 +37,10 @@ Long body: `--body-file <path>` or `--body-file -` (stdin, heredoc). A title sta
    call, so the user can resume your session from the ticket.
 4. Journal the major steps as they happen, not at the end:
    `docket log <id> progress|problem|solution|decision "<title>" [--body "<md>"] [--attach <file>::<caption>]`
-5. Finish: `docket done <id> "<one-line result>" --body "<md>" --attach ... [--pr <url>]` moves it to review.
-   Only the user sets `done`. Then watch it (next section).
+5. Finish with a pull request, in every repo: push your branch and open the PR with the `pr` skill (it watches
+   CI and reviews), then `docket done <id> "<one-line result>" --pr <url> --body "<md>" --attach ...` moves the
+   ticket to review. Only the user sets `done`. Then watch it (next section). Nothing is ever merged locally
+   into the default branch. A ticket that changed no code (an analysis, a report) needs no PR.
 6. Stuck on something only the user can decide: `docket ask <id> "<question>"` (ticket goes to blocked), then
    move to another ticket or stop. Do not guess on product decisions, do not block on what you can find out.
    Watch it too (next section): the answer comes back through `docket wait`.
@@ -54,13 +56,10 @@ notification IS the event: read its output, act, then relaunch it with the `Rela
 after a timeout, without commenting). A new ticket to watch while a `wait` runs: TaskStop that `wait` by its task
 id, then ONE `wait` on the union.
 
-- `approved`: the work is accepted, land it.
-  - Ticket with a PR: the repo's PR flow decides (the `pr` skill), merge nothing yourself.
-  - No PR: update your branch from the default branch if it moved and rerun the checks, merge it from the main
-    checkout (`git -C <main-checkout> merge <branch>`), apply the repo's post-merge steps if its CLAUDE.md has
-    some, then remove your worktree and delete the branch. If the main checkout is dirty or not on the default
-    branch, do not force it: say so to the user.
-  - Log one `progress` line saying where it landed.
+- `approved`: the result is accepted. Never merge the PR yourself: the user or the repo's reviewers merge it on
+  GitHub. Keep the `pr` skill's watch running; when it reports the PR merged, it cleans up the worktree and
+  branches, then apply the repo's post-merge steps if its CLAUDE.md has some and log one `progress` line saying
+  the PR is merged.
 - `sent back`, `answered`, `comment`: the text is an instruction. `docket claim <id>`, do it, `done` again.
 - `dropped`: stop. Remove the worktree, keep the branch.
 
