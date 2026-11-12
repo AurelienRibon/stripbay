@@ -6,9 +6,10 @@ import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { updateTicket } from '../lib/api';
-import { CLOSED, KIND_META } from '../lib/meta';
+import { CLOSED } from '../lib/meta';
 import { awaitingMerge } from '../lib/prs';
 import AppDot from './AppDot.vue';
+import ApproveButton from './ApproveButton.vue';
 import LiveDot from './LiveDot.vue';
 import PrBadge from './PrBadge.vue';
 import PriorityMenu from './PriorityMenu.vue';
@@ -16,7 +17,8 @@ import RelTime from './RelTime.vue';
 import StatusMenu from './StatusMenu.vue';
 import TypeIcon from './TypeIcon.vue';
 
-// One dense line per ticket. The whole row opens the ticket; status and priority change in place.
+// One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
+// priority change in place, and a ticket in review is approved from here.
 // A spinner before the title says a language model is rewriting it.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean }>();
 
@@ -47,16 +49,6 @@ async function setPriority(priority: Priority): Promise<void> {
       <span v-for="tag in ticket.tags.slice(0, 3)" :key="tag" class="tag">{{ tag }}</span>
     </span>
 
-    <span class="last truncate">
-      <template v-if="ticket.lastEvent">
-        <component
-          :is="KIND_META[ticket.lastEvent.kind].icon"
-          :class="['kind', `tone-${KIND_META[ticket.lastEvent.kind].tone}`]"
-        />
-        <span class="truncate">{{ ticket.lastEvent.title }}</span>
-      </template>
-    </span>
-
     <span class="meta">
       <span v-if="showApp && app" class="app" :title="app.name"
         ><AppDot :color="app.color" :size="7" />{{ app.name }}</span
@@ -66,6 +58,7 @@ async function setPriority(priority: Priority): Promise<void> {
         <Paperclip />{{ ticket.artifactCount }}
       </span>
       <LiveDot v-if="live" :status="live.status" />
+      <ApproveButton v-if="ticket.status === 'review'" :ticket="ticket" short class="control" />
     </span>
 
     <RelTime :at="ticket.updatedAt" class="time" />
@@ -76,7 +69,7 @@ async function setPriority(priority: Priority): Promise<void> {
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: 24px 76px 24px 16px minmax(0, 1.4fr) minmax(0, 1fr) auto 76px;
+  grid-template-columns: 24px 76px 24px 16px minmax(0, 1fr) auto 76px;
   align-items: center;
   gap: 8px;
   height: 40px;
@@ -112,9 +105,15 @@ async function setPriority(priority: Priority): Promise<void> {
   min-width: 0;
 }
 
+/* A long line is hard to read: the title stops after about 90 characters, earlier when the row is narrow. */
 .link {
+  max-width: 76ch;
   color: var(--ink);
   font-weight: 500;
+}
+
+.tag {
+  flex: none;
 }
 
 .rewriting {
@@ -145,21 +144,6 @@ async function setPriority(priority: Priority): Promise<void> {
 .closed .link,
 .closed .id {
   color: var(--ink-3);
-}
-
-.last {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink-3);
-  font-size: var(--text-sm);
-}
-
-.kind {
-  flex: none;
-  width: 13px;
-  height: 13px;
-  color: var(--tone);
 }
 
 .meta {
@@ -198,10 +182,6 @@ async function setPriority(priority: Priority): Promise<void> {
 @container (max-width: 820px) {
   .row {
     grid-template-columns: 24px 76px 24px 16px minmax(0, 1fr) auto 64px;
-  }
-
-  .last {
-    display: none;
   }
 }
 </style>
