@@ -5,9 +5,10 @@ import type { Tone } from './meta';
 
 // How pull requests read on screen: labels and tones of their state, CI, reviews and merge.
 
-interface Fact {
+export interface Fact {
   label: string;
   tone: Tone;
+  working?: boolean; // someone is on it right now
 }
 
 export const PR_STATE_META: Record<PrState, Fact & { icon: LucideIcon }> = {
@@ -61,8 +62,10 @@ export function awaitingMerge(
   return ticket.prs.filter((pr) => isUnmerged(pr) && isApproved(pr, ticket.id));
 }
 
-// Where the merge of an approved pull request stands. `otherTickets` still wait for an approval.
+// Where the merge of an approved pull request stands. `otherTickets` still wait for an approval. A blocker an
+// agent is fixing needs nobody else.
 export function mergeProgress(pr: PullRequest, otherTickets: string[]): Fact {
+  if (pr.mergeBlocker && pr.fixingSince) return { label: fixingLabel(pr.mergeBlocker), tone: 'amber', working: true };
   if (pr.mergeBlocker) return { label: `Not merged: ${pr.mergeBlocker}`, tone: 'red' };
   if (otherTickets.length) return { label: `Waiting for the approval of ${otherTickets.join(', ')}`, tone: 'amber' };
   const verdict = mergeVerdict(pr);
@@ -92,4 +95,8 @@ export function unapprovedTickets(pr: PullRequest, ticketId: string): string[] {
 
 function isApproved(pr: PullRequest, ticketId: string): boolean {
   return pr.links.some((link) => link.ticketId === ticketId && link.approved);
+}
+
+function fixingLabel(blocker: string): string {
+  return blocker === 'conflict' ? 'Resolving conflict' : `Fixing: ${blocker}`;
 }

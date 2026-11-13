@@ -174,6 +174,15 @@ const ENTRIES: HelpEntry[] = [
     ],
   },
   {
+    command: 'fixing',
+    usage: ['docket fixing <id>'],
+    about: 'Tell the owner you are fixing what keeps Docket from merging the pull requests of the ticket.',
+    notes: [
+      'Run it as soon as you start on a "not merged" line of docket claim: the web UI shows the agent fixing',
+      'it, until Docket merges the pull request or reports another blocker.',
+    ],
+  },
+  {
     command: 'status',
     usage: ['docket status <id> <status> [--note <text>] [--force]'],
     about: 'Set the status directly (the note is journaled with the change).',

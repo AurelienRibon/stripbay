@@ -87,7 +87,8 @@ export function setPrApproval(store: Store, ticketId: string, approvedAt: string
   if (approvedAt !== null) return;
   store.db
     .query(
-      'UPDATE pull_requests SET merge_blocker = NULL WHERE url IN (SELECT pr_url FROM ticket_prs WHERE ticket_id = ?)',
+      `UPDATE pull_requests SET merge_blocker = NULL, fixing_since = NULL
+       WHERE url IN (SELECT pr_url FROM ticket_prs WHERE ticket_id = ?)`,
     )
     .run(ticketId);
 }
@@ -161,12 +162,29 @@ export function saveRefreshError(store: Store, url: string, error: string): void
   store.db.query('UPDATE pull_requests SET refresh_error = ? WHERE url = ?').run(error, url);
 }
 
-// Returns whether the blocker changed.
+// Returns whether the blocker changed. An agent fixing the previous one is not fixing this one.
 export function setMergeBlocker(store: Store, url: string, blocker: string | null): boolean {
   const { changes } = store.db
-    .query('UPDATE pull_requests SET merge_blocker = ? WHERE url = ? AND merge_blocker IS NOT ?')
+    .query('UPDATE pull_requests SET merge_blocker = ?, fixing_since = NULL WHERE url = ? AND merge_blocker IS NOT ?')
     .run(blocker, url, blocker);
   return changes > 0;
+}
+
+// An agent says it is fixing what keeps Docket from merging the pull requests of the ticket: the web UI shows
+// it until the blocker changes or goes, the timeline once. Returns those pull requests.
+// Runs inside the caller's transaction.
+export function markFixing(store: Store, ticketId: string, caller: Caller, at: string): PullRequest[] {
+  const blocked = ticketPrs(store, ticketId).filter((pr) => pr.mergeBlocker !== null);
+  if (!blocked.length) {
+    throw new DocketError('invalid', `${ticketId} has no pull request that Docket could not merge: nothing to fix`);
+  }
+  recordAgent(store, ticketId, caller, at);
+  for (const pr of blocked.filter((pr) => pr.fixingSince === null)) {
+    store.db.query('UPDATE pull_requests SET fixing_since = ? WHERE url = ?').run(at, pr.url);
+    const title = `Fixing PR #${pr.number}: ${pr.mergeBlocker}`;
+    insertEvent(store, ticketId, { kind: 'system', title, body: pr.url }, caller, at);
+  }
+  return blocked;
 }
 
 // Remembers what was journaled about the pull request, by key. Returns the keys that were not yet.
@@ -185,11 +203,15 @@ export function markReported(store: Store, url: string, keys: string[]): Set<str
 }
 
 export function markMerged(store: Store, url: string): void {
-  store.db.query(`UPDATE pull_requests SET state = 'merged', merge_blocker = NULL WHERE url = ?`).run(url);
+  store.db
+    .query(`UPDATE pull_requests SET state = 'merged', merge_blocker = NULL, fixing_since = NULL WHERE url = ?`)
+    .run(url);
 }
 
 export function markClosed(store: Store, url: string): void {
-  store.db.query(`UPDATE pull_requests SET state = 'closed', merge_blocker = NULL WHERE url = ?`).run(url);
+  store.db
+    .query(`UPDATE pull_requests SET state = 'closed', merge_blocker = NULL, fixing_since = NULL WHERE url = ?`)
+    .run(url);
 }
 
 // Pull requests no ticket links to anymore (a ticket was deleted, a link removed).
@@ -205,6 +227,7 @@ interface PrRow {
   review: PrReview;
   mergeable: PrMergeable;
   merge_blocker: string | null;
+  fixing_since: string | null;
   refreshed_at: string | null;
   refresh_error: string | null;
 }
@@ -238,6 +261,7 @@ function toPullRequest(row: PrRow, links: PrLink[]): PullRequest | null {
     mergeable: row.mergeable,
     links,
     mergeBlocker: row.merge_blocker,
+    fixingSince: row.fixing_since,
     refreshedAt: row.refreshed_at,
     refreshError: row.refresh_error,
   };

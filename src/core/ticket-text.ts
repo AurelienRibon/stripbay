@@ -48,7 +48,7 @@ function prLine(pr: PullRequest, ticketId: string): string {
     if (pr.review !== 'none') facts.push(`review ${pr.review.replaceAll('_', ' ')}`);
     if (pr.mergeable === 'conflicting') facts.push('conflict');
   }
-  if (pr.mergeBlocker) facts.push(`NOT MERGED: ${pr.mergeBlocker}`);
+  if (pr.mergeBlocker) facts.push(`NOT MERGED: ${pr.mergeBlocker}${pr.fixingSince ? ', being fixed' : ''}`);
   const others = pr.links.map((link) => link.ticketId).filter((id) => id !== ticketId);
   if (others.length) facts.push(`shared with ${others.join(', ')}`);
   return `pr: ${[...facts, pr.url].join(' · ')}`;

@@ -180,6 +180,7 @@ export interface PullRequest {
   mergeable: PrMergeable;
   links: PrLink[]; // every ticket it is linked to
   mergeBlocker: string | null; // why Docket could not merge it though all its tickets are approved
+  fixingSince: string | null; // when an agent said it is fixing that blocker, null again once it changes
   refreshedAt: string | null;
   refreshError: string | null; // why the last read failed: the state above may be out of date
 }

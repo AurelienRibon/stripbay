@@ -11,7 +11,7 @@ import { seenEventId, ticketSessions } from '../src/core/sessions';
 import { getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 9;
+const CURRENT_VERSION = 10;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -207,6 +207,27 @@ describe('schema upgrade', () => {
       { sessionId: 's1', seenEventId: 4, listening: false },
     ]);
     expect(listeningSince(store, ['STOIC-1'], 's1', new Date('2026-01-01T10:01:00Z'))).toBe('2026-01-01T10:01:00.000Z');
+  });
+
+  test('keeps the blocked pull requests of a version 9 database, no agent fixing them yet', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v9.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 9');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'done', 'high', 'Old ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO pull_requests (url, state, mergeable, merge_blocker, created_at)
+             VALUES ('${OLD_PR}', 'open', 'conflicting', 'conflict', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO ticket_prs (ticket_id, pr_url, approved_at, created_at)
+             VALUES ('STOIC-1', '${OLD_PR}', '2026-01-01T10:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(ticketPrs(store, 'STOIC-1')).toMatchObject([{ mergeBlocker: 'conflict', fixingSince: null }]);
   });
 
   test.each([1, 2, 3] as const)(

@@ -86,7 +86,9 @@ watch(
             }}
           </template>
         </p>
-        <p v-if="pr.mergeBlocker" class="blocker">Approved, not merged: {{ pr.mergeBlocker }}</p>
+        <p v-if="pr.mergeBlocker" class="blocker">
+          Approved, not merged: {{ pr.mergeBlocker }}{{ pr.fixingSince ? ', an agent is fixing it' : '' }}
+        </p>
         <p v-if="pr.refreshError" class="stale" :title="pr.refreshError">Could not read GitHub, may be out of date</p>
       </div>
     </article>

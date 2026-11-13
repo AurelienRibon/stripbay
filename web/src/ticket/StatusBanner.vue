@@ -24,14 +24,20 @@ const pivot = computed(
   () => props.ticket.events.findLast((event) => event.kind === (blocked.value ? 'question' : 'summary')) ?? null,
 );
 const merging = computed(() => awaitingMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
-const stuck = computed(() => merging.value.some((pr) => pr.mergeBlocker !== null));
+const blockers = computed(() => merging.value.filter((pr) => pr.mergeBlocker !== null));
+const stuck = computed(() => blockers.value.some((pr) => pr.fixingSince === null));
+const merge = computed(() => {
+  if (stuck.value) return { label: 'Approved, not merged', tone: 'tone-red' };
+  if (blockers.value.length) return { label: 'Approved, an agent is fixing the merge', tone: 'tone-amber' };
+  return { label: 'Approved, merge in progress', tone: 'tone-violet' };
+});
 </script>
 
 <template>
-  <section v-if="merging.length" :class="['banner', stuck ? 'tone-red' : 'tone-violet']">
+  <section v-if="merging.length" :class="['banner', merge.tone]">
     <header class="head">
       <StatusIcon :status="ticket.status" />
-      <span class="label">{{ stuck ? 'Approved, not merged' : 'Approved, merge in progress' }}</span>
+      <span class="label">{{ merge.label }}</span>
     </header>
     <MergeStatus :ticket-id="ticket.id" :prs="merging" />
     <p v-if="stuck" class="note">
