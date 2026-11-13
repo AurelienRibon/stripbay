@@ -8,7 +8,7 @@ import { DocketError } from './errors';
 import { insertEvent } from './events';
 import { isListening } from './listeners';
 import { MERGE_BLOCKED_SQL } from './prs';
-import { colorTags, tagChangeTitle, tagNames } from './tag-rules';
+import { colorTags, retagApp, tagChangeTitle, tagNames, type Retag } from './tag-rules';
 import {
   APP_COLORS,
   type App,
@@ -16,7 +16,6 @@ import {
   type AppTag,
   type AppWithCounts,
   type NewApp,
-  type TagEdit,
   type TicketStatus,
 } from './types';
 import { isRecord, parseStringList, requireText } from './validate';
@@ -114,7 +113,7 @@ export function createApp(store: Store, input: NewApp): App {
       JSON.stringify((input.paths ?? []).map(normalizePath)),
       input.private ? 1 : 0,
       input.manualMerge ? 1 : 0,
-      JSON.stringify(colorTags(checkTags(input.tags ?? [], []), [])),
+      JSON.stringify(checkTags(colorTags(tagNames(input.tags ?? []), []), [])),
       nowIso(),
     );
   return getApp(store, key);
@@ -126,6 +125,7 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
   const { app, next, seqs } = writeTx(store, () => {
     const app = getApp(store, ref);
     const retag = patch.tags === undefined ? null : retagApp(app.tags, patch.tags);
+    if (retag) checkTags(retag.tags, app.tags);
     const next: App = {
       ...app,
       key: patch.key === undefined ? app.key : checkKey(patch.key),
@@ -173,29 +173,6 @@ export function deleteApp(store: Store, ref: string): void {
     throw new DocketError('conflict', `App "${app.key}" still has tickets: only an empty app can be deleted`);
 }
 
-// The new tag list of an app, and what its tickets go through: tags renamed (former name → new one) and removed.
-interface Retag {
-  tags: AppTag[];
-  renamed: Map<string, string>;
-  removed: Set<string>;
-}
-
-function retagApp(current: AppTag[], edits: TagEdit[]): Retag {
-  const renamed = new Map<string, string>();
-  for (const edit of edits) {
-    const [from] = tagNames([edit.from ?? '']);
-    const [name] = tagNames([edit.name]);
-    if (from && name && from !== name && current.some((tag) => tag.name === from)) renamed.set(from, name);
-  }
-  // A new name is checked like a new tag, and keeps the color of the former one.
-  const names = checkTags(edits.map(nameOf), current);
-  const carried = current.map((tag) => ({ name: renamed.get(tag.name) ?? tag.name, color: tag.color }));
-  const tags = colorTags(names, carried);
-  const kept = new Set(tags.map((tag) => tag.name));
-  const removed = new Set(current.map((tag) => tag.name).filter((name) => !kept.has(renamed.get(name) ?? name)));
-  return { tags, renamed, removed };
-}
-
 // The tickets of the app follow its tags renamed and removed, and say so in their timeline.
 function retagTickets(store: Store, appKey: string, { renamed, removed }: Retag): void {
   const changed = [...renamed.keys(), ...removed];
@@ -214,10 +191,6 @@ function retagTickets(store: Store, appKey: string, { renamed, removed }: Retag)
     const body = before.some((tag) => removed.has(tag)) ? REMOVED_FROM_APP : RENAMED_IN_APP;
     insertEvent(store, row.id, { kind: 'system', title: tagChangeTitle(before, after), body }, USER, at);
   }
-}
-
-function nameOf(edit: TagEdit): string {
-  return edit.name;
 }
 
 const REMOVED_FROM_APP = 'Removed from the tags of the app';
@@ -352,16 +325,15 @@ function checkPrefix(value: string): string {
   return prefix;
 }
 
-// The tags of an app, lowercase. A new one is a word or two joined by "-", "_" or "."; "none" stands for no tag
-// in the timeline (tag-rules.ts).
-function checkTags(values: string[], current: AppTag[]): string[] {
-  const names = tagNames(values);
+// A tag new to the app is a word or two joined by "-", "_" or "."; "none" stands for no tag in the timeline
+// (tag-rules.ts). Returns the tags.
+function checkTags(tags: AppTag[], current: AppTag[]): AppTag[] {
   const known = new Set(current.map((tag) => tag.name));
-  const invalid = names.find((name) => !known.has(name) && (!TAG_NAME.test(name) || name === 'none'));
-  if (invalid !== undefined) {
-    throw new DocketError('invalid', `Invalid tag "${invalid}": up to 24 letters, digits, "-", "_" or "."`);
+  const invalid = tags.find(({ name }) => !known.has(name) && (!TAG_NAME.test(name) || name === 'none'));
+  if (invalid) {
+    throw new DocketError('invalid', `Invalid tag "${invalid.name}": up to 24 letters, digits, "-", "_" or "."`);
   }
-  return names;
+  return tags;
 }
 
 const TAG_NAME = /^[\p{Ll}\p{N}][\p{Ll}\p{N}._-]{0,23}$/u;

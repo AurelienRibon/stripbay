@@ -1,4 +1,4 @@
-import type { AppTag } from './types';
+import type { AppTag, TagEdit } from './types';
 
 // Rules about tags that need no database: shared by the server, the CLI and the web UI.
 
@@ -26,6 +26,28 @@ export function colorTags(names: string[], current: AppTag[]): AppTag[] {
     if (!known.has(name)) used.push(color);
     return { name, color };
   });
+}
+
+// The new tag list of an app, and what its tickets go through: tags renamed (former name → new one) and removed.
+export interface Retag {
+  tags: AppTag[];
+  renamed: Map<string, string>;
+  removed: Set<string>;
+}
+
+// A renamed tag keeps the color of its former name.
+export function retagApp(current: AppTag[], edits: TagEdit[]): Retag {
+  const renamed = new Map<string, string>();
+  for (const edit of edits) {
+    const [from] = tagNames([edit.from ?? '']);
+    const [name] = tagNames([edit.name]);
+    if (from && name && from !== name && current.some((tag) => tag.name === from)) renamed.set(from, name);
+  }
+  const carried = current.map((tag) => ({ name: renamed.get(tag.name) ?? tag.name, color: tag.color }));
+  const tags = colorTags(tagNames(edits.map((edit) => edit.name)), carried);
+  const kept = new Set(tags.map((tag) => tag.name));
+  const removed = new Set(current.map((tag) => tag.name).filter((name) => !kept.has(renamed.get(name) ?? name)));
+  return { tags, renamed, removed };
 }
 
 // Trimmed, lowercase, each once: "UI" and "ui" are the same tag.
