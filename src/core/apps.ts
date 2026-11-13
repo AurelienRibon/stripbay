@@ -2,12 +2,23 @@ import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { moveTicketArtifacts } from './artifacts';
+import { USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
+import { insertEvent } from './events';
 import { isListening } from './listeners';
 import { MERGE_BLOCKED_SQL } from './prs';
-import { APP_COLORS, type App, type AppPatch, type AppWithCounts, type NewApp, type TicketStatus } from './types';
-import { parseStringList, requireText } from './validate';
+import { colorTags, tagChangeTitle, tagNames } from './tag-rules';
+import {
+  APP_COLORS,
+  type App,
+  type AppPatch,
+  type AppTag,
+  type AppWithCounts,
+  type NewApp,
+  type TicketStatus,
+} from './types';
+import { isRecord, parseStringList, requireText } from './validate';
 
 export function listApps(store: Store): App[] {
   return store.db.query<AppRow, []>('SELECT * FROM apps ORDER BY key').all().map(toApp);
@@ -84,8 +95,8 @@ export function createApp(store: Store, input: NewApp): App {
   const appCount = store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM apps').get()?.n ?? 0;
   store.db
     .query(
-      `INSERT INTO apps (key, name, prefix, color, description, paths, private, manual_merge, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO apps (key, name, prefix, color, description, paths, private, manual_merge, tags, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       key,
@@ -96,13 +107,14 @@ export function createApp(store: Store, input: NewApp): App {
       JSON.stringify((input.paths ?? []).map(normalizePath)),
       input.private ? 1 : 0,
       input.manualMerge ? 1 : 0,
+      JSON.stringify(colorTags(checkTags(input.tags ?? [], []), [])),
       nowIso(),
     );
   return getApp(store, key);
 }
 
 // A new key or prefix renames the app everywhere: its tickets take the new prefix, and answer to the former one
-// too (getTicket).
+// too (getTicket). A tag gone from its list leaves its tickets.
 export function updateApp(store: Store, ref: string, patch: AppPatch): App {
   const { app, next, seqs } = writeTx(store, () => {
     const app = getApp(store, ref);
@@ -116,12 +128,13 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
       paths: patch.paths === undefined ? app.paths : patch.paths.map(normalizePath),
       private: patch.private ?? app.private,
       manualMerge: patch.manualMerge ?? app.manualMerge,
+      tags: patch.tags === undefined ? app.tags : colorTags(checkTags(patch.tags, app.tags), app.tags),
     };
     const seqs = renameApp(store, app, next);
     store.db
       .query(
         `UPDATE apps SET key = ?, prefix = ?, name = ?, color = ?, description = ?, paths = ?, private = ?,
-           manual_merge = ? WHERE key = ?`,
+           manual_merge = ?, tags = ? WHERE key = ?`,
       )
       .run(
         next.key,
@@ -132,8 +145,10 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
         JSON.stringify(next.paths),
         next.private ? 1 : 0,
         next.manualMerge ? 1 : 0,
+        JSON.stringify(next.tags),
         app.key,
       );
+    untagTickets(store, next.key, removedTags(app.tags, next.tags));
     return { app, next, seqs };
   });
   for (const seq of seqs) moveTicketArtifacts(store.home, `${app.prefix}-${seq}`, `${next.prefix}-${seq}`);
@@ -149,6 +164,32 @@ export function deleteApp(store: Store, ref: string): void {
   if (!changes)
     throw new DocketError('conflict', `App "${app.key}" still has tickets: only an empty app can be deleted`);
 }
+
+// The tickets of the app lose the tags removed from it, and say so in their timeline.
+function untagTickets(store: Store, appKey: string, removed: string[]): void {
+  if (!removed.length) return;
+  const at = nowIso();
+  const tagged = store.db
+    .query<{ id: string; tags: string }, [string, string]>(
+      `SELECT id, tags FROM tickets
+       WHERE app = ? AND EXISTS (SELECT 1 FROM json_each(tags) WHERE value IN (SELECT value FROM json_each(?)))`,
+    )
+    .all(appKey, JSON.stringify(removed));
+  for (const row of tagged) {
+    const before = parseStringList(row.tags);
+    const after = before.filter((tag) => !removed.includes(tag));
+    store.db.query('UPDATE tickets SET tags = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(after), at, row.id);
+    const event = { kind: 'system' as const, title: tagChangeTitle(before, after), body: REMOVED_FROM_APP };
+    insertEvent(store, row.id, event, USER, at);
+  }
+}
+
+function removedTags(before: AppTag[], after: AppTag[]): string[] {
+  const kept = new Set(after.map((tag) => tag.name));
+  return before.map((tag) => tag.name).filter((name) => !kept.has(name));
+}
+
+const REMOVED_FROM_APP = 'Removed from the tags of the app';
 
 // Rewrites the rows that hold the key or the prefix, before the app row itself changes. Foreign keys are
 // checked at commit, once every row agrees again. Returns the seqs of the tickets renamed.
@@ -229,6 +270,7 @@ interface AppRow {
   paths: string;
   private: number;
   manual_merge: number;
+  tags: string;
   next_seq: number;
   created_at: string;
 }
@@ -243,8 +285,19 @@ function toApp(row: AppRow): App {
     paths: parseStringList(row.paths),
     private: row.private === 1,
     manualMerge: row.manual_merge === 1,
+    tags: parseAppTags(row.tags),
     createdAt: row.created_at,
   };
+}
+
+function parseAppTags(json: string): AppTag[] {
+  const value: unknown = JSON.parse(json);
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) =>
+    isRecord(item) && typeof item.name === 'string' && typeof item.color === 'string'
+      ? [{ name: item.name, color: item.color }]
+      : [],
+  );
 }
 
 function emptyCounts(): Record<TicketStatus, number> {
@@ -266,6 +319,20 @@ function checkPrefix(value: string): string {
   }
   return prefix;
 }
+
+// The tags of an app, lowercase. A new one is a word or two joined by "-", "_" or "."; "none" stands for no tag
+// in the timeline (tag-rules.ts).
+function checkTags(values: string[], current: AppTag[]): string[] {
+  const names = tagNames(values);
+  const known = new Set(current.map((tag) => tag.name));
+  const invalid = names.find((name) => !known.has(name) && (!TAG_NAME.test(name) || name === 'none'));
+  if (invalid !== undefined) {
+    throw new DocketError('invalid', `Invalid tag "${invalid}": up to 24 letters, digits, "-", "_" or "."`);
+  }
+  return names;
+}
+
+const TAG_NAME = /^[\p{Ll}\p{N}][\p{Ll}\p{N}._-]{0,23}$/u;
 
 function checkColor(value: string): string {
   const color = value.trim().toLowerCase();

@@ -16,6 +16,7 @@ interface AppFlags {
   public?: boolean;
   'manual-merge'?: boolean;
   'auto-merge'?: boolean;
+  tag?: string[];
 }
 
 export function apps(args: string[]): string {
@@ -38,6 +39,7 @@ export function app(args: string[]): string {
     public: { type: 'boolean' },
     'manual-merge': { type: 'boolean' },
     'auto-merge': { type: 'boolean' },
+    tag: { type: 'string', multiple: true },
   });
   expectPositionals('app', positionals, 2, 2);
   const action = arg(positionals, 0);
@@ -58,6 +60,7 @@ function addApp(key: string, flags: AppFlags): string {
     paths: flags.path,
     private: privacyOf(flags),
     manualMerge: manualMergeOf(flags),
+    tags: flags.tag,
   });
   return `Created app ${created.key}, tickets will be ${created.prefix}-1, ${created.prefix}-2...`;
 }
@@ -74,6 +77,7 @@ function editApp(key: string, flags: AppFlags): string {
     paths: flags.path,
     private: privacyOf(flags),
     manualMerge: manualMergeOf(flags),
+    tags: flags.tag,
   });
   if (updated.prefix === before.prefix) return `Updated app ${updated.key}`;
   return `Updated app ${updated.key}, tickets are now ${updated.prefix}-1, ${updated.prefix}-2...`;

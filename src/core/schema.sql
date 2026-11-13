@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS apps (
   next_seq    INTEGER NOT NULL DEFAULT 1,
   created_at  TEXT NOT NULL,
   private     INTEGER NOT NULL DEFAULT 0, -- 1: left out of the web UI while it hides private apps
-  manual_merge INTEGER NOT NULL DEFAULT 0 -- 1: the owner merges pull requests himself, Docket never does
+  manual_merge INTEGER NOT NULL DEFAULT 0, -- 1: the owner merges pull requests himself, Docket never does
+  tags        TEXT NOT NULL DEFAULT '[]' -- [{ name, color }]: the only tags its tickets may carry
 );
 
 -- Prefixes an app had before its current one, when tickets carried them: their ids still find the tickets, and

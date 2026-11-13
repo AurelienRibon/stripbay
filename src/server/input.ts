@@ -32,6 +32,7 @@ export function parseNewApp(body: unknown): NewApp {
     paths: optList(fields, 'paths'),
     private: optBoolean(fields, 'private'),
     manualMerge: optBoolean(fields, 'manualMerge'),
+    tags: optList(fields, 'tags'),
   };
 }
 
@@ -46,6 +47,7 @@ export function parseAppPatch(body: unknown): AppPatch {
     paths: optList(fields, 'paths'),
     private: optBoolean(fields, 'private'),
     manualMerge: optBoolean(fields, 'manualMerge'),
+    tags: optList(fields, 'tags'),
   };
 }
 

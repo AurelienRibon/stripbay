@@ -2,6 +2,7 @@ import { Database, SQLiteError } from 'bun:sqlite';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { docketHome } from './config';
+import { TAG_COLORS } from './tag-rules';
 
 // Everything the core library needs: the database and the data dir holding artifact files.
 export interface Store {
@@ -9,12 +10,15 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
 // They are stored in lowercase, their canonical form (pr-rules.ts).
 const LEGACY_PR_URL = `pr_url GLOB 'https://*/*/*/pull/[0-9]*' AND pr_url NOT GLOB '*/pull/*[^0-9]*'`;
+
+// The tag colors by index, as a table: (column1 index, column2 color).
+const TAG_PALETTE = `(VALUES ${TAG_COLORS.map((color, index) => `(${index}, '${color}')`).join(', ')})`;
 
 // Upgrades from the previous version, by version number. Version 1 is the first released schema.
 const UPGRADES: Record<number, string[]> = {
@@ -102,6 +106,19 @@ const UPGRADES: Record<number, string[]> = {
   ],
   // The tickets already there stay as they are: only new ones go through the rewrite.
   12: ['ALTER TABLE tickets ADD COLUMN pending_rewrite TEXT'],
+  13: [
+    `ALTER TABLE apps ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'`,
+    // Tags were free text: they become lowercase, and each app allows the ones its tickets carry, colored in
+    // alphabetical order.
+    `UPDATE tickets SET tags = (SELECT json_group_array(DISTINCT lower(trim(value))) FROM json_each(tickets.tags)
+       WHERE trim(value) != '') WHERE tags != '[]'`,
+    `UPDATE apps SET tags = (
+       SELECT json_group_array(json_object('name', used.name, 'color', palette.column2) ORDER BY used.rank)
+       FROM (SELECT name, row_number() OVER (ORDER BY name) - 1 AS rank
+             FROM (SELECT DISTINCT value AS name FROM tickets, json_each(tickets.tags) WHERE tickets.app = apps.key))
+         AS used
+       JOIN ${TAG_PALETTE} AS palette ON palette.column1 = used.rank % ${TAG_COLORS.length})`,
+  ],
 };
 
 export function openStore(home: string = docketHome()): Store {

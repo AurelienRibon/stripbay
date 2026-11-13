@@ -72,7 +72,14 @@ export interface App {
   paths: string[]; // directory prefixes used to infer the app from a cwd
   private: boolean; // left out of the web UI while it hides private apps (screenshots)
   manualMerge: boolean; // the owner merges pull requests on GitHub himself: Docket never merges them
+  tags: AppTag[]; // the only tags its tickets may carry
   createdAt: string;
+}
+
+// A tag the tickets of an app may carry, with the color it always shows in.
+export interface AppTag {
+  name: string; // lowercase: "ingest"
+  color: string; // hex, set once when the tag is added (tag-rules.ts)
 }
 
 export interface AppWithCounts extends App {
@@ -94,6 +101,7 @@ export interface NewApp {
   paths?: string[];
   private?: boolean;
   manualMerge?: boolean;
+  tags?: string[];
 }
 
 // Body of PATCH /api/apps/:key. A new prefix renames the app's tickets, their former ids still find them.
@@ -106,6 +114,7 @@ export interface AppPatch {
   paths?: string[];
   private?: boolean;
   manualMerge?: boolean;
+  tags?: string[]; // the whole list: a tag still there keeps its color, a tag gone leaves the tickets
 }
 
 export interface Ticket {
@@ -117,7 +126,7 @@ export interface Ticket {
   priority: Priority;
   title: string;
   body: string; // markdown
-  tags: string[];
+  tags: string[]; // names of tags of its app
   branch: string | null;
   slug: string | null; // a few English words naming it, for its branch: chart-flicker-on-phones
   createdBy: Author;
@@ -159,6 +168,7 @@ export interface TicketSummary extends Ticket {
 }
 
 export interface TicketDetail extends Ticket {
+  appTags: string[]; // the tags its app allows
   events: TicketEvent[]; // oldest first
   sessions: TicketSession[];
   prs: PullRequest[]; // oldest link first

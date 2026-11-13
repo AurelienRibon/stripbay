@@ -9,8 +9,10 @@ import type { LiveMap } from './live';
 import { dropOrphanPrs, MERGE_BLOCKED_SQL, prsByTicket, setPrApproval, ticketPrs } from './prs';
 import { pendingRewriteOf } from './rewrite';
 import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
+import { tagChangeTitle, tagNames } from './tag-rules';
 import {
   PRIORITIES,
+  type App,
   type Author,
   type EventKind,
   type NewTicket,
@@ -24,7 +26,7 @@ import {
   type TicketSummary,
   type TicketType,
 } from './types';
-import { cleanTags, parseStringList, requireText } from './validate';
+import { parseStringList, requireText } from './validate';
 
 export interface TicketFilter {
   app?: string; // App.key
@@ -65,7 +67,7 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
         input.priority ?? 'normal',
         title,
         input.body ?? '',
-        JSON.stringify(cleanTags(input.tags ?? [])),
+        JSON.stringify(allowedTags(app, input.tags ?? [])),
         caller.author,
         at,
         at,
@@ -99,6 +101,7 @@ export function getTicketDetail(store: Store, ref: string, live: LiveMap): Ticke
   const ticket = getTicket(store, ref);
   return {
     ...ticket,
+    appTags: getApp(store, ticket.app).tags.map((tag) => tag.name),
     events: listEvents(store, ticket.id),
     sessions: ticketSessions(store, ticket.id, live),
     prs: ticketPrs(store, ticket.id),
@@ -134,7 +137,7 @@ export function updateTicket(store: Store, ref: string, patch: TicketPatch, call
     const id = getTicket(store, ref).id;
     recordAgent(store, id, caller, at); // before the update, so an explicit branch in the patch wins
     const ticket = getTicket(store, id);
-    const next = applyPatch(ticket, patch);
+    const next = applyPatch(ticket, patch, getApp(store, ticket.app));
     store.db
       .query(
         `UPDATE tickets
@@ -142,6 +145,9 @@ export function updateTicket(store: Store, ref: string, patch: TicketPatch, call
          WHERE id = ?`,
       )
       .run(next.title, next.body, next.type, next.priority, JSON.stringify(next.tags), next.branch, at, ticket.id);
+    if (!sameTags(ticket.tags, next.tags)) {
+      insertEvent(store, ticket.id, { kind: 'system', title: tagChangeTitle(ticket.tags, next.tags) }, caller, at);
+    }
     if (patch.status) changeStatus(store, ticket, patch.status, caller, at);
     return getTicket(store, ticket.id);
   });
@@ -241,16 +247,31 @@ function allocateSeq(store: Store, appKey: string): number {
   return row.seq;
 }
 
-function applyPatch(ticket: Ticket, patch: TicketPatch): Ticket {
+function applyPatch(ticket: Ticket, patch: TicketPatch, app: App): Ticket {
   return {
     ...ticket,
     title: patch.title === undefined ? ticket.title : requireText(patch.title, 'Title'),
     body: patch.body ?? ticket.body,
     type: patch.type ?? ticket.type,
     priority: patch.priority ?? ticket.priority,
-    tags: patch.tags === undefined ? ticket.tags : cleanTags(patch.tags),
+    tags: patch.tags === undefined ? ticket.tags : allowedTags(app, patch.tags),
     branch: patch.branch === undefined ? ticket.branch : patch.branch?.trim() || null,
   };
+}
+
+// The tags given, when the app has them all: an agent never makes one up.
+function allowedTags(app: App, values: string[]): string[] {
+  const names = tagNames(values);
+  const allowed = app.tags.map((tag) => tag.name);
+  const unknown = names.filter((name) => !allowed.includes(name));
+  if (!unknown.length) return names;
+  const which = unknown.map((name) => `"${name}"`).join(', ');
+  const valid = allowed.length ? `its tags: ${allowed.join(', ')}` : 'it has none yet, the owner sets them';
+  throw new DocketError('invalid', `Unknown ${unknown.length > 1 ? 'tags' : 'tag'} ${which} for ${app.key}, ${valid}`);
+}
+
+function sameTags(before: string[], after: string[]): boolean {
+  return before.length === after.length && before.every((tag, index) => tag === after[index]);
 }
 
 function filterSql(filter: TicketFilter): { where: string; params: SQLQueryBindings[] } {
@@ -264,7 +285,7 @@ function filterSql(filter: TicketFilter): { where: string; params: SQLQueryBindi
   if (filter.statuses?.length) add('t.status IN (SELECT value FROM json_each(?))', JSON.stringify(filter.statuses));
   else if (filter.openOnly) add(`t.status NOT IN ('done', 'dropped')`);
   if (filter.type) add('t.type = ?', filter.type);
-  if (filter.tag) add('EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ?)', filter.tag);
+  if (filter.tag) add('EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ?)', filter.tag.trim().toLowerCase());
   if (filter.mergeBlocked) add(MERGE_BLOCKED_SQL);
   return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
 }
