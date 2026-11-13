@@ -1,18 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
+import { appOfTicketId } from '../composables/apps';
 import { visibleTicketPrefixes } from '../composables/privacy';
 import { renderMarkdown } from '../lib/markdown';
 
-// Sanitised markdown, ticket ids linked to their page. With `interactive`, task checkboxes emit `toggle-task`
-// with their source line.
-const props = defineProps<{ source: string; interactive?: boolean; small?: boolean }>();
+// Sanitised markdown, ticket ids linked to their page. Written on a ticket (`ticketId`), #12 links to the pull
+// request 12 of its app's repository. With `interactive`, task checkboxes emit `toggle-task` with their source line.
+const props = defineProps<{ source: string; ticketId?: string; interactive?: boolean; small?: boolean }>();
 const emit = defineEmits<{ 'toggle-task': [line: number] }>();
 
 const router = useRouter();
 
+const pullsUrl = computed(() => (props.ticketId && appOfTicketId(props.ticketId)?.pullsUrl) || null);
+
 const html = computed(() =>
-  renderMarkdown(props.source, { interactive: props.interactive, ticketPrefixes: visibleTicketPrefixes.value }),
+  renderMarkdown(props.source, {
+    interactive: props.interactive,
+    refs: { ticketPrefixes: visibleTicketPrefixes.value, pullsUrl: pullsUrl.value },
+  }),
 );
 
 function onClick(event: MouseEvent): void {

@@ -57,7 +57,7 @@ const merge = computed(() => {
 
     <template v-if="blocked">
       <p v-if="pivot" class="title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
-      <MarkdownView v-if="pivot?.body" :source="pivot.body" small />
+      <MarkdownView v-if="pivot?.body" :source="pivot.body" :ticket-id="ticket.id" small />
       <EntryComposer
         :ticket-id="ticket.id"
         submit-label="Answer"

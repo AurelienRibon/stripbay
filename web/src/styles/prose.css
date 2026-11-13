@@ -42,9 +42,23 @@
   text-decoration-color: currentColor;
 }
 
-/* A ticket id never breaks at its dash. */
+/* A ticket id reads as ink, apart from web links, and never breaks at its dash. */
 .prose a.ticket-ref {
+  color: var(--ink);
+  font-weight: 500;
   white-space: nowrap;
+  text-decoration-color: var(--ink-4);
+}
+
+/* A pull request takes GitHub's own link blue. */
+.prose a.pr-ref {
+  color: light-dark(#0969da, #4493f8);
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.prose a.ticket-ref:hover,
+.prose a.pr-ref:hover {
+  text-decoration-color: currentColor;
 }
 
 .prose ul,
