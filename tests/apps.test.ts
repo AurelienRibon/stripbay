@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   createApp,
@@ -11,10 +11,16 @@ import {
   resolveApp,
   updateApp,
 } from '../src/core/apps';
+import { artifactPath, type Attachment } from '../src/core/artifacts';
+import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
-import { openStore } from '../src/core/db';
-import { createTicket, deleteTicket } from '../src/core/tickets';
-import { tempDir, testStore } from './helpers';
+import { nowIso, openStore } from '../src/core/db';
+import { startListening } from '../src/core/listeners';
+import { linkPr } from '../src/core/prs';
+import { createTicket, deleteTicket, getTicket, getTicketDetail } from '../src/core/tickets';
+import { agent, NO_LIVE, tempDir, testStore } from './helpers';
+
+const PR = 'https://github.com/acme/stoic/pull/7';
 
 describe('apps', () => {
   test('are found by key or prefix, case-insensitive', () => {
@@ -56,6 +62,54 @@ describe('apps', () => {
     expect(updateApp(store, 'stoic', { paths: ['/c'] }).paths).toEqual(['/c']);
   });
 
+  test('renamed, take their tickets along, which answer to their former ids too', () => {
+    const store = testStore();
+    const first = createTicket(store, { app: 'stoic', title: 'a' }, USER, [png('shot.png')]).id;
+    createTicket(store, { app: 'stoic', title: 'b' }, USER);
+    linkPr(store, first, PR, USER, nowIso());
+    claimTicket(store, first, agent('s1'), NO_LIVE);
+
+    const renamed = updateApp(store, 'Stoic', { key: 'pitch', prefix: 'stpi', name: 'STOIC Pitch' });
+    expect(renamed).toMatchObject({ key: 'pitch', prefix: 'STPI', name: 'STOIC Pitch' });
+    const detail = getTicketDetail(store, 'stoic-1', NO_LIVE);
+    expect(detail).toMatchObject({ id: 'STPI-1', app: 'pitch', status: 'doing' });
+    expect(detail.prs.map((pr) => pr.url)).toEqual([PR]);
+    expect(detail.sessions.map((session) => session.sessionId)).toEqual(['s1']);
+    const artifact = detail.events[0]?.artifacts[0];
+    expect(artifact && existsSync(artifactPath(store.home, artifact) ?? '')).toBe(true);
+    expect(getTicket(store, 'STPI-2').title).toBe('b');
+    expect(createTicket(store, { app: 'pitch', title: 'c' }, USER).id).toBe('STPI-3');
+    expect(listAppsWithCounts(store)[0]?.counts.doing).toBe(1);
+  });
+
+  test('keep a former prefix their tickets carried, and get it back on request', () => {
+    const store = testStore();
+    createTicket(store, { app: 'stoic', title: 'a' }, USER);
+    createApp(store, { key: 'live', name: 'STOIC Live', prefix: 'STOICLIVE' });
+    updateApp(store, 'live', { prefix: 'STLI' }); // no ticket carried STOICLIVE: it is free again
+    expect(createApp(store, { key: 'big', name: 'Big', prefix: 'STOICLIVE' }).prefix).toBe('STOICLIVE');
+
+    updateApp(store, 'stoic', { prefix: 'ST' });
+    expect(() => createApp(store, { key: 'other', name: 'x', prefix: 'STOIC' })).toThrow('already uses');
+    expect(() => updateApp(store, 'live', { prefix: 'STOIC' })).toThrow('already uses');
+    expect(() => updateApp(store, 'live', { key: 'stoic', prefix: 'ST' })).toThrow('already uses');
+    expect(() => updateApp(store, 'live', { key: 'B@d' })).toThrow('Invalid app key');
+
+    updateApp(store, 'stoic', { prefix: 'stoic' });
+    expect(getTicket(store, 'ST-1').id).toBe('STOIC-1');
+    expect(createApp(store, { key: 'other', name: 'x', prefix: 'TIC' }).prefix).toBe('TIC');
+  });
+
+  test('keep their prefix while an agent listens on one of their tickets', async () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 'a' }, USER);
+    claimTicket(store, id, agent('s1'), NO_LIVE);
+    startListening(store, [id], 's1', process.pid, nowIso());
+    expect(() => updateApp(store, 'stoic', { prefix: 'ST' })).toThrow('An agent listens on STOIC-1');
+    expect(updateApp(store, 'stoic', { key: 'st', name: 'Stoic' }).key).toBe('st');
+    expect(getTicket(store, id).app).toBe('st');
+  });
+
   test('are deleted only when they have no tickets', () => {
     const store = testStore();
     const ticket = createTicket(store, { app: 'stoic', title: 'a' }, USER);
@@ -87,3 +141,7 @@ describe('apps', () => {
     expect(app?.counts).toMatchObject({ todo: 1, backlog: 1, doing: 0, done: 0 });
   });
 });
+
+function png(name: string): Attachment {
+  return { type: 'bytes', name, data: new Uint8Array([137, 80, 78, 71]), caption: '' };
+}

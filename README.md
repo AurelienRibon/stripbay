@@ -35,6 +35,7 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket app add <key> --name <n> --prefix <P> [--path <dir>]...` | Register an app (paths infer the app from the cwd)    |
 | `docket app edit <key> [--name] [--color] [--path]... [--desc]`  | Edit an app (`--path` replaces the list)              |
 | `docket app edit <key> --manual-merge\|--auto-merge`             | Who merges the app's pull requests: you, or Docket    |
+| `docket app edit <key> [--key <k>] [--prefix <P>]`               | Rename an app, its tickets take the new prefix        |
 | `docket add [app] "<title>" [-t type] [-p priority] [--body]`    | Create a ticket                                       |
 | `docket list [app] [-t] [-s a,b] [--tag] [--search] [--all]`     | List tickets, open ones by default                    |
 | `docket show <id> [--events N\|all]`                             | Ticket, timeline and artifact paths                   |

@@ -15,6 +15,13 @@ CREATE TABLE IF NOT EXISTS apps (
   manual_merge INTEGER NOT NULL DEFAULT 0 -- 1: the owner merges pull requests himself, Docket never does
 );
 
+-- Prefixes an app had before its current one, when tickets carried them: their ids still find the tickets, and
+-- no other app takes them.
+CREATE TABLE IF NOT EXISTS former_prefixes (
+  prefix TEXT PRIMARY KEY,
+  app    TEXT NOT NULL REFERENCES apps(key) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS tickets (
   id         TEXT PRIMARY KEY,
   app        TEXT NOT NULL REFERENCES apps(key),

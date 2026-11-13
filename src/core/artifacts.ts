@@ -1,4 +1,4 @@
-import { constants, copyFileSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import type { Store } from './db';
 import { DocketError } from './errors';
@@ -68,6 +68,12 @@ export function artifactsByEvent(store: Store, eventIds: number[]): Map<number, 
 
 export function removeTicketArtifacts(store: Store, ticketId: string): void {
   rmSync(ticketArtifactsDir(store.home, ticketId), { recursive: true, force: true });
+}
+
+// Follows a ticket renamed with its app's prefix.
+export function moveTicketArtifacts(home: string, fromId: string, toId: string): void {
+  const from = ticketArtifactsDir(home, fromId);
+  if (existsSync(from)) renameSync(from, ticketArtifactsDir(home, toId));
 }
 
 // Stored files live at <home><url>: the URL path mirrors the layout of the data dir.
