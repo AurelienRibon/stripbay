@@ -1,19 +1,22 @@
 <script setup lang="ts">
+import { MessageSquareText } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
 import CopyButton from '../components/CopyButton.vue';
 import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
+import { useOverlay } from '../composables/overlay';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
 import { resumeCommand, sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
-// A Claude Code session that worked on the ticket, the command that resumes it and, while it runs in the
-// background, a way to stop it.
+// A Claude Code session that worked on the ticket: its conversation, the command that resumes it and,
+// while it runs in the background, a way to stop it.
 const props = defineProps<{ session: TicketSession }>();
 
 const command = computed(() => resumeCommand(props.session));
+const conversation = useOverlay('conversation');
 </script>
 
 <template>
@@ -32,8 +35,17 @@ const command = computed(() => resumeCommand(props.session));
     </p>
     <p class="seen">Last seen <RelTime :at="session.lastSeenAt" /></p>
     <div class="actions">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        title="Read what the agent was asked, said and did"
+        @click="conversation.open(session.sessionId)"
+      >
+        <MessageSquareText />
+        Conversation
+      </button>
       <CopyButton :text="command" label="Copy resume command" :title="command" />
-      <StopAgent v-if="session.live?.jobId" :session="session" />
+      <span v-if="session.live?.jobId" class="stop"><StopAgent :session="session" /></span>
     </div>
   </div>
 </template>
@@ -90,7 +102,11 @@ const command = computed(() => resumeCommand(props.session));
 
 .actions {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   margin: 4px -8px 0;
+}
+
+.stop {
+  margin-left: auto;
 }
 </style>

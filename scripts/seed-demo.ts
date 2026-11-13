@@ -25,6 +25,7 @@ import {
   type DemoTicket,
   type Step,
 } from './demo/tickets';
+import { writeTranscripts } from './demo/transcripts';
 
 // Wipes $DOCKET_HOME and fills it with demo data to develop and screenshot the web UI:
 //   DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts
@@ -63,6 +64,7 @@ await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
 for (const [launch, times] of DEMO_LAUNCHES) for (let i = 0; i < times; i++) recordLaunch(store, launch);
 writeLiveSessions(join(home, 'claude', 'sessions'));
+writeTranscripts(store, join(home, 'claude', 'projects'), busySessions());
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
   DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_GH=${DEMO_GH} DOCKET_CLAUDE=${DEMO_CLAUDE} \\
@@ -164,6 +166,12 @@ function writeLiveSessions(dir: string): void {
       JSON.stringify({ ...file, updatedAt: Date.now() - index * 47_000 }),
     );
   });
+}
+
+function busySessions(): Set<string> {
+  return new Set(
+    Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.live === 'busy' ? [sessionId(key)] : [])),
+  );
 }
 
 function agent(key: string): AgentCaller {

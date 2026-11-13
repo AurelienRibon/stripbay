@@ -1,5 +1,6 @@
 import type { BunRequest } from 'bun';
 import { agentPresets } from '../core/agent-presets';
+import { ticketConversation } from '../core/conversation';
 import { DocketError } from '../core/errors';
 import { launchAgent, stopAgent } from '../core/launch';
 import { getTicket, getTicketDetail } from '../core/tickets';
@@ -25,6 +26,12 @@ export function agentRoutes(ctx: ServerContext) {
         }
         return json(getTicketDetail(ctx.store, id, ctx.readLive()), 201);
       }),
+    },
+    // Fetched when the conversation panel opens, and again while the session runs.
+    '/api/tickets/:id/sessions/:sessionId/conversation': {
+      GET: guarded(ctx, (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/conversation'>) =>
+        json(ticketConversation(ctx.store, req.params.id, req.params.sessionId)),
+      ),
     },
     '/api/tickets/:id/sessions/:sessionId/stop': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/stop'>) => {

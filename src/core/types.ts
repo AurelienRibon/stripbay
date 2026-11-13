@@ -254,6 +254,41 @@ export interface LiveState {
   jobId: string | null; // a background session's id for `claude stop`, null for one in a terminal
 }
 
+// A step of a session's conversation, read from its Claude Code transcript.
+export type ConversationEntry = ConversationPrompt | ConversationReply | ConversationTool | ConversationNotice;
+
+// What the agent was asked: the launch prompt, or what the owner typed.
+export interface ConversationPrompt {
+  kind: 'prompt';
+  at: string;
+  text: string;
+}
+
+// What the agent wrote, in markdown.
+export interface ConversationReply {
+  kind: 'reply';
+  at: string;
+  text: string;
+}
+
+// A tool the agent called, with the start of its input and output.
+export interface ConversationTool {
+  kind: 'tool';
+  at: string;
+  name: string;
+  summary: string; // one line: the description of a command, a path, a pattern...
+  input: string;
+  output: string | null; // null while the tool runs
+  error: boolean;
+}
+
+// Something that happened to the session: an event that woke it up, a compaction of its context.
+export interface ConversationNotice {
+  kind: 'notice';
+  at: string;
+  text: string;
+}
+
 export interface ActivityItem extends TicketEvent {
   ticketTitle: string;
   app: string;

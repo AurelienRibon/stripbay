@@ -1,0 +1,175 @@
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { claudeProjectsDir } from './config';
+import type { Store } from './db';
+import { DocketError } from './errors';
+import { workedOn } from './sessions';
+import { getTicket } from './tickets';
+import type { ConversationEntry, ConversationTool } from './types';
+import { isRecord } from './validate';
+
+// The conversation of a Claude Code session, read from the transcript Claude Code writes as it goes:
+// `<projects>/<folder of the working directory>/<session id>.jsonl`, one JSON record per line. Like the
+// live session files, the format is internal to Claude Code: only the messages are read (they follow the
+// Messages API), anything else is skipped, never an error. Tool inputs and outputs are cut to their start.
+
+const CUT_AT = 2000;
+const SUMMARY_KEYS = ['description', 'file_path', 'notebook_path', 'pattern', 'query', 'url', 'skill', 'command'];
+
+// Only the sessions that worked on the ticket: the panel opens no other transcript.
+export function ticketConversation(store: Store, ref: string, sessionId: string): ConversationEntry[] {
+  const ticket = getTicket(store, ref);
+  if (!workedOn(store, ticket.id, sessionId)) {
+    throw new DocketError('not_found', `No session ${sessionId} worked on ${ticket.id}`);
+  }
+  return readConversation(sessionId);
+}
+
+export function readConversation(sessionId: string, dir: string = claudeProjectsDir()): ConversationEntry[] {
+  const path = transcriptPath(sessionId, dir);
+  if (!path) throw new DocketError('not_found', `Claude Code keeps no transcript of the session ${sessionId}`);
+  const entries: ConversationEntry[] = [];
+  const tools = new Map<string, ConversationTool>();
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    const record = parseRecord(line);
+    if (record && record.isSidechain !== true) entries.push(...recordEntries(record, tools));
+  }
+  return entries;
+}
+
+type JsonRecord = Record<string, unknown>;
+
+// The folder depends on where the session started (a worktree, the main checkout): look in all of them.
+function transcriptPath(sessionId: string, dir: string): string | null {
+  if (!/^[\w-]+$/.test(sessionId)) return null;
+  const paths = listFolders(dir)
+    .map((folder) => join(dir, folder, `${sessionId}.jsonl`))
+    .filter((path) => existsSync(path));
+  return paths.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
+}
+
+function listFolders(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+// The last line may be half written while the session works.
+function parseRecord(line: string): JsonRecord | null {
+  try {
+    const data: unknown = JSON.parse(line);
+    return isRecord(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function recordEntries(record: JsonRecord, tools: Map<string, ConversationTool>): ConversationEntry[] {
+  const at = typeof record.timestamp === 'string' ? record.timestamp : '';
+  const message = isRecord(record.message) ? record.message : {};
+  const cwd = typeof record.cwd === 'string' ? record.cwd : '';
+  if (record.type === 'assistant') return assistantEntries(blocksOf(message.content), at, cwd, tools);
+  if (record.type === 'user') {
+    collectToolResults(blocksOf(message.content), tools);
+    return turnEntries(record, textOf(message.content), at);
+  }
+  // A message sent while the agent was busy reaches it this way.
+  if (record.type === 'attachment' && isRecord(record.attachment) && record.attachment.type === 'queued_command') {
+    return turnEntries(record.attachment, textOf(record.attachment.prompt), at);
+  }
+  return [];
+}
+
+function assistantEntries(
+  blocks: JsonRecord[],
+  at: string,
+  cwd: string,
+  tools: Map<string, ConversationTool>,
+): ConversationEntry[] {
+  return blocks.flatMap((block): ConversationEntry[] => {
+    if (block.type === 'text' && typeof block.text === 'string' && block.text.trim()) {
+      return [{ kind: 'reply', at, text: block.text }];
+    }
+    if (block.type !== 'tool_use' || typeof block.id !== 'string' || typeof block.name !== 'string') return [];
+    const input = isRecord(block.input) ? block.input : {};
+    const tool: ConversationTool = {
+      kind: 'tool',
+      at,
+      name: block.name,
+      summary: toolSummary(input, cwd),
+      input: cut(typeof input.command === 'string' ? input.command : JSON.stringify(input, null, 2)),
+      output: null,
+      error: false,
+    };
+    tools.set(block.id, tool);
+    return [tool];
+  });
+}
+
+function collectToolResults(blocks: JsonRecord[], tools: Map<string, ConversationTool>): void {
+  for (const block of blocks) {
+    const tool = block.type === 'tool_result' && typeof block.tool_use_id === 'string' && tools.get(block.tool_use_id);
+    if (!tool) continue;
+    const images = blocksOf(block.content).some((each) => each.type === 'image');
+    tool.output = cut(textOf(block.content) || (images ? '[image]' : ''));
+    tool.error = block.is_error === true;
+  }
+}
+
+// A user turn is what the owner typed (or the launch prompt), an event that woke the agent up, or text
+// Claude Code injected that nobody wrote (skills, reminders, command outputs).
+function turnEntries(turn: JsonRecord, text: string, at: string): ConversationEntry[] {
+  if (turn.isCompactSummary === true) return [{ kind: 'notice', at, text: 'Context compacted' }];
+  if (!text || turn.isMeta === true) return [];
+  const origin = isRecord(turn.origin) && typeof turn.origin.kind === 'string' ? turn.origin.kind : null;
+  if (origin === 'task-notification') return [{ kind: 'notice', at, text: notificationSummary(text) }];
+  // Transcripts written before `origin` existed: injected text comes in tags.
+  if (origin === 'human' || (origin === null && !text.startsWith('<'))) {
+    return [{ kind: 'prompt', at, text: promptText(text) }];
+  }
+  return [];
+}
+
+function blocksOf(content: unknown): JsonRecord[] {
+  return Array.isArray(content) ? content.filter(isRecord) : [];
+}
+
+function textOf(content: unknown): string {
+  if (typeof content === 'string') return content;
+  return blocksOf(content)
+    .flatMap((block) => (block.type === 'text' && typeof block.text === 'string' ? [block.text] : []))
+    .join('\n');
+}
+
+// The first of the usual inputs that says what the call is about, relative to the session's folder.
+function toolSummary(input: JsonRecord, cwd: string): string {
+  const value = SUMMARY_KEYS.map((key) => input[key]).find((each) => typeof each === 'string' && each.trim());
+  const line = typeof value === 'string' ? (value.trim().split('\n')[0] ?? '') : '';
+  return cwd && line.startsWith(`${cwd}/`) ? line.slice(cwd.length + 1) : line;
+}
+
+// A slash command reads as typed: "/docket Work on DOCK-42...".
+function promptText(text: string): string {
+  const name = /<command-name>([\s\S]*?)<\/command-name>/.exec(text)?.[1];
+  if (!name) return text;
+  const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(text)?.[1] ?? '';
+  return `${name.trim()} ${args.trim()}`.trim();
+}
+
+function notificationSummary(text: string): string {
+  const summary = /<summary>([\s\S]*?)<\/summary>/.exec(text)?.[1]?.trim();
+  return (
+    summary ||
+    text
+      .replace(/<[^>]+>/g, ' ')
+      .trim()
+      .split('\n')[0] ||
+    'Notification'
+  );
+}
+
+function cut(text: string): string {
+  return text.length > CUT_AT ? `${text.slice(0, CUT_AT)}\n… ${text.length - CUT_AT} more characters` : text;
+}
