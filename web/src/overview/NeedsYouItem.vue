@@ -10,6 +10,7 @@ import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
+import { injectNonBreakingSpaces } from '../lib/format';
 import type { Tone } from '../lib/meta';
 import { awaitingMerge } from '../lib/prs';
 import ArtifactThumb from '../ticket/ArtifactThumb.vue';
@@ -60,13 +61,13 @@ const MODES: Partial<Record<TicketStatus, { label: string; tone: Tone }>> & { re
       <RelTime :at="(ticket.status === 'done' ? null : pivot?.createdAt) ?? ticket.updatedAt" class="time" />
     </header>
 
-    <RouterLink :to="`/t/${ticket.id}`" class="title" data-nav>{{ ticket.title }}</RouterLink>
+    <RouterLink :to="`/t/${ticket.id}`" class="title" data-nav>{{ injectNonBreakingSpaces(ticket.title) }}</RouterLink>
 
     <div v-if="ticket.status === 'done'" class="pivot">
       <MergeStatus :ticket-id="ticket.id" :prs="unmerged" />
     </div>
     <div v-else-if="pivot" class="pivot">
-      <p class="pivot-title">{{ pivot.title }}</p>
+      <p class="pivot-title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
       <MarkdownView v-if="pivot.body" :source="pivot.body" small class="pivot-body" />
       <div v-if="pivot.artifacts.length" class="thumbs">
         <ArtifactThumb

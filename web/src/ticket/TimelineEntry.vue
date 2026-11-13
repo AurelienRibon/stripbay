@@ -4,6 +4,7 @@ import type { Artifact, TicketEvent } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
 import { entryMarkdown } from '../lib/entry';
+import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
 import ArtifactList from './ArtifactList.vue';
 import SystemLine from './SystemLine.vue';
@@ -29,7 +30,7 @@ const author = computed(() => (props.event.author === 'user' ? 'You' : 'Agent'))
       </header>
       <MarkdownView v-if="event.kind === 'comment'" :source="entryMarkdown(event)" small class="comment" />
       <template v-else>
-        <h3 class="title">{{ event.title }}</h3>
+        <h3 class="title">{{ injectNonBreakingSpaces(event.title) }}</h3>
         <MarkdownView v-if="event.body" :source="event.body" small class="body" />
       </template>
       <ArtifactList

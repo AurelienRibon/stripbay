@@ -1,3 +1,9 @@
+// French typography for text that wraps: the space before ! ? ; : » and the one after « become
+// non-breaking, so the mark never starts a line on its own.
+export function injectNonBreakingSpaces(text: string): string {
+  return text.replace(/ ([!?;:»])/g, ' $1').replace(/« /g, '« ');
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

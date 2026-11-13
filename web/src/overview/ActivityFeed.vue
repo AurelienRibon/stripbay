@@ -4,6 +4,7 @@ import type { ActivityItem } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { appsByKey } from '../composables/apps';
+import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
 import { dayLabel, now } from '../lib/time';
 
@@ -31,7 +32,7 @@ const days = computed(() => {
         <span class="text">
           <span class="title">
             <span v-if="item.author === 'user'" class="you">You:</span>
-            {{ item.title }}
+            {{ injectNonBreakingSpaces(item.title) }}
           </span>
           <span class="ticket">
             <AppDot :color="appsByKey.get(item.app)?.color ?? 'transparent'" :size="6" />
