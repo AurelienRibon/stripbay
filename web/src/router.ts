@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import AgentsView from './views/AgentsView.vue';
 import AppView from './views/AppView.vue';
 import NotFoundView from './views/NotFoundView.vue';
 import OverviewView from './views/OverviewView.vue';
@@ -9,6 +10,7 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', name: 'overview', component: OverviewView },
+    { path: '/agents', name: 'agents', component: AgentsView },
     { path: '/a/:appKey', name: 'app', component: AppView, props: true },
     { path: '/t/:ticketId', name: 'ticket', component: TicketView, props: true },
     { path: '/:rest(.*)*', name: 'not-found', component: NotFoundView },

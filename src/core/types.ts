@@ -325,7 +325,7 @@ export interface Agent {
   branch: string | null; // as it last told Docket, null for a session no ticket knows
   live: LiveState | null; // null when it is not running anymore
   launched: boolean; // Docket started it, from a ticket
-  activeAt: string; // its last sign of life: its session file changed, or it ran a docket command
+  activeAt: string; // when it was last seen: its session file changed, or it ran a docket command
   tickets: AgentTicket[]; // the open ones first, then the one it wrote on last
   lastEntry: AgentEntry | null; // the last journal entry it wrote
 }

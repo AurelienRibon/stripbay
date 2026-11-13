@@ -9,7 +9,7 @@ export type Presence = 'listening' | 'needs-you' | 'deaf';
 // What Claude Code reports for a session stopped on the owner.
 const STOPPED_ON_OWNER = 'waiting';
 // Where a ticket is in an agent's hands, or back from them: with nobody listening, something is missing.
-const AGENT_WORK: ReadonlySet<TicketStatus> = new Set(['doing', 'review', 'blocked']);
+export const AGENT_WORK: ReadonlySet<TicketStatus> = new Set(['doing', 'review', 'blocked']);
 
 // Null for a session that ended: it is not there to hear anything.
 export function sessionPresence(session: TicketSession): Presence | null {

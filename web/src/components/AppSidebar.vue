@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LayoutGrid, Plus } from 'lucide-vue-next';
+import { Bot, LayoutGrid, Plus } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { apps, needsYouCount, openCount } from '../composables/apps';
@@ -40,6 +40,10 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
         <LayoutGrid class="item-icon" />
         <span class="item-name">Overview</span>
         <span v-if="totalNeedsYou" class="attention num" :title="`${totalNeedsYou} need you`">{{ totalNeedsYou }}</span>
+      </RouterLink>
+      <RouterLink to="/agents" class="item" active-class="active">
+        <Bot class="item-icon" />
+        <span class="item-name">Agents</span>
       </RouterLink>
 
       <h2 class="group">
