@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { awaitsAgent } from '../../../src/core/launch-rules';
+import { isLaunchable } from '../../../src/core/launch-rules';
 import type { TicketDetail } from '../../../src/core/types';
 import CopyButton from '../components/CopyButton.vue';
 import { useReturnToList } from '../composables/leave';
@@ -20,7 +20,12 @@ const conversationSession = computed(
   () => props.ticket.sessions.find((session) => session.sessionId === conversation.value.value) ?? null,
 );
 
-const launchable = computed(() => awaitsAgent(props.ticket));
+// A ticket still to do, or one in progress whose agent is gone.
+const launchable = computed(
+  () =>
+    isLaunchable(props.ticket.status) &&
+    !(props.ticket.status === 'doing' && props.ticket.sessions.some((session) => session.live)),
+);
 
 // From the app's list, where the user sees the ticket move to Doing as the agent takes it.
 function leave(): Promise<void> {

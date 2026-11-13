@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { LoaderCircle, Paperclip } from 'lucide-vue-next';
+import { ArrowUp, LoaderCircle, Paperclip } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
-import { awaitsAgent } from '../../../src/core/launch-rules';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
@@ -22,7 +21,8 @@ import StatusMenu from './StatusMenu.vue';
 import TypeIcon from './TypeIcon.vue';
 
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
-// priority change in place, a ticket in review is approved from here, and an agent is launched on one to do.
+// priority change in place, a ticket in review is approved from here, an agent is launched on one to do and one
+// in the backlog is moved to Todo.
 // A spinner before the title says a language model is rewriting it. `merged`: its merge just finished, it says
 // so a moment before it leaves for Closed.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean; merged?: boolean }>();
@@ -33,7 +33,6 @@ const app = computed(() => appsByKey.value.get(props.ticket.app));
 const closed = computed(
   () => CLOSED.has(props.ticket.status) && !props.merged && !awaitingMerge(props.ticket, app.value).length,
 );
-const launchable = computed(() => awaitsAgent(props.ticket));
 
 async function setStatus(status: TicketStatus): Promise<void> {
   if (await attempt(() => updateTicket(props.ticket.id, { status }))) requestRefresh();
@@ -71,7 +70,12 @@ async function setPriority(priority: Priority): Promise<void> {
     </span>
 
     <RelTime :at="ticket.updatedAt" class="time" />
-    <QuickLaunch v-if="launchable" :ticket="ticket" class="quick" />
+    <span v-if="ticket.status === 'todo' || ticket.status === 'backlog'" class="quick">
+      <QuickLaunch v-if="ticket.status === 'todo'" :ticket="ticket" />
+      <button v-else type="button" class="btn btn-sm" title="Move it to Todo" @click="setStatus('todo')">
+        <ArrowUp /><span class="label">Todo</span>
+      </button>
+    </span>
   </div>
 </template>
 
@@ -190,22 +194,25 @@ async function setPriority(priority: Priority): Promise<void> {
   transition: opacity 120ms var(--ease-out);
 }
 
-/* On a ticket an agent can take, the time gives its place to the launch button while the row is pointed at. */
+/* The time gives its place to the quick action while the row is pointed at: launch an agent on a ticket to do,
+   move one of the backlog to Todo. */
 .quick {
   position: absolute;
   inset: 0 12px 0 auto;
   z-index: 1;
+  display: flex;
+  align-items: center;
   opacity: 0;
   transition: opacity 120ms var(--ease-out);
 }
 
 .row:is(:hover, :focus-within) .quick,
-.quick.open {
+.quick:has(.open) {
   opacity: 1;
 }
 
 .row:is(:hover, :focus-within):has(.quick) .time,
-.row:has(.quick.open) .time {
+.row:has(.quick .open) .time {
   opacity: 0;
 }
 
@@ -214,7 +221,7 @@ async function setPriority(priority: Priority): Promise<void> {
     grid-template-columns: 24px 76px 24px 16px minmax(0, 1fr) auto 64px;
   }
 
-  /* The shorter time leaves room for the icon of the launch button only. */
+  /* The shorter time leaves room for the icon of the quick action only. */
   .quick :deep(.label) {
     display: none;
   }

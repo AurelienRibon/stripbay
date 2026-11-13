@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { awaitsAgent } from '../src/core/launch-rules';
 import { effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
 import { popoverSpot } from '../web/src/lib/popover-spot';
@@ -82,18 +81,7 @@ describe('non-breaking spaces', () => {
   });
 });
 
-describe('quick launch', () => {
-  const gone = ticketSession('gone', 0);
-  const live = { ...gone, live: running('busy') };
-
-  test('is offered on a ticket to do, and in progress only once its agent is gone', () => {
-    expect(awaitsAgent({ status: 'todo', sessions: [] })).toBe(true);
-    expect(awaitsAgent({ status: 'backlog', sessions: [live] })).toBe(true);
-    expect(awaitsAgent({ status: 'doing', sessions: [gone] })).toBe(true);
-    expect(awaitsAgent({ status: 'doing', sessions: [gone, live] })).toBe(false);
-    expect(awaitsAgent({ status: 'review', sessions: [] })).toBe(false);
-  });
-
+describe('quick launch popover', () => {
   const viewport = { width: 1440, height: 900 };
   const card = { width: 288, height: 220 };
   const button = (top: number) => ({ top, bottom: top + 26, left: 1300, right: 1380 });
