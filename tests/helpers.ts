@@ -98,13 +98,15 @@ export function fakePrHost(): FakePrHost {
 // Claude Code for tests: starts nothing, remembers what it was asked and names the sessions s1, s2...
 export interface FakeLauncher extends AgentLauncher {
   requests: LaunchRequest[];
-  error: string | null; // when set, every launch fails with it
+  removed: string[]; // sessions removed, in order
+  error: string | null; // when set, every launch and every removal fails with it
   repository: boolean; // whether the folders are in a git repository: a session then gets a worktree
 }
 
 export function fakeLauncher(): FakeLauncher {
   const launcher: FakeLauncher = {
     requests: [],
+    removed: [],
     error: null,
     repository: true,
     async worktree(folder, _id, name) {
@@ -114,6 +116,10 @@ export function fakeLauncher(): FakeLauncher {
       if (launcher.error) throw new DocketError('failed', launcher.error);
       launcher.requests.push(request);
       return `s${launcher.requests.length}`;
+    },
+    async remove(sessionId) {
+      if (launcher.error) throw new DocketError('failed', launcher.error);
+      launcher.removed.push(sessionId);
     },
   };
   return launcher;

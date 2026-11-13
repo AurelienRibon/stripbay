@@ -107,3 +107,11 @@ CREATE TABLE IF NOT EXISTS agent_launches (
   effort      TEXT NOT NULL,
   launched_at TEXT NOT NULL
 );
+
+-- The sessions Docket started itself: the only ones it removes from Claude Code's background sessions, once
+-- their work is over (launched.ts).
+CREATE TABLE IF NOT EXISTS launched_sessions (
+  session_id  TEXT PRIMARY KEY,
+  launched_at TEXT NOT NULL,
+  removed_at  TEXT              -- when Docket removed it from Claude Code, or found it gone
+);

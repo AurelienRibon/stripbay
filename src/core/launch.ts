@@ -8,6 +8,7 @@ import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
 import { isLaunchable } from './launch-rules';
+import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
 import { DEFAULT_EVENTS, formatTicketDetail } from './ticket-text';
 import { getTicket, getTicketDetail } from './tickets';
@@ -20,6 +21,9 @@ export interface AgentLauncher {
   worktree(folder: string, id: string, name: string): Promise<Worktree | null>;
   // Starts a session in `cwd` on the prompt, and resolves to its session id.
   launch(request: LaunchRequest): Promise<string>;
+  // Takes a session out of Claude Code's background sessions, stopping it if it still runs. Its conversation
+  // is kept, and resumes as before. Nothing to do for a session no longer listed.
+  remove(sessionId: string): Promise<void>;
 }
 
 export interface Worktree {
@@ -52,9 +56,11 @@ export async function launchAgent(
   const agent: AgentCaller = { author: 'agent', sessionId, cwd: folder, branch: worktree?.branch ?? null, name: null };
   const live = readLive();
   return writeTx(store, () => {
+    const at = nowIso();
     const title = `Agent launched: ${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`;
-    insertEvent(store, ticket.id, { kind: 'system', title }, USER, nowIso());
-    recordLaunch(store, options);
+    insertEvent(store, ticket.id, { kind: 'system', title }, USER, at);
+    recordLaunch(store, options, at);
+    recordLaunchedSession(store, sessionId, at);
     return claimTicket(store, ticket.id, agent, live);
   });
 }
