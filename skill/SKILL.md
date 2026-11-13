@@ -21,13 +21,15 @@ reads tickets in a web UI, you never need it.
 
 ## Working on a ticket
 
-Launched by Docket, your prompt holds the ticket, already claimed, and says whether you are in its worktree:
-start at step 2.
+Launched by Docket, your prompt holds the ticket, already yours, and says whether you are in its worktree: run
+the claim of step 1 all the same, it prints nothing and listens.
 
-1. Take it: `docket claim <id>`, or `docket next <app> [-t bug] --claim` for the first ready one. Both print the
-   ticket and its timeline. "All the bug tickets": loop on `next -t bug --claim`, each ticket finished before the
-   next; when nothing is ready, relay what `next` says is blocked or in review. A ticket held by another live
-   session is not yours: leave it, `--force` only when the user asks.
+1. Take it and listen: run `docket claim <id>` with the Monitor tool, `timeout_ms: 1800000`, before anything
+   else. It prints the ticket and its timeline (a line cut short: `docket show <id>`), then stays open: see
+   Listening. `docket next <app> [-t bug] --claim` picks and prints the first ready one, to claim next. "All the
+   bug tickets": loop on `next -t bug --claim`, each ticket finished before the next; when nothing is ready,
+   relay what `next` says is blocked or in review. A ticket held by another live session is not yours (the claim
+   fails): leave it, `--force` only when the user asks.
 2. Read it all: the user's comments in the timeline are instructions, and `artifact: ... → <path>` lines are
    files they gave, to read when the text refers to them.
 3. Work in a git worktree of your own, on a new branch cut from the up-to-date default branch, never in the main
@@ -44,13 +46,14 @@ start at step 2.
 6. Something only the user can decide: `docket ask <id> "<question>"` (the ticket goes to blocked). Do not guess
    on product decisions, do not ask what you can find out.
 
-## After `done` or `ask`: watch
+## Listening
 
-Run `docket wait --follow <id>...` with the Monitor tool, `timeout_ms: 1800000`: ONE watch for all your pending
-tickets (a PR linked before the work is finished: start it then). Each notification is an event, with what to
-do about it on its `→` lines: do it, the watch keeps running. When the monitor expires (30 min), start the same
-command again without commenting: nothing is repeated. It ends once every ticket is closed. To add a ticket,
-TaskStop the watch and start one on the union.
+Your `docket claim` stays open from your first minute on a ticket until it is closed, through `done` and `ask`:
+ONE claim for all your tickets (another ticket: TaskStop it and start it again with them all). Each notification
+is something the user did, in the middle of your work too, with what to do about it on its `→` lines: do it, the
+claim keeps running. When the monitor expires (30 min), start the same command again without commenting: nothing
+is repeated. It ends by itself once every ticket is closed, or after 2 hours with nothing happening: do not start
+it again then, the user resumes you.
 
 Docket watches the CI and the reviews of your PRs and notifies the user itself: no other watch, no
 PushNotification.

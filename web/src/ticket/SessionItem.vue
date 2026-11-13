@@ -23,7 +23,7 @@ const presence = computed(() => sessionPresence(props.session));
       <AgentDot v-if="presence" :presence="presence" />
       <span v-else class="ended" />
       <span class="name truncate" :title="session.sessionId">{{ sessionLabel(session) }}</span>
-      <span v-if="session.live" class="state" :title="liveStatus(session.live.status).hint">
+      <span v-if="session.live" :class="['state', presence]" :title="liveStatus(session.live.status).hint">
         {{ liveStatus(session.live.status).label }}
       </span>
       <span v-else class="state">ended</span>
@@ -76,6 +76,10 @@ const presence = computed(() => sessionPresence(props.session));
 
 .live .state {
   color: var(--ink-2);
+}
+
+.live .state.needs-you {
+  color: var(--amber);
 }
 
 .hears {
