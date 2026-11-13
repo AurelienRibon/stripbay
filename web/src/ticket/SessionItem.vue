@@ -16,8 +16,8 @@ import StopAgent from './StopAgent.vue';
 
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state,
 // whether it hears the owner (the dot, and a line in words) and, while it runs, the model and effort it thinks
-// with. Then where it works, and last its conversation, the
-// command that resumes it and, in the background, a way to stop it. Nothing is cut: a long name or branch wraps.
+// with. Then where it works, and last its conversation, the command that resumes it and, in the background, a
+// way to stop it, one action per line. Nothing is cut: a long name or branch wraps.
 const props = defineProps<{ session: TicketSession }>();
 
 const command = computed(() => resumeCommand(props.session));
@@ -61,7 +61,7 @@ const conversation = useOverlay('conversation');
         Conversation
       </button>
       <CopyButton :text="command" label="Copy resume command" :title="command" />
-      <span v-if="session.live?.jobId" class="stop"><StopAgent :session="session" /></span>
+      <span v-if="session.live?.jobId"><StopAgent :session="session" /></span>
     </div>
   </div>
 </template>
@@ -174,11 +174,8 @@ const conversation = useOverlay('conversation');
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
   margin: 0 -8px;
-}
-
-.stop {
-  margin-left: auto;
 }
 </style>
