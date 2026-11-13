@@ -28,7 +28,7 @@ async function stop(): Promise<void> {
 <template>
   <button type="button" class="btn btn-ghost btn-sm stop" title="Stop this agent" @click="confirming = true">
     <CircleStop />
-    Stop
+    Stop agent
   </button>
 
   <ConfirmDialog
