@@ -87,7 +87,13 @@ minute on a ticket: each action is a notification, in the middle of its work too
   the agent, so a silent ticket stops costing any. The owner resumes the session when he has something for it.
 - The process signs its tickets with its pid: the UI shows a session as listening exactly as long as it runs. On
   a ticket, a green dot that pings says an agent hears you, a coral one that an agent is or was there and hears
-  nothing, an amber ping that one is stopped on you (a question, a permission prompt).
+  nothing, an amber ping that one is stopped on you (a question, a permission prompt), a red ping that one is
+  stopped on an API error.
+
+An API error that ends a turn (an outage, a login that expired, a usage limit) leaves a session doing nothing, its
+`docket claim` started again or not. Docket reads it at the end of the session's transcript, where Claude Code writes
+it as an answer of its own: the session shows as stopped on an error on its tickets, with the error on its card, and
+the system notifies you once per session. It lasts until the next answer of the model.
 
 ## Pull requests
 
@@ -213,9 +219,17 @@ once: its resume command joins the agent while it works. A ticket in `doing` who
 again. `$DOCKET_CLAUDE` overrides the `claude` binary.
 
 Stop, on the card of a session running in the background, ends it (`claude stop`, after a confirmation): an agent
-launched by mistake, or gone astray. Its conversation is kept, the resume command takes it up again. A ticket it held
+launched by mistake, or gone astray. Its conversation is kept, resuming it takes it up again. A ticket it held
 in `doing` goes back to `todo`, its worktree and branch stay for the next launch. A session in a terminal is stopped
 there.
+
+Resume agent, on the card of a session of an open ticket, gets it going again in the background
+(`claude --bg --resume`): one that ended, or one in the background that sits there and hears nothing or stopped on an
+API error. Its conversation goes on, on a prompt to start its `docket claim` again for all its open tickets and
+carry on where it stopped: what you wrote meanwhile reaches it. One still running is stopped first, Claude Code would
+start a copy of it otherwise. A background session wakes up with the model, effort and mode it was started with, one
+that only ran in a terminal goes on in auto mode. Not offered for a session in the middle of a turn, nor for one
+running in a terminal: tell it there.
 
 The agent starts with all it needs, so its first turn is already work:
 
@@ -230,7 +244,7 @@ The agent starts with all it needs, so its first turn is already work:
 - No tool it has no use for (`AskUserQuestion`, `ScheduleWakeup`, `Workflow`, `ReportFindings`, `SendFeedback`,
   `PushNotification`): their definitions would be read again at every turn.
 
-Claude Code keeps a background session in its list for good. Docket takes those it launched out of it (`claude rm`)
+Claude Code keeps a background session in its list for good. Docket takes those it launched or resumed out of it (`claude rm`)
 once their work is over: every ticket the session worked on is closed, its pull requests merged, and nothing happened
 on the tickets or in the session for 10 minutes. The conversation is kept, the resume command still works. A session
 you started yourself is never removed.
@@ -252,7 +266,7 @@ Working on the UI, against demo data rather than `~/.docket`:
 
 ```sh
 (cd web && bun install)
-DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 25 tickets
+DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 26 tickets
 DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_GH=$PWD/scripts/demo/gh.ts \
   DOCKET_CLAUDE=$PWD/scripts/demo/claude.ts \
   DOCKET_SELF_UPDATE=off DOCKET_NOTIFY=off DOCKET_PORT=7879 docket serve   # only the real server follows main

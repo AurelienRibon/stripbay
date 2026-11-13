@@ -2,13 +2,14 @@
 import type { Presence } from '../lib/presence';
 
 // Whether an agent hears the owner, at a glance. It pings green while a session listens, pings amber while one
-// is stopped on him, and sits still in coral when a session is there that hears nothing. `neutral` is a
-// running session no ticket knows.
+// is stopped on him, pings red while one is stopped on an API error, and sits still in coral when a session is
+// there that hears nothing. `neutral` is a running session no ticket knows.
 defineProps<{ presence: Presence | 'neutral' }>();
 
 const HINTS: Record<Presence | 'neutral', string> = {
   listening: 'An agent is listening: your comments reach it within seconds',
   'needs-you': 'An agent is waiting for you: a question or a permission prompt',
+  stalled: 'An agent stopped on an API error: it does nothing until it is told to go on',
   deaf: 'No agent is listening: your comments wait until one claims the ticket again',
   neutral: 'A running Claude Code session',
 };
@@ -38,7 +39,8 @@ const HINTS: Record<Presence | 'neutral', string> = {
 }
 
 .listening::after,
-.needs-you::after {
+.needs-you::after,
+.stalled::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -50,6 +52,11 @@ const HINTS: Record<Presence | 'neutral', string> = {
 .needs-you,
 .needs-you::after {
   background: var(--amber);
+}
+
+.stalled,
+.stalled::after {
+  background: var(--red);
 }
 
 @keyframes breathe {

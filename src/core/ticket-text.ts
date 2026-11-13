@@ -61,7 +61,8 @@ function datesLine(detail: TicketDetail): string {
 
 function sessionLabel(session: TicketSession): string {
   const name = session.live?.name ?? session.name;
-  const state = session.live ? `running, ${session.live.status}` : 'ended';
+  const stopped = session.live?.apiError ? ', stopped on an API error' : '';
+  const state = session.live ? `running, ${session.live.status}${stopped}` : 'ended';
   return `${name ? `"${name}" ` : ''}${session.sessionId.slice(0, 8)} (${state})`;
 }
 

@@ -64,7 +64,7 @@ await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
 for (const [launch, times] of DEMO_LAUNCHES) for (let i = 0; i < times; i++) recordLaunch(store, launch);
 writeLiveSessions(join(home, 'claude', 'sessions'));
-writeTranscripts(store, join(home, 'claude', 'projects'), busySessions(), sessionSetups());
+writeTranscripts(store, join(home, 'claude', 'projects'), busySessions(), sessionSetups(), stoppedSessions());
 markListening(store);
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
@@ -193,6 +193,15 @@ function busySessions(): Set<string> {
 function sessionSetups(): Map<string, AgentSetup> {
   return new Map(
     Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.setup ? [[sessionId(key), session.setup]] : [])),
+  );
+}
+
+// The API error the last turn of some running sessions ended on, told by their transcripts too.
+function stoppedSessions(): Map<string, string> {
+  return new Map(
+    Object.entries(DEMO_SESSIONS).flatMap(([key, session]) =>
+      session.stoppedOn ? [[sessionId(key), session.stoppedOn]] : [],
+    ),
   );
 }
 

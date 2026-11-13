@@ -28,8 +28,12 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
       <span v-if="session" :class="['session', { gone: !session.live }]" :title="session.cwd">
         <AgentDot v-if="presence" :presence="presence" />
         <span class="session-name truncate">{{ sessionLabel(session) }}</span>
-        <span v-if="session.live" class="session-status" :title="liveStatus(session.live.status).hint">
-          {{ liveStatus(session.live.status).label }}
+        <span
+          v-if="session.live"
+          :class="['session-status', { stalled: session.live.apiError }]"
+          :title="liveStatus(session.live).hint"
+        >
+          {{ liveStatus(session.live).label }}
         </span>
         <span v-else class="session-status">ended</span>
       </span>
@@ -114,6 +118,10 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
 
 .gone .session-status {
   color: var(--ink-3);
+}
+
+.session-status.stalled {
+  color: var(--red);
 }
 
 .last {

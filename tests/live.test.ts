@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { transcriptPath } from '../src/core/agent-setup';
+import { transcriptPath } from '../src/core/transcript-tail';
 import { USER } from '../src/core/context';
 import { readLiveSessions, type LiveMap } from '../src/core/live';
 import { addEntry } from '../src/core/journal';
 import { listLiveSessions } from '../src/core/sessions';
+import { DEFAULT_EVENTS, formatTicketDetail } from '../src/core/ticket-text';
 import { createTicket, getTicketDetail } from '../src/core/tickets';
-import { agent, tempDir, testStore } from './helpers';
+import { agent, liveMap, tempDir, testStore } from './helpers';
 
 // `config` stands for ~/.claude: session files go to sessions/, transcripts to projects/.
 function readLive(config: string): LiveMap {
@@ -28,6 +29,20 @@ function transcript(config: string, cwd: string, sessionId: string, entries: obj
 
 function answer(model: string, effort: string | null, fields: object = {}): object {
   return { type: 'assistant', isSidechain: false, effort, message: { model, role: 'assistant' }, ...fields };
+}
+
+// What Claude Code writes when the API fails a turn for good, as an answer of its own.
+function apiError(text: string, fields: object = {}): object {
+  return {
+    type: 'assistant',
+    isSidechain: false,
+    timestamp: '2026-11-13T09:48:16.521Z',
+    message: { model: '<synthetic>', role: 'assistant', content: [{ type: 'text', text }] },
+    error: 'authentication_failed',
+    isApiErrorMessage: true,
+    apiErrorStatus: 403,
+    ...fields,
+  };
 }
 
 describe('live sessions', () => {
@@ -75,9 +90,20 @@ describe('live sessions', () => {
       name: 'stoic - glitch',
       jobId: 'job1',
       setup: null,
+      apiError: null,
     });
     expect(sessions.find((session) => session.sessionId === 's2')?.live).toBeNull();
     expect(listLiveSessions(store, live)).toMatchObject([{ sessionId: 's1', ticketIds: [id] }]);
+  });
+
+  test('say in the ticket text that a running session stopped on an API error', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s1'));
+    const failed = { message: 'API Error: 500', at: '2026-11-13T09:48:16.521Z' };
+    const live = liveMap({ sessionId: 's1', status: 'shell', apiError: failed });
+    const text = formatTicketDetail(getTicketDetail(store, id, live), store.home, DEFAULT_EVENTS);
+    expect(text).toContain('sessions: s1 (running, shell, stopped on an API error)');
   });
 
   test('read the model and effort of the last answer of the main conversation', () => {
@@ -104,5 +130,60 @@ describe('live sessions', () => {
     const live = readLive(dir);
     expect(live.get('s1')?.setup).toEqual({ model: 'claude-haiku-5-5', effort: null });
     expect(live.get('s2')?.setup).toBeNull();
+  });
+
+  test('tell the API error the last turn of a session ended on', () => {
+    const dir = tempDir();
+    sessionFile(dir, process.pid, { sessionId: 's1' });
+    transcript(dir, '/x', 's1', [
+      answer('claude-fable-5-2', 'high'),
+      apiError('Please run /login · API Error: 403 Attention Required! | Cloudflare'),
+      { type: 'system', subtype: 'turn_duration' },
+      { type: 'last-prompt', sessionId: 's1' },
+    ]);
+    expect(readLive(dir).get('s1')).toMatchObject({
+      setup: { model: 'claude-fable-5-2', effort: 'high' },
+      apiError: {
+        message: 'Please run /login · API Error: 403 Attention Required! | Cloudflare',
+        at: '2026-11-13T09:48:16.521Z',
+      },
+    });
+  });
+
+  test('keep the error through a command the owner ran, until the next answer of the model', () => {
+    const dir = tempDir();
+    const login = { type: 'user', message: { role: 'user', content: '<command-name>/login</command-name>' } };
+    sessionFile(dir, process.pid, { sessionId: 's1' });
+    sessionFile(dir, process.ppid, { sessionId: 's2' });
+    transcript(dir, '/x', 's1', [apiError('API Error: 500'), login]);
+    transcript(dir, '/x', 's2', [apiError('API Error: 500'), login, answer('claude-fable-5-2', 'high')]);
+    const live = readLive(dir);
+    expect(live.get('s1')?.apiError?.message).toBe('API Error: 500');
+    expect(live.get('s2')?.apiError).toBeNull();
+  });
+
+  test('leave out the error of a session working on a turn, and the one a subagent met', () => {
+    const dir = tempDir();
+    sessionFile(dir, process.pid, { sessionId: 's1', status: 'busy' });
+    sessionFile(dir, process.ppid, { sessionId: 's2' });
+    transcript(dir, '/x', 's1', [apiError('API Error: 500')]);
+    transcript(dir, '/x', 's2', [
+      answer('claude-fable-5-2', 'high'),
+      apiError('API Error: 500', { isSidechain: true }),
+    ]);
+    const live = readLive(dir);
+    expect(live.get('s1')?.apiError).toBeNull();
+    expect(live.get('s2')?.apiError).toBeNull();
+  });
+
+  test('cut a long error message, and do without a text', () => {
+    const dir = tempDir();
+    sessionFile(dir, process.pid, { sessionId: 's1' });
+    sessionFile(dir, process.ppid, { sessionId: 's2' });
+    transcript(dir, '/x', 's1', [apiError(`API Error: ${'x'.repeat(500)}`)]);
+    transcript(dir, '/x', 's2', [{ ...apiError(''), message: { model: '<synthetic>', content: [] } }]);
+    const live = readLive(dir);
+    expect(live.get('s1')?.apiError?.message).toHaveLength(201);
+    expect(live.get('s2')?.apiError?.message).toBe('API error');
   });
 });

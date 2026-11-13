@@ -257,12 +257,20 @@ export interface LiveState {
   name: string | null;
   jobId: string | null; // a background session's id for `claude stop`, null for one in a terminal
   setup: AgentSetup | null; // null when its transcript does not tell
+  apiError: ApiError | null; // what its last turn stopped on, null while it works or when that turn ended well
 }
 
 // What a running session thinks with, as its last answer recorded it.
 export interface AgentSetup {
   model: string; // the API id, "claude-opus-5-5"
   effort: string | null; // "low" to "max", null for a model without effort levels
+}
+
+// An error of the Claude API that ended a turn of a session: an outage, a login that expired, a usage limit.
+// The session does nothing from then on, its `docket claim` started again or not, until it is told to go on.
+export interface ApiError {
+  message: string; // as Claude Code showed it: "API Error: 403 ..."
+  at: string;
 }
 
 // A step of a session's conversation, read from its Claude Code transcript.
@@ -314,6 +322,7 @@ export interface LiveSession {
   status: string;
   jobId: string | null; // as on LiveState
   setup: AgentSetup | null; // as on LiveState
+  apiError: ApiError | null; // as on LiveState
   updatedAt: string;
   ticketIds: string[];
 }

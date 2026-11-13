@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Folder, GitBranch, MessageSquareText } from 'lucide-vue-next';
+import { Folder, GitBranch, MessageSquareText, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
-import type { TicketSession } from '../../../src/core/types';
+import { resumeBlocker } from '../../../src/core/resume-rules';
+import type { TicketSession, TicketStatus } from '../../../src/core/types';
 import AgentDot from '../components/AgentDot.vue';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import CopyButton from '../components/CopyButton.vue';
@@ -11,17 +12,21 @@ import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
 import { sessionPresence } from '../lib/presence';
+import ResumeAgent from './ResumeAgent.vue';
 import { resumeCommand, sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state,
-// whether it hears the owner (the dot, and a line in words) and, while it runs, the model and effort it thinks
-// with. Then where it works, and last its conversation, the command that resumes it and, in the background, a
-// way to stop it, one action per line. Nothing is cut: a long name or branch wraps.
-const props = defineProps<{ session: TicketSession }>();
+// the API error it stopped on if any, whether it hears the owner (the dot, and a line in words) and, while it
+// runs, the model and effort it thinks with. Then where it works, and last its conversation, a way to resume
+// it when it stopped, the command that resumes it by hand and, in the background, a way to stop it, one action
+// per line. Nothing is cut: a long name or branch wraps. `status` is the one of the ticket.
+const props = defineProps<{ session: TicketSession; status: TicketStatus }>();
 
 const command = computed(() => resumeCommand(props.session));
-const status = computed(() => (props.session.live ? liveStatus(props.session.live.status) : null));
+const status = computed(() => (props.session.live ? liveStatus(props.session.live) : null));
+const apiError = computed(() => props.session.live?.apiError ?? null);
+const resumable = computed(() => resumeBlocker(props.status, props.session) === null);
 const presence = computed(() => sessionPresence(props.session));
 const setup = computed(() => props.session.live?.setup ?? null);
 const conversation = useOverlay('conversation');
@@ -36,6 +41,13 @@ const conversation = useOverlay('conversation');
         <span v-else class="ended" />
         <span :class="['status', presence]" :title="status?.hint">{{ status?.label ?? 'ended' }}</span>
         <span class="seen">· last seen <RelTime :at="session.lastSeenAt" /></span>
+      </p>
+      <p v-if="apiError" class="trouble">
+        <TriangleAlert />
+        <span>
+          <span class="error">{{ apiError.message }}</span>
+          {{ resumable ? 'It does nothing until it is resumed.' : 'It does nothing until it is told to go on.' }}
+        </span>
       </p>
       <p v-if="session.listening" class="hears">Listening: your comments reach it</p>
       <p v-else-if="session.live" class="hears deaf">Not listening: your comments wait</p>
@@ -60,6 +72,7 @@ const conversation = useOverlay('conversation');
         <MessageSquareText />
         Conversation
       </button>
+      <ResumeAgent v-if="resumable" :session="session" />
       <CopyButton :text="command" label="Copy resume command" :title="command" />
       <span v-if="session.live?.jobId"><StopAgent :session="session" /></span>
     </div>
@@ -118,6 +131,38 @@ const conversation = useOverlay('conversation');
 
 .live .status.needs-you {
   color: var(--amber);
+}
+
+.live .status.stalled {
+  color: var(--red);
+}
+
+.trouble {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 3px 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--red-soft);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.trouble svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 2px;
+  color: var(--red);
+}
+
+.trouble .error {
+  display: block;
+  color: var(--red);
+  font-weight: 500;
 }
 
 .hears {

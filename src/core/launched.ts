@@ -3,16 +3,23 @@ import type { AgentLauncher } from './launch';
 import type { LiveMap, RunningSession } from './live';
 import { hasPendingMerge } from './prs';
 
-// The sessions Docket launched itself, and the end of their life. Claude Code keeps a background session in
-// its list for good, long after its ticket is closed: Docket removes those it started once nothing is left
-// for them to do. A session the owner started himself is not recorded here, and never removed.
+// The sessions Docket launched itself or resumed, and the end of their life. Claude Code keeps a background
+// session in its list for good, long after its ticket is closed: Docket removes those it put there once
+// nothing is left for them to do. A session the owner started himself and Docket never resumed is not
+// recorded here, and never removed.
 
 // How long a session and its tickets must have been at rest. An agent told of a merge still has a worktree
 // and a preview to clean up: it gets busy within seconds, this leaves it far more.
 const REST_MS = 10 * 60_000;
 
+// A session Docket put in the background, at launch or by resuming it: one removed before is back in Claude
+// Code's list.
 export function recordLaunchedSession(store: Store, sessionId: string, at: string): void {
-  store.db.run('INSERT OR IGNORE INTO launched_sessions (session_id, launched_at) VALUES (?, ?)', [sessionId, at]);
+  store.db.run(
+    `INSERT INTO launched_sessions (session_id, launched_at) VALUES (?, ?)
+     ON CONFLICT (session_id) DO UPDATE SET removed_at = NULL`,
+    [sessionId, at],
+  );
 }
 
 // Removes from Claude Code the launched sessions whose work is over. One it refuses to remove is added to

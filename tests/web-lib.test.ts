@@ -1,9 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 import { effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
+import { liveStatus } from '../web/src/lib/live-status';
 import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
-import type { Author, EventKind, LiveState, PullRequest, TicketEvent, TicketSession } from '../src/core/types';
+import type {
+  ApiError,
+  Author,
+  EventKind,
+  LiveState,
+  PullRequest,
+  TicketEvent,
+  TicketSession,
+} from '../src/core/types';
 import { mergeProgress } from '../web/src/lib/prs';
 import { latestDelivery, resumeCommand } from '../web/src/ticket/sessions';
 
@@ -38,6 +47,8 @@ describe('agent presence', () => {
   const deaf = { ...ticketSession('deaf', 0), live: running('idle') };
   const listening = { ...ticketSession('listening', 0), listening: true, live: running('busy') };
   const stopped = { ...ticketSession('stopped', 0), listening: true, live: running('waiting') };
+  const failed = { message: 'API Error: 403', at: '2026-01-01T00:00:00.000Z' };
+  const stalled = { ...ticketSession('stalled', 0), listening: true, live: running('shell', failed) };
 
   test('a session listens, is stopped on the owner, hears nothing, or is gone', () => {
     expect([listening, stopped, deaf, ended].map(sessionPresence)).toEqual(['listening', 'needs-you', 'deaf', null]);
@@ -49,6 +60,15 @@ describe('agent presence', () => {
     expect(ticketPresence('review', [ended, listening])).toBe('listening');
     expect(ticketPresence('blocked', [listening, stopped])).toBe('needs-you');
     expect(ticketPresence('review', [])).toBeNull();
+  });
+
+  test('a session stopped on an API error says so first, listening or not', () => {
+    expect(sessionPresence(stalled)).toBe('stalled');
+    expect(sessionPresence({ ...stalled, listening: false })).toBe('stalled');
+    expect(ticketPresence('doing', [listening, stopped, stalled])).toBe('stalled');
+    expect(ticketPresence('done', [{ ...stalled, listening: false }])).toBeNull();
+    expect(liveStatus(stalled.live)).toEqual({ label: 'stopped on an error', hint: 'API Error: 403' });
+    expect(liveStatus(listening.live).label).toBe('working');
   });
 
   test('a ticket to do or closed shows an agent only while one listens on it', () => {
@@ -118,8 +138,8 @@ function ticketSession(sessionId: string, seenEventId: number): TicketSession {
   };
 }
 
-function running(status: string): LiveState {
-  return { pid: 1, status, name: null, jobId: null, setup: null };
+function running(status: string, apiError: ApiError | null = null): LiveState {
+  return { pid: 1, status, name: null, jobId: null, setup: null, apiError };
 }
 
 function event(id: number, kind: EventKind, author: Author = 'user'): TicketEvent {

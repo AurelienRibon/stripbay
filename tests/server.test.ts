@@ -253,6 +253,17 @@ describe('HTTP API', () => {
     }
   });
 
+  test('resumes the session of a ticket that ended, once', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Left alone' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    const resumed = await api<TicketDetail>('POST', `/api/tickets/${id}/sessions/${sessionId}/resume`);
+    expect(resumed.events.at(-1)?.title).toBe(`Agent resumed: ${sessionId}`);
+    expect(launcher.resumed.at(-1)).toMatchObject({ sessionId, prompt: expect.stringContaining(`docket claim ${id}`) });
+    expect((await fetch(`${base}/api/tickets/${id}/sessions/other/resume`, { method: 'POST' })).status).toBe(404);
+  });
+
   test('validates input', async () => {
     const bad = await fetch(`${base}/api/tickets`, {
       method: 'POST',

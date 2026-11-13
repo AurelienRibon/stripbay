@@ -1,8 +1,9 @@
 import type { Caller } from './context';
 import { writeTx, type Store } from './db';
+import { DocketError } from './errors';
 import { isListening } from './listeners';
-import type { LiveMap } from './live';
-import type { LiveSession, TicketSession } from './types';
+import type { LiveMap, RunningSession } from './live';
+import type { LiveSession, LiveState, TicketSession } from './types';
 
 const MAIN_BRANCHES = new Set(['main', 'master']);
 
@@ -86,6 +87,13 @@ export function ticketSessions(store: Store, ticketId: string, live: LiveMap): T
   return sessionsByTicket(store, [ticketId], live).get(ticketId) ?? [];
 }
 
+// The session as the ticket knows it: only one that worked on it.
+export function ticketSession(store: Store, ticketId: string, sessionId: string, live: LiveMap): TicketSession {
+  const session = ticketSessions(store, ticketId, live).find((each) => each.sessionId === sessionId);
+  if (!session) throw new DocketError('not_found', `No session ${sessionId} worked on ${ticketId}`);
+  return session;
+}
+
 // Every running Claude Code session, with the tickets it worked on.
 export function listLiveSessions(store: Store, live: LiveMap): LiveSession[] {
   const rows = store.db
@@ -128,8 +136,11 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
     seenEventId: row.seen_event,
     listening: isListening(row.listener_pid),
     claimed: row.claimed === 1,
-    live: running
-      ? { pid: running.pid, status: running.status, name: running.name, jobId: running.jobId, setup: running.setup }
-      : null,
+    live: running ? liveState(running) : null,
   };
+}
+
+function liveState(running: RunningSession): LiveState {
+  const { pid, status, name, jobId, setup, apiError } = running;
+  return { pid, status, name, jobId, setup, apiError };
 }

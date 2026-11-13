@@ -4,8 +4,10 @@ import { USER } from '../src/core/context';
 import { addEntry } from '../src/core/journal';
 import { createTicket, setStatus } from '../src/core/tickets';
 import type { ChangeHub } from '../src/server/changes';
+import type { RunningSession } from '../src/core/live';
 import { notifyHandovers, type Notice } from '../src/server/notify';
-import { agent, testStore } from './helpers';
+import { stalledCheck } from '../src/server/stalled';
+import { agent, liveMap, testStore } from './helpers';
 
 describe('notifications', () => {
   test('tell the owner when an agent asks a question or hands a ticket over, once each', () => {
@@ -62,6 +64,92 @@ describe('notifications', () => {
     ]);
   });
 });
+
+describe('sessions stopped on an API error', () => {
+  const failed = { message: 'API Error: 403 Attention Required!', at: '2026-11-13T09:48:16.521Z' };
+
+  test('tell the owner once when the agent of a ticket stops, and again only after it answered', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 'Chart glitch' }, USER);
+    addEntry(store, id, { kind: 'progress', title: 'Reproduced' }, agent('s1'));
+    const { check, notices, sessions } = watchSessions(store);
+
+    sessions.set({ sessionId: 's1', status: 'idle', apiError: failed });
+    check();
+    check();
+    // Woken up by an event during the outage: it fails the same way.
+    sessions.set({ sessionId: 's1', status: 'busy' });
+    check();
+    sessions.set({ sessionId: 's1', status: 'idle', apiError: { ...failed, at: '2026-11-13T10:18:00.000Z' } });
+    check();
+    expect(notices).toEqual([
+      {
+        title: 'STOIC',
+        subtitle: `${id} agent stopped on an error`,
+        body: 'API Error: 403 Attention Required!',
+        color: expect.any(String),
+        badge: 'S',
+        path: `/t/${id}`,
+      },
+    ]);
+
+    sessions.set({ sessionId: 's1', status: 'idle' });
+    check();
+    sessions.set({ sessionId: 's1', status: 'shell', apiError: failed });
+    check();
+    expect(notices).toHaveLength(2);
+  });
+
+  test('tell the pages whenever the stopped sessions change, with or without a ticket', () => {
+    const store = testStore();
+    const { check, notices, sessions, changes } = watchSessions(store);
+    check();
+    expect(changes()).toBe(0);
+
+    sessions.set({ sessionId: 'untracked', status: 'idle', apiError: failed });
+    check();
+    check();
+    expect(changes()).toBe(1);
+    sessions.set({ sessionId: 'untracked', status: 'busy' });
+    check();
+    expect(changes()).toBe(2);
+    expect(notices).toEqual([]);
+  });
+
+  test('name the open ticket of the session, and keep quiet about one stopped before the server started', () => {
+    const store = testStore();
+    createApp(store, { key: 'secret', name: 'Secret', prefix: 'SEC', private: true });
+    const closed = createTicket(store, { app: 'stoic', title: 'Old' }, USER);
+    const open = createTicket(store, { app: 'secret', title: 'Hush' }, USER);
+    addEntry(store, open.id, { kind: 'progress', title: 'p' }, agent('s1'));
+    addEntry(store, closed.id, { kind: 'progress', title: 'p' }, agent('s1'));
+    setStatus(store, closed.id, 'done', USER);
+    addEntry(store, open.id, { kind: 'progress', title: 'p' }, agent('s0'));
+    const { check, notices, sessions } = watchSessions(store, { sessionId: 's0', status: 'idle', apiError: failed });
+
+    sessions.set({ sessionId: 's1', status: 'idle', apiError: failed });
+    check();
+    expect(notices.map(({ title, subtitle, body }) => [title, subtitle, body])).toEqual([
+      ['Docket', `${open.id} agent stopped on an error`, 'API Error: 403 Attention Required!'],
+    ]);
+  });
+});
+
+// The running sessions the test sets by hand, one look at them at a time, and what came out of it.
+function watchSessions(store: ReturnType<typeof testStore>, ...running: Partial<RunningSession>[]) {
+  let live = liveMap(...running);
+  let changes = 0;
+  const notices: Notice[] = [];
+  const hub: ChangeHub = { subscribe: () => () => true, notify: () => changes++, stop: () => {} };
+  const check = stalledCheck(
+    store,
+    hub,
+    () => live,
+    (notice) => notices.push(notice),
+  );
+  const sessions = { set: (...next: Partial<RunningSession>[]) => (live = liveMap(...next)) };
+  return { check, notices, sessions, changes: () => changes };
+}
 
 // A change hub the test fires by hand, and what the owner was told.
 function watch(store: ReturnType<typeof testStore>): { hub: ChangeHub; notices: Notice[] } {
