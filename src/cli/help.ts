@@ -183,10 +183,11 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'fixing',
     usage: ['docket fixing <id>'],
-    about: 'Tell the owner you are fixing what keeps Docket from merging the pull requests of the ticket.',
+    about: 'Tell the owner you are fixing a pull request of the ticket: its red CI, or what keeps it unmerged.',
     notes: [
-      'Run it as soon as you start on a "not merged" line of docket claim: the web UI shows the agent fixing',
-      'it, until Docket merges the pull request or reports another blocker.',
+      'Run it as soon as you start on a "CI failed" or "not merged" line of docket claim: the web UI shows the',
+      'agent fixing it, until the CI is not red anymore, Docket merges the pull request or reports another',
+      'blocker.',
     ],
   },
   {

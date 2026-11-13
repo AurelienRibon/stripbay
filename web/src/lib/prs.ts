@@ -1,5 +1,5 @@
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, type LucideIcon } from 'lucide-vue-next';
-import { isUnmerged, mergeVerdict } from '../../../src/core/pr-rules';
+import { CI_FAILED, isCiRed, isUnmerged, mergeVerdict } from '../../../src/core/pr-rules';
 import type { App, PrState, PullRequest, TicketDetail } from '../../../src/core/types';
 import type { Tone } from './meta';
 
@@ -22,13 +22,15 @@ export const PR_STATE_META: Record<PrState, Fact & { icon: LucideIcon }> = {
 // Most urgent first: what a single indicator shows for several pull requests.
 const URGENCY: Tone[] = ['red', 'amber', 'green', 'muted', 'violet'];
 
+const FIXING_CI: Fact = { label: 'Fixing CI', tone: 'amber', working: true };
+
 // CI, reviews and conflicts of a pull request still to merge. Nothing once it is merged or closed.
 export function prFacts(pr: PullRequest): Fact[] {
   if (pr.state !== 'open' && pr.state !== 'draft') return [];
   const facts: Fact[] = [];
   if (pr.checks === 'passing') facts.push({ label: 'CI passing', tone: 'green' });
   if (pr.checks === 'pending') facts.push({ label: 'CI running', tone: 'amber' });
-  if (pr.checks === 'failing') facts.push({ label: 'CI failed', tone: 'red' });
+  if (pr.checks === 'failing') facts.push(pr.ciFixingSince ? FIXING_CI : { label: CI_FAILED, tone: 'red' });
   if (pr.review === 'approved') facts.push({ label: 'Review approved', tone: 'green' });
   if (pr.review === 'changes_requested') facts.push({ label: 'Changes requested', tone: 'red' });
   if (pr.review === 'review_required') facts.push({ label: 'Review required', tone: 'amber' });
@@ -88,6 +90,11 @@ export function ticketMergeProgress(
   return progress.find((fact) => fact.tone === tone) ?? null;
 }
 
+// An agent fixing the red CI of a pull request of the ticket, before any merge is in sight.
+export function ciRepair(prs: PullRequest[]): Fact | null {
+  return prs.some((pr) => isCiRed(pr) && pr.ciFixingSince !== null) ? FIXING_CI : null;
+}
+
 // Tickets sharing the pull request that the owner has not approved yet.
 export function unapprovedTickets(pr: PullRequest, ticketId: string): string[] {
   return pr.links.filter((link) => link.ticketId !== ticketId && !link.approved).map((link) => link.ticketId);
@@ -98,5 +105,6 @@ function isApproved(pr: PullRequest, ticketId: string): boolean {
 }
 
 function fixingLabel(blocker: string): string {
-  return blocker === 'conflict' ? 'Resolving conflict' : `Fixing: ${blocker}`;
+  if (blocker === 'conflict') return 'Resolving conflict';
+  return blocker === CI_FAILED ? FIXING_CI.label : `Fixing: ${blocker}`;
 }

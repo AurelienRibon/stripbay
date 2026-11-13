@@ -46,7 +46,7 @@ function fieldsLine(detail: TicketDetail): string {
 function prLine(pr: PullRequest, ticketId: string): string {
   const facts = [`#${pr.number} ${pr.state}`];
   if (pr.state === 'open' || pr.state === 'draft') {
-    if (pr.checks !== 'none') facts.push(`CI ${pr.checks}`);
+    if (pr.checks !== 'none') facts.push(`CI ${pr.checks}${pr.ciFixingSince ? ', being fixed' : ''}`);
     if (pr.review !== 'none') facts.push(`review ${pr.review.replaceAll('_', ' ')}`);
     if (pr.mergeable === 'conflicting') facts.push('conflict');
   }

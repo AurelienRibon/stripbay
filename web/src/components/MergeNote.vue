@@ -4,16 +4,16 @@ import { computed } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { visibleAppOfTicketId } from '../composables/privacy';
-import { ticketMergeProgress, type Fact } from '../lib/prs';
+import { ciRepair, ticketMergeProgress, type Fact } from '../lib/prs';
 
 // Where the merge of an approved ticket stands, in a few words on its row: merging, waiting for what, an agent
 // fixing what blocks it, or stuck and why, in red since the owner has to step in. `merged`: it just finished, the row says so before
-// it leaves for Closed.
+// it leaves for Closed. Before any merge is in sight, an agent fixing a red CI.
 const props = defineProps<{ ticket: TicketSummary; merged?: boolean }>();
 
 const app = computed(() => appsByKey.value.get(props.ticket.app));
 const progress = computed(() =>
-  props.merged ? MERGED : ticketMergeProgress(props.ticket, app.value, nameOtherTicket),
+  props.merged ? MERGED : (ticketMergeProgress(props.ticket, app.value, nameOtherTicket) ?? ciRepair(props.ticket.prs)),
 );
 </script>
 
