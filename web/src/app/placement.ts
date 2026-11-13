@@ -19,7 +19,7 @@ export interface Move {
 }
 
 export interface Diff {
-  moves: Move[]; // to another group, or folded into its header or out of it
+  moves: Move[]; // to another group, or folded into its header or out of it (outOfOrder: inside its group)
   enters: { id: string; to: Spot }[]; // new in the list
   exits: { id: string; from: Spot }[]; // gone from it
   edits: string[]; // same place, new words
@@ -44,10 +44,52 @@ export function isMerge(move: Move): boolean {
   return move.from.group === 'merging' && move.to.group === 'closed';
 }
 
+// The rows that change place inside their group (a new priority), to fly there: all but the longest run of
+// rows already in the order of the list, so that as few as possible move. When two rows swap, the one whose
+// words changed moves rather than the row it passes. Rows that are not in that order (leaving) do not count.
+export function outOfOrder(onScreen: string[], order: string[], edited: ReadonlySet<string>): string[] {
+  const ranks = new Map(order.map((id, index) => [id, index]));
+  const rows = onScreen.flatMap((id) => {
+    const rank = ranks.get(id);
+    return rank === undefined ? [] : [{ id, rank, weight: edited.has(id) ? 1 : 2 }];
+  });
+  if (rows.every((row, index) => (rows[index - 1]?.rank ?? -1) < row.rank)) return [];
+  const kept = heaviestRun(rows);
+  return rows.filter((row) => !kept.has(row.id)).map((row) => row.id);
+}
+
 // Where a ticket goes among the rows on screen: before the first of them that follows it in the order of the
 // list. Rows that are not in that order (leaving) do not count.
 export function insertionIndex(onScreen: string[], id: string, order: string[]): number {
   const after = new Set(order.slice(order.indexOf(id) + 1));
   const index = onScreen.findIndex((other) => after.has(other));
   return index === -1 ? onScreen.length : index;
+}
+
+interface RankedRow {
+  id: string;
+  rank: number; // in the order of the list
+  weight: number;
+}
+
+interface Run {
+  row: RankedRow;
+  weight: number; // of the rows of the run, this one included
+  previous: Run | null;
+}
+
+// The ids of the rows in increasing rank that weigh the most together.
+function heaviestRun(rows: RankedRow[]): Set<string> {
+  const runs: Run[] = [];
+  for (const row of rows) {
+    const previous = heaviest(runs.filter((run) => run.row.rank < row.rank));
+    runs.push({ row, weight: row.weight + (previous?.weight ?? 0), previous });
+  }
+  const kept = new Set<string>();
+  for (let run = heaviest(runs); run; run = run.previous) kept.add(run.row.id);
+  return kept;
+}
+
+function heaviest(runs: Run[]): Run | null {
+  return runs.reduce<Run | null>((best, run) => (!best || run.weight > best.weight ? run : best), null);
 }

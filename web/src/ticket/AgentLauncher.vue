@@ -10,6 +10,7 @@ import {
   type TicketDetail,
 } from '../../../src/core/types';
 import OptionMenu from '../components/OptionMenu.vue';
+import { useReturnToList } from '../composables/leave';
 import { requestRefresh } from '../composables/live';
 import { attempt, showToast } from '../composables/toast';
 import { EFFORT_LABELS } from '../lib/agent-setup';
@@ -22,6 +23,7 @@ const props = defineProps<{ ticket: TicketDetail }>();
 const choice = ref(storedChoice());
 const presets = ref<AgentLaunch[]>([]);
 const launching = ref(false);
+const returnToList = useReturnToList();
 
 onMounted(async () => (presets.value = (await attempt(fetchAgentPresets)) ?? []));
 
@@ -38,12 +40,16 @@ function isChosen(preset: AgentLaunch): boolean {
   return preset.model === choice.value.model && preset.effort === choice.value.effort;
 }
 
+// From the app's list, where the user sees the ticket move to Doing as the agent takes it.
 async function launch(): Promise<void> {
+  const { id, app } = props.ticket;
+  const options = { ...choice.value };
   launching.value = true;
-  const launched = await attempt(() => launchAgent(props.ticket.id, choice.value));
+  await returnToList(app);
+  const launched = await attempt(() => launchAgent(id, options));
   launching.value = false;
   if (!launched) return;
-  showToast(`Agent launched on ${props.ticket.id}`);
+  showToast(`Agent launched on ${id}`);
   requestRefresh();
 }
 </script>

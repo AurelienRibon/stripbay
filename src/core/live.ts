@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readAgentSetup } from './agent-setup';
-import { claudeConfigDir } from './config';
+import { claudeProjectsDir, claudeSessionsDir } from './config';
 import type { LiveSession } from './types';
 import { isRecord } from './validate';
 
@@ -16,12 +16,15 @@ interface SessionFile {
   procStart: string | null;
 }
 
-// Reads Claude Code's live session files (`sessions/<pid>.json`), and the model and effort of each running
+// Reads Claude Code's live session files (`<pid>.json`), and the model and effort of each running
 // session from its transcript. The format is internal to Claude Code, so this is best-effort: anything
 // unreadable or unexpected is skipped, never an error. A file left by a session that died, whose pid now
 // belongs to another process, is told apart by the process start time.
-export function readLiveSessions(config: string = claudeConfigDir()): LiveMap {
-  const files = listSessionFiles(join(config, 'sessions')).flatMap((path) => readSessionFile(path) ?? []);
+export function readLiveSessions(
+  dir: string = claudeSessionsDir(),
+  projectsDir: string = claudeProjectsDir(),
+): LiveMap {
+  const files = listSessionFiles(dir).flatMap((path) => readSessionFile(path) ?? []);
   const starts = processStarts(files.flatMap((file) => (file.procStart ? [file.session.pid] : [])));
   const running = new Map<string, SessionFile['session']>();
   for (const { session, procStart } of files) {
@@ -29,9 +32,8 @@ export function readLiveSessions(config: string = claudeConfigDir()): LiveMap {
     const known = running.get(session.sessionId);
     if (!known || known.updatedAt < session.updatedAt) running.set(session.sessionId, session);
   }
-  const projects = join(config, 'projects');
   return new Map(
-    [...running].map(([id, session]) => [id, { ...session, setup: readAgentSetup(projects, id, session.cwd) }]),
+    [...running].map(([id, session]) => [id, { ...session, setup: readAgentSetup(projectsDir, id, session.cwd) }]),
   );
 }
 

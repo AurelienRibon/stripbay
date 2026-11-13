@@ -19,7 +19,7 @@ export function updateRoutes(ctx: ServerContext) {
   };
 }
 
-// Names the build of the UI in service: it changes with every new build, and open pages reload on it.
+// Names the build of the UI in service: it changes with every new build, and open pages offer to reload.
 // Empty when the UI is not built.
 export function uiVersion(webDist: string): string {
   try {

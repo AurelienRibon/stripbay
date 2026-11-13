@@ -69,7 +69,6 @@ function onEnter(event: KeyboardEvent): void {
 <template>
   <form
     :class="['quick-add', { dragging }]"
-    :data-unsaved="text || pending.length ? '' : undefined"
     @submit.prevent="add"
     @dragover.prevent="dragging = true"
     @dragleave.self="dragging = false"

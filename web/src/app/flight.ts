@@ -1,5 +1,5 @@
 import type { Spot } from './placement';
-import type { Flight } from './scene';
+import type { Flight, Slot } from './scene';
 
 // A row in flight is drawn above the list and placed every frame between the place it left and the one it
 // lands in, both measured again each time: sections growing or shrinking meanwhile never leave it behind.
@@ -18,8 +18,8 @@ const ROW_HEIGHT = 40;
 export function placeFlyer(root: HTMLElement, flight: Flight, progress: number): void {
   const flyer = root.querySelector<HTMLElement>(`[data-flyer="${flight.id}"]`);
   const list = root.getBoundingClientRect();
-  const from = anchorBox(root, list, flight.id, flight.from);
-  const to = anchorBox(root, list, flight.id, flight.to);
+  const from = anchorBox(root, list, flight.from, flight.origin);
+  const to = anchorBox(root, list, flight.to, flight.pad);
   const start = from ?? to;
   const end = to ?? from;
   if (!flyer || !start || !end) return;
@@ -55,20 +55,20 @@ export function placeFlyer(root: HTMLElement, flight: Flight, progress: number):
 export function leadOrder(root: HTMLElement, flights: Flight[]): Flight[] {
   const list = root.getBoundingClientRect();
   const lead = (flight: Flight): number => {
-    const from = anchorBox(root, list, flight.id, flight.from);
-    const to = anchorBox(root, list, flight.id, flight.to);
+    const from = anchorBox(root, list, flight.from, flight.origin);
+    const to = anchorBox(root, list, flight.to, flight.pad);
     if (!from || !to) return 0;
     return to.cy >= from.cy ? -from.cy : from.cy;
   };
   return flights.toSorted((a, b) => lead(a) - lead(b));
 }
 
-// Where a ticket sits on screen: its row, or the header of its folded group. Sections and rows on their way
+// Where a ticket sits on screen: its slot, or the header of its folded group. Sections and rows on their way
 // out are left aside.
-function anchorBox(root: HTMLElement, list: DOMRect, id: string, spot: Spot): Box | null {
+function anchorBox(root: HTMLElement, list: DOMRect, spot: Spot, slot: Slot | null): Box | null {
   const group = root.querySelector(`[data-group="${spot.group}"]:not([data-leaving])`);
   const element = spot.row
-    ? group?.querySelector(`[data-slot="${id}"]:not([data-leaving])`)
+    ? slot && group?.querySelector(`[data-slot="${slot.key}"]:not([data-leaving])`)
     : group?.querySelector('[data-head]');
   if (!element) return null;
   const rect = element.getBoundingClientRect();

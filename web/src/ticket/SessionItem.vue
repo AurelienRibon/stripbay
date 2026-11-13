@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Folder, GitBranch } from 'lucide-vue-next';
+import { Folder, GitBranch, MessageSquareText } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import CopyButton from '../components/CopyButton.vue';
 import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
+import { useOverlay } from '../composables/overlay';
 import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
@@ -13,13 +14,14 @@ import { resumeCommand, sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state and,
-// while it runs, the model and effort it thinks with. Then where it works, and the command that resumes it
-// and, in the background, a way to stop it. Nothing is cut: a long name or branch wraps.
+// while it runs, the model and effort it thinks with. Then where it works, and last its conversation, the
+// command that resumes it and, in the background, a way to stop it. Nothing is cut: a long name or branch wraps.
 const props = defineProps<{ session: TicketSession }>();
 
 const command = computed(() => resumeCommand(props.session));
 const status = computed(() => (props.session.live ? liveStatus(props.session.live.status) : null));
 const setup = computed(() => props.session.live?.setup ?? null);
+const conversation = useOverlay('conversation');
 </script>
 
 <template>
@@ -44,8 +46,17 @@ const setup = computed(() => props.session.live?.setup ?? null);
       <p class="line" :title="session.cwd"><Folder />{{ tildePath(session.cwd) }}</p>
     </div>
     <div class="actions">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        title="Read what the agent was asked, said and did"
+        @click="conversation.open(session.sessionId)"
+      >
+        <MessageSquareText />
+        Conversation
+      </button>
       <CopyButton :text="command" label="Copy resume command" :title="command" />
-      <StopAgent v-if="session.live?.jobId" :session="session" />
+      <span v-if="session.live?.jobId" class="stop"><StopAgent :session="session" /></span>
     </div>
   </div>
 </template>
@@ -144,7 +155,11 @@ const setup = computed(() => props.session.live?.setup ?? null);
 
 .actions {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   margin: 0 -8px;
+}
+
+.stop {
+  margin-left: auto;
 }
 </style>

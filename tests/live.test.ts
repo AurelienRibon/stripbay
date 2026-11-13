@@ -3,13 +3,17 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { transcriptPath } from '../src/core/agent-setup';
 import { USER } from '../src/core/context';
-import { readLiveSessions } from '../src/core/live';
+import { readLiveSessions, type LiveMap } from '../src/core/live';
 import { addEntry } from '../src/core/journal';
 import { listLiveSessions } from '../src/core/sessions';
 import { createTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, tempDir, testStore } from './helpers';
 
 // `config` stands for ~/.claude: session files go to sessions/, transcripts to projects/.
+function readLive(config: string): LiveMap {
+  return readLiveSessions(join(config, 'sessions'), join(config, 'projects'));
+}
+
 function sessionFile(config: string, pid: number, fields: object): void {
   mkdirSync(join(config, 'sessions'), { recursive: true });
   const file = { pid, cwd: '/x', status: 'idle', updatedAt: 1, ...fields };
@@ -33,7 +37,7 @@ describe('live sessions', () => {
     sessionFile(dir, 99_999_999, { sessionId: 'dead' });
     writeFileSync(join(dir, 'sessions', '1.json'), '{not json');
     writeFileSync(join(dir, 'sessions', '2.json'), JSON.stringify({ pid: 'x' }));
-    const live = readLiveSessions(dir);
+    const live = readLive(dir);
     expect([...live.keys()]).toEqual(['alive']);
     expect(live.get('alive')).toMatchObject({
       pid: process.pid,
@@ -42,7 +46,7 @@ describe('live sessions', () => {
       jobId: null,
       setup: null,
     });
-    expect(readLiveSessions(join(dir, 'missing')).size).toBe(0);
+    expect(readLive(join(dir, 'missing')).size).toBe(0);
   });
 
   test('skip a file whose pid now belongs to a process started at another time', () => {
@@ -53,14 +57,14 @@ describe('live sessions', () => {
     const started = ps.stdout.toString().trim();
     sessionFile(dir, process.pid, { sessionId: 'same', procStart: started, updatedAt: 2 });
     sessionFile(dir, process.ppid, { sessionId: 'recycled', procStart: 'Thu Jan  1 00:00:00 1970' });
-    expect([...readLiveSessions(dir).keys()]).toEqual(['same']);
+    expect([...readLive(dir).keys()]).toEqual(['same']);
   });
 
   test('fill TicketSession.live and list the tickets of each running session', () => {
     const store = testStore();
     const dir = tempDir();
     sessionFile(dir, process.pid, { sessionId: 's1', name: 'stoic - glitch', status: 'busy', jobId: 'job1' });
-    const live = readLiveSessions(dir);
+    const live = readLive(dir);
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
     addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s1'));
     addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s2'));
@@ -88,7 +92,7 @@ describe('live sessions', () => {
       answer('<synthetic>', null),
       { type: 'last-prompt', sessionId: 's1' },
     ]);
-    expect(readLiveSessions(dir).get('s1')?.setup).toEqual({ model: 'claude-fable-5-2', effort: 'high' });
+    expect(readLive(dir).get('s1')?.setup).toEqual({ model: 'claude-fable-5-2', effort: 'high' });
   });
 
   test('find the last answer behind a long tail, and do without effort or transcript', () => {
@@ -97,7 +101,7 @@ describe('live sessions', () => {
     sessionFile(dir, process.ppid, { sessionId: 's2' });
     const longResult = { type: 'user', message: { role: 'user', content: 'x'.repeat(300_000) } };
     transcript(dir, '/x', 's1', [answer('claude-haiku-5-5', null), longResult, longResult]);
-    const live = readLiveSessions(dir);
+    const live = readLive(dir);
     expect(live.get('s1')?.setup).toEqual({ model: 'claude-haiku-5-5', effort: null });
     expect(live.get('s2')?.setup).toBeNull();
   });

@@ -3,18 +3,19 @@ import type { TicketSummary } from '../../../src/core/types';
 import type { Tone } from '../lib/meta';
 import { leadOrder, placeFlyer } from './flight';
 import { GROUP_BY_KEY, type GroupKey } from './groups';
-import { diffPlacements, isMerge, type Diff, type Move, type Placement, type Spot } from './placement';
+import { diffPlacements, isMerge, outOfOrder, type Diff, type Move, type Placement, type Spot } from './placement';
 import {
   beat,
   ensureGroup,
   fadeTint,
+  freeKey,
   groupOfScene,
+  keysOf,
   newGroup,
   newSlot,
   placeSlot,
   removeSlot,
   slotOf,
-  sortRows,
   tint,
   type Flight,
   type Scene,
@@ -22,11 +23,11 @@ import {
   type Slot,
 } from './scene';
 
-// The ticket list never jumps, so the eye can follow a ticket: one that changes group first gets a place
-// opened where it lands, flies there, then the gap it left closes. Sections grow in and shrink out, counts
-// tick as rows lift off and land. A merged ticket says so where it is before it goes, and folded Closed keeps
-// what just closed in sight for a while before taking it in. One change plays at a time: what the server
-// says meanwhile plays next, compared with what is on screen.
+// The ticket list never jumps, so the eye can follow a ticket: one that changes place (another group, or a
+// new priority inside its own) first gets a place opened where it lands, flies there, then the gap it left
+// closes. Sections grow in and shrink out, counts tick as rows lift off and land. A merged ticket says so
+// where it is before it goes, and folded Closed keeps what just closed in sight for a while before taking it
+// in. One change plays at a time: what the server says meanwhile plays next, compared with what is on screen.
 
 // Durations, in ms. The height animations of motion.ts take `open` and `close`.
 export const MS = {
@@ -96,18 +97,12 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
     const s = scene.value;
     const target = aim();
     const diff = diffPlacements(shown, target.placement);
+    const shifts = shiftsIn(s, shown, target, new Set(diff.edits));
     shown = target.placement;
-    for (const group of s.groups) sortRows(group, target.order.get(group.key) ?? []);
     for (const id of diff.edits) flash(s, id, 'blue', 400);
     for (const id of diff.stuck) shake(s, id);
     await Promise.all([
-      wave(
-        s,
-        diff.moves.filter((move) => !isMerge(move)),
-        diff.enters,
-        diff.exits,
-        target,
-      ),
+      wave(s, [...diff.moves.filter((move) => !isMerge(move)), ...shifts], diff.enters, diff.exits, target),
       lingerThenGo(s, diff.moves.filter(isMerge), target),
     ]);
     if (alive(s)) for (const group of s.groups) group.count = target.counts.get(group.key) ?? 0;
@@ -137,8 +132,9 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
     shown = new Map();
     const target = aim();
     shown = target.placement;
+    const keys = keysOf(scene.value);
     scene.value = {
-      groups: [...target.counts].map(([key, count]) => newGroup(key, count, target.order.get(key) ?? [])),
+      groups: [...target.counts].map(([key, count]) => newGroup(key, count, target.order.get(key) ?? [], keys)),
       flights: [],
     };
   }
@@ -175,18 +171,21 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
   // The row hands over to its flyer, drawn in the same place, and a place opens where it lands.
   function takeOff(s: Scene, move: Move, target: Target): Flight {
     const tone: Tone = isMerge(move) ? 'green' : GROUP_BY_KEY[move.to.group].tone;
-    const left = slotOf(groupOfScene(s, move.from.group), move.id);
-    if (move.from.row && left) {
-      left.kind = 'hole';
-      left.tint = null;
+    const origin = move.from.row ? (slotOf(groupOfScene(s, move.from.group), move.id) ?? null) : null;
+    if (origin) {
+      origin.kind = 'hole';
+      origin.tint = null;
     }
     const landing = ensureGroup(s, move.to.group);
-    if (move.to.row) placeSlot(landing, newSlot(move.id, 'pad', tone), target.order.get(landing.key) ?? []);
+    const pad = move.to.row ? newSlot(move.id, 'pad', tone, freeKey(landing, move.id)) : null;
+    if (pad) placeSlot(landing, pad, target.order.get(landing.key) ?? []);
     else landing.aim = tone;
     const flight = reactive<Flight>({
       id: move.id,
       from: move.from,
       to: move.to,
+      origin,
+      pad,
       tone,
       merged: isMerge(move),
       lifted: false,
@@ -222,9 +221,8 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
 
   function liftOff(s: Scene, flight: Flight): void {
     flight.lifted = true;
+    if (flight.origin) flight.origin.kind = 'trail';
     const from = groupOfScene(s, flight.from.group);
-    const left = slotOf(from, flight.id);
-    if (flight.from.row && left) left.kind = 'trail';
     if (from && flight.from.group !== flight.to.group) from.count--;
   }
 
@@ -235,10 +233,9 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
     const joins = flight.from.group !== flight.to.group;
     if (joins) group.count++;
     beat(group, 'ping', flight.tone);
-    const pad = slotOf(group, flight.id);
-    if (flight.to.row && pad) {
-      pad.kind = 'row';
-      fadeTint(pad, MS.hold);
+    if (flight.pad) {
+      flight.pad.kind = 'row';
+      fadeTint(flight.pad, MS.hold);
       return;
     }
     group.aim = null;
@@ -273,12 +270,12 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
 
   async function closeGaps(s: Scene, flights: Flight[], exits: Diff['exits'], target: Target): Promise<void> {
     if (!alive(s)) return;
-    for (const flight of flights) if (flight.from.row) removeSlot(groupOfScene(s, flight.from.group), flight.id);
+    for (const flight of flights) removeSlot(groupOfScene(s, flight.from.group), flight.origin);
     for (const exit of exits) {
       const group = groupOfScene(s, exit.from.group);
       if (!group) continue;
       group.count--;
-      removeSlot(group, exit.id);
+      removeSlot(group, slotOf(group, exit.id));
     }
     const emptied = s.groups.filter((group) => !group.slots.length && !target.counts.has(group.key));
     s.groups = s.groups.filter((group) => !emptied.includes(group));
@@ -295,8 +292,9 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
 
   // A merge just got stuck: the row shakes and turns red, the owner has to step in.
   function shake(s: Scene, id: string): void {
-    if (!flash(s, id, 'red', 1600)) return;
-    root.value?.querySelector(`[data-slot="${id}"]`)?.animate(SHAKE, { duration: 480, easing: 'ease-out' });
+    const slot = flash(s, id, 'red', 1600);
+    if (!slot) return;
+    root.value?.querySelector(`[data-slot="${slot.key}"]`)?.animate(SHAKE, { duration: 480, easing: 'ease-out' });
   }
 
   // Where every ticket should sit now. A ticket that just closed while Closed is folded stays in sight under
@@ -380,6 +378,18 @@ const SHAKE: Keyframe[] = [
   { transform: 'translateX(2px)' },
   { transform: 'none' },
 ];
+
+// The rows that change place inside their group: they fly there as rows changing group do.
+function shiftsIn(s: Scene, before: Placement, target: Target, edited: ReadonlySet<string>): Move[] {
+  return s.groups.flatMap((group) => {
+    const onScreen = group.slots.map((slot) => slot.id);
+    return outOfOrder(onScreen, target.order.get(group.key) ?? [], edited).flatMap((id) => {
+      const from = before.get(id);
+      const to = target.placement.get(id);
+      return from && to ? [{ id, from, to }] : [];
+    });
+  });
+}
 
 function isFoldable(key: GroupKey): boolean {
   return GROUP_BY_KEY[key].collapsible === true;

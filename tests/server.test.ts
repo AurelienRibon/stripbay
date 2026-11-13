@@ -211,6 +211,29 @@ describe('HTTP API', () => {
     launcher.error = null;
   });
 
+  test('serves the conversation of a session that worked on the ticket', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Talkative' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    const previous = process.env.CLAUDE_CONFIG_DIR;
+    process.env.CLAUDE_CONFIG_DIR = tempDir();
+    mkdirSync(join(process.env.CLAUDE_CONFIG_DIR, 'projects', '-repo'), { recursive: true });
+    const reply = { type: 'assistant', message: { content: [{ type: 'text', text: 'On it' }] } };
+    writeFileSync(
+      join(process.env.CLAUDE_CONFIG_DIR, 'projects', '-repo', `${sessionId}.jsonl`),
+      JSON.stringify(reply),
+    );
+    try {
+      const conversation = await api('GET', `/api/tickets/${id}/sessions/${sessionId}/conversation`);
+      expect(conversation).toMatchObject([{ kind: 'reply', text: 'On it' }]);
+      expect((await fetch(`${base}/api/tickets/${id}/sessions/other/conversation`)).status).toBe(404);
+    } finally {
+      if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = previous;
+    }
+  });
+
   test('stops the background agent of a ticket, which goes back to todo', async () => {
     updateApp(store, 'stoic', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Launched by mistake' });

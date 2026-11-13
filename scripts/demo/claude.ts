@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeTranscript } from './transcript';
+import { writeLaunchTranscript } from './transcripts';
 
 // The Claude Code of the demo: answers `claude --bg ...`, `claude agents --json`, `claude stop <id>` and
 // `claude rm <id>` without starting any agent. A launched session is a file in $CLAUDE_CONFIG_DIR/sessions, so
@@ -33,7 +33,8 @@ function start(): void {
   // pid 1 always exists, so Docket reads the session as alive (see seed-demo.ts).
   const session = { pid: 1, sessionId, cwd: process.cwd(), name: `demo agent ${id}`, status: 'busy', jobId: id };
   writeFileSync(join(sessions, `agent-${id}.json`), JSON.stringify({ ...session, updatedAt: Date.now() }));
-  writeTranscript(config, sessionId, session.cwd, { model: option('--model'), effort: option('--effort') });
+  const setup = { model: option('--model'), effort: option('--effort') };
+  writeLaunchTranscript(join(config, 'projects'), sessionId, session.cwd, setup);
   writeFileSync(agentsFile, JSON.stringify([...agents(), { id, sessionId }]));
   console.log(`backgrounded · ${id} · demo agent`);
 }

@@ -7,7 +7,7 @@ import { fetchUpdateStatus } from '../lib/api';
 
 // Docket follows its own main branch. Nothing shows while that works: only an update it cannot apply
 // (the main checkout is in the way, or the new version does not build), and a new version waiting for
-// the owner to stop typing.
+// the owner to reload.
 const status = useResource(fetchUpdateStatus);
 
 const trouble = computed(() => {
@@ -23,7 +23,7 @@ const trouble = computed(() => {
     v-if="reloadPending"
     type="button"
     class="notice reload tone-blue"
-    title="It reloads by itself once you are done typing"
+    title="Reload the page to get the new version"
     @click="reloadNow"
   >
     <RefreshCw />

@@ -61,7 +61,6 @@ async function attachFiles(): Promise<boolean> {
     <template v-if="editing">
       <div
         :class="['editor', { dragging }]"
-        data-unsaved
         @paste="attachments.onPaste"
         @dragover.prevent="dragging = true"
         @dragleave.self="dragging = false"

@@ -4,6 +4,7 @@ import type {
   App,
   AppPatch,
   AppWithCounts,
+  ConversationEntry,
   LiveSession,
   NewApp,
   NewTicket,
@@ -71,6 +72,10 @@ export function launchAgent(id: string, options: AgentLaunch): Promise<TicketDet
 }
 
 // Stops a background session that works on the ticket. The ticket it held goes back to todo.
+export function fetchConversation(id: string, sessionId: string): Promise<ConversationEntry[]> {
+  return request('GET', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/conversation`);
+}
+
 export function stopAgent(id: string, sessionId: string): Promise<TicketDetail> {
   return request('POST', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/stop`);
 }

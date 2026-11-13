@@ -13,10 +13,14 @@ export function docketPort(): number {
   return Number.isInteger(port) && port > 0 ? port : DEFAULT_PORT;
 }
 
-// Where Claude Code keeps its live session files (`sessions/`) and transcripts (`projects/`).
-// CLAUDE_CONFIG_DIR is Claude Code's own override.
-export function claudeConfigDir(): string {
-  return process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
+// Where Claude Code keeps its live session files. CLAUDE_CONFIG_DIR is Claude Code's own override.
+export function claudeSessionsDir(): string {
+  return join(claudeConfigDir(), 'sessions');
+}
+
+// Where Claude Code keeps the transcripts of its sessions, one folder per working directory.
+export function claudeProjectsDir(): string {
+  return join(claudeConfigDir(), 'projects');
 }
 
 // The key of the quick add rewrite, from ANTHROPIC_API_KEY or else from <home>/.env: exporting the
@@ -33,4 +37,8 @@ export function envFileValue(path: string, name: string): string | null {
     if (match?.[1] === name) return (match[2] ?? '').replace(/^(["'])(.*)\1$/, '$2') || null;
   }
   return null;
+}
+
+function claudeConfigDir(): string {
+  return process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
 }

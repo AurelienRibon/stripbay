@@ -46,6 +46,16 @@ export function markSeen(store: Store, ticketIds: string[], sessionId: string, e
   );
 }
 
+export function workedOn(store: Store, ticketId: string, sessionId: string): boolean {
+  return (
+    store.db
+      .query<{ found: number }, [string, string]>(
+        'SELECT 1 AS found FROM sessions WHERE ticket_id = ? AND session_id = ?',
+      )
+      .get(ticketId, sessionId) !== null
+  );
+}
+
 // Sessions of each given ticket, most recently seen first.
 export function sessionsByTicket(store: Store, ticketIds: string[], live: LiveMap): Map<string, TicketSession[]> {
   const rows = store.db
