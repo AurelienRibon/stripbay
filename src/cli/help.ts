@@ -54,12 +54,14 @@ const ENTRIES: HelpEntry[] = [
     usage: [
       'docket app add <key> --name <name> --prefix <P> [--color #hex] [--path <dir>]... [--desc <text>] [--private]',
       '           [--manual-merge]',
-      'docket app edit <key> [--name <name>] [--color #hex] [--path <dir>]... [--desc <text>] [--private|--public]',
-      '           [--manual-merge|--auto-merge]',
+      'docket app edit <key> [--key <key>] [--prefix <P>] [--name <name>] [--color #hex] [--path <dir>]...',
+      '           [--desc <text>] [--private|--public] [--manual-merge|--auto-merge]',
     ],
     about: 'Register or edit an app. --path dirs are used to infer the app from the cwd.',
     notes: [
       'edit --path replaces the whole path list.',
+      'edit --prefix renames the tickets (STOIC-12 becomes ST-12), their former ids still find them. It waits until',
+      'no agent listens on a ticket of the app.',
       '--private: the web UI leaves the app out while the owner hides private apps. The CLI shows it as usual.',
       '--manual-merge: the owner merges the pull requests on GitHub himself, and approves a ticket once they',
       'are merged. Default (--auto-merge): approving a ticket makes Docket merge its pull requests.',

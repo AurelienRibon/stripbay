@@ -92,6 +92,17 @@ describe('CLI', () => {
     );
   }, 30_000);
 
+  test('renames an app and its tickets, which answer to their former id', async () => {
+    const home = tempDir();
+    await runCli(home, ['app', 'add', 'pitch', '--name', 'STOIC Pitch', '--prefix', 'STOIC']);
+    await runCli(home, ['add', 'pitch', 'Deck']);
+    expect((await runCli(home, ['app', 'edit', 'pitch', '--key', 'stpi', '--prefix', 'stpi'])).stdout).toBe(
+      'Updated app stpi, tickets are now STPI-1, STPI-2...\n',
+    );
+    expect((await runCli(home, ['show', 'STOIC-1'])).stdout).toContain('STPI-1 [feature');
+    expect((await runCli(home, ['list', 'stpi'])).stdout).toContain('STPI-1');
+  }, 30_000);
+
   test('splits a link from its label on the last "::" and validates PR URLs', async () => {
     const home = tempDir();
     await runCli(home, ['app', 'add', 'loto', '--name', 'Loto', '--prefix', 'LOTO']);

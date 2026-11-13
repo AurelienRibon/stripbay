@@ -38,6 +38,8 @@ export function parseNewApp(body: unknown): NewApp {
 export function parseAppPatch(body: unknown): AppPatch {
   const fields = asFields(body);
   return {
+    key: optText(fields, 'key'),
+    prefix: optText(fields, 'prefix'),
     name: optText(fields, 'name'),
     color: optText(fields, 'color'),
     description: optText(fields, 'description'),

@@ -95,8 +95,10 @@ export interface NewApp {
   manualMerge?: boolean;
 }
 
-// Body of PATCH /api/apps/:key. The key and the prefix never change: they are in every ticket id.
+// Body of PATCH /api/apps/:key. A new prefix renames the app's tickets, their former ids still find them.
 export interface AppPatch {
+  key?: string;
+  prefix?: string;
   name?: string;
   color?: string;
   description?: string;

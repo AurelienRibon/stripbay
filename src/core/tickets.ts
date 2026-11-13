@@ -75,15 +75,19 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
   });
 }
 
-// Ticket ids are case-insensitive on input: "stoic-12" finds STOIC-12.
+// Ticket ids are case-insensitive on input: "stoic-12" finds STOIC-12. The id a ticket had under a former
+// prefix of its app finds it too.
 export function getTicket(store: Store, ref: string): Ticket {
   const id = ref.trim().toUpperCase();
-  if (!/^[A-Z][A-Z0-9]*-\d+$/.test(id)) {
+  const parts = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(id);
+  if (!parts) {
     const fixed = /^([A-Z]+)(\d+)$/.exec(id);
     const example = fixed ? `${fixed[1]}-${fixed[2]}` : 'STOIC-12';
     throw new DocketError('not_found', `"${ref.trim()}" is not a ticket id, ids look like ${example}`);
   }
-  const row = store.db.query<TicketRow, [string]>('SELECT * FROM tickets WHERE id = ?').get(id);
+  const row =
+    store.db.query<TicketRow, [string]>('SELECT * FROM tickets WHERE id = ?').get(id) ??
+    ticketByFormerId(store, parts[1] ?? '', Number(parts[2]));
   if (!row) throw new DocketError('not_found', `Ticket ${id} not found`);
   return toTicket(row);
 }
@@ -193,6 +197,14 @@ export function changeStatus(
 // SQL expression ranking a priority column, most urgent first. Built from PRIORITIES so the order lives in one place.
 export function priorityRankSql(column: string): string {
   return `CASE ${column} ${PRIORITIES.map((priority, rank) => `WHEN '${priority}' THEN ${rank}`).join(' ')} END`;
+}
+
+function ticketByFormerId(store: Store, prefix: string, seq: number): TicketRow | null {
+  return store.db
+    .query<TicketRow, [string, number]>(
+      'SELECT t.* FROM tickets t JOIN former_prefixes f ON f.app = t.app WHERE f.prefix = ? AND t.seq = ?',
+    )
+    .get(prefix, seq);
 }
 
 interface TicketRow {

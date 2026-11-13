@@ -1,8 +1,10 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { nowIso, type Store } from './db';
+import { moveTicketArtifacts } from './artifacts';
+import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
+import { isListening } from './listeners';
 import { MERGE_BLOCKED_SQL } from './prs';
 import { APP_COLORS, type App, type AppPatch, type AppWithCounts, type NewApp, type TicketStatus } from './types';
 import { parseStringList, requireText } from './validate';
@@ -72,15 +74,9 @@ export function inferApp(store: Store, cwd: string): App | null {
 }
 
 export function createApp(store: Store, input: NewApp): App {
-  const key = requireText(input.key, 'App key').toLowerCase();
-  if (!/^[a-z0-9][a-z0-9_-]*$/.test(key)) {
-    throw new DocketError('invalid', `Invalid app key "${key}": use lowercase letters, digits, "-" or "_"`);
-  }
+  const key = checkKey(input.key);
   const prefix = checkPrefix(input.prefix);
-  const exists = store.db
-    .query<{ key: string }, [string, string]>('SELECT key FROM apps WHERE key = ? OR prefix = ?')
-    .get(key, prefix);
-  if (exists) throw new DocketError('conflict', `An app already uses the key "${key}" or the prefix "${prefix}"`);
+  checkFree(store, key, prefix, null);
   const appCount = store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM apps').get()?.n ?? 0;
   store.db
     .query(
@@ -101,31 +97,42 @@ export function createApp(store: Store, input: NewApp): App {
   return getApp(store, key);
 }
 
+// A new key or prefix renames the app everywhere: its tickets take the new prefix, and answer to the former one
+// too (getTicket).
 export function updateApp(store: Store, ref: string, patch: AppPatch): App {
-  const app = getApp(store, ref);
-  const next: App = {
-    ...app,
-    name: patch.name === undefined ? app.name : requireText(patch.name, 'App name'),
-    color: patch.color === undefined ? app.color : checkColor(patch.color),
-    description: patch.description === undefined ? app.description : patch.description.trim(),
-    paths: patch.paths === undefined ? app.paths : patch.paths.map(normalizePath),
-    private: patch.private ?? app.private,
-    manualMerge: patch.manualMerge ?? app.manualMerge,
-  };
-  store.db
-    .query(
-      `UPDATE apps SET name = ?, color = ?, description = ?, paths = ?, private = ?, manual_merge = ?
-       WHERE key = ?`,
-    )
-    .run(
-      next.name,
-      next.color,
-      next.description,
-      JSON.stringify(next.paths),
-      next.private ? 1 : 0,
-      next.manualMerge ? 1 : 0,
-      app.key,
-    );
+  const { app, next, seqs } = writeTx(store, () => {
+    const app = getApp(store, ref);
+    const next: App = {
+      ...app,
+      key: patch.key === undefined ? app.key : checkKey(patch.key),
+      prefix: patch.prefix === undefined ? app.prefix : checkPrefix(patch.prefix),
+      name: patch.name === undefined ? app.name : requireText(patch.name, 'App name'),
+      color: patch.color === undefined ? app.color : checkColor(patch.color),
+      description: patch.description === undefined ? app.description : patch.description.trim(),
+      paths: patch.paths === undefined ? app.paths : patch.paths.map(normalizePath),
+      private: patch.private ?? app.private,
+      manualMerge: patch.manualMerge ?? app.manualMerge,
+    };
+    const seqs = renameApp(store, app, next);
+    store.db
+      .query(
+        `UPDATE apps SET key = ?, prefix = ?, name = ?, color = ?, description = ?, paths = ?, private = ?,
+           manual_merge = ? WHERE key = ?`,
+      )
+      .run(
+        next.key,
+        next.prefix,
+        next.name,
+        next.color,
+        next.description,
+        JSON.stringify(next.paths),
+        next.private ? 1 : 0,
+        next.manualMerge ? 1 : 0,
+        app.key,
+      );
+    return { app, next, seqs };
+  });
+  for (const seq of seqs) moveTicketArtifacts(store.home, `${app.prefix}-${seq}`, `${next.prefix}-${seq}`);
   return next;
 }
 
@@ -137,6 +144,76 @@ export function deleteApp(store: Store, ref: string): void {
     .run(app.key, app.key);
   if (!changes)
     throw new DocketError('conflict', `App "${app.key}" still has tickets: only an empty app can be deleted`);
+}
+
+// Rewrites the rows that hold the key or the prefix, before the app row itself changes. Foreign keys are
+// checked at commit, once every row agrees again. Returns the seqs of the tickets renamed.
+function renameApp(store: Store, from: App, to: App): number[] {
+  if (to.key === from.key && to.prefix === from.prefix) return [];
+  checkFree(store, to.key, to.prefix, from.key);
+  store.db.run('PRAGMA defer_foreign_keys = ON');
+  const seqs = to.prefix === from.prefix ? [] : renameTickets(store, from, to.prefix);
+  if (to.key !== from.key) {
+    for (const ref of referencesTo(store, 'apps')) {
+      store.db.query(`UPDATE ${ref.table} SET ${ref.column} = ? WHERE ${ref.column} = ?`).run(to.key, from.key);
+    }
+  }
+  return seqs;
+}
+
+// STOIC-12 becomes STC-12 in every row that holds it. The former prefix stays the app's while tickets carried it.
+function renameTickets(store: Store, app: App, prefix: string): number[] {
+  checkNoListener(store, app);
+  const seqs = store.db
+    .query<{ seq: number }, [string]>('SELECT seq FROM tickets WHERE app = ? ORDER BY seq')
+    .all(app.key)
+    .map((row) => row.seq);
+  for (const ref of [{ table: 'tickets', column: 'id' }, ...referencesTo(store, 'tickets')]) {
+    store.db
+      .query(`UPDATE ${ref.table} SET ${ref.column} = ? || substr(${ref.column}, ?) WHERE ${ref.column} GLOB ?`)
+      .run(prefix, app.prefix.length + 1, `${app.prefix}-[0-9]*`);
+  }
+  store.db.query('DELETE FROM former_prefixes WHERE prefix = ?').run(prefix);
+  if (seqs.length) store.db.query('INSERT INTO former_prefixes (prefix, app) VALUES (?, ?)').run(app.prefix, app.key);
+  return seqs;
+}
+
+// A `docket claim` knows its tickets by id: one listening on a ticket being renamed would lose it, and tell its
+// agent to stop.
+function checkNoListener(store: Store, app: App): void {
+  const listened = store.db
+    .query<{ ticket_id: string; listener_pid: number }, [string]>(
+      `SELECT s.ticket_id, s.listener_pid FROM sessions s JOIN tickets t ON t.id = s.ticket_id
+       WHERE t.app = ? AND s.listener_pid IS NOT NULL ORDER BY t.seq`,
+    )
+    .all(app.key)
+    .filter((row) => isListening(row.listener_pid))
+    .map((row) => row.ticket_id);
+  if (!listened.length) return;
+  const ids = [...new Set(listened)].join(', ');
+  throw new DocketError('conflict', `An agent listens on ${ids}: change the prefix once it stops`);
+}
+
+// The columns pointing to a table, read from the foreign keys so that a new one is never left out.
+function referencesTo(store: Store, table: string): { table: string; column: string }[] {
+  return store.db
+    .query<{ table: string; column: string }, [string]>(
+      `SELECT m.name AS "table", f."from" AS "column"
+       FROM sqlite_master m, pragma_foreign_key_list(m.name) f
+       WHERE m.type = 'table' AND f."table" = ?`,
+    )
+    .all(table);
+}
+
+// No other app has the key, or the prefix as its own or a former one.
+function checkFree(store: Store, key: string, prefix: string, self: string | null): void {
+  const taken = store.db
+    .query<{ key: string }, [string, string, string, string | null]>(
+      `SELECT key FROM apps
+       WHERE (key = ? OR prefix = ? OR key IN (SELECT app FROM former_prefixes WHERE prefix = ?)) AND key IS NOT ?`,
+    )
+    .get(key, prefix, prefix, self);
+  if (taken) throw new DocketError('conflict', `An app already uses the key "${key}" or the prefix "${prefix}"`);
 }
 
 interface AppRow {
@@ -168,6 +245,14 @@ function toApp(row: AppRow): App {
 
 function emptyCounts(): Record<TicketStatus, number> {
   return { backlog: 0, todo: 0, doing: 0, blocked: 0, review: 0, done: 0, dropped: 0 };
+}
+
+function checkKey(value: string): string {
+  const key = requireText(value, 'App key').toLowerCase();
+  if (!/^[a-z0-9][a-z0-9_-]*$/.test(key)) {
+    throw new DocketError('invalid', `Invalid app key "${key}": use lowercase letters, digits, "-" or "_"`);
+  }
+  return key;
 }
 
 function checkPrefix(value: string): string {
