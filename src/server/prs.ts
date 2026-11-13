@@ -18,6 +18,11 @@ export interface PrSync {
 
 const SYNC_EVERY_MS = 60_000;
 
+export interface PrSyncHooks {
+  onMerged?: () => void; // a sync found or made one merged
+  onBlocked?: (url: string) => void; // a sync found a new reason it cannot merge this one
+}
+
 export function prRoutes(ctx: ServerContext) {
   return {
     '/api/tickets/:id/prs/refresh': {
@@ -30,13 +35,12 @@ export function prRoutes(ctx: ServerContext) {
   };
 }
 
-// Syncs at start, then every minute, the pull requests whose state may still matter. `onMerged` is
-// called when a sync finds or makes one merged.
+// Syncs at start, then every minute, the pull requests whose state may still matter.
 export function startPrSync(
   store: Store,
   host: PrHost,
   changes: ChangeHub,
-  onMerged: () => void = () => {},
+  { onMerged = () => {}, onBlocked = () => {} }: PrSyncHooks = {},
   everyMs = SYNC_EVERY_MS,
 ): PrSync {
   const running = new Map<string, Promise<void>>();
@@ -47,7 +51,14 @@ export function startPrSync(
   };
 
   // A pull request already being synced is not synced twice at once: it would be merged twice.
-  const syncOne = (url: string): Promise<void> => running.get(url) ?? track(url, () => syncPrs(store, host, [url]));
+  const syncOne = (url: string): Promise<void> =>
+    running.get(url) ??
+    track(url, async () => {
+      const before = getPr(store, url)?.mergeBlocker ?? null;
+      await syncPrs(store, host, [url]);
+      const after = getPr(store, url)?.mergeBlocker ?? null;
+      if (after !== null && after !== before) onBlocked(url);
+    });
 
   // Closed once the sync in flight is over, which would otherwise save it as still open.
   const closeOne = async (url: string): Promise<void> => {

@@ -299,6 +299,24 @@ describe('HTTP API', () => {
     expect((await fetch(`${base}/api/tickets/${id}/sessions/other/resume`, { method: 'POST' })).status).toBe(404);
   });
 
+  test('resumes the agent of an approved ticket whose pull request has a conflict', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const url = 'https://github.com/acme/stoic/pull/34';
+    prHost.set(url, { mergeable: 'conflicting' });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Conflicting' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId });
+    await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
+    const resumed = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.title === `Agent resumed: ${sessionId}`);
+    expect(resumed.events.at(-1)?.author).toBe('docket');
+    expect(resumed.events.at(-2)?.title).toBe('PR #34 not merged: conflict');
+    expect(launcher.resumed.at(-1)).toMatchObject({ sessionId, prompt: expect.stringContaining(`docket claim ${id}`) });
+    const count = launcher.resumed.length;
+    await api('POST', `/api/tickets/${id}/prs/refresh`);
+    expect(launcher.resumed).toHaveLength(count);
+  });
+
   test('validates input', async () => {
     const bad = await fetch(`${base}/api/tickets`, {
       method: 'POST',
