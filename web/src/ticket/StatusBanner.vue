@@ -14,7 +14,7 @@ import MergeStatus from './MergeStatus.vue';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
 // or see why an approved pull request is not merged yet. Renders nothing otherwise.
-// Approving ends the visit: back to the list the owner came from, for the next ticket.
+// Approving or cancelling ends the visit: back to the list the owner came from, for the next ticket.
 const props = defineProps<{ ticket: TicketDetail }>();
 const leave = useLeaveTicket();
 
@@ -64,7 +64,7 @@ const stuck = computed(() => merging.value.some((pr) => pr.mergeBlocker !== null
 
     <template v-else>
       <a v-if="pivot" :href="`#e-${pivot.id}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
-      <ReviewActions :ticket="ticket" class="actions" @approved="leave" />
+      <ReviewActions :ticket="ticket" class="actions" @settled="leave" />
     </template>
   </section>
 </template>

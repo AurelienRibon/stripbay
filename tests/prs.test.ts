@@ -5,8 +5,8 @@ import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { mergeVerdict, parsePrUrl } from '../src/core/pr-rules';
-import { syncPrs } from '../src/core/pr-sync';
-import { linkPr, prsToWatch, ticketPrs } from '../src/core/prs';
+import { closePr, syncPrs } from '../src/core/pr-sync';
+import { linkPr, prsToClose, prsToWatch, ticketPrs } from '../src/core/prs';
 import { createTicket, deleteTicket, getTicketDetail, listTickets, setStatus } from '../src/core/tickets';
 import type { PrFeedback, PrVerdict } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/wait';
@@ -229,6 +229,41 @@ describe('approving a ticket', () => {
   });
 });
 
+describe('dropping a ticket', () => {
+  test('closes its open pull requests, branch kept, leaves a merged one alone, and journals it', async () => {
+    const { store, host } = setup(PR_1, PR_2);
+    host.set(PR_2, { state: 'merged' });
+    const id = inReview(store, 'Chart', PR_1, PR_2);
+    await sync(store, host);
+
+    await drop(store, host, id);
+    expect(host.closes).toEqual([PR_1]);
+    expect(ticketPrs(store, id).map((pr) => pr.state)).toEqual(['closed', 'merged']);
+    expect(journaled(store, id)).toEqual([['PR #1 closed', PR_1]]);
+    expect(checkOwnerActions(store, [id], null).open).toEqual([]);
+  });
+
+  test('keeps a pull request open while another ticket still needs it', async () => {
+    const { store, host } = setup(PR_1);
+    const first = inReview(store, 'Chart', PR_1);
+    const second = inReview(store, 'Legend', PR_1);
+    await drop(store, host, first);
+    expect(host.closes).toEqual([]);
+    await drop(store, host, second);
+    expect(host.closes).toEqual([PR_1]);
+  });
+
+  test('says why GitHub refused to close it, and keeps the state it last read', async () => {
+    const { store, host } = setup(PR_1);
+    host.closeError = 'HTTP 502: Bad Gateway\nsecond line';
+    const id = inReview(store, 'Chart', PR_1);
+    await sync(store, host);
+    await drop(store, host, id);
+    expect(ticketPrs(store, id)[0]?.state).toBe('open');
+    expect(journaled(store, id)).toEqual([['PR #1 not closed: HTTP 502: Bad Gateway', PR_1]]);
+  });
+});
+
 describe('an app merged by hand', () => {
   test('is never merged by Docket, and a merge on GitHub leaves the ticket in review', async () => {
     const { store, host } = setup(PR_1, PR_2);
@@ -362,6 +397,12 @@ describe('reading GitHub', () => {
     expect(store.db.query('SELECT url FROM pull_requests').all()).toEqual([{ url: PR_2 }]);
   });
 });
+
+// What the server does when the owner drops the ticket from the UI.
+async function drop(store: Store, host: FakePrHost, id: string): Promise<void> {
+  setStatus(store, id, 'dropped', USER);
+  for (const url of prsToClose(store, id)) await closePr(store, host, url);
+}
 
 function setup(...urls: string[]): { store: Store; host: FakePrHost } {
   const host = fakePrHost();

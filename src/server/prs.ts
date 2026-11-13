@@ -1,15 +1,18 @@
 import type { BunRequest } from 'bun';
 import type { Store } from '../core/db';
-import { syncPrs, type PrHost } from '../core/pr-sync';
-import { getPr, prsToWatch, ticketPrs } from '../core/prs';
+import { closePr, syncPrs, type PrHost } from '../core/pr-sync';
+import { getPr, prsToClose, prsToWatch, ticketPrs } from '../core/prs';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import type { ChangeHub } from './changes';
 import { guarded, json, type ServerContext } from './http';
 
-// Keeps the pull requests of the tickets in step with GitHub, and merges those of approved tickets.
+// Keeps the pull requests of the tickets in step with GitHub, merges those of approved tickets and closes
+// those of dropped ones.
 export interface PrSync {
   // Reads the ticket's pull requests again now, and merges what is ready.
   refreshTicket(ticketId: string): Promise<void>;
+  // Closes the pull requests of the dropped ticket that no other ticket still needs.
+  closeTicket(ticketId: string): Promise<void>;
   stop(): void;
 }
 
@@ -37,20 +40,25 @@ export function startPrSync(
   everyMs = SYNC_EVERY_MS,
 ): PrSync {
   const running = new Map<string, Promise<void>>();
-
-  // A pull request already being synced is not synced twice at once: it would be merged twice.
-  const syncOne = (url: string): Promise<void> => {
-    const current = running.get(url);
-    if (current) return current;
-    const started = syncPrs(store, host, [url]).finally(() => running.delete(url));
+  const track = (url: string, task: () => Promise<void>): Promise<void> => {
+    const started = task().finally(() => running.delete(url));
     running.set(url, started);
     return started;
   };
 
-  const sync = async (urls: string[]): Promise<void> => {
+  // A pull request already being synced is not synced twice at once: it would be merged twice.
+  const syncOne = (url: string): Promise<void> => running.get(url) ?? track(url, () => syncPrs(store, host, [url]));
+
+  // Closed once the sync in flight is over, which would otherwise save it as still open.
+  const closeOne = async (url: string): Promise<void> => {
+    while (running.has(url)) await running.get(url);
+    return track(url, () => closePr(store, host, url));
+  };
+
+  const sync = async (urls: string[], each = syncOne): Promise<void> => {
     const before = shownState(store, urls);
     const mergedBefore = mergedAmong(store, urls);
-    await Promise.all(urls.map(syncOne));
+    await Promise.all(urls.map(each));
     if (shownState(store, urls) !== before) changes.notify();
     if (mergedAmong(store, urls) > mergedBefore) onMerged();
   };
@@ -63,6 +71,9 @@ export function startPrSync(
     refreshTicket(ticketId) {
       const prs = ticketPrs(store, ticketId).filter((pr) => pr.state !== 'merged');
       return sync(prs.map((pr) => pr.url));
+    },
+    closeTicket(ticketId) {
+      return sync(prsToClose(store, ticketId), closeOne);
     },
     stop: () => clearInterval(timer),
   };

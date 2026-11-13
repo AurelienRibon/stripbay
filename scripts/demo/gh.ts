@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import type { PrSnapshot } from '../../src/core/prs';
 import { demoPrsFile } from './prs';
 
-// The GitHub CLI of the demo: answers the GraphQL read and `gh pr merge` from $DOCKET_HOME/demo-prs.json,
-// so Docket reads and merges the demo pull requests without GitHub. Serve the demo with DOCKET_GH
+// The GitHub CLI of the demo: answers the GraphQL read, `gh pr merge` and `gh pr close` from
+// $DOCKET_HOME/demo-prs.json, so Docket reads, merges and closes the demo pull requests without GitHub. Serve the demo with DOCKET_GH
 // pointing here. Edit the JSON file to play GitHub: a CI turning green, a conflict fixed, a new review.
 
 const args = Bun.argv.slice(2);
@@ -13,6 +13,7 @@ const prs: Record<string, PrSnapshot> = JSON.parse(readFileSync(file, 'utf8'));
 
 if (args[0] === 'api' && args[1] === 'graphql') view();
 else if (args[0] === 'pr' && args[1] === 'merge') merge();
+else if (args[0] === 'pr' && args[1] === 'close') close();
 else fail(`unknown command "${args.slice(0, 2).join(' ')}"`);
 
 // gh api graphql --hostname <host> -f owner=<owner> -f name=<name> -F number=<n> -f query=...
@@ -31,6 +32,15 @@ function merge(): void {
   const pr = prs[url];
   if (pr?.state !== 'open') fail(`Pull request ${repo}#${args[2]} is not open`);
   writeFileSync(file, JSON.stringify({ ...prs, [url]: { ...pr, state: 'merged' } }, null, 2));
+}
+
+// gh pr close <n> --repo <host>/<owner>/<name>
+function close(): void {
+  const repo = args[args.indexOf('--repo') + 1];
+  const url = `https://${repo}/pull/${args[2]}`;
+  const pr = prs[url];
+  if (!pr || pr.state === 'merged') fail(`Pull request ${repo}#${args[2]} can't be closed`);
+  writeFileSync(file, JSON.stringify({ ...prs, [url]: { ...pr, state: 'closed' } }, null, 2));
 }
 
 function field(name: string): string {

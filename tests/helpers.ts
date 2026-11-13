@@ -58,6 +58,8 @@ export interface FakePrHost extends PrHost {
   prs: Map<string, PrSnapshot>;
   merges: string[]; // URLs merged, in order
   mergeError: string | null; // when set, every merge is refused with it
+  closes: string[]; // URLs closed, in order
+  closeError: string | null; // when set, every close is refused with it
   set(url: string, patch: Partial<PrSnapshot>): void;
 }
 
@@ -78,6 +80,8 @@ export function fakePrHost(): FakePrHost {
     prs,
     merges: [],
     mergeError: null,
+    closes: [],
+    closeError: null,
     set(url, patch) {
       prs.set(url, { ...OPEN_PR, ...prs.get(url), ...patch });
     },
@@ -91,6 +95,11 @@ export function fakePrHost(): FakePrHost {
       if (prs.get(pr.url)?.head !== read.head) throw new Error('Head branch was modified');
       host.set(pr.url, { state: 'merged' });
       host.merges.push(pr.url);
+    },
+    async close(pr) {
+      if (host.closeError) throw new Error(host.closeError);
+      host.set(pr.url, { state: 'closed' });
+      host.closes.push(pr.url);
     },
   };
   return host;

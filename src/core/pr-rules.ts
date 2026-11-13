@@ -82,6 +82,14 @@ export function notMergedTitle(number: number, why: string): string {
   return `PR #${number} not merged: ${why}`;
 }
 
+export function closedTitle(number: number): string {
+  return `PR #${number} closed`;
+}
+
+export function notClosedTitle(number: number, why: string): string {
+  return `PR #${number} not closed: ${why}`;
+}
+
 export function parsePrTitle(title: string): PrEventKind | null {
   if (/^PR #\d+ merged$/.test(title)) return 'merged';
   if (/^PR #\d+ not merged: /.test(title)) return 'merge blocked';

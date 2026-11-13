@@ -43,6 +43,7 @@ export function ticketRoutes(ctx: ServerContext) {
         const patch = parseTicketPatch(await req.json());
         const ticket = updateTicket(store, req.params.id, patch, USER);
         if (patch.status === 'done') mergeInBackground(ctx, ticket.id);
+        if (patch.status === 'dropped') closeInBackground(ctx, ticket.id);
         return json(getTicketDetail(store, ticket.id, ctx.live()));
       }),
       DELETE: guarded(ctx, (req: TicketRequest) => {
@@ -63,6 +64,13 @@ function mergeInBackground(ctx: ServerContext, ticketId: string): void {
   ctx.prs
     ?.refreshTicket(ticketId)
     .catch((error: unknown) => console.error(`Could not sync the pull requests of ${ticketId}:`, error));
+}
+
+// The owner dropped the ticket: the pull requests it alone needed are closed, its branches kept.
+function closeInBackground(ctx: ServerContext, ticketId: string): void {
+  ctx.prs
+    ?.closeTicket(ticketId)
+    .catch((error: unknown) => console.error(`Could not close the pull requests of ${ticketId}:`, error));
 }
 
 // ?app=&status=a,b&type=&tag=&q=&open=1&merge=blocked

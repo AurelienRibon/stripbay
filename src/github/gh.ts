@@ -6,7 +6,7 @@ import type { PrSnapshot } from '../core/prs';
 import type { PrHost } from '../core/pr-sync';
 import type { PrCheck, PrChecks, PrFeedback, PrMergeable, PrReview, PrState, PrVerdict } from '../core/types';
 
-// Reads and merges pull requests with the GitHub CLI, which carries the owner's GitHub login.
+// Reads, merges and closes pull requests with the GitHub CLI, which carries the owner's GitHub login.
 // Binary: $DOCKET_GH, else `gh` in PATH, else where Homebrew puts it (a LaunchAgent has a bare PATH).
 
 const HOMEBREW_PATHS = ['/opt/homebrew/bin/gh', '/usr/local/bin/gh'];
@@ -41,6 +41,10 @@ export function ghHost(): PrHost {
       const subject = `${read.title} (#${pr.number})`;
       const options = ['--squash', '--subject', subject, '--delete-branch', '--match-head-commit', read.head];
       await gh(['pr', 'merge', String(pr.number), ...repoOf(pr), ...options]);
+    },
+    // No --delete-branch: the branch stays, so the pull request can be reopened.
+    async close(pr) {
+      await gh(['pr', 'close', String(pr.number), ...repoOf(pr)]);
     },
   };
 }
