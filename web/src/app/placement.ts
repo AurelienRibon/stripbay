@@ -1,0 +1,53 @@
+import type { GroupKey } from './groups';
+
+// Where each ticket of the list sits and how it reads: what the list compares between two refreshes to
+// animate the difference rather than jump to it.
+
+export interface Spot {
+  group: GroupKey;
+  row: boolean; // false: folded into the header of its group
+  words: string; // priority, title, description: the row flashes when they change
+  stuck: boolean; // its merge waits for the owner
+}
+
+export type Placement = ReadonlyMap<string, Spot>;
+
+export interface Move {
+  id: string;
+  from: Spot;
+  to: Spot;
+}
+
+export interface Diff {
+  moves: Move[]; // to another group, or folded into its header or out of it
+  enters: { id: string; to: Spot }[]; // new in the list
+  exits: { id: string; from: Spot }[]; // gone from it
+  edits: string[]; // same place, new words
+  stuck: string[]; // same place, its merge just got stuck
+}
+
+export function diffPlacements(before: Placement, after: Placement): Diff {
+  const diff: Diff = { moves: [], enters: [], exits: [], edits: [], stuck: [] };
+  for (const [id, to] of after) {
+    const from = before.get(id);
+    if (!from) diff.enters.push({ id, to });
+    else if (from.group !== to.group || from.row !== to.row) diff.moves.push({ id, from, to });
+    else if (to.stuck && !from.stuck) diff.stuck.push(id);
+    else if (from.words !== to.words) diff.edits.push(id);
+  }
+  for (const [id, from] of before) if (!after.has(id)) diff.exits.push({ id, from });
+  return diff;
+}
+
+// Docket merged the pull requests of an approved ticket: it says so in place before it leaves.
+export function isMerge(move: Move): boolean {
+  return move.from.group === 'merging' && move.to.group === 'closed';
+}
+
+// Where a ticket goes among the rows on screen: before the first of them that follows it in the order of the
+// list. Rows that are not in that order (leaving) do not count.
+export function insertionIndex(onScreen: string[], id: string, order: string[]): number {
+  const after = new Set(order.slice(order.indexOf(id) + 1));
+  const index = onScreen.findIndex((other) => after.has(other));
+  return index === -1 ? onScreen.length : index;
+}
