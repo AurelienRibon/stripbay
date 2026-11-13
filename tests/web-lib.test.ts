@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
+import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
 import type { Author, EventKind, LiveState, PullRequest, TicketEvent, TicketSession } from '../src/core/types';
 import { mergeProgress } from '../web/src/lib/prs';
@@ -77,6 +78,26 @@ describe('non-breaking spaces', () => {
 
   test('leave text without a space before the mark alone', () => {
     expect(injectNonBreakingSpaces('Ready: https://example.com/a?b=c!')).toBe('Ready: https://example.com/a?b=c!');
+  });
+});
+
+describe('quick launch popover', () => {
+  const viewport = { width: 1440, height: 900 };
+  const card = { width: 288, height: 220 };
+  const button = (top: number) => ({ top, bottom: top + 26, left: 1300, right: 1380 });
+
+  test('opens above the button, its right edge on the button, its caret on the middle', () => {
+    expect(popoverSpot(button(500), card, viewport)).toEqual({ side: 'above', offset: 408, left: 1092, caret: 248 });
+  });
+
+  test('opens below when there is no room above, above again when there is more room there', () => {
+    expect(popoverSpot(button(100), card, viewport)).toMatchObject({ side: 'below', offset: 134 });
+    expect(popoverSpot(button(100), card, { ...viewport, height: 180 })).toMatchObject({ side: 'above' });
+  });
+
+  test('stays inside the viewport, its caret off the corners', () => {
+    const near = { top: 500, bottom: 526, left: 0, right: 40 };
+    expect(popoverSpot(near, card, viewport)).toMatchObject({ left: 8, caret: 16 });
   });
 });
 
