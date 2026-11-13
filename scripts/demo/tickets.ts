@@ -19,7 +19,7 @@ export interface DemoSession {
   name: string;
   app: string;
   branch: string | null;
-  live?: 'busy' | 'idle'; // running right now, as Claude Code reports it
+  live?: 'busy' | 'waiting' | 'shell' | 'idle'; // running right now, as Claude Code reports it
 }
 
 export type Step =
@@ -87,7 +87,7 @@ export const DEMO_APPS: DemoApp[] = [
 ];
 
 export const DEMO_SESSIONS: Record<string, DemoSession> = {
-  'stoic-chart': { name: 'stoic-chart-flicker', app: 'stoic', branch: 'fix/mood-chart-flicker' },
+  'stoic-chart': { name: 'stoic-chart-flicker', app: 'stoic', branch: 'fix/mood-chart-flicker', live: 'shell' },
   'stoic-export': { name: 'stoic-pdf-export', app: 'stoic', branch: 'feat/pdf-export' },
   'stoic-android': { name: 'stoic-android-15', app: 'stoic', branch: 'fix/android-15-crash', live: 'busy' },
   'stoic-sdk': { name: 'stoic-sdk-54', app: 'stoic', branch: 'chore/expo-sdk-54' },
@@ -99,7 +99,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
   'loto-stats': { name: 'loto-stats', app: 'loto', branch: 'feat/frequences', live: 'busy' },
   'card-scan': { name: 'cardslot-holo', app: 'cardslot', branch: 'fix/holo-glare' },
   'card-export': { name: 'cardslot-export', app: 'cardslot', branch: 'feat/collection-export' },
-  'art-checkout': { name: 'artizap-checkout', app: 'artizap', branch: 'fix/shipping-quote' },
+  'art-checkout': { name: 'artizap-checkout', app: 'artizap', branch: 'fix/shipping-quote', live: 'waiting' },
   'art-deps': { name: 'artizap-deps', app: 'artizap', branch: 'chore/laravel-12' },
   scout: { name: 'idea-scout', app: 'docket', branch: null },
 };

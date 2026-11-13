@@ -5,6 +5,7 @@ import AppDot from '../components/AppDot.vue';
 import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { appsByKey } from '../composables/apps';
+import { liveStatus } from '../lib/live-status';
 import { KIND_META } from '../lib/meta';
 import { sessionLabel } from '../ticket/sessions';
 
@@ -24,7 +25,10 @@ const session = computed(() => props.ticket.sessions[0] ?? null);
       <span v-if="session" :class="['session', { gone: !session.live }]" :title="session.cwd">
         <LiveDot v-if="session.live" :status="session.live.status" />
         <span class="session-name truncate">{{ sessionLabel(session) }}</span>
-        <span class="session-status">{{ session.live ? session.live.status : 'ended' }}</span>
+        <span v-if="session.live" class="session-status" :title="liveStatus(session.live.status).hint">
+          {{ liveStatus(session.live.status).label }}
+        </span>
+        <span v-else class="session-status">ended</span>
       </span>
     </div>
     <div class="line last">

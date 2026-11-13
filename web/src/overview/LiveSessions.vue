@@ -5,6 +5,7 @@ import CopyButton from '../components/CopyButton.vue';
 import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { baseName, tildePath } from '../lib/format';
+import { liveStatus } from '../lib/live-status';
 
 // Claude Code sessions running without a ticket: work happening that Docket does not track.
 // Each row copies a prompt to paste into that session to bring it under tracking.
@@ -27,7 +28,7 @@ const shown = computed(() => (expanded.value ? props.sessions : props.sessions.s
         <span class="path truncate mono">{{ tildePath(session.cwd) }}</span>
       </span>
       <span class="side">
-        <span class="status">{{ session.status }}</span>
+        <span class="status" :title="liveStatus(session.status).hint">{{ liveStatus(session.status).label }}</span>
         <RelTime :at="session.updatedAt" />
       </span>
       <CopyButton :text="TRACK_PROMPT" title="Copy a prompt that makes this session track its work" class="copy" />
