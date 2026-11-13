@@ -46,7 +46,7 @@ export function groupOf(ticket: TicketSummary, app: App | undefined): GroupKey {
   return awaitingMerge(ticket, app).length ? 'merging' : GROUP_OF_STATUS[ticket.status];
 }
 
-// The API sorts by priority; groups keep that order, by status first when a group has several.
+// The API sorts by priority, the most recent first; groups keep that order, by status first when a group has several.
 export function inGroup(tickets: TicketSummary[], group: Group, app: App | undefined): TicketSummary[] {
   const members = tickets.filter((ticket) => groupOf(ticket, app) === group.key);
   if (group.closing) return members.sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
