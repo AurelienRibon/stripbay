@@ -33,8 +33,10 @@ export async function wait(args: string[]): Promise<string | void> {
   const ids = [...new Set(positionals.map((ref) => getTicket(store, ref).id))];
   exitQuietlyOnSignals();
   const changed = changeWatcher(store, Date.now() + timeoutMs);
-  if (values.follow) return followOwner(store, ids, since, changed);
+  const watcher = callerSessionId(readCaller());
+  if (values.follow) return followOwner(store, ids, since, watcher, changed);
   const report = await waitForOwner(store, ids, since, changed);
+  if (watcher && report.actions.length) markSeen(store, ids, watcher, report.since);
   return values.json ? toJson(report) : formatWaitReport(report, store.home);
 }
 
@@ -47,14 +49,15 @@ async function waitForOwner(store: Store, ids: string[], since: number | null, c
 }
 
 // Each batch of actions is printed at once, so a monitor delivers it as one notification. What was printed
-// is remembered for the session: a watch started again after its monitor expired repeats nothing.
+// is remembered for the session: a watch started again after its monitor expired repeats nothing, and the
+// owner sees his words reached it.
 async function followOwner(
   store: Store,
   ids: string[],
   since: number | null,
+  watcher: string | null,
   changed: Changed,
 ): Promise<string | void> {
-  const watcher = callerSessionId(readCaller());
   let cursor = since;
   do {
     const check = await settledCheck(store, ids, cursor, watcher);
