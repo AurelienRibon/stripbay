@@ -110,6 +110,10 @@ Only the owner approves: an agent setting `done` merges nothing, and neither doe
 approval. Merging on GitHub yourself changes nothing in Docket: the ticket stays in review, its PR shows as merged.
 Agents never merge. `$DOCKET_GH` overrides the `gh` binary.
 
+Cancel and close, next to Approve, drops the ticket: it goes to Closed, and Docket closes its open pull requests on
+GitHub without merging, branches kept. So does dropping it from the status menu. A pull request another open ticket
+still covers stays open.
+
 ## Keep the UI up
 
 `docket service install` registers the server as a macOS LaunchAgent (`~/Library/LaunchAgents/dev.docket.server.plist`):

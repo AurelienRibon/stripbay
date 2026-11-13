@@ -14,7 +14,7 @@ export const PR_STATE_META: Record<PrState, Fact & { icon: LucideIcon }> = {
   open: { label: 'Open', tone: 'green', icon: GitPullRequest },
   draft: { label: 'Draft', tone: 'muted', icon: GitPullRequestDraft },
   merged: { label: 'Merged', tone: 'violet', icon: GitMerge },
-  closed: { label: 'Closed', tone: 'red', icon: GitPullRequestClosed },
+  closed: { label: 'Closed', tone: 'muted', icon: GitPullRequestClosed }, // a choice, not a failure
   unknown: { label: 'Not read yet', tone: 'muted', icon: GitPullRequest },
 };
 
