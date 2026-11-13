@@ -22,7 +22,8 @@ const props = defineProps<{ ticket: Pick<Ticket, 'id'>; leave: () => void | Prom
 
 const choice = ref(storedChoice());
 const presets = ref<AgentLaunch[]>([]);
-const launching = ref(false);
+// While the request runs: the list's button shows it, the popover being closed by then.
+const launching = defineModel<boolean>('launching', { default: false });
 
 onMounted(async () => (presets.value = (await attempt(fetchAgentPresets)) ?? []));
 
@@ -45,8 +46,11 @@ async function launch(): Promise<void> {
   launching.value = true;
   await props.leave();
   const launched = await attempt(() => launchAgent(id, options));
-  launching.value = false;
-  if (!launched) return;
+  // Launched, the ticket goes to Doing and takes the launcher away: it spins until then.
+  if (!launched) {
+    launching.value = false;
+    return;
+  }
   showToast(`Agent launched on ${id}`);
   requestRefresh();
 }

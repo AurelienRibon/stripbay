@@ -261,7 +261,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 }
 
 .row:is(:hover, :focus-within) .quick,
-.quick:has(.open) {
+.quick:has(.open, .launching) {
   opacity: 1;
 }
 
@@ -274,7 +274,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 
 /* Child combinators: the list around the rows is a `.row` too. */
 .row:not(.roomy):is(:hover, :focus-within):has(> .quick) > .time,
-.row:not(.roomy):has(> .quick .open) > .time {
+.row:not(.roomy):has(> .quick :is(.open, .launching)) > .time {
   opacity: 0;
 }
 
