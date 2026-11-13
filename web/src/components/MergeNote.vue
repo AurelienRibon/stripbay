@@ -4,10 +4,10 @@ import { computed } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { visibleAppOfTicketId } from '../composables/privacy';
-import { ticketMergeProgress } from '../lib/prs';
+import { ticketMergeProgress, type Fact } from '../lib/prs';
 
-// Where the merge of an approved ticket stands, in a few words on its row: merging, waiting for what, or
-// stuck and why, in red since the owner has to step in. `merged`: it just finished, the row says so before
+// Where the merge of an approved ticket stands, in a few words on its row: merging, waiting for what, an agent
+// fixing what blocks it, or stuck and why, in red since the owner has to step in. `merged`: it just finished, the row says so before
 // it leaves for Closed.
 const props = defineProps<{ ticket: TicketSummary; merged?: boolean }>();
 
@@ -18,7 +18,7 @@ const progress = computed(() =>
 </script>
 
 <script lang="ts">
-const MERGED = { label: 'Merged', tone: 'green' } as const;
+const MERGED: Fact = { label: 'Merged', tone: 'green' };
 
 // A ticket of a hidden private app is not named.
 function nameOtherTicket(ticketId: string): string {
@@ -30,7 +30,7 @@ function nameOtherTicket(ticketId: string): string {
   <span v-if="progress" :class="['merge-note', `tone-${progress.tone}`]" :title="progress.label">
     <Check v-if="merged" />
     <TriangleAlert v-else-if="progress.tone === 'red'" />
-    <span v-else-if="progress.tone === 'violet'" class="pulse" />
+    <span v-else-if="progress.tone === 'violet' || progress.working" class="pulse" />
     <span class="truncate">{{ progress.label }}</span>
   </span>
 </template>

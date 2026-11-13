@@ -2,7 +2,7 @@ import { checkNotHeld } from '../core/claim';
 import { readCaller } from '../core/context';
 import { nowIso, openStore, writeTx } from '../core/db';
 import { readLiveSessions } from '../core/live';
-import { linkPr, requirePrRef, unlinkPr } from '../core/prs';
+import { linkPr, markFixing, requirePrRef, unlinkPr } from '../core/prs';
 import { getTicket } from '../core/tickets';
 import { arg, expectPositionals, parseCommand } from './args';
 
@@ -22,4 +22,15 @@ export function pr(args: string[]): string {
     for (const id of ids) change(store, id, ref.url, caller, at);
   });
   return `${values.remove ? 'Unlinked' : 'Linked'} PR #${ref.number} ${values.remove ? 'from' : 'to'} ${ids.join(', ')}`;
+}
+
+// docket fixing <id>: the agent tells the owner it is fixing what keeps Docket from merging the ticket.
+export function fixing(args: string[]): string {
+  const { positionals } = parseCommand(args, {});
+  expectPositionals('fixing', positionals, 1, 1);
+  const store = openStore();
+  const caller = readCaller(readLiveSessions());
+  const id = getTicket(store, arg(positionals, 0)).id;
+  const prs = writeTx(store, () => markFixing(store, id, caller, nowIso()));
+  return prs.map((pr) => `PR #${pr.number} shown as being fixed: ${pr.mergeBlocker}`).join('\n');
 }
