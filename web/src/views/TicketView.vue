@@ -122,59 +122,61 @@ function openArtifact(artifact: Artifact): void {
         <button type="button" class="btn btn-sm" :disabled="retrying" @click="retry">Retry</button>
       </div>
 
-      <header class="header">
-        <nav class="crumbs" aria-label="Breadcrumb">
-          <RouterLink v-if="app" :to="`/a/${app.key}`" class="crumb">
-            <AppDot :color="app.color" />
-            {{ app.name }}
-          </RouterLink>
-          <span class="sep">/</span>
-          <span class="num id">{{ ticket.id }}</span>
-        </nav>
-        <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
-        <div class="fields">
-          <StatusMenu :status="ticket.status" labelled @select="save({ status: $event })" />
-          <TypeMenu :type="ticket.type" labelled @select="save({ type: $event })" />
-          <PriorityMenu :priority="ticket.priority" labelled @select="save({ priority: $event })" />
-          <span class="divider" />
-          <TagEditor :tags="ticket.tags" @save="save({ tags: $event })" />
-        </div>
-      </header>
+      <div class="main">
+        <header class="header">
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <RouterLink v-if="app" :to="`/a/${app.key}`" class="crumb">
+              <AppDot :color="app.color" />
+              {{ app.name }}
+            </RouterLink>
+            <span class="sep">/</span>
+            <span class="num id">{{ ticket.id }}</span>
+          </nav>
+          <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
+          <div class="fields">
+            <StatusMenu :status="ticket.status" labelled @select="save({ status: $event })" />
+            <TypeMenu :type="ticket.type" labelled @select="save({ type: $event })" />
+            <PriorityMenu :priority="ticket.priority" labelled @select="save({ priority: $event })" />
+            <span class="divider" />
+            <TagEditor :tags="ticket.tags" @save="save({ tags: $event })" />
+          </div>
+        </header>
 
-      <StatusBanner :ticket="ticket" class="banner" />
+        <StatusBanner :ticket="ticket" class="banner" />
+
+        <div class="content">
+          <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
+          <DescriptionBlock :body="ticket.body" :save="(body) => save({ body })" :attach="attach" />
+
+          <section class="timeline">
+            <h2 class="timeline-head">
+              Timeline
+              <span v-if="journalCount" class="num"
+                >{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span
+              >
+            </h2>
+            <TicketTimeline
+              :events="ticket.events"
+              :sessions="ticket.sessions"
+              @media="openArtifact"
+              @report="openArtifact"
+            />
+            <EntryComposer
+              :ticket-id="ticket.id"
+              submit-label="Comment"
+              placeholder="Comment for the agents on this ticket. They read it before resuming."
+              class="composer"
+            />
+            <p v-if="noAgent" class="no-agent" role="note">
+              <TriangleAlert aria-hidden="true" />
+              No agent is listening on this ticket: this comment waits until one claims it.
+            </p>
+          </section>
+        </div>
+      </div>
 
       <div class="side">
         <ContextPanel :ticket="ticket" />
-      </div>
-
-      <div class="content">
-        <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
-        <DescriptionBlock :body="ticket.body" :save="(body) => save({ body })" :attach="attach" />
-
-        <section class="timeline">
-          <h2 class="timeline-head">
-            Timeline
-            <span v-if="journalCount" class="num"
-              >{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span
-            >
-          </h2>
-          <TicketTimeline
-            :events="ticket.events"
-            :sessions="ticket.sessions"
-            @media="openArtifact"
-            @report="openArtifact"
-          />
-          <EntryComposer
-            :ticket-id="ticket.id"
-            submit-label="Comment"
-            placeholder="Comment for the agents on this ticket. They read it before resuming."
-            class="composer"
-          />
-          <p v-if="noAgent" class="no-agent" role="note">
-            <TriangleAlert aria-hidden="true" />
-            No agent is listening on this ticket: this comment waits until one claims it.
-          </p>
-        </section>
       </div>
 
       <MediaViewer
@@ -194,13 +196,19 @@ function openArtifact(artifact: Artifact): void {
   grid-template-columns: minmax(0, 1fr) 288px;
   grid-template-areas:
     'stale stale'
-    'header side'
-    'banner side'
-    'content side';
-  grid-template-rows: auto auto auto 1fr;
+    'main side';
+  grid-template-rows: auto 1fr;
   column-gap: var(--s12);
   max-width: 1240px;
-  padding: var(--s6) var(--s10) var(--s12);
+  padding: 0 var(--s10) var(--s12);
+}
+
+/* The header sticks across the whole column: a grid item would only stick within its own cell. */
+.main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .stale {
@@ -210,7 +218,7 @@ function openArtifact(artifact: Artifact): void {
   justify-content: space-between;
   gap: var(--s4);
   max-width: 820px;
-  margin-bottom: var(--s5);
+  margin-top: var(--s6);
   padding: 8px 8px 8px 14px;
   border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
   border-radius: var(--radius-md);
@@ -224,17 +232,38 @@ function openArtifact(artifact: Artifact): void {
   font-weight: 600;
 }
 
+/* Stays in view while the ticket scrolls, ruled off from what passes under it once stuck. */
 .header {
-  grid-area: header;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 10px;
   max-width: 820px;
   margin-bottom: var(--s6);
+  padding: var(--s6) 0 var(--s4);
+  background: var(--canvas);
+  container-type: scroll-state;
+}
+
+/* A query container cannot style itself: a descendant draws the rule along the header's bottom edge. */
+.fields::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: transparent;
+  transition: background-color 0.15s;
+}
+
+@container scroll-state(stuck: top) {
+  .fields::after {
+    background: var(--line);
+  }
 }
 
 .banner {
-  grid-area: banner;
   max-width: 820px;
   margin-bottom: var(--s6);
 }
@@ -249,7 +278,6 @@ function openArtifact(artifact: Artifact): void {
 }
 
 .content {
-  grid-area: content;
   display: flex;
   flex-direction: column;
   gap: var(--s6);
@@ -366,17 +394,22 @@ function openArtifact(artifact: Artifact): void {
 }
 
 @media (max-width: 1180px) {
+  /* One column, the context panel between the banner and the content: a flex column keeps the header sticky. */
   .page {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'stale'
-      'header'
-      'banner'
-      'side'
-      'content';
+    display: flex;
+    flex-direction: column;
+  }
+
+  .main {
+    display: contents;
+  }
+
+  .content {
+    order: 1;
   }
 
   .side {
+    align-self: stretch;
     position: static;
     padding: var(--s4) 0 var(--s5);
     margin-bottom: var(--s6);
@@ -386,7 +419,7 @@ function openArtifact(artifact: Artifact): void {
 
 @media (max-width: 1000px) {
   .page {
-    padding: var(--s5) var(--s6) var(--s10);
+    padding: 0 var(--s6) var(--s10);
   }
 }
 </style>
