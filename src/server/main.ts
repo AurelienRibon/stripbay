@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { claudeLauncher } from '../claude/launcher';
 import { scheduleBackups } from '../core/backup';
+import type { BranchNamer } from '../core/branch-name';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import type { AgentLauncher } from '../core/launch';
@@ -8,6 +9,7 @@ import { readLiveSessions, type LiveMap } from '../core/live';
 import type { PrHost } from '../core/pr-sync';
 import type { TicketRewriter } from '../core/rewrite';
 import { ghHost } from '../github/gh';
+import { claudeBranchNamer } from '../llm/branch-namer';
 import { claudeRewriter } from '../llm/rewriter';
 import { selfUpdateRoot } from '../update/checkout';
 import { PREFLIGHT, updateSteps } from '../update/steps';
@@ -35,6 +37,7 @@ export interface ServerOptions {
   rewriter?: TicketRewriter | null; // rewrites new tickets, off when absent
   prHost?: PrHost | null; // reads and merges pull requests, off when absent
   launcher?: AgentLauncher | null; // starts an agent on a ticket, off when absent
+  namer?: BranchNamer | null; // names in English the branch of a ticket without a slug, off when absent
   selfUpdateRoot?: string | null; // the checkout this server runs from, kept on origin/main; off when absent
   notifier?: Notifier | null; // tells the owner when an agent hands a ticket over or stops on an error, off when absent
 }
@@ -71,6 +74,7 @@ export function startServer(options: ServerOptions): RunningServer {
         })
       : null,
     launcher: options.launcher ?? null,
+    namer: options.namer ?? null,
     resuming: new Set(),
     updater,
   };
@@ -136,6 +140,7 @@ if (import.meta.main) {
     rewriter: claudeRewriter(store.home),
     prHost: ghHost(),
     launcher: claudeLauncher(),
+    namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     notifier: systemNotifier(store.home, docketPort()),
   });

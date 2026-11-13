@@ -72,7 +72,7 @@ describe('quick add rewrite', () => {
     expect(getTicket(store, half.id)).toMatchObject({ type: 'chore', priority: 'high' });
   });
 
-  test('sets them on a line that needs no rewording', () => {
+  test('sets them and the words of the branch on a line that needs no rewording', () => {
     const store = testStore();
     const typed = createTicket(store, { app: 'stoic', title: 'Fix the typo in the README' }, USER);
     const rewrite: TicketRewrite = {
@@ -88,7 +88,7 @@ describe('quick add rewrite', () => {
       title: typed.title,
       type: 'chore',
       priority: 'low',
-      slug: null,
+      slug: 'readme-typo',
     });
     expect(listEvents(store, typed.id)).toHaveLength(1);
   });

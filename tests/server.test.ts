@@ -22,7 +22,15 @@ beforeAll(() => {
   mkdirSync(join(webDist, 'assets'));
   writeFileSync(join(webDist, 'index.html'), '<div id="app"></div>');
   writeFileSync(join(webDist, 'assets', 'app.js'), 'console.log(1)');
-  server = startServer({ store, port: 0, webDist, rewriter: fakeRewriter, prHost, launcher });
+  server = startServer({
+    store,
+    port: 0,
+    webDist,
+    rewriter: fakeRewriter,
+    prHost,
+    launcher,
+    namer: async () => 'for-an-agent',
+  });
   base = `http://127.0.0.1:${server.port}`;
 });
 
@@ -231,7 +239,7 @@ describe('HTTP API', () => {
     });
     expect(bad.status).toBe(400);
     const launched = await api<TicketDetail>('POST', agentPath, { model: 'claude-haiku-5-5', effort: 'low' });
-    expect(launched.status).toBe('doing');
+    expect(launched).toMatchObject({ status: 'doing', branch: `${id.toLowerCase()}-for-an-agent` });
     expect(launched.sessions).toHaveLength(1);
     expect(launched.events.map((event) => event.title)).toContain('Agent launched: Haiku 5.5, low effort');
     expect(launcher.requests.at(-1)).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' });

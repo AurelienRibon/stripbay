@@ -36,8 +36,9 @@ the claim of step 1 all the same, it prints nothing and listens.
    the ticket prints, `docket edit <id> --tag <t>...`.
 3. Work in a git worktree of your own, on a new branch cut from the up-to-date default branch, never in the main
    checkout (other sessions share it) unless the ticket asks for it:
-   `git worktree add <repo>/.claude/worktrees/<name> -b <branch> <default-branch>`. Run `docket` from inside it:
-   each call records your branch and session on the ticket.
+   `git worktree add <repo>/.claude/worktrees/<name> -b <branch> <default-branch>`, the branch named after the
+   ticket id then a few English words, whatever its language (`stoic-12-chart-flicker-on-phones`). Run `docket`
+   from inside it: each call records your branch and session on the ticket.
 4. Journal the major steps as they happen:
    `docket log <id> progress|problem|solution|decision "<title>" [--body "<md>"] [--attach <file>::<caption>]`
 5. Finish with a pull request (none when no code changed): push, open it as the `pr` skill says but without its

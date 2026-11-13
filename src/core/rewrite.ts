@@ -78,6 +78,7 @@ export function finishRewrite(store: Store, id: string): void {
 export function applyRewrite(store: Store, typed: Ticket, rewrite: TicketRewrite, auto: AutoFields): boolean {
   return writeTx(store, () => {
     const at = nowIso();
+    keepSlug(store, typed, rewrite.slug);
     const reworded = reword(store, typed, rewrite, at);
     const classified = classify(store, typed, rewrite, auto, at);
     const tagged = tag(store, typed, rewrite.tags, at);
@@ -90,16 +91,23 @@ export function typedText(typed: Pick<Ticket, 'title' | 'body'>): string {
   return typed.body ? `${typed.title}\n${typed.body}` : typed.title;
 }
 
-// The text as written stays in the timeline. The slug goes with the title it names: a ticket left as typed gets its
-// branch name from the title.
+// The English words of the branch, kept when the title stays as typed too. Left alone when the owner rewrote the
+// ticket meanwhile: the words would name a text that is gone.
+function keepSlug(store: Store, typed: Ticket, slug: string): void {
+  store.db
+    .query('UPDATE tickets SET slug = ? WHERE id = ? AND title = ? AND body = ?')
+    .run(slugify(slug) || null, typed.id, typed.title, typed.body);
+}
+
+// The text as written stays in the timeline.
 function reword(store: Store, typed: Ticket, rewrite: TicketRewrite, at: string): boolean {
   const title = rewrite.title.trim();
   const body = rewrite.body.trim();
   if (!title || title.length > MAX_TITLE_LENGTH) return false;
   if (title === typed.title && !body) return false;
   const { changes } = store.db
-    .query('UPDATE tickets SET title = ?, body = ?, slug = ? WHERE id = ? AND title = ? AND body = ?')
-    .run(title, body, slugify(rewrite.slug) || null, typed.id, typed.title, typed.body);
+    .query('UPDATE tickets SET title = ?, body = ? WHERE id = ? AND title = ? AND body = ?')
+    .run(title, body, typed.id, typed.title, typed.body);
   if (!changes) return false;
   const byOwner = typed.createdBy === 'user';
   const event = {
