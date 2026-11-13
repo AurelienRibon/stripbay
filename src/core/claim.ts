@@ -2,23 +2,53 @@ import { callerSessionId, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
+import { endListening, listeningSession } from './listeners';
 import type { LiveMap } from './live';
-import { recordAgent, ticketSessions } from './sessions';
+import { hasWorkedOn, recordAgent, ticketSessions } from './sessions';
 import { changeStatus, getTicket, priorityRankSql } from './tickets';
-import type { Ticket, TicketType } from './types';
+import type { Ticket, TicketStatus, TicketType } from './types';
 
-// Puts the ticket in `doing` for the caller. A ticket already in `doing` belongs to the session that
-// claimed it: taking it from that session while it still runs requires `force`.
+// Where a ticket is work to take: still to do, or in progress.
+const CLAIMABLE: ReadonlySet<TicketStatus> = new Set(['todo', 'doing']);
+
+// Puts the ticket in `doing` for the caller. A ticket belongs to the running session that claimed it while it
+// is in `doing`, or that listens on it: taking it from that session requires `force`, and ends its listening.
 export function claimTicket(store: Store, ref: string, caller: Caller, live: LiveMap, force = false): Ticket {
   return writeTx(store, () => {
     const ticket = getTicket(store, ref);
     const at = nowIso();
-    if (ticket.status === 'doing') takeOver(store, ticket, caller, live, force, at);
-    else changeStatus(store, ticket, 'doing', caller, at);
-    store.db.query('UPDATE tickets SET claimed_session = ? WHERE id = ?').run(callerSessionId(caller), ticket.id);
+    const me = callerSessionId(caller);
+    const holder = holderOf(store, ticket, live);
+    const mine = holder !== null && holder.sessionId === me;
+    const described = holder === null ? null : describeHolder(store, ticket.id, holder.sessionId, live);
+    if (holder?.running && !mine && !force) {
+      throw new DocketError(
+        'conflict',
+        `${ticket.id} is held by the running session ${described}: ` +
+          'take another ticket; --force only if the user asked you to take this one over',
+      );
+    }
+    if (ticket.status !== 'doing') changeStatus(store, ticket, 'doing', caller, at);
+    else if (!mine) {
+      const title = described === null ? 'Claimed' : `Claimed, taking over from ${described}`;
+      insertEvent(store, ticket.id, { kind: 'system', title }, caller, at);
+    }
+    store.db.query('UPDATE tickets SET claimed_session = ? WHERE id = ?').run(me, ticket.id);
+    endListening(store, ticket.id, me);
     recordAgent(store, ticket.id, caller, at);
     return getTicket(store, ticket.id);
   });
+}
+
+// What `docket claim` does with a ticket. A session that already worked on it and finds it waiting for the
+// owner, or closed, leaves it as it is and only listens on it. Any other ticket is claimed.
+// Returns whether the ticket is new to the caller.
+export function joinTicket(store: Store, ref: string, caller: Caller, live: LiveMap, force = false): boolean {
+  const ticket = getTicket(store, ref);
+  const known = caller.author === 'agent' && hasWorkedOn(store, ticket.id, caller.sessionId);
+  if (known && !CLAIMABLE.has(ticket.status)) checkNotHeld(store, ticket.id, caller, live, force);
+  else claimTicket(store, ticket.id, caller, live, force);
+  return !known;
 }
 
 // Refuses an agent's journal entry or status change on a ticket that another running session holds:
@@ -26,19 +56,19 @@ export function claimTicket(store: Store, ref: string, caller: Caller, live: Liv
 export function checkNotHeld(store: Store, ref: string, caller: Caller, live: LiveMap, force: boolean): void {
   if (caller.author !== 'agent' || force) return;
   const ticket = getTicket(store, ref);
-  const holder = ticket.status === 'doing' ? claimedSession(store, ticket.id) : null;
-  if (holder === null || holder === caller.sessionId || !live.has(holder)) return;
+  const holder = holderOf(store, ticket, live);
+  if (!holder?.running || holder.sessionId === caller.sessionId) return;
   throw new DocketError(
     'conflict',
-    `${ticket.id} is held by the running session ${describeHolder(store, ticket.id, holder, live)}: ` +
+    `${ticket.id} is held by the running session ${describeHolder(store, ticket.id, holder.sessionId, live)}: ` +
       'leave it a note with docket comment; --force only if the user asked you to take it over',
   );
 }
 
 // The running session that holds the ticket, described for a message; null when none does.
 export function runningHolder(store: Store, ticket: Ticket, live: LiveMap): string | null {
-  const holder = ticket.status === 'doing' ? claimedSession(store, ticket.id) : null;
-  return holder !== null && live.has(holder) ? describeHolder(store, ticket.id, holder, live) : null;
+  const holder = holderOf(store, ticket, live);
+  return holder?.running ? describeHolder(store, ticket.id, holder.sessionId, live) : null;
 }
 
 // The first todo ticket of the app, by priority then seq.
@@ -66,19 +96,18 @@ export function claimNext(
   });
 }
 
-function takeOver(store: Store, ticket: Ticket, caller: Caller, live: LiveMap, force: boolean, at: string): void {
-  const holder = claimedSession(store, ticket.id);
-  if (holder !== null && holder === callerSessionId(caller)) return;
-  const described = holder === null ? null : describeHolder(store, ticket.id, holder, live);
-  if (holder !== null && live.has(holder) && !force) {
-    throw new DocketError(
-      'conflict',
-      `${ticket.id} is held by the running session ${described}: ` +
-        'take another ticket; --force only if the user asked you to take this one over',
-    );
-  }
-  const title = described === null ? 'Claimed' : `Claimed, taking over from ${described}`;
-  insertEvent(store, ticket.id, { kind: 'system', title }, caller, at);
+interface Holder {
+  sessionId: string;
+  running: boolean;
+}
+
+// The session that claimed the ticket while it is in doing, running or not, else one listening on it.
+function holderOf(store: Store, ticket: Ticket, live: LiveMap): Holder | null {
+  const claimed = ticket.status === 'doing' ? claimedSession(store, ticket.id) : null;
+  if (claimed !== null && live.has(claimed)) return { sessionId: claimed, running: true };
+  const listening = listeningSession(store, ticket.id);
+  if (listening !== null) return { sessionId: listening, running: true };
+  return claimed === null ? null : { sessionId: claimed, running: false };
 }
 
 function claimedSession(store: Store, ticketId: string): string | null {

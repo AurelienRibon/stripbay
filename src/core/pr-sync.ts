@@ -83,7 +83,7 @@ function recordBlocker(store: Store, pr: PrRef, why: string): void {
   if (setMergeBlocker(store, pr.url, why)) journal(store, pr, notMergedTitle(pr.number, why));
 }
 
-// On every ticket of the pull request: `docket wait` reports it to the agents watching them.
+// On every ticket of the pull request: `docket claim` reports it to the agents listening on them.
 function journal(store: Store, pr: PrRef, title: string, link = pr.url): void {
   const at = nowIso();
   for (const { ticketId } of getPr(store, pr.url)?.links ?? []) {

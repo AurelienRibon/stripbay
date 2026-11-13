@@ -42,6 +42,7 @@ function ticketSession(sessionId: string, seenEventId: number): TicketSession {
     firstSeenAt: at,
     lastSeenAt: at,
     seenEventId,
+    listening: false,
     live: null,
   };
 }

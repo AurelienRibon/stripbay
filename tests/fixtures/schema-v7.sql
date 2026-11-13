@@ -1,0 +1,109 @@
+-- Opened with: PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;
+-- Timestamps are ISO 8601 UTC strings. Lists (paths, tags) are JSON arrays.
+-- The current schema, for new databases. Existing ones are brought to it by the upgrades in db.ts.
+
+CREATE TABLE IF NOT EXISTS apps (
+  key         TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  prefix      TEXT NOT NULL UNIQUE,
+  color       TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  paths       TEXT NOT NULL DEFAULT '[]',
+  next_seq    INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT NOT NULL,
+  private     INTEGER NOT NULL DEFAULT 0, -- 1: left out of the web UI while it hides private apps
+  manual_merge INTEGER NOT NULL DEFAULT 0 -- 1: the owner merges pull requests himself, Docket never does
+);
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id         TEXT PRIMARY KEY,
+  app        TEXT NOT NULL REFERENCES apps(key),
+  seq        INTEGER NOT NULL,
+  type       TEXT NOT NULL,
+  status     TEXT NOT NULL,
+  priority   TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  tags       TEXT NOT NULL DEFAULT '[]',
+  branch     TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  closed_at  TEXT,
+  claimed_session TEXT,      -- agent session that claimed the ticket, while it is in doing
+  slug       TEXT,           -- English words for its branch name (chart-flicker-on-phones), from the quick add rewrite
+  UNIQUE (app, seq)
+);
+CREATE INDEX IF NOT EXISTS tickets_app_status ON tickets(app, status);
+
+CREATE TABLE IF NOT EXISTS events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_id  TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,
+  author     TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  session_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS events_ticket ON events(ticket_id, id);
+
+CREATE TABLE IF NOT EXISTS artifacts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id   INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  ticket_id  TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,
+  name       TEXT NOT NULL,
+  caption    TEXT NOT NULL DEFAULT '',
+  file       TEXT,           -- file name inside <home>/artifacts/<ticket_id>/, NULL for links
+  link       TEXT,           -- external URL, NULL for stored files
+  mime       TEXT,
+  size       INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS artifacts_event ON artifacts(event_id);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  ticket_id     TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  session_id    TEXT NOT NULL,
+  cwd           TEXT NOT NULL,
+  branch        TEXT,
+  name          TEXT,
+  first_seen_at TEXT NOT NULL,
+  last_seen_at  TEXT NOT NULL,
+  seen_event    INTEGER NOT NULL DEFAULT 0, -- last event `docket wait` reported to the session
+  PRIMARY KEY (ticket_id, session_id)
+);
+
+-- GitHub pull requests, with their state as the server last read it with gh.
+CREATE TABLE IF NOT EXISTS pull_requests (
+  url           TEXT PRIMARY KEY, -- https://<host>/<owner>/<repo>/pull/<number>
+  title         TEXT NOT NULL DEFAULT '',
+  state         TEXT NOT NULL DEFAULT 'unknown',
+  checks        TEXT NOT NULL DEFAULT 'none',
+  review        TEXT NOT NULL DEFAULT 'none',
+  mergeable     TEXT NOT NULL DEFAULT 'unknown',
+  merge_blocker TEXT,             -- why Docket could not merge it though all its tickets are approved
+  refreshed_at  TEXT,
+  refresh_error TEXT,             -- why the last read failed
+  created_at    TEXT NOT NULL,
+  reported      TEXT NOT NULL DEFAULT '[]' -- keys of the red CIs, reviews and comments already journaled
+);
+
+-- A ticket may have several pull requests, a pull request may cover several tickets.
+CREATE TABLE IF NOT EXISTS ticket_prs (
+  ticket_id   TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  pr_url      TEXT NOT NULL REFERENCES pull_requests(url) ON DELETE CASCADE,
+  approved_at TEXT,               -- when the owner approved the ticket with this PR linked
+  created_at  TEXT NOT NULL,
+  PRIMARY KEY (ticket_id, pr_url)
+);
+CREATE INDEX IF NOT EXISTS ticket_prs_pr ON ticket_prs(pr_url);
+
+-- Agents started from the web UI, with the setup they ran on: the presets offered are the most used.
+CREATE TABLE IF NOT EXISTS agent_launches (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  model       TEXT NOT NULL,
+  effort      TEXT NOT NULL,
+  launched_at TEXT NOT NULL
+);

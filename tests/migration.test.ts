@@ -6,11 +6,12 @@ import { agentPresets } from '../src/core/agent-presets';
 import { getApp } from '../src/core/apps';
 import { openStore, type Store } from '../src/core/db';
 import { ticketPrs } from '../src/core/prs';
-import { seenEventId } from '../src/core/sessions';
+import { listeningSince } from '../src/core/listeners';
+import { seenEventId, ticketSessions } from '../src/core/sessions';
 import { getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 7;
+const CURRENT_VERSION = 8;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -157,6 +158,28 @@ describe('schema upgrade', () => {
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', branch: 'stoic-1', slug: null });
+  });
+
+  test('keeps the sessions of a version 7 database, none of them listening', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v7.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 7');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'review', 'high', 'Old ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO sessions (ticket_id, session_id, cwd, first_seen_at, last_seen_at, seen_event)
+             VALUES ('STOIC-1', 's1', '/x', '2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z', 4)`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(ticketSessions(store, 'STOIC-1', new Map())).toMatchObject([
+      { sessionId: 's1', seenEventId: 4, listening: false },
+    ]);
+    expect(listeningSince(store, ['STOIC-1'], 's1', new Date('2026-01-01T10:01:00Z'))).toBe('2026-01-01T10:01:00.000Z');
   });
 
   test.each([1, 2, 3] as const)(

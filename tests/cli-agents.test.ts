@@ -39,7 +39,7 @@ describe('CLI guidance for agents', () => {
     const home = await lotoHome();
     await runCli(home, ['add', 'loto', 'Held']);
     liveSession(home, 'holder');
-    await runCli(home, ['claim', 'LOTO-1'], { sessionId: 'holder' });
+    await runCli(home, ['claim', 'LOTO-1', '--timeout', '0.01'], { sessionId: 'holder' });
 
     const claim = await runCli(home, ['claim', 'LOTO-1'], { sessionId: 'other' });
     expect(claim.stderr).toBe(

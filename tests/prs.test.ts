@@ -9,7 +9,7 @@ import { syncPrs } from '../src/core/pr-sync';
 import { linkPr, prsToWatch, ticketPrs } from '../src/core/prs';
 import { createTicket, deleteTicket, getTicketDetail, listTickets, setStatus } from '../src/core/tickets';
 import type { PrFeedback, PrVerdict } from '../src/core/types';
-import { checkOwnerActions } from '../src/core/wait';
+import { checkOwnerActions } from '../src/core/owner-actions';
 import { agent, fakePrHost, NO_LIVE, runCli, testStore, type FakePrHost } from './helpers';
 
 const AGENT = agent('s1');
@@ -306,7 +306,7 @@ describe('what GitHub says of a pull request', () => {
     ]);
   });
 
-  test('reaches the agent through docket wait, with what to do about it said once', async () => {
+  test('reaches the agent through docket claim, with what to do about it said once', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
     host.set(PR_1, {
@@ -317,15 +317,14 @@ describe('what GitHub says of a pull request', () => {
     await sync(store, host);
     const check = checkOwnerActions(store, [id], null);
     expect(check.actions.map((action) => action.kind)).toEqual(['ci failed', 'feedback', 'feedback']);
-    expect((await runCli(store.home, ['wait', id, '--timeout', '0.01'])).stdout).toBe(
+    const listening = await runCli(store.home, ['claim', id, '--timeout', '0.01'], { sessionId: AGENT.sessionId });
+    expect(listening.stdout).toBe(
       [
         `${id}: PR #1: CI failed on abc123: test (https://ci/test)`,
         '    → Read the failed job (gh run view <run> --log-failed), fix the cause on the branch of the PR and push.',
         `${id}: PR #1: review from ada (commented, 1 comment): Looks odd (${PR_1}#R1)`,
         `${id}: PR #1: comment from ada: Any news? (${PR_1}#C1)`,
         '    → Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.',
-        `Still open: ${id}`,
-        `Relaunch: docket wait ${id} --since ${check.since}`,
         '',
       ].join('\n'),
     );

@@ -1,5 +1,6 @@
 import type { Caller } from './context';
 import { writeTx, type Store } from './db';
+import { isListening } from './listeners';
 import type { LiveMap } from './live';
 import type { LiveSession, TicketSession } from './types';
 
@@ -24,7 +25,17 @@ export function recordAgent(store: Store, ticketId: string, caller: Caller, at: 
   }
 }
 
-// The last event of the ticket `docket wait` reported to the session, 0 when it reported none.
+// Whether the session already wrote on the ticket.
+export function hasWorkedOn(store: Store, ticketId: string, sessionId: string): boolean {
+  const row = store.db
+    .query<{ found: number }, [string, string]>(
+      'SELECT 1 AS found FROM sessions WHERE ticket_id = ? AND session_id = ?',
+    )
+    .get(ticketId, sessionId);
+  return row !== null;
+}
+
+// The last event of the ticket `docket claim` reported to the session, 0 when it reported none.
 export function seenEventId(store: Store, ticketId: string, sessionId: string): number {
   return (
     store.db
@@ -35,7 +46,7 @@ export function seenEventId(store: Store, ticketId: string, sessionId: string): 
   );
 }
 
-// The session was told everything up to the event: a watch started again repeats none of it.
+// The session was told everything up to the event: a claim started again repeats none of it.
 export function markSeen(store: Store, ticketIds: string[], sessionId: string, eventId: number): void {
   writeTx(store, () =>
     store.db
@@ -88,6 +99,7 @@ interface SessionRow {
   first_seen_at: string;
   last_seen_at: string;
   seen_event: number;
+  listener_pid: number | null;
 }
 
 function toSession(row: SessionRow, live: LiveMap): TicketSession {
@@ -101,6 +113,7 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
     firstSeenAt: row.first_seen_at,
     lastSeenAt: row.last_seen_at,
     seenEventId: row.seen_event,
+    listening: isListening(row.listener_pid),
     live: running ? { pid: running.pid, status: running.status, name: running.name } : null,
   };
 }

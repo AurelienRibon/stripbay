@@ -12,7 +12,6 @@ import { open, serve } from './server';
 import { service } from './service';
 import { shot } from './shot';
 import { show } from './show';
-import { wait } from './wait';
 
 const COMMANDS = new Map<string, Command>([
   ['apps', apps],
@@ -26,7 +25,7 @@ const COMMANDS = new Map<string, Command>([
   ['ask', ask],
   ['done', done],
   ['pr', pr],
-  ['wait', wait],
+  ['wait', waitIsClaim],
   ['status', status],
   ['edit', edit],
   ['comment', comment],
@@ -52,6 +51,12 @@ async function main(argv: string[]): Promise<void> {
     const fixed = ['docket', name, ...error.fixedArgs.map(shellWord)].join(' ');
     throw new DocketError('invalid', `${error.message}. A value starting with "-" goes last, after --: ${fixed}`);
   }
+}
+
+// `wait` was the listening command: a session that still calls it is told what listens now, on stdout, where
+// a monitor reads.
+function waitIsClaim(): string {
+  return 'docket wait is gone, docket claim listens now: run docket claim <id>... with the Monitor tool instead.';
 }
 
 function print(text: string): void {
