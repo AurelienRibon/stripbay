@@ -33,7 +33,7 @@ async function cancel(): Promise<void> {
 </script>
 
 <template>
-  <button type="button" class="btn btn-ghost btn-sm" :title="hint" :disabled="cancelling" @click="cancel">
+  <button type="button" class="btn btn-sm" :title="hint" :disabled="cancelling" @click="cancel">
     <component :is="toClose.length ? GitPullRequestClosed : CircleSlash" />
     Cancel and close
   </button>
