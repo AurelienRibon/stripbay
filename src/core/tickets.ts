@@ -7,6 +7,7 @@ import { DocketError } from './errors';
 import { insertEvent, listEvents } from './events';
 import type { LiveMap } from './live';
 import { dropOrphanPrs, MERGE_BLOCKED_SQL, prsByTicket, setPrApproval, ticketPrs } from './prs';
+import { pendingRewriteOf } from './rewrite';
 import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
 import {
   PRIORITIES,
@@ -51,8 +52,9 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
     store.db
       .query(
         `INSERT INTO tickets
-           (id, app, seq, type, status, priority, title, body, tags, created_by, created_at, updated_at, closed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, app, seq, type, status, priority, title, body, tags, created_by, created_at, updated_at, closed_at,
+            pending_rewrite)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -68,6 +70,7 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
         at,
         at,
         CLOSED_STATUSES.has(status) ? at : null,
+        pendingRewriteOf(input),
       );
     const created = insertEvent(store, id, { kind: 'system', title: 'Created' }, caller, at);
     storeAttachments(store, id, created, attachments, at);
@@ -104,13 +107,7 @@ export function getTicketDetail(store: Store, ref: string, live: LiveMap): Ticke
 
 // Sorted by priority, then app, the most recent first. The text search ignores case and accents ("etat" finds
 // "État"), which SQLite's lower() cannot do beyond ASCII, so it runs on the rows.
-// `rewriting`: the tickets a language model is rewriting, which only the server knows.
-export function listTickets(
-  store: Store,
-  filter: TicketFilter,
-  live: LiveMap,
-  rewriting: ReadonlySet<string> = new Set(),
-): TicketSummary[] {
+export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): TicketSummary[] {
   const { where, params } = filterSql(filter);
   const rows = store.db
     .query<SummaryRow, SQLQueryBindings[]>(
@@ -128,7 +125,7 @@ export function listTickets(
   const ticketIds = rows.map((row) => row.id);
   const sessions = sessionsByTicket(store, ticketIds, live);
   const prs = prsByTicket(store, ticketIds);
-  return rows.map((row) => toSummary(row, sessions.get(row.id) ?? [], prs.get(row.id) ?? [], rewriting.has(row.id)));
+  return rows.map((row) => toSummary(row, sessions.get(row.id) ?? [], prs.get(row.id) ?? []));
 }
 
 export function updateTicket(store: Store, ref: string, patch: TicketPatch, caller: Caller): Ticket {
@@ -219,6 +216,7 @@ interface TicketRow {
   tags: string;
   branch: string | null;
   slug: string | null;
+  pending_rewrite: string | null;
   created_by: Author;
   created_at: string;
   updated_at: string;
@@ -300,7 +298,7 @@ function toTicket(row: TicketRow): Ticket {
   };
 }
 
-function toSummary(row: SummaryRow, sessions: TicketSession[], prs: PullRequest[], rewriting: boolean): TicketSummary {
+function toSummary(row: SummaryRow, sessions: TicketSession[], prs: PullRequest[]): TicketSummary {
   const lastEvent =
     row.last_kind && row.last_title !== null && row.last_at
       ? { kind: row.last_kind, title: row.last_title, createdAt: row.last_at }
@@ -312,6 +310,6 @@ function toSummary(row: SummaryRow, sessions: TicketSession[], prs: PullRequest[
     lastEvent,
     sessions,
     prs,
-    rewriting,
+    rewriting: row.pending_rewrite !== null,
   };
 }

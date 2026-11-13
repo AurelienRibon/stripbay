@@ -11,6 +11,7 @@ import { addEntry } from '../src/core/journal';
 import type { LiveMap } from '../src/core/live';
 import { syncPrs } from '../src/core/pr-sync';
 import { linkPr } from '../src/core/prs';
+import { finishRewrite } from '../src/core/rewrite';
 import { createTicket, setStatus } from '../src/core/tickets';
 import type { AgentLaunch, AgentSetup } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
@@ -87,7 +88,9 @@ function play(store: Store, action: Action, ids: Map<DemoTicket, string>, asset:
   if (step === null) {
     const { app, title, type, priority, body, tags, status } = spec;
     const creator = spec.createdBy ? agent(spec.createdBy) : USER;
-    ids.set(spec, createTicket(store, { app, title, type, priority, body, tags, status }, creator).id);
+    const { id } = createTicket(store, { app, title, type, priority, body, tags, status }, creator);
+    finishRewrite(store, id); // written with care already, and a demo server with a key would rewrite them all
+    ids.set(spec, id);
   } else {
     const id = ids.get(spec);
     if (!id) throw new Error(`"${spec.title}" has a step before its creation`);

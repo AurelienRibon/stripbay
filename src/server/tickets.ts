@@ -14,7 +14,6 @@ import { TICKET_STATUSES, TICKET_TYPES } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { guarded, json, type ServerContext } from './http';
 import { parseNewEntry, parseNewTicketRequest, parseTicketPatch } from './input';
-import { rewriteInBackground } from './rewrite';
 
 type TicketRequest = BunRequest<'/api/tickets/:id'>;
 
@@ -23,17 +22,11 @@ export function ticketRoutes(ctx: ServerContext) {
   const { store } = ctx;
   return {
     '/api/tickets': {
-      GET: guarded(ctx, (req) =>
-        json(listTickets(store, ticketFilter(ctx, new URL(req.url)), ctx.live(), ctx.rewriting)),
-      ),
-      // ?rewrite=1: the title is a line typed in a hurry, a model turns it into a title and a description,
-      // and picks the type and the priority the request leaves out.
+      GET: guarded(ctx, (req) => json(listTickets(store, ticketFilter(ctx, new URL(req.url)), ctx.live()))),
+      // A model rewrites the new ticket shortly after, and picks the type and the priority the request leaves out.
       POST: guarded(ctx, async (req) => {
         const { ticket: input, attachments } = await parseNewTicketRequest(req);
         const ticket = createTicket(store, input, USER, attachments);
-        if (new URL(req.url).searchParams.get('rewrite') === '1') {
-          rewriteInBackground(ctx, ticket, { type: input.type === undefined, priority: input.priority === undefined });
-        }
         return json(getTicketDetail(store, ticket.id, ctx.live()), 201);
       }),
     },

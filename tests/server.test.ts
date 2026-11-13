@@ -56,32 +56,43 @@ describe('HTTP API', () => {
     expect(await gone.json()).toEqual({ error: 'Ticket STOIC-1 not found' });
   });
 
-  test('rewrites a quick add ticket after answering, and only when asked', async () => {
+  test('rewrites a new ticket after answering', async () => {
     const typed = 'the chart glitches when i switch tabs on my phone, fix it';
-    const created = await api<TicketDetail>('POST', '/api/tickets?rewrite=1', { app: 'stoic', title: typed });
+    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: typed });
     expect(created).toMatchObject({ title: typed, body: '' });
 
     const rewritten = await waitForTicket(created.id, (ticket) => ticket.title !== typed);
     expect(rewritten).toMatchObject({ title: 'Short title', body: `About STOIC: ${typed}` });
     expect(rewritten).toMatchObject({ type: 'bug', priority: 'high' }); // left out of the request: picked by the model
-    expect(rewritten.events.at(-1)).toMatchObject({ kind: 'system', body: typed });
+    expect(rewritten.events.at(-1)).toMatchObject({ kind: 'system', author: 'user', body: typed });
 
     const lines = { app: 'stoic', title: 'chart glitch', body: 'only on phones', type: 'chore', priority: 'low' };
-    const several = await api<TicketDetail>('POST', '/api/tickets?rewrite=1', lines);
+    const several = await api<TicketDetail>('POST', '/api/tickets', lines);
     const whole = await waitForTicket(several.id, (ticket) => ticket.title !== lines.title);
     expect(whole.body).toBe('About STOIC, a chore: chart glitch\nonly on phones');
     expect(whole).toMatchObject({ type: 'chore', priority: 'low' });
     expect(whole.events.at(-1)?.body).toBe('chart glitch\nonly on phones');
 
-    const plain = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Left as typed' });
-    const failing = await api<TicketDetail>('POST', '/api/tickets?rewrite=1', { app: 'stoic', title: 'boom' });
-    await Bun.sleep(50);
-    expect((await api<TicketDetail>('GET', `/api/tickets/${plain.id}`)).title).toBe('Left as typed');
+    const kept = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Left as written' });
+    const failing = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'boom' });
+    await waitForRewrite(kept.id);
+    await waitForRewrite(failing.id);
+    expect((await api<TicketDetail>('GET', `/api/tickets/${kept.id}`)).title).toBe('Left as written');
     expect((await api<TicketDetail>('GET', `/api/tickets/${failing.id}`)).title).toBe('boom');
   });
 
-  test('lists a quick add ticket as rewriting until the model answers', async () => {
-    const { id } = await api<TicketDetail>('POST', '/api/tickets?rewrite=1', { app: 'stoic', title: SLOW });
+  test('rewrites a ticket an agent added with the CLI, as written by the agent', async () => {
+    const written = 'export the journal of a ticket as markdown, with its artifacts linked';
+    const { stdout } = await runCli(store.home, ['add', 'stoic', written, '-t', 'feature'], { sessionId: 'agent-1' });
+    const id = /Created (\S+)/.exec(stdout)?.[1] ?? '';
+    const rewritten = await waitForTicket(id, (ticket) => ticket.title !== written);
+    expect(rewritten).toMatchObject({ title: 'Short title', type: 'feature', priority: 'high' });
+    expect(rewritten.body).toBe(`About STOIC, a feature, by agent: ${written}`);
+    expect(rewritten.events.at(-1)).toMatchObject({ kind: 'system', author: 'docket', body: written });
+  }, 15_000);
+
+  test('lists a new ticket as rewriting until the model answers', async () => {
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: SLOW });
     const listed = async () => (await api<TicketSummary[]>('GET', '/api/tickets?app=stoic')).find((t) => t.id === id);
     expect((await listed())?.rewriting).toBe(true);
     releaseSlow();
@@ -385,13 +396,16 @@ const SLOW = 'slow to rewrite';
 let releaseSlow = () => {};
 const slowAnswer = new Promise<void>((resolve) => (releaseSlow = resolve));
 
+// Rewrites the lines typed in lowercase, in a hurry: it has nothing better than the others.
 const fakeRewriter: TicketRewriter = async (draft) => {
   if (draft.text === 'boom') throw new Error('The model is down');
   if (draft.text === SLOW) await slowAnswer;
+  if (draft.text.charAt(0) !== draft.text.charAt(0).toLowerCase()) return null;
   const chosen = draft.type ? `, a ${draft.type}` : '';
+  const author = draft.author === 'user' ? '' : `, by ${draft.author}`;
   return {
     title: 'Short title',
-    body: `About ${draft.app.name}${chosen}: ${draft.text}`,
+    body: `About ${draft.app.name}${chosen}${author}: ${draft.text}`,
     type: 'bug',
     priority: 'high',
     slug: 'short-title',
@@ -405,6 +419,15 @@ async function waitForTicket(id: string, done: (ticket: TicketDetail) => boolean
     await Bun.sleep(10);
   }
   throw new Error(`Ticket ${id} did not change in time`);
+}
+
+async function waitForRewrite(id: string): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const tickets = await api<TicketSummary[]>('GET', '/api/tickets?app=stoic');
+    if (tickets.find((ticket) => ticket.id === id)?.rewriting === false) return;
+    await Bun.sleep(10);
+  }
+  throw new Error(`Ticket ${id} was not rewritten in time`);
 }
 
 async function api<T>(method: string, path: string, body?: object): Promise<T> {

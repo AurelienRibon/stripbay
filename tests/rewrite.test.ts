@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { envFileValue } from '../src/core/config';
 import { USER } from '../src/core/context';
 import { listEvents } from '../src/core/events';
-import { applyRewrite, type TicketRewrite } from '../src/core/rewrite';
+import { applyRewrite, finishRewrite, pendingRewrites, type TicketRewrite } from '../src/core/rewrite';
 import { createTicket, deleteTicket, getTicket, updateTicket } from '../src/core/tickets';
-import { tempDir, testStore } from './helpers';
+import { agent, tempDir, testStore } from './helpers';
 
 const REWRITE: TicketRewrite = {
   title: ' Chart switch glitches on phones ',
@@ -111,6 +111,31 @@ describe('quick add rewrite', () => {
     updateTicket(store, started.id, { status: 'doing' }, USER);
     applyRewrite(store, started, idea, AUTO);
     expect(getTicket(store, started.id)).toMatchObject({ type: 'idea', status: 'doing' });
+  });
+});
+
+describe('pending rewrites', () => {
+  test('hold every new ticket, whoever creates it, with the settings left on auto', () => {
+    const store = testStore();
+    const typed = createTicket(store, { app: 'stoic', title: 'chart glitch' }, USER);
+    const written = createTicket(store, { app: 'stoic', title: 'Export', type: 'feature' }, agent('s1'));
+    expect(pendingRewrites(store)).toMatchObject([
+      { ticket: { id: typed.id }, auto: { type: true, priority: true } },
+      { ticket: { id: written.id }, auto: { type: false, priority: true } },
+    ]);
+    finishRewrite(store, typed.id);
+    expect(pendingRewrites(store).map((pending) => pending.ticket.id)).toEqual([written.id]);
+  });
+
+  test('keep the text an agent wrote in the timeline, rewritten by Docket', () => {
+    const store = testStore();
+    const written = createTicket(store, { app: 'stoic', title: 'Export', body: 'As csv' }, agent('s1'));
+    applyRewrite(store, written, REWRITE, CHOSEN);
+    expect(listEvents(store, written.id).at(-1)).toMatchObject({
+      author: 'docket',
+      title: 'Rewritten by a language model from the text the agent wrote',
+      body: 'Export\nAs csv',
+    });
   });
 });
 

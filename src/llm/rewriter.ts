@@ -8,7 +8,7 @@ import { PRIORITIES, TICKET_TYPES } from '../core/types';
 const MODEL = 'claude-sonnet-5-5';
 const TIMEOUT_MS = 30_000;
 
-// Rewrites quick add tickets with Claude Sonnet, which also tells their type and priority. The key is read at each call, so it can be added or changed
+// Rewrites new tickets with Claude Sonnet, which also tells their type and priority. The key is read at each call, so it can be added or changed
 // while the server runs; without one, tickets stay as typed.
 export function claudeRewriter(home: string): TicketRewriter {
   return async (draft) => {
@@ -41,7 +41,9 @@ const Rewrite = z.object({
 });
 
 const SYSTEM = `You turn a line typed in a hurry into a ticket of a personal ticket manager. A coding agent picks \
-the ticket up later, and the author reads it as their own words.
+the ticket up later, and the author reads it as their own words. Sometimes the line is a ticket a coding agent \
+wrote: its first line was its title, the rest its description. Rewrite it the same way, keeping every detail \
+of the description.
 
 Return five fields:
 - title: the expected outcome in ten words at most, without a final period or a "bug:" style prefix. \
@@ -72,5 +74,6 @@ Write the title and the body in the language of the typed line.`;
 function describe(draft: TicketDraft): string {
   const app = draft.app.description ? `${draft.app.name} (${draft.app.description})` : draft.app.name;
   const type = draft.type ? `Ticket type, chosen by the author: ${draft.type}\n` : '';
-  return `App: ${app}\n${type}Typed line:\n${draft.text}`;
+  const line = draft.author === 'user' ? 'Typed line' : 'Line written by a coding agent';
+  return `App: ${app}\n${type}${line}:\n${draft.text}`;
 }

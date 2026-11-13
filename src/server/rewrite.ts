@@ -1,23 +1,34 @@
 import { getApp } from '../core/apps';
-import { applyRewrite, typedText, type AutoFields } from '../core/rewrite';
-import type { Ticket } from '../core/types';
+import { applyRewrite, finishRewrite, pendingRewrites, typedText, type PendingRewrite } from '../core/rewrite';
 import type { ServerContext } from './http';
 
-// Rewrites a ticket typed in the quick add bar, and picks its settings left on auto, without making the
-// request wait for the model. A failure leaves the ticket as typed and goes to the server log.
-// The ticket is listed as rewriting meanwhile, so the UI can show it is being worked on.
-export function rewriteInBackground(ctx: ServerContext, typed: Ticket, auto: AutoFields): void {
-  if (!ctx.rewriter) return;
-  const { name, description } = getApp(ctx.store, typed.app);
-  ctx.rewriting.add(typed.id);
-  ctx
-    .rewriter({ text: typedText(typed), type: auto.type ? null : typed.type, app: { name, description } })
+// Every new ticket goes through the rewrite, from the quick add bar or from `docket add`, which writes to the
+// database directly: the server rewrites what waits, at start (tickets added while it was down) and after each
+// change. Returns how to stop.
+export function rewriteNewTickets(ctx: ServerContext): () => void {
+  const rewriteWaiting = () => {
+    for (const pending of pendingRewrites(ctx.store)) {
+      if (!ctx.rewriting.has(pending.ticket.id)) rewriteInBackground(ctx, pending);
+    }
+  };
+  rewriteWaiting();
+  return ctx.changes.subscribe(rewriteWaiting);
+}
+
+// Rewrites a ticket and picks its settings left on auto, without making anything wait for the model. A failure
+// leaves the ticket as written and goes to the server log. Without a rewriter, the ticket stays as written.
+function rewriteInBackground(ctx: ServerContext, { ticket, auto }: PendingRewrite): void {
+  const { name, description } = getApp(ctx.store, ticket.app);
+  const draft = { text: typedText(ticket), type: auto.type ? null : ticket.type, author: ticket.createdBy };
+  ctx.rewriting.add(ticket.id);
+  Promise.resolve(ctx.rewriter?.({ ...draft, app: { name, description } }) ?? null)
     .then((rewrite) => {
-      if (rewrite) applyRewrite(ctx.store, typed, rewrite, auto);
+      if (rewrite) applyRewrite(ctx.store, ticket, rewrite, auto);
     })
-    .catch((error: unknown) => console.error(`Could not rewrite ${typed.id}:`, error))
+    .catch((error: unknown) => console.error(`Could not rewrite ${ticket.id}:`, error))
     .finally(() => {
-      ctx.rewriting.delete(typed.id);
+      finishRewrite(ctx.store, ticket.id);
+      ctx.rewriting.delete(ticket.id);
       ctx.changes.notify();
     });
 }

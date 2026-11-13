@@ -24,6 +24,7 @@ import { notifyHandovers, systemNotifier, type Notifier } from './notify';
 import { prRoutes, startPrSync } from './prs';
 import { ROOT } from './spawn';
 import { watchStalled } from './stalled';
+import { rewriteNewTickets } from './rewrite';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 
@@ -31,7 +32,7 @@ export interface ServerOptions {
   store: Store;
   port: number; // 0 picks a free port
   webDist?: string;
-  rewriter?: TicketRewriter | null; // rewrites quick add tickets, off when absent
+  rewriter?: TicketRewriter | null; // rewrites new tickets, off when absent
   prHost?: PrHost | null; // reads and merges pull requests, off when absent
   launcher?: AgentLauncher | null; // starts an agent on a ticket, off when absent
   selfUpdateRoot?: string | null; // the checkout this server runs from, kept on origin/main; off when absent
@@ -84,6 +85,7 @@ export function startServer(options: ServerOptions): RunningServer {
     error: errorResponse, // anything a handler did not catch: a JSON message, never a stack or a path
   });
   const stopBackups = scheduleBackups(store);
+  const stopRewrites = rewriteNewTickets(ctx);
   const stopListeners = watchListeners(store, changes);
   const stopStalled = watchStalled(store, changes, live.get, options.notifier ?? null);
   const stopNotices = options.notifier ? notifyHandovers(store, changes, options.notifier) : () => {};
@@ -94,6 +96,7 @@ export function startServer(options: ServerOptions): RunningServer {
     url: `http://localhost:${port}`,
     async stop() {
       stopBackups();
+      stopRewrites();
       stopListeners();
       stopStalled();
       stopNotices();

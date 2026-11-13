@@ -42,7 +42,7 @@ async function add(): Promise<void> {
         type: type.value ?? undefined,
         priority: priority.value ?? undefined,
       },
-      { rewrite: true, files: files.value },
+      files.value,
     ),
   );
   saving.value = false;
