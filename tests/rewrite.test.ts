@@ -14,6 +14,7 @@ const REWRITE: TicketRewrite = {
   type: 'bug',
   priority: 'high',
   slug: ' Chart switch_Glitch ',
+  tags: [],
 };
 const AUTO = { type: true, priority: true };
 const CHOSEN = { type: false, priority: false };
@@ -80,6 +81,7 @@ describe('quick add rewrite', () => {
       type: 'chore',
       priority: 'low',
       slug: 'readme-typo',
+      tags: [],
     };
     expect(applyRewrite(store, typed, rewrite, AUTO)).toBe(true);
     expect(getTicket(store, typed.id)).toMatchObject({
@@ -97,6 +99,23 @@ describe('quick add rewrite', () => {
     updateTicket(store, typed.id, { type: 'idea' }, USER);
     expect(applyRewrite(store, typed, REWRITE, AUTO)).toBe(true);
     expect(getTicket(store, typed.id)).toMatchObject({ type: 'idea', priority: 'high', title: REWRITE.title.trim() });
+  });
+
+  test('tags a ticket without tags, with the tags of its app only', () => {
+    const store = testStore();
+    const typed = createTicket(store, { app: 'stoic', title: 'the chart glitches' }, USER);
+    expect(applyRewrite(store, typed, { ...REWRITE, tags: ['Charts', 'made-up'] }, CHOSEN)).toBe(true);
+    expect(getTicket(store, typed.id).tags).toEqual(['charts']);
+    expect(listEvents(store, typed.id).at(-1)).toMatchObject({ title: 'Tags: none → charts', author: 'docket' });
+
+    const chosen = createTicket(store, { app: 'stoic', title: 'the chart glitches', tags: ['ui'] }, USER);
+    applyRewrite(store, chosen, { ...REWRITE, tags: ['charts'] }, CHOSEN);
+    expect(getTicket(store, chosen.id).tags).toEqual(['ui']);
+
+    const tagged = createTicket(store, { app: 'stoic', title: 'the chart glitches' }, USER);
+    updateTicket(store, tagged.id, { tags: ['ui'] }, USER);
+    applyRewrite(store, tagged, { ...REWRITE, tags: ['charts'] }, CHOSEN);
+    expect(getTicket(store, tagged.id).tags).toEqual(['ui']);
   });
 
   test('sends a ticket found to be an idea to the backlog, unless it already moved', () => {

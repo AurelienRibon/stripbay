@@ -1,6 +1,7 @@
 import { createApp, getApp, listAppsWithCounts, updateApp } from '../core/apps';
 import { openStore } from '../core/db';
 import { DocketError } from '../core/errors';
+import type { App, TagEdit } from '../core/types';
 import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { formatApps, toJson } from './format';
 import { usageOf } from './help';
@@ -17,6 +18,7 @@ interface AppFlags {
   'manual-merge'?: boolean;
   'auto-merge'?: boolean;
   tag?: string[];
+  'rename-tag'?: string[];
 }
 
 export function apps(args: string[]): string {
@@ -40,6 +42,7 @@ export function app(args: string[]): string {
     'manual-merge': { type: 'boolean' },
     'auto-merge': { type: 'boolean' },
     tag: { type: 'string', multiple: true },
+    'rename-tag': { type: 'string', multiple: true },
   });
   expectPositionals('app', positionals, 2, 2);
   const action = arg(positionals, 0);
@@ -77,10 +80,36 @@ function editApp(key: string, flags: AppFlags): string {
     paths: flags.path,
     private: privacyOf(flags),
     manualMerge: manualMergeOf(flags),
-    tags: flags.tag,
+    tags: tagEditsOf(flags, before),
   });
   if (updated.prefix === before.prefix) return `Updated app ${updated.key}`;
   return `Updated app ${updated.key}, tickets are now ${updated.prefix}-1, ${updated.prefix}-2...`;
+}
+
+// --tag gives the whole list, --rename-tag <old>:<new> renames tags in the current one. Undefined when neither
+// is given.
+function tagEditsOf(flags: AppFlags, app: App): TagEdit[] | undefined {
+  const renames = flags['rename-tag'];
+  if (flags.tag && renames) throw new DocketError('invalid', 'Use either --tag or --rename-tag, not both');
+  if (flags.tag) return flags.tag.map((name) => ({ name }));
+  if (!renames) return undefined;
+  const edits = app.tags.map((tag): TagEdit => ({ name: tag.name, from: tag.name }));
+  for (const rename of renames) {
+    const [from = '', name = '', ...rest] = rename.split(':').map((part) => part.trim().toLowerCase());
+    const edit = edits.find((candidate) => candidate.from === from);
+    if (!edit || !name || rest.length) {
+      throw new DocketError(
+        'invalid',
+        `Invalid --rename-tag "${rename}": expected <tag>:<new name>, tags: ${tagList(app)}`,
+      );
+    }
+    edit.name = name;
+  }
+  return edits;
+}
+
+function tagList(app: App): string {
+  return app.tags.map((tag) => tag.name).join(', ') || 'none';
 }
 
 // --manual-merge or --auto-merge, undefined when neither is given.

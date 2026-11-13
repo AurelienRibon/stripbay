@@ -16,6 +16,7 @@ import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso, openStore } from '../src/core/db';
 import { startListening } from '../src/core/listeners';
+import { TAG_COLORS } from '../src/core/tag-rules';
 import { linkPr } from '../src/core/prs';
 import { createTicket, deleteTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, NO_LIVE, tempDir, testStore } from './helpers';
@@ -140,6 +141,54 @@ describe('apps', () => {
     createTicket(store, { app: 'stoic', title: 'b', type: 'idea' }, USER);
     const [app] = listAppsWithCounts(store);
     expect(app?.counts).toMatchObject({ todo: 1, backlog: 1, doing: 0, done: 0 });
+  });
+
+  test('give each tag a color its siblings do not have, for good', () => {
+    const store = openStore(tempDir());
+    const created = createApp(store, { key: 'stoic', name: 'STOIC', prefix: 'STOIC', tags: ['Ingest', 'health'] });
+    expect(created.tags).toEqual([
+      { name: 'ingest', color: TAG_COLORS[0] },
+      { name: 'health', color: TAG_COLORS[1] },
+    ]);
+    const edited = updateApp(store, 'stoic', { tags: [{ name: 'pitch' }, { name: 'health' }, { name: 'live' }] });
+    expect(edited.tags).toEqual([
+      { name: 'pitch', color: TAG_COLORS[0] },
+      { name: 'health', color: TAG_COLORS[1] },
+      { name: 'live', color: TAG_COLORS[2] },
+    ]);
+    expect(getApp(store, 'stoic').tags).toEqual(edited.tags);
+    expect(() => updateApp(store, 'stoic', { tags: [{ name: 'two words' }] })).toThrow('Invalid tag "two words"');
+    expect(() => updateApp(store, 'stoic', { tags: [{ name: 'none' }] })).toThrow('Invalid tag "none"');
+  });
+
+  test('rename a tag on its tickets, keeping its color, and take a removed one off them', () => {
+    const store = openStore(tempDir());
+    createApp(store, { key: 'stoic', name: 'STOIC', prefix: 'STOIC', tags: ['ingest', 'pitch', 'live'] });
+    const { id } = createTicket(store, { app: 'stoic', title: 't', tags: ['ingest', 'pitch'] }, USER);
+    const untouched = createTicket(store, { app: 'stoic', title: 'u', tags: ['live'] }, USER);
+    expect(listAppsWithCounts(store)[0]?.tagCounts).toEqual({ ingest: 1, pitch: 1, live: 1 });
+
+    const edits = [
+      { name: 'Intake', from: 'ingest' },
+      { name: 'live', from: 'live' },
+    ];
+    expect(updateApp(store, 'stoic', { tags: edits }).tags).toEqual([
+      { name: 'intake', color: TAG_COLORS[0] },
+      { name: 'live', color: TAG_COLORS[2] },
+    ]);
+    expect(getTicket(store, id).tags).toEqual(['intake']);
+    expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)).toMatchObject({
+      title: 'Tags: ingest, pitch → intake',
+      body: 'Removed from the tags of the app',
+      author: 'user',
+    });
+    expect(getTicketDetail(store, untouched.id, NO_LIVE).events).toHaveLength(1);
+
+    updateApp(store, 'stoic', { tags: [{ name: 'feed', from: 'intake' }, { name: 'live' }] });
+    expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)).toMatchObject({
+      title: 'Tags: intake → feed',
+      body: 'Renamed in the tags of the app',
+    });
   });
 });
 

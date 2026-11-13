@@ -16,6 +16,7 @@ import {
   type AppTag,
   type AppWithCounts,
   type NewApp,
+  type TagEdit,
   type TicketStatus,
 } from './types';
 import { isRecord, parseStringList, requireText } from './validate';
@@ -38,6 +39,11 @@ export function listAppsWithCounts(store: Store): AppWithCounts[] {
       .all()
       .map((row) => [row.app, row.n]),
   );
+  const tagged = store.db
+    .query<{ app: string; tag: string; n: number }, []>(
+      'SELECT t.app, j.value AS tag, count(*) AS n FROM tickets t, json_each(t.tags) j GROUP BY t.app, j.value',
+    )
+    .all();
   const former = store.db
     .query<{ app: string; prefix: string }, []>('SELECT app, prefix FROM former_prefixes ORDER BY prefix')
     .all();
@@ -45,7 +51,8 @@ export function listAppsWithCounts(store: Store): AppWithCounts[] {
     const counts = emptyCounts();
     for (const row of rows) if (row.app === app.key) counts[row.status] = row.n;
     const formerPrefixes = former.filter((row) => row.app === app.key).map((row) => row.prefix);
-    return { ...app, counts, unmerged: unmerged.get(app.key) ?? 0, formerPrefixes };
+    const tagCounts = Object.fromEntries(tagged.filter((row) => row.app === app.key).map((row) => [row.tag, row.n]));
+    return { ...app, counts, unmerged: unmerged.get(app.key) ?? 0, formerPrefixes, tagCounts };
   });
 }
 
@@ -114,10 +121,11 @@ export function createApp(store: Store, input: NewApp): App {
 }
 
 // A new key or prefix renames the app everywhere: its tickets take the new prefix, and answer to the former one
-// too (getTicket). A tag gone from its list leaves its tickets.
+// too (getTicket). A tag renamed is renamed on its tickets, a tag gone from the list leaves them.
 export function updateApp(store: Store, ref: string, patch: AppPatch): App {
   const { app, next, seqs } = writeTx(store, () => {
     const app = getApp(store, ref);
+    const retag = patch.tags === undefined ? null : retagApp(app.tags, patch.tags);
     const next: App = {
       ...app,
       key: patch.key === undefined ? app.key : checkKey(patch.key),
@@ -128,7 +136,7 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
       paths: patch.paths === undefined ? app.paths : patch.paths.map(normalizePath),
       private: patch.private ?? app.private,
       manualMerge: patch.manualMerge ?? app.manualMerge,
-      tags: patch.tags === undefined ? app.tags : colorTags(checkTags(patch.tags, app.tags), app.tags),
+      tags: retag?.tags ?? app.tags,
     };
     const seqs = renameApp(store, app, next);
     store.db
@@ -148,7 +156,7 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
         JSON.stringify(next.tags),
         app.key,
       );
-    untagTickets(store, next.key, removedTags(app.tags, next.tags));
+    if (retag) retagTickets(store, next.key, retag);
     return { app, next, seqs };
   });
   for (const seq of seqs) moveTicketArtifacts(store.home, `${app.prefix}-${seq}`, `${next.prefix}-${seq}`);
@@ -165,31 +173,55 @@ export function deleteApp(store: Store, ref: string): void {
     throw new DocketError('conflict', `App "${app.key}" still has tickets: only an empty app can be deleted`);
 }
 
-// The tickets of the app lose the tags removed from it, and say so in their timeline.
-function untagTickets(store: Store, appKey: string, removed: string[]): void {
-  if (!removed.length) return;
+// The new tag list of an app, and what its tickets go through: tags renamed (former name → new one) and removed.
+interface Retag {
+  tags: AppTag[];
+  renamed: Map<string, string>;
+  removed: Set<string>;
+}
+
+function retagApp(current: AppTag[], edits: TagEdit[]): Retag {
+  const renamed = new Map<string, string>();
+  for (const edit of edits) {
+    const [from] = tagNames([edit.from ?? '']);
+    const [name] = tagNames([edit.name]);
+    if (from && name && from !== name && current.some((tag) => tag.name === from)) renamed.set(from, name);
+  }
+  // A new name is checked like a new tag, and keeps the color of the former one.
+  const names = checkTags(edits.map(nameOf), current);
+  const carried = current.map((tag) => ({ name: renamed.get(tag.name) ?? tag.name, color: tag.color }));
+  const tags = colorTags(names, carried);
+  const kept = new Set(tags.map((tag) => tag.name));
+  const removed = new Set(current.map((tag) => tag.name).filter((name) => !kept.has(renamed.get(name) ?? name)));
+  return { tags, renamed, removed };
+}
+
+// The tickets of the app follow its tags renamed and removed, and say so in their timeline.
+function retagTickets(store: Store, appKey: string, { renamed, removed }: Retag): void {
+  const changed = [...renamed.keys(), ...removed];
+  if (!changed.length) return;
   const at = nowIso();
   const tagged = store.db
     .query<{ id: string; tags: string }, [string, string]>(
       `SELECT id, tags FROM tickets
        WHERE app = ? AND EXISTS (SELECT 1 FROM json_each(tags) WHERE value IN (SELECT value FROM json_each(?)))`,
     )
-    .all(appKey, JSON.stringify(removed));
+    .all(appKey, JSON.stringify(changed));
   for (const row of tagged) {
     const before = parseStringList(row.tags);
-    const after = before.filter((tag) => !removed.includes(tag));
+    const after = tagNames(before.filter((tag) => !removed.has(tag)).map((tag) => renamed.get(tag) ?? tag));
     store.db.query('UPDATE tickets SET tags = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(after), at, row.id);
-    const event = { kind: 'system' as const, title: tagChangeTitle(before, after), body: REMOVED_FROM_APP };
-    insertEvent(store, row.id, event, USER, at);
+    const body = before.some((tag) => removed.has(tag)) ? REMOVED_FROM_APP : RENAMED_IN_APP;
+    insertEvent(store, row.id, { kind: 'system', title: tagChangeTitle(before, after), body }, USER, at);
   }
 }
 
-function removedTags(before: AppTag[], after: AppTag[]): string[] {
-  const kept = new Set(after.map((tag) => tag.name));
-  return before.map((tag) => tag.name).filter((name) => !kept.has(name));
+function nameOf(edit: TagEdit): string {
+  return edit.name;
 }
 
 const REMOVED_FROM_APP = 'Removed from the tags of the app';
+const RENAMED_IN_APP = 'Renamed in the tags of the app';
 
 // Rewrites the rows that hold the key or the prefix, before the app row itself changes. Foreign keys are
 // checked at commit, once every row agrees again. Returns the seqs of the tickets renamed.

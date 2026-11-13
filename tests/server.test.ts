@@ -81,6 +81,30 @@ describe('HTTP API', () => {
     expect((await api<TicketDetail>('GET', `/api/tickets/${failing.id}`)).title).toBe('boom');
   });
 
+  test('tags a new ticket with the tags of its app the model picks, unless it has some', async () => {
+    const picked = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'the charts are slow' });
+    expect((await waitForTicket(picked.id, (ticket) => ticket.tags.length > 0)).tags).toEqual(['charts']);
+
+    const typed = { app: 'stoic', title: 'the charts are slow', tags: ['ui'] };
+    const chosen = await api<TicketDetail>('POST', '/api/tickets', typed);
+    await waitForRewrite(chosen.id);
+    expect((await api<TicketDetail>('GET', `/api/tickets/${chosen.id}`)).tags).toEqual(['ui']);
+  });
+
+  test('renames the tags of an app on its tickets, and refuses the others', async () => {
+    await api('POST', '/api/apps', { key: 'sections', name: 'Sections', prefix: 'SEC', tags: ['ingest', 'pitch'] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'sec', title: 'T', tags: ['ingest'] });
+    const app = await api<App>('PATCH', '/api/apps/sections', { tags: [{ name: 'intake', from: 'ingest' }] });
+    expect(app.tags.map((tag) => tag.name)).toEqual(['intake']);
+    expect((await api<TicketDetail>('GET', `/api/tickets/${id}`)).tags).toEqual(['intake']);
+
+    const refused = await fetch(`${base}/api/tickets/${id}`, { method: 'PATCH', body: '{"tags":["pitch"]}' });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: 'Unknown tag "pitch" for sections, its tags: intake' });
+    await api('DELETE', `/api/tickets/${id}`);
+    await api('DELETE', '/api/apps/sections');
+  });
+
   test('rewrites a ticket an agent added with the CLI, as written by the agent', async () => {
     const written = 'export the journal of a ticket as markdown, with its artifacts linked';
     const { stdout } = await runCli(store.home, ['add', 'stoic', written, '-t', 'feature'], { sessionId: 'agent-1' });
@@ -409,6 +433,7 @@ const fakeRewriter: TicketRewriter = async (draft) => {
     type: 'bug',
     priority: 'high',
     slug: 'short-title',
+    tags: draft.tags.filter((tag) => draft.text.includes(tag)),
   };
 };
 

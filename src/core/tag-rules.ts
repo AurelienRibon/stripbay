@@ -14,7 +14,7 @@ export const TAG_COLORS = [
   '#4f46e5',
   '#dc2626',
   '#65a30d',
-];
+] as const;
 
 // The tags named, in that order. A tag the app had keeps its color, a new one takes the color its siblings use
 // least, the first of the palette on a tie: a tag never changes color, and siblings differ while there are colors.
@@ -50,7 +50,7 @@ const NONE = 'none';
 
 function leastUsed(used: string[]): string {
   const uses = (color: string) => used.filter((other) => other === color).length;
-  return TAG_COLORS.reduce((best, color) => (uses(color) < uses(best) ? color : best));
+  return TAG_COLORS.reduce<string>((best, color) => (uses(color) < uses(best) ? color : best), TAG_COLORS[0]);
 }
 
 function tagList(names: string[]): string {

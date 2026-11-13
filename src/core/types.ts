@@ -86,6 +86,7 @@ export interface AppWithCounts extends App {
   counts: Record<TicketStatus, number>;
   unmerged: number; // approved tickets with a pull request Docket could not merge and no agent is fixing
   formerPrefixes: string[]; // prefixes the app's tickets had before a rename, still found by them
+  tagCounts: Record<string, number>; // how many tickets carry each of its tags, absent when none
 }
 
 // Accent colors offered for apps; a new app without a color gets the next one.
@@ -114,7 +115,14 @@ export interface AppPatch {
   paths?: string[];
   private?: boolean;
   manualMerge?: boolean;
-  tags?: string[]; // the whole list: a tag still there keeps its color, a tag gone leaves the tickets
+  tags?: TagEdit[]; // the whole list: a tag still there keeps its color, a tag gone leaves the tickets
+}
+
+// A tag of the list an app is given. `from`: the name it had, when it is renamed: it keeps its color, and its
+// tickets carry the new name.
+export interface TagEdit {
+  name: string;
+  from?: string;
 }
 
 export interface Ticket {

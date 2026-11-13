@@ -12,6 +12,7 @@ import {
   type AppPatch,
   type NewApp,
   type NewTicket,
+  type TagEdit,
   type TicketPatch,
 } from '../core/types';
 import { isRecord, parseEnum, parseStringList } from '../core/validate';
@@ -47,7 +48,7 @@ export function parseAppPatch(body: unknown): AppPatch {
     paths: optList(fields, 'paths'),
     private: optBoolean(fields, 'private'),
     manualMerge: optBoolean(fields, 'manualMerge'),
-    tags: optList(fields, 'tags'),
+    tags: optTagEdits(fields, 'tags'),
   };
 }
 
@@ -181,6 +182,17 @@ function optBoolean(fields: Fields, key: string): boolean | undefined {
 function optEnum<T extends string>(fields: Fields, key: string, allowed: readonly T[]): T | undefined {
   const value = optText(fields, key);
   return value === undefined ? undefined : parseEnum(value, allowed, key);
+}
+
+// [{ name, from? }]
+function optTagEdits(fields: Fields, key: string): TagEdit[] | undefined {
+  const value = fields[key];
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) throw new DocketError('invalid', `"${key}" must be an array of { name, from? }`);
+  return value.map((item) => {
+    const edit = asFields(item);
+    return { name: text(edit, 'name'), from: optText(edit, 'from') };
+  });
 }
 
 function optList(fields: Fields, key: string): string[] | undefined {
