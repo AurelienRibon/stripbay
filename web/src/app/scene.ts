@@ -30,6 +30,7 @@ export type SlotKind =
 
 export interface Slot {
   id: string; // of the ticket
+  key: string; // unique in its group: a ticket moving inside its group has two places there for a while
   kind: SlotKind;
   tint: Beat | null; // the color of where the row goes, held then faded
   fading: boolean;
@@ -42,6 +43,8 @@ export interface Flight {
   id: string;
   from: Spot;
   to: Spot;
+  origin: Slot | null; // the place it leaves, null from a folded header
+  pad: Slot | null; // the place it lands in, null into a folded header
   tone: Tone;
   merged: boolean;
   lifted: boolean; // left its place: it casts a shadow, the place shows a trail
@@ -56,11 +59,17 @@ export interface Beat {
 const TINT_FADE_MS = 2400; // as long as the tint-out animation of StatusGroup.vue
 const BEAT_MS = { glow: 1900, ping: 1200, bump: 820 }; // as long as their animations in StatusGroup.vue
 
-export function newGroup(key: GroupKey, count: number, ids: string[]): SceneGroup {
+// `keys`: the keys of rows already on screen, which they keep.
+export function newGroup(
+  key: GroupKey,
+  count: number,
+  ids: string[],
+  keys: ReadonlyMap<string, string> = new Map(),
+): SceneGroup {
   return reactive({
     key,
     count,
-    slots: ids.map((id) => newSlot(id, 'row')),
+    slots: ids.map((id) => newSlot(id, 'row', undefined, keys.get(id))),
     aim: null,
     glow: null,
     ping: null,
@@ -68,9 +77,10 @@ export function newGroup(key: GroupKey, count: number, ids: string[]): SceneGrou
   });
 }
 
-export function newSlot(id: string, kind: SlotKind, tone?: Tone): Slot {
+export function newSlot(id: string, kind: SlotKind, tone?: Tone, key = id): Slot {
   return reactive({
     id,
+    key,
     kind,
     tint: tone ? { tone, round: 1 } : null,
     fading: false,
@@ -108,24 +118,22 @@ export function placeSlot(group: SceneGroup, slot: Slot, order: string[]): void 
   group.slots.splice(index, 0, slot);
 }
 
-export function removeSlot(group: SceneGroup | undefined, id: string): void {
-  const index = group?.slots.findIndex((slot) => slot.id === id) ?? -1;
+// A key no slot of the group has, for the place a ticket lands in when it already has one there.
+export function freeKey(group: SceneGroup, id: string): string {
+  const taken = new Set(group.slots.map((slot) => slot.key));
+  let key = id;
+  for (let n = 2; taken.has(key); n++) key = `${id}~${n}`;
+  return key;
+}
+
+export function removeSlot(group: SceneGroup | undefined, slot: Slot | null | undefined): void {
+  const index = slot ? (group?.slots.indexOf(slot) ?? -1) : -1;
   if (group && index !== -1) group.slots.splice(index, 1);
 }
 
-// Rows that stay in their group take its new order (a new priority), each in a place one of them had.
-// Rows that are leaving keep theirs.
-export function sortRows(group: SceneGroup, order: string[]): void {
-  const ranks = new Map(order.map((id, index) => [id, index]));
-  const stayers = group.slots.filter((slot) => ranks.has(slot.id));
-  const sorted = stayers.toSorted((a, b) => (ranks.get(a.id) ?? 0) - (ranks.get(b.id) ?? 0));
-  if (sorted.every((slot, index) => slot === stayers[index])) return;
-  const queue = sorted.values();
-  group.slots.splice(
-    0,
-    group.slots.length,
-    ...group.slots.map((slot) => (ranks.has(slot.id) ? (queue.next().value ?? slot) : slot)),
-  );
+// The keys of the rows on screen, by ticket.
+export function keysOf(scene: Scene): Map<string, string> {
+  return new Map(scene.groups.flatMap((group) => group.slots.map((slot) => [slot.id, slot.key] as const)));
 }
 
 export function tint(slot: Slot, tone: Tone): void {

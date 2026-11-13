@@ -81,7 +81,7 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'list',
     usage: ['docket list [app] [-t <type>] [-s <status>[,<status>]] [--tag <t>] [--search <q>] [--all]'],
-    about: 'List open tickets (not done/dropped) by priority. --all includes closed ones.',
+    about: 'List open tickets (not done/dropped) by priority, the most recent first. --all includes closed ones.',
     notes: ['Without [app] and outside any app path, lists every app.'],
   },
   {
