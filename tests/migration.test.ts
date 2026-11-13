@@ -10,10 +10,11 @@ import { ticketPrs } from '../src/core/prs';
 import { pendingRewrites } from '../src/core/rewrite';
 import { listeningSince } from '../src/core/listeners';
 import { seenEventId, ticketSessions } from '../src/core/sessions';
+import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 13;
+const CURRENT_VERSION = 14;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -269,11 +270,38 @@ describe('schema upgrade', () => {
     expect(pendingRewrites(store).map((pending) => pending.ticket.id)).toEqual(['STOIC-2']);
   });
 
-  test('keeps the pull requests of a version 12 database, no agent fixing their red CI yet', () => {
+  test('gives the apps of a version 12 database the tags their tickets carry, in lowercase', () => {
     const home = tempDir();
     const old = new Database(join(home, 'docket.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v12.sql'), 'utf8'));
     old.run('PRAGMA user_version = 12');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 3, '2026-01-01T00:00:00Z'),
+                    ('loto', 'Loto', 'LOTO', '#000000', 1, '2026-01-01T00:00:00Z')`);
+    const insert = old.query(
+      `INSERT INTO tickets (id, app, seq, type, status, priority, title, tags, created_by, created_at, updated_at)
+       VALUES (?, 'stoic', ?, 'bug', 'todo', 'high', 'Old', ?, 'user', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
+    );
+    insert.run('STOIC-1', 1, '["Pitch", " ingest", ""]');
+    insert.run('STOIC-2', 2, '["pitch", "health"]');
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(getApp(store, 'stoic').tags).toEqual([
+      { name: 'health', color: TAG_COLORS[0] },
+      { name: 'ingest', color: TAG_COLORS[1] },
+      { name: 'pitch', color: TAG_COLORS[2] },
+    ]);
+    expect(getApp(store, 'loto').tags).toEqual([]);
+    expect(getTicket(store, 'STOIC-1').tags.toSorted()).toEqual(['ingest', 'pitch']);
+  });
+
+  test('keeps the pull requests of a version 13 database, no agent fixing their red CI yet', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v13.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 13');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
              VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)

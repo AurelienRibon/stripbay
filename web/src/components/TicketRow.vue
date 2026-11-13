@@ -2,7 +2,7 @@
 import { ArrowUp, LoaderCircle, Paperclip, TriangleAlert } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
-import { appsByKey } from '../composables/apps';
+import { appsByKey, tagColor } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useRetypedTitle } from '../composables/retype';
 import { attempt } from '../composables/toast';
@@ -19,6 +19,7 @@ import PriorityMenu from './PriorityMenu.vue';
 import QuickLaunch from './QuickLaunch.vue';
 import RelTime from './RelTime.vue';
 import StatusMenu from './StatusMenu.vue';
+import TagChip from './TagChip.vue';
 import TypeIcon from './TypeIcon.vue';
 
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
@@ -82,7 +83,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
         >{{ retyped ?? ticket.title }}</RouterLink
       >
       <span v-if="retyped !== null" class="caret" />
-      <span v-for="tag in ticket.tags.slice(0, 3)" :key="tag" class="tag">{{ tag }}</span>
+      <TagChip v-for="tag in ticket.tags.slice(0, 3)" :key="tag" :name="tag" :color="tagColor(app, tag)" />
     </span>
 
     <span class="meta">

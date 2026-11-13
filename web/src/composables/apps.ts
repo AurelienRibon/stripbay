@@ -1,5 +1,5 @@
 import { computed } from 'vue';
-import type { AppWithCounts } from '../../../src/core/types';
+import type { App, AppWithCounts } from '../../../src/core/types';
 import { fetchApps } from '../lib/api';
 import { useResource } from './resource';
 
@@ -12,6 +12,11 @@ export const appsByKey = computed(() => new Map((apps.data.value ?? []).map((app
 export function appOfTicketId(ticketId: string): AppWithCounts | undefined {
   const prefix = ticketId.slice(0, ticketId.lastIndexOf('-')).toUpperCase();
   return apps.data.value?.find((app) => app.prefix === prefix);
+}
+
+// The color an app gave one of its tags, undefined when either is unknown.
+export function tagColor(app: App | undefined, name: string): string | undefined {
+  return app?.tags.find((tag) => tag.name === name)?.color;
 }
 
 export function openCount(app: AppWithCounts): number {

@@ -1,7 +1,9 @@
+import { getApp } from './apps';
 import { slugify } from './branch-name';
 import { DOCKET, USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent } from './events';
+import { tagChangeTitle, tagNames } from './tag-rules';
 import { changeStatus, getTicket } from './tickets';
 import type { App, Author, NewTicket, Priority, Ticket, TicketType } from './types';
 import { parseStringList } from './validate';
@@ -13,6 +15,7 @@ export interface TicketDraft {
   type: TicketType | null; // null when its creator left it on auto
   author: Author; // who wrote the text
   app: Pick<App, 'name' | 'description'>;
+  tags: string[]; // the app's tags the model may pick, none when its creator already chose some
 }
 
 export interface TicketRewrite {
@@ -21,6 +24,7 @@ export interface TicketRewrite {
   type: TicketType;
   priority: Priority;
   slug: string; // English words naming it in its branch: chart-flicker-on-phones
+  tags: string[]; // the obvious ones among the draft's, often none
 }
 
 // The settings the creator left on auto: the model picks them, the others keep the creator's choice.
@@ -68,15 +72,16 @@ export function finishRewrite(store: Store, id: string): void {
   store.db.query('UPDATE tickets SET pending_rewrite = NULL WHERE id = ?').run(id);
 }
 
-// Replaces the typed line by the rewrite and sets the type and priority left on auto. Each is left alone
-// when the owner changed it (or deleted the ticket) while the model was thinking. Returns whether
-// the ticket changed.
+// Replaces the typed line by the rewrite, sets the type and priority left on auto, and tags a ticket without tags.
+// Each is left alone when the owner changed it (or deleted the ticket) while the model was thinking. Returns
+// whether the ticket changed.
 export function applyRewrite(store: Store, typed: Ticket, rewrite: TicketRewrite, auto: AutoFields): boolean {
   return writeTx(store, () => {
     const at = nowIso();
     const reworded = reword(store, typed, rewrite, at);
     const classified = classify(store, typed, rewrite, auto, at);
-    return reworded || classified;
+    const tagged = tag(store, typed, rewrite.tags, at);
+    return reworded || classified || tagged;
   });
 }
 
@@ -121,6 +126,20 @@ function setIfUntouched(store: Store, typed: Ticket, column: 'type' | 'priority'
   return changes > 0;
 }
 
+// Only the app's tags, on a ticket that still has none: a choice of its creator or the owner stands.
+function tag(store: Store, typed: Ticket, tags: string[], at: string): boolean {
+  if (typed.tags.length) return false;
+  const allowed = new Set(getApp(store, typed.app).tags.map((tag) => tag.name));
+  const picked = tagNames(tags).filter((name) => allowed.has(name));
+  if (!picked.length) return false;
+  const { changes } = store.db
+    .query(`UPDATE tickets SET tags = ? WHERE id = ? AND tags = '[]'`)
+    .run(JSON.stringify(picked), typed.id);
+  if (!changes) return false;
+  insertEvent(store, typed.id, { kind: 'system', title: tagChangeTitle([], picked), body: PICKED }, DOCKET, at);
+  return true;
+}
+
 // An idea waits in the backlog, as when a ticket is created as one.
 function shelveIdea(store: Store, id: string, at: string): void {
   const ticket = getTicket(store, id);
@@ -130,3 +149,4 @@ function shelveIdea(store: Store, id: string, at: string): void {
 // The UI appends "by you" to the first.
 const REWRITTEN_TYPED = 'Rewritten by a language model from the line typed';
 const REWRITTEN_WRITTEN = 'Rewritten by a language model from the text the agent wrote';
+const PICKED = 'Picked by a language model from the ticket as written';

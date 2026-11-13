@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import { ArrowRight } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { parseTagChange } from '../../../src/core/tag-rules';
 import type { TicketEvent, TicketStatus } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
 import StatusIcon from '../components/StatusIcon.vue';
+import TagChip from '../components/TagChip.vue';
+import { appOfTicketId, tagColor } from '../composables/apps';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { STATUS_META } from '../lib/meta';
 
-// An automatic event (created, claimed, status change) as a small muted line on the spine.
+// An automatic event (created, claimed, status or tags change) as a small muted line on the spine.
 const props = defineProps<{ event: TicketEvent }>();
 
 const change = computed(() => parseStatusChange(props.event.title));
+const tagChange = computed(() => parseTagChange(props.event.title));
+const app = computed(() => appOfTicketId(props.event.ticketId));
 // Docket's own events (a pull request merged, or not) name nobody.
 const who = computed(() => ({ user: 'by you', agent: 'by an agent', docket: '' })[props.event.author]);
 const link = computed(() => (/^https?:\/\/\S+$/.test(props.event.body) ? props.event.body : null));
@@ -42,6 +47,15 @@ function isStatus(value: string): value is TicketStatus {
         <span class="status"><StatusIcon :status="change.from" :size="12" />{{ STATUS_META[change.from].label }}</span>
         <ArrowRight class="arrow" />
         <span class="status"><StatusIcon :status="change.to" :size="12" />{{ STATUS_META[change.to].label }}</span>
+        <span class="by">{{ who }}</span>
+      </template>
+      <template v-else-if="tagChange">
+        Tags
+        <span v-if="!tagChange.before.length" class="none">none</span>
+        <TagChip v-for="tag in tagChange.before" :key="tag" :name="tag" :color="tagColor(app, tag)" />
+        <ArrowRight class="arrow" />
+        <span v-if="!tagChange.after.length" class="none">none</span>
+        <TagChip v-for="tag in tagChange.after" :key="tag" :name="tag" :color="tagColor(app, tag)" />
         <span class="by">{{ who }}</span>
       </template>
       <template v-else>
@@ -109,6 +123,10 @@ function isStatus(value: string): value is TicketStatus {
 .arrow {
   width: 12px;
   height: 12px;
+}
+
+.none {
+  font-style: italic;
 }
 
 .linked {

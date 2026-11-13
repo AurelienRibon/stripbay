@@ -3,6 +3,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp } from '../src/core/apps';
 import { USER } from '../src/core/context';
+import { listEvents } from '../src/core/events';
 import { addEntry } from '../src/core/journal';
 import {
   createTicket,
@@ -105,8 +106,8 @@ describe('tickets', () => {
   test('update applies a patch, status included', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
-    const patch = { title: 'New', priority: 'high', tags: ['a'], branch: 'fix/new', status: 'review' } as const;
-    expect(updateTicket(store, id, { ...patch, tags: ['a'] }, USER)).toMatchObject(patch);
+    const patch = { title: 'New', priority: 'high', tags: ['charts'], branch: 'fix/new', status: 'review' } as const;
+    expect(updateTicket(store, id, { ...patch, tags: ['charts'] }, USER)).toMatchObject(patch);
     expect(updateTicket(store, id, { branch: null }, USER).branch).toBeNull();
   });
 
@@ -125,5 +126,24 @@ describe('tickets', () => {
     deleteTicket(store, id);
     expect(existsSync(join(store.home, 'artifacts', id))).toBe(false);
     expect(store.db.query('SELECT count(*) AS n FROM events').get()).toEqual({ n: 0 });
+  });
+
+  test('carry only the tags of their app, and the timeline tells each change', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't', tags: ['UI'] }, USER);
+    expect(getTicket(store, id).tags).toEqual(['ui']);
+    expect(() => updateTicket(store, id, { tags: ['ui', 'made-up'] }, agent('s1'))).toThrow(
+      'Unknown tag "made-up" for stoic, its tags: ui, charts',
+    );
+    updateTicket(store, id, { tags: ['charts'] }, agent('s1'));
+    updateTicket(store, id, { title: 'Same tags', tags: ['charts'] }, agent('s1'));
+    expect(listEvents(store, id).map((event) => [event.author, event.title])).toEqual([
+      ['user', 'Created'],
+      ['agent', 'Tags: ui → charts'],
+    ]);
+    createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO' });
+    expect(() => createTicket(store, { app: 'loto', title: 't', tags: ['ui'] }, USER)).toThrow(
+      'Unknown tag "ui" for loto, it has none yet',
+    );
   });
 });

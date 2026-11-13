@@ -11,12 +11,13 @@ reads tickets in a web UI, you never need it.
 
 ## Adding tickets
 
-`docket add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [--body "<md>" | --body-file <path|->]`
+`docket add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [--body "<md>" | --body-file <path|->] [--tag <t>]...`
 
 - The title says the outcome ("Chart switch no longer glitches on phones"), the body carries what an agent with
   zero context needs: where, how to reproduce, what done looks like. Write tickets and journal entries in the
   language the user speaks to you.
 - One ticket per deliverable: several asks in one sentence are several tickets.
+- Tags come from the app's list only (`docket apps`): put the obvious ones, none rather than a wrong one.
 - Adding a ticket is not a request to work on it: add, confirm in one line with the id, stop.
 
 ## Working on a ticket
@@ -31,7 +32,8 @@ the claim of step 1 all the same, it prints nothing and listens.
    relay what `next` says is blocked or in review. A ticket held by another live session is not yours (the claim
    fails): leave it, `--force` only when the user asks.
 2. Read it all: the user's comments in the timeline are instructions, and `artifact: ... → <path>` lines are
-   files they gave, to read when the text refers to them.
+   files they gave, to read when the text refers to them. Tags wrong or missing: fix them from the app tags
+   the ticket prints, `docket edit <id> --tag <t>...`.
 3. Work in a git worktree of your own, on a new branch cut from the up-to-date default branch, never in the main
    checkout (other sessions share it) unless the ticket asks for it:
    `git worktree add <repo>/.claude/worktrees/<name> -b <branch> <default-branch>`. Run `docket` from inside it:
