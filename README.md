@@ -132,14 +132,14 @@ ticket. Without the tools they go through Script Editor, and a click opens Scrip
 A server running from a clone of Docket follows `origin/main`: it looks every minute, and right after it merges a pull
 request. When main has moved it fast-forwards the checkout, then does only what the new commits call for:
 
-| The commits touch                           | The server                                                        |
-| ------------------------------------------- | ----------------------------------------------------------------- |
-| `package.json`, `bun.lock` (root or `web/`) | runs `bun install --frozen-lockfile` there                        |
-| `web/`, `src/core/`                         | builds the UI aside and swaps it in once whole; open pages reload |
-| `src/`, the root dependencies               | checks the new code starts, upgrades the database, then restarts  |
+| The commits touch                           | The server                                                                 |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| `package.json`, `bun.lock` (root or `web/`) | runs `bun install --frozen-lockfile` there                                 |
+| `web/`, `src/core/`                         | builds the UI aside and swaps it in once whole; open pages offer to reload |
+| `src/`, the root dependencies               | checks the new code starts, upgrades the database, then restarts           |
 
-A page reloads on a new build of the UI, but not under your fingers: it waits while you type, a dialog is open or a
-description is being edited ("New version ready" shows in the sidebar meanwhile), and composer drafts survive it.
+A page never reloads by itself on a new build of the UI: "New version ready" shows in the sidebar until you click it,
+and composer drafts survive the reload.
 
 ```
 origin/main moves ──▶ on main, clean, no local commits? ──no──▶ "Update blocked: <why>", nothing is touched

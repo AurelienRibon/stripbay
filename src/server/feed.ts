@@ -28,7 +28,7 @@ export function feedRoutes(ctx: ServerContext) {
 
 // Server-sent events: `event: change` whenever the database changes, plus a heartbeat comment.
 // `event: version` names the build of the UI in service, at first and whenever it changes: a page
-// built from another one reloads.
+// built from another one offers to reload.
 function changeStream(ctx: ServerContext, req: Request): Response {
   const encoder = new TextEncoder();
   let close = () => {};
