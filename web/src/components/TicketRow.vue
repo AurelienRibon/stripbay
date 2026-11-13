@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowUp, LoaderCircle, Paperclip, TriangleAlert } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
@@ -38,6 +38,16 @@ const closed = computed(
   () => CLOSED.has(props.ticket.status) && !props.merged && !awaitingMerge(props.ticket, app.value).length,
 );
 
+// The quick action takes the empty end of the title column; a title that fills it leaves it the time's place.
+// Measured as the row is pointed at, when the action shows.
+const main = ref<HTMLElement>();
+const quick = ref<HTMLElement>();
+const roomy = ref(true);
+
+function measure(): void {
+  if (main.value && quick.value) roomy.value = hasRoom(main.value, quick.value);
+}
+
 async function setStatus(status: TicketStatus): Promise<void> {
   if (await attempt(() => updateTicket(props.ticket.id, { status }))) requestRefresh();
 }
@@ -45,16 +55,22 @@ async function setStatus(status: TicketStatus): Promise<void> {
 async function setPriority(priority: Priority): Promise<void> {
   if (await attempt(() => updateTicket(props.ticket.id, { priority }))) requestRefresh();
 }
+
+// Room between the end of the title (or its tags) and the end of the column, for the action and a gap.
+function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
+  const end = Math.max(...Array.from(column.children, (child) => child.getBoundingClientRect().right));
+  return column.getBoundingClientRect().right - end >= action.offsetWidth + 16;
+}
 </script>
 
 <template>
-  <div :class="['row', { closed }]">
+  <div :class="['row', { closed, roomy }]" @pointerenter="measure" @focusin="measure">
     <PriorityMenu class="control" :priority="ticket.priority" @select="setPriority" />
     <span class="id num">{{ ticket.id }}</span>
     <StatusMenu class="control" :status="ticket.status" @select="setStatus" />
     <TypeIcon :type="ticket.type" class="type" />
 
-    <span class="main">
+    <span ref="main" class="main">
       <Transition name="spinner" type="transition">
         <LoaderCircle v-if="ticket.rewriting" class="rewriting" aria-label="Being rewritten" />
       </Transition>
@@ -86,7 +102,7 @@ async function setPriority(priority: Priority): Promise<void> {
     </span>
 
     <RelTime :at="ticket.updatedAt" class="time" />
-    <span v-if="ticket.status === 'todo' || ticket.status === 'backlog'" class="quick">
+    <span v-if="ticket.status === 'todo' || ticket.status === 'backlog'" ref="quick" class="quick">
       <QuickLaunch v-if="ticket.status === 'todo'" :ticket="ticket" />
       <button v-else type="button" class="btn btn-sm" title="Move it to Todo" @click="setStatus('todo')">
         <ArrowUp /><span class="label">Todo</span>
@@ -129,6 +145,7 @@ async function setPriority(priority: Priority): Promise<void> {
 }
 
 .main {
+  grid-area: 1 / 5;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -252,8 +269,8 @@ async function setPriority(priority: Priority): Promise<void> {
   transition: opacity 120ms var(--ease-out);
 }
 
-/* The time gives its place to the quick action while the row is pointed at: launch an agent on a ticket to do,
-   move one of the backlog to Todo. */
+/* The quick action shows while the row is pointed at: launch an agent on a ticket to do, move one of the backlog
+   to Todo. It sits at the end of the title column, over the time when the title leaves no room there. */
 .quick {
   position: absolute;
   inset: 0 12px 0 auto;
@@ -265,12 +282,20 @@ async function setPriority(priority: Priority): Promise<void> {
 }
 
 .row:is(:hover, :focus-within) .quick,
-.quick:has(.open) {
+.quick:has(.open, .launching) {
   opacity: 1;
 }
 
-.row:is(:hover, :focus-within):has(.quick) .time,
-.row:has(.quick .open) .time {
+.roomy .quick {
+  position: relative;
+  inset: auto;
+  grid-area: 1 / 5;
+  justify-self: end;
+}
+
+/* Child combinators: the list around the rows is a `.row` too. */
+.row:not(.roomy):is(:hover, :focus-within):has(> .quick) > .time,
+.row:not(.roomy):has(> .quick :is(.open, .launching)) > .time {
   opacity: 0;
 }
 

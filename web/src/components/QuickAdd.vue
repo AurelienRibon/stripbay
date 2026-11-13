@@ -7,6 +7,7 @@ import PendingFiles from './PendingFiles.vue';
 import PriorityMenu from './PriorityMenu.vue';
 import TypeMenu from './TypeMenu.vue';
 import { useAttachments } from '../composables/attachments';
+import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { createTicket } from '../lib/api';
@@ -16,11 +17,11 @@ import { splitTitle } from '../lib/entry';
 // typed (Shift+Enter starts a new line: the first line is the title, the rest the description) and takes
 // pasted or dropped screenshots. Type and priority start on auto (null): the server picks them from the
 // text while it rewrites the ticket. A choice sticks between adds. The field is never disabled, so it
-// keeps the focus and the next ticket can be typed right away.
+// keeps the focus and the next ticket can be typed right away. The text survives a reload, per app.
 const props = defineProps<{ appKey: string }>();
 const emit = defineEmits<{ created: [id: string] }>();
 
-const text = ref('');
+const text = useDraft(() => props.appKey, 'quick-add');
 const type = ref<TicketType | null>(null);
 const priority = ref<Priority | null>(null);
 const saving = ref(false);

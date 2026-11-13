@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Play } from 'lucide-vue-next';
+import { LoaderCircle, Play } from 'lucide-vue-next';
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Ticket } from '../../../src/core/types';
 import { popoverSpot } from '../lib/popover-spot';
@@ -7,12 +7,14 @@ import AgentLauncher from '../ticket/AgentLauncher.vue';
 
 // Launches an agent from the list, without opening the ticket: the launcher of the ticket's page, in a popover
 // that opens like a tooltip on the button (popover-spot.ts). It is a popover, so it sits in the top layer and
-// closes on Esc or an outside click by itself; launching closes it, and the list shows the ticket move to Doing.
+// closes on Esc or an outside click by itself. Launching closes it at once: the button turns into a spinner while
+// the agent starts, then the list shows the ticket move to Doing.
 defineProps<{ ticket: Pick<Ticket, 'id'> }>();
 
 const trigger = ref<HTMLButtonElement>();
 const popover = ref<HTMLDivElement>();
 const open = ref(false);
+const launching = ref(false);
 // Each opening mounts a new launcher: it reads the last choice again, made on another ticket maybe, and the
 // presets. The last one stays while the popover fades out.
 const openings = ref(0);
@@ -61,17 +63,21 @@ function place(): void {
 </script>
 
 <template>
-  <div :class="['quick-launch', { open }]">
+  <div :class="['quick-launch', { open, launching }]">
     <button
       ref="trigger"
       type="button"
       class="btn btn-sm"
       aria-haspopup="dialog"
       :aria-expanded="open"
+      :disabled="launching"
       title="Launch an agent on this ticket"
       @click="toggle"
     >
-      <Play /><span class="label">Launch</span>
+      <span class="icons"><Play class="play" /><LoaderCircle class="spinner" /></span>
+      <span class="label"
+        >Launch<span class="suffix"><span>ing…</span></span></span
+      >
     </button>
     <div
       ref="popover"
@@ -81,7 +87,14 @@ function place(): void {
       :aria-label="`Launch an agent on ${ticket.id}`"
       @toggle="onToggle"
     >
-      <AgentLauncher v-if="openings" :key="openings" :ticket="ticket" :leave="close" class="card" />
+      <AgentLauncher
+        v-if="openings"
+        :key="openings"
+        v-model:launching="launching"
+        :ticket="ticket"
+        :leave="close"
+        class="card"
+      />
     </div>
   </div>
 </template>
@@ -94,6 +107,58 @@ function place(): void {
 
 .open .btn {
   background: var(--surface-2);
+}
+
+/* Launching: the play icon turns into a spinner and "Launch" grows into "Launching…", to its exact width. */
+.launching .btn:disabled {
+  opacity: 1;
+}
+
+.icons {
+  display: grid;
+}
+
+.icons svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity 180ms var(--ease-out),
+    scale 180ms var(--ease-out);
+}
+
+.spinner,
+.launching .play {
+  opacity: 0;
+  scale: 0.4;
+}
+
+.launching .spinner {
+  opacity: 1;
+  scale: 1;
+  color: var(--accent);
+  animation: spin 900ms linear infinite;
+}
+
+.suffix {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  vertical-align: bottom;
+  transition: grid-template-columns 220ms var(--ease-out);
+}
+
+.suffix > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.launching .suffix {
+  grid-template-columns: 1fr;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .popover {

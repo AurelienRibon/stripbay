@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
-import { APP_COLORS } from '../../../src/core/types';
+import { useRoute, useRouter } from 'vue-router';
+import { APP_COLORS, type AppWithCounts } from '../../../src/core/types';
 import { apps } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
@@ -10,10 +10,10 @@ import { hidePrivate, visibleAppsByKey } from '../composables/privacy';
 import { createApp, updateApp } from '../lib/api';
 import ModalDialog from './ModalDialog.vue';
 
-// Creates an app (`?new-app=1`) or edits one (`?edit-app=<key>`). The key and the prefix are set once:
-// every ticket id carries them.
+// Creates an app (`?new-app=1`) or edits one (`?edit-app=<key>`). A new prefix renames the app's tickets.
 const createOverlay = useOverlay('new-app');
 const editOverlay = useOverlay('edit-app');
+const route = useRoute();
 const router = useRouter();
 
 const editing = computed(() =>
@@ -34,11 +34,19 @@ const saving = ref(false);
 const error = ref('');
 const nameField = ref<HTMLInputElement>();
 
-// Derived from the name until edited by hand.
+// Derived from the name until edited by hand, when creating.
 const key = computed({ get: () => keyInput.value ?? keyOf(name.value), set: (value) => (keyInput.value = value) });
 const prefix = computed({
   get: () => prefixInput.value ?? prefixOf(name.value),
   set: (value) => (prefixInput.value = value),
+});
+
+// Ticket ids change with the prefix: the user sees which before saving.
+const renamedIds = computed(() => {
+  const app = editing.value;
+  const next = prefix.value.trim().toUpperCase();
+  if (!app || !next || next === app.prefix || !hasTickets(app)) return null;
+  return { from: app.prefix, to: next };
 });
 
 // What the form holds a draft for: "new", or the key of the app being edited. Reopening the same
@@ -61,8 +69,8 @@ watch(
 function reset(): void {
   const app = editing.value;
   name.value = app?.name ?? '';
-  keyInput.value = null;
-  prefixInput.value = null;
+  keyInput.value = app?.key ?? null;
+  prefixInput.value = app?.prefix ?? null;
   color.value = app?.color ?? APP_COLORS[(apps.data.value?.length ?? 0) % APP_COLORS.length] ?? '';
   description.value = app?.description ?? '';
   paths.value = app?.paths.join('\n') ?? '';
@@ -92,18 +100,25 @@ async function submit(): Promise<void> {
   };
   try {
     const app = editing.value;
-    if (app) await updateApp(app.key, fields);
-    else await createApp({ ...fields, key: key.value, prefix: prefix.value });
+    const saved = app
+      ? await updateApp(app.key, { ...fields, key: key.value, prefix: prefix.value })
+      : await createApp({ ...fields, key: key.value, prefix: prefix.value });
     draftFor = null;
     requestRefresh();
-    if (app) close();
+    // The page of an app follows its new key, which closes the dialog too.
+    if (app && route.name === 'app' && route.params.appKey === app.key) await router.replace(`/a/${saved.key}`);
+    else if (app) close();
     // A private app created while they are hidden has no page to land on.
-    else await router.push(isPrivate.value && hidePrivate.value ? '/' : `/a/${key.value}`);
+    else await router.push(isPrivate.value && hidePrivate.value ? '/' : `/a/${saved.key}`);
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : String(failure);
   } finally {
     saving.value = false;
   }
+}
+
+function hasTickets(app: AppWithCounts): boolean {
+  return Object.values(app.counts).some((count) => count > 0);
 }
 </script>
 
@@ -146,19 +161,21 @@ function plain(text: string): string {
         <input ref="nameField" v-model="name" class="field" placeholder="Stoic" />
       </label>
 
-      <div v-if="editing" class="ids">
-        Key <code>{{ editing.key }}</code>, tickets <code>{{ editing.prefix }}-1</code>,
-        <code>{{ editing.prefix }}-2</code>…
-      </div>
-      <div v-else class="pair">
-        <label class="row">
-          <span class="label">Key</span>
-          <input v-model="key" class="field mono" placeholder="stoic" />
-        </label>
-        <label class="row">
-          <span class="label">Ticket prefix</span>
-          <input v-model="prefix" class="field mono" placeholder="STOIC" />
-        </label>
+      <div class="ids">
+        <div class="pair">
+          <label class="row">
+            <span class="label">Key</span>
+            <input v-model="key" class="field mono" placeholder="stoic" />
+          </label>
+          <label class="row">
+            <span class="label">Ticket prefix</span>
+            <input v-model="prefix" class="field mono" placeholder="STOIC" />
+          </label>
+        </div>
+        <span v-if="renamedIds" class="hint">
+          Tickets become <code>{{ renamedIds.to }}-1</code>, <code>{{ renamedIds.to }}-2</code>…, their
+          <code>{{ renamedIds.from }}</code> ids keep working.
+        </span>
       </div>
 
       <div class="row">
@@ -250,8 +267,9 @@ function plain(text: string): string {
 }
 
 .ids {
-  color: var(--ink-3);
-  font-size: var(--text-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .ids code {

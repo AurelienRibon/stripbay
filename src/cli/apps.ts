@@ -1,4 +1,4 @@
-import { createApp, listAppsWithCounts, updateApp } from '../core/apps';
+import { createApp, getApp, listAppsWithCounts, updateApp } from '../core/apps';
 import { openStore } from '../core/db';
 import { DocketError } from '../core/errors';
 import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
@@ -6,6 +6,7 @@ import { formatApps, toJson } from './format';
 import { usageOf } from './help';
 
 interface AppFlags {
+  key?: string;
   name?: string;
   prefix?: string;
   color?: string;
@@ -27,6 +28,7 @@ export function apps(args: string[]): string {
 // docket app add|edit <key> ...
 export function app(args: string[]): string {
   const { values, positionals } = parseCommand(args, {
+    key: { type: 'string' },
     name: { type: 'string' },
     prefix: { type: 'string' },
     color: { type: 'string' },
@@ -46,6 +48,7 @@ export function app(args: string[]): string {
 }
 
 function addApp(key: string, flags: AppFlags): string {
+  if (flags.key !== undefined) throw new DocketError('invalid', 'The key of a new app is its first argument');
   const created = createApp(openStore(), {
     key,
     name: flags.name ?? '',
@@ -60,8 +63,11 @@ function addApp(key: string, flags: AppFlags): string {
 }
 
 function editApp(key: string, flags: AppFlags): string {
-  if (flags.prefix !== undefined) throw new DocketError('invalid', 'The prefix cannot change: ticket ids use it');
-  const updated = updateApp(openStore(), key, {
+  const store = openStore();
+  const before = getApp(store, key);
+  const updated = updateApp(store, key, {
+    key: flags.key,
+    prefix: flags.prefix,
     name: flags.name,
     color: flags.color,
     description: flags.desc,
@@ -69,7 +75,8 @@ function editApp(key: string, flags: AppFlags): string {
     private: privacyOf(flags),
     manualMerge: manualMergeOf(flags),
   });
-  return `Updated app ${updated.key}`;
+  if (updated.prefix === before.prefix) return `Updated app ${updated.key}`;
+  return `Updated app ${updated.key}, tickets are now ${updated.prefix}-1, ${updated.prefix}-2...`;
 }
 
 // --manual-merge or --auto-merge, undefined when neither is given.
