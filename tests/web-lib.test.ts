@@ -1,21 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
-import { resumeCommand } from '../web/src/ticket/sessions';
+import type { Author, EventKind, TicketEvent, TicketSession } from '../src/core/types';
+import { latestDelivery, resumeCommand } from '../web/src/ticket/sessions';
 
 describe('web helpers', () => {
   test('the resume command quotes the directory and the session id', () => {
-    const session = {
-      ticketId: 'STOIC-1',
-      sessionId: "x'; rm -rf ~ #",
-      cwd: '/Users/me/My Repo',
-      branch: null,
-      name: null,
-      firstSeenAt: '',
-      lastSeenAt: '',
-      claimed: false,
-      live: null,
-    };
+    const session = { ...ticketSession("x'; rm -rf ~ #", 0), cwd: '/Users/me/My Repo' };
     expect(resumeCommand(session)).toBe(`cd '/Users/me/My Repo' && claude --resume 'x'\\''; rm -rf ~ #'`);
+  });
+
+  test("a receipt names the sessions the owner's latest words reached, none for older words", () => {
+    const events = [event(1, 'comment'), event(2, 'progress', 'agent'), event(3, 'comment'), event(4, 'system')];
+    const caught = ticketSession('caught-up', 4);
+    const behind = ticketSession('behind', 2);
+    expect(latestDelivery(events, [behind])).toBeNull();
+    expect(latestDelivery(events, [caught, behind])).toEqual({ eventId: 3, to: [caught] });
+    expect(latestDelivery([event(1, 'system')], [caught])).toBeNull();
   });
 });
 
@@ -30,3 +30,23 @@ describe('non-breaking spaces', () => {
     expect(injectNonBreakingSpaces('Ready: https://example.com/a?b=c!')).toBe('Ready: https://example.com/a?b=c!');
   });
 });
+
+function ticketSession(sessionId: string, seenEventId: number): TicketSession {
+  const at = '2026-01-01T00:00:00.000Z';
+  return {
+    ticketId: 'STOIC-1',
+    sessionId,
+    cwd: '/x',
+    branch: null,
+    name: null,
+    firstSeenAt: at,
+    lastSeenAt: at,
+    seenEventId,
+    claimed: false,
+    live: null,
+  };
+}
+
+function event(id: number, kind: EventKind, author: Author = 'user'): TicketEvent {
+  return { id, ticketId: 'STOIC-1', kind, author, title: '', body: '', sessionId: null, artifacts: [], createdAt: '' };
+}

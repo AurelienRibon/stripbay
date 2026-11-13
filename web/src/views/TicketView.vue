@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TriangleAlert } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { Artifact, TicketPatch } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
@@ -49,6 +50,8 @@ const media = computed(() => artifacts.value.filter((item) => isMedia(item.artif
 const report = computed(
   () => artifacts.value.find((item) => String(item.artifact.id) === reportOverlay.value.value)?.artifact ?? null,
 );
+// A comment reaches an agent through a running session watching the ticket: with none, it waits for the next one.
+const noAgent = computed(() => !ticket.value?.sessions.some((session) => session.live));
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
 const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
@@ -167,6 +170,10 @@ function openArtifact(artifact: Artifact): void {
             placeholder="Comment for the agents on this ticket. They read it before resuming."
             class="composer"
           />
+          <p v-if="noAgent" class="no-agent" role="note">
+            <TriangleAlert aria-hidden="true" />
+            No agent session is running on this ticket: nobody reads this comment until one starts.
+          </p>
         </section>
       </div>
 
@@ -321,6 +328,22 @@ function openArtifact(artifact: Artifact): void {
   left: -28.5px;
   width: 1px;
   background: var(--line);
+}
+
+.no-agent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0 40px;
+  color: var(--amber);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.no-agent svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 
 .loading {

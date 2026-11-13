@@ -7,6 +7,7 @@ import { nowIso, writeTx, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { syncPrs } from '../src/core/pr-sync';
 import { linkPr } from '../src/core/prs';
+import { ticketSessions } from '../src/core/sessions';
 import { createTicket, setStatus, updateTicket } from '../src/core/tickets';
 import type { TicketStatus } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/wait';
@@ -242,6 +243,24 @@ describe('docket wait', () => {
     );
     expect(result.code).toBe(0);
     expect(Date.now() - acted).toBeLessThan(5_000);
+  }, 30_000);
+
+  test('records what it told the session, with --follow or not: the owner sees his words reached it', async () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    const seen = () => ticketSessions(store, id, NO_LIVE)[0]?.seenEventId;
+    expect(seen()).toBe(0);
+
+    const first = addEntry(store, id, { kind: 'comment', title: 'Bigger' }, USER);
+    await runCli(store.home, ['wait', id]);
+    expect(seen()).toBe(0); // the owner's own wait is nobody's session
+
+    await runCli(store.home, ['wait', id], { sessionId: 's1' });
+    expect(seen()).toBeGreaterThanOrEqual(first.id);
+
+    const second = addEntry(store, id, { kind: 'comment', title: 'Bolder' }, USER);
+    await runCli(store.home, ['wait', '--follow', id, '--timeout', '0.05'], { sessionId: 's1' });
+    expect(seen()).toBeGreaterThanOrEqual(second.id);
   }, 30_000);
 });
 

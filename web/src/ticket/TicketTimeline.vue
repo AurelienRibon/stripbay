@@ -2,11 +2,11 @@
 import { TerminalSquare } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import type { Artifact, TicketEvent, TicketSession } from '../../../src/core/types';
-import { sessionLabel } from './sessions';
+import { latestDelivery, sessionLabel } from './sessions';
 import TimelineEntry from './TimelineEntry.vue';
 
-// The ticket's story, oldest first. A divider marks each time another agent session takes over, and
-// entries that arrive live are briefly highlighted.
+// The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
+// that arrive live are briefly highlighted, and the owner's latest words say which sessions they reached.
 const props = defineProps<{ events: TicketEvent[]; sessions: TicketSession[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
@@ -25,12 +25,19 @@ watch(
 
 const rows = computed(() => {
   const byId = new Map(props.sessions.map((session) => [session.sessionId, session]));
+  const delivery = latestDelivery(props.events, props.sessions);
   let current: string | null = null;
   return props.events.map((event) => {
     const takesOver = event.author === 'agent' && event.sessionId !== null && event.sessionId !== current;
     if (takesOver) current = event.sessionId;
     const session = takesOver && event.sessionId ? (byId.get(event.sessionId) ?? null) : null;
-    return { event, divider: takesOver ? dividerLabel(event.sessionId, session) : null, branch: session?.branch };
+    const deliveredTo = event.id === delivery?.eventId ? delivery.to.map(sessionLabel) : undefined;
+    return {
+      event,
+      divider: takesOver ? dividerLabel(event.sessionId, session) : null,
+      branch: session?.branch,
+      deliveredTo,
+    };
   });
 });
 
@@ -52,6 +59,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
       </li>
       <TimelineEntry
         :event="row.event"
+        :delivered-to="row.deliveredTo"
         :class="{ fresh: fresh.has(row.event.id) }"
         @media="emit('media', $event)"
         @report="emit('report', $event)"
