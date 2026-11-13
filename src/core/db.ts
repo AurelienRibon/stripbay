@@ -9,7 +9,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -78,7 +78,21 @@ const UPGRADES: Record<number, string[]> = {
        ORDER BY events.id`,
   ],
   7: ['ALTER TABLE tickets ADD COLUMN slug TEXT'],
-  8: ['ALTER TABLE sessions ADD COLUMN listener_pid INTEGER', 'ALTER TABLE sessions ADD COLUMN listening_since TEXT'],
+  8: [
+    `CREATE TABLE launched_sessions (
+       session_id TEXT PRIMARY KEY,
+       launched_at TEXT NOT NULL,
+       removed_at TEXT
+     )`,
+    // The launches so far are only told by the events they left: the launch, then the claim of its session.
+    `INSERT OR IGNORE INTO launched_sessions (session_id, launched_at)
+       SELECT claim.session_id, launch.created_at
+       FROM events launch
+       JOIN events claim ON claim.id = launch.id + 1 AND claim.ticket_id = launch.ticket_id
+       WHERE launch.kind = 'system' AND launch.author = 'user' AND launch.title LIKE 'Agent launched: %'
+         AND claim.author = 'agent' AND claim.session_id IS NOT NULL`,
+  ],
+  9: ['ALTER TABLE sessions ADD COLUMN listener_pid INTEGER', 'ALTER TABLE sessions ADD COLUMN listening_since TEXT'],
 };
 
 export function openStore(home: string = docketHome()): Store {

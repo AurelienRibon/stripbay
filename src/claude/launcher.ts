@@ -8,6 +8,8 @@ import { agentWorktree } from '../git/worktree';
 
 // Starts agents as Claude Code background sessions (`claude --bg`): they run on the owner's Claude login,
 // outlive this server, and `claude attach <id>` or `claude --resume <session id>` joins one while it works.
+// `claude stop <id>` ends one and keeps its conversation, `claude rm <id>` also takes it out of the list of
+// background sessions.
 // Binary: $DOCKET_CLAUDE, else `claude` in PATH, else where its installers put it (a LaunchAgent has a
 // bare PATH).
 
@@ -36,6 +38,13 @@ export function claudeLauncher(): AgentLauncher {
       if (!jobId) throw new DocketError('failed', `Claude Code started no background session: ${firstLine(started)}`);
       return sessionIdOf(jobId, request.cwd);
     },
+    async stop(jobId) {
+      await claude(['stop', jobId], homedir());
+    },
+    async remove(sessionId) {
+      const jobId = (await listAgents(['--all'], homedir())).find((agent) => agent.sessionId === sessionId)?.id;
+      if (jobId) await claude(['rm', jobId], homedir());
+    },
   };
 }
 
@@ -50,8 +59,7 @@ function startArgs(request: LaunchRequest): string[] {
 async function sessionIdOf(jobId: string, cwd: string): Promise<string> {
   const deadline = Date.now() + LISTED_WITHIN_MS;
   for (;;) {
-    const agents = Agents.parse(JSON.parse(await claude(['agents', '--json'], cwd)));
-    const sessionId = agents.find((agent) => agent.id === jobId)?.sessionId;
+    const sessionId = (await listAgents([], cwd)).find((agent) => agent.id === jobId)?.sessionId;
     if (sessionId) return sessionId;
     if (Date.now() > deadline) {
       throw new DocketError('failed', `Claude Code started the session ${jobId} but does not list it`);
@@ -60,8 +68,14 @@ async function sessionIdOf(jobId: string, cwd: string): Promise<string> {
   }
 }
 
-// Interactive sessions are listed too, without a job id.
+// The running sessions, and with `--all` the background ones that are over. Interactive sessions are listed
+// too, without a job id.
+async function listAgents(options: string[], cwd: string): Promise<Agent[]> {
+  return Agents.parse(JSON.parse(await claude(['agents', '--json', ...options], cwd)));
+}
+
 const Agents = z.array(z.object({ id: z.string().optional(), sessionId: z.string() }));
+type Agent = z.infer<typeof Agents>[number];
 
 // Rejects with Claude Code's own message ("Workspace not trusted. Run `claude` in ... once").
 async function claude(args: string[], cwd: string): Promise<string> {

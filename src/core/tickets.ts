@@ -98,7 +98,7 @@ export function getTicketDetail(store: Store, ref: string, live: LiveMap): Ticke
   };
 }
 
-// Sorted by priority, then app, then seq. The text search ignores case and accents ("etat" finds
+// Sorted by priority, then app, the most recent first. The text search ignores case and accents ("etat" finds
 // "État"), which SQLite's lower() cannot do beyond ASCII, so it runs on the rows.
 // `rewriting`: the tickets a language model is rewriting, which only the server knows.
 export function listTickets(
@@ -117,7 +117,7 @@ export function listTickets(
        FROM tickets t
        LEFT JOIN events last ON last.id = (SELECT max(id) FROM events WHERE ticket_id = t.id AND kind != 'system')
        ${where}
-       ORDER BY ${priorityRankSql('t.priority')}, t.app, t.seq`,
+       ORDER BY ${priorityRankSql('t.priority')}, t.app, t.seq DESC`,
     )
     .all(...params)
     .filter((row) => !filter.search || matchesSearch(row, filter.search));

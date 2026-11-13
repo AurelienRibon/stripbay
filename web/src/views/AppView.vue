@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import { Pencil, Search } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
-import type { App, TicketStatus, TicketSummary, TicketType } from '../../../src/core/types';
+import type { TicketSummary, TicketType } from '../../../src/core/types';
 import QuickAdd from '../components/QuickAdd.vue';
-import StatusGroup, { type GroupIcon } from '../app/StatusGroup.vue';
 import DeleteApp from '../app/DeleteApp.vue';
+import FlightLayer from '../app/FlightLayer.vue';
+import { useGlide } from '../app/glide';
+import { GROUP_BY_KEY, GROUPS, groupOf, inGroup, isStuck } from '../app/groups';
+import { growIn, shrinkOut } from '../app/motion';
+import StatusGroup from '../app/StatusGroup.vue';
 import AppDot from '../components/AppDot.vue';
 import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
 import { apps, needsYouCount, openCount, ticketCount } from '../composables/apps';
-import { useFlashes } from '../composables/flashes';
 import { useOverlay } from '../composables/overlay';
 import { visibleAppsByKey } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { fetchTickets } from '../lib/api';
-import { STATUSES, TYPE_META, TYPES } from '../lib/meta';
-import { awaitingMerge } from '../lib/prs';
+import { TYPE_META, TYPES } from '../lib/meta';
 
 const props = defineProps<{ appKey: string }>();
 
@@ -31,11 +33,6 @@ const unknownApp = computed(() => !apps.loading.value && !app.value);
 
 const typeFilter = ref<TicketType | 'all'>('all');
 const textFilter = ref('');
-// Waits for the app: the Merging group depends on it.
-const flashing = useFlashes(
-  () => (app.value ? tickets.data.value : undefined),
-  (ticket) => groupOf(ticket, app.value),
-);
 const editApp = useOverlay('edit-app');
 
 watch(
@@ -53,11 +50,28 @@ const filtered = computed(() =>
   ),
 );
 const groups = computed(() =>
-  GROUPS.map((group) => ({ ...group, tickets: inGroup(filtered.value, group, app.value) })).filter(
+  GROUPS.map((group) => ({ key: group.key, tickets: inGroup(filtered.value, group, app.value) })).filter(
     (group) => group.tickets.length,
   ),
 );
 const filtering = computed(() => typeFilter.value !== 'all' || textFilter.value.trim() !== '');
+const stuckMerges = computed(
+  () =>
+    filtered.value.filter((ticket) => groupOf(ticket, app.value) === 'merging' && isStuck(ticket, app.value)).length,
+);
+
+// The list on screen glides to the groups above rather than jumping. It waits for the app: the Merging group
+// depends on it.
+const list = ref<HTMLElement | null>(null);
+const { scene, open, ticketOf, toggleFold } = useGlide(
+  {
+    groups: () => (app.value && tickets.data.value ? groups.value : undefined),
+    context: () => [props.appKey, typeFilter.value, textFilter.value].join('\n'),
+    foldable: () => !filtering.value,
+    stuck: (ticket) => isStuck(ticket, app.value),
+  },
+  list,
+);
 
 function clearFilters(): void {
   typeFilter.value = 'all';
@@ -66,53 +80,10 @@ function clearFilters(): void {
 </script>
 
 <script lang="ts">
-type GroupKey = 'needs' | 'merging' | 'doing' | 'todo' | 'backlog' | 'closed';
-
-interface Group {
-  key: GroupKey;
-  label: string;
-  icon: GroupIcon;
-  closing?: boolean; // most recently closed first, rather than by priority
-  collapsible?: boolean;
-}
-
-// What needs the owner first, then the approved work Docket is still merging, closed work folded at the bottom.
-const GROUPS: Group[] = [
-  { key: 'needs', label: 'Needs you', icon: 'blocked' },
-  { key: 'merging', label: 'Merging', icon: 'merging', closing: true },
-  { key: 'doing', label: 'Doing', icon: 'doing' },
-  { key: 'todo', label: 'Todo', icon: 'todo' },
-  { key: 'backlog', label: 'Backlog', icon: 'backlog' },
-  { key: 'closed', label: 'Closed', icon: 'done', closing: true, collapsible: true },
-];
-
-const GROUP_OF_STATUS: Record<TicketStatus, GroupKey> = {
-  blocked: 'needs',
-  review: 'needs',
-  doing: 'doing',
-  todo: 'todo',
-  backlog: 'backlog',
-  done: 'closed',
-  dropped: 'closed',
-};
-
 const TYPE_FILTERS: { value: TicketType | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   ...TYPES.map((value) => ({ value, label: plural(value) })),
 ];
-
-// The API sorts by priority; groups keep that order, by status first when a group has several.
-function inGroup(tickets: TicketSummary[], group: Group, app: App | undefined): TicketSummary[] {
-  const members = tickets.filter((ticket) => groupOf(ticket, app) === group.key);
-  if (group.closing) return members.sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
-  const rank = (ticket: TicketSummary) => STATUSES.indexOf(ticket.status);
-  return members.sort((a, b) => rank(a) - rank(b));
-}
-
-// An approved ticket is not finished while Docket still has one of its pull requests to merge.
-function groupOf(ticket: TicketSummary, app: App | undefined): GroupKey {
-  return awaitingMerge(ticket, app).length ? 'merging' : GROUP_OF_STATUS[ticket.status];
-}
 
 function matchesText(ticket: TicketSummary, text: string): boolean {
   const needle = text.trim().toLowerCase();
@@ -181,7 +152,7 @@ function plural(type: TicketType): string {
         </label>
       </div>
 
-      <div class="list">
+      <div ref="list" class="list">
         <StateMessage v-if="tickets.error.value && !tickets.data.value" title="Could not load the tickets" tone="error">
           {{ tickets.error.value }}
         </StateMessage>
@@ -199,16 +170,19 @@ function plural(type: TicketType): string {
           <button type="button" class="btn btn-sm" @click="clearFilters">Clear filters</button>
         </StateMessage>
         <template v-else>
-          <StatusGroup
-            v-for="group in groups"
-            :key="group.key"
-            :group-key="group.key"
-            :label="group.label"
-            :icon="group.icon"
-            :tickets="group.tickets"
-            :collapsible="group.collapsible && !filtering"
-            :flashing="flashing"
-          />
+          <TransitionGroup tag="div" :css="false" @enter="growIn" @leave="shrinkOut">
+            <StatusGroup
+              v-for="group in scene.groups"
+              :key="group.key"
+              :group="group"
+              :ticket-of="ticketOf"
+              :foldable="!filtering && GROUP_BY_KEY[group.key].collapsible === true"
+              :open="open"
+              :note="group.key === 'merging' && stuckMerges ? `${stuckMerges} stuck` : undefined"
+              @toggle="toggleFold"
+            />
+          </TransitionGroup>
+          <FlightLayer :flights="scene.flights" :ticket-of="ticketOf" />
         </template>
       </div>
     </template>
@@ -303,6 +277,7 @@ h1 {
 }
 
 .list {
+  position: relative;
   container-type: inline-size;
   margin: 0 -8px;
 }

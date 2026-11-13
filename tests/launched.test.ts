@@ -1,0 +1,116 @@
+import { describe, expect, spyOn, test } from 'bun:test';
+import { updateApp } from '../src/core/apps';
+import { claimTicket } from '../src/core/claim';
+import { USER } from '../src/core/context';
+import { nowIso, writeTx, type Store } from '../src/core/db';
+import { launchAgent } from '../src/core/launch';
+import { finishedSessions, removeFinishedSessions } from '../src/core/launched';
+import { linkPr, markMerged } from '../src/core/prs';
+import { createTicket, deleteTicket, setStatus } from '../src/core/tickets';
+import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
+
+const PR = 'https://github.com/acme/stoic/pull/1';
+const MINUTE = 60_000;
+
+// A ticket with the agent Docket launched on it, the session s1.
+async function launched(): Promise<{ store: Store; launcher: FakeLauncher; id: string }> {
+  const store = testStore();
+  updateApp(store, 'stoic', { paths: [tempDir()] });
+  const launcher = fakeLauncher();
+  const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart' }, USER);
+  await launchAgent(store, launcher, id, { model: 'claude-opus-5-5', effort: 'high' }, () => NO_LIVE);
+  return { store, launcher, id };
+}
+
+function inAWhile(minutes = 11): number {
+  return Date.now() + minutes * MINUTE;
+}
+
+function idleSince(time: number) {
+  return liveMap({ sessionId: 's1', status: 'idle', updatedAt: new Date(time).toISOString() });
+}
+
+describe('a session Docket launched', () => {
+  test('is finished once its ticket is closed and nothing happened on it for a while', async () => {
+    const { store, id } = await launched();
+    expect(finishedSessions(store, NO_LIVE, inAWhile())).toEqual([]);
+    setStatus(store, id, 'review', agent('s1'));
+    setStatus(store, id, 'done', USER);
+    expect(finishedSessions(store, NO_LIVE)).toEqual([]);
+    expect(finishedSessions(store, NO_LIVE, inAWhile(9))).toEqual([]);
+    expect(finishedSessions(store, NO_LIVE, inAWhile())).toEqual(['s1']);
+  });
+
+  test('is finished when its ticket is dropped, or deleted', async () => {
+    const dropped = await launched();
+    setStatus(dropped.store, dropped.id, 'dropped', USER);
+    expect(finishedSessions(dropped.store, NO_LIVE, inAWhile())).toEqual(['s1']);
+    const deleted = await launched();
+    deleteTicket(deleted.store, deleted.id);
+    expect(finishedSessions(deleted.store, NO_LIVE, inAWhile())).toEqual(['s1']);
+  });
+
+  test('stays while it works, waits for the owner or went idle a moment ago', async () => {
+    const { store, id } = await launched();
+    setStatus(store, id, 'done', USER);
+    const later = inAWhile();
+    for (const status of ['busy', 'waiting', 'unknown']) {
+      const live = liveMap({ sessionId: 's1', status, updatedAt: new Date(0).toISOString() });
+      expect(finishedSessions(store, live, later)).toEqual([]);
+    }
+    expect(finishedSessions(store, idleSince(later - MINUTE), later)).toEqual([]);
+    expect(finishedSessions(store, idleSince(later - 11 * MINUTE), later)).toEqual(['s1']);
+  });
+
+  test('stays while another ticket it worked on is open', async () => {
+    const { store, id } = await launched();
+    const other = createTicket(store, { app: 'stoic', title: 'Fix the legend' }, USER);
+    claimTicket(store, other.id, agent('s1'), NO_LIVE);
+    setStatus(store, id, 'done', USER);
+    expect(finishedSessions(store, NO_LIVE, inAWhile())).toEqual([]);
+    setStatus(store, other.id, 'done', USER);
+    expect(finishedSessions(store, NO_LIVE, inAWhile())).toEqual(['s1']);
+  });
+
+  test('stays while Docket has a pull request of its ticket to merge', async () => {
+    const { store, id } = await launched();
+    setStatus(store, id, 'review', agent('s1'));
+    writeTx(store, () => linkPr(store, id, PR, agent('s1'), nowIso()));
+    setStatus(store, id, 'done', USER);
+    expect(finishedSessions(store, NO_LIVE, inAWhile())).toEqual([]);
+    markMerged(store, PR);
+    expect(finishedSessions(store, NO_LIVE, inAWhile())).toEqual(['s1']);
+  });
+
+  test('is removed from Claude Code once, a session the owner started never', async () => {
+    const { store, launcher, id } = await launched();
+    const mine = createTicket(store, { app: 'stoic', title: 'Fix the legend' }, USER);
+    claimTicket(store, mine.id, agent('mine'), NO_LIVE);
+    for (const ticket of [id, mine.id]) setStatus(store, ticket, 'done', USER);
+    backdateEvents(store);
+    await removeFinishedSessions(store, launcher, NO_LIVE, new Set());
+    await removeFinishedSessions(store, launcher, NO_LIVE, new Set());
+    expect(launcher.removed).toEqual(['s1']);
+  });
+
+  test('is left alone once Claude Code refused to remove it', async () => {
+    const { store, launcher, id } = await launched();
+    setStatus(store, id, 'done', USER);
+    backdateEvents(store);
+    const logged = spyOn(console, 'error').mockImplementation(() => {});
+    const refused = new Set<string>();
+    launcher.error = 'unpushed commits';
+    await removeFinishedSessions(store, launcher, NO_LIVE, refused);
+    launcher.error = null;
+    await removeFinishedSessions(store, launcher, NO_LIVE, refused);
+    expect(logged.mock.calls).toEqual([['Session s1 not removed:', 'unpushed commits']]);
+    logged.mockRestore();
+    expect(launcher.removed).toEqual([]);
+    expect(finishedSessions(store, NO_LIVE)).toEqual(['s1']);
+  });
+});
+
+// As if everything on the tickets happened an hour ago.
+function backdateEvents(store: Store): void {
+  store.db.run('UPDATE events SET created_at = ?', [new Date(Date.now() - 60 * MINUTE).toISOString()]);
+}

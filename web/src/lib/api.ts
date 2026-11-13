@@ -4,6 +4,7 @@ import type {
   App,
   AppPatch,
   AppWithCounts,
+  ConversationEntry,
   LiveSession,
   NewApp,
   NewTicket,
@@ -68,6 +69,15 @@ export function refreshPrs(id: string): Promise<TicketDetail> {
 // Starts a Claude Code agent on the ticket, in the background, and claims the ticket for it.
 export function launchAgent(id: string, options: AgentLaunch): Promise<TicketDetail> {
   return request('POST', `${ticketPath(id)}/agent`, JSON.stringify(options));
+}
+
+// Stops a background session that works on the ticket. The ticket it held goes back to todo.
+export function fetchConversation(id: string, sessionId: string): Promise<ConversationEntry[]> {
+  return request('GET', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/conversation`);
+}
+
+export function stopAgent(id: string, sessionId: string): Promise<TicketDetail> {
+  return request('POST', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/stop`);
 }
 
 // The setups the owner launches agents with most, for one-click presets.

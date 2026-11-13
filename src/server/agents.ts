@@ -1,7 +1,8 @@
 import type { BunRequest } from 'bun';
 import { agentPresets } from '../core/agent-presets';
+import { ticketConversation } from '../core/conversation';
 import { DocketError } from '../core/errors';
-import { launchAgent } from '../core/launch';
+import { launchAgent, stopAgent } from '../core/launch';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import { guarded, json, type ServerContext } from './http';
 import { parseAgentLaunch } from './input';
@@ -24,6 +25,19 @@ export function agentRoutes(ctx: ServerContext) {
           launching.delete(id);
         }
         return json(getTicketDetail(ctx.store, id, ctx.readLive()), 201);
+      }),
+    },
+    // Fetched when the conversation panel opens, and again while the session runs.
+    '/api/tickets/:id/sessions/:sessionId/conversation': {
+      GET: guarded(ctx, (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/conversation'>) =>
+        json(ticketConversation(ctx.store, req.params.id, req.params.sessionId)),
+      ),
+    },
+    '/api/tickets/:id/sessions/:sessionId/stop': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/stop'>) => {
+        if (!ctx.launcher) throw new DocketError('invalid', 'This server stops no agent');
+        const { id } = await stopAgent(ctx.store, ctx.launcher, req.params.id, req.params.sessionId, ctx.readLive);
+        return json(getTicketDetail(ctx.store, id, ctx.readLive()));
       }),
     },
   };

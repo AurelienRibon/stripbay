@@ -7,11 +7,20 @@ import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { updateTicket } from '../lib/api';
+import { sleep } from '../lib/time';
 
 // Approve closes the ticket and has Docket merge its pull requests. In an app merged by hand, it waits
 // for the merge on GitHub. `short` keeps the label to one word, the icon and the tooltip tell the merge.
-const props = defineProps<{ ticket: Pick<TicketDetail, 'id' | 'app' | 'prs'>; short?: boolean }>();
-const emit = defineEmits<{ approved: [] }>();
+// `leave`: approving ends the visit of the ticket's page. The owner is back on the list before the ticket
+// is approved, to see it move to Merging.
+const props = defineProps<{
+  ticket: Pick<TicketDetail, 'id' | 'app' | 'prs'>;
+  short?: boolean;
+  leave?: () => Promise<void>;
+}>();
+
+// Long enough for the list to show the ticket where it was before it moves.
+const SETTLE_MS = 500;
 
 const approving = ref(false);
 
@@ -26,12 +35,15 @@ const hint = computed(() => {
 });
 
 async function approve(): Promise<void> {
+  const { id } = props.ticket;
   approving.value = true;
-  const done = await attempt(() => updateTicket(props.ticket.id, { status: 'done' }));
+  if (props.leave) {
+    await props.leave();
+    await sleep(SETTLE_MS);
+  }
+  const done = await attempt(() => updateTicket(id, { status: 'done' }));
   approving.value = false;
-  if (!done) return;
-  requestRefresh();
-  emit('approved');
+  if (done) requestRefresh();
 }
 </script>
 

@@ -12,7 +12,7 @@ import type { LiveMap } from '../src/core/live';
 import { syncPrs } from '../src/core/pr-sync';
 import { linkPr } from '../src/core/prs';
 import { createTicket, setStatus } from '../src/core/tickets';
-import type { AgentLaunch } from '../src/core/types';
+import type { AgentLaunch, AgentSetup } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { makeAssets, type AssetName } from './demo/assets';
 import { DEMO_PRS, demoPrsFile } from './demo/prs';
@@ -25,6 +25,7 @@ import {
   type DemoTicket,
   type Step,
 } from './demo/tickets';
+import { writeTranscripts } from './demo/transcripts';
 
 // Wipes $DOCKET_HOME and fills it with demo data to develop and screenshot the web UI:
 //   DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts
@@ -63,6 +64,7 @@ await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
 for (const [launch, times] of DEMO_LAUNCHES) for (let i = 0; i < times; i++) recordLaunch(store, launch);
 writeLiveSessions(join(home, 'claude', 'sessions'));
+writeTranscripts(store, join(home, 'claude', 'projects'), busySessions(), sessionSetups());
 markListening(store);
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
@@ -144,17 +146,22 @@ function alignDates(store: Store, ticketId: string): void {
 }
 
 // Claude Code writes one <pid>.json per running session. pid 1 always exists (kill(1, 0) answers EPERM,
-// which Docket reads as alive), so these sessions look live for as long as the files exist.
+// which Docket reads as alive), so these sessions look live for as long as the files exist. The sessions
+// of tickets run in the background, as Docket launches them (the demo claude stops them), the others in a
+// terminal.
 function writeLiveSessions(dir: string): void {
   mkdirSync(dir, { recursive: true });
-  const tracked = Object.entries(DEMO_SESSIONS).flatMap(([key, session]) =>
-    session.live
-      ? [{ sessionId: sessionId(key), name: session.name, cwd: projectDir(session.app), status: session.live }]
-      : [],
-  );
-  const untracked = UNTRACKED_SESSIONS.map((session) => ({ ...session, cwd: projectDir(session.dir) }));
+  const tracked = Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => {
+    if (!session.live) return [];
+    const id = sessionId(key);
+    return [
+      { sessionId: id, name: session.name, cwd: projectDir(session.app), status: session.live, jobId: id.slice(0, 8) },
+    ];
+  });
+  const untracked = UNTRACKED_SESSIONS.map((session) => ({ ...session, cwd: projectDir(session.dir), jobId: null }));
   [...tracked, ...untracked].forEach((session, index) => {
-    const file = { pid: 1, sessionId: session.sessionId, cwd: session.cwd, name: session.name, status: session.status };
+    const { sessionId, cwd, name, status, jobId } = session;
+    const file = { pid: 1, sessionId, cwd, name, status, jobId };
     writeFileSync(
       join(dir, `${90001 + index}.json`),
       JSON.stringify({ ...file, updatedAt: Date.now() - index * 47_000 }),
@@ -174,6 +181,19 @@ function markListening(store: Store): void {
          AND ticket_id IN (SELECT id FROM tickets WHERE status NOT IN ('done', 'dropped'))`,
     )
     .run(JSON.stringify(listening));
+}
+
+function busySessions(): Set<string> {
+  return new Set(
+    Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.live === 'busy' ? [sessionId(key)] : [])),
+  );
+}
+
+// The model and effort of the running sessions, told by their transcripts.
+function sessionSetups(): Map<string, AgentSetup> {
+  return new Map(
+    Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.setup ? [[sessionId(key), session.setup]] : [])),
+  );
 }
 
 function agent(key: string): AgentCaller {

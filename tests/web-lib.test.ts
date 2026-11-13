@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import { effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
-import type { Author, EventKind, TicketEvent, TicketSession } from '../src/core/types';
+import type { Author, EventKind, LiveState, TicketEvent, TicketSession } from '../src/core/types';
 import { latestDelivery, resumeCommand } from '../web/src/ticket/sessions';
 
 describe('web helpers', () => {
@@ -22,9 +23,9 @@ describe('web helpers', () => {
 
 describe('agent presence', () => {
   const ended = ticketSession('ended', 0);
-  const deaf = { ...ticketSession('deaf', 0), live: { pid: 1, status: 'idle', name: null } };
-  const listening = { ...ticketSession('listening', 0), listening: true, live: { pid: 2, status: 'busy', name: null } };
-  const stopped = { ...ticketSession('stopped', 0), listening: true, live: { pid: 3, status: 'waiting', name: null } };
+  const deaf = { ...ticketSession('deaf', 0), live: running('idle') };
+  const listening = { ...ticketSession('listening', 0), listening: true, live: running('busy') };
+  const stopped = { ...ticketSession('stopped', 0), listening: true, live: running('waiting') };
 
   test('a session listens, is stopped on the owner, hears nothing, or is gone', () => {
     expect([listening, stopped, deaf, ended].map(sessionPresence)).toEqual(['listening', 'needs-you', 'deaf', null]);
@@ -42,6 +43,17 @@ describe('agent presence', () => {
     expect(ticketPresence('todo', [deaf, ended])).toBeNull();
     expect(ticketPresence('done', [deaf])).toBeNull();
     expect(ticketPresence('done', [deaf, listening])).toBe('listening');
+  });
+});
+
+describe('agent setup', () => {
+  test('name the models and efforts the launcher offers, and show any other as Claude Code names it', () => {
+    expect(modelName('claude-opus-5-5')).toBe('Opus 5.5');
+    expect(modelName('claude-opus-4-7')).toBe('opus-4-7');
+    expect(modelTone('claude-fable-5-2')).toBe('tone-violet');
+    expect(modelTone('claude-opus-4-7')).toBe('tone-neutral');
+    expect(effortLabel('xhigh')).toBe('X-High');
+    expect(effortLabel('ultra')).toBe('ultra');
   });
 });
 
@@ -69,8 +81,13 @@ function ticketSession(sessionId: string, seenEventId: number): TicketSession {
     lastSeenAt: at,
     seenEventId,
     listening: false,
+    claimed: false,
     live: null,
   };
+}
+
+function running(status: string): LiveState {
+  return { pid: 1, status, name: null, jobId: null, setup: null };
 }
 
 function event(id: number, kind: EventKind, author: Author = 'user'): TicketEvent {

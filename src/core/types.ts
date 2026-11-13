@@ -244,6 +244,7 @@ export interface TicketSession {
   lastSeenAt: string;
   seenEventId: number; // last event `docket claim` reported to the session: the owner's words up to it reached it
   listening: boolean; // a `docket claim` of the session runs on the ticket: the owner's words reach it as they come
+  claimed: boolean; // the ticket is in doing for this session
   live: LiveState | null; // null when the session is not running anymore
 }
 
@@ -251,6 +252,49 @@ export interface LiveState {
   pid: number;
   status: string; // as reported by Claude Code: "idle", "busy"...
   name: string | null;
+  jobId: string | null; // a background session's id for `claude stop`, null for one in a terminal
+  setup: AgentSetup | null; // null when its transcript does not tell
+}
+
+// What a running session thinks with, as its last answer recorded it.
+export interface AgentSetup {
+  model: string; // the API id, "claude-opus-5-5"
+  effort: string | null; // "low" to "max", null for a model without effort levels
+}
+
+// A step of a session's conversation, read from its Claude Code transcript.
+export type ConversationEntry = ConversationPrompt | ConversationReply | ConversationTool | ConversationNotice;
+
+// What the agent was asked: the launch prompt, or what the owner typed.
+export interface ConversationPrompt {
+  kind: 'prompt';
+  at: string;
+  text: string;
+}
+
+// What the agent wrote, in markdown.
+export interface ConversationReply {
+  kind: 'reply';
+  at: string;
+  text: string;
+}
+
+// A tool the agent called, with the start of its input and output.
+export interface ConversationTool {
+  kind: 'tool';
+  at: string;
+  name: string;
+  summary: string; // one line: the description of a command, a path, a pattern...
+  input: string;
+  output: string | null; // null while the tool runs
+  error: boolean;
+}
+
+// Something that happened to the session: an event that woke it up, a compaction of its context.
+export interface ConversationNotice {
+  kind: 'notice';
+  at: string;
+  text: string;
 }
 
 export interface ActivityItem extends TicketEvent {
@@ -265,6 +309,8 @@ export interface LiveSession {
   cwd: string;
   name: string | null;
   status: string;
+  jobId: string | null; // as on LiveState
+  setup: AgentSetup | null; // as on LiveState
   updatedAt: string;
   ticketIds: string[];
 }

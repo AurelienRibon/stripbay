@@ -1,74 +1,101 @@
 <script setup lang="ts">
 import { ChevronRight, GitMerge } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
-import type { TicketStatus, TicketSummary } from '../../../src/core/types';
+import { computed } from 'vue';
+import type { TicketSummary } from '../../../src/core/types';
 import StatusIcon from '../components/StatusIcon.vue';
 import TicketRow from '../components/TicketRow.vue';
-import type { Flashes } from '../composables/flashes';
+import { GROUP_BY_KEY } from './groups';
+import { growIn, shrinkOut } from './motion';
+import RollingCount from './RollingCount.vue';
+import type { Beat, SceneGroup } from './scene';
 
-// A titled block of rows. Collapsible groups (closed tickets) start folded.
+// A titled block of rows, drawn as the list moves (scene.ts): landing places and gaps grow and shrink, the
+// count ticks as rows land and leave, the icon rings in the color of what landed. Folded, the header takes in
+// the rows that go into it.
 const props = defineProps<{
-  groupKey: string;
-  label: string;
-  icon: GroupIcon;
-  tickets: TicketSummary[];
-  collapsible?: boolean;
-  flashing?: Flashes;
+  group: SceneGroup;
+  ticketOf: (id: string) => TicketSummary | undefined;
+  foldable: boolean;
+  open: boolean;
+  note?: string; // what needs the owner in the group, in red
 }>();
+const emit = defineEmits<{ toggle: [] }>();
 
-const open = ref(!props.collapsible);
+const meta = computed(() => GROUP_BY_KEY[props.group.key]);
+const slots = computed(() => props.group.slots.map((slot) => ({ slot, ticket: props.ticketOf(slot.id) })));
 
 function toggle(): void {
-  if (props.collapsible) open.value = !open.value;
+  if (props.foldable) emit('toggle');
 }
-
-function flashClass(id: string): string | undefined {
-  return roundClass('flash', props.flashing?.rows.get(id));
-}
-
-const pingClass = computed(() => roundClass('ping', props.flashing?.groups.get(props.groupKey)));
 </script>
 
 <script lang="ts">
 // Two identical animations: switching from one to the other replays it on an element still animating.
-function roundClass(name: string, round: number | undefined): string | undefined {
-  return round === undefined ? undefined : `${name}-${round % 2}`;
+function beatClass(name: string, beat: Beat | null): string[] {
+  return beat ? [`${name}-${beat.round % 2}`, `tone-${beat.tone}`] : [];
 }
-
-// merging: approved tickets whose pull requests Docket has not merged yet.
-export type GroupIcon = TicketStatus | 'merging';
 </script>
 
 <template>
-  <section class="group">
+  <section class="group" :data-group="group.key">
     <component
-      :is="collapsible ? 'button' : 'h2'"
-      :type="collapsible ? 'button' : undefined"
-      :class="['head', { toggle: collapsible }]"
-      :aria-expanded="collapsible ? open : undefined"
+      :is="foldable ? 'button' : 'h2'"
+      :type="foldable ? 'button' : undefined"
+      :class="['head', { toggle: foldable }]"
+      :aria-expanded="foldable ? open : undefined"
+      data-head
       @click="toggle"
     >
-      <ChevronRight v-if="collapsible" :class="['chevron', { open }]" />
-      <span :class="['icon', pingClass]">
-        <GitMerge v-if="icon === 'merging'" class="merging tone-violet" />
-        <StatusIcon v-else :status="icon" />
+      <span :class="['head-glow', group.aim && ['aim', `tone-${group.aim}`], ...beatClass('glow', group.glow)]" />
+      <ChevronRight v-if="foldable" :class="['chevron', { open }]" />
+      <span :class="['icon', ...beatClass('ping', group.ping)]">
+        <GitMerge v-if="meta.icon === 'merging'" class="merging tone-violet" />
+        <StatusIcon v-else :status="meta.icon" />
       </span>
-      <span class="label">{{ label }}</span>
-      <span class="count num">{{ tickets.length }}</span>
+      <span class="label">{{ meta.label }}</span>
+      <RollingCount :value="group.count" :class="['count', ...beatClass('bump', group.bump)]" />
+      <span v-if="note" class="note">{{ note }}</span>
     </component>
-    <div v-if="open || !collapsible" class="rows">
-      <TicketRow v-for="ticket in tickets" :key="ticket.id" :ticket="ticket" :class="flashClass(ticket.id)" />
-    </div>
+    <TransitionGroup tag="div" class="rows" name="slot" @enter="growIn" @leave="shrinkOut">
+      <div
+        v-for="{ slot, ticket } in slots"
+        :key="slot.key"
+        :data-slot="slot.key"
+        :class="[
+          'slot',
+          slot.kind,
+          slot.tint && `tone-${slot.tint.tone}`,
+          { tinted: slot.kind === 'row' && slot.tint, fading: slot.fading, hidden: slot.hidden },
+        ]"
+        :style="{ '--hold': `${slot.hold}ms` }"
+      >
+        <TicketRow v-if="slot.kind === 'row' && ticket" :ticket="ticket" :merged="slot.merged" />
+      </div>
+    </TransitionGroup>
   </section>
 </template>
 
 <style scoped>
-.group + .group {
-  margin-top: var(--s6);
+/* The space after a section is its own: a section growing in or shrinking out brings it or takes it away. */
+.group {
+  display: flow-root;
+}
+
+.group::after {
+  content: '';
+  display: block;
+  height: var(--s6);
+}
+
+.resizing {
+  overflow: hidden;
 }
 
 .head {
+  position: relative;
+  isolation: isolate;
   display: flex;
+  width: fit-content;
   align-items: center;
   gap: 8px;
   height: 30px;
@@ -109,9 +136,10 @@ export type GroupIcon = TicketStatus | 'merging';
   font-weight: 500;
 }
 
-.rows {
-  display: flex;
-  flex-direction: column;
+.note {
+  color: var(--red);
+  font-size: var(--text-xs);
+  font-weight: 500;
 }
 
 .merging {
@@ -121,30 +149,147 @@ export type GroupIcon = TicketStatus | 'merging';
   color: var(--tone);
 }
 
-/* One flash that fades slowly: a row that just appeared or changed, easy to spot in a long list. */
-.flash-0 {
-  animation: flash-0 1.8s ease-in;
+.rows {
+  display: flex;
+  flex-direction: column;
 }
 
-.flash-1 {
-  animation: flash-1 1.8s ease-in;
+.slot {
+  position: relative;
+  border-radius: var(--radius-sm);
+  transition:
+    opacity 320ms var(--ease-out),
+    translate 320ms var(--ease-out);
 }
 
-@keyframes flash-0 {
-  from {
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    box-shadow: inset 3px 0 0 var(--accent);
+/* A new row waits for its place to open, then fades in. */
+.slot.hidden {
+  opacity: 0;
+  translate: 0 -6px;
+}
+
+.pad,
+.hole,
+.trail {
+  height: 40px;
+}
+
+/* Where a row in flight lands, in the color of its group; then the place it left, until it closes. */
+.pad::before,
+.trail::before {
+  content: '';
+  position: absolute;
+  inset: 3px 0;
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  animation: appear 200ms ease-out;
+}
+
+.pad::before {
+  border: 1.5px dashed color-mix(in srgb, var(--tone) 55%, transparent);
+  background: color-mix(in srgb, var(--tone-soft) 65%, transparent);
+}
+
+.trail::before {
+  border: 1.5px dashed var(--line-strong);
+}
+
+/* A row that moved wears the color of where it went, holds it so the eye finds it, then lets it fade. */
+.tinted {
+  background: var(--tone-soft);
+  box-shadow: inset 3px 0 0 var(--tone);
+}
+
+.tinted.fading {
+  animation: tint-out 2400ms ease-in var(--hold) forwards;
+}
+
+@keyframes tint-out {
+  to {
+    background-color: transparent;
+    box-shadow: inset 3px 0 0 transparent;
   }
 }
 
-@keyframes flash-1 {
+@keyframes appear {
   from {
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    box-shadow: inset 3px 0 0 var(--accent);
+    opacity: 0;
   }
 }
 
-/* A ring spreads from the icon of a group a ticket just landed in, folded or not. */
+/* The folded header's own landing place: dashed while a row heads for it, a glow once it took it in. */
+.head-glow {
+  position: absolute;
+  inset: 0 -10px 0 -6px;
+  z-index: -1;
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  background: var(--tone-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 30%, transparent);
+}
+
+.head-glow.aim {
+  opacity: 1;
+  background: transparent;
+  box-shadow: none;
+  border: 1.5px dashed color-mix(in srgb, var(--tone) 55%, transparent);
+  animation: appear 240ms ease-out;
+}
+
+.glow-0 {
+  animation: glow-0 1.9s ease-out forwards;
+}
+
+.glow-1 {
+  animation: glow-1 1.9s ease-out forwards;
+}
+
+@keyframes glow-0 {
+  0%,
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes glow-1 {
+  0%,
+  30% {
+    opacity: 1;
+  }
+}
+
+.bump-0 {
+  animation: bump-0 820ms var(--ease-out);
+}
+
+.bump-1 {
+  animation: bump-1 820ms var(--ease-out);
+}
+
+@keyframes bump-0 {
+  0%,
+  70% {
+    color: var(--tone);
+  }
+  30% {
+    transform: scale(1.45);
+    font-weight: 700;
+  }
+}
+
+@keyframes bump-1 {
+  0%,
+  70% {
+    color: var(--tone);
+  }
+  30% {
+    transform: scale(1.45);
+    font-weight: 700;
+  }
+}
+
+/* A ring spreads from the icon of the group a row just landed in, in the color it came with. */
 .icon {
   position: relative;
   display: inline-flex;
@@ -155,7 +300,7 @@ export type GroupIcon = TicketStatus | 'merging';
   position: absolute;
   inset: -1px;
   border-radius: 50%;
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--tone, var(--accent));
   opacity: 0;
   pointer-events: none;
 }
@@ -195,7 +340,7 @@ export type GroupIcon = TicketStatus | 'merging';
   }
   to {
     opacity: 0;
-    transform: scale(2.6);
+    transform: scale(2.8);
   }
 }
 
@@ -206,7 +351,7 @@ export type GroupIcon = TicketStatus | 'merging';
   }
   to {
     opacity: 0;
-    transform: scale(2.6);
+    transform: scale(2.8);
   }
 }
 </style>

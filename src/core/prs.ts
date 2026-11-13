@@ -120,6 +120,20 @@ export function hasPendingMerge(store: Store, ticketId: string): boolean {
   return (row?.n ?? 0) > 0;
 }
 
+// The pull requests of the ticket still open that only dropped tickets cover: nobody needs them anymore.
+export function prsToClose(store: Store, ticketId: string): string[] {
+  return store.db
+    .query<{ url: string }, [string]>(
+      `SELECT p.url FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
+       WHERE l.ticket_id = ? AND p.state NOT IN ('merged', 'closed') AND NOT EXISTS (
+         SELECT 1 FROM ticket_prs o JOIN tickets t ON t.id = o.ticket_id
+         WHERE o.pr_url = l.pr_url AND t.status != 'dropped')
+       ORDER BY l.created_at, l.rowid`,
+    )
+    .all(ticketId)
+    .map((row) => row.url);
+}
+
 // Pull requests whose state may still matter: those of open tickets, and those approved tickets wait on.
 // A merged one never changes again.
 export function prsToWatch(store: Store): string[] {
@@ -172,6 +186,10 @@ export function markReported(store: Store, url: string, keys: string[]): Set<str
 
 export function markMerged(store: Store, url: string): void {
   store.db.query(`UPDATE pull_requests SET state = 'merged', merge_blocker = NULL WHERE url = ?`).run(url);
+}
+
+export function markClosed(store: Store, url: string): void {
+  store.db.query(`UPDATE pull_requests SET state = 'closed', merge_blocker = NULL WHERE url = ?`).run(url);
 }
 
 // Pull requests no ticket links to anymore (a ticket was deleted, a link removed).

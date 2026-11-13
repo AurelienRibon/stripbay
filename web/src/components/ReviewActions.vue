@@ -4,11 +4,12 @@ import { ref } from 'vue';
 import type { TicketDetail } from '../../../src/core/types';
 import { useDraft } from '../composables/drafts';
 import ApproveButton from './ApproveButton.vue';
+import CancelButton from './CancelButton.vue';
 import EntryComposer from './EntryComposer.vue';
 
-// Validate an agent's work: Approve closes the ticket, Send back asks for a comment and reopens it.
-const props = defineProps<{ ticket: TicketDetail }>();
-defineEmits<{ approved: [] }>();
+// Validate an agent's work: Approve closes the ticket, Send back asks for a comment and reopens it, Cancel
+// gives up on it. `leave`: approving or cancelling settles the ticket, and ends the visit of its page.
+const props = defineProps<{ ticket: TicketDetail; leave?: () => Promise<void> }>();
 
 const SEND_BACK = 'Send back';
 
@@ -25,11 +26,12 @@ function cancel(): void {
 <template>
   <div class="review-actions">
     <div v-if="!sendingBack" class="buttons">
+      <CancelButton :ticket="ticket" class="cancel" @cancelled="leave?.()" />
       <button type="button" class="btn btn-sm" @click="sendingBack = true">
         <Undo2 />
         Send back
       </button>
-      <ApproveButton :ticket="ticket" @approved="$emit('approved')" />
+      <ApproveButton :ticket="ticket" :leave="leave" />
     </div>
     <EntryComposer
       v-else
@@ -54,5 +56,10 @@ function cancel(): void {
   display: flex;
   justify-content: flex-end;
   gap: var(--s2);
+}
+
+/* Away from Approve: giving up is never one slip of the mouse away from shipping. */
+.cancel {
+  margin-right: auto;
 }
 </style>

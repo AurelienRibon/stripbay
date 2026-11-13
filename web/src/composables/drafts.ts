@@ -1,8 +1,8 @@
 import { computed, reactive, watch, type WritableComputedRef } from 'vue';
 
 // Text typed in a composer, kept per ticket and purpose for the life of the tab: a live refresh that
-// changes the ticket's status can unmount the composer while the owner types, and the page reloads by
-// itself on a new version. The text comes back when the composer shows again.
+// changes the ticket's status can unmount the composer while the owner types, and the owner may reload
+// for a new version with text still in it. The text comes back when the composer shows again.
 const STORAGE_KEY = 'docket-drafts';
 
 const drafts = reactive(new Map<string, string>(stored()));

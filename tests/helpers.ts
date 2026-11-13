@@ -44,6 +44,8 @@ export function liveMap(...sessions: Partial<RunningSession>[]): LiveMap {
         cwd: '/tmp',
         name: null,
         status: 'busy',
+        jobId: null,
+        setup: null,
         updatedAt: new Date().toISOString(),
         ...session,
       };
@@ -57,6 +59,8 @@ export interface FakePrHost extends PrHost {
   prs: Map<string, PrSnapshot>;
   merges: string[]; // URLs merged, in order
   mergeError: string | null; // when set, every merge is refused with it
+  closes: string[]; // URLs closed, in order
+  closeError: string | null; // when set, every close is refused with it
   set(url: string, patch: Partial<PrSnapshot>): void;
 }
 
@@ -77,6 +81,8 @@ export function fakePrHost(): FakePrHost {
     prs,
     merges: [],
     mergeError: null,
+    closes: [],
+    closeError: null,
     set(url, patch) {
       prs.set(url, { ...OPEN_PR, ...prs.get(url), ...patch });
     },
@@ -91,6 +97,11 @@ export function fakePrHost(): FakePrHost {
       host.set(pr.url, { state: 'merged' });
       host.merges.push(pr.url);
     },
+    async close(pr) {
+      if (host.closeError) throw new Error(host.closeError);
+      host.set(pr.url, { state: 'closed' });
+      host.closes.push(pr.url);
+    },
   };
   return host;
 }
@@ -98,13 +109,17 @@ export function fakePrHost(): FakePrHost {
 // Claude Code for tests: starts nothing, remembers what it was asked and names the sessions s1, s2...
 export interface FakeLauncher extends AgentLauncher {
   requests: LaunchRequest[];
-  error: string | null; // when set, every launch fails with it
+  stopped: string[]; // job ids, in order
+  removed: string[]; // session ids, in order
+  error: string | null; // when set, every launch, stop and removal fails with it
   repository: boolean; // whether the folders are in a git repository: a session then gets a worktree
 }
 
 export function fakeLauncher(): FakeLauncher {
   const launcher: FakeLauncher = {
     requests: [],
+    stopped: [],
+    removed: [],
     error: null,
     repository: true,
     async worktree(folder, _id, name) {
@@ -114,6 +129,14 @@ export function fakeLauncher(): FakeLauncher {
       if (launcher.error) throw new DocketError('failed', launcher.error);
       launcher.requests.push(request);
       return `s${launcher.requests.length}`;
+    },
+    async stop(jobId) {
+      if (launcher.error) throw new DocketError('failed', launcher.error);
+      launcher.stopped.push(jobId);
+    },
+    async remove(sessionId) {
+      if (launcher.error) throw new DocketError('failed', launcher.error);
+      launcher.removed.push(sessionId);
     },
   };
   return launcher;

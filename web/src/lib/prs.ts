@@ -14,7 +14,7 @@ export const PR_STATE_META: Record<PrState, Fact & { icon: LucideIcon }> = {
   open: { label: 'Open', tone: 'green', icon: GitPullRequest },
   draft: { label: 'Draft', tone: 'muted', icon: GitPullRequestDraft },
   merged: { label: 'Merged', tone: 'violet', icon: GitMerge },
-  closed: { label: 'Closed', tone: 'red', icon: GitPullRequestClosed },
+  closed: { label: 'Closed', tone: 'muted', icon: GitPullRequestClosed }, // a choice, not a failure
   unknown: { label: 'Not read yet', tone: 'muted', icon: GitPullRequest },
 };
 
@@ -69,6 +69,20 @@ export function mergeProgress(pr: PullRequest, otherTickets: string[]): Fact {
   if (verdict.action === 'blocked') return { label: `Not merged: ${verdict.why}`, tone: 'red' };
   if (verdict.action === 'wait') return { label: `Waiting: ${verdict.why}`, tone: 'amber' };
   return { label: 'Merging', tone: 'violet' };
+}
+
+// Where the merge of an approved ticket stands: its most urgent pull request still to merge. Null once nothing
+// is left to merge. `name` says how to call the tickets that still wait for an approval.
+export function ticketMergeProgress(
+  ticket: Pick<TicketDetail, 'id' | 'status' | 'prs'>,
+  app: App | undefined,
+  name: (ticketId: string) => string = (id) => id,
+): Fact | null {
+  const progress = awaitingMerge(ticket, app).map((pr) =>
+    mergeProgress(pr, unapprovedTickets(pr, ticket.id).map(name)),
+  );
+  const tone = mostUrgent(progress.map((fact) => fact.tone));
+  return progress.find((fact) => fact.tone === tone) ?? null;
 }
 
 // Tickets sharing the pull request that the owner has not approved yet.

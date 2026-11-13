@@ -1,0 +1,179 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { transcriptPath } from '../../src/core/agent-setup';
+import type { Store } from '../../src/core/db';
+import type { AgentSetup } from '../../src/core/types';
+import { isRecord } from '../../src/core/validate';
+
+// Claude Code transcripts of the demo sessions, for the conversation panel. Each one is told from the
+// session's own journal: it reads the ticket, digs, then says and logs each step it logged, and gets woken
+// up by the owner's comments. Written where Claude Code writes them: <projects>/<folder of cwd>/<id>.jsonl.
+
+const MINUTE = 60_000;
+
+interface SessionRow {
+  session_id: string;
+  ticket_id: string;
+  cwd: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  title: string;
+}
+
+interface EventRow {
+  id: number;
+  kind: string;
+  author: string;
+  title: string;
+  body: string;
+  session_id: string | null;
+  created_at: string;
+}
+
+type JsonRecord = Record<string, unknown>;
+
+// `busy`: the sessions working on a turn right now, whose last tool has no result yet. `setups`: the model and
+// effort each running session answers with.
+export function writeTranscripts(
+  store: Store,
+  projectsDir: string,
+  busy: Set<string>,
+  setups: Map<string, AgentSetup>,
+): void {
+  const sessions = store.db
+    .query<SessionRow, []>(
+      `SELECT s.session_id, s.ticket_id, s.cwd, s.first_seen_at, s.last_seen_at, t.title
+       FROM sessions s JOIN tickets t ON t.id = s.ticket_id`,
+    )
+    .all();
+  for (const session of sessions) {
+    const path = transcriptPath(projectsDir, session.session_id, session.cwd);
+    const setup = setups.get(session.session_id);
+    const records = transcript(store, session, busy.has(session.session_id)).map((record) =>
+      answeredWith(record, setup),
+    );
+    const lines = records.map((record) =>
+      JSON.stringify({ sessionId: session.session_id, cwd: session.cwd, ...record }),
+    );
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${lines.join('\n')}\n`);
+  }
+}
+
+// An agent the demo claude launched: one answer, on the model and at the effort it was launched with.
+export function writeLaunchTranscript(projectsDir: string, sessionId: string, cwd: string, setup: AgentSetup): void {
+  const path = transcriptPath(projectsDir, sessionId, cwd);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(answeredWith(reply(Date.now(), 'On it.'), setup))}\n`);
+}
+
+function transcript(store: Store, session: SessionRow, busy: boolean): JsonRecord[] {
+  const id = session.ticket_id;
+  const start = Date.parse(session.first_seen_at) - 3 * MINUTE;
+  const events = store.db
+    .query<EventRow, [string, string, string]>(
+      `SELECT id, kind, author, title, body, session_id, created_at FROM events
+       WHERE ticket_id = ? AND created_at BETWEEN ? AND ? ORDER BY id`,
+    )
+    .all(id, new Date(start).toISOString(), session.last_seen_at);
+  const records = [
+    prompt(
+      start,
+      `<command-name>/docket</command-name>\n<command-args>Work on ${id} (${session.title}). It is already claimed for you.</command-args>`,
+    ),
+    skill(start),
+    reply(start + 5_000, 'Je lis le ticket et sa timeline avant de toucher au code.'),
+    ...tool(
+      start + 10_000,
+      'Bash',
+      { command: `docket show ${id}`, description: 'Show the ticket and its timeline' },
+      `${id} ${session.title}\n…`,
+    ),
+    ...tool(
+      start + 40_000,
+      'Bash',
+      { command: 'git log --oneline -3', description: 'Look at the recent commits' },
+      '4f2a91c Release 2.4.0\n9b07d3e Bump dependencies\n1c5e8aa Fix the settings screen',
+    ),
+    ...tool(
+      start + 70_000,
+      'Bash',
+      { command: 'bun test', description: 'Run the existing tests' },
+      '41 pass\n2 fail\nerror: script "test" exited with code 1',
+      true,
+    ),
+    ...events.flatMap((event) => eventRecords(id, event, session.session_id)),
+  ];
+  if (busy)
+    records.push(
+      ...tool(Date.now() - MINUTE, 'Bash', { command: 'bun test', description: 'Run the test suite' }, null),
+    );
+  return records;
+}
+
+// What the session wrote on the ticket it also said, then logged; the owner's words woke it up.
+function eventRecords(id: string, event: EventRow, sessionId: string): JsonRecord[] {
+  const at = Date.parse(event.created_at);
+  if (event.author === 'user' && event.kind === 'comment') {
+    return [notification(at + 20_000, `Monitor event: "${id} answer from the owner"`)];
+  }
+  if (event.session_id !== sessionId || event.kind === 'system') return [];
+  const command = `docket ${event.kind === 'summary' ? 'done' : 'log'} ${id} ${event.kind} "${event.title}"`;
+  const said = event.body ? `${event.title}.\n\n${event.body}` : `${event.title}.`;
+  return [
+    reply(at - 30_000, said),
+    ...tool(
+      at - 5_000,
+      'Bash',
+      { command, description: 'Journal the step on the ticket' },
+      `Logged ${event.kind} #${event.id} on ${id}`,
+    ),
+  ];
+}
+
+function prompt(at: number, text: string): JsonRecord {
+  return { type: 'user', timestamp: iso(at), origin: { kind: 'human' }, message: { role: 'user', content: text } };
+}
+
+// Text Claude Code injects, which the panel skips.
+function skill(at: number): JsonRecord {
+  const content = [{ type: 'text', text: 'Base directory for this skill: ~/.claude/skills/docket' }];
+  return { type: 'user', timestamp: iso(at), isMeta: true, message: { role: 'user', content } };
+}
+
+function reply(at: number, text: string): JsonRecord {
+  return { type: 'assistant', timestamp: iso(at), message: { role: 'assistant', content: [{ type: 'text', text }] } };
+}
+
+function notification(at: number, summary: string): JsonRecord {
+  const text = `<task-notification>\n<summary>${summary}</summary>\n</task-notification>`;
+  return {
+    type: 'user',
+    timestamp: iso(at),
+    origin: { kind: 'task-notification' },
+    message: { role: 'user', content: text },
+  };
+}
+
+// A call and its result; a null output leaves the tool running.
+function tool(at: number, name: string, input: JsonRecord, output: string | null, error = false): JsonRecord[] {
+  const id = `toolu_${at.toString(36)}${name}`;
+  const call = {
+    type: 'assistant',
+    timestamp: iso(at),
+    message: { role: 'assistant', content: [{ type: 'tool_use', id, name, input }] },
+  };
+  if (output === null) return [call];
+  const result = { type: 'tool_result', tool_use_id: id, content: output, is_error: error };
+  return [call, { type: 'user', timestamp: iso(at + 2_000), message: { role: 'user', content: [result] } }];
+}
+
+// Claude Code records on each answer the model and effort it was made with.
+function answeredWith(record: JsonRecord, setup: AgentSetup | undefined): JsonRecord {
+  if (!setup || record.type !== 'assistant' || !isRecord(record.message)) return record;
+  return { ...record, effort: setup.effort, message: { ...record.message, model: setup.model } };
+}
+
+function iso(at: number): string {
+  return new Date(at).toISOString();
+}

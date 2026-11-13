@@ -57,12 +57,24 @@ export function markSeen(store: Store, ticketIds: string[], sessionId: string, e
   );
 }
 
+export function workedOn(store: Store, ticketId: string, sessionId: string): boolean {
+  return (
+    store.db
+      .query<{ found: number }, [string, string]>(
+        'SELECT 1 AS found FROM sessions WHERE ticket_id = ? AND session_id = ?',
+      )
+      .get(ticketId, sessionId) !== null
+  );
+}
+
 // Sessions of each given ticket, most recently seen first.
 export function sessionsByTicket(store: Store, ticketIds: string[], live: LiveMap): Map<string, TicketSession[]> {
   const rows = store.db
     .query<SessionRow, [string]>(
-      `SELECT * FROM sessions WHERE ticket_id IN (SELECT value FROM json_each(?))
-       ORDER BY last_seen_at DESC, rowid DESC`,
+      `SELECT sessions.*, tickets.claimed_session IS sessions.session_id AS claimed
+       FROM sessions JOIN tickets ON tickets.id = sessions.ticket_id
+       WHERE ticket_id IN (SELECT value FROM json_each(?))
+       ORDER BY last_seen_at DESC, sessions.rowid DESC`,
     )
     .all(JSON.stringify(ticketIds));
   const byTicket = new Map<string, TicketSession[]>();
@@ -99,6 +111,7 @@ interface SessionRow {
   first_seen_at: string;
   last_seen_at: string;
   seen_event: number;
+  claimed: number; // 0 or 1
   listener_pid: number | null;
 }
 
@@ -114,6 +127,9 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
     lastSeenAt: row.last_seen_at,
     seenEventId: row.seen_event,
     listening: isListening(row.listener_pid),
-    live: running ? { pid: running.pid, status: running.status, name: running.name } : null,
+    claimed: row.claimed === 1,
+    live: running
+      ? { pid: running.pid, status: running.status, name: running.name, jobId: running.jobId, setup: running.setup }
+      : null,
   };
 }

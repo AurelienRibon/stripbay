@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   name          TEXT,
   first_seen_at TEXT NOT NULL,
   last_seen_at  TEXT NOT NULL,
-  seen_event    INTEGER NOT NULL DEFAULT 0, -- last event `docket wait` reported to the session
+  seen_event    INTEGER NOT NULL DEFAULT 0, -- last event `docket wait --follow` reported to the session
   PRIMARY KEY (ticket_id, session_id)
 );
 

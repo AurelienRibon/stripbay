@@ -53,11 +53,31 @@ describe('claude', () => {
     expect(readFileSync(join(dir, 'cwd'), 'utf8').split('\n')[0]).toBe(asked.cwd);
   });
 
+  test('removes a background session by its job id, and leaves one no longer listed', async () => {
+    const dir = fakeClaude('removed ab12cd34\n');
+    await claudeLauncher().remove(SESSION);
+    await claudeLauncher().remove('gone-session');
+    expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('agents --json --all\nrm ab12cd34\nagents --json --all\n');
+  });
+
+  test('fails with why Claude Code removes no session', async () => {
+    fakeClaude('Not removing ab12cd34: its worktree has unpushed commits', 1);
+    expect(claudeLauncher().remove(SESSION)).rejects.toThrow('its worktree has unpushed commits');
+  });
+
   test('keeps an API key of the server away from Claude Code', async () => {
     process.env.ANTHROPIC_API_KEY = 'sk-test';
     const dir = fakeClaude('backgrounded · ab12cd34 · stoic-1\n');
     await claudeLauncher().launch(request());
     expect(readFileSync(join(dir, 'env'), 'utf8')).toBe('key=\nkey=\n');
+  });
+
+  test('stops a background session by its job id', async () => {
+    const dir = fakeClaude('stopped ab12cd34\n');
+    await claudeLauncher().stop('ab12cd34');
+    expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('stop ab12cd34\n');
+    fakeClaude("No job matching 'ab12cd34'. Run 'claude agents' to list running sessions.", 1);
+    expect(claudeLauncher().stop('ab12cd34')).rejects.toThrow("No job matching 'ab12cd34'");
   });
 
   test('fails with what Claude Code says, or that it is missing', async () => {

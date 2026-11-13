@@ -167,6 +167,18 @@ describe('HTTP API', () => {
     expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
   }, 30_000);
 
+  test('dropping a ticket closes its pull request at once', async () => {
+    const url = 'https://github.com/acme/stoic/pull/33';
+    prHost.set(url, {});
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Bad idea' });
+    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
+    await api('PATCH', `/api/tickets/${id}`, { status: 'dropped' });
+    const closed = await waitForTicket(id, (ticket) => ticket.prs[0]?.state === 'closed');
+    expect(closed.status).toBe('dropped');
+    expect(closed.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #33 closed', body: url });
+    expect(prHost.closes).toEqual([url]);
+  }, 30_000);
+
   test('an app can be set to manual merge', async () => {
     const created = await api<App>('POST', '/api/apps', { key: 'hand', name: 'Hand', prefix: 'HAND' });
     expect(created.manualMerge).toBe(false);
@@ -197,6 +209,48 @@ describe('HTTP API', () => {
     expect(failed.status).toBe(502);
     expect(await failed.json()).toEqual({ error: 'Workspace not trusted' });
     launcher.error = null;
+  });
+
+  test('serves the conversation of a session that worked on the ticket', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Talkative' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    const previous = process.env.CLAUDE_CONFIG_DIR;
+    process.env.CLAUDE_CONFIG_DIR = tempDir();
+    mkdirSync(join(process.env.CLAUDE_CONFIG_DIR, 'projects', '-repo'), { recursive: true });
+    const reply = { type: 'assistant', message: { content: [{ type: 'text', text: 'On it' }] } };
+    writeFileSync(
+      join(process.env.CLAUDE_CONFIG_DIR, 'projects', '-repo', `${sessionId}.jsonl`),
+      JSON.stringify(reply),
+    );
+    try {
+      const conversation = await api('GET', `/api/tickets/${id}/sessions/${sessionId}/conversation`);
+      expect(conversation).toMatchObject([{ kind: 'reply', text: 'On it' }]);
+      expect((await fetch(`${base}/api/tickets/${id}/sessions/other/conversation`)).status).toBe(404);
+    } finally {
+      if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = previous;
+    }
+  });
+
+  test('stops the background agent of a ticket, which goes back to todo', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Launched by mistake' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    const stopPath = `/api/tickets/${id}/sessions/${sessionId}/stop`;
+    expect((await fetch(`${base}${stopPath}`, { method: 'POST' })).status).toBe(409);
+    const previous = process.env.CLAUDE_CONFIG_DIR;
+    process.env.CLAUDE_CONFIG_DIR = runningSession({ pid: process.pid, sessionId, jobId: 'job-http' });
+    try {
+      const stopped = await api<TicketDetail>('POST', stopPath);
+      expect(stopped.status).toBe('todo');
+      expect(launcher.stopped.at(-1)).toBe('job-http');
+    } finally {
+      if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = previous;
+    }
   });
 
   test('validates input', async () => {
@@ -346,6 +400,14 @@ async function api<T>(method: string, path: string, body?: object): Promise<T> {
   const response = await fetch(`${base}${path}`, { method, body: body && JSON.stringify(body) });
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
   return JSON.parse(await response.text());
+}
+
+// A Claude Code config dir where the session runs.
+function runningSession(file: object): string {
+  const config = tempDir();
+  mkdirSync(join(config, 'sessions'));
+  writeFileSync(join(config, 'sessions', 'running.json'), JSON.stringify(file));
+  return config;
 }
 
 // fetch does not let us forge the Host header, node:http does.

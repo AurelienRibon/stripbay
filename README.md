@@ -95,7 +95,7 @@ several tickets: `docket done --pr <url>` or `docket pr <url> <id>...` links the
 reviews and conflicts with the [GitHub CLI](https://cli.github.com) (`gh`, logged in), when a ticket is opened, every
 minute for open tickets, and on the refresh button.
 
-What an agent has to act on is journaled on the tickets of the pull request, once each, and `docket wait` reports
+What an agent has to act on is journaled on the tickets of the pull request, once each, and `docket claim` reports
 it: a red CI (per head commit, with the checks that failed), a review with its inline comments, a comment. What
 agents write themselves (it opens with "Claude here") is left out.
 
@@ -120,6 +120,10 @@ Only the owner approves: an agent setting `done` merges nothing, and neither doe
 approval. Merging on GitHub yourself changes nothing in Docket: the ticket stays in review, its PR shows as merged.
 Agents never merge. `$DOCKET_GH` overrides the `gh` binary.
 
+Cancel and close, next to Approve, drops the ticket: it goes to Closed, and Docket closes its open pull requests on
+GitHub without merging, branches kept. So does dropping it from the status menu. A pull request another open ticket
+still covers stays open.
+
 ## Keep the UI up
 
 `docket service install` registers the server as a macOS LaunchAgent (`~/Library/LaunchAgents/dev.docket.server.plist`):
@@ -138,14 +142,14 @@ ticket. Without the tools they go through Script Editor, and a click opens Scrip
 A server running from a clone of Docket follows `origin/main`: it looks every minute, and right after it merges a pull
 request. When main has moved it fast-forwards the checkout, then does only what the new commits call for:
 
-| The commits touch                           | The server                                                        |
-| ------------------------------------------- | ----------------------------------------------------------------- |
-| `package.json`, `bun.lock` (root or `web/`) | runs `bun install --frozen-lockfile` there                        |
-| `web/`, `src/core/`                         | builds the UI aside and swaps it in once whole; open pages reload |
-| `src/`, the root dependencies               | checks the new code starts, upgrades the database, then restarts  |
+| The commits touch                           | The server                                                                 |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| `package.json`, `bun.lock` (root or `web/`) | runs `bun install --frozen-lockfile` there                                 |
+| `web/`, `src/core/`                         | builds the UI aside and swaps it in once whole; open pages offer to reload |
+| `src/`, the root dependencies               | checks the new code starts, upgrades the database, then restarts           |
 
-A page reloads on a new build of the UI, but not under your fingers: it waits while you type, a dialog is open or a
-description is being edited ("New version ready" shows in the sidebar meanwhile), and composer drafts survive it.
+A page never reloads by itself on a new build of the UI: "New version ready" shows in the sidebar until you click it,
+and composer drafts survive the reload.
 
 ```
 origin/main moves ──▶ on main, clean, no local commits? ──no──▶ "Update blocked: <why>", nothing is touched
@@ -207,6 +211,11 @@ your Claude login, never on an API key, and outlives the server. The ticket goes
 once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
 again. `$DOCKET_CLAUDE` overrides the `claude` binary.
 
+Stop, on the card of a session running in the background, ends it (`claude stop`, after a confirmation): an agent
+launched by mistake, or gone astray. Its conversation is kept, the resume command takes it up again. A ticket it held
+in `doing` goes back to `todo`, its worktree and branch stay for the next launch. A session in a terminal is stopped
+there.
+
 The agent starts with all it needs, so its first turn is already work:
 
 - A git worktree of its own, `<repository>/.claude/worktrees/<branch>`, on a branch that reads on GitHub: the ticket
@@ -219,6 +228,11 @@ The agent starts with all it needs, so its first turn is already work:
   skill with it, and the ticket is already claimed: the agent starts its `docket claim` to listen.
 - No tool it has no use for (`AskUserQuestion`, `ScheduleWakeup`, `Workflow`, `ReportFindings`, `SendFeedback`,
   `PushNotification`): their definitions would be read again at every turn.
+
+Claude Code keeps a background session in its list for good. Docket takes those it launched out of it (`claude rm`)
+once their work is over: every ticket the session worked on is closed, its pull requests merged, and nothing happened
+on the tickets or in the session for 10 minutes. The conversation is kept, the resume command still works. A session
+you started yourself is never removed.
 
 Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc` closes an overlay or goes back,
 `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
@@ -253,7 +267,7 @@ prints, with the page of a demo app. `--stop` stops it.
 `scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
 `/tmp/docket-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
 turning green, a conflict fixed). `scripts/demo/claude.ts` stands in for Claude Code: Launch agent starts no agent
-there, the session it shows as running is a file.
+there, the session it shows as running is a file, and Stop removes it.
 
 Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,
 `?media=<artifact id>`, `?report=<artifact id>`, and `?theme=dark` forces a theme for one page load.

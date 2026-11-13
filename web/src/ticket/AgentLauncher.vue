@@ -10,8 +10,10 @@ import {
   type TicketDetail,
 } from '../../../src/core/types';
 import OptionMenu from '../components/OptionMenu.vue';
+import { useReturnToList } from '../composables/leave';
 import { requestRefresh } from '../composables/live';
 import { attempt, showToast } from '../composables/toast';
+import { EFFORT_LABELS } from '../lib/agent-setup';
 import { fetchAgentPresets, launchAgent } from '../lib/api';
 
 // Starts a Claude Code agent on the ticket, on the model and at the effort set here: the card says all of
@@ -21,6 +23,7 @@ const props = defineProps<{ ticket: TicketDetail }>();
 const choice = ref(storedChoice());
 const presets = ref<AgentLaunch[]>([]);
 const launching = ref(false);
+const returnToList = useReturnToList();
 
 onMounted(async () => (presets.value = (await attempt(fetchAgentPresets)) ?? []));
 
@@ -37,12 +40,16 @@ function isChosen(preset: AgentLaunch): boolean {
   return preset.model === choice.value.model && preset.effort === choice.value.effort;
 }
 
+// From the app's list, where the user sees the ticket move to Doing as the agent takes it.
 async function launch(): Promise<void> {
+  const { id, app } = props.ticket;
+  const options = { ...choice.value };
   launching.value = true;
-  const launched = await attempt(() => launchAgent(props.ticket.id, choice.value));
+  await returnToList(app);
+  const launched = await attempt(() => launchAgent(id, options));
   launching.value = false;
   if (!launched) return;
-  showToast(`Agent launched on ${props.ticket.id}`);
+  showToast(`Agent launched on ${id}`);
   requestRefresh();
 }
 </script>
@@ -115,14 +122,6 @@ const DEFAULT: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
 const LAST = AGENT_EFFORTS.length - 1;
 
 const MODELS = AGENT_MODELS.map((value) => ({ value, label: AGENT_MODEL_NAMES[value] }));
-
-const EFFORT_LABELS: Record<AgentEffort, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  xhigh: 'X-High',
-  max: 'Max',
-};
 
 // The slider heats up with the effort: the track shows these in a row, up to the level chosen.
 const EFFORT_COLORS: Record<AgentEffort, string> = {

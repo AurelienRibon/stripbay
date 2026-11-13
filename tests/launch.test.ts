@@ -6,10 +6,11 @@ import { branchName } from '../src/core/branch-name';
 import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
-import { launchAgent } from '../src/core/launch';
+import { launchAgent, stopAgent } from '../src/core/launch';
+import type { LiveMap } from '../src/core/live';
 import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import type { AgentLaunch } from '../src/core/types';
-import { fakeLauncher, liveMap, NO_LIVE, tempDir, testStore } from './helpers';
+import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
 
 const OPUS: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
 
@@ -103,6 +104,55 @@ describe('launch', () => {
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
     expect(launchAgent(store, launcher, id, OPUS, () => NO_LIVE)).rejects.toThrow('Workspace not trusted');
     expect(getTicketDetail(store, id, NO_LIVE)).toMatchObject({ status: 'todo', sessions: [] });
+  });
+});
+
+describe('stop', () => {
+  // A ticket an agent was launched on, and its session running in the background as job1.
+  async function launched(): Promise<{ store: Store; launcher: FakeLauncher; id: string; live: LiveMap }> {
+    const { store } = storeWithFolder();
+    const launcher = fakeLauncher();
+    const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart' }, USER);
+    await launchAgent(store, launcher, id, OPUS, () => NO_LIVE);
+    return { store, launcher, id, live: liveMap({ sessionId: 's1', name: 'stoic - chart', jobId: 'job1' }) };
+  }
+
+  test('stops the background session and puts the ticket it held back to todo', async () => {
+    const { store, launcher, id, live } = await launched();
+    const stopped = await stopAgent(store, launcher, id, 's1', () => live);
+    expect(launcher.stopped).toEqual(['job1']);
+    expect(stopped.status).toBe('todo');
+    const detail = getTicketDetail(store, id, NO_LIVE);
+    expect(detail.events.slice(-2)).toMatchObject([
+      { kind: 'system', author: 'user', title: 'Agent stopped: stoic - chart' },
+      { kind: 'system', author: 'user', title: 'Status: doing → todo' },
+    ]);
+    expect(detail.sessions).toMatchObject([{ sessionId: 's1', claimed: false }]);
+  });
+
+  test('leaves the status of a ticket the session no longer holds', async () => {
+    const { store, launcher, id, live } = await launched();
+    expect(getTicketDetail(store, id, live).sessions).toMatchObject([{ sessionId: 's1', claimed: true }]);
+    setStatus(store, id, 'review', agent('s1'));
+    expect((await stopAgent(store, launcher, id, 's1', () => live)).status).toBe('review');
+    expect(launcher.stopped).toEqual(['job1']);
+  });
+
+  test('is refused for a session in a terminal, one that ended or that never worked on the ticket', async () => {
+    const { store, launcher, id } = await launched();
+    const inTerminal = liveMap({ sessionId: 's1', name: 'stoic - chart' });
+    expect(stopAgent(store, launcher, id, 's1', () => inTerminal)).rejects.toThrow('runs in a terminal');
+    expect(stopAgent(store, launcher, id, 's1', () => NO_LIVE)).rejects.toThrow('is not running anymore');
+    expect(stopAgent(store, launcher, id, 's9', () => inTerminal)).rejects.toThrow(`No session s9 worked on ${id}`);
+    expect(launcher.stopped).toEqual([]);
+    expect(getTicketDetail(store, id, NO_LIVE).status).toBe('doing');
+  });
+
+  test('leaves the ticket as it was when Claude Code stops nothing', async () => {
+    const { store, launcher, id, live } = await launched();
+    launcher.error = "No job matching 'job1'";
+    expect(stopAgent(store, launcher, id, 's1', () => live)).rejects.toThrow("No job matching 'job1'");
+    expect(getTicketDetail(store, id, NO_LIVE).status).toBe('doing');
   });
 });
 

@@ -51,17 +51,18 @@ describe('tickets', () => {
     expect(events[1]?.body).toBe('shipped');
   });
 
-  test('are listed by priority then seq, open only by default', () => {
+  test('are listed by priority then most recent first, open only by default', () => {
     const store = testStore();
     createTicket(store, { app: 'stoic', title: 'low', priority: 'low' }, USER);
     createTicket(store, { app: 'stoic', title: 'normal' }, USER);
+    createTicket(store, { app: 'stoic', title: 'newer low', priority: 'low' }, USER);
     createTicket(store, { app: 'stoic', title: 'urgent', priority: 'urgent', tags: ['ui'] }, USER);
     const closed = createTicket(store, { app: 'stoic', title: 'closed', priority: 'urgent' }, USER);
     setStatus(store, closed.id, 'done', USER);
     const titles = (filter: Parameters<typeof listTickets>[1]) =>
       listTickets(store, filter, NO_LIVE).map((ticket) => ticket.title);
-    expect(titles({ openOnly: true })).toEqual(['urgent', 'normal', 'low']);
-    expect(titles({})).toEqual(['urgent', 'closed', 'normal', 'low']);
+    expect(titles({ openOnly: true })).toEqual(['urgent', 'normal', 'newer low', 'low']);
+    expect(titles({})).toEqual(['closed', 'urgent', 'normal', 'newer low', 'low']);
     expect(titles({ statuses: ['done'] })).toEqual(['closed']);
     expect(titles({ tag: 'ui' })).toEqual(['urgent']);
     expect(titles({ search: 'NORM' })).toEqual(['normal']);

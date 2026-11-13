@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ModalDialog from './ModalDialog.vue';
 
-// Asks before an action that cannot be undone. The confirm button names the action.
+// Asks before an action that is hard to take back. The confirm button names the action.
 defineProps<{ open: boolean; title: string; confirmLabel: string; busy?: boolean }>();
 const emit = defineEmits<{ confirm: []; cancel: [] }>();
 </script>
