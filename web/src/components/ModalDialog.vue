@@ -75,6 +75,25 @@ function onClick(event: MouseEvent): void {
     overlay 180ms allow-discrete;
 }
 
+/* The veil fades with the dialog, both ways: without it, it would vanish only once the close ends. */
+.modal::backdrop {
+  opacity: 0;
+  transition:
+    opacity 180ms var(--ease-out),
+    display 180ms allow-discrete,
+    overlay 180ms allow-discrete;
+}
+
+.modal[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .modal[open]::backdrop {
+    opacity: 0;
+  }
+}
+
 .modal:focus-visible {
   outline: none;
 }
