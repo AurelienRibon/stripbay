@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUp, LoaderCircle, Paperclip } from 'lucide-vue-next';
+import { ArrowUp, LoaderCircle, Paperclip, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
@@ -23,13 +23,15 @@ import TypeIcon from './TypeIcon.vue';
 
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
 // priority change in place, a ticket in review is approved from here, an agent is launched on one to do and one
-// in the backlog is moved to Todo.
+// in the backlog is moved to Todo. An agent stopped on an API error says so in words, in red: the owner has to
+// step in.
 // A spinner before the title says a language model is rewriting it, then a caret retypes it. `merged`: its
 // merge just finished, it says so a moment before it leaves for Closed.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean; merged?: boolean }>();
 
 const retyped = useRetypedTitle(() => props.ticket);
 const presence = computed(() => ticketPresence(props.ticket.status, props.ticket.sessions));
+const apiError = computed(() => props.ticket.sessions.find((session) => session.live?.apiError)?.live?.apiError);
 const app = computed(() => appsByKey.value.get(props.ticket.app));
 // Approved work Docket has not merged yet is not over: it does not fade out like closed tickets.
 const closed = computed(
@@ -75,6 +77,9 @@ async function setPriority(priority: Priority): Promise<void> {
       <PrBadge :prs="ticket.prs" />
       <span v-if="ticket.artifactCount" class="count num" :title="`${ticket.artifactCount} artifacts`">
         <Paperclip />{{ ticket.artifactCount }}
+      </span>
+      <span v-if="presence === 'stalled'" class="stalled" :title="apiError?.message">
+        <TriangleAlert />Agent stopped on an error
       </span>
       <AgentDot v-if="presence" :presence="presence" />
       <ApproveButton v-if="ticket.status === 'review'" :ticket="ticket" short class="control" />
@@ -220,6 +225,22 @@ async function setPriority(priority: Priority): Promise<void> {
 }
 
 .count svg {
+  width: 13px;
+  height: 13px;
+}
+
+.stalled {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--red);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.stalled svg {
+  flex: none;
   width: 13px;
   height: 13px;
 }
