@@ -79,7 +79,7 @@ describe('apps', () => {
     expect(artifact && existsSync(artifactPath(store.home, artifact) ?? '')).toBe(true);
     expect(getTicket(store, 'STPI-2').title).toBe('b');
     expect(createTicket(store, { app: 'pitch', title: 'c' }, USER).id).toBe('STPI-3');
-    expect(listAppsWithCounts(store)[0]?.counts.doing).toBe(1);
+    expect(listAppsWithCounts(store)[0]).toMatchObject({ counts: { doing: 1 }, formerPrefixes: ['STOIC'] });
   });
 
   test('keep a former prefix their tickets carried, and get it back on request', () => {
@@ -97,6 +97,7 @@ describe('apps', () => {
 
     updateApp(store, 'stoic', { prefix: 'stoic' });
     expect(getTicket(store, 'ST-1').id).toBe('STOIC-1');
+    expect(listAppsWithCounts(store).find((app) => app.key === 'stoic')?.formerPrefixes).toEqual(['ST']);
     expect(createApp(store, { key: 'other', name: 'x', prefix: 'TIC' }).prefix).toBe('TIC');
   });
 

@@ -27,10 +27,14 @@ export function listAppsWithCounts(store: Store): AppWithCounts[] {
       .all()
       .map((row) => [row.app, row.n]),
   );
+  const former = store.db
+    .query<{ app: string; prefix: string }, []>('SELECT app, prefix FROM former_prefixes ORDER BY prefix')
+    .all();
   return listApps(store).map((app) => {
     const counts = emptyCounts();
     for (const row of rows) if (row.app === app.key) counts[row.status] = row.n;
-    return { ...app, counts, unmerged: unmerged.get(app.key) ?? 0 };
+    const formerPrefixes = former.filter((row) => row.app === app.key).map((row) => row.prefix);
+    return { ...app, counts, unmerged: unmerged.get(app.key) ?? 0, formerPrefixes };
   });
 }
 

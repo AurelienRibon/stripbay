@@ -42,6 +42,11 @@
   text-decoration-color: currentColor;
 }
 
+/* A ticket id never breaks at its dash. */
+.prose a.ticket-ref {
+  white-space: nowrap;
+}
+
 .prose ul,
 .prose ol {
   padding-left: 1.4em;
