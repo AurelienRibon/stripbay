@@ -23,6 +23,7 @@ import { watchListeners } from './listeners';
 import { notifyHandovers, systemNotifier, type Notifier } from './notify';
 import { prRoutes, startPrSync } from './prs';
 import { ROOT } from './spawn';
+import { watchStalled } from './stalled';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 
@@ -34,7 +35,7 @@ export interface ServerOptions {
   prHost?: PrHost | null; // reads and merges pull requests, off when absent
   launcher?: AgentLauncher | null; // starts an agent on a ticket, off when absent
   selfUpdateRoot?: string | null; // the checkout this server runs from, kept on origin/main; off when absent
-  notifier?: Notifier | null; // tells the owner when an agent hands a ticket over, off when absent
+  notifier?: Notifier | null; // tells the owner when an agent hands a ticket over or stops on an error, off when absent
 }
 
 export interface RunningServer {
@@ -84,6 +85,7 @@ export function startServer(options: ServerOptions): RunningServer {
   });
   const stopBackups = scheduleBackups(store);
   const stopListeners = watchListeners(store, changes);
+  const stopStalled = watchStalled(store, changes, live.get, options.notifier ?? null);
   const stopNotices = options.notifier ? notifyHandovers(store, changes, options.notifier) : () => {};
   const stopCleanup = options.launcher ? cleanUpSessions(store, options.launcher, live.read) : () => {};
   const port = server.port ?? options.port;
@@ -93,6 +95,7 @@ export function startServer(options: ServerOptions): RunningServer {
     async stop() {
       stopBackups();
       stopListeners();
+      stopStalled();
       stopNotices();
       stopCleanup();
       updater?.stop();

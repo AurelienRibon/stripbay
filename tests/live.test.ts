@@ -6,8 +6,9 @@ import { USER } from '../src/core/context';
 import { readLiveSessions, type LiveMap } from '../src/core/live';
 import { addEntry } from '../src/core/journal';
 import { listLiveSessions } from '../src/core/sessions';
+import { DEFAULT_EVENTS, formatTicketDetail } from '../src/core/ticket-text';
 import { createTicket, getTicketDetail } from '../src/core/tickets';
-import { agent, tempDir, testStore } from './helpers';
+import { agent, liveMap, tempDir, testStore } from './helpers';
 
 // `config` stands for ~/.claude: session files go to sessions/, transcripts to projects/.
 function readLive(config: string): LiveMap {
@@ -93,6 +94,16 @@ describe('live sessions', () => {
     });
     expect(sessions.find((session) => session.sessionId === 's2')?.live).toBeNull();
     expect(listLiveSessions(store, live)).toMatchObject([{ sessionId: 's1', ticketIds: [id] }]);
+  });
+
+  test('say in the ticket text that a running session stopped on an API error', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s1'));
+    const failed = { message: 'API Error: 500', at: '2026-11-13T09:48:16.521Z' };
+    const live = liveMap({ sessionId: 's1', status: 'shell', apiError: failed });
+    const text = formatTicketDetail(getTicketDetail(store, id, live), store.home, DEFAULT_EVENTS);
+    expect(text).toContain('sessions: s1 (running, shell, stopped on an API error)');
   });
 
   test('read the model and effort of the last answer of the main conversation', () => {
