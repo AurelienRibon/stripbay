@@ -1,5 +1,6 @@
 import type { Agent } from '../../../src/core/types';
 import { liveStatus, type LiveStatus } from '../lib/live-status';
+import type { Tone } from '../lib/meta';
 import { AGENT_WORK, type Presence } from '../lib/presence';
 
 // How an agent stands, for the Agents page: what it does, whether it hears the owner, and where that puts it on
@@ -17,6 +18,14 @@ export const GROUP_LABELS: Record<Group, string> = {
   working: 'Working',
   idle: 'Idle',
   ended: 'Ended',
+};
+
+// The color a row wears when it lands in a group.
+export const GROUP_TONES: Record<Group, Tone> = {
+  attention: 'amber',
+  working: 'green',
+  idle: 'neutral',
+  ended: 'muted',
 };
 
 export interface Standing extends LiveStatus {
@@ -41,6 +50,13 @@ export function standingOf(agent: Agent): Standing {
     trouble: trouble !== null,
     group: activity === 'stalled' || activity === 'needs-you' || trouble !== null ? 'attention' : activity,
   };
+}
+
+// A place that does not change while an agent stays in its group: by app, the agents of no app last, then by
+// name. Its last sign of life would shuffle the rows at every refresh.
+export function compareAgents(a: Agent, b: Agent): number {
+  const byApp = Number(a.app === null) - Number(b.app === null) || (a.app ?? '').localeCompare(b.app ?? '');
+  return byApp || (a.name ?? '').localeCompare(b.name ?? '') || a.sessionId.localeCompare(b.sessionId);
 }
 
 function activityOf({ live }: Agent): Activity {

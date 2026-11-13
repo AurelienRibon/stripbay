@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { Agent, AgentTicket, LiveState, TicketStatus } from '../src/core/types';
-import { standingOf } from '../web/src/agents/standing';
+import { compareAgents, standingOf } from '../web/src/agents/standing';
 import { pathTail } from '../web/src/lib/format';
 
 describe('agent standing', () => {
@@ -73,6 +73,14 @@ describe('agent standing', () => {
 
   test('a status Claude Code adds later shows as it names it, among the idle', () => {
     expect(standingOf(agent('compacting', []))).toMatchObject({ label: 'compacting', group: 'idle' });
+  });
+});
+
+describe('agent order', () => {
+  test('is by app then name, the agents of no app last, whatever they were last seen', () => {
+    const named = (name: string, app: string | null): Agent => ({ ...agent('idle', []), sessionId: name, name, app });
+    const sorted = [named('b', 'stoic'), named('z', null), named('a', 'stoic'), named('c', 'air')].sort(compareAgents);
+    expect(sorted.map((each) => each.name)).toEqual(['c', 'a', 'b', 'z']);
   });
 });
 

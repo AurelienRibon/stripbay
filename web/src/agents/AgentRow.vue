@@ -2,6 +2,7 @@
 import { Folder, GitBranch } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Agent } from '../../../src/core/types';
+import { MS } from '../app/glide';
 import AgentDot from '../components/AgentDot.vue';
 import AppDot from '../components/AppDot.vue';
 import ClaudeMark from '../components/ClaudeMark.vue';
@@ -11,12 +12,16 @@ import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
 import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { baseName, pathTail } from '../lib/format';
-import { CLOSED, KIND_META, STATUS_META } from '../lib/meta';
+import { CLOSED, KIND_META, STATUS_META, type Tone } from '../lib/meta';
 import type { Standing } from './standing';
 
 // An agent on one table row, two lines a cell: what it does and whether it hears the owner, who it is and what
 // it thinks with, its tickets and the last step it journaled, where it works, when it last gave a sign of life.
-const props = defineProps<{ agent: Agent; standing: Standing }>();
+// `landing`: it just changed group, or just came: the color it wears for a moment.
+const props = defineProps<{ agent: Agent; standing: Standing; landing?: Tone }>();
+
+const travel = `${MS.travel}ms`;
+const held = `${MS.travel + MS.hold}ms`;
 
 const TICKETS_SHOWN = 3;
 
@@ -48,17 +53,20 @@ function originOf(agent: Agent): Origin | null {
 </script>
 
 <template>
-  <tr :class="['agent', standing.activity, { trouble: standing.trouble }]">
-    <td>
+  <div
+    role="row"
+    :class="['agent', standing.activity, { trouble: standing.trouble }, landing && ['landing', `tone-${landing}`]]"
+  >
+    <div role="cell" class="cell">
       <p class="activity" :title="standing.hint">
         <AgentDot v-if="standing.presence" :presence="standing.presence" />
         <span v-else class="gone" />
         <span>{{ standing.label }}</span>
       </p>
       <p v-if="standing.detail" class="detail" :title="standing.detail">{{ standing.detail }}</p>
-    </td>
+    </div>
 
-    <td>
+    <div role="cell" class="cell">
       <p class="line name" :title="`Session ${agent.sessionId}`">
         <AppDot v-if="app" :color="app.color" :size="8" :title="app.name" />
         <span class="truncate">{{ name }}</span>
@@ -70,9 +78,9 @@ function originOf(agent: Agent): Origin | null {
         <span v-if="setup?.effort" class="effort">{{ effortLabel(setup.effort) }}</span>
         <span v-if="origin" class="truncate" :title="origin.hint">{{ origin.label }}</span>
       </p>
-    </td>
+    </div>
 
-    <td class="work">
+    <div role="cell" class="cell work">
       <p v-for="ticket in tickets" :key="ticket.id" class="line ticket">
         <span class="status" :title="STATUS_META[ticket.status].label">
           <StatusIcon :status="ticket.status" :size="13" />
@@ -90,29 +98,73 @@ function originOf(agent: Agent): Origin | null {
         <span class="truncate">{{ entry.title }}</span>
         <RelTime :at="entry.createdAt" class="when" />
       </p>
-    </td>
+    </div>
 
-    <td class="where">
+    <div role="cell" class="cell where">
       <p v-if="agent.branch" class="line mono" :title="`Branch ${agent.branch}`">
         <GitBranch /><span class="truncate">{{ agent.branch }}</span>
       </p>
       <p class="line mono" :title="agent.cwd">
         <Folder /><span class="truncate">{{ pathTail(agent.cwd) }}</span>
       </p>
-    </td>
+    </div>
 
-    <td class="active"><RelTime :at="agent.activeAt" /></td>
-  </tr>
+    <div role="cell" class="cell active"><RelTime :at="agent.activeAt" /></div>
+  </div>
 </template>
 
 <style scoped>
-td {
-  padding: 11px 0 12px 16px;
+/* A row of the grid of AgentsView.vue. Opaque, and a layer of its own: one that glides passes over the others. */
+.agent {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   border-top: 1px solid var(--line);
-  vertical-align: top;
+  background: var(--surface);
+  isolation: isolate;
 }
 
-td:last-child {
+/* Landing in another group, it wears the color of that group under its text: for the trip, a moment more for
+   the eye to find it, then the color fades. */
+.agent::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--tone-soft);
+  box-shadow: inset 3px 0 0 var(--tone);
+  opacity: 0;
+}
+
+.landing {
+  z-index: 1;
+  animation: lift v-bind(travel) var(--ease-out);
+}
+
+.landing::before {
+  animation: tint-out 2400ms ease-in v-bind(held) backwards;
+}
+
+@keyframes lift {
+  from,
+  80% {
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+@keyframes tint-out {
+  from {
+    opacity: 1;
+  }
+}
+
+.cell {
+  min-width: 0;
+  padding: 11px 0 12px 16px;
+}
+
+.cell:last-child {
   padding-right: 16px;
 }
 
