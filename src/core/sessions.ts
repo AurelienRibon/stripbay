@@ -1,8 +1,8 @@
 import type { Caller } from './context';
 import { writeTx, type Store } from './db';
 import { isListening } from './listeners';
-import type { LiveMap } from './live';
-import type { LiveSession, TicketSession } from './types';
+import type { LiveMap, RunningSession } from './live';
+import type { LiveSession, LiveState, TicketSession } from './types';
 
 const MAIN_BRANCHES = new Set(['main', 'master']);
 
@@ -128,8 +128,11 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
     seenEventId: row.seen_event,
     listening: isListening(row.listener_pid),
     claimed: row.claimed === 1,
-    live: running
-      ? { pid: running.pid, status: running.status, name: running.name, jobId: running.jobId, setup: running.setup }
-      : null,
+    live: running ? liveState(running) : null,
   };
+}
+
+function liveState(running: RunningSession): LiveState {
+  const { pid, status, name, jobId, setup, apiError } = running;
+  return { pid, status, name, jobId, setup, apiError };
 }

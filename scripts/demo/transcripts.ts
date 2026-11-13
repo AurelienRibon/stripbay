@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { transcriptPath } from '../../src/core/agent-setup';
+import { transcriptPath } from '../../src/core/transcript-tail';
 import type { Store } from '../../src/core/db';
 import type { AgentSetup } from '../../src/core/types';
 import { isRecord } from '../../src/core/validate';
