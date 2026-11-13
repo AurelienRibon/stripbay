@@ -123,6 +123,37 @@ describe('approving a ticket', () => {
     expect(after.open).toEqual([]);
   });
 
+  test('shows an agent fixing the blocker until it changes, journaled once', async () => {
+    const { store, host } = setup(PR_1);
+    host.set(PR_1, { mergeable: 'conflicting' });
+    const id = inReview(store, 'Chart', PR_1);
+    const early = await runCli(store.home, ['fixing', id], { sessionId: AGENT.sessionId });
+    expect(early.stderr).toContain('nothing to fix');
+    setStatus(store, id, 'done', USER);
+    await sync(store, host);
+    const blocked = checkOwnerActions(store, [id], null);
+
+    const fixing = await runCli(store.home, ['fixing', id], { sessionId: AGENT.sessionId });
+    expect(fixing.stdout).toBe('PR #1 shown as being fixed: conflict\n');
+    await runCli(store.home, ['fixing', id], { sessionId: AGENT.sessionId });
+    expect(ticketPrs(store, id)[0]?.fixingSince).not.toBeNull();
+    const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.title.startsWith('Fixing'));
+    expect(events.map((event) => [event.kind, event.author, event.title])).toEqual([
+      ['system', 'agent', 'Fixing PR #1: conflict'],
+    ]);
+    expect(checkOwnerActions(store, [id], blocked.since).actions).toEqual([]);
+    expect(listTickets(store, { mergeBlocked: true }, NO_LIVE)).toEqual([]);
+    expect(listAppsWithCounts(store)[0]?.unmerged).toBe(0);
+
+    host.set(PR_1, { mergeable: 'mergeable', checks: 'failing' });
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]).toMatchObject({ mergeBlocker: 'CI failed', fixingSince: null });
+    await runCli(store.home, ['fixing', id], { sessionId: AGENT.sessionId });
+    host.set(PR_1, { checks: 'passing' });
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'merged', mergeBlocker: null, fixingSince: null });
+  });
+
   test('waits for a running CI, does not force a red one, merges once it is green', async () => {
     const { store, host } = setup(PR_1);
     host.set(PR_1, { checks: 'pending' });

@@ -7,10 +7,9 @@ import {
   AGENT_MODELS,
   type AgentEffort,
   type AgentLaunch,
-  type TicketDetail,
+  type Ticket,
 } from '../../../src/core/types';
 import OptionMenu from '../components/OptionMenu.vue';
-import { useReturnToList } from '../composables/leave';
 import { requestRefresh } from '../composables/live';
 import { attempt, showToast } from '../composables/toast';
 import { EFFORT_LABELS } from '../lib/agent-setup';
@@ -18,12 +17,12 @@ import { fetchAgentPresets, launchAgent } from '../lib/api';
 
 // Starts a Claude Code agent on the ticket, on the model and at the effort set here: the card says all of
 // what will run. The choice is kept for the next ticket, and the setups launched most are one click away.
-const props = defineProps<{ ticket: TicketDetail }>();
+// `leave`: launching ends the visit of where the card is shown (the ticket's page, the popover of the list).
+const props = defineProps<{ ticket: Pick<Ticket, 'id'>; leave: () => void | Promise<void> }>();
 
 const choice = ref(storedChoice());
 const presets = ref<AgentLaunch[]>([]);
 const launching = ref(false);
-const returnToList = useReturnToList();
 
 onMounted(async () => (presets.value = (await attempt(fetchAgentPresets)) ?? []));
 
@@ -40,12 +39,11 @@ function isChosen(preset: AgentLaunch): boolean {
   return preset.model === choice.value.model && preset.effort === choice.value.effort;
 }
 
-// From the app's list, where the user sees the ticket move to Doing as the agent takes it.
 async function launch(): Promise<void> {
-  const { id, app } = props.ticket;
+  const { id } = props.ticket;
   const options = { ...choice.value };
   launching.value = true;
-  await returnToList(app);
+  await props.leave();
   const launched = await attempt(() => launchAgent(id, options));
   launching.value = false;
   if (!launched) return;

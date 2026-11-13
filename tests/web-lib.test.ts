@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
+import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
-import type { Author, EventKind, LiveState, TicketEvent, TicketSession } from '../src/core/types';
+import type { Author, EventKind, LiveState, PullRequest, TicketEvent, TicketSession } from '../src/core/types';
+import { mergeProgress } from '../web/src/lib/prs';
 import { latestDelivery, resumeCommand } from '../web/src/ticket/sessions';
 
 describe('web helpers', () => {
@@ -18,6 +20,16 @@ describe('web helpers', () => {
     expect(latestDelivery(events, [behind])).toBeNull();
     expect(latestDelivery(events, [caught, behind])).toEqual({ eventId: 3, to: [caught] });
     expect(latestDelivery([event(1, 'system')], [caught])).toBeNull();
+  });
+});
+
+describe('merge progress', () => {
+  test('a blocker an agent is fixing needs nobody else: amber, a conflict told apart', () => {
+    const blocked = approvedPr('conflict', null);
+    expect(mergeProgress(blocked, [])).toEqual({ label: 'Not merged: conflict', tone: 'red' });
+    const resolving = approvedPr('conflict', '2026-01-01T10:00:00Z');
+    expect(mergeProgress(resolving, [])).toEqual({ label: 'Resolving conflict', tone: 'amber', working: true });
+    expect(mergeProgress(approvedPr('CI failed', '2026-01-01T10:00:00Z'), []).label).toBe('Fixing: CI failed');
   });
 });
 
@@ -69,6 +81,26 @@ describe('non-breaking spaces', () => {
   });
 });
 
+describe('quick launch popover', () => {
+  const viewport = { width: 1440, height: 900 };
+  const card = { width: 288, height: 220 };
+  const button = (top: number) => ({ top, bottom: top + 26, left: 1300, right: 1380 });
+
+  test('opens above the button, its right edge on the button, its caret on the middle', () => {
+    expect(popoverSpot(button(500), card, viewport)).toEqual({ side: 'above', offset: 408, left: 1092, caret: 248 });
+  });
+
+  test('opens below when there is no room above, above again when there is more room there', () => {
+    expect(popoverSpot(button(100), card, viewport)).toMatchObject({ side: 'below', offset: 134 });
+    expect(popoverSpot(button(100), card, { ...viewport, height: 180 })).toMatchObject({ side: 'above' });
+  });
+
+  test('stays inside the viewport, its caret off the corners', () => {
+    const near = { top: 500, bottom: 526, left: 0, right: 40 };
+    expect(popoverSpot(near, card, viewport)).toMatchObject({ left: 8, caret: 16 });
+  });
+});
+
 function ticketSession(sessionId: string, seenEventId: number): TicketSession {
   const at = '2026-01-01T00:00:00.000Z';
   return {
@@ -92,4 +124,21 @@ function running(status: string): LiveState {
 
 function event(id: number, kind: EventKind, author: Author = 'user'): TicketEvent {
   return { id, ticketId: 'STOIC-1', kind, author, title: '', body: '', sessionId: null, artifacts: [], createdAt: '' };
+}
+
+function approvedPr(mergeBlocker: string, fixingSince: string | null): PullRequest {
+  return {
+    url: 'https://github.com/acme/stoic/pull/1',
+    number: 1,
+    title: 'Chart',
+    state: 'open',
+    checks: 'passing',
+    review: 'none',
+    mergeable: mergeBlocker === 'conflict' ? 'conflicting' : 'mergeable',
+    links: [{ ticketId: 'STOIC-1', approved: true }],
+    mergeBlocker,
+    fixingSince,
+    refreshedAt: '2026-01-01T10:00:00Z',
+    refreshError: null,
+  };
 }
