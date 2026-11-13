@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { TriangleAlert } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import type { Artifact, TicketPatch } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
 import EntryComposer from '../components/EntryComposer.vue';
@@ -40,6 +41,18 @@ const missing = computed(
   () => detail.notFound.value || (detail.data.value !== undefined && !ticket.value && !apps.loading.value),
 );
 const app = computed(() => (ticket.value ? appsByKey.value.get(ticket.value.app) : undefined));
+
+// An id the ticket had under a former prefix of its app finds it: the address takes its current one.
+const route = useRoute();
+const router = useRouter();
+watch(
+  () => detail.data.value?.id,
+  (id) => {
+    if (id && id !== props.ticketId.toUpperCase())
+      void router.replace({ name: 'ticket', params: { ticketId: id }, query: route.query, hash: route.hash });
+  },
+  { immediate: true },
+);
 usePageTitle(() => (ticket.value ? `${ticket.value.id} ${ticket.value.title}` : props.ticketId.toUpperCase()));
 
 // Overlays are query parameters (?media=<artifact id>, ?report=<artifact id>): deep-linkable.
