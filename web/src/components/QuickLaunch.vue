@@ -71,7 +71,7 @@ function place(): void {
       title="Launch an agent on this ticket"
       @click="toggle"
     >
-      <Play />Launch
+      <Play /><span class="label">Launch</span>
     </button>
     <div
       ref="popover"

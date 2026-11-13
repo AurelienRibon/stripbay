@@ -213,5 +213,10 @@ async function setPriority(priority: Priority): Promise<void> {
   .row {
     grid-template-columns: 24px 76px 24px 16px minmax(0, 1fr) auto 64px;
   }
+
+  /* The shorter time leaves room for the icon of the launch button only. */
+  .quick :deep(.label) {
+    display: none;
+  }
 }
 </style>
