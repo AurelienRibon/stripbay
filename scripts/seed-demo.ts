@@ -25,6 +25,7 @@ import {
   type DemoTicket,
   type Step,
 } from './demo/tickets';
+import { writeTranscript } from './demo/transcript';
 
 // Wipes $DOCKET_HOME and fills it with demo data to develop and screenshot the web UI:
 //   DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts
@@ -62,7 +63,7 @@ for (const action of actions) play(store, action, ids, asset);
 await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
 for (const [launch, times] of DEMO_LAUNCHES) for (let i = 0; i < times; i++) recordLaunch(store, launch);
-writeLiveSessions(join(home, 'claude', 'sessions'));
+writeLiveSessions(join(home, 'claude'));
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
   DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_GH=${DEMO_GH} DOCKET_CLAUDE=${DEMO_CLAUDE} \\
@@ -142,18 +143,19 @@ function alignDates(store: Store, ticketId: string): void {
   );
 }
 
-// Claude Code writes one <pid>.json per running session. pid 1 always exists (kill(1, 0) answers EPERM,
-// which Docket reads as alive), so these sessions look live for as long as the files exist. The sessions
-// of tickets run in the background, as Docket launches them (the demo claude stops them), the others in a
-// terminal.
-function writeLiveSessions(dir: string): void {
+// Claude Code writes one sessions/<pid>.json per running session. pid 1 always exists (kill(1, 0) answers
+// EPERM, which Docket reads as alive), so these sessions look live for as long as the files exist. The
+// sessions of tickets run in the background, as Docket launches them (the demo claude stops them), the others
+// in a terminal. Their transcripts tell the model and effort they run with.
+function writeLiveSessions(config: string): void {
+  const dir = join(config, 'sessions');
   mkdirSync(dir, { recursive: true });
   const tracked = Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => {
     if (!session.live) return [];
     const id = sessionId(key);
-    return [
-      { sessionId: id, name: session.name, cwd: projectDir(session.app), status: session.live, jobId: id.slice(0, 8) },
-    ];
+    const cwd = projectDir(session.app);
+    if (session.setup) writeTranscript(config, id, cwd, session.setup);
+    return [{ sessionId: id, name: session.name, cwd, status: session.live, jobId: id.slice(0, 8) }];
   });
   const untracked = UNTRACKED_SESSIONS.map((session) => ({ ...session, cwd: projectDir(session.dir), jobId: null }));
   [...tracked, ...untracked].forEach((session, index) => {

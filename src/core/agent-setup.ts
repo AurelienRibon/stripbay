@@ -25,7 +25,7 @@ export function readAgentSetup(projectsDir: string, sessionId: string, cwd: stri
 
 // Claude Code files a transcript under the folder the session runs in, every character but letters and
 // digits turned into a dash.
-function transcriptPath(projectsDir: string, sessionId: string, cwd: string): string {
+export function transcriptPath(projectsDir: string, sessionId: string, cwd: string): string {
   return join(projectsDir, cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
 }
 

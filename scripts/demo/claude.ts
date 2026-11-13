@@ -1,10 +1,12 @@
 #!/usr/bin/env bun
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeTranscript } from './transcript';
 
 // The Claude Code of the demo: answers `claude --bg ...`, `claude agents --json`, `claude stop <id>` and
 // `claude rm <id>` without starting any agent. A launched session is a file in $CLAUDE_CONFIG_DIR/sessions, so
-// the demo shows it as running, and does nothing; stopping or removing it deletes the file. Serve the demo with
+// the demo shows it as running, and does nothing; stopping or removing it deletes the file. Its transcript
+// holds one answer, on the model and at the effort it was launched with. Serve the demo with
 // DOCKET_CLAUDE pointing here: the real one would start a real agent, whose `docket` is the owner's.
 
 interface DemoAgent {
@@ -13,8 +15,8 @@ interface DemoAgent {
 }
 
 const args = Bun.argv.slice(2);
-const config = process.env.CLAUDE_CONFIG_DIR;
-if (!config) fail('The demo claude needs CLAUDE_CONFIG_DIR, where the demo keeps its sessions');
+const config =
+  process.env.CLAUDE_CONFIG_DIR || fail('The demo claude needs CLAUDE_CONFIG_DIR, where the demo keeps its sessions');
 const agentsFile = join(config, 'demo-agents.json');
 const sessions = join(config, 'sessions');
 
@@ -31,6 +33,7 @@ function start(): void {
   // pid 1 always exists, so Docket reads the session as alive (see seed-demo.ts).
   const session = { pid: 1, sessionId, cwd: process.cwd(), name: `demo agent ${id}`, status: 'busy', jobId: id };
   writeFileSync(join(sessions, `agent-${id}.json`), JSON.stringify({ ...session, updatedAt: Date.now() }));
+  writeTranscript(config, sessionId, session.cwd, { model: option('--model'), effort: option('--effort') });
   writeFileSync(agentsFile, JSON.stringify([...agents(), { id, sessionId }]));
   console.log(`backgrounded · ${id} · demo agent`);
 }
@@ -50,6 +53,11 @@ function remove(id: string): void {
   writeFileSync(agentsFile, JSON.stringify(agents().filter((agent) => agent.id !== id)));
   rmSync(join(sessions, `agent-${id}.json`), { force: true });
   console.log(`removed ${id}`);
+}
+
+// The value of `--model` or `--effort`, as the launcher passes them. Only the demo reads them back.
+function option(name: string): string {
+  return args[args.indexOf(name) + 1] ?? '';
 }
 
 function agents(): DemoAgent[] {

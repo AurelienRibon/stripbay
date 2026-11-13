@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { transcriptPath } from '../src/core/agent-setup';
 import { USER } from '../src/core/context';
 import { readLiveSessions } from '../src/core/live';
 import { addEntry } from '../src/core/journal';
@@ -16,9 +17,9 @@ function sessionFile(config: string, pid: number, fields: object): void {
 }
 
 function transcript(config: string, cwd: string, sessionId: string, entries: object[]): void {
-  const dir = join(config, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `${sessionId}.jsonl`), entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+  const path = transcriptPath(join(config, 'projects'), sessionId, cwd);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
 }
 
 function answer(model: string, effort: string | null, fields: object = {}): object {
