@@ -3,13 +3,20 @@ import { computed } from 'vue';
 import { isLaunchable } from '../../../src/core/launch-rules';
 import type { TicketDetail } from '../../../src/core/types';
 import CopyButton from '../components/CopyButton.vue';
+import { useOverlay } from '../composables/overlay';
 import AgentLauncher from './AgentLauncher.vue';
+import ConversationPanel from './ConversationPanel.vue';
 import SessionItem from './SessionItem.vue';
 
 // Everything about the agents of the ticket, in one place: the launcher while an agent can start, the
-// sessions that worked on it (latest first), and a prompt to start one by hand. A launched session takes
-// the launcher's slot and lights up, so the eye follows the swap.
+// sessions that worked on it (latest first) with their conversation, and a prompt to start one by hand.
+// A launched session takes the launcher's slot and lights up, so the eye follows the swap.
 const props = defineProps<{ ticket: TicketDetail }>();
+
+const conversation = useOverlay('conversation');
+const conversationSession = computed(
+  () => props.ticket.sessions.find((session) => session.sessionId === conversation.value.value) ?? null,
+);
 
 // A ticket still to do, or one in progress whose agent is gone.
 const launchable = computed(
@@ -36,6 +43,7 @@ const launchable = computed(
       title="A prompt to paste in a Claude Code session"
       class="prompt"
     />
+    <ConversationPanel :session="conversationSession" @close="conversation.close()" />
   </section>
 </template>
 

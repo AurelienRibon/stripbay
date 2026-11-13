@@ -5,7 +5,12 @@ import { onMounted, ref, watch } from 'vue';
 // ask the owner to close (`close`), which keeps the open state in one place (the URL, usually). A click
 // counts on the backdrop only when it also started there: a text selection released outside does not.
 // `keep` leaves the content mounted while closed, so what was typed in it survives a close.
-const props = defineProps<{ open: boolean; label: string; size?: 'small' | 'medium' | 'full'; keep?: boolean }>();
+const props = defineProps<{
+  open: boolean;
+  label: string;
+  size?: 'small' | 'medium' | 'full' | 'side';
+  keep?: boolean;
+}>();
 const emit = defineEmits<{ close: [] }>();
 
 const dialog = ref<HTMLDialogElement>();
@@ -104,6 +109,24 @@ function onClick(event: MouseEvent): void {
   background: transparent;
   box-shadow: none;
   overflow: visible;
+}
+
+/* A sheet along the right edge, full height: the page it opens from stays in sight on its left. */
+.modal-side {
+  width: min(640px, calc(100vw - 32px));
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0 0 0 auto;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  transform: translateX(32px);
+}
+
+@starting-style {
+  .modal-side[open] {
+    transform: translateX(32px);
+  }
 }
 
 .modal-full::backdrop {
