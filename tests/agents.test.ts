@@ -23,6 +23,7 @@ describe('agents', () => {
     claimTicket(store, open, agent('s1', 'fix/open'), NO_LIVE);
     claimTicket(store, closed, agent('s1', 'fix/closed'), NO_LIVE);
     setStatus(store, closed, 'done', USER);
+    store.db.run(`UPDATE sessions SET last_seen_at = '2026-01-01T00:00:00.000Z' WHERE ticket_id = ?`, [open]);
     const live = liveMap({ sessionId: 's1', name: 'stoic - open', cwd: '/work', status: 'busy', jobId: 'job1' });
 
     const [found, ...others] = listAgents(store, live);
