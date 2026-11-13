@@ -199,8 +199,10 @@ again. `$DOCKET_CLAUDE` overrides the `claude` binary.
 
 The agent starts with all it needs, so its first turn is already work:
 
-- A git worktree of its own, `<repository>/.claude/worktrees/<ticket id>`, on a branch named after the ticket and
-  cut from the default branch of `origin`, fetched at that moment. One left by an earlier agent is taken as it is.
+- A git worktree of its own, `<repository>/.claude/worktrees/<branch>`, on a branch that reads on GitHub: the ticket
+  id, then a few English words from the quick add rewrite (`dock-40-readable-branch-names`), or else the first words
+  of the title. It is cut from the default branch of `origin`, fetched at that moment. A worktree or branch the
+  ticket already has (its id, alone or followed by words) is taken as it is, whatever the title became.
   When the first folder of the app is in no git repository (several repositories side by side), the agent starts
   in that folder and makes its worktree where it works.
 - A prompt that is the `/docket` command followed by the ticket as `docket show` prints it: Claude Code loads the

@@ -116,6 +116,7 @@ export interface Ticket {
   body: string; // markdown
   tags: string[];
   branch: string | null;
+  slug: string | null; // a few English words naming it, for its branch: chart-flicker-on-phones
   createdBy: Author;
   createdAt: string;
   updatedAt: string;

@@ -10,7 +10,7 @@ import { seenEventId } from '../src/core/sessions';
 import { getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 6;
+const CURRENT_VERSION = 7;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -140,6 +140,23 @@ describe('schema upgrade', () => {
       { model: 'claude-opus-5-5', effort: 'xhigh' },
       { model: 'claude-fable-5-2', effort: 'medium' },
     ]);
+  });
+
+  test('gives the tickets of a version 6 database no slug: their branch is named from the title', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v6.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 6');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, branch, created_by, created_at, updated_at)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'stoic-1', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', branch: 'stoic-1', slug: null });
   });
 
   test.each([1, 2, 3] as const)(

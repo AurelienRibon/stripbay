@@ -1,3 +1,4 @@
+import { slugify } from './branch-name';
 import { DOCKET, USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent } from './events';
@@ -16,6 +17,7 @@ export interface TicketRewrite {
   body: string; // markdown, may be empty when the typed line already says it all
   type: TicketType;
   priority: Priority;
+  slug: string; // English words naming it in its branch: chart-flicker-on-phones
 }
 
 // The settings the quick add bar left on auto: the model picks them, the others keep the owner's choice.
@@ -46,15 +48,16 @@ export function typedText(typed: Pick<Ticket, 'title' | 'body'>): string {
   return typed.body ? `${typed.title}\n${typed.body}` : typed.title;
 }
 
-// The typed line stays in the timeline.
+// The typed line stays in the timeline. The slug goes with the title it names: a ticket left as typed gets its
+// branch name from the title.
 function reword(store: Store, typed: Ticket, rewrite: TicketRewrite, at: string): boolean {
   const title = rewrite.title.trim();
   const body = rewrite.body.trim();
   if (!title || title.length > MAX_TITLE_LENGTH) return false;
   if (title === typed.title && !body) return false;
   const { changes } = store.db
-    .query('UPDATE tickets SET title = ?, body = ? WHERE id = ? AND title = ? AND body = ?')
-    .run(title, body, typed.id, typed.title, typed.body);
+    .query('UPDATE tickets SET title = ?, body = ?, slug = ? WHERE id = ? AND title = ? AND body = ?')
+    .run(title, body, slugify(rewrite.slug) || null, typed.id, typed.title, typed.body);
   if (!changes) return false;
   insertEvent(store, typed.id, { kind: 'system', title: REWRITTEN, body: typedText(typed) }, USER, at);
   return true;

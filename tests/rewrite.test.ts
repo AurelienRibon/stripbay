@@ -13,18 +13,20 @@ const REWRITE: TicketRewrite = {
   body: 'Switching tabs replays the transition.\n',
   type: 'bug',
   priority: 'high',
+  slug: ' Chart switch_Glitch ',
 };
 const AUTO = { type: true, priority: true };
 const CHOSEN = { type: false, priority: false };
 
 describe('quick add rewrite', () => {
-  test('replaces the typed line and keeps it in the timeline', () => {
+  test('replaces the typed line and keeps it in the timeline, with words for the branch', () => {
     const store = testStore();
     const typed = createTicket(store, { app: 'stoic', title: 'chart glitches when switching tabs on phone' }, USER);
     expect(applyRewrite(store, typed, REWRITE, CHOSEN)).toBe(true);
     expect(getTicket(store, typed.id)).toMatchObject({
       title: 'Chart switch glitches on phones',
       body: 'Switching tabs replays the transition.',
+      slug: 'chart-switch-glitch',
     });
     expect(listEvents(store, typed.id).at(-1)).toMatchObject({ kind: 'system', author: 'user', body: typed.title });
   });
@@ -34,7 +36,7 @@ describe('quick add rewrite', () => {
     const renamed = createTicket(store, { app: 'stoic', title: 'a' }, USER);
     updateTicket(store, renamed.id, { title: 'Renamed by hand' }, USER);
     expect(applyRewrite(store, renamed, REWRITE, CHOSEN)).toBe(false);
-    expect(getTicket(store, renamed.id).title).toBe('Renamed by hand');
+    expect(getTicket(store, renamed.id)).toMatchObject({ title: 'Renamed by hand', slug: null });
 
     const described = createTicket(store, { app: 'stoic', title: 'b' }, USER);
     updateTicket(store, described.id, { body: 'Written by hand' }, USER);
@@ -72,10 +74,20 @@ describe('quick add rewrite', () => {
   test('sets them on a line that needs no rewording', () => {
     const store = testStore();
     const typed = createTicket(store, { app: 'stoic', title: 'Fix the typo in the README' }, USER);
-    expect(applyRewrite(store, typed, { title: typed.title, body: '', type: 'chore', priority: 'low' }, AUTO)).toBe(
-      true,
-    );
-    expect(getTicket(store, typed.id)).toMatchObject({ title: typed.title, type: 'chore', priority: 'low' });
+    const rewrite: TicketRewrite = {
+      title: typed.title,
+      body: '',
+      type: 'chore',
+      priority: 'low',
+      slug: 'readme-typo',
+    };
+    expect(applyRewrite(store, typed, rewrite, AUTO)).toBe(true);
+    expect(getTicket(store, typed.id)).toMatchObject({
+      title: typed.title,
+      type: 'chore',
+      priority: 'low',
+      slug: null,
+    });
     expect(listEvents(store, typed.id)).toHaveLength(1);
   });
 

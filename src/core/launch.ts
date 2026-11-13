@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { recordLaunch } from './agent-presets';
 import { getApp } from './apps';
+import { branchName } from './branch-name';
 import { claimTicket, runningHolder } from './claim';
 import { USER, type AgentCaller } from './context';
 import { nowIso, writeTx, type Store } from './db';
@@ -14,8 +15,9 @@ import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket, type TicketDetail } f
 
 // Starts Claude Code sessions that work on their own, in the background.
 export interface AgentLauncher {
-  // A git worktree named `name` for a session to work in, when `folder` is in a repository. Null otherwise.
-  worktree(folder: string, name: string): Promise<Worktree | null>;
+  // A git worktree for a session to work on the ticket `id` (dock-40) in, when `folder` is in a repository: the
+  // one the ticket already has, else a new one named `name`. Null when there is no repository.
+  worktree(folder: string, id: string, name: string): Promise<Worktree | null>;
   // Starts a session in `cwd` on the prompt, and resolves to its session id.
   launch(request: LaunchRequest): Promise<string>;
 }
@@ -43,7 +45,7 @@ export async function launchAgent(
   const ticket = getTicket(store, ref);
   checkLaunchable(store, ticket, readLive());
   const folder = appFolder(store, ticket);
-  const worktree = await launcher.worktree(folder, ticket.id.toLowerCase());
+  const worktree = await launcher.worktree(folder, ticket.id.toLowerCase(), branchName(ticket));
   const cwd = worktree?.cwd ?? folder;
   const prompt = agentPrompt(getTicketDetail(store, ticket.id, readLive()), worktree !== null, store.home);
   const sessionId = await launcher.launch({ ...options, cwd, prompt });

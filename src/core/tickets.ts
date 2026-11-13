@@ -205,6 +205,7 @@ interface TicketRow {
   body: string;
   tags: string;
   branch: string | null;
+  slug: string | null;
   created_by: Author;
   created_at: string;
   updated_at: string;
@@ -278,6 +279,7 @@ function toTicket(row: TicketRow): Ticket {
     body: row.body,
     tags: parseStringList(row.tags),
     branch: row.branch,
+    slug: row.slug,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
