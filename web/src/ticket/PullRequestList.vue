@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RefreshCw } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { isUnmerged } from '../../../src/core/pr-rules';
 import type { PullRequest, TicketDetail } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
@@ -11,8 +11,11 @@ import { refreshPrs } from '../lib/api';
 import { PR_STATE_META, prFacts } from '../lib/prs';
 
 // The pull requests of the ticket with their state, CI, reviews and conflicts, as the server last read
-// them on GitHub. Opening the ticket reads them again, and so does the button.
+// them on GitHub. Opening the ticket reads them again, so does the button, and so does a timer while the
+// tab is visible and one of them may still change.
 const props = defineProps<{ ticket: TicketDetail }>();
+
+const AUTO_REFRESH_MS = 15_000;
 
 const refreshing = ref(false);
 const lastRead = computed(
@@ -24,12 +27,18 @@ const lastRead = computed(
       .at(-1) ?? null,
 );
 
-async function refresh(): Promise<void> {
+// The button reports a failure, the timer does not: it would toast every tick while the server is down.
+async function refresh({ quiet = false } = {}): Promise<void> {
   if (refreshing.value) return;
   refreshing.value = true;
-  const done = await attempt(() => refreshPrs(props.ticket.id));
+  const read = () => refreshPrs(props.ticket.id);
+  const done = await (quiet ? read().catch(() => null) : attempt(read));
   refreshing.value = false;
   if (done) requestRefresh();
+}
+
+function refreshIfOpen(options: { quiet?: boolean } = {}): void {
+  if (props.ticket.prs.some(isUnmerged)) void refresh(options);
 }
 
 // Tickets of hidden private apps stay out of sight here too.
@@ -41,11 +50,14 @@ function otherTickets(pr: PullRequest): string[] {
 
 watch(
   () => props.ticket.id,
-  () => {
-    if (props.ticket.prs.some(isUnmerged)) void refresh();
-  },
+  () => refreshIfOpen(),
   { immediate: true },
 );
+
+const timer = setInterval(() => {
+  if (!document.hidden) refreshIfOpen({ quiet: true });
+}, AUTO_REFRESH_MS);
+onBeforeUnmount(() => clearInterval(timer));
 </script>
 
 <template>
@@ -59,7 +71,7 @@ watch(
         :disabled="refreshing"
         :title="refreshing ? 'Reading GitHub' : 'Read GitHub again'"
         aria-label="Refresh the pull requests"
-        @click="refresh"
+        @click="refresh()"
       >
         <RefreshCw :class="{ spinning: refreshing }" />
       </button>
