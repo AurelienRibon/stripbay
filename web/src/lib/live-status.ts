@@ -1,6 +1,6 @@
 // What a running Claude Code session is doing, in plain words, from the status it writes in its session file.
-// Only `busy` is a turn under way, the one state where its dot pings. `shell` is a turn over while a background
-// command still runs: an agent watching its ticket with `docket wait --follow`, a dev server.
+// Its dot pings green on `busy`, a turn under way, and amber on `waiting`, stopped on the owner. `shell` is a
+// turn over while a background command still runs: an agent watching its ticket with `docket wait --follow`.
 export interface LiveStatus {
   label: string;
   hint: string;
