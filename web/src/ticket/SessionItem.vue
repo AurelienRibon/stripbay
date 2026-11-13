@@ -1,39 +1,50 @@
 <script setup lang="ts">
-import { MessageSquareText } from 'lucide-vue-next';
+import { Folder, GitBranch, MessageSquareText } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
+import ClaudeMark from '../components/ClaudeMark.vue';
 import CopyButton from '../components/CopyButton.vue';
 import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
+import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
 import { resumeCommand, sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
-// A Claude Code session that worked on the ticket: its conversation, the command that resumes it and,
-// while it runs in the background, a way to stop it.
+// A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state and,
+// while it runs, the model and effort it thinks with. Then where it works, and last its conversation, the
+// command that resumes it and, in the background, a way to stop it. Nothing is cut: a long name or branch wraps.
 const props = defineProps<{ session: TicketSession }>();
 
 const command = computed(() => resumeCommand(props.session));
+const status = computed(() => (props.session.live ? liveStatus(props.session.live.status) : null));
+const setup = computed(() => props.session.live?.setup ?? null);
 const conversation = useOverlay('conversation');
 </script>
 
 <template>
   <div :class="['session', { live: session.live }]">
-    <div class="head">
-      <LiveDot v-if="session.live" :status="session.live.status" />
-      <span v-else class="ended" />
-      <span class="name truncate" :title="session.sessionId">{{ sessionLabel(session) }}</span>
-      <span v-if="session.live" class="state" :title="liveStatus(session.live.status).hint">
-        {{ liveStatus(session.live.status).label }}
-      </span>
-      <span v-else class="state">ended</span>
+    <div class="who">
+      <p class="name" :title="session.sessionId">{{ sessionLabel(session) }}</p>
+      <p class="state">
+        <LiveDot v-if="session.live" :status="session.live.status" />
+        <span v-else class="ended" />
+        <span class="status" :title="status?.hint">{{ status?.label ?? 'ended' }}</span>
+        <span class="seen">· last seen <RelTime :at="session.lastSeenAt" /></span>
+      </p>
+      <p v-if="setup" class="setup">
+        <span :class="['model', modelTone(setup.model)]" :title="setup.model">
+          <ClaudeMark />{{ modelName(setup.model) }}
+        </span>
+        <span v-if="setup.effort">{{ effortLabel(setup.effort) }} effort</span>
+      </p>
     </div>
-    <p class="where mono truncate" :title="session.cwd">
-      {{ tildePath(session.cwd) }}<template v-if="session.branch"> on {{ session.branch }}</template>
-    </p>
-    <p class="seen">Last seen <RelTime :at="session.lastSeenAt" /></p>
+    <div class="where mono">
+      <p v-if="session.branch" class="line" title="Branch"><GitBranch />{{ session.branch }}</p>
+      <p class="line" :title="session.cwd"><Folder />{{ tildePath(session.cwd) }}</p>
+    </div>
     <div class="actions">
       <button
         type="button"
@@ -54,17 +65,34 @@ const conversation = useOverlay('conversation');
 .session {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s2);
   padding: 10px 12px 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
 }
 
-.head {
+.who,
+.where {
   display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.name {
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.state,
+.setup {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0 6px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
 }
 
 .ended {
@@ -75,19 +103,33 @@ const conversation = useOverlay('conversation');
   border-radius: 50%;
 }
 
-.name {
-  flex: 1;
-  font-weight: 600;
-}
-
-.state {
-  color: var(--ink-3);
-  font-size: var(--text-xs);
+.status {
   font-weight: 500;
 }
 
-.live .state {
+.live .status {
   color: var(--green);
+}
+
+.setup {
+  margin-top: 2px;
+}
+
+.model {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--tone-soft);
+  color: var(--tone);
+  font-weight: 600;
+}
+
+.model svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
 }
 
 .where {
@@ -95,15 +137,26 @@ const conversation = useOverlay('conversation');
   font-size: 11.5px;
 }
 
-.seen {
-  color: var(--ink-3);
-  font-size: var(--text-xs);
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.line svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 2px;
+  color: var(--ink-4);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  margin: 4px -8px 0;
+  margin: 0 -8px;
 }
 
 .stop {

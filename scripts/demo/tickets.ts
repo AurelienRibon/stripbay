@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { EventKind, Priority, TicketStatus, TicketType } from '../../src/core/types';
+import type { AgentLaunch, EventKind, Priority, TicketStatus, TicketType } from '../../src/core/types';
 import type { AssetName } from './assets';
 
 // The demo content: six apps, their agent sessions and 25 tickets told as a sequence of steps.
@@ -20,6 +20,7 @@ export interface DemoSession {
   app: string;
   branch: string | null;
   live?: 'busy' | 'waiting' | 'shell' | 'idle'; // running right now, as Claude Code reports it
+  setup?: AgentLaunch; // the model and effort a running session thinks with
 }
 
 export type Step =
@@ -87,19 +88,49 @@ export const DEMO_APPS: DemoApp[] = [
 ];
 
 export const DEMO_SESSIONS: Record<string, DemoSession> = {
-  'stoic-chart': { name: 'stoic-chart-flicker', app: 'stoic', branch: 'fix/mood-chart-flicker', live: 'shell' },
+  'stoic-chart': {
+    name: 'stoic-chart-flicker',
+    app: 'stoic',
+    branch: 'fix/mood-chart-flicker',
+    live: 'shell',
+    setup: { model: 'claude-opus-5-5', effort: 'xhigh' },
+  },
   'stoic-export': { name: 'stoic-pdf-export', app: 'stoic', branch: 'feat/pdf-export' },
-  'stoic-android': { name: 'stoic-android-15', app: 'stoic', branch: 'fix/android-15-crash', live: 'busy' },
+  'stoic-android': {
+    name: 'stoic - android 15 crash at launch after 2.4.0',
+    app: 'stoic',
+    branch: 'fix/android-15-crash-expo-notifications',
+    live: 'busy',
+    setup: { model: 'claude-fable-5-2', effort: 'high' },
+  },
   'stoic-sdk': { name: 'stoic-sdk-54', app: 'stoic', branch: 'chore/expo-sdk-54' },
   'air-energy-1': { name: 'air-energy', app: 'airbuilding', branch: 'feat/energy-dashboard' },
   'air-energy-2': { name: 'air-energy-tests', app: 'airbuilding', branch: 'feat/energy-dashboard' },
   'air-mail': { name: 'air-duplicate-mails', app: 'airbuilding', branch: 'fix/duplicate-notifications' },
-  'air-uuid': { name: 'air-uuid-migration', app: 'airbuilding', branch: 'chore/tenant-uuids', live: 'idle' },
+  'air-uuid': {
+    name: 'air-uuid-migration',
+    app: 'airbuilding',
+    branch: 'chore/tenant-uuids',
+    live: 'idle',
+    setup: { model: 'claude-sonnet-5-5', effort: 'medium' },
+  },
   'air-dates': { name: 'air-dates', app: 'airbuilding', branch: 'fix/lease-dates' },
-  'loto-stats': { name: 'loto-stats', app: 'loto', branch: 'feat/frequences', live: 'busy' },
+  'loto-stats': {
+    name: 'loto-stats',
+    app: 'loto',
+    branch: 'feat/frequences',
+    live: 'busy',
+    setup: { model: 'claude-haiku-5-5', effort: 'low' },
+  },
   'card-scan': { name: 'cardslot-holo', app: 'cardslot', branch: 'fix/holo-glare' },
   'card-export': { name: 'cardslot-export', app: 'cardslot', branch: 'feat/collection-export' },
-  'art-checkout': { name: 'artizap-checkout', app: 'artizap', branch: 'fix/shipping-quote', live: 'waiting' },
+  'art-checkout': {
+    name: 'artizap-checkout',
+    app: 'artizap',
+    branch: 'fix/shipping-quote',
+    live: 'waiting',
+    setup: { model: 'claude-opus-5-5', effort: 'max' },
+  },
   'art-deps': { name: 'artizap-deps', app: 'artizap', branch: 'chore/laravel-12' },
   scout: { name: 'idea-scout', app: 'docket', branch: null },
 };

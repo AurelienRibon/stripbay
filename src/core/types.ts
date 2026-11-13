@@ -252,6 +252,13 @@ export interface LiveState {
   status: string; // as reported by Claude Code: "idle", "busy"...
   name: string | null;
   jobId: string | null; // a background session's id for `claude stop`, null for one in a terminal
+  setup: AgentSetup | null; // null when its transcript does not tell
+}
+
+// What a running session thinks with, as its last answer recorded it.
+export interface AgentSetup {
+  model: string; // the API id, "claude-opus-5-5"
+  effort: string | null; // "low" to "max", null for a model without effort levels
 }
 
 // A step of a session's conversation, read from its Claude Code transcript.
@@ -302,6 +309,7 @@ export interface LiveSession {
   name: string | null;
   status: string;
   jobId: string | null; // as on LiveState
+  setup: AgentSetup | null; // as on LiveState
   updatedAt: string;
   ticketIds: string[];
 }

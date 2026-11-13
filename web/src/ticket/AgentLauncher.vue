@@ -13,6 +13,7 @@ import OptionMenu from '../components/OptionMenu.vue';
 import { useReturnToList } from '../composables/leave';
 import { requestRefresh } from '../composables/live';
 import { attempt, showToast } from '../composables/toast';
+import { EFFORT_LABELS } from '../lib/agent-setup';
 import { fetchAgentPresets, launchAgent } from '../lib/api';
 
 // Starts a Claude Code agent on the ticket, on the model and at the effort set here: the card says all of
@@ -121,14 +122,6 @@ const DEFAULT: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
 const LAST = AGENT_EFFORTS.length - 1;
 
 const MODELS = AGENT_MODELS.map((value) => ({ value, label: AGENT_MODEL_NAMES[value] }));
-
-const EFFORT_LABELS: Record<AgentEffort, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  xhigh: 'X-High',
-  max: 'Max',
-};
 
 // The slider heats up with the effort: the track shows these in a row, up to the level chosen.
 const EFFORT_COLORS: Record<AgentEffort, string> = {

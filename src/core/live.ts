@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { claudeSessionsDir } from './config';
+import { readAgentSetup } from './agent-setup';
+import { claudeProjectsDir, claudeSessionsDir } from './config';
 import type { LiveSession } from './types';
 import { isRecord } from './validate';
 
@@ -11,23 +12,29 @@ export type LiveMap = Map<string, RunningSession>;
 
 // A session file, with the start time of its process as Claude Code recorded it (`ps -o lstart` in UTC).
 interface SessionFile {
-  session: RunningSession;
+  session: Omit<RunningSession, 'setup'>;
   procStart: string | null;
 }
 
-// Reads Claude Code's live session files (`<pid>.json`). The format is internal to Claude Code, so this is
-// best-effort: anything unreadable or unexpected is skipped, never an error. A file left by a session that
-// died, whose pid now belongs to another process, is told apart by the process start time.
-export function readLiveSessions(dir: string = claudeSessionsDir()): LiveMap {
+// Reads Claude Code's live session files (`<pid>.json`), and the model and effort of each running
+// session from its transcript. The format is internal to Claude Code, so this is best-effort: anything
+// unreadable or unexpected is skipped, never an error. A file left by a session that died, whose pid now
+// belongs to another process, is told apart by the process start time.
+export function readLiveSessions(
+  dir: string = claudeSessionsDir(),
+  projectsDir: string = claudeProjectsDir(),
+): LiveMap {
   const files = listSessionFiles(dir).flatMap((path) => readSessionFile(path) ?? []);
   const starts = processStarts(files.flatMap((file) => (file.procStart ? [file.session.pid] : [])));
-  const live: LiveMap = new Map();
+  const running = new Map<string, SessionFile['session']>();
   for (const { session, procStart } of files) {
     if (!isAlive(session.pid) || !sameProcess(procStart, starts.get(session.pid))) continue;
-    const known = live.get(session.sessionId);
-    if (!known || known.updatedAt < session.updatedAt) live.set(session.sessionId, session);
+    const known = running.get(session.sessionId);
+    if (!known || known.updatedAt < session.updatedAt) running.set(session.sessionId, session);
   }
-  return live;
+  return new Map(
+    [...running].map(([id, session]) => [id, { ...session, setup: readAgentSetup(projectsDir, id, session.cwd) }]),
+  );
 }
 
 function listSessionFiles(dir: string): string[] {

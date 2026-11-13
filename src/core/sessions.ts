@@ -115,6 +115,8 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
     lastSeenAt: row.last_seen_at,
     seenEventId: row.seen_event,
     claimed: row.claimed === 1,
-    live: running ? { pid: running.pid, status: running.status, name: running.name, jobId: running.jobId } : null,
+    live: running
+      ? { pid: running.pid, status: running.status, name: running.name, jobId: running.jobId, setup: running.setup }
+      : null,
   };
 }

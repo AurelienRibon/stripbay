@@ -12,7 +12,7 @@ import type { LiveMap } from '../src/core/live';
 import { syncPrs } from '../src/core/pr-sync';
 import { linkPr } from '../src/core/prs';
 import { createTicket, setStatus } from '../src/core/tickets';
-import type { AgentLaunch } from '../src/core/types';
+import type { AgentLaunch, AgentSetup } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { makeAssets, type AssetName } from './demo/assets';
 import { DEMO_PRS, demoPrsFile } from './demo/prs';
@@ -64,7 +64,7 @@ await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
 for (const [launch, times] of DEMO_LAUNCHES) for (let i = 0; i < times; i++) recordLaunch(store, launch);
 writeLiveSessions(join(home, 'claude', 'sessions'));
-writeTranscripts(store, join(home, 'claude', 'projects'), busySessions());
+writeTranscripts(store, join(home, 'claude', 'projects'), busySessions(), sessionSetups());
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
   DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_GH=${DEMO_GH} DOCKET_CLAUDE=${DEMO_CLAUDE} \\
@@ -171,6 +171,13 @@ function writeLiveSessions(dir: string): void {
 function busySessions(): Set<string> {
   return new Set(
     Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.live === 'busy' ? [sessionId(key)] : [])),
+  );
+}
+
+// The model and effort of the running sessions, told by their transcripts.
+function sessionSetups(): Map<string, AgentSetup> {
+  return new Map(
+    Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.setup ? [[sessionId(key), session.setup]] : [])),
   );
 }
 

@@ -1,6 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname } from 'node:path';
+import { transcriptPath } from '../../src/core/agent-setup';
 import type { Store } from '../../src/core/db';
+import type { AgentSetup } from '../../src/core/types';
+import { isRecord } from '../../src/core/validate';
 
 // Claude Code transcripts of the demo sessions, for the conversation panel. Each one is told from the
 // session's own journal: it reads the ticket, digs, then says and logs each step it logged, and gets woken
@@ -29,8 +32,14 @@ interface EventRow {
 
 type JsonRecord = Record<string, unknown>;
 
-// `busy`: the sessions working on a turn right now, whose last tool has no result yet.
-export function writeTranscripts(store: Store, projectsDir: string, busy: Set<string>): void {
+// `busy`: the sessions working on a turn right now, whose last tool has no result yet. `setups`: the model and
+// effort each running session answers with.
+export function writeTranscripts(
+  store: Store,
+  projectsDir: string,
+  busy: Set<string>,
+  setups: Map<string, AgentSetup>,
+): void {
   const sessions = store.db
     .query<SessionRow, []>(
       `SELECT s.session_id, s.ticket_id, s.cwd, s.first_seen_at, s.last_seen_at, t.title
@@ -38,14 +47,24 @@ export function writeTranscripts(store: Store, projectsDir: string, busy: Set<st
     )
     .all();
   for (const session of sessions) {
-    const folder = join(projectsDir, session.cwd.replace(/[^A-Za-z0-9]/g, '-'));
-    mkdirSync(folder, { recursive: true });
-    const records = transcript(store, session, busy.has(session.session_id));
+    const path = transcriptPath(projectsDir, session.session_id, session.cwd);
+    const setup = setups.get(session.session_id);
+    const records = transcript(store, session, busy.has(session.session_id)).map((record) =>
+      answeredWith(record, setup),
+    );
     const lines = records.map((record) =>
       JSON.stringify({ sessionId: session.session_id, cwd: session.cwd, ...record }),
     );
-    writeFileSync(join(folder, `${session.session_id}.jsonl`), `${lines.join('\n')}\n`);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${lines.join('\n')}\n`);
   }
+}
+
+// An agent the demo claude launched: one answer, on the model and at the effort it was launched with.
+export function writeLaunchTranscript(projectsDir: string, sessionId: string, cwd: string, setup: AgentSetup): void {
+  const path = transcriptPath(projectsDir, sessionId, cwd);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(answeredWith(reply(Date.now(), 'On it.'), setup))}\n`);
 }
 
 function transcript(store: Store, session: SessionRow, busy: boolean): JsonRecord[] {
@@ -147,6 +166,12 @@ function tool(at: number, name: string, input: JsonRecord, output: string | null
   if (output === null) return [call];
   const result = { type: 'tool_result', tool_use_id: id, content: output, is_error: error };
   return [call, { type: 'user', timestamp: iso(at + 2_000), message: { role: 'user', content: [result] } }];
+}
+
+// Claude Code records on each answer the model and effort it was made with.
+function answeredWith(record: JsonRecord, setup: AgentSetup | undefined): JsonRecord {
+  if (!setup || record.type !== 'assistant' || !isRecord(record.message)) return record;
+  return { ...record, effort: setup.effort, message: { ...record.message, model: setup.model } };
 }
 
 function iso(at: number): string {
