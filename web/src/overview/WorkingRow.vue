@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
+import AgentDot from '../components/AgentDot.vue';
 import AppDot from '../components/AppDot.vue';
-import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { appsByKey } from '../composables/apps';
 import { liveStatus } from '../lib/live-status';
 import { KIND_META } from '../lib/meta';
+import { sessionPresence } from '../lib/presence';
 import { sessionLabel } from '../ticket/sessions';
 
-// A ticket in `doing`: who is on it, whether that session still runs, and the last step it logged.
+// A ticket in `doing`: who is on it, whether that session still runs and hears the owner, and the last step
+// it logged.
 const props = defineProps<{ ticket: TicketSummary }>();
 
 const app = computed(() => appsByKey.value.get(props.ticket.app));
 const session = computed(() => props.ticket.sessions[0] ?? null);
+const presence = computed(() => (session.value ? sessionPresence(session.value) : null));
 </script>
 
 <template>
@@ -23,7 +26,7 @@ const session = computed(() => props.ticket.sessions[0] ?? null);
       <span class="id num">{{ ticket.id }}</span>
       <RouterLink :to="`/t/${ticket.id}`" class="title truncate" data-nav>{{ ticket.title }}</RouterLink>
       <span v-if="session" :class="['session', { gone: !session.live }]" :title="session.cwd">
-        <LiveDot v-if="session.live" :status="session.live.status" />
+        <AgentDot v-if="presence" :presence="presence" />
         <span class="session-name truncate">{{ sessionLabel(session) }}</span>
         <span v-if="session.live" class="session-status" :title="liveStatus(session.live.status).hint">
           {{ liveStatus(session.live.status).label }}

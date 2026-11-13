@@ -1,6 +1,6 @@
 import type { TicketEvent, TicketSession } from '../../../src/core/types';
 
-// The owner's latest words on the ticket, and the sessions `docket wait` passed them on to.
+// The owner's latest words on the ticket, and the sessions `docket claim` passed them on to.
 export interface Delivery {
   eventId: number;
   to: TicketSession[];

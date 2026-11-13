@@ -39,12 +39,11 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket list [app] [-t] [-s a,b] [--tag] [--search] [--all]`     | List tickets, open ones by default                    |
 | `docket show <id> [--events N\|all]`                             | Ticket, timeline and artifact paths                   |
 | `docket next [app] [-t type] [--claim]`                          | First todo ticket by priority, optionally claimed     |
-| `docket claim <id> [--force]`                                    | Move to doing for the current session                 |
+| `docket claim <id>... [--force]`                                 | Take the tickets, then listen to the owner on them    |
 | `docket log <id> <kind> "<title>" [--attach f::caption]...`      | Journal a step: progress, problem, solution, decision |
 | `docket ask <id> "<question>"`                                   | Ask the owner, the ticket goes to blocked             |
 | `docket done <id> "<summary>" [--pr <url>]...`                   | Final summary, the ticket goes to review              |
 | `docket pr <url> <id>... [--remove]`                             | Link a GitHub pull request to the tickets it covers   |
-| `docket wait <id>... [--follow] [--since <eventId>]`             | Wait until the owner acts on the tickets, print it    |
 | `docket status <id> <status> [--note]`                           | Set the status                                        |
 | `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields                                           |
 | `docket comment <id> "<text>"`                                   | Comment on the timeline                               |
@@ -59,24 +58,35 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 browser builds can hang in headless mode on some macOS versions: the headless shell is the reliable choice, and a run
 that hangs is killed after 20 seconds.
 
-A ticket in `doing` belongs to the session that claimed it. While that session runs, other sessions can comment on
-the ticket, but `claim`, `log`, `ask`, `done` and `status` are refused (`--force` overrides, for when the user asks for
-a takeover). The user is never refused. A value starting with `-` goes last, after the options and `--`:
+A ticket belongs to the session that claimed it, while it is in `doing` and that session runs, or while that
+session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `ask`, `done` and
+`status` are refused (`--force` overrides, for when the user asks for a takeover). The user is never refused. A value starting with `-` goes last, after the options and `--`:
 `docket add loto -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
 sets it), by `user` otherwise. Agent writes also record the session, its cwd and git branch on the ticket.
 
-`docket wait` tells an agent what the owner did. It checks the database every 2 seconds and prints one line per
-action: the owner approves, sends back, answers, comments on or drops one of the tickets. It also tells what the
-server journaled of the ticket's pull requests (next section), so an agent needs no watch of its own on GitHub.
+For an agent, `docket claim <id>...` does not return: it takes the tickets, prints those new to its session, then
+listens. It checks the database every 2 seconds and prints one line per action of the owner (he comments, sends back,
+answers, approves or drops one of the tickets), and what the server journaled of their pull requests (next section),
+so an agent needs no watch of its own on GitHub. An agent runs it under Claude Code's Monitor tool, from its first
+minute on a ticket: each action is a notification, in the middle of its work too.
 
-- `docket wait --follow <id>...` prints each action as it comes and stops once every ticket is closed. An agent runs
-  it under Claude Code's Monitor tool: each action is a notification, nothing to read or relaunch. It remembers what
-  it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing.
-- `docket wait <id>...` exits at the first action, for a harness that only notifies when a background command
-  ends. Its last line is the command to run it again with `--since`, so nothing is reported twice. It gives up
-  after 110 minutes by default (`--timeout`), printing that same line.
+```
+            docket claim                done / ask              owner comments        approved, merged
+ todo ──────────▶ doing ──────────────▶ review / blocked ──────────▶ doing ─ ··· ──────────▶ done
+                  └──────────────── the same claim listens all along ─────────────────────┘ ends
+```
+
+- A ticket the owner hands back with words (a comment, a send back, an answer) moves to `doing` for the listening
+  session at once: he sees them taken, and a ticket in review is not approved while it changes.
+- It remembers what it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing,
+  prints no ticket again and leaves a ticket in review or blocked where it is.
+- It ends once every ticket is closed, or after 2 hours with nothing happening on them: each restart is a turn of
+  the agent, so a silent ticket stops costing any. The owner resumes the session when he has something for it.
+- The process signs its tickets with its pid: the UI shows a session as listening exactly as long as it runs. On
+  a ticket, a green dot that pings says an agent hears you, a coral one that an agent is or was there and hears
+  nothing, an amber ping that one is stopped on you (a question, a permission prompt).
 
 ## Pull requests
 
@@ -85,7 +95,7 @@ several tickets: `docket done --pr <url>` or `docket pr <url> <id>...` links the
 reviews and conflicts with the [GitHub CLI](https://cli.github.com) (`gh`, logged in), when a ticket is opened, every
 minute for open tickets, and on the refresh button.
 
-What an agent has to act on is journaled on the tickets of the pull request, once each, and `docket wait` reports
+What an agent has to act on is journaled on the tickets of the pull request, once each, and `docket claim` reports
 it: a red CI (per head commit, with the checks that failed), a review with its inline comments, a comment. What
 agents write themselves (it opens with "Claude here") is left out.
 
@@ -215,7 +225,7 @@ The agent starts with all it needs, so its first turn is already work:
   When the first folder of the app is in no git repository (several repositories side by side), the agent starts
   in that folder and makes its worktree where it works.
 - A prompt that is the `/docket` command followed by the ticket as `docket show` prints it: Claude Code loads the
-  skill with it, and the ticket is already claimed.
+  skill with it, and the ticket is already claimed: the agent starts its `docket claim` to listen.
 - No tool it has no use for (`AskUserQuestion`, `ScheduleWakeup`, `Workflow`, `ReportFindings`, `SendFeedback`,
   `PushNotification`): their definitions would be read again at every turn.
 

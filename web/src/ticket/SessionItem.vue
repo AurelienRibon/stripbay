@@ -2,24 +2,27 @@
 import { Folder, GitBranch, MessageSquareText } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
+import AgentDot from '../components/AgentDot.vue';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import CopyButton from '../components/CopyButton.vue';
-import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
 import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
+import { sessionPresence } from '../lib/presence';
 import { resumeCommand, sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
-// A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state and,
-// while it runs, the model and effort it thinks with. Then where it works, and last its conversation, the
+// A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state,
+// whether it hears the owner (the dot, and a line in words) and, while it runs, the model and effort it thinks
+// with. Then where it works, and last its conversation, the
 // command that resumes it and, in the background, a way to stop it. Nothing is cut: a long name or branch wraps.
 const props = defineProps<{ session: TicketSession }>();
 
 const command = computed(() => resumeCommand(props.session));
 const status = computed(() => (props.session.live ? liveStatus(props.session.live.status) : null));
+const presence = computed(() => sessionPresence(props.session));
 const setup = computed(() => props.session.live?.setup ?? null);
 const conversation = useOverlay('conversation');
 </script>
@@ -29,11 +32,13 @@ const conversation = useOverlay('conversation');
     <div class="who">
       <p class="name" :title="session.sessionId">{{ sessionLabel(session) }}</p>
       <p class="state">
-        <LiveDot v-if="session.live" :status="session.live.status" />
+        <AgentDot v-if="presence" :presence="presence" />
         <span v-else class="ended" />
-        <span class="status" :title="status?.hint">{{ status?.label ?? 'ended' }}</span>
+        <span :class="['status', presence]" :title="status?.hint">{{ status?.label ?? 'ended' }}</span>
         <span class="seen">· last seen <RelTime :at="session.lastSeenAt" /></span>
       </p>
+      <p v-if="session.listening" class="hears">Listening: your comments reach it</p>
+      <p v-else-if="session.live" class="hears deaf">Not listening: your comments wait</p>
       <p v-if="setup" class="setup">
         <span :class="['model', modelTone(setup.model)]" :title="setup.model">
           <ClaudeMark />{{ modelName(setup.model) }}
@@ -108,7 +113,21 @@ const conversation = useOverlay('conversation');
 }
 
 .live .status {
+  color: var(--ink-2);
+}
+
+.live .status.needs-you {
+  color: var(--amber);
+}
+
+.hears {
   color: var(--green);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.hears.deaf {
+  color: var(--coral);
 }
 
 .setup {

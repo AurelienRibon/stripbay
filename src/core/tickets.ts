@@ -1,7 +1,7 @@
 import type { SQLQueryBindings } from 'bun:sqlite';
 import { getApp } from './apps';
 import { checkAttachments, removeTicketArtifacts, storeAttachments, type Attachment } from './artifacts';
-import type { Caller } from './context';
+import { callerSessionId, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent, listEvents } from './events';
@@ -165,7 +165,8 @@ export function deleteTicket(store: Store, ref: string): void {
   removeTicketArtifacts(store, ticket.id);
 }
 
-// Applies the status rules: closedAt follows done/dropped, leaving doing ends the claim, the owner
+// Applies the status rules: closedAt follows done/dropped, an agent moving the ticket to doing claims it,
+// leaving doing ends the claim, the owner
 // setting done approves the ticket's pull requests, and every change is journaled. Runs inside the
 // caller's transaction. Does nothing when the status is unchanged.
 export function changeStatus(
@@ -178,10 +179,10 @@ export function changeStatus(
 ): void {
   if (ticket.status === status) return;
   const closedAt = CLOSED_STATUSES.has(status) ? (ticket.closedAt ?? at) : null;
-  const claimed = status === 'doing' ? 'claimed_session' : 'NULL';
+  const claimedBy = status === 'doing' ? callerSessionId(caller) : null;
   store.db
-    .query(`UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ${claimed} WHERE id = ?`)
-    .run(status, closedAt, ticket.id);
+    .query('UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ? WHERE id = ?')
+    .run(status, closedAt, claimedBy, ticket.id);
   // In an app merged by hand, done is no order to merge: none is kept for the day the app changes mode.
   const approves = status === 'done' && caller.author === 'user' && !getApp(store, ticket.app).manualMerge;
   setPrApproval(store, ticket.id, approves ? at : null);

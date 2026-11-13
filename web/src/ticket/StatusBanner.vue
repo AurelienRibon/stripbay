@@ -35,7 +35,7 @@ const stuck = computed(() => merging.value.some((pr) => pr.mergeBlocker !== null
     </header>
     <MergeStatus :ticket-id="ticket.id" :prs="merging" />
     <p v-if="stuck" class="note">
-      The agent watching this ticket is told. Docket merges the pull request once it is fixed and pushed.
+      The agent listening on this ticket is told. Docket merges the pull request once it is fixed and pushed.
     </p>
   </section>
 

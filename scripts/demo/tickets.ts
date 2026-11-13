@@ -20,6 +20,7 @@ export interface DemoSession {
   app: string;
   branch: string | null;
   live?: 'busy' | 'waiting' | 'shell' | 'idle'; // running right now, as Claude Code reports it
+  listening?: true; // its `docket claim` runs: it hears the owner on its open tickets
   setup?: AgentLaunch; // the model and effort a running session thinks with
 }
 
@@ -94,6 +95,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     branch: 'fix/mood-chart-flicker',
     live: 'shell',
     setup: { model: 'claude-opus-5-5', effort: 'xhigh' },
+    listening: true,
   },
   'stoic-export': { name: 'stoic-pdf-export', app: 'stoic', branch: 'feat/pdf-export' },
   'stoic-android': {
@@ -102,6 +104,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     branch: 'fix/android-15-crash-expo-notifications',
     live: 'busy',
     setup: { model: 'claude-fable-5-2', effort: 'high' },
+    listening: true,
   },
   'stoic-sdk': { name: 'stoic-sdk-54', app: 'stoic', branch: 'chore/expo-sdk-54' },
   'air-energy-1': { name: 'air-energy', app: 'airbuilding', branch: 'feat/energy-dashboard' },

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next';
 import type { TicketSession } from '../../../src/core/types';
-import LiveDot from '../components/LiveDot.vue';
+import AgentDot from '../components/AgentDot.vue';
 import ModalDialog from '../components/ModalDialog.vue';
 import { tildePath } from '../lib/format';
+import { sessionPresence } from '../lib/presence';
 import ConversationLog from './ConversationLog.vue';
 import { sessionLabel } from './sessions';
 
@@ -17,7 +18,7 @@ const emit = defineEmits<{ close: [] }>();
   <ModalDialog :open="session !== null" label="Agent conversation" size="side" @close="emit('close')">
     <div v-if="session" class="sheet">
       <header class="bar">
-        <LiveDot v-if="session.live" :status="session.live.status" />
+        <AgentDot v-if="sessionPresence(session)" :presence="sessionPresence(session) ?? 'deaf'" />
         <span v-else class="ended" />
         <span class="label">
           <span class="title truncate">{{ sessionLabel(session) }}</span>

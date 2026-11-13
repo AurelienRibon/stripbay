@@ -1,5 +1,8 @@
+import { claimTicket } from './claim';
+import type { AgentCaller } from './context';
 import type { Store } from './db';
 import { listEvents } from './events';
+import type { LiveMap } from './live';
 import { parsePrTitle } from './pr-rules';
 import { hasPendingMerge } from './prs';
 import { seenEventId } from './sessions';
@@ -11,11 +14,13 @@ import {
   type StatusChange,
   type TicketEvent,
   type TicketStatus,
-  type WaitReport,
 } from './types';
 
-// One look at the tickets an agent waits on: the report without what only the CLI knows.
-export interface OwnerCheck extends Omit<WaitReport, 'relaunch' | 'timedOut'> {
+// One look at the tickets a session listens on.
+export interface OwnerCheck {
+  actions: OwnerAction[]; // ticket by ticket, in the given order, oldest first
+  open: string[]; // given tickets that are not done or dropped, or approved with a pull request still to merge
+  since: number; // cursor for the next look: the owner's events up to this id are reported
   // The UI writes Send back and Answer as a comment, then the status change. A comment that ends the
   // timeline of a ticket still in review or blocked may be the first half: look again shortly.
   unsettled: boolean;
@@ -23,11 +28,11 @@ export interface OwnerCheck extends Omit<WaitReport, 'relaunch' | 'timedOut'> {
 
 const CLOSED: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 const AWAITING_OWNER: ReadonlySet<TicketStatus> = new Set(['review', 'blocked']);
+const WORDS: ReadonlySet<OwnerActionKind> = new Set(['sent back', 'answered', 'comment']);
 
 // What the owner did on the tickets after the cursor, and what Docket journaled of their pull requests.
 // Without a cursor, each ticket starts after what `watcher` (a session) was last told. One never told
-// anything starts after the last agent event of the ticket, so an approval written between the agent's
-// `done` and the start of `wait` is reported.
+// anything starts after the last agent event of the ticket: what the owner wrote since is reported.
 // Every read shares one snapshot, so the returned cursor covers exactly what was seen.
 export function checkOwnerActions(
   store: Store,
@@ -43,15 +48,11 @@ export function checkOwnerActions(
     const actions = tickets.flatMap(({ ticket, events }) =>
       withoutSilentApprovals(groupActions(ticket.id, events), hasPendingMerge(store, ticket.id)),
     );
-    const acted = new Set(actions.map((action) => action.ticketId));
     // An approved ticket is still watched while Docket has a pull request of it to merge.
     const open = tickets.filter(({ ticket }) => !CLOSED.has(ticket.status) || hasPendingMerge(store, ticket.id));
-    const openIds = new Set(open.map(({ ticket }) => ticket.id));
-    const closed = tickets.filter(({ ticket }) => !openIds.has(ticket.id) && !acted.has(ticket.id));
     return {
       actions,
-      open: [...openIds],
-      closed: closed.map(({ ticket }) => ({ id: ticket.id, status: ticket.status })),
+      open: open.map(({ ticket }) => ticket.id),
       since: Math.max(since ?? 0, lastEventId(store)),
       unsettled: tickets.some(({ ticket, events }) => {
         const last = events.at(-1);
@@ -59,6 +60,19 @@ export function checkOwnerActions(
       }),
     };
   })();
+}
+
+// The owner's words on a ticket that is not closed are work for the session listening on it: the ticket goes
+// to doing for that session at once, so the owner sees them taken, and a ticket in review is not approved
+// while it changes. Returns the tickets taken.
+export function takeBack(store: Store, actions: OwnerAction[], listener: AgentCaller, live: LiveMap): string[] {
+  const worded = new Set(actions.filter((action) => WORDS.has(action.kind)).map((action) => action.ticketId));
+  const taken = [...worded].filter((id) => {
+    const { status } = getTicket(store, id);
+    return status !== 'doing' && !CLOSED.has(status);
+  });
+  for (const id of taken) claimTicket(store, id, listener, live);
+  return taken;
 }
 
 // The owner's events as actions. A comment directly followed by a status change is one action with it.
