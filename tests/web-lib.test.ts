@@ -4,7 +4,8 @@ import { effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
 import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
-import type { Author, EventKind, LiveState, TicketEvent, TicketSession } from '../src/core/types';
+import type { Author, EventKind, LiveState, PullRequest, TicketEvent, TicketSession } from '../src/core/types';
+import { mergeProgress } from '../web/src/lib/prs';
 import { latestDelivery, resumeCommand } from '../web/src/ticket/sessions';
 
 describe('web helpers', () => {
@@ -20,6 +21,16 @@ describe('web helpers', () => {
     expect(latestDelivery(events, [behind])).toBeNull();
     expect(latestDelivery(events, [caught, behind])).toEqual({ eventId: 3, to: [caught] });
     expect(latestDelivery([event(1, 'system')], [caught])).toBeNull();
+  });
+});
+
+describe('merge progress', () => {
+  test('a blocker an agent is fixing needs nobody else: amber, a conflict told apart', () => {
+    const blocked = approvedPr('conflict', null);
+    expect(mergeProgress(blocked, [])).toEqual({ label: 'Not merged: conflict', tone: 'red' });
+    const resolving = approvedPr('conflict', '2026-01-01T10:00:00Z');
+    expect(mergeProgress(resolving, [])).toEqual({ label: 'Resolving conflict', tone: 'amber', working: true });
+    expect(mergeProgress(approvedPr('CI failed', '2026-01-01T10:00:00Z'), []).label).toBe('Fixing: CI failed');
   });
 });
 
@@ -125,4 +136,21 @@ function running(status: string): LiveState {
 
 function event(id: number, kind: EventKind, author: Author = 'user'): TicketEvent {
   return { id, ticketId: 'STOIC-1', kind, author, title: '', body: '', sessionId: null, artifacts: [], createdAt: '' };
+}
+
+function approvedPr(mergeBlocker: string, fixingSince: string | null): PullRequest {
+  return {
+    url: 'https://github.com/acme/stoic/pull/1',
+    number: 1,
+    title: 'Chart',
+    state: 'open',
+    checks: 'passing',
+    review: 'none',
+    mergeable: mergeBlocker === 'conflict' ? 'conflicting' : 'mergeable',
+    links: [{ ticketId: 'STOIC-1', approved: true }],
+    mergeBlocker,
+    fixingSince,
+    refreshedAt: '2026-01-01T10:00:00Z',
+    refreshError: null,
+  };
 }

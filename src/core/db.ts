@@ -9,7 +9,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -93,6 +93,7 @@ const UPGRADES: Record<number, string[]> = {
          AND claim.author = 'agent' AND claim.session_id IS NOT NULL`,
   ],
   9: ['ALTER TABLE sessions ADD COLUMN listener_pid INTEGER', 'ALTER TABLE sessions ADD COLUMN listening_since TEXT'],
+  10: ['ALTER TABLE pull_requests ADD COLUMN fixing_since TEXT'],
 };
 
 export function openStore(home: string = docketHome()): Store {

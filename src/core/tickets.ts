@@ -32,7 +32,7 @@ export interface TicketFilter {
   tag?: string;
   search?: string;
   openOnly?: boolean; // everything but done and dropped
-  mergeBlocked?: boolean; // approved, with a pull request Docket could not merge
+  mergeBlocked?: boolean; // approved, with a pull request Docket could not merge and no agent is fixing
 }
 
 const CLOSED_STATUSES: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
