@@ -80,7 +80,8 @@ function add(): void {
 }
 
 .editable input {
-  min-width: 0;
+  field-sizing: content;
+  min-width: 1ch;
   padding: 0;
   border: 0;
   background: none;

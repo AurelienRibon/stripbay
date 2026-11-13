@@ -136,10 +136,11 @@ async function submit(): Promise<void> {
   }
 }
 
-// "health (3 tickets) and live (1 ticket)"
-function removalList(removed: { name: string; tickets: number }[]): string {
-  const items = removed.map(({ name, tickets }) => `${name} (${tickets} ${tickets === 1 ? 'ticket' : 'tickets'})`);
-  return items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '');
+// "Saving takes health off 3 tickets and live off 1 ticket."
+function removalNote(removed: { name: string; tickets: number }[]): string {
+  const items = removed.map(({ name, tickets }) => `${name} off ${tickets} ${tickets === 1 ? 'ticket' : 'tickets'}`);
+  const list = items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '');
+  return `Saving takes ${list}.`;
 }
 
 function hasTickets(app: AppWithCounts): boolean {
@@ -253,7 +254,7 @@ function plain(text: string): string {
       <footer class="foot">
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <p v-else-if="confirmingRemoval" class="warning" role="alert">
-          {{ removalList(removedInUse) }} will come off {{ removedInUse.length > 1 ? 'their' : 'its' }} tickets.
+          {{ removalNote(removedInUse) }}
         </p>
         <button type="button" class="btn btn-ghost" @click="close">Cancel</button>
         <button type="submit" :class="['btn', 'btn-primary', { 'btn-danger': confirmingRemoval }]" :disabled="saving">
