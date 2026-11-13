@@ -1,0 +1,60 @@
+import type { App, TicketStatus, TicketSummary } from '../../../src/core/types';
+import { STATUSES, type Tone } from '../lib/meta';
+import { awaitingMerge, ticketMergeProgress } from '../lib/prs';
+
+// The sections of an app's ticket list: what needs the owner first, then the approved work Docket is still
+// merging, closed work folded at the bottom.
+
+export type GroupKey = 'needs' | 'merging' | 'doing' | 'todo' | 'backlog' | 'closed';
+
+// merging: approved tickets whose pull requests Docket has not merged yet.
+export type GroupIcon = TicketStatus | 'merging';
+
+export interface Group {
+  key: GroupKey;
+  label: string;
+  icon: GroupIcon;
+  tone: Tone; // the tint of a ticket on its way into the group
+  closing?: boolean; // most recently closed first, rather than by priority
+  collapsible?: boolean;
+}
+
+// Keyed by the union, so the compiler checks that every group has an entry. Key order is the display order.
+export const GROUP_BY_KEY: Record<GroupKey, Group> = {
+  needs: { key: 'needs', label: 'Needs you', icon: 'blocked', tone: 'amber' },
+  merging: { key: 'merging', label: 'Merging', icon: 'merging', tone: 'violet', closing: true },
+  doing: { key: 'doing', label: 'Doing', icon: 'doing', tone: 'green' },
+  todo: { key: 'todo', label: 'Todo', icon: 'todo', tone: 'blue' },
+  backlog: { key: 'backlog', label: 'Backlog', icon: 'backlog', tone: 'muted' },
+  closed: { key: 'closed', label: 'Closed', icon: 'done', tone: 'green', closing: true, collapsible: true },
+};
+
+export const GROUPS: Group[] = Object.values(GROUP_BY_KEY);
+
+const GROUP_OF_STATUS: Record<TicketStatus, GroupKey> = {
+  blocked: 'needs',
+  review: 'needs',
+  doing: 'doing',
+  todo: 'todo',
+  backlog: 'backlog',
+  done: 'closed',
+  dropped: 'closed',
+};
+
+// An approved ticket is not finished while Docket still has one of its pull requests to merge.
+export function groupOf(ticket: TicketSummary, app: App | undefined): GroupKey {
+  return awaitingMerge(ticket, app).length ? 'merging' : GROUP_OF_STATUS[ticket.status];
+}
+
+// The API sorts by priority; groups keep that order, by status first when a group has several.
+export function inGroup(tickets: TicketSummary[], group: Group, app: App | undefined): TicketSummary[] {
+  const members = tickets.filter((ticket) => groupOf(ticket, app) === group.key);
+  if (group.closing) return members.sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
+  const rank = (ticket: TicketSummary) => STATUSES.indexOf(ticket.status);
+  return members.sort((a, b) => rank(a) - rank(b));
+}
+
+// An approved ticket whose merge someone has to unblock: a red CI, a conflict, a review asking for changes.
+export function isStuck(ticket: TicketSummary, app: App | undefined): boolean {
+  return ticketMergeProgress(ticket, app)?.tone === 'red';
+}
