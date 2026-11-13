@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { AgentLaunch, EventKind, Priority, TicketStatus, TicketType } from '../../src/core/types';
 import type { AssetName } from './assets';
 
-// The demo content: six apps, their agent sessions and 25 tickets told as a sequence of steps.
+// The demo content: six apps, their agent sessions and 26 tickets told as a sequence of steps.
 
 export interface DemoApp {
   key: string;
@@ -22,6 +22,7 @@ export interface DemoSession {
   live?: 'busy' | 'waiting' | 'shell' | 'idle'; // running right now, as Claude Code reports it
   listening?: true; // its `docket claim` runs: it hears the owner on its open tickets
   setup?: AgentLaunch; // the model and effort a running session thinks with
+  stoppedOn?: string; // the API error its last turn ended on: it sits there until it is resumed
 }
 
 export type Step =
@@ -107,6 +108,14 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     listening: true,
   },
   'stoic-sdk': { name: 'stoic-sdk-54', app: 'stoic', branch: 'chore/expo-sdk-54' },
+  'stoic-widget': {
+    name: 'stoic - widget quote stuck on yesterday',
+    app: 'stoic',
+    branch: 'fix/widget-daily-quote',
+    live: 'idle',
+    setup: { model: 'claude-fable-5-2', effort: 'high' },
+    stoppedOn: 'Please run /login · API Error: 403 Attention Required! | Cloudflare',
+  },
   'air-energy-1': { name: 'air-energy', app: 'airbuilding', branch: 'feat/energy-dashboard' },
   'air-energy-2': { name: 'air-energy-tests', app: 'airbuilding', branch: 'feat/energy-dashboard' },
   'air-mail': { name: 'air-duplicate-mails', app: 'airbuilding', branch: 'fix/duplicate-notifications' },
@@ -337,6 +346,25 @@ export const DEMO_TICKETS: DemoTicket[] = [
     ageHours: 20,
     lastMinutesAgo: 18 * 60,
     steps: [comment('Use the same card style as the current streak, not a new component.')],
+  },
+  {
+    app: 'stoic',
+    title: 'Widget iOS : la citation du jour reste celle de la veille',
+    type: 'bug',
+    priority: 'normal',
+    tags: ['ios', 'widget'],
+    body: "Le widget de l'écran d'accueil affiche encore la citation d'hier le matin, jusqu'à ce qu'on ouvre l'app.",
+    ageHours: 3,
+    lastMinutesAgo: 41,
+    steps: [
+      claim('stoic-widget'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'stoic-widget',
+        title: 'Reproduit : la timeline du widget ne prévoit aucune entrée après minuit',
+      },
+    ],
   },
   {
     app: 'airbuilding',

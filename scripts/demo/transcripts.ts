@@ -1,5 +1,6 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { readAgentSetup } from '../../src/core/agent-setup';
 import { transcriptPath } from '../../src/core/transcript-tail';
 import type { Store } from '../../src/core/db';
 import type { AgentSetup } from '../../src/core/types';
@@ -33,12 +34,13 @@ interface EventRow {
 type JsonRecord = Record<string, unknown>;
 
 // `busy`: the sessions working on a turn right now, whose last tool has no result yet. `setups`: the model and
-// effort each running session answers with.
+// effort each running session answers with. `stoppedOn`: the API error the last turn of a session ended on.
 export function writeTranscripts(
   store: Store,
   projectsDir: string,
   busy: Set<string>,
   setups: Map<string, AgentSetup>,
+  stoppedOn: Map<string, string>,
 ): void {
   const sessions = store.db
     .query<SessionRow, []>(
@@ -49,9 +51,10 @@ export function writeTranscripts(
   for (const session of sessions) {
     const path = transcriptPath(projectsDir, session.session_id, session.cwd);
     const setup = setups.get(session.session_id);
-    const records = transcript(store, session, busy.has(session.session_id)).map((record) =>
-      answeredWith(record, setup),
-    );
+    const records = [
+      ...transcript(store, session, busy.has(session.session_id)).map((record) => answeredWith(record, setup)),
+      ...outage(session, stoppedOn.get(session.session_id)),
+    ];
     const lines = records.map((record) =>
       JSON.stringify({ sessionId: session.session_id, cwd: session.cwd, ...record }),
     );
@@ -65,6 +68,25 @@ export function writeLaunchTranscript(projectsDir: string, sessionId: string, cw
   const path = transcriptPath(projectsDir, sessionId, cwd);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(answeredWith(reply(Date.now(), 'On it.'), setup))}\n`);
+}
+
+// What the demo claude adds to the conversation of a session it resumes: the prompt, and an answer on the
+// model and at the effort of its last one.
+export function appendResumeTranscript(projectsDir: string, sessionId: string, cwd: string, text: string): void {
+  const setup = readAgentSetup(projectsDir, sessionId, cwd) ?? undefined;
+  const records = [
+    prompt(Date.now(), text),
+    answeredWith(reply(Date.now(), 'De retour : je relance mon écoute.'), setup),
+  ];
+  const lines = records.map((record) => JSON.stringify({ sessionId, cwd, ...record }));
+  appendFileSync(transcriptPath(projectsDir, sessionId, cwd), `${lines.join('\n')}\n`);
+}
+
+// Its monitor expired during an outage: the turn that would have started it again failed.
+function outage(session: SessionRow, error: string | undefined): JsonRecord[] {
+  if (!error) return [];
+  const at = Date.parse(session.last_seen_at) + 30 * MINUTE;
+  return [notification(at, 'Monitor expired after 30m with no events delivered'), apiError(at + 1_000, error)];
 }
 
 function transcript(store: Store, session: SessionRow, busy: boolean): JsonRecord[] {
@@ -143,6 +165,15 @@ function skill(at: number): JsonRecord {
 
 function reply(at: number, text: string): JsonRecord {
   return { type: 'assistant', timestamp: iso(at), message: { role: 'assistant', content: [{ type: 'text', text }] } };
+}
+
+// An error of the API that ends a turn, as Claude Code writes it: an answer of its own, flagged.
+function apiError(at: number, text: string): JsonRecord {
+  return {
+    ...reply(at, text),
+    message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text }] },
+    isApiErrorMessage: true,
+  };
 }
 
 function notification(at: number, summary: string): JsonRecord {
