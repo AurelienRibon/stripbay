@@ -54,7 +54,8 @@ export interface GlideSource {
 
 export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
   const scene = ref<Scene>({ groups: [], flights: [] });
-  const open = ref(false); // Closed unfolded
+  const open = ref(false); // Closed unfolded, as asked
+  let unfolded = false; // as the scene shows it: a fold waiting for its turn changes nothing yet
   const tickets = shallowRef(new Map<string, TicketSummary>()); // the rows leaving keep their last data
   const recent = new Map<string, number>(); // ticket → until when it stays in sight under folded Closed
   let shown: Placement = new Map(); // what the scene shows once its moves are over
@@ -115,11 +116,13 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
   // Closed folds or unfolds: its rows shrink out or grow in, nothing flies.
   async function fold(): Promise<void> {
     const s = scene.value;
+    if (unfolded === open.value) return;
+    unfolded = open.value;
     recent.clear();
     const closed = [...shown].filter(([, spot]) => isFoldable(spot.group)).map(([id]) => id);
-    shown = new Map([...shown].map(([id, spot]) => [id, isFoldable(spot.group) ? { ...spot, row: open.value } : spot]));
+    shown = new Map([...shown].map(([id, spot]) => [id, isFoldable(spot.group) ? { ...spot, row: unfolded } : spot]));
     const group = s.groups.find((other) => isFoldable(other.key));
-    if (group) group.slots.splice(0, group.slots.length, ...(open.value ? closed.map((id) => newSlot(id, 'row')) : []));
+    if (group) group.slots.splice(0, group.slots.length, ...(unfolded ? closed.map((id) => newSlot(id, 'row')) : []));
     await sleep(MS.open);
   }
 
@@ -130,6 +133,7 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
     settleQueued = false;
     recent.clear();
     clearTimeout(expiry);
+    unfolded = open.value;
     shown = new Map();
     const target = aim();
     shown = target.placement;
@@ -299,7 +303,7 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
   // its header for a while, then goes in.
   function aim(): Target {
     const groups = source.groups() ?? [];
-    const folded = source.foldable() && !open.value;
+    const folded = source.foldable() && !unfolded;
     keepRecent(groups, folded);
     const placement = new Map<string, Spot>();
     const order = new Map<GroupKey, string[]>();
