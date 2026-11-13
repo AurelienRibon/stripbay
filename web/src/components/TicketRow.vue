@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
+import { useRetypedTitle } from '../composables/retype';
 import { attempt } from '../composables/toast';
 import { updateTicket } from '../lib/api';
 import { CLOSED } from '../lib/meta';
@@ -23,10 +24,11 @@ import TypeIcon from './TypeIcon.vue';
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
 // priority change in place, a ticket in review is approved from here, an agent is launched on one to do and one
 // in the backlog is moved to Todo.
-// A spinner before the title says a language model is rewriting it. `merged`: its merge just finished, it says
-// so a moment before it leaves for Closed.
+// A spinner before the title says a language model is rewriting it, then a caret retypes it. `merged`: its
+// merge just finished, it says so a moment before it leaves for Closed.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean; merged?: boolean }>();
 
+const retyped = useRetypedTitle(() => props.ticket);
 const presence = computed(() => ticketPresence(props.ticket.status, props.ticket.sessions));
 const app = computed(() => appsByKey.value.get(props.ticket.app));
 // Approved work Docket has not merged yet is not over: it does not fade out like closed tickets.
@@ -51,8 +53,17 @@ async function setPriority(priority: Priority): Promise<void> {
     <TypeIcon :type="ticket.type" class="type" />
 
     <span class="main">
-      <LoaderCircle v-if="ticket.rewriting" class="rewriting" aria-label="Being rewritten" />
-      <RouterLink :to="`/t/${ticket.id}`" class="link truncate" data-nav>{{ ticket.title }}</RouterLink>
+      <Transition name="spinner" type="transition">
+        <LoaderCircle v-if="ticket.rewriting" class="rewriting" aria-label="Being rewritten" />
+      </Transition>
+      <RouterLink
+        :to="`/t/${ticket.id}`"
+        class="link truncate"
+        :aria-label="retyped === null ? undefined : ticket.title"
+        data-nav
+        >{{ retyped ?? ticket.title }}</RouterLink
+      >
+      <span v-if="retyped !== null" class="caret" />
       <span v-for="tag in ticket.tags.slice(0, 3)" :key="tag" class="tag">{{ tag }}</span>
     </span>
 
@@ -136,6 +147,32 @@ async function setPriority(priority: Priority): Promise<void> {
   height: 13px;
   color: var(--accent);
   animation: spin 900ms linear infinite;
+}
+
+/* The spinner grows and shrinks with its gap: the title slides over rather than jumps. */
+.spinner-enter-active,
+.spinner-leave-active {
+  transition-property: width, margin-right, opacity, scale;
+  transition-duration: 260ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.spinner-enter-from,
+.spinner-leave-to {
+  width: 0;
+  margin-right: -6px;
+  opacity: 0;
+  scale: 0.3;
+}
+
+/* Right against the last letter, over the gap of the row. */
+.caret {
+  flex: none;
+  width: 2px;
+  height: 15px;
+  margin-left: -5px;
+  border-radius: 1px;
+  background: var(--accent);
 }
 
 @keyframes spin {
