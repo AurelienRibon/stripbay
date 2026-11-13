@@ -1,6 +1,7 @@
 import { nextTick, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import type { Tone } from '../lib/meta';
+import { sleep } from '../lib/time';
 import { leadOrder, placeFlyer } from './flight';
 import { GROUP_BY_KEY, type GroupKey } from './groups';
 import { diffPlacements, isMerge, outOfOrder, type Diff, type Move, type Placement, type Spot } from './placement';
@@ -401,8 +402,4 @@ function wordsOf(ticket: TicketSummary): string {
 
 function byId(ticket: TicketSummary): [string, TicketSummary] {
   return [ticket.id, ticket];
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

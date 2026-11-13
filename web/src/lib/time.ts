@@ -36,6 +36,10 @@ export function absoluteTime(iso: string): string {
   });
 }
 
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 // "Today", "Yesterday", "Monday 9 Nov": headings of a day-grouped feed.
 export function dayLabel(iso: string, at: number): string {
   const date = new Date(iso);
