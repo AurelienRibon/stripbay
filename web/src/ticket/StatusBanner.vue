@@ -8,6 +8,7 @@ import ReviewActions from '../components/ReviewActions.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
 import { useLeaveTicket } from '../composables/leave';
+import { injectNonBreakingSpaces } from '../lib/format';
 import { awaitingMerge } from '../lib/prs';
 import MergeStatus from './MergeStatus.vue';
 
@@ -48,7 +49,7 @@ const stuck = computed(() => merging.value.some((pr) => pr.mergeBlocker !== null
     </header>
 
     <template v-if="blocked">
-      <p v-if="pivot" class="title">{{ pivot.title }}</p>
+      <p v-if="pivot" class="title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
       <MarkdownView v-if="pivot?.body" :source="pivot.body" small />
       <EntryComposer
         :ticket-id="ticket.id"
@@ -62,7 +63,7 @@ const stuck = computed(() => merging.value.some((pr) => pr.mergeBlocker !== null
     </template>
 
     <template v-else>
-      <a v-if="pivot" :href="`#e-${pivot.id}`" class="title link">{{ pivot.title }}</a>
+      <a v-if="pivot" :href="`#e-${pivot.id}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
       <ReviewActions :ticket="ticket" class="actions" @approved="leave" />
     </template>
   </section>

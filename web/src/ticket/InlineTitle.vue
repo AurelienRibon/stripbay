@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
+import { injectNonBreakingSpaces } from '../lib/format';
 
 // The ticket title, edited in place: click, type, Enter saves, Esc cancels. The field stays open with
 // the draft until the save succeeds.
@@ -51,7 +52,7 @@ function cancel(): void {
     @blur="commit"
   />
   <h1 v-else class="title" tabindex="0" title="Click to edit" @click="edit" @keydown.enter.prevent="edit">
-    {{ title }}
+    {{ injectNonBreakingSpaces(title) }}
   </h1>
 </template>
 

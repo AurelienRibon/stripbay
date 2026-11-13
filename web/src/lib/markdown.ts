@@ -1,9 +1,11 @@
 import DOMPurify from 'dompurify';
 import MarkdownIt, { type StateCore } from 'markdown-it';
+import { injectNonBreakingSpaces } from './format';
 
 // Markdown written by agents and by the user: raw HTML is not parsed, and the output is sanitised.
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
 md.core.ruler.after('inline', 'task-lists', taskLists);
+md.core.ruler.push('non-breaking-spaces', nonBreakingSpaces);
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node instanceof HTMLAnchorElement && /^https?:/i.test(node.getAttribute('href') ?? '')) {
@@ -52,5 +54,14 @@ function taskLists(state: StateCore): void {
     box.content = `<input type="checkbox" data-task-line="${line}"${checked ? ' checked' : ''}${interactive ? '' : ' disabled'}>`;
     inline.children?.unshift(box);
     item.attrJoin('class', checked ? 'task checked' : 'task');
+  }
+}
+
+// Prose only: code spans and blocks keep their plain spaces, to copy as typed.
+function nonBreakingSpaces(state: StateCore): void {
+  for (const token of state.tokens) {
+    for (const child of token.children ?? []) {
+      if (child.type === 'text') child.content = injectNonBreakingSpaces(child.content);
+    }
   }
 }

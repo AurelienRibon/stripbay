@@ -2,7 +2,7 @@
 import { Download, ExternalLink, FileCode2, Link2 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Artifact } from '../../../src/core/types';
-import { formatBytes, hostname } from '../lib/format';
+import { formatBytes, hostname, injectNonBreakingSpaces } from '../lib/format';
 
 // The evidence attached to one journal entry, rendered where it belongs: pictures to look at,
 // videos to play, reports to open, files to download, links to follow.
@@ -24,13 +24,13 @@ const others = computed(() =>
         <button type="button" class="frame" :title="`Open ${image.name}`" @click="emit('media', image)">
           <img :src="image.url" :alt="image.caption || image.name" loading="lazy" />
         </button>
-        <figcaption v-if="image.caption">{{ image.caption }}</figcaption>
+        <figcaption v-if="image.caption">{{ injectNonBreakingSpaces(image.caption) }}</figcaption>
       </figure>
     </div>
 
     <figure v-for="video in videos" :key="video.id" class="video">
       <video :src="video.url" controls preload="metadata" playsinline />
-      <figcaption v-if="video.caption">{{ video.caption }}</figcaption>
+      <figcaption v-if="video.caption">{{ injectNonBreakingSpaces(video.caption) }}</figcaption>
     </figure>
 
     <div v-for="report in reports" :key="report.id" class="report">

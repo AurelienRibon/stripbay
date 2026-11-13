@@ -2,6 +2,7 @@
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, watch } from 'vue';
 import ModalDialog from '../components/ModalDialog.vue';
+import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
 import type { MediaItem } from './media';
 
@@ -77,7 +78,7 @@ function onStageClick(event: MouseEvent): void {
       </div>
 
       <footer class="caption">
-        <p v-if="current.artifact.caption" class="text">{{ current.artifact.caption }}</p>
+        <p v-if="current.artifact.caption" class="text">{{ injectNonBreakingSpaces(current.artifact.caption) }}</p>
         <p class="step truncate">{{ KIND_META[current.event.kind].label }}: {{ current.event.title }}</p>
       </footer>
     </div>

@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import type { TicketEvent, TicketStatus } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
 import StatusIcon from '../components/StatusIcon.vue';
+import { injectNonBreakingSpaces } from '../lib/format';
 import { STATUS_META } from '../lib/meta';
 
 // An automatic event (created, claimed, status change) as a small muted line on the spine.
@@ -49,7 +50,7 @@ function isStatus(value: string): value is TicketStatus {
         <span v-if="who" class="by">{{ who }}</span>
       </template>
       <RelTime :at="event.createdAt" class="time" />
-      <span v-if="event.body && !link" class="note">{{ event.body }}</span>
+      <span v-if="event.body && !link" class="note">{{ injectNonBreakingSpaces(event.body) }}</span>
     </span>
   </li>
 </template>
