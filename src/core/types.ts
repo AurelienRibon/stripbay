@@ -242,7 +242,8 @@ export interface TicketSession {
   name: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
-  seenEventId: number; // last event `docket wait` reported to the session: the owner's words up to it reached it
+  seenEventId: number; // last event `docket claim` reported to the session: the owner's words up to it reached it
+  listening: boolean; // a `docket claim` of the session runs on the ticket: the owner's words reach it as they come
   claimed: boolean; // the ticket is in doing for this session
   live: LiveState | null; // null when the session is not running anymore
 }
@@ -322,16 +323,6 @@ export interface UpdateStatus {
   message: string; // why it is blocked or failed, empty otherwise
   commit: string; // the commit in service, empty until the first check
   checkedAt: string | null;
-}
-
-// What `docket wait` prints (`--json`): what the owner did on the tickets an agent waits on.
-export interface WaitReport {
-  actions: OwnerAction[]; // ticket by ticket, in the given order, oldest first
-  open: string[]; // given tickets that are not done or dropped, or approved with a pull request still to merge
-  closed: Pick<Ticket, 'id' | 'status'>[]; // given tickets closed with nothing new: not waited on
-  since: number; // cursor for the next run: the owner's events up to this id are reported
-  relaunch: string | null; // the command that waits on the open tickets from here, null when none is open
-  timedOut: boolean;
 }
 
 // approved: review → done, left out when it says nothing and Docket has a pull request to merge for it.

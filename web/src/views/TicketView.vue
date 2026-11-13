@@ -50,8 +50,8 @@ const media = computed(() => artifacts.value.filter((item) => isMedia(item.artif
 const report = computed(
   () => artifacts.value.find((item) => String(item.artifact.id) === reportOverlay.value.value)?.artifact ?? null,
 );
-// A comment reaches an agent through a running session watching the ticket: with none, it waits for the next one.
-const noAgent = computed(() => !ticket.value?.sessions.some((session) => session.live));
+// A comment reaches an agent through a session listening on the ticket: with none, it waits for the next claim.
+const noAgent = computed(() => !ticket.value?.sessions.some((session) => session.listening));
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
 const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
@@ -172,7 +172,7 @@ function openArtifact(artifact: Artifact): void {
           />
           <p v-if="noAgent" class="no-agent" role="note">
             <TriangleAlert aria-hidden="true" />
-            No agent session is running on this ticket: nobody reads this comment until one starts.
+            No agent is listening on this ticket: this comment waits until one claims it.
           </p>
         </section>
       </div>

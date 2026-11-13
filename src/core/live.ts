@@ -37,6 +37,15 @@ export function readLiveSessions(
   );
 }
 
+export function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error instanceof Error && 'code' in error && error.code === 'EPERM';
+  }
+}
+
 function listSessionFiles(dir: string): string[] {
   try {
     return readdirSync(dir)
@@ -93,13 +102,4 @@ function processStarts(pids: number[]): Map<number, string> {
 
 function squash(text: string): string {
   return text.trim().replace(/\s+/g, ' ');
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error instanceof Error && 'code' in error && error.code === 'EPERM';
-  }
 }

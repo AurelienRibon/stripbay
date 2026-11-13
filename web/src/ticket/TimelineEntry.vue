@@ -55,7 +55,7 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.deliveredT
         @report="emit('report', $event)"
       />
       <Transition name="receipt">
-        <p v-if="receipt" class="receipt" title="Its docket wait passed it on: the agent has it">
+        <p v-if="receipt" class="receipt" title="Its docket claim passed it on: the agent has it">
           <CheckCheck aria-hidden="true" />
           Delivered to <strong>{{ receipt }}</strong>
         </p>
@@ -166,7 +166,7 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.deliveredT
   color: var(--claude);
 }
 
-/* A chat-like receipt: the agent's watch picked the words up. */
+/* A chat-like receipt: the agent's claim picked the words up. */
 .receipt {
   display: flex;
   align-items: center;

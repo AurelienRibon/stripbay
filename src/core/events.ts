@@ -36,6 +36,17 @@ export function listEvents(store: Store, ticketId: string, afterId = 0): TicketE
   return withArtifacts(store, rows, toEvent);
 }
 
+// When the last event of the given tickets was written, null when they have none.
+export function lastEventAt(store: Store, ticketIds: string[]): string | null {
+  return (
+    store.db
+      .query<{ at: string | null }, [string]>(
+        'SELECT max(created_at) AS at FROM events WHERE ticket_id IN (SELECT value FROM json_each(?))',
+      )
+      .get(JSON.stringify(ticketIds))?.at ?? null
+  );
+}
+
 export function getEvent(store: Store, eventId: number): TicketEvent {
   const rows = store.db.query<EventRow, [number]>('SELECT * FROM events WHERE id = ?').all(eventId);
   const [event] = withArtifacts(store, rows, toEvent);

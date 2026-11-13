@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { claimNext, claimTicket, findNext } from '../src/core/claim';
+import { checkNotHeld, claimNext, claimTicket, findNext, joinTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
+import { nowIso } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
+import { listened, listeningSince, startListening, stopListening } from '../src/core/listeners';
 import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
+import { watchListeners } from '../src/server/listeners';
 import { agent, liveMap, NO_LIVE, testStore } from './helpers';
 
 describe('claim', () => {
@@ -68,6 +71,108 @@ describe('claim', () => {
   });
 });
 
+describe('a session listening on a ticket', () => {
+  test('holds it whatever its status, for as long as its process runs', async () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    claimTicket(store, id, agent('s1'), NO_LIVE);
+    addEntry(store, id, { kind: 'summary', title: 'Done' }, agent('s1'));
+    startListening(store, [id], 's1', process.pid, nowIso());
+    expect(getTicketDetail(store, id, NO_LIVE).sessions[0]?.listening).toBe(true);
+    expect(() => claimTicket(store, id, agent('s2'), NO_LIVE)).toThrow(`${id} is held by the running session s1`);
+    expect(() => checkNotHeld(store, id, agent('s2'), NO_LIVE, false)).toThrow('leave it a note');
+    expect(() => checkNotHeld(store, id, agent('s1'), NO_LIVE, false)).not.toThrow();
+
+    startListening(store, [id], 's1', await endedPid(), nowIso());
+    expect(getTicketDetail(store, id, NO_LIVE).sessions[0]?.listening).toBe(false);
+    expect(claimTicket(store, id, agent('s2'), NO_LIVE).status).toBe('doing');
+  });
+
+  test('stops listening on a ticket another session takes over, and only on that one', () => {
+    const store = testStore();
+    const first = createTicket(store, { app: 'stoic', title: 'a' }, USER).id;
+    const second = createTicket(store, { app: 'stoic', title: 'b' }, USER).id;
+    for (const id of [first, second]) claimTicket(store, id, agent('s1'), NO_LIVE);
+    startListening(store, [first, second], 's1', process.pid, nowIso());
+    claimTicket(store, first, agent('s2'), NO_LIVE, true);
+    expect(listened(store, [first, second], 's1', process.pid)).toEqual({ kept: [second], takenOver: [first] });
+
+    startListening(store, [second], 's1', process.pid + 1, nowIso()); // a newer claim of the session
+    expect(listened(store, [second], 's1', process.pid)).toEqual({ kept: [], takenOver: [] });
+  });
+
+  test('goes on with the stretch it was in when it starts again soon after, on the same tickets', () => {
+    const store = testStore();
+    const first = createTicket(store, { app: 'stoic', title: 'a' }, USER).id;
+    const second = createTicket(store, { app: 'stoic', title: 'b' }, USER).id;
+    claimTicket(store, first, agent('s1'), NO_LIVE);
+    const started = '2026-01-01T10:00:00.000Z';
+    const at = (minutes: number) => new Date(Date.parse(started) + minutes * 60_000);
+    expect(listeningSince(store, [first], 's1', at(0))).toBe(started);
+    startListening(store, [first], 's1', process.pid, started);
+
+    stopListening(store, 's1', process.pid, false);
+    store.db.query('UPDATE sessions SET last_seen_at = ?').run(at(30).toISOString());
+    expect(listeningSince(store, [first], 's1', at(31))).toBe(started);
+    expect(listeningSince(store, [first], 's1', at(45))).toBe(at(45).toISOString());
+    claimTicket(store, second, agent('s1'), NO_LIVE);
+    expect(listeningSince(store, [first, second], 's1', at(31))).toBe(at(31).toISOString());
+
+    startListening(store, [first], 's1', process.pid, started);
+    stopListening(store, 's1', process.pid, true);
+    expect(listeningSince(store, [first], 's1', at(31))).toBe(at(31).toISOString());
+  });
+});
+
+describe('the server', () => {
+  test('tells the pages when a listening process dies without a word', async () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    claimTicket(store, id, agent('s1'), NO_LIVE);
+    const listener = Bun.spawn(['sleep', '30']);
+    startListening(store, [id], 's1', listener.pid, nowIso());
+    let told = 0;
+    const hub = { subscribe: () => () => true, notify: () => void told++, stop: () => {} };
+    const stop = watchListeners(store, hub, 20);
+    await Bun.sleep(100);
+    expect(told).toBe(0);
+    listener.kill('SIGKILL');
+    await listener.exited;
+    await Bun.sleep(100);
+    stop();
+    expect(told).toBe(1);
+  });
+});
+
+describe('joining a ticket', () => {
+  test('claims one that is new to the session or work to take, and leaves its own waiting ones as they are', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    expect(joinTicket(store, id, agent('s1'), NO_LIVE)).toBe(true);
+    expect(joinTicket(store, id, agent('s1'), NO_LIVE)).toBe(false);
+    for (const status of ['review', 'blocked', 'done'] as const) {
+      setStatus(store, id, status, USER);
+      expect(joinTicket(store, id, agent('s1'), NO_LIVE)).toBe(false);
+      expect(getTicketDetail(store, id, NO_LIVE).status).toBe(status);
+    }
+    setStatus(store, id, 'todo', USER);
+    joinTicket(store, id, agent('s1'), NO_LIVE);
+    expect(getTicketDetail(store, id, NO_LIVE).status).toBe('doing');
+
+    setStatus(store, id, 'review', USER);
+    expect(joinTicket(store, id, agent('s2'), NO_LIVE)).toBe(true);
+    expect(getTicketDetail(store, id, NO_LIVE).status).toBe('doing');
+  });
+
+  test('an agent moving a ticket to doing claims it', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    setStatus(store, id, 'doing', agent('s1'));
+    const live = liveMap({ sessionId: 's1' });
+    expect(() => claimTicket(store, id, agent('s2'), live)).toThrow('held by the running session s1');
+  });
+});
+
 describe('next', () => {
   test('picks the first todo ticket by priority, then seq', () => {
     const store = testStore();
@@ -90,3 +195,10 @@ describe('next', () => {
     expect(titles).toEqual(['a', 'b', undefined]);
   });
 });
+
+// The pid of a process that ran and is gone.
+async function endedPid(): Promise<number> {
+  const child = Bun.spawn(['true']);
+  await child.exited;
+  return child.pid;
+}

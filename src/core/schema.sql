@@ -71,7 +71,9 @@ CREATE TABLE IF NOT EXISTS sessions (
   name          TEXT,
   first_seen_at TEXT NOT NULL,
   last_seen_at  TEXT NOT NULL,
-  seen_event    INTEGER NOT NULL DEFAULT 0, -- last event `docket wait` reported to the session
+  seen_event    INTEGER NOT NULL DEFAULT 0, -- last event `docket claim` reported to the session
+  listener_pid  INTEGER,                    -- the `docket claim` process of the session listening on the ticket
+  listening_since TEXT,                     -- when the session started listening, kept from one such process to the next
   PRIMARY KEY (ticket_id, session_id)
 );
 

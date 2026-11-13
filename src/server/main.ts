@@ -19,6 +19,7 @@ import { cleanUpSessions } from './cleanup';
 import { feedRoutes } from './feed';
 import { artifactRoutes, serveStatic } from './files';
 import { errorResponse, type ServerContext } from './http';
+import { watchListeners } from './listeners';
 import { notifyHandovers, systemNotifier, type Notifier } from './notify';
 import { prRoutes, startPrSync } from './prs';
 import { ROOT } from './spawn';
@@ -82,6 +83,7 @@ export function startServer(options: ServerOptions): RunningServer {
     error: errorResponse, // anything a handler did not catch: a JSON message, never a stack or a path
   });
   const stopBackups = scheduleBackups(store);
+  const stopListeners = watchListeners(store, changes);
   const stopNotices = options.notifier ? notifyHandovers(store, changes, options.notifier) : () => {};
   const stopCleanup = options.launcher ? cleanUpSessions(store, options.launcher, live.read) : () => {};
   const port = server.port ?? options.port;
@@ -90,6 +92,7 @@ export function startServer(options: ServerOptions): RunningServer {
     url: `http://localhost:${port}`,
     async stop() {
       stopBackups();
+      stopListeners();
       stopNotices();
       stopCleanup();
       updater?.stop();

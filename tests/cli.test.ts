@@ -122,6 +122,6 @@ describe('CLI', () => {
     for (const command of ['next --claim', 'docket log', 'docket ask', 'docket done', 'docket open']) {
       expect(help.stdout).toContain(command);
     }
-    expect((await runCli(tempDir(), ['claim', '--help'])).stdout).toContain('docket claim <id> [--force]');
+    expect((await runCli(tempDir(), ['claim', '--help'])).stdout).toContain('docket claim <id>... [--force]');
   });
 });

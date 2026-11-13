@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { LiveSession } from '../../../src/core/types';
+import AgentDot from '../components/AgentDot.vue';
 import CopyButton from '../components/CopyButton.vue';
-import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { baseName, tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
@@ -22,7 +22,7 @@ const shown = computed(() => (expanded.value ? props.sessions : props.sessions.s
 <template>
   <ul class="sessions">
     <li v-for="session in shown" :key="session.sessionId" class="session" :title="session.cwd">
-      <LiveDot :status="session.status" />
+      <AgentDot :presence="session.status === 'waiting' ? 'needs-you' : 'neutral'" />
       <span class="text">
         <span class="name truncate">{{ session.name ?? baseName(session.cwd) }}</span>
         <span class="path truncate mono">{{ tildePath(session.cwd) }}</span>
