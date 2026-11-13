@@ -10,7 +10,7 @@ import { seenEventId } from '../src/core/sessions';
 import { getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 7;
+const CURRENT_VERSION = 8;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -157,6 +157,33 @@ describe('schema upgrade', () => {
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', branch: 'stoic-1', slug: null });
+  });
+
+  test('records the sessions a version 7 database launched, from the events of their launch', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v7.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 7');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    const insert = old.query(
+      `INSERT INTO events (ticket_id, kind, author, title, session_id, created_at) VALUES ('STOIC-1', 'system', ?, ?, ?, ?)`,
+    );
+    insert.run('user', 'Agent launched: Opus 5.5, high effort', null, '2026-01-01T10:00:00Z');
+    insert.run('agent', 'Status: todo → doing', 'launched', '2026-01-01T10:00:00Z');
+    insert.run('agent', 'Claimed, taking over from launched', 'by-hand', '2026-01-01T11:00:00Z');
+    insert.run('user', 'Agent launched: Opus 5.5, high effort', null, '2026-01-01T12:00:00Z');
+    insert.run('user', 'Status: doing → todo', null, '2026-01-01T12:00:00Z');
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(store.db.query('SELECT * FROM launched_sessions').all()).toEqual([
+      { session_id: 'launched', launched_at: '2026-01-01T10:00:00Z', removed_at: null },
+    ]);
   });
 
   test.each([1, 2, 3] as const)(

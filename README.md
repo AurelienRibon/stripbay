@@ -219,6 +219,11 @@ The agent starts with all it needs, so its first turn is already work:
 - No tool it has no use for (`AskUserQuestion`, `ScheduleWakeup`, `Workflow`, `ReportFindings`, `SendFeedback`,
   `PushNotification`): their definitions would be read again at every turn.
 
+Claude Code keeps a background session in its list for good. Docket takes those it launched out of it (`claude rm`)
+once their work is over: every ticket the session worked on is closed, its pull requests merged, and nothing happened
+on the tickets or in the session for 10 minutes. The conversation is kept, the resume command still works. A session
+you started yourself is never removed.
+
 Keys: `c` new ticket, `/` search, `j` `k` and Enter to move through lists, `Esc` closes an overlay or goes back,
 `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
 

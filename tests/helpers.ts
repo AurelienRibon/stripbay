@@ -109,7 +109,8 @@ export function fakePrHost(): FakePrHost {
 export interface FakeLauncher extends AgentLauncher {
   requests: LaunchRequest[];
   stopped: string[]; // job ids, in order
-  error: string | null; // when set, every launch and stop fails with it
+  removed: string[]; // session ids, in order
+  error: string | null; // when set, every launch, stop and removal fails with it
   repository: boolean; // whether the folders are in a git repository: a session then gets a worktree
 }
 
@@ -117,6 +118,7 @@ export function fakeLauncher(): FakeLauncher {
   const launcher: FakeLauncher = {
     requests: [],
     stopped: [],
+    removed: [],
     error: null,
     repository: true,
     async worktree(folder, _id, name) {
@@ -130,6 +132,10 @@ export function fakeLauncher(): FakeLauncher {
     async stop(jobId) {
       if (launcher.error) throw new DocketError('failed', launcher.error);
       launcher.stopped.push(jobId);
+    },
+    async remove(sessionId) {
+      if (launcher.error) throw new DocketError('failed', launcher.error);
+      launcher.removed.push(sessionId);
     },
   };
   return launcher;

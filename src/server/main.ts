@@ -15,6 +15,7 @@ import { startUpdater } from '../update/updater';
 import { agentRoutes } from './agents';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
+import { cleanUpSessions } from './cleanup';
 import { feedRoutes } from './feed';
 import { artifactRoutes, serveStatic } from './files';
 import { errorResponse, type ServerContext } from './http';
@@ -82,6 +83,7 @@ export function startServer(options: ServerOptions): RunningServer {
   });
   const stopBackups = scheduleBackups(store);
   const stopNotices = options.notifier ? notifyHandovers(store, changes, options.notifier) : () => {};
+  const stopCleanup = options.launcher ? cleanUpSessions(store, options.launcher, live.read) : () => {};
   const port = server.port ?? options.port;
   const running: RunningServer = {
     port,
@@ -89,6 +91,7 @@ export function startServer(options: ServerOptions): RunningServer {
     async stop() {
       stopBackups();
       stopNotices();
+      stopCleanup();
       updater?.stop();
       ctx.prs?.stop();
       ctx.changes.stop();

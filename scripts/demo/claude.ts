@@ -2,10 +2,10 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// The Claude Code of the demo: answers `claude --bg ...`, `claude agents --json` and `claude stop <id>`
-// without starting any agent. A launched session is a file in $CLAUDE_CONFIG_DIR/sessions, so the demo shows
-// it as running, and does nothing; stopping it removes the file. Serve the demo with DOCKET_CLAUDE pointing here: the real one would start a real agent,
-// whose `docket` is the owner's.
+// The Claude Code of the demo: answers `claude --bg ...`, `claude agents --json`, `claude stop <id>` and
+// `claude rm <id>` without starting any agent. A launched session is a file in $CLAUDE_CONFIG_DIR/sessions, so
+// the demo shows it as running, and does nothing; stopping or removing it deletes the file. Serve the demo with
+// DOCKET_CLAUDE pointing here: the real one would start a real agent, whose `docket` is the owner's.
 
 interface DemoAgent {
   id: string;
@@ -21,6 +21,7 @@ const sessions = join(config, 'sessions');
 if (args[0] === '--bg') start();
 else if (args[0] === 'agents' && args[1] === '--json') console.log(JSON.stringify(agents()));
 else if (args[0] === 'stop' && args[1]) stop(args[1]);
+else if (args[0] === 'rm' && args[1]) remove(args[1]);
 else fail(`unknown command "${args.join(' ')}"`);
 
 function start(): void {
@@ -41,6 +42,14 @@ function stop(jobId: string): void {
   if (!file) fail(`No job matching '${jobId}'. Run 'claude agents' to list running sessions.`);
   rmSync(join(sessions, file));
   console.log(`stopped ${jobId}`);
+}
+
+// Only a session launched here is listed, running or stopped.
+function remove(id: string): void {
+  if (!agents().some((agent) => agent.id === id)) fail(`No job matching '${id}'`);
+  writeFileSync(agentsFile, JSON.stringify(agents().filter((agent) => agent.id !== id)));
+  rmSync(join(sessions, `agent-${id}.json`), { force: true });
+  console.log(`removed ${id}`);
 }
 
 function agents(): DemoAgent[] {
