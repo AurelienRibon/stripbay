@@ -5,11 +5,19 @@ import { dismissToast, toasts } from '../composables/toast';
 
 <template>
   <TransitionGroup tag="div" name="toast" class="toasts" aria-live="polite">
-    <div v-for="toast in toasts" :key="toast.id" :class="['toast', toast.tone]" role="status">
+    <div v-for="toast in toasts" :key="toast.id" :class="['toast', toast.tone, { linked: toast.to }]" role="status">
       <CircleAlert v-if="toast.tone === 'error'" class="icon" />
       <Info v-else class="icon" />
-      <p>{{ toast.message }}</p>
-      <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="Dismiss" @click="dismissToast(toast.id)">
+      <RouterLink v-if="toast.to" :to="toast.to" class="message link" @click="dismissToast(toast.id)">
+        {{ toast.message }}
+      </RouterLink>
+      <p v-else class="message">{{ toast.message }}</p>
+      <button
+        type="button"
+        class="dismiss btn btn-ghost btn-sm btn-icon"
+        aria-label="Dismiss"
+        @click="dismissToast(toast.id)"
+      >
         <X />
       </button>
     </div>
@@ -29,6 +37,7 @@ import { dismissToast, toasts } from '../composables/toast';
 }
 
 .toast {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -40,9 +49,48 @@ import { dismissToast, toasts } from '../composables/toast';
   font-size: var(--text-md);
 }
 
-.toast p {
+.message {
   flex: 1;
   padding-top: 3px;
+}
+
+.link {
+  color: inherit;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+/* Stretched link: the whole toast opens the page, the dismiss button sits above it. */
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.linked {
+  transition:
+    border-color 120ms var(--ease-out),
+    background-color 120ms var(--ease-out);
+}
+
+.linked:hover,
+.linked:has(.link:focus-visible) {
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+}
+
+.linked:has(.link:focus-visible) {
+  box-shadow:
+    var(--shadow-lg),
+    0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.dismiss {
+  position: relative;
+  z-index: 1;
 }
 
 .icon {

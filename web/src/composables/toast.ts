@@ -4,6 +4,7 @@ export interface Toast {
   id: number;
   message: string;
   tone: 'error' | 'info';
+  to?: string; // the page the toast opens when clicked
 }
 
 const TOAST_MS = 5000;
@@ -11,9 +12,9 @@ const TOAST_MS = 5000;
 export const toasts = ref<Toast[]>([]);
 let nextId = 1;
 
-export function showToast(message: string, tone: Toast['tone'] = 'info'): void {
+export function showToast(message: string, tone: Toast['tone'] = 'info', to?: string): void {
   const id = nextId++;
-  toasts.value = [...toasts.value, { id, message, tone }];
+  toasts.value = [...toasts.value, { id, message, tone, to }];
   setTimeout(() => dismissToast(id), TOAST_MS);
 }
 
