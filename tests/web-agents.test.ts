@@ -20,6 +20,18 @@ describe('agent standing', () => {
     });
   });
 
+  test('an agent stopped on an API error needs attention, and tells the error', () => {
+    const stalled = agent('idle', [ticket('doing', { listening: true })], 'API Error: 403');
+    expect(standingOf(stalled)).toMatchObject({
+      label: 'stopped on an error',
+      activity: 'stalled',
+      presence: 'stalled',
+      detail: 'API Error: 403',
+      trouble: true,
+      group: 'attention',
+    });
+  });
+
   test('an agent stopped on the owner needs attention', () => {
     const waiting = standingOf(agent('waiting', [ticket('doing', { listening: true })]));
     expect(waiting).toMatchObject({ label: 'needs you', presence: 'needs-you', trouble: true, group: 'attention' });
@@ -72,8 +84,10 @@ describe('path tail', () => {
   });
 });
 
-function agent(status: string | null, tickets: AgentTicket[]): Agent {
-  const live: LiveState | null = status === null ? null : { pid: 1, status, name: null, jobId: null, setup: null };
+function agent(status: string | null, tickets: AgentTicket[], error: string | null = null): Agent {
+  const apiError = error === null ? null : { message: error, at: '2026-01-01T00:00:00.000Z' };
+  const live: LiveState | null =
+    status === null ? null : { pid: 1, status, name: null, jobId: null, setup: null, apiError };
   return {
     sessionId: 's1',
     name: null,

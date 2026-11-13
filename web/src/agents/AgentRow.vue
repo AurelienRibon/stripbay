@@ -55,7 +55,7 @@ function originOf(agent: Agent): Origin | null {
         <span v-else class="gone" />
         <span>{{ standing.label }}</span>
       </p>
-      <p v-if="standing.detail" class="detail">{{ standing.detail }}</p>
+      <p v-if="standing.detail" class="detail" :title="standing.detail">{{ standing.detail }}</p>
     </td>
 
     <td>
@@ -143,6 +143,10 @@ p + p {
   color: var(--amber);
 }
 
+.stalled .activity {
+  color: var(--red);
+}
+
 .ended .activity {
   color: var(--ink-3);
   font-weight: 500;
@@ -156,11 +160,17 @@ p + p {
   border-radius: 50%;
 }
 
+/* An API error may run long: three lines of it, the rest on hover. */
 .detail {
+  display: -webkit-box;
   padding-left: 15px;
+  overflow: hidden;
   color: var(--ink-3);
   font-size: var(--text-xs);
   line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .trouble .detail {
@@ -170,6 +180,10 @@ p + p {
 
 .trouble.needs-you .detail {
   color: var(--amber);
+}
+
+.trouble.stalled .detail {
+  color: var(--red);
 }
 
 .name {

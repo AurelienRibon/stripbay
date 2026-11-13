@@ -9,7 +9,6 @@ import { recordLaunchedSession } from '../src/core/launched';
 import { startListening } from '../src/core/listeners';
 import { linkPr } from '../src/core/prs';
 import { createTicket, setStatus } from '../src/core/tickets';
-import type { Agent } from '../src/core/types';
 import { startServer } from '../src/server/main';
 import { agent, liveMap, NO_LIVE, tempDir, testStore } from './helpers';
 
@@ -24,7 +23,15 @@ describe('agents', () => {
     claimTicket(store, closed, agent('s1', 'fix/closed'), NO_LIVE);
     setStatus(store, closed, 'done', USER);
     store.db.run(`UPDATE sessions SET last_seen_at = '2026-01-01T00:00:00.000Z' WHERE ticket_id = ?`, [open]);
-    const live = liveMap({ sessionId: 's1', name: 'stoic - open', cwd: '/work', status: 'busy', jobId: 'job1' });
+    const apiError = { message: 'API Error: 403', at: '2026-01-01T00:00:00.000Z' };
+    const live = liveMap({
+      sessionId: 's1',
+      name: 'stoic - open',
+      cwd: '/work',
+      status: 'idle',
+      jobId: 'job1',
+      apiError,
+    });
 
     const [found, ...others] = listAgents(store, live);
     expect(others).toEqual([]);
@@ -34,7 +41,7 @@ describe('agents', () => {
       cwd: '/work',
       app: 'stoic',
       branch: 'fix/closed', // the last one it told
-      live: { pid: process.pid, status: 'busy', name: 'stoic - open', jobId: 'job1', setup: null },
+      live: { pid: process.pid, status: 'idle', name: 'stoic - open', jobId: 'job1', setup: null, apiError },
       launched: false,
       lastEntry: null,
     });
@@ -96,9 +103,14 @@ describe('agents', () => {
     claimTicket(store, id, agent('s1'), NO_LIVE);
     const server = startServer({ store, port: 0 });
     try {
-      // The server reads the sessions of this machine too: only the one of the ticket is looked at.
-      const agents: Agent[] = await (await fetch(`${server.url}/api/agents`)).json();
-      expect(agents.find((each) => each.sessionId === 's1')).toMatchObject({ app: 'stoic', tickets: [{ id }] });
+      // The server reads the sessions of this machine too: only the one of the ticket is looked for.
+      const response = await fetch(`${server.url}/api/agents`);
+      const mine = expect.objectContaining({
+        sessionId: 's1',
+        app: 'stoic',
+        tickets: [expect.objectContaining({ id })],
+      });
+      expect(await response.json()).toEqual(expect.arrayContaining([mine]));
     } finally {
       await server.stop();
     }

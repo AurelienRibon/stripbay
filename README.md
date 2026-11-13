@@ -196,6 +196,7 @@ Artifact files are not in the snapshots.
 | Page     | Path       | What it is for                                                    |
 | -------- | ---------- | ----------------------------------------------------------------- |
 | Overview | `/`        | Questions to answer, work to review, merges that failed, activity |
+| Agents   | `/agents`  | Every agent at a glance: its state, tickets, branch and last step |
 | App      | `/a/<key>` | Tickets of one app by status, quick add, filters                  |
 | Ticket   | `/t/<id>`  | Timeline with artifacts, pull requests, sessions, review action   |
 
