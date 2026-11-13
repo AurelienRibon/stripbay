@@ -51,7 +51,9 @@ async function setPriority(priority: Priority): Promise<void> {
     <TypeIcon :type="ticket.type" class="type" />
 
     <span class="main">
-      <LoaderCircle v-if="ticket.rewriting" class="rewriting" aria-label="Being rewritten" />
+      <Transition name="spinner" type="transition">
+        <LoaderCircle v-if="ticket.rewriting" class="rewriting" aria-label="Being rewritten" />
+      </Transition>
       <RouterLink
         :to="`/t/${ticket.id}`"
         class="link truncate"
@@ -137,6 +139,22 @@ async function setPriority(priority: Priority): Promise<void> {
   height: 13px;
   color: var(--accent);
   animation: spin 900ms linear infinite;
+}
+
+/* The spinner grows and shrinks with its gap: the title slides over rather than jumps. */
+.spinner-enter-active,
+.spinner-leave-active {
+  transition-property: width, margin-right, opacity, scale;
+  transition-duration: 260ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.spinner-enter-from,
+.spinner-leave-to {
+  width: 0;
+  margin-right: -6px;
+  opacity: 0;
+  scale: 0.3;
 }
 
 /* Right against the last letter, over the gap of the row. */
