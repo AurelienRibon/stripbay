@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS tickets (
   updated_at TEXT NOT NULL,
   closed_at  TEXT,
   claimed_session TEXT,      -- agent session that claimed the ticket, while it is in doing
+  slug       TEXT,           -- English words for its branch name (chart-flicker-on-phones), from the quick add rewrite
   UNIQUE (app, seq)
 );
 CREATE INDEX IF NOT EXISTS tickets_app_status ON tickets(app, status);

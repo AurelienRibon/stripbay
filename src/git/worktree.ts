@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DocketError } from '../core/errors';
 import type { Worktree } from '../core/launch';
@@ -9,15 +9,15 @@ import { CommandError, run } from '../update/run';
 
 const WORKTREES = '.claude/worktrees';
 
-// The worktree <repository>/.claude/worktrees/<name> of the repository `folder` is in, on the branch
-// <name>, cut from the default branch of origin as it is now. One that is already there is taken as it
-// is: an agent launched again on a ticket finds what the previous one left.
+// The worktree of the ticket `id` (dock-40) in the repository `folder` is in, under <repository>/.claude/worktrees.
+// One the ticket already has, named `id` or `id-<words>`, is taken as it is: an agent launched again on a ticket
+// finds what the previous one left, whatever its title became. Else a new one named `name`, on the branch <name>,
+// cut from the default branch of origin as it is now.
 // Null when the folder is in no repository (several repositories side by side, or none).
-export async function agentWorktree(folder: string, name: string): Promise<Worktree | null> {
+export async function agentWorktree(folder: string, id: string, name: string): Promise<Worktree | null> {
   const checkout = await checkoutOf(folder);
   if (!checkout) return null;
-  const root = join(checkout.root, WORKTREES, name);
-  if (!existsSync(root)) await addWorktree(checkout.root, root, name).catch(refuse);
+  const root = ownWorktree(checkout.root, id) ?? (await addWorktree(checkout.root, id, name).catch(refuse));
   return { cwd: resolve(root, checkout.prefix), branch: (await git(root, 'branch', '--show-current')) || null };
 }
 
@@ -32,23 +32,36 @@ async function checkoutOf(folder: string): Promise<Checkout | null> {
   return root ? { root, prefix } : null;
 }
 
-// A branch that outlived its worktree keeps its commits: it is checked out again, not cut anew. Pruning
-// first forgets a worktree whose folder was deleted by hand, which git would refuse to make again.
-async function addWorktree(root: string, worktree: string, branch: string): Promise<void> {
-  await git(root, 'worktree', 'prune');
-  if (await hasBranch(root, branch)) {
-    await git(root, 'worktree', 'add', '--quiet', worktree, branch);
-    return;
-  }
-  // No upstream: a push from the new branch must never go to the default branch.
-  await git(root, 'worktree', 'add', '--quiet', '--no-track', '-b', branch, worktree, await freshBase(root));
+function ownWorktree(repository: string, id: string): string | null {
+  const worktrees = join(repository, WORKTREES);
+  const own = existsSync(worktrees) ? readdirSync(worktrees).find((entry) => isOwnName(entry, id)) : undefined;
+  return own ? join(worktrees, own) : null;
 }
 
-async function hasBranch(root: string, branch: string): Promise<boolean> {
-  return git(root, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).then(
-    () => true,
-    () => false,
-  );
+// A branch of the ticket that outlived its worktree keeps its commits: it is checked out again, not cut anew.
+// Pruning first forgets a worktree whose folder was deleted by hand, which git would refuse to make again.
+async function addWorktree(repository: string, id: string, name: string): Promise<string> {
+  await git(repository, 'worktree', 'prune');
+  const branch = await ownBranch(repository, id);
+  const worktree = join(repository, WORKTREES, branch ?? name);
+  if (branch) {
+    await git(repository, 'worktree', 'add', '--quiet', worktree, branch);
+    return worktree;
+  }
+  // No upstream: a push from the new branch must never go to the default branch.
+  await git(repository, 'worktree', 'add', '--quiet', '--no-track', '-b', name, worktree, await freshBase(repository));
+  return worktree;
+}
+
+async function ownBranch(repository: string, id: string): Promise<string | null> {
+  const branches = await git(repository, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/');
+  return branches.split('\n').find((branch) => isOwnName(branch, id)) ?? null;
+}
+
+// The name of a worktree or branch made for the ticket: its id, alone or followed by words. dock-4 is not
+// dock-40, and a name with a slash would be no folder of its own.
+function isOwnName(name: string, id: string): boolean {
+  return name === id || (name.startsWith(`${id}-`) && !name.includes('/'));
 }
 
 // The default branch of origin, fetched now. In a repository that has none, the commit it is on.

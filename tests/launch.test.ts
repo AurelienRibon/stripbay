@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { agentPresets } from '../src/core/agent-presets';
 import { updateApp } from '../src/core/apps';
+import { branchName } from '../src/core/branch-name';
 import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
@@ -26,10 +27,11 @@ describe('launch', () => {
     const launcher = fakeLauncher();
     const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart' }, USER);
     const launched = await launchAgent(store, launcher, id, OPUS, () => NO_LIVE);
-    expect(launcher.requests).toMatchObject([{ ...OPUS, cwd: join(folder, 'worktrees', id.toLowerCase()) }]);
-    expect(launched).toMatchObject({ status: 'doing', branch: id.toLowerCase() });
+    const branch = `${id.toLowerCase()}-fix-the-chart`;
+    expect(launcher.requests).toMatchObject([{ ...OPUS, cwd: join(folder, 'worktrees', branch) }]);
+    expect(launched).toMatchObject({ status: 'doing', branch });
     const detail = getTicketDetail(store, id, NO_LIVE);
-    expect(detail.sessions).toMatchObject([{ sessionId: 's1', cwd: folder, branch: id.toLowerCase() }]);
+    expect(detail.sessions).toMatchObject([{ sessionId: 's1', cwd: folder, branch }]);
     expect(detail.events.slice(1)).toMatchObject([
       { kind: 'system', author: 'user', title: 'Agent launched: Opus 5.5, high effort' },
       { kind: 'system', author: 'agent', title: 'Status: todo → doing', sessionId: 's1' },
@@ -101,5 +103,29 @@ describe('launch', () => {
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
     expect(launchAgent(store, launcher, id, OPUS, () => NO_LIVE)).rejects.toThrow('Workspace not trusted');
     expect(getTicketDetail(store, id, NO_LIVE)).toMatchObject({ status: 'todo', sessions: [] });
+  });
+});
+
+describe('branch name', () => {
+  const ticket = { id: 'DOCK-40', slug: null };
+
+  test('is the ticket id then the words of the quick add rewrite, in English', () => {
+    expect(branchName({ ...ticket, title: 'Noms de branche lisibles', slug: 'readable-branch-names' })).toBe(
+      'dock-40-readable-branch-names',
+    );
+  });
+
+  test('else takes the first words of the title, without accents, as many whole ones as fit in 40 characters', () => {
+    const title = 'Générer des noms de branche lisibles lors du rename/détection';
+    expect(branchName({ ...ticket, title })).toBe('dock-40-generer-des-noms-de-branche-lisibles');
+    expect(branchName({ ...ticket, title: "L'export CSV (v2) plante à 100 %" })).toBe(
+      'dock-40-l-export-csv-v2-plante-a-100',
+    );
+    expect(branchName({ ...ticket, title: 'x'.repeat(50) })).toBe(`dock-40-${'x'.repeat(40)}`);
+  });
+
+  test('is the id alone when the title has no word in latin letters', () => {
+    expect(branchName({ ...ticket, title: '🔥 ⚡️' })).toBe('dock-40');
+    expect(branchName({ ...ticket, title: '图表闪烁' })).toBe('dock-40');
   });
 });

@@ -107,7 +107,7 @@ export function fakeLauncher(): FakeLauncher {
     requests: [],
     error: null,
     repository: true,
-    async worktree(folder, name) {
+    async worktree(folder, _id, name) {
       return launcher.repository ? { cwd: join(folder, 'worktrees', name), branch: name } : null;
     },
     async launch(request) {

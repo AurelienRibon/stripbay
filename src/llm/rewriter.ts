@@ -37,12 +37,13 @@ const Rewrite = z.object({
   body: z.string(),
   type: z.enum(TICKET_TYPES),
   priority: z.enum(PRIORITIES),
+  slug: z.string(),
 });
 
 const SYSTEM = `You turn a line typed in a hurry into a ticket of a personal ticket manager. A coding agent picks \
 the ticket up later, and the author reads it as their own words.
 
-Return four fields:
+Return five fields:
 - title: the expected outcome in ten words at most, without a final period or a "bug:" style prefix. \
 It names the thing and what changes, the rest goes to the body.
 - body: what the line says, reworded in clean markdown so it is quick to read: what is wanted, then every \
@@ -55,6 +56,8 @@ type, it comes with the line: return it unchanged.
 or money is being lost, or the author says it cannot wait. "high" when it hurts in everyday use or the author \
 insists on it. "low" when it is cosmetic, minor, or for some day. "normal" for everything else, and whenever \
 the line does not tell.
+- slug: the ticket in two to five lowercase English words joined by hyphens, whatever the language of the \
+line. It ends the name of the git branch the work is done on, so it says what changes: chart-flicker-on-phones.
 
 The body is a faithful rewording, never an expansion. Everything in it comes from the line: the agent takes \
 each sentence as an instruction from the author, so a requirement, step, cause, check or piece of advice the \
@@ -64,7 +67,7 @@ only there to help you understand the line: do not repeat it.
 When the title already says everything the line says, return an empty body. This is the usual case for a \
 short line.
 
-Write both fields in the language of the typed line.`;
+Write the title and the body in the language of the typed line.`;
 
 function describe(draft: TicketDraft): string {
   const app = draft.app.description ? `${draft.app.name} (${draft.app.description})` : draft.app.name;

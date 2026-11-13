@@ -329,6 +329,7 @@ const fakeRewriter: TicketRewriter = async (draft) => {
     body: `About ${draft.app.name}${chosen}: ${draft.text}`,
     type: 'bug',
     priority: 'high',
+    slug: 'short-title',
   };
 };
 
