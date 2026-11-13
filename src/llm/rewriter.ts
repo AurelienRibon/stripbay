@@ -38,6 +38,7 @@ const Rewrite = z.object({
   type: z.enum(TICKET_TYPES),
   priority: z.enum(PRIORITIES),
   slug: z.string(),
+  tags: z.array(z.string()),
 });
 
 const SYSTEM = `You turn a line typed in a hurry into a ticket of a personal ticket manager. A coding agent picks \
@@ -45,7 +46,7 @@ the ticket up later, and the author reads it as their own words. Sometimes the l
 wrote: its first line was its title, the rest its description. Rewrite it the same way, keeping every detail \
 of the description.
 
-Return five fields:
+Return six fields:
 - title: the expected outcome in ten words at most, without a final period or a "bug:" style prefix. \
 It names the thing and what changes, the rest goes to the body.
 - body: what the line says, reworded in clean markdown so it is quick to read: what is wanted, then every \
@@ -60,6 +61,9 @@ insists on it. "low" when it is cosmetic, minor, or for some day. "normal" for e
 the line does not tell.
 - slug: the ticket in two to five lowercase English words joined by hyphens. It ends the name of the git \
 branch the work is done on, so it says what changes: chart-flicker-on-phones.
+- tags: the tags of the app the line is plainly about, taken from the list that comes with the line, often \
+none. A tag goes only when the line names its subject or leaves no doubt about it. You know little of the \
+app: a missing tag costs nothing, a wrong one misleads, so in doubt return none. Without a list, an empty one.
 
 The body is a faithful rewording, never an expansion. Everything in it comes from the line: the agent takes \
 each sentence as an instruction from the author, so a requirement, step, cause, check or piece of advice the \
@@ -76,5 +80,6 @@ function describe(draft: TicketDraft): string {
   const app = draft.app.description ? `${draft.app.name} (${draft.app.description})` : draft.app.name;
   const type = draft.type ? `Ticket type, chosen by the author: ${draft.type}\n` : '';
   const line = draft.author === 'user' ? 'Typed line' : 'Line written by a coding agent';
-  return `App: ${app}\n${type}${line}:\n${draft.text}`;
+  const tags = draft.tags.length ? `Tags to pick from: ${draft.tags.join(', ')}\n` : '';
+  return `App: ${app}\n${type}${tags}${line}:\n${draft.text}`;
 }

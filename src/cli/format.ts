@@ -49,6 +49,7 @@ function appLine(app: AppWithCounts, keyWidth: number, prefixWidth: number): str
     `${app.name} (${counts || 'no open ticket'})`,
     ...(app.private ? ['private'] : []),
     ...(app.manualMerge ? ['manual merge'] : []),
+    ...(app.tags.length ? [`tags: ${app.tags.map((tag) => tag.name).join(', ')}`] : []),
   ];
   return `${columns.join('  ')}  ${paths}`;
 }

@@ -19,6 +19,7 @@ export interface ServerContext {
   prs: PrSync | null; // null leaves pull requests as last read, and merges none
   launcher: AgentLauncher | null; // null launches no agent
   namer: BranchNamer | null; // null names the branches of tickets without a slug after their title
+  resuming: Set<string>; // ids of the sessions being resumed: a second resume would start a copy
   updater: Updater | null; // null leaves the server on the code it started with
   webDist: string;
 }

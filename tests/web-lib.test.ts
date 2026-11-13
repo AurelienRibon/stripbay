@@ -13,7 +13,7 @@ import type {
   TicketEvent,
   TicketSession,
 } from '../src/core/types';
-import { mergeProgress } from '../web/src/lib/prs';
+import { ciRepair, mergeProgress, prFacts, prTone, type Fact } from '../web/src/lib/prs';
 import { latestDelivery, resumeCommand } from '../web/src/ticket/sessions';
 
 describe('web helpers', () => {
@@ -38,7 +38,19 @@ describe('merge progress', () => {
     expect(mergeProgress(blocked, [])).toEqual({ label: 'Not merged: conflict', tone: 'red' });
     const resolving = approvedPr('conflict', '2026-01-01T10:00:00Z');
     expect(mergeProgress(resolving, [])).toEqual({ label: 'Resolving conflict', tone: 'amber', working: true });
-    expect(mergeProgress(approvedPr('CI failed', '2026-01-01T10:00:00Z'), []).label).toBe('Fixing: CI failed');
+    expect(mergeProgress(approvedPr('CI failed', '2026-01-01T10:00:00Z'), []).label).toBe('Fixing CI');
+    expect(mergeProgress(approvedPr('draft', '2026-01-01T10:00:00Z'), []).label).toBe('Fixing: draft');
+  });
+});
+
+describe('a red CI', () => {
+  test('an agent is fixing turns amber and says so on the row, red otherwise', () => {
+    const red: PullRequest = { ...approvedPr('', null), mergeBlocker: null, links: [], checks: 'failing' };
+    const fixing = { ...red, ciFixingSince: '2026-01-01T10:00:00Z' };
+    expect([prFacts(red), prTone(red), ciRepair([red])]).toEqual([[{ label: 'CI failed', tone: 'red' }], 'red', null]);
+    const repair: Fact = { label: 'Fixing CI', tone: 'amber', working: true };
+    expect([prFacts(fixing), prTone(fixing), ciRepair([red, fixing])]).toEqual([[repair], 'amber', repair]);
+    expect(ciRepair([{ ...fixing, state: 'merged' }])).toBeNull();
   });
 });
 
@@ -158,6 +170,7 @@ function approvedPr(mergeBlocker: string, fixingSince: string | null): PullReque
     links: [{ ticketId: 'STOIC-1', approved: true }],
     mergeBlocker,
     fixingSince,
+    ciFixingSince: null,
     refreshedAt: '2026-01-01T10:00:00Z',
     refreshError: null,
   };

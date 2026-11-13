@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from 'node:path';
 import { openStore } from '../../src/core/db';
 import { startListening } from '../../src/core/listeners';
+import { hasPendingMerge } from '../../src/core/prs';
 import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 
 // The Claude Code of the demo: answers `claude --bg ...`, `claude --bg --resume <session id> ...`,
@@ -59,16 +60,18 @@ function resume(sessionId: string): void {
   console.log(`backgrounded · ${id} · demo agent`);
 }
 
-// The demo keeps its sessions in the `claude` folder of its data: pid 1 signs the open tickets of the
-// session, as seed-demo.ts does for those that listen.
+// The demo keeps its sessions in the `claude` folder of its data: pid 1 signs the tickets of the session a
+// claim listens on, as seed-demo.ts does for those that listen: the open ones, and the approved ones Docket
+// still has a pull request of to merge.
 function listenAgain(sessionId: string): void {
   const store = openStore(dirname(config));
   const open = store.db
-    .query<{ ticket_id: string }, [string]>(
-      `SELECT ticket_id FROM sessions WHERE session_id = ?
-         AND ticket_id IN (SELECT id FROM tickets WHERE status NOT IN ('done', 'dropped'))`,
+    .query<{ ticket_id: string; status: string }, [string]>(
+      `SELECT s.ticket_id, t.status FROM sessions s JOIN tickets t ON t.id = s.ticket_id
+       WHERE s.session_id = ? AND t.status != 'dropped'`,
     )
     .all(sessionId)
+    .filter((row) => row.status !== 'done' || hasPendingMerge(store, row.ticket_id))
     .map((row) => row.ticket_id);
   startListening(store, open, sessionId, 1, new Date().toISOString());
   store.db.close();

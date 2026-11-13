@@ -5,12 +5,13 @@ import { agentPresets } from '../src/core/agent-presets';
 import { updateApp } from '../src/core/apps';
 import { branchName, nameBranch, type BranchNamer } from '../src/core/branch-name';
 import { USER } from '../src/core/context';
-import type { Store } from '../src/core/db';
+import { nowIso, writeTx, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { launchAgent, stopAgent } from '../src/core/launch';
 import { startListening } from '../src/core/listeners';
 import type { LiveMap } from '../src/core/live';
-import { resumeAgent } from '../src/core/resume';
+import { linkPr, setMergeBlocker } from '../src/core/prs';
+import { resumeAgent, sessionsToResumeOnBlockedMerge } from '../src/core/resume';
 import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import type { AgentLaunch } from '../src/core/types';
 import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
@@ -236,6 +237,22 @@ describe('resume', () => {
     expect(launcher.resumed).toEqual([]);
   });
 
+  test('continues the session of an approved ticket whose pull request Docket could not merge', async () => {
+    const { store, launcher, id } = await launched();
+    const pr = 'https://github.com/acme/stoic/pull/7';
+    setStatus(store, id, 'review', agent('s1'));
+    writeTx(store, () => linkPr(store, id, pr, agent('s1'), nowIso()));
+    setStatus(store, id, 'done', USER);
+    expect(resumeAgent(store, launcher, id, 's1', () => NO_LIVE)).rejects.toThrow('closed ticket');
+    setMergeBlocker(store, pr, 'conflict');
+    const deaf = liveMap({ sessionId: 's1', jobId: 'job1', status: 'idle' });
+    await resumeAgent(store, launcher, id, 's1', () => deaf);
+    expect(launcher.stopped).toEqual(['job1']);
+    expect(launcher.resumed.map((request) => request.prompt)).toEqual([
+      expect.stringContaining(`docket claim ${id}\``),
+    ]);
+  });
+
   test('journals nothing when Claude Code resumes nothing, and removes later a session it resumed', async () => {
     const { store, launcher, id } = await launched();
     store.db.run("UPDATE launched_sessions SET removed_at = '2026-01-01T00:00:00.000Z'");
@@ -246,6 +263,46 @@ describe('resume', () => {
     await resumeAgent(store, launcher, id, 's1', () => NO_LIVE);
     const row = store.db.query<{ removed_at: string | null }, []>('SELECT removed_at FROM launched_sessions').get();
     expect(row).toEqual({ removed_at: null });
+  });
+});
+
+describe('resume on a blocked merge', () => {
+  const PR = 'https://github.com/acme/stoic/pull/8';
+
+  // Two tickets on one pull request, worked on by the sessions given, in order.
+  function blockedMerge(firstSession: string, secondSession: string): { store: Store; ids: [string, string] } {
+    const store = testStore();
+    const workedOn = (sessionId: string, title: string) => {
+      const { id } = createTicket(store, { app: 'stoic', title }, USER);
+      addEntry(store, id, { kind: 'progress', title: 'p' }, agent(sessionId));
+      writeTx(store, () => linkPr(store, id, PR, agent(sessionId), nowIso()));
+      return id;
+    };
+    const ids: [string, string] = [workedOn(firstSession, 'Part one'), workedOn(secondSession, 'Part two')];
+    setMergeBlocker(store, PR, 'conflict');
+    return { store, ids };
+  }
+
+  test('picks the session that worked last on each ticket, each session once', () => {
+    const {
+      store,
+      ids: [first, second],
+    } = blockedMerge('s1', 's1');
+    expect(sessionsToResumeOnBlockedMerge(store, PR, NO_LIVE)).toEqual([{ ticketId: first, sessionId: 's1' }]);
+    addEntry(store, second, { kind: 'progress', title: 'p' }, agent('s2'));
+    expect(sessionsToResumeOnBlockedMerge(store, PR, NO_LIVE)).toEqual([
+      { ticketId: first, sessionId: 's1' },
+      { ticketId: second, sessionId: 's2' },
+    ]);
+  });
+
+  test('leaves a ticket an agent listens on: its claim tells it', () => {
+    const {
+      store,
+      ids: [first, second],
+    } = blockedMerge('s1', 's2');
+    listenOn(store, second, 's2');
+    expect(sessionsToResumeOnBlockedMerge(store, PR, NO_LIVE)).toEqual([{ ticketId: first, sessionId: 's1' }]);
   });
 });
 

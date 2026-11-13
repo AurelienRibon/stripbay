@@ -190,7 +190,8 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
     'A conflict: merge the default branch in. Only the user can lift it: docket comment it once, keep waiting.',
   ],
   'ci failed': [
-    'Read the failed job (gh run view <run> --log-failed), fix the cause on the branch of the PR and push.',
+    'Run docket fixing <id>, then read the failed job (gh run view <run> --log-failed), fix the cause on the ' +
+      'branch of the PR and push.',
   ],
   feedback: ['Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.'],
   'sent back': OWNER_WORDS,

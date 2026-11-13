@@ -2,6 +2,7 @@ import { DOCKET } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent } from './events';
 import {
+  ciNewsKey,
   closedTitle,
   isUnmerged,
   mergedTitle,
@@ -21,6 +22,7 @@ import {
   saveRefreshError,
   savePrSnapshot,
   setMergeBlocker,
+  stopCiFixing,
   type PrSnapshot,
 } from './prs';
 
@@ -103,6 +105,7 @@ function journalNews(store: Store, pr: PrRef, snapshot: PrSnapshot): void {
     news.map((item) => item.key),
   );
   for (const item of news) if (fresh.has(item.key)) journal(store, pr, item.title, item.url);
+  if (fresh.has(ciNewsKey(snapshot.head))) stopCiFixing(store, pr.url);
 }
 
 function recordBlocker(store: Store, pr: PrRef, why: string): void {

@@ -35,16 +35,18 @@ export function indent(line: string): string {
   return `    ${line}`;
 }
 
+// The tags the app allows come along: an agent fixes wrong or missing ones from them.
 function fieldsLine(detail: TicketDetail): string {
   const tags = detail.tags.join(', ') || '-';
-  return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · tags: ${tags}`;
+  const allowed = detail.appTags.length ? ` (app tags: ${detail.appTags.join(', ')})` : '';
+  return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · tags: ${tags}${allowed}`;
 }
 
 // "pr: #12 open · CI passing · review approved · https://github.com/o/r/pull/12"
 function prLine(pr: PullRequest, ticketId: string): string {
   const facts = [`#${pr.number} ${pr.state}`];
   if (pr.state === 'open' || pr.state === 'draft') {
-    if (pr.checks !== 'none') facts.push(`CI ${pr.checks}`);
+    if (pr.checks !== 'none') facts.push(`CI ${pr.checks}${pr.ciFixingSince ? ', being fixed' : ''}`);
     if (pr.review !== 'none') facts.push(`review ${pr.review.replaceAll('_', ' ')}`);
     if (pr.mergeable === 'conflicting') facts.push('conflict');
   }

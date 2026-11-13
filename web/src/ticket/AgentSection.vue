@@ -41,12 +41,7 @@ function leave(): Promise<void> {
     </h2>
     <TransitionGroup name="arrive" tag="div" class="cards">
       <AgentLauncher v-if="launchable" key="launcher" :ticket="ticket" :leave="leave" />
-      <SessionItem
-        v-for="session in ticket.sessions"
-        :key="session.sessionId"
-        :session="session"
-        :status="ticket.status"
-      />
+      <SessionItem v-for="session in ticket.sessions" :key="session.sessionId" :session="session" :ticket="ticket" />
     </TransitionGroup>
     <p v-if="!launchable && !ticket.sessions.length" class="none">No agent session has worked on it</p>
     <CopyButton

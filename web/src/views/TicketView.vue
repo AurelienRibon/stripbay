@@ -151,7 +151,7 @@ function openArtifact(artifact: Artifact): void {
             <TypeMenu :type="ticket.type" labelled @select="save({ type: $event })" />
             <PriorityMenu :priority="ticket.priority" labelled @select="save({ priority: $event })" />
             <span class="divider" />
-            <TagEditor :tags="ticket.tags" @save="save({ tags: $event })" />
+            <TagEditor v-if="app" :tags="ticket.tags" :app="app" @save="save({ tags: $event })" />
           </div>
         </header>
 

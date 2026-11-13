@@ -72,13 +72,21 @@ export interface App {
   paths: string[]; // directory prefixes used to infer the app from a cwd
   private: boolean; // left out of the web UI while it hides private apps (screenshots)
   manualMerge: boolean; // the owner merges pull requests on GitHub himself: Docket never merges them
+  tags: AppTag[]; // the only tags its tickets may carry
   createdAt: string;
+}
+
+// A tag the tickets of an app may carry, with the color it always shows in.
+export interface AppTag {
+  name: string; // lowercase: "ingest"
+  color: string; // hex, set once when the tag is added (tag-rules.ts)
 }
 
 export interface AppWithCounts extends App {
   counts: Record<TicketStatus, number>;
   unmerged: number; // approved tickets with a pull request Docket could not merge and no agent is fixing
   formerPrefixes: string[]; // prefixes the app's tickets had before a rename, still found by them
+  tagCounts: Record<string, number>; // how many tickets carry each of its tags, absent when none
   pullsUrl: string | null; // "https://github.com/<owner>/<repo>/pull", from its latest linked PR: #12 links there
 }
 
@@ -95,6 +103,7 @@ export interface NewApp {
   paths?: string[];
   private?: boolean;
   manualMerge?: boolean;
+  tags?: string[];
 }
 
 // Body of PATCH /api/apps/:key. A new prefix renames the app's tickets, their former ids still find them.
@@ -107,6 +116,14 @@ export interface AppPatch {
   paths?: string[];
   private?: boolean;
   manualMerge?: boolean;
+  tags?: TagEdit[]; // the whole list: a tag still there keeps its color, a tag gone leaves the tickets
+}
+
+// A tag of the list an app is given. `from`: the name it had, when it is renamed: it keeps its color, and its
+// tickets carry the new name.
+export interface TagEdit {
+  name: string;
+  from?: string;
 }
 
 export interface Ticket {
@@ -118,7 +135,7 @@ export interface Ticket {
   priority: Priority;
   title: string;
   body: string; // markdown
-  tags: string[];
+  tags: string[]; // names of tags of its app
   branch: string | null;
   slug: string | null; // a few English words naming it, for its branch: chart-flicker-on-phones
   createdBy: Author;
@@ -160,6 +177,7 @@ export interface TicketSummary extends Ticket {
 }
 
 export interface TicketDetail extends Ticket {
+  appTags: string[]; // the tags its app allows
   events: TicketEvent[]; // oldest first
   sessions: TicketSession[];
   prs: PullRequest[]; // oldest link first
@@ -185,6 +203,7 @@ export interface PullRequest {
   links: PrLink[]; // every ticket it is linked to
   mergeBlocker: string | null; // why Docket could not merge it though all its tickets are approved
   fixingSince: string | null; // when an agent said it is fixing that blocker, null again once it changes
+  ciFixingSince: string | null; // when an agent said it is fixing the red CI, null again once it is not red anymore
   refreshedAt: string | null;
   refreshError: string | null; // why the last read failed: the state above may be out of date
 }

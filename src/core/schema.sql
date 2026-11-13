@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS apps (
   next_seq    INTEGER NOT NULL DEFAULT 1,
   created_at  TEXT NOT NULL,
   private     INTEGER NOT NULL DEFAULT 0, -- 1: left out of the web UI while it hides private apps
-  manual_merge INTEGER NOT NULL DEFAULT 0 -- 1: the owner merges pull requests himself, Docket never does
+  manual_merge INTEGER NOT NULL DEFAULT 0, -- 1: the owner merges pull requests himself, Docket never does
+  tags        TEXT NOT NULL DEFAULT '[]' -- [{ name, color }]: the only tags its tickets may carry
 );
 
 -- Prefixes an app had before its current one, when tickets carried them: their ids still find the tickets, and
@@ -95,6 +96,7 @@ CREATE TABLE IF NOT EXISTS pull_requests (
   mergeable     TEXT NOT NULL DEFAULT 'unknown',
   merge_blocker TEXT,             -- why Docket could not merge it though all its tickets are approved
   fixing_since  TEXT,             -- when an agent said it is fixing that blocker, cleared with it
+  ci_fixing_since TEXT,           -- when an agent said it is fixing the red CI, cleared once it is not red anymore
   refreshed_at  TEXT,
   refresh_error TEXT,             -- why the last read failed
   created_at    TEXT NOT NULL,

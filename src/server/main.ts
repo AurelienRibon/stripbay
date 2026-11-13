@@ -14,7 +14,7 @@ import { claudeRewriter } from '../llm/rewriter';
 import { selfUpdateRoot } from '../update/checkout';
 import { PREFLIGHT, updateSteps } from '../update/steps';
 import { startUpdater } from '../update/updater';
-import { agentRoutes } from './agents';
+import { agentRoutes, resumeOnBlockedMerge } from './agents';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { cleanUpSessions } from './cleanup';
@@ -67,9 +67,15 @@ export function startServer(options: ServerOptions): RunningServer {
     webDist: options.webDist ?? WEB_DIST,
     rewriter: options.rewriter ?? null,
     rewriting: new Set(),
-    prs: options.prHost ? startPrSync(store, options.prHost, changes, checkForUpdate) : null,
+    prs: options.prHost
+      ? startPrSync(store, options.prHost, changes, {
+          onMerged: checkForUpdate,
+          onBlocked: (url) => resumeOnBlockedMerge(ctx, url),
+        })
+      : null,
     launcher: options.launcher ?? null,
     namer: options.namer ?? null,
+    resuming: new Set(),
     updater,
   };
   const server = Bun.serve({
