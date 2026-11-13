@@ -269,24 +269,27 @@ describe('resume', () => {
 describe('resume on a blocked merge', () => {
   const PR = 'https://github.com/acme/stoic/pull/8';
 
-  // Two tickets on one pull request, each worked on last by `sessions[i]`.
-  function blockedMerge(...sessions: string[]): { store: Store; ids: string[] } {
+  // Two tickets on one pull request, worked on by the sessions given, in order.
+  function blockedMerge(firstSession: string, secondSession: string): { store: Store; ids: [string, string] } {
     const store = testStore();
-    const ids = sessions.map((sessionId, index) => {
-      const { id } = createTicket(store, { app: 'stoic', title: `Part ${index}` }, USER);
+    const workedOn = (sessionId: string, title: string) => {
+      const { id } = createTicket(store, { app: 'stoic', title }, USER);
       addEntry(store, id, { kind: 'progress', title: 'p' }, agent(sessionId));
       writeTx(store, () => linkPr(store, id, PR, agent(sessionId), nowIso()));
       return id;
-    });
+    };
+    const ids: [string, string] = [workedOn(firstSession, 'Part one'), workedOn(secondSession, 'Part two')];
     setMergeBlocker(store, PR, 'conflict');
     return { store, ids };
   }
 
   test('picks the session that worked last on each ticket, each session once', () => {
-    const { store, ids } = blockedMerge('s1', 's1');
-    const [first, second] = ids;
+    const {
+      store,
+      ids: [first, second],
+    } = blockedMerge('s1', 's1');
     expect(sessionsToResumeOnBlockedMerge(store, PR, NO_LIVE)).toEqual([{ ticketId: first, sessionId: 's1' }]);
-    addEntry(store, second ?? '', { kind: 'progress', title: 'p' }, agent('s2'));
+    addEntry(store, second, { kind: 'progress', title: 'p' }, agent('s2'));
     expect(sessionsToResumeOnBlockedMerge(store, PR, NO_LIVE)).toEqual([
       { ticketId: first, sessionId: 's1' },
       { ticketId: second, sessionId: 's2' },
@@ -294,9 +297,12 @@ describe('resume on a blocked merge', () => {
   });
 
   test('leaves a ticket an agent listens on: its claim tells it', () => {
-    const { store, ids } = blockedMerge('s1', 's2');
-    listenOn(store, ids[1] ?? '', 's2');
-    expect(sessionsToResumeOnBlockedMerge(store, PR, NO_LIVE)).toEqual([{ ticketId: ids[0], sessionId: 's1' }]);
+    const {
+      store,
+      ids: [first, second],
+    } = blockedMerge('s1', 's2');
+    listenOn(store, second, 's2');
+    expect(sessionsToResumeOnBlockedMerge(store, PR, NO_LIVE)).toEqual([{ ticketId: first, sessionId: 's1' }]);
   });
 });
 
