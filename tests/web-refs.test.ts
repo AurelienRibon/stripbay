@@ -1,0 +1,55 @@
+import { describe, expect, test } from 'bun:test';
+import { splitRefs, type RefSources } from '../web/src/lib/refs';
+
+const PULLS = 'https://github.com/acme/docket/pull';
+const SOURCES: RefSources = { ticketPrefixes: ['DOCK', 'ST', 'STOIC'], pullsUrl: PULLS };
+
+function refs(text: string, sources: RefSources = SOURCES): string[] {
+  return splitRefs(text, sources).flatMap((piece) => (piece.ref ? [piece.text] : []));
+}
+
+describe('ticket ids in a text', () => {
+  test('split the text around each id, nothing lost', () => {
+    const pieces = splitRefs('Comme DOCK-57, puis (STOIC-3).', SOURCES);
+    expect(pieces).toEqual([
+      { text: 'Comme ' },
+      { text: 'DOCK-57', ref: { kind: 'ticket', href: '/t/DOCK-57' } },
+      { text: ', puis (' },
+      { text: 'STOIC-3', ref: { kind: 'ticket', href: '/t/STOIC-3' } },
+      { text: ').' },
+    ]);
+    expect(splitRefs('DOCK-1', SOURCES)).toEqual([{ text: 'DOCK-1', ref: { kind: 'ticket', href: '/t/DOCK-1' } }]);
+  });
+
+  test('only carry a known prefix, typed in capitals', () => {
+    expect(refs('UTF-8, SHA-256, ISO-8601, dock-12')).toEqual([]);
+    expect(refs('ST-4 and STOIC-12, not STO-1')).toEqual(['ST-4', 'STOIC-12']);
+  });
+
+  test('stand alone: glued to a word or a dash, they are part of something else', () => {
+    expect(refs('DOCK-70-ticket-refs, XDOCK-1, DOCK-1a, ST-DOCK-2, DOCK-3_x')).toEqual([]);
+    expect(refs('DOCK-1/DOCK-2 et « DOCK-3 » : DOCK-4!')).toEqual(['DOCK-1', 'DOCK-2', 'DOCK-3', 'DOCK-4']);
+  });
+});
+
+describe('pull request numbers in a text', () => {
+  test('link to the pull request of the repository', () => {
+    expect(splitRefs('Ferme la PR #52, comme DOCK-71.', SOURCES)).toEqual([
+      { text: 'Ferme la PR ' },
+      { text: '#52', ref: { kind: 'pr', href: `${PULLS}/52` } },
+      { text: ', comme ' },
+      { text: 'DOCK-71', ref: { kind: 'ticket', href: '/t/DOCK-71' } },
+      { text: '.' },
+    ]);
+    expect(refs('(#1), #2: #3/#4')).toEqual(['#1', '#2', '#3', '#4']);
+  });
+
+  test('stand alone: glued to something, they are part of it', () => {
+    expect(refs('C#1, page#4, ##5, #6a, #7-fix, #x, &#8')).toEqual([]);
+  });
+
+  test('stay text when the repository is unknown', () => {
+    expect(refs('PR #52 for DOCK-1', { ...SOURCES, pullsUrl: null })).toEqual(['DOCK-1']);
+    expect(refs('PR #52 for DOCK-1', { ticketPrefixes: [], pullsUrl: PULLS })).toEqual(['#52']);
+  });
+});

@@ -68,7 +68,7 @@ const MODES: Partial<Record<TicketStatus, { label: string; tone: Tone }>> & { re
     </div>
     <div v-else-if="pivot" class="pivot">
       <p class="pivot-title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
-      <MarkdownView v-if="pivot.body" :source="pivot.body" small class="pivot-body" />
+      <MarkdownView v-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small class="pivot-body" />
       <div v-if="pivot.artifacts.length" class="thumbs">
         <ArtifactThumb
           v-for="artifact in pivot.artifacts"

@@ -87,6 +87,7 @@ export interface AppWithCounts extends App {
   unmerged: number; // approved tickets with a pull request Docket could not merge and no agent is fixing
   formerPrefixes: string[]; // prefixes the app's tickets had before a rename, still found by them
   tagCounts: Record<string, number>; // how many tickets carry each of its tags, absent when none
+  pullsUrl: string | null; // "https://github.com/<owner>/<repo>/pull", from its latest linked PR: #12 links there
 }
 
 // Accent colors offered for apps; a new app without a color gets the next one.

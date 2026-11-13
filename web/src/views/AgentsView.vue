@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount } from 'vue';
+import { ChevronRight } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, reactive } from 'vue';
 import type { Agent } from '../../../src/core/types';
 import AgentRow from '../agents/AgentRow.vue';
 import { useLandings } from '../agents/landings';
@@ -33,11 +34,15 @@ const rows = computed<Row[]>(() =>
     .sort(compareAgents)
     .map((agent) => ({ agent, standing: standingOf(agent) })),
 );
+// Each group folds and unfolds from its heading. Ended starts folded: it is over, and the longest.
+const folded = reactive(new Set<Group>(['ended']));
 // The headings and the rows as one list of lines: a row that changes group only changes place in it.
 const lines = computed<Line[]>(() =>
   GROUPS.flatMap((group) => {
     const members = rows.value.filter((row) => row.standing.group === group);
-    return members.length ? [{ group, count: members.length }, ...members] : [];
+    if (!members.length) return [];
+    const open = !folded.has(group);
+    return [{ group, count: members.length, open }, ...(open ? members : [])];
   }),
 );
 const landings = useLandings(() => new Map(rows.value.map((row) => [row.agent.sessionId, row.standing.group])));
@@ -47,6 +52,10 @@ const breakdown = computed(() => {
   const parts = [`${running} running`, troubled ? `${troubled} ${troubled === 1 ? 'needs' : 'need'} attention` : ''];
   return parts.filter(Boolean).join(', ');
 });
+
+function toggle(group: Group): void {
+  if (!folded.delete(group)) folded.add(group);
+}
 </script>
 
 <script lang="ts">
@@ -58,6 +67,7 @@ interface Row {
 interface Heading {
   group: Group;
   count: number;
+  open: boolean;
 }
 
 type Line = Row | Heading;
@@ -101,10 +111,11 @@ function lineKey(line: Line): string {
         <template v-for="line in lines" :key="lineKey(line)">
           <AgentRow v-if="'agent' in line" v-bind="line" :landing="landings.get(line.agent.sessionId)" />
           <div v-else :class="['group', line.group]" role="row">
-            <span role="rowheader">
+            <button type="button" class="fold" role="rowheader" :aria-expanded="line.open" @click="toggle(line.group)">
+              <ChevronRight :class="['chevron', { open: line.open }]" />
               {{ GROUP_LABELS[line.group] }}
               <span class="count num">{{ line.count }}</span>
-            </span>
+            </button>
           </div>
         </template>
       </TransitionGroup>
@@ -198,13 +209,40 @@ function lineKey(line: Line): string {
   padding: 7px 16px;
 }
 
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold:hover {
+  color: var(--ink);
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  margin-left: -4px;
+  opacity: 0.7;
+  transition: transform 150ms var(--ease-out);
+}
+
+.chevron.open {
+  transform: rotate(90deg);
+}
+
 .group.attention {
   background: var(--amber-soft);
   color: var(--amber);
 }
 
 .group .count {
-  margin-left: 4px;
   background: none;
   padding: 0;
   color: inherit;
