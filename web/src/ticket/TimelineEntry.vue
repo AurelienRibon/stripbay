@@ -42,10 +42,16 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.deliveredT
         <span class="author">{{ author }}</span>
         <RelTime :at="event.createdAt" class="time" />
       </header>
-      <MarkdownView v-if="event.kind === 'comment'" :source="entryMarkdown(event)" small class="comment" />
+      <MarkdownView
+        v-if="event.kind === 'comment'"
+        :source="entryMarkdown(event)"
+        :ticket-id="event.ticketId"
+        small
+        class="comment"
+      />
       <template v-else>
         <h3 class="title">{{ injectNonBreakingSpaces(event.title) }}</h3>
-        <MarkdownView v-if="event.body" :source="event.body" small class="body" />
+        <MarkdownView v-if="event.body" :source="event.body" :ticket-id="event.ticketId" small class="body" />
       </template>
       <ArtifactList
         v-if="event.artifacts.length"

@@ -159,7 +159,12 @@ function openArtifact(artifact: Artifact): void {
 
         <div class="content">
           <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
-          <DescriptionBlock :body="ticket.body" :save="(body) => save({ body })" :attach="attach" />
+          <DescriptionBlock
+            :ticket-id="ticket.id"
+            :body="ticket.body"
+            :save="(body) => save({ body })"
+            :attach="attach"
+          />
 
           <section class="timeline">
             <h2 class="timeline-head">

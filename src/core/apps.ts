@@ -5,6 +5,7 @@ import { moveTicketArtifacts } from './artifacts';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { isListening } from './listeners';
+import { parsePrUrl } from './pr-rules';
 import { MERGE_BLOCKED_SQL } from './prs';
 import { APP_COLORS, type App, type AppPatch, type AppWithCounts, type NewApp, type TicketStatus } from './types';
 import { parseStringList, requireText } from './validate';
@@ -30,11 +31,18 @@ export function listAppsWithCounts(store: Store): AppWithCounts[] {
   const former = store.db
     .query<{ app: string; prefix: string }, []>('SELECT app, prefix FROM former_prefixes ORDER BY prefix')
     .all();
+  const pullsUrls = latestPullsUrls(store);
   return listApps(store).map((app) => {
     const counts = emptyCounts();
     for (const row of rows) if (row.app === app.key) counts[row.status] = row.n;
     const formerPrefixes = former.filter((row) => row.app === app.key).map((row) => row.prefix);
-    return { ...app, counts, unmerged: unmerged.get(app.key) ?? 0, formerPrefixes };
+    return {
+      ...app,
+      counts,
+      unmerged: unmerged.get(app.key) ?? 0,
+      formerPrefixes,
+      pullsUrl: pullsUrls.get(app.key) ?? null,
+    };
   });
 }
 
@@ -245,6 +253,22 @@ function toApp(row: AppRow): App {
     manualMerge: row.manual_merge === 1,
     createdAt: row.created_at,
   };
+}
+
+// The pull requests page of each app's repository, taken from the PR most recently linked to one of its tickets.
+function latestPullsUrls(store: Store): Map<string, string> {
+  const rows = store.db
+    .query<{ app: string; url: string }, []>(
+      `SELECT t.app, l.pr_url AS url FROM ticket_prs l JOIN tickets t ON t.id = l.ticket_id
+       ORDER BY l.created_at DESC, l.rowid DESC`,
+    )
+    .all();
+  const urls = new Map<string, string>();
+  for (const row of rows) {
+    const pr = parsePrUrl(row.url);
+    if (pr && !urls.has(row.app)) urls.set(row.app, `https://${pr.host}/${pr.repo}/pull`);
+  }
+  return urls;
 }
 
 function emptyCounts(): Record<TicketStatus, number> {

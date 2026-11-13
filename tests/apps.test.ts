@@ -141,6 +141,19 @@ describe('apps', () => {
     const [app] = listAppsWithCounts(store);
     expect(app?.counts).toMatchObject({ todo: 1, backlog: 1, doing: 0, done: 0 });
   });
+
+  test('know their repository from the pull request linked last', () => {
+    const store = testStore();
+    createApp(store, { key: 'other', name: 'Other', prefix: 'OT' });
+    const pullsUrl = (key: string) => listAppsWithCounts(store).find((app) => app.key === key)?.pullsUrl;
+    expect(pullsUrl('stoic')).toBeNull();
+
+    const { id } = createTicket(store, { app: 'stoic', title: 'a' }, USER);
+    linkPr(store, id, 'https://github.com/old/stoic/pull/1', USER, '2026-01-01T00:00:00Z');
+    linkPr(store, id, 'https://github.com/Acme/Stoic/pull/9', USER, '2026-02-01T00:00:00Z');
+    expect(pullsUrl('stoic')).toBe('https://github.com/acme/stoic/pull');
+    expect(pullsUrl('other')).toBeNull();
+  });
 });
 
 function png(name: string): Attachment {

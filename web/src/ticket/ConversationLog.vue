@@ -66,11 +66,11 @@ function onScroll(): void {
           Prompt
           <RelTime :at="entry.at" class="when" />
         </header>
-        <MarkdownView :source="entry.text" small />
+        <MarkdownView :source="entry.text" :ticket-id="session.ticketId" small />
       </article>
       <article v-else-if="entry.kind === 'reply'" class="reply">
         <ClaudeMark class="mark" />
-        <MarkdownView :source="entry.text" small />
+        <MarkdownView :source="entry.text" :ticket-id="session.ticketId" small />
       </article>
       <ToolCall v-else-if="entry.kind === 'tool'" :tool="entry" :running="!!session.live && entry.output === null" />
       <p v-else class="notice">

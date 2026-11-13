@@ -11,6 +11,7 @@ import { toggleTask } from '../lib/markdown';
 // local, so a live refresh never overwrites what is being typed, and it stays open until saved. Files
 // pasted or dropped in the editor (screenshots) are attached to the ticket when it is saved.
 const props = defineProps<{
+  ticketId: string;
   body: string;
   save: (body: string) => Promise<boolean>;
   attach: (files: File[]) => Promise<boolean>;
@@ -70,7 +71,7 @@ async function attachFiles(): Promise<boolean> {
           <button type="button" :aria-pressed="!preview" @click="preview = false">Write</button>
           <button type="button" :aria-pressed="preview" @click="preview = true">Preview</button>
         </div>
-        <MarkdownView v-if="preview" :source="draft || '*Empty description.*'" class="preview" />
+        <MarkdownView v-if="preview" :source="draft || '*Empty description.*'" :ticket-id="ticketId" class="preview" />
         <textarea
           v-else
           ref="field"
@@ -92,7 +93,7 @@ async function attachFiles(): Promise<boolean> {
     </template>
 
     <template v-else-if="body.trim()">
-      <MarkdownView :source="body" interactive @toggle-task="save(toggleTask(body, $event))" />
+      <MarkdownView :source="body" :ticket-id="ticketId" interactive @toggle-task="save(toggleTask(body, $event))" />
       <button type="button" class="btn btn-sm btn-ghost edit" @click="edit"><Pencil />Edit description</button>
     </template>
 
