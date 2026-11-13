@@ -1,4 +1,5 @@
 import type { BunRequest } from 'bun';
+import { agentPresets } from '../core/agent-presets';
 import { DocketError } from '../core/errors';
 import { launchAgent } from '../core/launch';
 import { getTicket, getTicketDetail } from '../core/tickets';
@@ -9,6 +10,7 @@ export function agentRoutes(ctx: ServerContext) {
   // Starting a session takes a second or two: a second click in the meantime would start another one.
   const launching = new Set<string>();
   return {
+    '/api/agent-presets': { GET: guarded(ctx, () => json(agentPresets(ctx.store))) },
     '/api/tickets/:id/agent': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/agent'>) => {
         if (!ctx.launcher) throw new DocketError('invalid', 'This server launches no agent');

@@ -188,6 +188,7 @@ describe('HTTP API', () => {
     expect(launched.sessions).toHaveLength(1);
     expect(launched.events.map((event) => event.title)).toContain('Agent launched: Haiku 5.5, low effort');
     expect(launcher.requests.at(-1)).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' });
+    expect(await api('GET', '/api/agent-presets')).toEqual([{ model: 'claude-haiku-5-5', effort: 'low' }]);
     launcher.error = 'Workspace not trusted';
     const failed = await fetch(`${base}${agentPath}`, {
       method: 'POST',

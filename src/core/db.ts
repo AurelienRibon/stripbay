@@ -9,7 +9,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -58,6 +58,24 @@ const UPGRADES: Record<number, string[]> = {
   5: [
     'ALTER TABLE sessions ADD COLUMN seen_event INTEGER NOT NULL DEFAULT 0',
     `ALTER TABLE pull_requests ADD COLUMN reported TEXT NOT NULL DEFAULT '[]'`,
+  ],
+  6: [
+    `CREATE TABLE agent_launches (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       model TEXT NOT NULL,
+       effort TEXT NOT NULL,
+       launched_at TEXT NOT NULL
+     )`,
+    // The launches so far are only told by the events they left, titled with the model's display name.
+    `INSERT INTO agent_launches (model, effort, launched_at)
+       SELECT model.column1, effort.column1, events.created_at
+       FROM events
+       JOIN (VALUES ('claude-haiku-5-5', 'Haiku 5.5'), ('claude-sonnet-5-5', 'Sonnet 5.5'),
+                    ('claude-opus-5-5', 'Opus 5.5'), ('claude-fable-5-2', 'Fable 5.2')) AS model
+       JOIN (VALUES ('low'), ('medium'), ('high'), ('xhigh'), ('max')) AS effort
+         ON events.title = 'Agent launched: ' || model.column2 || ', ' || effort.column1 || ' effort'
+       WHERE events.kind = 'system'
+       ORDER BY events.id`,
   ],
 };
 

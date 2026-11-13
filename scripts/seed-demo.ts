@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { recordLaunch } from '../src/core/agent-presets';
 import { createApp } from '../src/core/apps';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
@@ -11,6 +12,7 @@ import type { LiveMap } from '../src/core/live';
 import { syncPrs } from '../src/core/pr-sync';
 import { linkPr } from '../src/core/prs';
 import { createTicket, setStatus } from '../src/core/tickets';
+import type { AgentLaunch } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { makeAssets, type AssetName } from './demo/assets';
 import { DEMO_PRS, demoPrsFile } from './demo/prs';
@@ -29,6 +31,14 @@ import {
 // Fake running Claude Code sessions go to $DOCKET_HOME/claude: serve with CLAUDE_CONFIG_DIR pointing there.
 
 const NO_LIVE: LiveMap = new Map();
+
+// Agents launched from the web UI so far, and how many times: the launcher offers the three used most.
+const DEMO_LAUNCHES: [AgentLaunch, number][] = [
+  [{ model: 'claude-fable-5-2', effort: 'medium' }, 4],
+  [{ model: 'claude-opus-5-5', effort: 'xhigh' }, 3],
+  [{ model: 'claude-fable-5-2', effort: 'high' }, 2],
+  [{ model: 'claude-haiku-5-5', effort: 'low' }, 1],
+];
 const DEMO_GH = join(import.meta.dir, 'demo/gh.ts');
 const DEMO_CLAUDE = join(import.meta.dir, 'demo/claude.ts');
 
@@ -51,6 +61,7 @@ const actions = DEMO_TICKETS.flatMap(schedule).sort((a, b) => a.at - b.at);
 for (const action of actions) play(store, action, ids, asset);
 await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
+for (const [launch, times] of DEMO_LAUNCHES) for (let i = 0; i < times; i++) recordLaunch(store, launch);
 writeLiveSessions(join(home, 'claude', 'sessions'));
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:

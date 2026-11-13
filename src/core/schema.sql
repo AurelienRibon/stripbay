@@ -98,3 +98,11 @@ CREATE TABLE IF NOT EXISTS ticket_prs (
   PRIMARY KEY (ticket_id, pr_url)
 );
 CREATE INDEX IF NOT EXISTS ticket_prs_pr ON ticket_prs(pr_url);
+
+-- Agents started from the web UI, with the setup they ran on: the presets offered are the most used.
+CREATE TABLE IF NOT EXISTS agent_launches (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  model       TEXT NOT NULL,
+  effort      TEXT NOT NULL,
+  launched_at TEXT NOT NULL
+);
