@@ -244,12 +244,12 @@ async function setPriority(priority: Priority): Promise<void> {
 }
 
 .row:is(:hover, :focus-within) .quick,
-.quick:has(.open) {
+.quick:has(.open, .launching) {
   opacity: 1;
 }
 
 .row:is(:hover, :focus-within):has(.quick) .time,
-.row:has(.quick .open) .time {
+.row:has(.quick :is(.open, .launching)) .time {
   opacity: 0;
 }
 
