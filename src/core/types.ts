@@ -155,7 +155,7 @@ export interface TicketSummary extends Ticket {
   lastEvent: Pick<TicketEvent, 'kind' | 'title' | 'createdAt'> | null; // last journal entry, system events excluded
   sessions: TicketSession[];
   prs: PullRequest[];
-  rewriting: boolean; // a language model is rewriting the line typed in the quick add bar
+  rewriting: boolean; // new, it waits for a language model to rewrite it
 }
 
 export interface TicketDetail extends Ticket {

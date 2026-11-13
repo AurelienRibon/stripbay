@@ -3,12 +3,15 @@ import { DOCKET, USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent } from './events';
 import { changeStatus, getTicket } from './tickets';
-import type { App, Priority, Ticket, TicketType } from './types';
+import type { App, Author, NewTicket, Priority, Ticket, TicketType } from './types';
+import { parseStringList } from './validate';
 
-// What the quick add bar captured: a few words typed in a hurry, to turn into a proper ticket.
+// A new ticket, to turn into a proper one: most often a few words typed in a hurry in the quick add bar,
+// sometimes a ticket an agent wrote with `docket add`.
 export interface TicketDraft {
   text: string;
-  type: TicketType | null; // null when the bar left it on auto
+  type: TicketType | null; // null when its creator left it on auto
+  author: Author; // who wrote the text
   app: Pick<App, 'name' | 'description'>;
 }
 
@@ -20,16 +23,50 @@ export interface TicketRewrite {
   slug: string; // English words naming it in its branch: chart-flicker-on-phones
 }
 
-// The settings the quick add bar left on auto: the model picks them, the others keep the owner's choice.
+// The settings the creator left on auto: the model picks them, the others keep the creator's choice.
 export interface AutoFields {
   type: boolean;
   priority: boolean;
+}
+
+// A new ticket the server has yet to rewrite.
+export interface PendingRewrite {
+  ticket: Ticket;
+  auto: AutoFields;
 }
 
 // Asks a language model for the rewrite. Null when it has nothing better than what was typed.
 export type TicketRewriter = (draft: TicketDraft) => Promise<TicketRewrite | null>;
 
 const MAX_TITLE_LENGTH = 120;
+const AUTO_FIELDS = ['type', 'priority'] as const;
+
+// Every new ticket waits for its rewrite, whoever created it and however: the server rewrites what waits
+// (server/rewrite.ts). Stored as the settings left on auto.
+export function pendingRewriteOf(input: Pick<NewTicket, 'type' | 'priority'>): string {
+  return JSON.stringify(AUTO_FIELDS.filter((field) => input[field] === undefined));
+}
+
+// The tickets waiting for their rewrite, oldest first.
+export function pendingRewrites(store: Store): PendingRewrite[] {
+  const rows = store.db
+    .query<{ id: string; pending_rewrite: string }, []>(
+      'SELECT id, pending_rewrite FROM tickets WHERE pending_rewrite IS NOT NULL ORDER BY created_at, seq',
+    )
+    .all();
+  return rows.map((row) => {
+    const auto = parseStringList(row.pending_rewrite);
+    return {
+      ticket: getTicket(store, row.id),
+      auto: { type: auto.includes('type'), priority: auto.includes('priority') },
+    };
+  });
+}
+
+// The rewrite is over, applied or not: a failure leaves the ticket as written.
+export function finishRewrite(store: Store, id: string): void {
+  store.db.query('UPDATE tickets SET pending_rewrite = NULL WHERE id = ?').run(id);
+}
 
 // Replaces the typed line by the rewrite and sets the type and priority left on auto. Each is left alone
 // when the owner changed it (or deleted the ticket) while the model was thinking. Returns whether
@@ -43,12 +80,12 @@ export function applyRewrite(store: Store, typed: Ticket, rewrite: TicketRewrite
   });
 }
 
-// What was typed in the quick add bar: its first line became the title, the rest the description.
+// The text as written: in the quick add bar, its first line became the title and the rest the description.
 export function typedText(typed: Pick<Ticket, 'title' | 'body'>): string {
   return typed.body ? `${typed.title}\n${typed.body}` : typed.title;
 }
 
-// The typed line stays in the timeline. The slug goes with the title it names: a ticket left as typed gets its
+// The text as written stays in the timeline. The slug goes with the title it names: a ticket left as typed gets its
 // branch name from the title.
 function reword(store: Store, typed: Ticket, rewrite: TicketRewrite, at: string): boolean {
   const title = rewrite.title.trim();
@@ -59,7 +96,13 @@ function reword(store: Store, typed: Ticket, rewrite: TicketRewrite, at: string)
     .query('UPDATE tickets SET title = ?, body = ?, slug = ? WHERE id = ? AND title = ? AND body = ?')
     .run(title, body, slugify(rewrite.slug) || null, typed.id, typed.title, typed.body);
   if (!changes) return false;
-  insertEvent(store, typed.id, { kind: 'system', title: REWRITTEN, body: typedText(typed) }, USER, at);
+  const byOwner = typed.createdBy === 'user';
+  const event = {
+    kind: 'system',
+    title: byOwner ? REWRITTEN_TYPED : REWRITTEN_WRITTEN,
+    body: typedText(typed),
+  } as const;
+  insertEvent(store, typed.id, event, byOwner ? USER : DOCKET, at);
   return true;
 }
 
@@ -84,5 +127,6 @@ function shelveIdea(store: Store, id: string, at: string): void {
   if (ticket.status === 'todo') changeStatus(store, ticket, 'backlog', DOCKET, at);
 }
 
-// The UI appends "by you" to it.
-const REWRITTEN = 'Rewritten by a language model from the line typed';
+// The UI appends "by you" to the first.
+const REWRITTEN_TYPED = 'Rewritten by a language model from the line typed';
+const REWRITTEN_WRITTEN = 'Rewritten by a language model from the text the agent wrote';

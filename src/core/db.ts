@@ -9,7 +9,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -100,6 +100,8 @@ const UPGRADES: Record<number, string[]> = {
        app TEXT NOT NULL REFERENCES apps(key) ON DELETE CASCADE
      )`,
   ],
+  // The tickets already there stay as they are: only new ones go through the rewrite.
+  12: ['ALTER TABLE tickets ADD COLUMN pending_rewrite TEXT'],
 };
 
 export function openStore(home: string = docketHome()): Store {
