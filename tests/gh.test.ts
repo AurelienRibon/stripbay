@@ -124,6 +124,13 @@ describe('gh', () => {
     expect(readFileSync(join(dir, 'cwd'), 'utf8').trim()).not.toBe(process.cwd());
   });
 
+  test('closes without deleting the branch, away from any checkout', async () => {
+    const dir = fakeGh('');
+    await ghHost().close(PR);
+    expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('pr close 7 --repo github.com/acme/stoic\n');
+    expect(readFileSync(join(dir, 'cwd'), 'utf8').trim()).not.toBe(process.cwd());
+  });
+
   test('fails with what gh says, or that gh is missing', async () => {
     fakeGh('GraphQL: Could not resolve to a PullRequest with the number of 7.', 1);
     expect(ghHost().view(PR)).rejects.toThrow('Could not resolve to a PullRequest');

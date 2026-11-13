@@ -1,10 +1,21 @@
 import { DOCKET } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent } from './events';
-import { mergedTitle, mergeVerdict, notMergedTitle, parsePrUrl, prNews, type PrRef } from './pr-rules';
+import {
+  closedTitle,
+  isUnmerged,
+  mergedTitle,
+  mergeVerdict,
+  notClosedTitle,
+  notMergedTitle,
+  parsePrUrl,
+  prNews,
+  type PrRef,
+} from './pr-rules';
 import {
   docketMayMerge,
   getPr,
+  markClosed,
   markMerged,
   markReported,
   saveRefreshError,
@@ -13,12 +24,14 @@ import {
   type PrSnapshot,
 } from './prs';
 
-// Where pull requests live. Both calls reject with a one-line reason.
+// Where pull requests live. Every call rejects with a one-line reason.
 export interface PrHost {
   view(pr: PrRef): Promise<PrSnapshot>;
   // Squashed into one commit named after the pull request, remote branch deleted. Refused by the host when
   // the head of `read` is not the last commit anymore.
   merge(pr: PrRef, read: PrSnapshot): Promise<void>;
+  // Closed without merging, branch kept: the work can still be picked up again.
+  close(pr: PrRef): Promise<void>;
 }
 
 // Reads the pull requests again, then merges those Docket may merge and that are ready. One it cannot
@@ -26,6 +39,19 @@ export interface PrHost {
 // and a comment, once each: the agents watching the tickets need no watch of their own on GitHub.
 export async function syncPrs(store: Store, host: PrHost, urls: string[]): Promise<void> {
   await Promise.all(urls.map((url) => syncPr(store, host, url)));
+}
+
+// The owner dropped every ticket of the pull request: it is closed on GitHub, or journaled as not closed
+// with GitHub's reason. One merged or closed meanwhile is left as it is.
+export async function closePr(store: Store, host: PrHost, url: string): Promise<void> {
+  const pr = parsePrUrl(url);
+  const known = getPr(store, url);
+  if (!pr || !known || !isUnmerged(known)) return;
+  const failure = await host.close(pr).then(() => null, reason);
+  writeTx(store, () => {
+    if (failure === null) markClosed(store, pr.url);
+    journal(store, pr, failure === null ? closedTitle(pr.number) : notClosedTitle(pr.number, failure));
+  });
 }
 
 async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {

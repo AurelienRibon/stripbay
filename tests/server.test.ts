@@ -167,6 +167,18 @@ describe('HTTP API', () => {
     expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
   }, 30_000);
 
+  test('dropping a ticket closes its pull request at once', async () => {
+    const url = 'https://github.com/acme/stoic/pull/33';
+    prHost.set(url, {});
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Bad idea' });
+    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
+    await api('PATCH', `/api/tickets/${id}`, { status: 'dropped' });
+    const closed = await waitForTicket(id, (ticket) => ticket.prs[0]?.state === 'closed');
+    expect(closed.status).toBe('dropped');
+    expect(closed.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #33 closed', body: url });
+    expect(prHost.closes).toEqual([url]);
+  }, 30_000);
+
   test('an app can be set to manual merge', async () => {
     const created = await api<App>('POST', '/api/apps', { key: 'hand', name: 'Hand', prefix: 'HAND' });
     expect(created.manualMerge).toBe(false);
