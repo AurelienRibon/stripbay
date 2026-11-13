@@ -35,9 +35,11 @@ export function indent(line: string): string {
   return `    ${line}`;
 }
 
+// The tags the app allows come along: an agent fixes wrong or missing ones from them.
 function fieldsLine(detail: TicketDetail): string {
   const tags = detail.tags.join(', ') || '-';
-  return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · tags: ${tags}`;
+  const allowed = detail.appTags.length ? ` (app tags: ${detail.appTags.join(', ')})` : '';
+  return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · tags: ${tags}${allowed}`;
 }
 
 // "pr: #12 open · CI passing · review approved · https://github.com/o/r/pull/12"

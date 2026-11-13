@@ -47,19 +47,23 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'apps',
     usage: ['docket apps'],
-    about: 'List apps with their open ticket counts and paths.',
+    about: 'List apps with their open ticket counts, tags and paths.',
   },
   {
     command: 'app',
     usage: [
       'docket app add <key> --name <name> --prefix <P> [--color #hex] [--path <dir>]... [--desc <text>] [--private]',
-      '           [--manual-merge]',
+      '           [--manual-merge] [--tag <t>]...',
       'docket app edit <key> [--key <key>] [--prefix <P>] [--name <name>] [--color #hex] [--path <dir>]...',
-      '           [--desc <text>] [--private|--public] [--manual-merge|--auto-merge]',
+      '           [--desc <text>] [--private|--public] [--manual-merge|--auto-merge] [--tag <t>]...',
+      '           [--rename-tag <tag>:<new name>]...',
     ],
     about: 'Register or edit an app. --path dirs are used to infer the app from the cwd.',
     notes: [
       'edit --path replaces the whole path list.',
+      '--tag sets the only tags the tickets of the app may carry, each with a color of its own. edit --tag replaces',
+      'the list (an empty value clears it): a tag left out comes off the tickets that carried it. --rename-tag',
+      'renames one on its tickets too, it keeps its color.',
       'edit --prefix renames the tickets (STOIC-12 becomes ST-12), their former ids still find them. It waits until',
       'no agent listens on a ticket of the app.',
       '--private: the web UI leaves the app out while the owner hides private apps. The CLI shows it as usual.',
@@ -76,6 +80,7 @@ const ENTRIES: HelpEntry[] = [
     ],
     about: 'Create a ticket. Defaults: feature, normal, todo (ideas go to backlog).',
     notes: [
+      '--tag takes the tags of the app only (docket apps lists them).',
       'Example: docket add "Chart flickers on resize" -t bug -p high --tag ui',
       'A title starting with "-": options first, then --: docket add loto -t chore -- "-50% load time"',
     ],
@@ -195,7 +200,11 @@ const ENTRIES: HelpEntry[] = [
       'docket edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
       '           [--tag <t>]... [--branch <b>]',
     ],
-    about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --branch.',
+    about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --tag or --branch.',
+    notes: [
+      "Tags come from the app's list only (docket show prints it). Wrong or missing on your ticket: fix them,",
+      'the timeline shows the change.',
+    ],
   },
   {
     command: 'comment',

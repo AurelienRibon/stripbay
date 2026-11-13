@@ -179,6 +179,12 @@ kbd {
   white-space: nowrap;
 }
 
+/* Tinted with its own color, readable on light and dark surfaces alike. */
+.tag.colored {
+  background: color-mix(in srgb, var(--tag) 15%, transparent);
+  color: color-mix(in srgb, var(--tag) 78%, var(--ink));
+}
+
 .segmented {
   display: inline-flex;
   padding: 2px;

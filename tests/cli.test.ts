@@ -11,7 +11,9 @@ describe('CLI', () => {
     mkdirSync(join(repo, 'src'));
     const run = (args: string[], sessionId?: string) => runCli(home, args, { cwd: join(repo, 'src'), sessionId });
 
-    expect((await run(['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC', '--path', repo])).code).toBe(0);
+    expect(
+      (await run(['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC', '--path', repo, '--tag', 'ui'])).code,
+    ).toBe(0);
     expect((await run(['add', 'Fix chart glitch', '-t', 'bug', '-p', 'high', '--tag', 'ui'])).stdout).toBe(
       'Created STOIC-1 (bug, high, todo) http://localhost:7878/t/STOIC-1\n',
     );
@@ -34,7 +36,7 @@ describe('CLI', () => {
     );
 
     const shown = (await run(['show', 'STOIC-1'])).stdout;
-    expect(shown).toContain('app: stoic · branch: - · tags: ui');
+    expect(shown).toContain('app: stoic · branch: - · tags: ui (app tags: ui)');
     expect(shown).toContain('progress (agent) Reproduced');
     expect(shown).toContain(`artifact: shot.png (image) "before" → ${join(home, 'artifacts', 'STOIC-1')}/`);
 
@@ -63,6 +65,24 @@ describe('CLI', () => {
       'docket: Invalid kind "progres", expected one of: progress, problem, solution, decision\n',
     );
   }, 30_000);
+
+  test('keeps tickets to the tags of their app, which only the app settings change', async () => {
+    const home = tempDir();
+    const run = (args: string[]) => runCli(home, args);
+    await run(['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC', '--tag', 'ingest', '--tag', 'health']);
+    await run(['add', 'stoic', 'Alerts', '--tag', 'health']);
+
+    const refused = await run(['edit', 'STOIC-1', '--tag', 'inconnu']);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain('Unknown tag "inconnu" for stoic, its tags: ingest, health');
+
+    expect((await run(['app', 'edit', 'stoic', '--rename-tag', 'health:alerts'])).code).toBe(0);
+    expect((await run(['apps'])).stdout).toContain('tags: ingest, alerts');
+    expect((await run(['show', 'STOIC-1'])).stdout).toContain('tags: alerts (app tags: ingest, alerts)');
+    expect((await run(['app', 'edit', 'stoic', '--rename-tag', 'nope:x'])).stderr).toContain(
+      'Invalid --rename-tag "nope:x": expected <tag>:<new name>, tags: ingest, alerts',
+    );
+  });
 
   test('treats only real flags as help, and values after -- as positionals', async () => {
     const home = tempDir();

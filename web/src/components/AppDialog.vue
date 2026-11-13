@@ -2,15 +2,18 @@
 import { X } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { APP_COLORS, type AppWithCounts } from '../../../src/core/types';
+import { retagApp } from '../../../src/core/tag-rules';
+import { APP_COLORS, type AppWithCounts, type TagEdit } from '../../../src/core/types';
 import { apps } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
 import { hidePrivate, visibleAppsByKey } from '../composables/privacy';
 import { createApp, updateApp } from '../lib/api';
+import AppTagsField from './AppTagsField.vue';
 import ModalDialog from './ModalDialog.vue';
 
-// Creates an app (`?new-app=1`) or edits one (`?edit-app=<key>`). A new prefix renames the app's tickets.
+// Creates an app (`?new-app=1`) or edits one (`?edit-app=<key>`). A new prefix renames the app's tickets, a tag
+// renamed or removed follows on them: removing one that tickets carry asks first.
 const createOverlay = useOverlay('new-app');
 const editOverlay = useOverlay('edit-app');
 const route = useRoute();
@@ -30,6 +33,8 @@ const description = ref('');
 const paths = ref('');
 const isPrivate = ref(false);
 const manualMerge = ref(false);
+const tags = ref<TagEdit[]>([]);
+const confirmingRemoval = ref(false);
 const saving = ref(false);
 const error = ref('');
 const nameField = ref<HTMLInputElement>();
@@ -48,6 +53,15 @@ const renamedIds = computed(() => {
   if (!app || !next || next === app.prefix || !hasTickets(app)) return null;
   return { from: app.prefix, to: next };
 });
+
+// The tags removed that tickets carry, with how many carry each.
+const removedInUse = computed(() => {
+  const app = editing.value;
+  if (!app) return [];
+  const { removed } = retagApp(app.tags, tags.value);
+  return [...removed].flatMap((name) => (app.tagCounts[name] ? [{ name, tickets: app.tagCounts[name] }] : []));
+});
+watch(removedInUse, () => (confirmingRemoval.value = false));
 
 // What the form holds a draft for: "new", or the key of the app being edited. Reopening the same
 // target keeps the draft (closed by Esc or a stray click), another one starts from its values.
@@ -76,6 +90,7 @@ function reset(): void {
   paths.value = app?.paths.join('\n') ?? '';
   isPrivate.value = app?.private ?? false;
   manualMerge.value = app?.manualMerge ?? false;
+  tags.value = app?.tags.map((tag) => ({ name: tag.name, from: tag.name })) ?? [];
 }
 
 function close(): void {
@@ -85,6 +100,10 @@ function close(): void {
 
 async function submit(): Promise<void> {
   if (saving.value) return;
+  if (removedInUse.value.length && !confirmingRemoval.value) {
+    confirmingRemoval.value = true;
+    return;
+  }
   saving.value = true;
   error.value = '';
   const fields = {
@@ -101,8 +120,8 @@ async function submit(): Promise<void> {
   try {
     const app = editing.value;
     const saved = app
-      ? await updateApp(app.key, { ...fields, key: key.value, prefix: prefix.value })
-      : await createApp({ ...fields, key: key.value, prefix: prefix.value });
+      ? await updateApp(app.key, { ...fields, key: key.value, prefix: prefix.value, tags: tags.value })
+      : await createApp({ ...fields, key: key.value, prefix: prefix.value, tags: tags.value.map((tag) => tag.name) });
     draftFor = null;
     requestRefresh();
     // The page of an app follows its new key, which closes the dialog too.
@@ -115,6 +134,13 @@ async function submit(): Promise<void> {
   } finally {
     saving.value = false;
   }
+}
+
+// "Saving takes health off 3 tickets and live off 1 ticket."
+function removalNote(removed: { name: string; tickets: number }[]): string {
+  const items = removed.map(({ name, tickets }) => `${name} off ${tickets} ${tickets === 1 ? 'ticket' : 'tickets'}`);
+  const list = items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '');
+  return `Saving takes ${list}.`;
 }
 
 function hasTickets(app: AppWithCounts): boolean {
@@ -207,6 +233,12 @@ function plain(text: string): string {
         <span class="hint">One per line. Agents working inside them file tickets to this app.</span>
       </label>
 
+      <div class="row">
+        <span class="label">Tags</span>
+        <AppTagsField v-model="tags" :current="editing?.tags ?? []" />
+        <span class="hint">The only tags its tickets can carry. Type over one to rename it on its tickets.</span>
+      </div>
+
       <label class="check">
         <input v-model="isPrivate" type="checkbox" />
         <span class="label">Private</span>
@@ -221,9 +253,12 @@ function plain(text: string): string {
 
       <footer class="foot">
         <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <p v-else-if="confirmingRemoval" class="warning" role="alert">
+          {{ removalNote(removedInUse) }}
+        </p>
         <button type="button" class="btn btn-ghost" @click="close">Cancel</button>
-        <button type="submit" class="btn btn-primary" :disabled="saving">
-          {{ editing ? 'Save' : 'Create app' }}
+        <button type="submit" :class="['btn', 'btn-primary', { 'btn-danger': confirmingRemoval }]" :disabled="saving">
+          {{ confirmingRemoval ? 'Remove and save' : editing ? 'Save' : 'Create app' }}
         </button>
       </footer>
     </form>
@@ -359,9 +394,14 @@ function plain(text: string): string {
   margin-top: var(--s1);
 }
 
-.error {
+.error,
+.warning {
   flex: 1;
   color: var(--red);
   font-size: var(--text-sm);
+}
+
+.warning {
+  color: var(--ink-2);
 }
 </style>
