@@ -59,8 +59,8 @@ function beatClass(name: string, beat: Beat | null): string[] {
     <TransitionGroup tag="div" class="rows" name="slot" @enter="growIn" @leave="shrinkOut">
       <div
         v-for="{ slot, ticket } in slots"
-        :key="slot.id"
-        :data-slot="slot.id"
+        :key="slot.key"
+        :data-slot="slot.key"
         :class="[
           'slot',
           slot.kind,
@@ -166,10 +166,6 @@ function beatClass(name: string, beat: Beat | null): string[] {
 .slot.hidden {
   opacity: 0;
   translate: 0 -6px;
-}
-
-.slot-move {
-  transition: transform 380ms var(--ease-out);
 }
 
 .pad,
