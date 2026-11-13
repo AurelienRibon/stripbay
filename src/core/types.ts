@@ -243,6 +243,7 @@ export interface TicketSession {
   firstSeenAt: string;
   lastSeenAt: string;
   seenEventId: number; // last event `docket wait` reported to the session: the owner's words up to it reached it
+  claimed: boolean; // the ticket is in doing for this session
   live: LiveState | null; // null when the session is not running anymore
 }
 
@@ -250,6 +251,7 @@ export interface LiveState {
   pid: number;
   status: string; // as reported by Claude Code: "idle", "busy"...
   name: string | null;
+  jobId: string | null; // a background session's id for `claude stop`, null for one in a terminal
 }
 
 export interface ActivityItem extends TicketEvent {
@@ -264,6 +266,7 @@ export interface LiveSession {
   cwd: string;
   name: string | null;
   status: string;
+  jobId: string | null; // as on LiveState
   updatedAt: string;
   ticketIds: string[];
 }

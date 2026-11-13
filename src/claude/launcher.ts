@@ -8,6 +8,7 @@ import { agentWorktree } from '../git/worktree';
 
 // Starts agents as Claude Code background sessions (`claude --bg`): they run on the owner's Claude login,
 // outlive this server, and `claude attach <id>` or `claude --resume <session id>` joins one while it works.
+// `claude stop <id>` ends one and keeps its conversation.
 // Binary: $DOCKET_CLAUDE, else `claude` in PATH, else where its installers put it (a LaunchAgent has a
 // bare PATH).
 
@@ -35,6 +36,9 @@ export function claudeLauncher(): AgentLauncher {
       const jobId = /^backgrounded · (\S+)/m.exec(started)?.[1];
       if (!jobId) throw new DocketError('failed', `Claude Code started no background session: ${firstLine(started)}`);
       return sessionIdOf(jobId, request.cwd);
+    },
+    async stop(jobId) {
+      await claude(['stop', jobId], homedir());
     },
   };
 }
