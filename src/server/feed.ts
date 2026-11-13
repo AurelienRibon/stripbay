@@ -1,3 +1,4 @@
+import { listAgents } from '../core/agents';
 import { getApp } from '../core/apps';
 import { listActivity } from '../core/events';
 import { listLiveSessions } from '../core/sessions';
@@ -17,6 +18,7 @@ export function feedRoutes(ctx: ServerContext) {
       }),
     },
     '/api/live-sessions': { GET: guarded(ctx, () => json(listLiveSessions(ctx.store, ctx.live()))) },
+    '/api/agents': { GET: guarded(ctx, () => json(listAgents(ctx.store, ctx.live()))) },
     '/api/stream': {
       GET: guarded(ctx, (req, server) => {
         server.timeout(req, 0);

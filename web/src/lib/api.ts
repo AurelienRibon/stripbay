@@ -1,5 +1,6 @@
 import type {
   ActivityItem,
+  Agent,
   AgentLaunch,
   App,
   AppPatch,
@@ -99,6 +100,11 @@ export function fetchActivity(limit: number): Promise<ActivityItem[]> {
 
 export function fetchLiveSessions(): Promise<LiveSession[]> {
   return request('GET', '/api/live-sessions');
+}
+
+// Every running session, and those that ended lately or still hold a ticket.
+export function fetchAgents(): Promise<Agent[]> {
+  return request('GET', '/api/agents');
 }
 
 // Null when the server does not follow its main branch (a development server).

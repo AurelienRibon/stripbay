@@ -328,6 +328,33 @@ export interface LiveSession {
   ticketIds: string[];
 }
 
+// A Claude Code session Docket knows: it runs on this machine, or it worked on tickets (GET /api/agents).
+export interface Agent {
+  sessionId: string;
+  name: string | null;
+  cwd: string;
+  app: string | null; // App.key of its first ticket, else of the folder it runs in; null when no app has it
+  branch: string | null; // as it last told Docket, null for a session no ticket knows
+  live: LiveState | null; // null when it is not running anymore
+  launched: boolean; // Docket started it, from a ticket
+  activeAt: string; // when it was last seen: its session file changed, or it ran a docket command
+  tickets: AgentTicket[]; // the open ones first, then the one it wrote on last
+  lastEntry: AgentEntry | null; // the last journal entry it wrote
+}
+
+// A ticket a session worked on, as the session stands on it.
+export interface AgentTicket {
+  id: string;
+  app: string; // App.key
+  title: string;
+  status: TicketStatus;
+  claimed: boolean; // as on TicketSession
+  listening: boolean; // as on TicketSession
+  prs: PullRequest[];
+}
+
+export type AgentEntry = Pick<TicketEvent, 'ticketId' | 'kind' | 'title' | 'createdAt'>;
+
 // Where the server stands with origin/main, which it follows by itself (GET /api/update).
 // blocked: an update waits on the main checkout (wrong branch, uncommitted changes).
 // failed: a commit could not be brought into service, the previous version still runs.
