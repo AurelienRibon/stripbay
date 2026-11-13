@@ -1,10 +1,16 @@
 <script setup lang="ts">
-// A running Claude Code session. It breathes while the session is busy.
+import { liveStatus } from '../lib/live-status';
+
+// A running Claude Code session. It pings green while the session works on a turn, amber while it waits for the
+// owner, and stays still otherwise.
 defineProps<{ status: string }>();
 </script>
 
 <template>
-  <span :class="['live-dot', { busy: status === 'busy' }]" :title="`Live session, ${status}`" />
+  <span
+    :class="['live-dot', { busy: status === 'busy', waiting: status === 'waiting' }]"
+    :title="liveStatus(status).hint"
+  />
 </template>
 
 <style scoped>
@@ -18,13 +24,18 @@ defineProps<{ status: string }>();
   background: var(--green);
 }
 
-.busy::after {
+.busy::after,
+.waiting::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: 50%;
   background: var(--green);
   animation: breathe 1.8s var(--ease-out) infinite;
+}
+
+.waiting::after {
+  background: var(--amber);
 }
 
 @keyframes breathe {

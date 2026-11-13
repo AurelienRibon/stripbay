@@ -5,6 +5,7 @@ import CopyButton from '../components/CopyButton.vue';
 import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { tildePath } from '../lib/format';
+import { liveStatus } from '../lib/live-status';
 import { resumeCommand, sessionLabel } from './sessions';
 
 // A Claude Code session that worked on the ticket, and the command that resumes it.
@@ -19,7 +20,10 @@ const command = computed(() => resumeCommand(props.session));
       <LiveDot v-if="session.live" :status="session.live.status" />
       <span v-else class="ended" />
       <span class="name truncate" :title="session.sessionId">{{ sessionLabel(session) }}</span>
-      <span class="state">{{ session.live ? session.live.status : 'ended' }}</span>
+      <span v-if="session.live" class="state" :title="liveStatus(session.live.status).hint">
+        {{ liveStatus(session.live.status).label }}
+      </span>
+      <span v-else class="state">ended</span>
     </div>
     <p class="where mono truncate" :title="session.cwd">
       {{ tildePath(session.cwd) }}<template v-if="session.branch"> on {{ session.branch }}</template>
