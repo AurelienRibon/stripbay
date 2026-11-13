@@ -1,10 +1,12 @@
 import DOMPurify from 'dompurify';
 import MarkdownIt, { type StateCore } from 'markdown-it';
 import { injectNonBreakingSpaces } from './format';
+import { ticketRefs } from './ticket-refs';
 
 // Markdown written by agents and by the user: raw HTML is not parsed, and the output is sanitised.
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
 md.core.ruler.after('inline', 'task-lists', taskLists);
+md.core.ruler.push('ticket-refs', ticketRefs);
 md.core.ruler.push('non-breaking-spaces', nonBreakingSpaces);
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -14,11 +16,21 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   }
 });
 
+declare module 'markdown-it' {
+  interface Env {
+    interactive?: boolean;
+  }
+}
+
 const TASK = /^\[([ xX])\]\s+/;
 
-// Task checkboxes carry their source line in data-task-line; `interactive` leaves them clickable.
-export function renderMarkdown(source: string, options: { interactive?: boolean } = {}): string {
-  const html = md.render(source, { interactive: options.interactive ?? false });
+// Task checkboxes carry their source line in data-task-line; `interactive` leaves them clickable. Ticket ids with
+// one of `ticketPrefixes` link to their page.
+export function renderMarkdown(
+  source: string,
+  options: { interactive?: boolean; ticketPrefixes?: readonly string[] } = {},
+): string {
+  const html = md.render(source, options);
   return DOMPurify.sanitize(html, { ADD_ATTR: ['target'] });
 }
 

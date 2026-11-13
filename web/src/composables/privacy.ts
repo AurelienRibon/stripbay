@@ -21,6 +21,13 @@ export const visibleApps = computed(() => (apps.data.value ?? []).filter((app) =
 
 export const visibleAppsByKey = computed(() => new Map(visibleApps.value.map((app) => [app.key, app])));
 
+// The prefixes of the visible apps' ticket ids, former ones too. The same array while they stay the same: a
+// refresh of the counts re-renders no markdown.
+export const visibleTicketPrefixes = computed<readonly string[]>((previous) => {
+  const prefixes = visibleApps.value.flatMap((app) => [app.prefix, ...app.formerPrefixes]).sort();
+  return previous?.join() === prefixes.join() ? previous : prefixes;
+});
+
 // A ticket or an activity item.
 export function isVisible(item: { app: string }): boolean {
   return !hideRef.value || visibleAppsByKey.value.has(item.app);
