@@ -24,7 +24,7 @@ export function recordAgent(store: Store, ticketId: string, caller: Caller, at: 
   }
 }
 
-// The last event of the ticket `docket wait --follow` reported to the session, 0 when it reported none.
+// The last event of the ticket `docket wait` reported to the session, 0 when it reported none.
 export function seenEventId(store: Store, ticketId: string, sessionId: string): number {
   return (
     store.db
@@ -87,6 +87,7 @@ interface SessionRow {
   name: string | null;
   first_seen_at: string;
   last_seen_at: string;
+  seen_event: number;
 }
 
 function toSession(row: SessionRow, live: LiveMap): TicketSession {
@@ -99,6 +100,7 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
     name: row.name,
     firstSeenAt: row.first_seen_at,
     lastSeenAt: row.last_seen_at,
+    seenEventId: row.seen_event,
     live: running ? { pid: running.pid, status: running.status, name: running.name } : null,
   };
 }

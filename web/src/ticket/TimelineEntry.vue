@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CheckCheck } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Artifact, TicketEvent } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
@@ -11,11 +12,13 @@ import SystemLine from './SystemLine.vue';
 
 // One journal entry on the timeline spine. Kinds differ by marker, color and weight; the summary is
 // a panel of its own, the user's comments read as messages, system events as one muted line.
-const props = defineProps<{ event: TicketEvent }>();
+// `deliveredTo` names the agent sessions the owner's words reached, for a receipt under them.
+const props = defineProps<{ event: TicketEvent; deliveredTo?: string[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
 const meta = computed(() => KIND_META[props.event.kind]);
 const author = computed(() => (props.event.author === 'user' ? 'You' : 'Agent'));
+const receipt = computed(() => new Intl.ListFormat('en').format(props.deliveredTo ?? []));
 </script>
 
 <template>
@@ -40,6 +43,12 @@ const author = computed(() => (props.event.author === 'user' ? 'You' : 'Agent'))
         @media="emit('media', $event)"
         @report="emit('report', $event)"
       />
+      <Transition name="receipt">
+        <p v-if="receipt" class="receipt" title="Its docket wait passed it on: the agent has it">
+          <CheckCheck aria-hidden="true" />
+          Delivered to <strong>{{ receipt }}</strong>
+        </p>
+      </Transition>
     </div>
   </li>
 </template>
@@ -139,6 +148,40 @@ const author = computed(() => (props.event.author === 'user' ? 'You' : 'Agent'))
 .kind-comment .marker {
   background: var(--ink);
   color: var(--on-ink);
+}
+
+/* A chat-like receipt: the agent's watch picked the words up. */
+.receipt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.receipt svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--green);
+  stroke-width: 2.2;
+}
+
+.receipt strong {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.receipt-enter-active {
+  transition:
+    opacity 300ms var(--ease-out),
+    transform 300ms var(--ease-out);
+}
+
+.receipt-enter-from {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 /* The summary is what the owner reads first: a panel, larger title. */

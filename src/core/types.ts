@@ -242,6 +242,7 @@ export interface TicketSession {
   name: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
+  seenEventId: number; // last event `docket wait` reported to the session: the owner's words up to it reached it
   live: LiveState | null; // null when the session is not running anymore
 }
 
