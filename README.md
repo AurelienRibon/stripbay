@@ -197,6 +197,11 @@ your Claude login, never on an API key, and outlives the server. The ticket goes
 once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
 again. `$DOCKET_CLAUDE` overrides the `claude` binary.
 
+Stop, on the card of a session running in the background, ends it (`claude stop`, after a confirmation): an agent
+launched by mistake, or gone astray. Its conversation is kept, the resume command takes it up again. A ticket it held
+in `doing` goes back to `todo`, its worktree and branch stay for the next launch. A session in a terminal is stopped
+there.
+
 The agent starts with all it needs, so its first turn is already work:
 
 - A git worktree of its own, `<repository>/.claude/worktrees/<branch>`, on a branch that reads on GitHub: the ticket
@@ -243,7 +248,7 @@ prints, with the page of a demo app. `--stop` stops it.
 `scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
 `/tmp/docket-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
 turning green, a conflict fixed). `scripts/demo/claude.ts` stands in for Claude Code: Launch agent starts no agent
-there, the session it shows as running is a file.
+there, the session it shows as running is a file, and Stop removes it.
 
 Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,
 `?media=<artifact id>`, `?report=<artifact id>`, and `?theme=dark` forces a theme for one page load.

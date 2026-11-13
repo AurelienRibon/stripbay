@@ -7,8 +7,10 @@ import RelTime from '../components/RelTime.vue';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
 import { resumeCommand, sessionLabel } from './sessions';
+import StopAgent from './StopAgent.vue';
 
-// A Claude Code session that worked on the ticket, and the command that resumes it.
+// A Claude Code session that worked on the ticket, the command that resumes it and, while it runs in the
+// background, a way to stop it.
 const props = defineProps<{ session: TicketSession }>();
 
 const command = computed(() => resumeCommand(props.session));
@@ -29,7 +31,10 @@ const command = computed(() => resumeCommand(props.session));
       {{ tildePath(session.cwd) }}<template v-if="session.branch"> on {{ session.branch }}</template>
     </p>
     <p class="seen">Last seen <RelTime :at="session.lastSeenAt" /></p>
-    <CopyButton :text="command" label="Copy resume command" :title="command" class="resume" />
+    <div class="actions">
+      <CopyButton :text="command" label="Copy resume command" :title="command" />
+      <StopAgent v-if="session.live?.jobId" :session="session" />
+    </div>
   </div>
 </template>
 
@@ -83,8 +88,9 @@ const command = computed(() => resumeCommand(props.session));
   font-size: var(--text-xs);
 }
 
-.resume {
-  align-self: flex-start;
-  margin: 4px 0 0 -8px;
+.actions {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px -8px 0;
 }
 </style>

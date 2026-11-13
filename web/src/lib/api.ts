@@ -70,6 +70,11 @@ export function launchAgent(id: string, options: AgentLaunch): Promise<TicketDet
   return request('POST', `${ticketPath(id)}/agent`, JSON.stringify(options));
 }
 
+// Stops a background session that works on the ticket. The ticket it held goes back to todo.
+export function stopAgent(id: string, sessionId: string): Promise<TicketDetail> {
+  return request('POST', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/stop`);
+}
+
 // The setups the owner launches agents with most, for one-click presets.
 export function fetchAgentPresets(): Promise<AgentLaunch[]> {
   return request('GET', '/api/agent-presets');
