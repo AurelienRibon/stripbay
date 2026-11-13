@@ -2,7 +2,7 @@
 import { Folder, GitBranch, MessageSquareText, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { resumeBlocker } from '../../../src/core/resume-rules';
-import type { TicketSession, TicketStatus } from '../../../src/core/types';
+import type { TicketDetail, TicketSession } from '../../../src/core/types';
 import AgentDot from '../components/AgentDot.vue';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import CopyButton from '../components/CopyButton.vue';
@@ -20,13 +20,13 @@ import StopAgent from './StopAgent.vue';
 // the API error it stopped on if any, whether it hears the owner (the dot, and a line in words) and, while it
 // runs, the model and effort it thinks with. Then where it works, and last its conversation, a way to resume
 // it when it stopped, the command that resumes it by hand and, in the background, a way to stop it, one action
-// per line. Nothing is cut: a long name or branch wraps. `status` is the one of the ticket.
-const props = defineProps<{ session: TicketSession; status: TicketStatus }>();
+// per line. Nothing is cut: a long name or branch wraps.
+const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
 
 const command = computed(() => resumeCommand(props.session));
 const status = computed(() => (props.session.live ? liveStatus(props.session.live) : null));
 const apiError = computed(() => props.session.live?.apiError ?? null);
-const resumable = computed(() => resumeBlocker(props.status, props.session) === null);
+const resumable = computed(() => resumeBlocker(props.ticket, props.session) === null);
 const presence = computed(() => sessionPresence(props.session));
 const setup = computed(() => props.session.live?.setup ?? null);
 const conversation = useOverlay('conversation');

@@ -17,6 +17,7 @@ export interface ServerContext {
   rewriting: Set<string>; // ids of the tickets the rewriter is working on, not to start them twice
   prs: PrSync | null; // null leaves pull requests as last read, and merges none
   launcher: AgentLauncher | null; // null launches no agent
+  resuming: Set<string>; // ids of the sessions being resumed: a second resume would start a copy
   updater: Updater | null; // null leaves the server on the code it started with
   webDist: string;
 }
