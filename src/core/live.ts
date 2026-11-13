@@ -1,23 +1,30 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readAgentSetup } from './agent-setup';
+import { readApiError } from './api-error';
 import { claudeProjectsDir, claudeSessionsDir } from './config';
-import type { LiveSession } from './types';
+import type { ApiError, LiveSession } from './types';
 import { isRecord } from './validate';
 
 export type RunningSession = Omit<LiveSession, 'ticketIds'>;
 
+// What Claude Code reports for a session working on a turn.
+const BUSY = 'busy';
+
 // Running Claude Code sessions by session id.
 export type LiveMap = Map<string, RunningSession>;
 
+// What the session file tells of a session, the rest comes from its transcript.
+type FiledSession = Omit<RunningSession, 'setup' | 'apiError'>;
+
 // A session file, with the start time of its process as Claude Code recorded it (`ps -o lstart` in UTC).
 interface SessionFile {
-  session: Omit<RunningSession, 'setup'>;
+  session: FiledSession;
   procStart: string | null;
 }
 
-// Reads Claude Code's live session files (`<pid>.json`), and the model and effort of each running
-// session from its transcript. The format is internal to Claude Code, so this is best-effort: anything
+// Reads Claude Code's live session files (`<pid>.json`), and from the transcript of each running session its
+// model and effort, and the API error it stopped on if any. The format is internal to Claude Code, so this is best-effort: anything
 // unreadable or unexpected is skipped, never an error. A file left by a session that died, whose pid now
 // belongs to another process, is told apart by the process start time.
 export function readLiveSessions(
@@ -26,15 +33,13 @@ export function readLiveSessions(
 ): LiveMap {
   const files = listSessionFiles(dir).flatMap((path) => readSessionFile(path) ?? []);
   const starts = processStarts(files.flatMap((file) => (file.procStart ? [file.session.pid] : [])));
-  const running = new Map<string, SessionFile['session']>();
+  const running = new Map<string, FiledSession>();
   for (const { session, procStart } of files) {
     if (!isAlive(session.pid) || !sameProcess(procStart, starts.get(session.pid))) continue;
     const known = running.get(session.sessionId);
     if (!known || known.updatedAt < session.updatedAt) running.set(session.sessionId, session);
   }
-  return new Map(
-    [...running].map(([id, session]) => [id, { ...session, setup: readAgentSetup(projectsDir, id, session.cwd) }]),
-  );
+  return new Map([...running].map(([id, session]) => [id, withTranscript(session, projectsDir)]));
 }
 
 export function isAlive(pid: number): boolean {
@@ -44,6 +49,16 @@ export function isAlive(pid: number): boolean {
   } catch (error) {
     return error instanceof Error && 'code' in error && error.code === 'EPERM';
   }
+}
+
+function withTranscript(session: FiledSession, projectsDir: string): RunningSession {
+  const { sessionId, cwd } = session;
+  return { ...session, setup: readAgentSetup(projectsDir, sessionId, cwd), apiError: stoppedOn(session, projectsDir) };
+}
+
+// A session working on a turn is past the error its last one ended on.
+function stoppedOn(session: FiledSession, projectsDir: string): ApiError | null {
+  return session.status === BUSY ? null : readApiError(projectsDir, session.sessionId, session.cwd);
 }
 
 function listSessionFiles(dir: string): string[] {

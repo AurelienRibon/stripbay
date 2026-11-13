@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentPresets } from '../src/core/agent-presets';
 import { updateApp } from '../src/core/apps';
@@ -7,7 +8,9 @@ import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { launchAgent, stopAgent } from '../src/core/launch';
+import { startListening } from '../src/core/listeners';
 import type { LiveMap } from '../src/core/live';
+import { resumeAgent } from '../src/core/resume';
 import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import type { AgentLaunch } from '../src/core/types';
 import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
@@ -155,6 +158,101 @@ describe('stop', () => {
     expect(getTicketDetail(store, id, NO_LIVE).status).toBe('doing');
   });
 });
+
+describe('resume', () => {
+  const failed = { message: 'API Error: 403', at: '2026-11-13T09:48:16.521Z' };
+
+  // A ticket an agent was launched on, as session s1.
+  async function launched(): Promise<{ store: Store; launcher: FakeLauncher; id: string; folder: string }> {
+    const { store, folder } = storeWithFolder();
+    const launcher = fakeLauncher();
+    const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart' }, USER);
+    await launchAgent(store, launcher, id, OPUS, () => NO_LIVE);
+    return { store, launcher, id, folder };
+  }
+
+  test('continues a session that ended, on one claim for its open tickets, and leaves the ticket as it is', async () => {
+    const { store, launcher, id } = await launched();
+    const other = createTicket(store, { app: 'stoic', title: 'Another one' }, USER);
+    const closed = createTicket(store, { app: 'stoic', title: 'Long gone' }, USER);
+    addEntry(store, other.id, { kind: 'progress', title: 'p' }, agent('s1'));
+    addEntry(store, closed.id, { kind: 'progress', title: 'p' }, agent('s1'));
+    setStatus(store, closed.id, 'done', USER);
+    setStatus(store, id, 'review', agent('s1'));
+
+    const resumed = await resumeAgent(store, launcher, id, 's1', () => NO_LIVE);
+    expect(resumed.status).toBe('review');
+    expect(launcher.stopped).toEqual([]);
+    expect(launcher.resumed).toEqual([
+      {
+        sessionId: 's1',
+        cwd: agent('s1').cwd, // where it last ran docket from
+        prompt:
+          `/docket Docket resumed you on ${id}, ${other.id}: you had stopped listening, or your last turn was cut ` +
+          `short. Run \`docket claim ${id} ${other.id}\` with the Monitor tool again, then carry on where you ` +
+          'stopped, or keep listening if nothing was left to do.',
+      },
+    ]);
+    expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)).toMatchObject({
+      kind: 'system',
+      author: 'user',
+      title: 'Agent resumed: s1',
+    });
+  });
+
+  test('stops first a background session that sits there deaf, or stopped on an API error', async () => {
+    const { store, launcher, id } = await launched();
+    const deaf = liveMap({ sessionId: 's1', name: 'stoic - chart', jobId: 'job1', status: 'idle' });
+    await resumeAgent(store, launcher, id, 's1', () => deaf);
+    listenOn(store, id, 's1');
+    const stalled = liveMap({ sessionId: 's1', jobId: 'job1', status: 'shell', apiError: failed });
+    await resumeAgent(store, launcher, id, 's1', () => stalled);
+    expect(launcher.stopped).toEqual(['job1', 'job1']);
+    expect(launcher.resumed).toHaveLength(2);
+    expect(getTicketDetail(store, id, NO_LIVE).events.at(-2)?.title).toBe('Agent resumed: stoic - chart');
+  });
+
+  test('is refused for a session in a terminal, in the middle of a turn, or that listens', async () => {
+    const { store, launcher, id } = await launched();
+    const resume = (...sessions: Parameters<typeof liveMap>) =>
+      resumeAgent(store, launcher, id, 's1', () => liveMap(...sessions));
+    expect(resume({ sessionId: 's1', status: 'idle' })).rejects.toThrow('runs in a terminal');
+    expect(resume({ sessionId: 's1', status: 'idle', apiError: failed })).rejects.toThrow('runs in a terminal');
+    expect(resume({ sessionId: 's1', jobId: 'job1', status: 'busy' })).rejects.toThrow('is in the middle of a turn');
+    expect(resume({ sessionId: 's1', jobId: 'job1', status: 'waiting' })).rejects.toThrow('middle of a turn');
+    listenOn(store, id, 's1');
+    expect(resume({ sessionId: 's1', jobId: 'job1', status: 'shell' })).rejects.toThrow('is listening already');
+    expect(launcher.stopped).toEqual([]);
+    expect(launcher.resumed).toEqual([]);
+  });
+
+  test('is refused on a closed ticket, for a session that never worked on it or whose folder is gone', async () => {
+    const { store, launcher, id, folder } = await launched();
+    expect(resumeAgent(store, launcher, id, 's9', () => NO_LIVE)).rejects.toThrow(`No session s9 worked on ${id}`);
+    rmSync(folder, { recursive: true });
+    expect(resumeAgent(store, launcher, id, 's1', () => NO_LIVE)).rejects.toThrow('worked in is gone');
+    setStatus(store, id, 'done', USER);
+    expect(resumeAgent(store, launcher, id, 's1', () => NO_LIVE)).rejects.toThrow('closed ticket');
+    expect(launcher.resumed).toEqual([]);
+  });
+
+  test('journals nothing when Claude Code resumes nothing, and removes later a session it resumed', async () => {
+    const { store, launcher, id } = await launched();
+    store.db.run("UPDATE launched_sessions SET removed_at = '2026-01-01T00:00:00.000Z'");
+    launcher.error = 'No conversation found with session ID: s1';
+    expect(resumeAgent(store, launcher, id, 's1', () => NO_LIVE)).rejects.toThrow('No conversation found');
+    expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)?.title).not.toStartWith('Agent resumed');
+    launcher.error = null;
+    await resumeAgent(store, launcher, id, 's1', () => NO_LIVE);
+    const row = store.db.query<{ removed_at: string | null }, []>('SELECT removed_at FROM launched_sessions').get();
+    expect(row).toEqual({ removed_at: null });
+  });
+});
+
+// A `docket claim` of the session runs on the ticket.
+function listenOn(store: Store, ticketId: string, sessionId: string): void {
+  startListening(store, [ticketId], sessionId, process.pid, new Date().toISOString());
+}
 
 describe('branch name', () => {
   const ticket = { id: 'DOCK-40', slug: null };

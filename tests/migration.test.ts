@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentPresets } from '../src/core/agent-presets';
-import { getApp } from '../src/core/apps';
+import { getApp, updateApp } from '../src/core/apps';
 import { openStore, type Store } from '../src/core/db';
 import { ticketPrs } from '../src/core/prs';
 import { listeningSince } from '../src/core/listeners';
@@ -11,7 +11,7 @@ import { seenEventId, ticketSessions } from '../src/core/sessions';
 import { getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 10;
+const CURRENT_VERSION = 11;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -228,6 +228,24 @@ describe('schema upgrade', () => {
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(ticketPrs(store, 'STOIC-1')).toMatchObject([{ mergeBlocker: 'conflict', fixingSince: null }]);
+  });
+
+  test('keeps the tickets of a version 10 database, whose apps can then take a new prefix', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v10.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 10');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'done', 'high', 'Old ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    updateApp(store, 'stoic', { prefix: 'ST' });
+    expect(getTicket(store, 'STOIC-1')).toMatchObject({ id: 'ST-1', title: 'Old ticket' });
   });
 
   test.each([1, 2, 3] as const)(

@@ -39,7 +39,7 @@ async function stop(): Promise<void> {
     @confirm="stop"
     @cancel="confirming = false"
   >
-    {{ sessionLabel(session) }} stops where it is. Its conversation is kept: the resume command takes it up again.
+    {{ sessionLabel(session) }} stops where it is. Its conversation is kept: resuming it takes it up again.
     <template v-if="session.claimed">{{ session.ticketId }} goes back to todo.</template>
   </ConfirmDialog>
 </template>

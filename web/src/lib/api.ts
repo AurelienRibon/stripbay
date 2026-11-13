@@ -77,6 +77,10 @@ export function fetchConversation(id: string, sessionId: string): Promise<Conver
   return request('GET', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/conversation`);
 }
 
+export function resumeAgent(id: string, sessionId: string): Promise<TicketDetail> {
+  return request('POST', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/resume`);
+}
+
 export function stopAgent(id: string, sessionId: string): Promise<TicketDetail> {
   return request('POST', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/stop`);
 }

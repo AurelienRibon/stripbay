@@ -5,7 +5,7 @@ import { createApp } from '../src/core/apps';
 import type { AgentCaller } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
 import { DocketError } from '../src/core/errors';
-import type { AgentLauncher, LaunchRequest } from '../src/core/launch';
+import type { AgentLauncher, LaunchRequest, ResumeRequest } from '../src/core/launch';
 import type { LiveMap, RunningSession } from '../src/core/live';
 import type { PrHost } from '../src/core/pr-sync';
 import type { PrSnapshot } from '../src/core/prs';
@@ -46,6 +46,7 @@ export function liveMap(...sessions: Partial<RunningSession>[]): LiveMap {
         status: 'busy',
         jobId: null,
         setup: null,
+        apiError: null,
         updatedAt: new Date().toISOString(),
         ...session,
       };
@@ -110,8 +111,9 @@ export function fakePrHost(): FakePrHost {
 export interface FakeLauncher extends AgentLauncher {
   requests: LaunchRequest[];
   stopped: string[]; // job ids, in order
+  resumed: ResumeRequest[];
   removed: string[]; // session ids, in order
-  error: string | null; // when set, every launch, stop and removal fails with it
+  error: string | null; // when set, every launch, stop, resume and removal fails with it
   repository: boolean; // whether the folders are in a git repository: a session then gets a worktree
 }
 
@@ -119,6 +121,7 @@ export function fakeLauncher(): FakeLauncher {
   const launcher: FakeLauncher = {
     requests: [],
     stopped: [],
+    resumed: [],
     removed: [],
     error: null,
     repository: true,
@@ -133,6 +136,10 @@ export function fakeLauncher(): FakeLauncher {
     async stop(jobId) {
       if (launcher.error) throw new DocketError('failed', launcher.error);
       launcher.stopped.push(jobId);
+    },
+    async resume(request) {
+      if (launcher.error) throw new DocketError('failed', launcher.error);
+      launcher.resumed.push(request);
     },
     async remove(sessionId) {
       if (launcher.error) throw new DocketError('failed', launcher.error);

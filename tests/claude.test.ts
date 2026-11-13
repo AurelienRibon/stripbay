@@ -80,6 +80,27 @@ describe('claude', () => {
     expect(claudeLauncher().stop('ab12cd34')).rejects.toThrow("No job matching 'ab12cd34'");
   });
 
+  test('wakes a background session up without any option, under the id it has', async () => {
+    const dir = fakeClaude('note: woke session ab12cd34 with its saved options\nbackgrounded · ab12cd34 · stoic-1\n');
+    const cwd = realpathSync(tempDir());
+    await claudeLauncher().resume({ sessionId: SESSION, cwd, prompt: 'Listen again' });
+    expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
+      `agents --json --all\n--bg --resume ${SESSION} -- Listen again\nagents --json\n`,
+    );
+    expect(readFileSync(join(dir, 'cwd'), 'utf8').split('\n')[1]).toBe(cwd);
+  });
+
+  test('resumes in auto mode a session that only ran in a terminal, and removes a copy Claude Code started', async () => {
+    const dir = fakeClaude('note: this started a copy as ab12cd34\nbackgrounded · ab12cd34\n');
+    const request = { sessionId: 'an-interactive-session', cwd: realpathSync(tempDir()), prompt: 'Listen again' };
+    expect(claudeLauncher().resume(request)).rejects.toThrow('started a copy of the session');
+    await Bun.sleep(200);
+    expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
+      'agents --json --all\n--bg --resume an-interactive-session --permission-mode auto -- Listen again\n' +
+        'agents --json\nrm ab12cd34\n',
+    );
+  });
+
   test('fails with what Claude Code says, or that it is missing', async () => {
     fakeClaude('Workspace not trusted. Run `claude` in /tmp/app once and accept the trust prompt, then retry.', 1);
     expect(claudeLauncher().launch(request())).rejects.toThrow('Workspace not trusted. Run `claude` in /tmp/app once');

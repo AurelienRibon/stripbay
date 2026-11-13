@@ -6,6 +6,7 @@ import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { baseName, tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
+import type { Presence } from '../lib/presence';
 
 // Claude Code sessions running without a ticket: work happening that Docket does not track.
 // Each row copies a prompt to paste into that session to bring it under tracking.
@@ -17,18 +18,25 @@ const TRACK_PROMPT =
 
 const expanded = ref(false);
 const shown = computed(() => (expanded.value ? props.sessions : props.sessions.slice(0, COLLAPSED)));
+
+function presence(session: LiveSession): Presence | 'neutral' {
+  if (session.apiError) return 'stalled';
+  return session.status === 'waiting' ? 'needs-you' : 'neutral';
+}
 </script>
 
 <template>
   <ul class="sessions">
     <li v-for="session in shown" :key="session.sessionId" class="session" :title="session.cwd">
-      <AgentDot :presence="session.status === 'waiting' ? 'needs-you' : 'neutral'" />
+      <AgentDot :presence="presence(session)" />
       <span class="text">
         <span class="name truncate">{{ session.name ?? baseName(session.cwd) }}</span>
         <span class="path truncate mono">{{ tildePath(session.cwd) }}</span>
       </span>
       <span class="side">
-        <span class="status" :title="liveStatus(session.status).hint">{{ liveStatus(session.status).label }}</span>
+        <span :class="['status', { stalled: session.apiError }]" :title="liveStatus(session).hint">
+          {{ liveStatus(session).label }}
+        </span>
         <RelTime :at="session.updatedAt" />
       </span>
       <CopyButton :text="TRACK_PROMPT" title="Copy a prompt that makes this session track its work" class="copy" />
@@ -83,6 +91,10 @@ const shown = computed(() => (expanded.value ? props.sessions : props.sessions.s
 .status {
   color: var(--green);
   font-weight: 500;
+}
+
+.status.stalled {
+  color: var(--red);
 }
 
 /* The copy button takes the place of the status and time on hover. */

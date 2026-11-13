@@ -3,6 +3,7 @@ import { agentPresets } from '../core/agent-presets';
 import { ticketConversation } from '../core/conversation';
 import { DocketError } from '../core/errors';
 import { launchAgent, stopAgent } from '../core/launch';
+import { resumeAgent } from '../core/resume';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import { guarded, json, type ServerContext } from './http';
 import { parseAgentLaunch } from './input';
@@ -10,6 +11,8 @@ import { parseAgentLaunch } from './input';
 export function agentRoutes(ctx: ServerContext) {
   // Starting a session takes a second or two: a second click in the meantime would start another one.
   const launching = new Set<string>();
+  // The same for a session being resumed: a second one would be a copy.
+  const resuming = new Set<string>();
   return {
     '/api/agent-presets': { GET: guarded(ctx, () => json(agentPresets(ctx.store))) },
     '/api/tickets/:id/agent': {
@@ -32,6 +35,20 @@ export function agentRoutes(ctx: ServerContext) {
       GET: guarded(ctx, (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/conversation'>) =>
         json(ticketConversation(ctx.store, req.params.id, req.params.sessionId)),
       ),
+    },
+    '/api/tickets/:id/sessions/:sessionId/resume': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/resume'>) => {
+        if (!ctx.launcher) throw new DocketError('invalid', 'This server resumes no agent');
+        const { sessionId } = req.params;
+        if (resuming.has(sessionId)) throw new DocketError('conflict', 'This session is already being resumed');
+        resuming.add(sessionId);
+        try {
+          const { id } = await resumeAgent(ctx.store, ctx.launcher, req.params.id, sessionId, ctx.readLive);
+          return json(getTicketDetail(ctx.store, id, ctx.readLive()));
+        } finally {
+          resuming.delete(sessionId);
+        }
+      }),
     },
     '/api/tickets/:id/sessions/:sessionId/stop': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/stop'>) => {

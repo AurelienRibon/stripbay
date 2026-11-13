@@ -1,5 +1,7 @@
 import type { Store } from '../core/db';
 import { handoversAfter, lastEventId, type Handover } from '../core/handovers';
+import type { StalledTicket } from '../core/stalled';
+import type { ApiError } from '../core/types';
 import { notifierApp } from '../notifier/app';
 import type { ChangeHub } from './changes';
 
@@ -39,14 +41,24 @@ export function systemNotifier(home: string, port: number): Notifier | null {
   };
 }
 
-// A private app's ticket is named by its id only: a notification shows on a shared screen too.
+// The agent of the ticket stopped on an API error. The error says nothing of the ticket: shown for a private
+// app too.
+export function stalledNotice(ticket: StalledTicket, apiError: ApiError): Notice {
+  return { ...ticketNotice(ticket.id, ticket.app, 'agent stopped on an error'), body: apiError.message };
+}
+
 function noticeOf(handover: Handover): Notice {
   const { ticketId, app } = handover;
   const what = handover.kind === 'question' ? 'needs your answer' : 'is ready for review';
+  return { ...ticketNotice(ticketId, app, what), body: app.private ? '' : handover.title };
+}
+
+// A private app's ticket is named by its id only: a notification shows on a shared screen too.
+function ticketNotice(ticketId: string, app: Handover['app'], what: string): Notice {
   return {
     title: app.private ? 'Docket' : app.name,
     subtitle: `${ticketId} ${what}`,
-    body: app.private ? '' : handover.title,
+    body: '',
     color: app.color,
     badge: ticketId.charAt(0),
     path: `/t/${ticketId}`,
