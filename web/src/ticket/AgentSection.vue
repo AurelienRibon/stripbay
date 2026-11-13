@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { isLaunchable } from '../../../src/core/launch-rules';
+import { awaitsAgent } from '../../../src/core/launch-rules';
 import type { TicketDetail } from '../../../src/core/types';
 import CopyButton from '../components/CopyButton.vue';
+import { useReturnToList } from '../composables/leave';
 import { useOverlay } from '../composables/overlay';
 import AgentLauncher from './AgentLauncher.vue';
 import ConversationPanel from './ConversationPanel.vue';
@@ -14,16 +15,17 @@ import SessionItem from './SessionItem.vue';
 const props = defineProps<{ ticket: TicketDetail }>();
 
 const conversation = useOverlay('conversation');
+const returnToList = useReturnToList();
 const conversationSession = computed(
   () => props.ticket.sessions.find((session) => session.sessionId === conversation.value.value) ?? null,
 );
 
-// A ticket still to do, or one in progress whose agent is gone.
-const launchable = computed(
-  () =>
-    isLaunchable(props.ticket.status) &&
-    !(props.ticket.status === 'doing' && props.ticket.sessions.some((session) => session.live)),
-);
+const launchable = computed(() => awaitsAgent(props.ticket));
+
+// From the app's list, where the user sees the ticket move to Doing as the agent takes it.
+function leave(): Promise<void> {
+  return returnToList(props.ticket.app);
+}
 </script>
 
 <template>
@@ -33,7 +35,7 @@ const launchable = computed(
       <span v-if="ticket.sessions.length > 1" class="num count">{{ ticket.sessions.length }} sessions</span>
     </h2>
     <TransitionGroup name="arrive" tag="div" class="cards">
-      <AgentLauncher v-if="launchable" key="launcher" :ticket="ticket" />
+      <AgentLauncher v-if="launchable" key="launcher" :ticket="ticket" :leave="leave" />
       <SessionItem v-for="session in ticket.sessions" :key="session.sessionId" :session="session" />
     </TransitionGroup>
     <p v-if="!launchable && !ticket.sessions.length" class="none">No agent session has worked on it</p>

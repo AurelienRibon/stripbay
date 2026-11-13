@@ -2,6 +2,7 @@
 import { LoaderCircle, Paperclip } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
+import { awaitsAgent } from '../../../src/core/launch-rules';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
@@ -15,12 +16,13 @@ import ApproveButton from './ApproveButton.vue';
 import MergeNote from './MergeNote.vue';
 import PrBadge from './PrBadge.vue';
 import PriorityMenu from './PriorityMenu.vue';
+import QuickLaunch from './QuickLaunch.vue';
 import RelTime from './RelTime.vue';
 import StatusMenu from './StatusMenu.vue';
 import TypeIcon from './TypeIcon.vue';
 
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
-// priority change in place, and a ticket in review is approved from here.
+// priority change in place, a ticket in review is approved from here, and an agent is launched on one to do.
 // A spinner before the title says a language model is rewriting it. `merged`: its merge just finished, it says
 // so a moment before it leaves for Closed.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean; merged?: boolean }>();
@@ -31,6 +33,7 @@ const app = computed(() => appsByKey.value.get(props.ticket.app));
 const closed = computed(
   () => CLOSED.has(props.ticket.status) && !props.merged && !awaitingMerge(props.ticket, app.value).length,
 );
+const launchable = computed(() => awaitsAgent(props.ticket));
 
 async function setStatus(status: TicketStatus): Promise<void> {
   if (await attempt(() => updateTicket(props.ticket.id, { status }))) requestRefresh();
@@ -68,6 +71,7 @@ async function setPriority(priority: Priority): Promise<void> {
     </span>
 
     <RelTime :at="ticket.updatedAt" class="time" />
+    <QuickLaunch v-if="launchable" :ticket="ticket" class="quick" />
   </div>
 </template>
 
@@ -183,6 +187,26 @@ async function setPriority(priority: Priority): Promise<void> {
   color: var(--ink-3);
   font-size: var(--text-sm);
   text-align: right;
+  transition: opacity 120ms var(--ease-out);
+}
+
+/* On a ticket an agent can take, the time gives its place to the launch button while the row is pointed at. */
+.quick {
+  position: absolute;
+  inset: 0 12px 0 auto;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.row:is(:hover, :focus-within) .quick,
+.quick.open {
+  opacity: 1;
+}
+
+.row:is(:hover, :focus-within):has(.quick) .time,
+.row:has(.quick.open) .time {
+  opacity: 0;
 }
 
 @container (max-width: 820px) {

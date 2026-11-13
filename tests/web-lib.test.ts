@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import { awaitsAgent } from '../src/core/launch-rules';
 import { effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
+import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
 import type { Author, EventKind, LiveState, TicketEvent, TicketSession } from '../src/core/types';
 import { latestDelivery, resumeCommand } from '../web/src/ticket/sessions';
@@ -66,6 +68,37 @@ describe('non-breaking spaces', () => {
 
   test('leave text without a space before the mark alone', () => {
     expect(injectNonBreakingSpaces('Ready: https://example.com/a?b=c!')).toBe('Ready: https://example.com/a?b=c!');
+  });
+});
+
+describe('quick launch', () => {
+  const gone = ticketSession('gone', 0);
+  const live = { ...gone, live: running('busy') };
+
+  test('is offered on a ticket to do, and in progress only once its agent is gone', () => {
+    expect(awaitsAgent({ status: 'todo', sessions: [] })).toBe(true);
+    expect(awaitsAgent({ status: 'backlog', sessions: [live] })).toBe(true);
+    expect(awaitsAgent({ status: 'doing', sessions: [gone] })).toBe(true);
+    expect(awaitsAgent({ status: 'doing', sessions: [gone, live] })).toBe(false);
+    expect(awaitsAgent({ status: 'review', sessions: [] })).toBe(false);
+  });
+
+  const viewport = { width: 1440, height: 900 };
+  const card = { width: 288, height: 220 };
+  const button = (top: number) => ({ top, bottom: top + 26, left: 1300, right: 1380 });
+
+  test('opens above the button, its right edge on the button, its caret on the middle', () => {
+    expect(popoverSpot(button(500), card, viewport)).toEqual({ side: 'above', offset: 408, left: 1092, caret: 248 });
+  });
+
+  test('opens below when there is no room above, above again when there is more room there', () => {
+    expect(popoverSpot(button(100), card, viewport)).toMatchObject({ side: 'below', offset: 134 });
+    expect(popoverSpot(button(100), card, { ...viewport, height: 180 })).toMatchObject({ side: 'above' });
+  });
+
+  test('stays inside the viewport, its caret off the corners', () => {
+    const near = { top: 500, bottom: 526, left: 0, right: 40 };
+    expect(popoverSpot(near, card, viewport)).toMatchObject({ left: 8, caret: 16 });
   });
 });
 
