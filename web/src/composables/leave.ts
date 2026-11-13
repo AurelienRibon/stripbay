@@ -3,16 +3,16 @@ import { useRoute, useRouter, type RouteLocation, type Router } from 'vue-router
 import { visibleAppOfTicketId } from './privacy';
 
 // Leaves the open ticket for the page the user came from, or for its app's list when the ticket was
-// opened directly (a link, a reload in a new tab).
-export function useLeaveTicket(): () => void {
+// opened directly (a link, a reload in a new tab). Resolves once that page is on screen.
+export function useLeaveTicket(): () => Promise<void> {
   const route = useRoute();
   const router = useRouter();
 
-  return () => {
+  return async () => {
     if (route.name !== 'ticket') return;
-    if (window.history.state?.back) return router.back();
-    const app = visibleAppOfTicketId(String(route.params.ticketId));
-    void router.push(app ? `/a/${app.key}` : '/');
+    if (window.history.state?.back) await goBack(router);
+    else await router.push(fallbackOf(String(route.params.ticketId)));
+    await nextTick();
   };
 }
 
@@ -28,6 +28,11 @@ export function useReturnToList(): (appKey: string) => Promise<void> {
     else await router.push(`/a/${appKey}`);
     await nextTick();
   };
+}
+
+function fallbackOf(ticketId: string): string {
+  const app = visibleAppOfTicketId(ticketId);
+  return app ? `/a/${app.key}` : '/';
 }
 
 function isListOf(route: RouteLocation, appKey: string): boolean {
