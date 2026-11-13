@@ -46,8 +46,11 @@ async function launch(): Promise<void> {
   launching.value = true;
   await props.leave();
   const launched = await attempt(() => launchAgent(id, options));
-  launching.value = false;
-  if (!launched) return;
+  // Launched, the ticket goes to Doing and takes the launcher away: it spins until then.
+  if (!launched) {
+    launching.value = false;
+    return;
+  }
   showToast(`Agent launched on ${id}`);
   requestRefresh();
 }
