@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { effortLook, modelName } from '../web/src/lib/agent-setup';
+import { effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
 import type { Author, EventKind, TicketEvent, TicketSession } from '../src/core/types';
 import { latestDelivery, resumeCommand } from '../web/src/ticket/sessions';
@@ -24,8 +24,10 @@ describe('agent setup', () => {
   test('name the models and efforts the launcher offers, and show any other as Claude Code names it', () => {
     expect(modelName('claude-opus-5-5')).toBe('Opus 5.5');
     expect(modelName('claude-opus-4-7')).toBe('opus-4-7');
-    expect(effortLook('xhigh')).toEqual({ label: 'X-High', color: 'var(--red)' });
-    expect(effortLook('ultra')).toEqual({ label: 'ultra', color: 'inherit' });
+    expect(modelTone('claude-fable-5-2')).toBe('tone-violet');
+    expect(modelTone('claude-opus-4-7')).toBe('tone-neutral');
+    expect(effortLabel('xhigh')).toBe('X-High');
+    expect(effortLabel('ultra')).toBe('ultra');
   });
 });
 

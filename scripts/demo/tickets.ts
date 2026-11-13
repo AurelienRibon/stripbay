@@ -97,9 +97,9 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
   },
   'stoic-export': { name: 'stoic-pdf-export', app: 'stoic', branch: 'feat/pdf-export' },
   'stoic-android': {
-    name: 'stoic-android-15',
+    name: 'stoic - android 15 crash at launch after 2.4.0',
     app: 'stoic',
-    branch: 'fix/android-15-crash',
+    branch: 'fix/android-15-crash-expo-notifications',
     live: 'busy',
     setup: { model: 'claude-fable-5-2', effort: 'high' },
   },

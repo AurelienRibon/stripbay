@@ -1,4 +1,10 @@
-import { AGENT_EFFORTS, AGENT_MODEL_NAMES, AGENT_MODELS, type AgentEffort } from '../../../src/core/types';
+import {
+  AGENT_EFFORTS,
+  AGENT_MODEL_NAMES,
+  AGENT_MODELS,
+  type AgentEffort,
+  type AgentModel,
+} from '../../../src/core/types';
 
 // How the UI names a model and an effort, the same on the launcher and on the card of a running agent.
 
@@ -10,23 +16,31 @@ export const EFFORT_LABELS: Record<AgentEffort, string> = {
   max: 'Max',
 };
 
-// Effort heats up from green to violet: the launcher's slider and the agent cards share these.
-export const EFFORT_COLORS: Record<AgentEffort, string> = {
-  low: 'var(--green)',
-  medium: 'var(--teal)',
-  high: 'var(--amber)',
-  xhigh: 'var(--red)',
-  max: 'var(--violet)',
+// Each model has its hue (a class of tones.css), Fable the one that stands out most from Opus.
+const MODEL_TONES: Record<AgentModel, string> = {
+  'claude-haiku-5-5': 'tone-green',
+  'claude-sonnet-5-5': 'tone-blue',
+  'claude-opus-5-5': 'tone-teal',
+  'claude-fable-5-2': 'tone-violet',
 };
 
 // "Opus 5.5" for a model the launcher offers, the API id without its "claude-" for any other.
 export function modelName(model: string): string {
-  const known = AGENT_MODELS.find((offered) => offered === model);
+  const known = offeredModel(model);
   return known ? AGENT_MODEL_NAMES[known] : model.replace(/^claude-/, '');
 }
 
-// How an effort reads on a card. A level Claude Code may add later shows as it names it, uncolored.
-export function effortLook(effort: string): { label: string; color: string } {
+export function modelTone(model: string): string {
+  const known = offeredModel(model);
+  return known ? MODEL_TONES[known] : 'tone-neutral';
+}
+
+// A level Claude Code may add later shows as it names it.
+export function effortLabel(effort: string): string {
   const known = AGENT_EFFORTS.find((level) => level === effort);
-  return known ? { label: EFFORT_LABELS[known], color: EFFORT_COLORS[known] } : { label: effort, color: 'inherit' };
+  return known ? EFFORT_LABELS[known] : effort;
+}
+
+function offeredModel(model: string): AgentModel | undefined {
+  return AGENT_MODELS.find((offered) => offered === model);
 }

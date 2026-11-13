@@ -5,13 +5,14 @@ import {
   AGENT_EFFORTS,
   AGENT_MODEL_NAMES,
   AGENT_MODELS,
+  type AgentEffort,
   type AgentLaunch,
   type TicketDetail,
 } from '../../../src/core/types';
 import OptionMenu from '../components/OptionMenu.vue';
 import { requestRefresh } from '../composables/live';
 import { attempt, showToast } from '../composables/toast';
-import { EFFORT_COLORS, EFFORT_LABELS } from '../lib/agent-setup';
+import { EFFORT_LABELS } from '../lib/agent-setup';
 import { fetchAgentPresets, launchAgent } from '../lib/api';
 
 // Starts a Claude Code agent on the ticket, on the model and at the effort set here: the card says all of
@@ -115,6 +116,15 @@ const DEFAULT: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
 const LAST = AGENT_EFFORTS.length - 1;
 
 const MODELS = AGENT_MODELS.map((value) => ({ value, label: AGENT_MODEL_NAMES[value] }));
+
+// The slider heats up with the effort: the track shows these in a row, up to the level chosen.
+const EFFORT_COLORS: Record<AgentEffort, string> = {
+  low: 'var(--green)',
+  medium: 'var(--teal)',
+  high: 'var(--amber)',
+  xhigh: 'var(--red)',
+  max: 'var(--violet)',
+};
 
 // The last choice, or the default when there is none or it names a model or an effort that is gone.
 function storedChoice(): AgentLaunch {
