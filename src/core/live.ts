@@ -50,6 +50,7 @@ function readSessionFile(path: string): SessionFile | null {
       cwd: typeof data.cwd === 'string' ? data.cwd : '',
       name: typeof data.name === 'string' && data.name ? data.name : null,
       status: typeof data.status === 'string' ? data.status : 'unknown',
+      jobId: typeof data.jobId === 'string' && data.jobId ? data.jobId : null,
       updatedAt: new Date(typeof data.updatedAt === 'number' ? data.updatedAt : 0).toISOString(),
     };
     return { session, procStart: typeof data.procStart === 'string' ? squash(data.procStart) : null };

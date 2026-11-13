@@ -12,6 +12,7 @@ describe('web helpers', () => {
       name: null,
       firstSeenAt: '',
       lastSeenAt: '',
+      claimed: false,
       live: null,
     };
     expect(resumeCommand(session)).toBe(`cd '/Users/me/My Repo' && claude --resume 'x'\\''; rm -rf ~ #'`);

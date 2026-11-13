@@ -50,8 +50,10 @@ export function markSeen(store: Store, ticketIds: string[], sessionId: string, e
 export function sessionsByTicket(store: Store, ticketIds: string[], live: LiveMap): Map<string, TicketSession[]> {
   const rows = store.db
     .query<SessionRow, [string]>(
-      `SELECT * FROM sessions WHERE ticket_id IN (SELECT value FROM json_each(?))
-       ORDER BY last_seen_at DESC, rowid DESC`,
+      `SELECT sessions.*, tickets.claimed_session IS sessions.session_id AS claimed
+       FROM sessions JOIN tickets ON tickets.id = sessions.ticket_id
+       WHERE ticket_id IN (SELECT value FROM json_each(?))
+       ORDER BY last_seen_at DESC, sessions.rowid DESC`,
     )
     .all(JSON.stringify(ticketIds));
   const byTicket = new Map<string, TicketSession[]>();
@@ -87,6 +89,7 @@ interface SessionRow {
   name: string | null;
   first_seen_at: string;
   last_seen_at: string;
+  claimed: number; // 0 or 1
 }
 
 function toSession(row: SessionRow, live: LiveMap): TicketSession {
@@ -99,6 +102,7 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
     name: row.name,
     firstSeenAt: row.first_seen_at,
     lastSeenAt: row.last_seen_at,
-    live: running ? { pid: running.pid, status: running.status, name: running.name } : null,
+    claimed: row.claimed === 1,
+    live: running ? { pid: running.pid, status: running.status, name: running.name, jobId: running.jobId } : null,
   };
 }

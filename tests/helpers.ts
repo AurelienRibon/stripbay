@@ -44,6 +44,7 @@ export function liveMap(...sessions: Partial<RunningSession>[]): LiveMap {
         cwd: '/tmp',
         name: null,
         status: 'busy',
+        jobId: null,
         updatedAt: new Date().toISOString(),
         ...session,
       };
@@ -98,13 +99,15 @@ export function fakePrHost(): FakePrHost {
 // Claude Code for tests: starts nothing, remembers what it was asked and names the sessions s1, s2...
 export interface FakeLauncher extends AgentLauncher {
   requests: LaunchRequest[];
-  error: string | null; // when set, every launch fails with it
+  stopped: string[]; // job ids, in order
+  error: string | null; // when set, every launch and stop fails with it
   repository: boolean; // whether the folders are in a git repository: a session then gets a worktree
 }
 
 export function fakeLauncher(): FakeLauncher {
   const launcher: FakeLauncher = {
     requests: [],
+    stopped: [],
     error: null,
     repository: true,
     async worktree(folder, _id, name) {
@@ -114,6 +117,10 @@ export function fakeLauncher(): FakeLauncher {
       if (launcher.error) throw new DocketError('failed', launcher.error);
       launcher.requests.push(request);
       return `s${launcher.requests.length}`;
+    },
+    async stop(jobId) {
+      if (launcher.error) throw new DocketError('failed', launcher.error);
+      launcher.stopped.push(jobId);
     },
   };
   return launcher;

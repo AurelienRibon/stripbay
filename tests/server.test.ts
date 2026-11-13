@@ -199,6 +199,25 @@ describe('HTTP API', () => {
     launcher.error = null;
   });
 
+  test('stops the background agent of a ticket, which goes back to todo', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Launched by mistake' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    const stopPath = `/api/tickets/${id}/sessions/${sessionId}/stop`;
+    expect((await fetch(`${base}${stopPath}`, { method: 'POST' })).status).toBe(409);
+    const previous = process.env.CLAUDE_CONFIG_DIR;
+    process.env.CLAUDE_CONFIG_DIR = runningSession({ pid: process.pid, sessionId, jobId: 'job-http' });
+    try {
+      const stopped = await api<TicketDetail>('POST', stopPath);
+      expect(stopped.status).toBe('todo');
+      expect(launcher.stopped.at(-1)).toBe('job-http');
+    } finally {
+      if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = previous;
+    }
+  });
+
   test('validates input', async () => {
     const bad = await fetch(`${base}/api/tickets`, {
       method: 'POST',
@@ -346,6 +365,14 @@ async function api<T>(method: string, path: string, body?: object): Promise<T> {
   const response = await fetch(`${base}${path}`, { method, body: body && JSON.stringify(body) });
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
   return JSON.parse(await response.text());
+}
+
+// A Claude Code config dir where the session runs.
+function runningSession(file: object): string {
+  const config = tempDir();
+  mkdirSync(join(config, 'sessions'));
+  writeFileSync(join(config, 'sessions', 'running.json'), JSON.stringify(file));
+  return config;
 }
 
 // fetch does not let us forge the Host header, node:http does.
