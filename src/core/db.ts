@@ -9,7 +9,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -100,6 +100,12 @@ const UPGRADES: Record<number, string[]> = {
        app TEXT NOT NULL REFERENCES apps(key) ON DELETE CASCADE
      )`,
   ],
+  12: [
+    `CREATE TABLE former_ids (
+       id TEXT PRIMARY KEY,
+       ticket_id TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE
+     )`,
+  ],
 };
 
 export function openStore(home: string = docketHome()): Store {
@@ -125,6 +131,17 @@ export function dataVersion(store: Store): number {
 
 export function nowIso(): string {
   return new Date().toISOString();
+}
+
+// The columns pointing to a table, read from the foreign keys so that a new one is never left out.
+export function referencesTo(store: Store, table: string): { table: string; column: string }[] {
+  return store.db
+    .query<{ table: string; column: string }, [string]>(
+      `SELECT m.name AS "table", f."from" AS "column"
+       FROM sqlite_master m, pragma_foreign_key_list(m.name) f
+       WHERE m.type = 'table' AND f."table" = ?`,
+    )
+    .all(table);
 }
 
 // Switching a new database to WAL fails with SQLITE_BUSY, without waiting on busy_timeout, when other

@@ -43,6 +43,12 @@ CREATE TABLE IF NOT EXISTS tickets (
 );
 CREATE INDEX IF NOT EXISTS tickets_app_status ON tickets(app, status);
 
+-- Ids tickets had in another app before they moved to theirs: they still find them.
+CREATE TABLE IF NOT EXISTS former_ids (
+  id        TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS events (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   ticket_id  TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,

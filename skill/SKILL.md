@@ -83,4 +83,4 @@ Images, videos and HTML reports open inline in the UI.
 - Never secrets, dumps of the codebase or files over a few MB.
 
 Also: `docket show <id> [--events all]`, `docket list <app>`, `docket comment <id> "<text>"`,
-`docket status <id> <status>`, `docket edit <id> ...`.
+`docket status <id> <status>`, `docket edit <id> ...`, `docket move <app> <id>...`.

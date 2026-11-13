@@ -198,6 +198,15 @@ const ENTRIES: HelpEntry[] = [
     about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --branch.',
   },
   {
+    command: 'move',
+    usage: ['docket move <app> <id>... [--force]'],
+    about: 'Move tickets to another app. Each takes the next id there, its former ids still find it.',
+    notes: [
+      'Example: docket move stoic-health STOIC-6 STOIC-11 (they become HEALTH-1 and HEALTH-2, in that order).',
+      'Refused while an agent listens on one of them: move it once it stops.',
+    ],
+  },
+  {
     command: 'comment',
     usage: ['docket comment <id> "<text>"'],
     about: 'Add a comment to the timeline. Open to every session, even on a ticket another one holds.',

@@ -47,6 +47,7 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket pr <url> <id>... [--remove]`                             | Link a GitHub pull request to the tickets it covers   |
 | `docket status <id> <status> [--note]`                           | Set the status                                        |
 | `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields                                           |
+| `docket move <app> <id>...`                                      | Move tickets to another app, their old ids still work |
 | `docket comment <id> "<text>"`                                   | Comment on the timeline                               |
 | `docket rm <id> --yes`                                           | Delete a ticket and its artifacts                     |
 | `docket serve [--port n]`                                        | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |

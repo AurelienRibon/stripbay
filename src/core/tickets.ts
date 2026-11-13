@@ -76,7 +76,7 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
 }
 
 // Ticket ids are case-insensitive on input: "stoic-12" finds STOIC-12. The id a ticket had under a former
-// prefix of its app finds it too.
+// prefix of its app, or in an app it moved from, finds it too.
 export function getTicket(store: Store, ref: string): Ticket {
   const id = ref.trim().toUpperCase();
   const parts = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(id);
@@ -87,7 +87,7 @@ export function getTicket(store: Store, ref: string): Ticket {
   }
   const row =
     store.db.query<TicketRow, [string]>('SELECT * FROM tickets WHERE id = ?').get(id) ??
-    ticketByFormerId(store, parts[1] ?? '', Number(parts[2]));
+    ticketByFormerId(store, id, parts[1] ?? '', Number(parts[2]));
   if (!row) throw new DocketError('not_found', `Ticket ${id} not found`);
   return toTicket(row);
 }
@@ -199,12 +199,14 @@ export function priorityRankSql(column: string): string {
   return `CASE ${column} ${PRIORITIES.map((priority, rank) => `WHEN '${priority}' THEN ${rank}`).join(' ')} END`;
 }
 
-function ticketByFormerId(store: Store, prefix: string, seq: number): TicketRow | null {
+function ticketByFormerId(store: Store, id: string, prefix: string, seq: number): TicketRow | null {
   return store.db
-    .query<TicketRow, [string, number]>(
-      'SELECT t.* FROM tickets t JOIN former_prefixes f ON f.app = t.app WHERE f.prefix = ? AND t.seq = ?',
+    .query<TicketRow, [string, number, string]>(
+      `SELECT t.* FROM tickets t JOIN former_prefixes f ON f.app = t.app WHERE f.prefix = ? AND t.seq = ?
+       UNION ALL
+       SELECT t.* FROM tickets t JOIN former_ids f ON f.ticket_id = t.id WHERE f.id = ?`,
     )
-    .get(prefix, seq);
+    .get(prefix, seq, id);
 }
 
 interface TicketRow {
@@ -233,7 +235,7 @@ interface SummaryRow extends TicketRow {
   last_at: string | null;
 }
 
-function allocateSeq(store: Store, appKey: string): number {
+export function allocateSeq(store: Store, appKey: string): number {
   const row = store.db
     .query<{ seq: number }, [string]>(
       'UPDATE apps SET next_seq = next_seq + 1 WHERE key = ? RETURNING next_seq - 1 AS seq',
