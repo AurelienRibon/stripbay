@@ -8,8 +8,8 @@ import { agentWorktree } from '../git/worktree';
 
 // Starts agents as Claude Code background sessions (`claude --bg`): they run on the owner's Claude login,
 // outlive this server, and `claude attach <id>` or `claude --resume <session id>` joins one while it works.
-// `claude stop <id>` ends one and keeps its conversation, `claude rm <id>` also takes it out of the list of
-// background sessions.
+// `claude stop <id>` ends one and keeps its conversation, `claude --bg --resume <session id>` continues it
+// under the same id once it is stopped, `claude rm <id>` takes it out of the list of background sessions.
 // Binary: $DOCKET_CLAUDE, else `claude` in PATH, else where its installers put it (a LaunchAgent has a
 // bare PATH).
 
@@ -20,6 +20,10 @@ const LIST_EVERY_MS = 250;
 // Tools of no use to a session nobody sits in front of. Their definitions would be read again at each
 // turn: close to a quarter of the context it starts with. A question goes through `docket ask`, and Docket
 // notifies the owner itself.
+const AUTO_MODE = ['--permission-mode', 'auto'];
+// A background session wakes up with the options it was started with, and any option given starts a copy of
+// it instead. One that only ran in a terminal has none saved, and goes on in auto mode like a launched one.
+const RESUME_OPTIONS = AUTO_MODE;
 const UNUSED_TOOLS = [
   'AskUserQuestion',
   'ScheduleWakeup',
@@ -33,10 +37,15 @@ export function claudeLauncher(): AgentLauncher {
   return {
     worktree: agentWorktree,
     async launch(request) {
-      const started = await claude(startArgs(request), request.cwd);
-      const jobId = /^backgrounded · (\S+)/m.exec(started)?.[1];
-      if (!jobId) throw new DocketError('failed', `Claude Code started no background session: ${firstLine(started)}`);
+      const jobId = startedJob(await claude(startArgs(request), request.cwd));
       return sessionIdOf(jobId, request.cwd);
+    },
+    async resume({ sessionId, cwd, prompt }) {
+      const options = (await isBackground(sessionId, cwd)) ? [] : RESUME_OPTIONS;
+      const jobId = startedJob(await claude(['--bg', '--resume', sessionId, ...options, '--', prompt], cwd));
+      if ((await sessionIdOf(jobId, cwd)) === sessionId) return;
+      await claude(['rm', jobId], homedir());
+      throw new DocketError('failed', 'Claude Code started a copy of the session instead of resuming it: removed');
     },
     async stop(jobId) {
       await claude(['stop', jobId], homedir());
@@ -50,8 +59,19 @@ export function claudeLauncher(): AgentLauncher {
 
 // Auto mode: nobody is there to answer a permission prompt, Claude Code judges each action itself.
 function startArgs(request: LaunchRequest): string[] {
-  const options = ['--model', request.model, '--effort', request.effort, '--permission-mode', 'auto'];
+  const options = ['--model', request.model, '--effort', request.effort, ...AUTO_MODE];
   return ['--bg', ...options, '--disallowedTools', ...UNUSED_TOOLS, '--', request.prompt];
+}
+
+function startedJob(output: string): string {
+  const jobId = /^backgrounded · (\S+)/m.exec(output)?.[1];
+  if (!jobId) throw new DocketError('failed', `Claude Code started no background session: ${firstLine(output)}`);
+  return jobId;
+}
+
+// Whether Claude Code has the session among its background ones, running or over.
+async function isBackground(sessionId: string, cwd: string): Promise<boolean> {
+  return (await listAgents(['--all'], cwd)).some((agent) => agent.sessionId === sessionId && agent.id !== undefined);
 }
 
 // `claude --bg` prints a short job id; `claude agents --json` maps it to the session id, once the session

@@ -10,7 +10,7 @@ import { insertEvent } from './events';
 import { isLaunchable } from './launch-rules';
 import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
-import { ticketSessions } from './sessions';
+import { ticketSession } from './sessions';
 import { DEFAULT_EVENTS, formatTicketDetail } from './ticket-text';
 import { changeStatus, getTicket, getTicketDetail } from './tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket, type TicketDetail } from './types';
@@ -24,6 +24,8 @@ export interface AgentLauncher {
   launch(request: LaunchRequest): Promise<string>;
   // Stops a running background session, by its job id. Its conversation is kept.
   stop(jobId: string): Promise<void>;
+  // Continues a session that is not running, in the background and on the prompt, under the id it has.
+  resume(request: ResumeRequest): Promise<void>;
   // Takes a session out of Claude Code's background sessions, stopping it if it still runs. Its conversation
   // is kept, and resumes as before. Nothing to do for a session no longer listed.
   remove(sessionId: string): Promise<void>;
@@ -35,6 +37,12 @@ export interface Worktree {
 }
 
 export interface LaunchRequest extends AgentLaunch {
+  cwd: string;
+  prompt: string;
+}
+
+export interface ResumeRequest {
+  sessionId: string;
   cwd: string;
   prompt: string;
 }
@@ -79,8 +87,7 @@ export async function stopAgent(
   readLive: () => LiveMap,
 ): Promise<Ticket> {
   const ticket = getTicket(store, ref);
-  const session = ticketSessions(store, ticket.id, readLive()).find((each) => each.sessionId === sessionId);
-  if (!session) throw new DocketError('not_found', `No session ${sessionId} worked on ${ticket.id}`);
+  const session = ticketSession(store, ticket.id, sessionId, readLive());
   const name = session.live?.name ?? session.name ?? sessionId;
   if (!session.live) throw new DocketError('conflict', `The session "${name}" is not running anymore`);
   if (!session.live.jobId) {

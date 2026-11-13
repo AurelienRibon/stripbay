@@ -1,5 +1,6 @@
 import type { Caller } from './context';
 import { writeTx, type Store } from './db';
+import { DocketError } from './errors';
 import { isListening } from './listeners';
 import type { LiveMap, RunningSession } from './live';
 import type { LiveSession, LiveState, TicketSession } from './types';
@@ -84,6 +85,13 @@ export function sessionsByTicket(store: Store, ticketIds: string[], live: LiveMa
 
 export function ticketSessions(store: Store, ticketId: string, live: LiveMap): TicketSession[] {
   return sessionsByTicket(store, [ticketId], live).get(ticketId) ?? [];
+}
+
+// The session as the ticket knows it: only one that worked on it.
+export function ticketSession(store: Store, ticketId: string, sessionId: string, live: LiveMap): TicketSession {
+  const session = ticketSessions(store, ticketId, live).find((each) => each.sessionId === sessionId);
+  if (!session) throw new DocketError('not_found', `No session ${sessionId} worked on ${ticketId}`);
+  return session;
 }
 
 // Every running Claude Code session, with the tickets it worked on.
