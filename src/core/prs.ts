@@ -21,9 +21,11 @@ export interface PrSnapshot {
   feedback: PrFeedback[]; // the latest reviews, then the latest comments of the conversation
 }
 
-// SQL condition on a ticket `t`: it is approved but one of its pull requests could not be merged.
+// SQL condition on a ticket `t`: it is approved but one of its pull requests could not be merged, and no agent
+// is fixing it: the owner has to step in.
 export const MERGE_BLOCKED_SQL = `EXISTS (SELECT 1 FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
-  WHERE l.ticket_id = t.id AND l.approved_at IS NOT NULL AND p.merge_blocker IS NOT NULL)`;
+  WHERE l.ticket_id = t.id AND l.approved_at IS NOT NULL AND p.merge_blocker IS NOT NULL
+    AND p.fixing_since IS NULL)`;
 
 // Links the pull request to the ticket and journals it. Does nothing when it is already linked.
 // Runs inside the caller's transaction.

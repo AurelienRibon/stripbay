@@ -22,7 +22,7 @@ export interface TicketQuery {
   app?: string;
   statuses?: TicketStatus[];
   search?: string;
-  mergeBlocked?: boolean; // approved, with a pull request Docket could not merge
+  mergeBlocked?: boolean; // approved, with a pull request Docket could not merge and no agent is fixing
 }
 
 export type NewEntry = Pick<TicketEvent, 'kind' | 'title' | 'body'>;

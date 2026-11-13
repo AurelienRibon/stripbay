@@ -77,7 +77,7 @@ export interface App {
 
 export interface AppWithCounts extends App {
   counts: Record<TicketStatus, number>;
-  unmerged: number; // approved tickets with a pull request Docket could not merge
+  unmerged: number; // approved tickets with a pull request Docket could not merge and no agent is fixing
 }
 
 // Accent colors offered for apps; a new app without a color gets the next one.

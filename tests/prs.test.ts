@@ -142,6 +142,8 @@ describe('approving a ticket', () => {
       ['system', 'agent', 'Fixing PR #1: conflict'],
     ]);
     expect(checkOwnerActions(store, [id], blocked.since).actions).toEqual([]);
+    expect(listTickets(store, { mergeBlocked: true }, NO_LIVE)).toEqual([]);
+    expect(listAppsWithCounts(store)[0]?.unmerged).toBe(0);
 
     host.set(PR_1, { mergeable: 'mergeable', checks: 'failing' });
     await sync(store, host);
