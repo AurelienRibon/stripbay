@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { recordLaunch } from './agent-presets';
 import { getApp } from './apps';
 import { branchName } from './branch-name';
-import { claimTicket, runningHolder } from './claim';
+import { claimedSession, claimTicket, runningHolder } from './claim';
 import { USER, type AgentCaller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
@@ -10,8 +10,9 @@ import { insertEvent } from './events';
 import { isLaunchable } from './launch-rules';
 import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
+import { ticketSessions } from './sessions';
 import { DEFAULT_EVENTS, formatTicketDetail } from './ticket-text';
-import { getTicket, getTicketDetail } from './tickets';
+import { changeStatus, getTicket, getTicketDetail } from './tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket, type TicketDetail } from './types';
 
 // Starts Claude Code sessions that work on their own, in the background.
@@ -21,6 +22,8 @@ export interface AgentLauncher {
   worktree(folder: string, id: string, name: string): Promise<Worktree | null>;
   // Starts a session in `cwd` on the prompt, and resolves to its session id.
   launch(request: LaunchRequest): Promise<string>;
+  // Stops a running background session, by its job id. Its conversation is kept.
+  stop(jobId: string): Promise<void>;
   // Takes a session out of Claude Code's background sessions, stopping it if it still runs. Its conversation
   // is kept, and resumes as before. Nothing to do for a session no longer listed.
   remove(sessionId: string): Promise<void>;
@@ -62,6 +65,34 @@ export async function launchAgent(
     recordLaunch(store, options, at);
     recordLaunchedSession(store, sessionId, at);
     return claimTicket(store, ticket.id, agent, live);
+  });
+}
+
+// Stops a background session that works on the ticket: one launched by mistake, or gone astray. Its
+// conversation is kept, the resume command takes it up again. A ticket it held goes back to todo, where an
+// agent can be launched on it again.
+export async function stopAgent(
+  store: Store,
+  launcher: AgentLauncher,
+  ref: string,
+  sessionId: string,
+  readLive: () => LiveMap,
+): Promise<Ticket> {
+  const ticket = getTicket(store, ref);
+  const session = ticketSessions(store, ticket.id, readLive()).find((each) => each.sessionId === sessionId);
+  if (!session) throw new DocketError('not_found', `No session ${sessionId} worked on ${ticket.id}`);
+  const name = session.live?.name ?? session.name ?? sessionId;
+  if (!session.live) throw new DocketError('conflict', `The session "${name}" is not running anymore`);
+  if (!session.live.jobId) {
+    throw new DocketError('invalid', `The session "${name}" runs in a terminal, not in the background: stop it there`);
+  }
+  await launcher.stop(session.live.jobId);
+  return writeTx(store, () => {
+    const at = nowIso();
+    insertEvent(store, ticket.id, { kind: 'system', title: `Agent stopped: ${name}` }, USER, at);
+    if (claimedSession(store, ticket.id) === sessionId)
+      changeStatus(store, getTicket(store, ticket.id), 'todo', USER, at);
+    return getTicket(store, ticket.id);
   });
 }
 

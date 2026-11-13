@@ -11,6 +11,7 @@ import { awaitingMerge } from '../lib/prs';
 import AppDot from './AppDot.vue';
 import ApproveButton from './ApproveButton.vue';
 import LiveDot from './LiveDot.vue';
+import MergeNote from './MergeNote.vue';
 import PrBadge from './PrBadge.vue';
 import PriorityMenu from './PriorityMenu.vue';
 import RelTime from './RelTime.vue';
@@ -19,13 +20,16 @@ import TypeIcon from './TypeIcon.vue';
 
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
 // priority change in place, and a ticket in review is approved from here.
-// A spinner before the title says a language model is rewriting it.
-const props = defineProps<{ ticket: TicketSummary; showApp?: boolean }>();
+// A spinner before the title says a language model is rewriting it. `merged`: its merge just finished, it says
+// so a moment before it leaves for Closed.
+const props = defineProps<{ ticket: TicketSummary; showApp?: boolean; merged?: boolean }>();
 
 const live = computed(() => props.ticket.sessions.find((session) => session.live)?.live ?? null);
 const app = computed(() => appsByKey.value.get(props.ticket.app));
 // Approved work Docket has not merged yet is not over: it does not fade out like closed tickets.
-const closed = computed(() => CLOSED.has(props.ticket.status) && !awaitingMerge(props.ticket, app.value).length);
+const closed = computed(
+  () => CLOSED.has(props.ticket.status) && !props.merged && !awaitingMerge(props.ticket, app.value).length,
+);
 
 async function setStatus(status: TicketStatus): Promise<void> {
   if (await attempt(() => updateTicket(props.ticket.id, { status }))) requestRefresh();
@@ -53,6 +57,7 @@ async function setPriority(priority: Priority): Promise<void> {
       <span v-if="showApp && app" class="app" :title="app.name"
         ><AppDot :color="app.color" :size="7" />{{ app.name }}</span
       >
+      <MergeNote :ticket="ticket" :merged="merged" />
       <PrBadge :prs="ticket.prs" />
       <span v-if="ticket.artifactCount" class="count num" :title="`${ticket.artifactCount} artifacts`">
         <Paperclip />{{ ticket.artifactCount }}

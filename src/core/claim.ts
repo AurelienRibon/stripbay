@@ -81,7 +81,8 @@ function takeOver(store: Store, ticket: Ticket, caller: Caller, live: LiveMap, f
   insertEvent(store, ticket.id, { kind: 'system', title }, caller, at);
 }
 
-function claimedSession(store: Store, ticketId: string): string | null {
+// The session the ticket is in doing for, null when it is in no other status.
+export function claimedSession(store: Store, ticketId: string): string | null {
   return (
     store.db
       .query<{ claimed_session: string | null }, [string]>('SELECT claimed_session FROM tickets WHERE id = ?')

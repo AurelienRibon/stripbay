@@ -21,7 +21,7 @@ describe('live sessions', () => {
     writeFileSync(join(dir, '2.json'), JSON.stringify({ pid: 'x' }));
     const live = readLiveSessions(dir);
     expect([...live.keys()]).toEqual(['alive']);
-    expect(live.get('alive')).toMatchObject({ pid: process.pid, name: 'stoic - glitch', status: 'idle', cwd: '/x' });
+    expect(live.get('alive')).toMatchObject({ pid: process.pid, name: 'stoic - glitch', status: 'idle', jobId: null });
     expect(readLiveSessions(join(dir, 'missing')).size).toBe(0);
   });
 
@@ -39,7 +39,7 @@ describe('live sessions', () => {
   test('fill TicketSession.live and list the tickets of each running session', () => {
     const store = testStore();
     const dir = tempDir();
-    sessionFile(dir, process.pid, { sessionId: 's1', name: 'stoic - glitch', status: 'busy' });
+    sessionFile(dir, process.pid, { sessionId: 's1', name: 'stoic - glitch', status: 'busy', jobId: 'job1' });
     const live = readLiveSessions(dir);
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
     addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s1'));
@@ -49,6 +49,7 @@ describe('live sessions', () => {
       pid: process.pid,
       status: 'busy',
       name: 'stoic - glitch',
+      jobId: 'job1',
     });
     expect(sessions.find((session) => session.sessionId === 's2')?.live).toBeNull();
     expect(listLiveSessions(store, live)).toMatchObject([{ sessionId: 's1', ticketIds: [id] }]);

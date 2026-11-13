@@ -72,6 +72,14 @@ describe('claude', () => {
     expect(readFileSync(join(dir, 'env'), 'utf8')).toBe('key=\nkey=\n');
   });
 
+  test('stops a background session by its job id', async () => {
+    const dir = fakeClaude('stopped ab12cd34\n');
+    await claudeLauncher().stop('ab12cd34');
+    expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('stop ab12cd34\n');
+    fakeClaude("No job matching 'ab12cd34'. Run 'claude agents' to list running sessions.", 1);
+    expect(claudeLauncher().stop('ab12cd34')).rejects.toThrow("No job matching 'ab12cd34'");
+  });
+
   test('fails with what Claude Code says, or that it is missing', async () => {
     fakeClaude('Workspace not trusted. Run `claude` in /tmp/app once and accept the trust prompt, then retry.', 1);
     expect(claudeLauncher().launch(request())).rejects.toThrow('Workspace not trusted. Run `claude` in /tmp/app once');

@@ -71,6 +71,20 @@ export function mergeProgress(pr: PullRequest, otherTickets: string[]): Fact {
   return { label: 'Merging', tone: 'violet' };
 }
 
+// Where the merge of an approved ticket stands: its most urgent pull request still to merge. Null once nothing
+// is left to merge. `name` says how to call the tickets that still wait for an approval.
+export function ticketMergeProgress(
+  ticket: Pick<TicketDetail, 'id' | 'status' | 'prs'>,
+  app: App | undefined,
+  name: (ticketId: string) => string = (id) => id,
+): Fact | null {
+  const progress = awaitingMerge(ticket, app).map((pr) =>
+    mergeProgress(pr, unapprovedTickets(pr, ticket.id).map(name)),
+  );
+  const tone = mostUrgent(progress.map((fact) => fact.tone));
+  return progress.find((fact) => fact.tone === tone) ?? null;
+}
+
 // Tickets sharing the pull request that the owner has not approved yet.
 export function unapprovedTickets(pr: PullRequest, ticketId: string): string[] {
   return pr.links.filter((link) => link.ticketId !== ticketId && !link.approved).map((link) => link.ticketId);
