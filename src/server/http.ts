@@ -1,4 +1,5 @@
 import type { BunRequest, Server } from 'bun';
+import type { BranchNamer } from '../core/branch-name';
 import type { Store } from '../core/db';
 import { DocketError, type ErrorKind } from '../core/errors';
 import type { AgentLauncher } from '../core/launch';
@@ -17,6 +18,7 @@ export interface ServerContext {
   rewriting: Set<string>; // ids of the tickets the rewriter is working on, not to start them twice
   prs: PrSync | null; // null leaves pull requests as last read, and merges none
   launcher: AgentLauncher | null; // null launches no agent
+  namer: BranchNamer | null; // null names the branches of tickets without a slug after their title
   updater: Updater | null; // null leaves the server on the code it started with
   webDist: string;
 }

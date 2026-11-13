@@ -58,8 +58,8 @@ type, it comes with the line: return it unchanged.
 or money is being lost, or the author says it cannot wait. "high" when it hurts in everyday use or the author \
 insists on it. "low" when it is cosmetic, minor, or for some day. "normal" for everything else, and whenever \
 the line does not tell.
-- slug: the ticket in two to five lowercase English words joined by hyphens, whatever the language of the \
-line. It ends the name of the git branch the work is done on, so it says what changes: chart-flicker-on-phones.
+- slug: the ticket in two to five lowercase English words joined by hyphens. It ends the name of the git \
+branch the work is done on, so it says what changes: chart-flicker-on-phones.
 
 The body is a faithful rewording, never an expansion. Everything in it comes from the line: the agent takes \
 each sentence as an instruction from the author, so a requirement, step, cause, check or piece of advice the \
@@ -69,7 +69,8 @@ only there to help you understand the line: do not repeat it.
 When the title already says everything the line says, return an empty body. This is the usual case for a \
 short line.
 
-Write the title and the body in the language of the typed line.`;
+Write the title and the body in the language of the typed line. Write the slug in English, always: when the \
+line is in another language, translate it, never copy its words.`;
 
 function describe(draft: TicketDraft): string {
   const app = draft.app.description ? `${draft.app.name} (${draft.app.description})` : draft.app.name;

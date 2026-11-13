@@ -1,5 +1,6 @@
 import type { BunRequest } from 'bun';
 import { agentPresets } from '../core/agent-presets';
+import { nameBranch } from '../core/branch-name';
 import { ticketConversation } from '../core/conversation';
 import { DocketError } from '../core/errors';
 import { launchAgent, stopAgent } from '../core/launch';
@@ -23,6 +24,7 @@ export function agentRoutes(ctx: ServerContext) {
         if (launching.has(id)) throw new DocketError('conflict', `An agent is already being launched on ${id}`);
         launching.add(id);
         try {
+          await nameInEnglish(ctx, id);
           await launchAgent(ctx.store, ctx.launcher, id, options, ctx.readLive);
         } finally {
           launching.delete(id);
@@ -58,4 +60,13 @@ export function agentRoutes(ctx: ServerContext) {
       }),
     },
   };
+}
+
+// A ticket without a slug would get its branch named after its title, in the language it is written in. The model
+// failing must not stop the launch: the branch then takes the words of the title.
+async function nameInEnglish(ctx: ServerContext, id: string): Promise<void> {
+  if (!ctx.namer) return;
+  await nameBranch(ctx.store, ctx.namer, id).catch((error: unknown) =>
+    console.error(`Could not name the branch of ${id}:`, error),
+  );
 }

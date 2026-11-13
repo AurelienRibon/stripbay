@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentPresets } from '../src/core/agent-presets';
 import { updateApp } from '../src/core/apps';
-import { branchName } from '../src/core/branch-name';
+import { branchName, nameBranch, type BranchNamer } from '../src/core/branch-name';
 import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
@@ -11,7 +11,7 @@ import { launchAgent, stopAgent } from '../src/core/launch';
 import { startListening } from '../src/core/listeners';
 import type { LiveMap } from '../src/core/live';
 import { resumeAgent } from '../src/core/resume';
-import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
+import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import type { AgentLaunch } from '../src/core/types';
 import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
 
@@ -275,5 +275,28 @@ describe('branch name', () => {
   test('is the id alone when the title has no word in latin letters', () => {
     expect(branchName({ ...ticket, title: '🔥 ⚡️' })).toBe('dock-40');
     expect(branchName({ ...ticket, title: '图表闪烁' })).toBe('dock-40');
+  });
+});
+
+describe('branch naming before a launch', () => {
+  const english: BranchNamer = async (ticket) => (ticket.title.startsWith('Graphique') ? 'Chart Flicker!' : null);
+
+  test('asks the namer for English words when the ticket has none', async () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 'Graphique qui clignote' }, USER);
+    await nameBranch(store, english, id);
+    expect(getTicket(store, id).slug).toBe('chart-flicker');
+  });
+
+  test('keeps the words the ticket has, and the title when the namer has none', async () => {
+    const store = testStore();
+    const named = createTicket(store, { app: 'stoic', title: 'Graphique qui clignote' }, USER);
+    store.db.query("UPDATE tickets SET slug = 'kept' WHERE id = ?").run(named.id);
+    await nameBranch(store, english, named.id);
+    expect(getTicket(store, named.id).slug).toBe('kept');
+
+    const unnamed = createTicket(store, { app: 'stoic', title: 'Export CSV' }, USER);
+    await nameBranch(store, english, unnamed.id);
+    expect(getTicket(store, unnamed.id).slug).toBeNull();
   });
 });
