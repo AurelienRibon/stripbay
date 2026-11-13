@@ -63,6 +63,7 @@ await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
 for (const [launch, times] of DEMO_LAUNCHES) for (let i = 0; i < times; i++) recordLaunch(store, launch);
 writeLiveSessions(join(home, 'claude', 'sessions'));
+markListening(store);
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
   DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_GH=${DEMO_GH} DOCKET_CLAUDE=${DEMO_CLAUDE} \\
@@ -159,6 +160,20 @@ function writeLiveSessions(dir: string): void {
       JSON.stringify({ ...file, updatedAt: Date.now() - index * 47_000 }),
     );
   });
+}
+
+// A `docket claim` signs the tickets it listens on with its pid: pid 1 again, so these sessions hear the
+// owner on their open tickets for as long as the demo lasts.
+function markListening(store: Store): void {
+  const listening = Object.entries(DEMO_SESSIONS).flatMap(([key, session]) =>
+    session.listening ? [sessionId(key)] : [],
+  );
+  store.db
+    .query(
+      `UPDATE sessions SET listener_pid = 1 WHERE session_id IN (SELECT value FROM json_each(?))
+         AND ticket_id IN (SELECT id FROM tickets WHERE status NOT IN ('done', 'dropped'))`,
+    )
+    .run(JSON.stringify(listening));
 }
 
 function agent(key: string): AgentCaller {

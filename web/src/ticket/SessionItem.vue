@@ -1,23 +1,26 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
+import AgentDot from '../components/AgentDot.vue';
 import CopyButton from '../components/CopyButton.vue';
-import LiveDot from '../components/LiveDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
+import { sessionPresence } from '../lib/presence';
 import { resumeCommand, sessionLabel } from './sessions';
 
-// A Claude Code session that worked on the ticket, and the command that resumes it.
+// A Claude Code session that worked on the ticket: whether it hears the owner (the dot, and a line when it
+// does not), what it is doing (the words on the right), and the command that resumes it.
 const props = defineProps<{ session: TicketSession }>();
 
 const command = computed(() => resumeCommand(props.session));
+const presence = computed(() => sessionPresence(props.session));
 </script>
 
 <template>
   <div :class="['session', { live: session.live }]">
     <div class="head">
-      <LiveDot v-if="session.live" :status="session.live.status" />
+      <AgentDot v-if="presence" :presence="presence" />
       <span v-else class="ended" />
       <span class="name truncate" :title="session.sessionId">{{ sessionLabel(session) }}</span>
       <span v-if="session.live" class="state" :title="liveStatus(session.live.status).hint">
@@ -28,6 +31,8 @@ const command = computed(() => resumeCommand(props.session));
     <p class="where mono truncate" :title="session.cwd">
       {{ tildePath(session.cwd) }}<template v-if="session.branch"> on {{ session.branch }}</template>
     </p>
+    <p v-if="session.listening" class="hears">Listening: your comments reach it</p>
+    <p v-else-if="session.live" class="hears deaf">Not listening: your comments wait</p>
     <p class="seen">Last seen <RelTime :at="session.lastSeenAt" /></p>
     <CopyButton :text="command" label="Copy resume command" :title="command" class="resume" />
   </div>
@@ -70,7 +75,17 @@ const command = computed(() => resumeCommand(props.session));
 }
 
 .live .state {
+  color: var(--ink-2);
+}
+
+.hears {
   color: var(--green);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.hears.deaf {
+  color: var(--coral);
 }
 
 .where {

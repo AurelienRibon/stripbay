@@ -20,6 +20,7 @@ export interface DemoSession {
   app: string;
   branch: string | null;
   live?: 'busy' | 'waiting' | 'shell' | 'idle'; // running right now, as Claude Code reports it
+  listening?: true; // its `docket claim` runs: it hears the owner on its open tickets
 }
 
 export type Step =
@@ -87,9 +88,21 @@ export const DEMO_APPS: DemoApp[] = [
 ];
 
 export const DEMO_SESSIONS: Record<string, DemoSession> = {
-  'stoic-chart': { name: 'stoic-chart-flicker', app: 'stoic', branch: 'fix/mood-chart-flicker', live: 'shell' },
+  'stoic-chart': {
+    name: 'stoic-chart-flicker',
+    app: 'stoic',
+    branch: 'fix/mood-chart-flicker',
+    live: 'shell',
+    listening: true,
+  },
   'stoic-export': { name: 'stoic-pdf-export', app: 'stoic', branch: 'feat/pdf-export' },
-  'stoic-android': { name: 'stoic-android-15', app: 'stoic', branch: 'fix/android-15-crash', live: 'busy' },
+  'stoic-android': {
+    name: 'stoic-android-15',
+    app: 'stoic',
+    branch: 'fix/android-15-crash',
+    live: 'busy',
+    listening: true,
+  },
   'stoic-sdk': { name: 'stoic-sdk-54', app: 'stoic', branch: 'chore/expo-sdk-54' },
   'air-energy-1': { name: 'air-energy', app: 'airbuilding', branch: 'feat/energy-dashboard' },
   'air-energy-2': { name: 'air-energy-tests', app: 'airbuilding', branch: 'feat/energy-dashboard' },

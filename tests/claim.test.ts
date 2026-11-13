@@ -5,6 +5,7 @@ import { nowIso } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { listened, listeningSince, startListening, stopListening } from '../src/core/listeners';
 import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
+import { watchListeners } from '../src/server/listeners';
 import { agent, liveMap, NO_LIVE, testStore } from './helpers';
 
 describe('claim', () => {
@@ -120,6 +121,26 @@ describe('a session listening on a ticket', () => {
     startListening(store, [first], 's1', process.pid, started);
     stopListening(store, 's1', process.pid, true);
     expect(listeningSince(store, [first], 's1', at(31))).toBe(at(31).toISOString());
+  });
+});
+
+describe('the server', () => {
+  test('tells the pages when a listening process dies without a word', async () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    claimTicket(store, id, agent('s1'), NO_LIVE);
+    const listener = Bun.spawn(['sleep', '30']);
+    startListening(store, [id], 's1', listener.pid, nowIso());
+    let told = 0;
+    const hub = { subscribe: () => () => true, notify: () => void told++, stop: () => {} };
+    const stop = watchListeners(store, hub, 20);
+    await Bun.sleep(100);
+    expect(told).toBe(0);
+    listener.kill('SIGKILL');
+    await listener.exited;
+    await Bun.sleep(100);
+    stop();
+    expect(told).toBe(1);
   });
 });
 

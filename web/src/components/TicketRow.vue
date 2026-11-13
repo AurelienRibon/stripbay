@@ -7,10 +7,11 @@ import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { updateTicket } from '../lib/api';
 import { CLOSED } from '../lib/meta';
+import { ticketPresence } from '../lib/presence';
 import { awaitingMerge } from '../lib/prs';
+import AgentDot from './AgentDot.vue';
 import AppDot from './AppDot.vue';
 import ApproveButton from './ApproveButton.vue';
-import LiveDot from './LiveDot.vue';
 import PrBadge from './PrBadge.vue';
 import PriorityMenu from './PriorityMenu.vue';
 import RelTime from './RelTime.vue';
@@ -22,7 +23,7 @@ import TypeIcon from './TypeIcon.vue';
 // A spinner before the title says a language model is rewriting it.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean }>();
 
-const live = computed(() => props.ticket.sessions.find((session) => session.live)?.live ?? null);
+const presence = computed(() => ticketPresence(props.ticket.status, props.ticket.sessions));
 const app = computed(() => appsByKey.value.get(props.ticket.app));
 // Approved work Docket has not merged yet is not over: it does not fade out like closed tickets.
 const closed = computed(() => CLOSED.has(props.ticket.status) && !awaitingMerge(props.ticket, app.value).length);
@@ -57,7 +58,7 @@ async function setPriority(priority: Priority): Promise<void> {
       <span v-if="ticket.artifactCount" class="count num" :title="`${ticket.artifactCount} artifacts`">
         <Paperclip />{{ ticket.artifactCount }}
       </span>
-      <LiveDot v-if="live" :status="live.status" />
+      <AgentDot v-if="presence" :presence="presence" />
       <ApproveButton v-if="ticket.status === 'review'" :ticket="ticket" short class="control" />
     </span>
 

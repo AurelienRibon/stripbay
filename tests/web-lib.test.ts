@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
+import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
 import type { Author, EventKind, TicketEvent, TicketSession } from '../src/core/types';
 import { latestDelivery, resumeCommand } from '../web/src/ticket/sessions';
 
@@ -16,6 +17,31 @@ describe('web helpers', () => {
     expect(latestDelivery(events, [behind])).toBeNull();
     expect(latestDelivery(events, [caught, behind])).toEqual({ eventId: 3, to: [caught] });
     expect(latestDelivery([event(1, 'system')], [caught])).toBeNull();
+  });
+});
+
+describe('agent presence', () => {
+  const ended = ticketSession('ended', 0);
+  const deaf = { ...ticketSession('deaf', 0), live: { pid: 1, status: 'idle', name: null } };
+  const listening = { ...ticketSession('listening', 0), listening: true, live: { pid: 2, status: 'busy', name: null } };
+  const stopped = { ...ticketSession('stopped', 0), listening: true, live: { pid: 3, status: 'waiting', name: null } };
+
+  test('a session listens, is stopped on the owner, hears nothing, or is gone', () => {
+    expect([listening, stopped, deaf, ended].map(sessionPresence)).toEqual(['listening', 'needs-you', 'deaf', null]);
+  });
+
+  test("a ticket in an agent's hands says so when nobody listens, even once its sessions ended", () => {
+    expect(ticketPresence('review', [ended])).toBe('deaf');
+    expect(ticketPresence('doing', [deaf, ended])).toBe('deaf');
+    expect(ticketPresence('review', [ended, listening])).toBe('listening');
+    expect(ticketPresence('blocked', [listening, stopped])).toBe('needs-you');
+    expect(ticketPresence('review', [])).toBeNull();
+  });
+
+  test('a ticket to do or closed shows an agent only while one listens on it', () => {
+    expect(ticketPresence('todo', [deaf, ended])).toBeNull();
+    expect(ticketPresence('done', [deaf])).toBeNull();
+    expect(ticketPresence('done', [deaf, listening])).toBe('listening');
   });
 });
 
