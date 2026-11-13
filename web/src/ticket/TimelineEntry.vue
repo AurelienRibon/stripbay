@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { CheckCheck } from 'lucide-vue-next';
+import { CheckCheck, User } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Artifact, TicketEvent } from '../../../src/core/types';
+import ClaudeMark from '../components/ClaudeMark.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
 import { entryMarkdown } from '../lib/entry';
@@ -17,14 +18,24 @@ const props = defineProps<{ event: TicketEvent; deliveredTo?: string[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
 const meta = computed(() => KIND_META[props.event.kind]);
-const author = computed(() => (props.event.author === 'user' ? 'You' : 'Agent'));
+const byUser = computed(() => props.event.author === 'user');
+const author = computed(() => (byUser.value ? 'You' : 'Agent'));
+// A comment's marker says who wrote it rather than what it is: the owner, or Claude.
+const markerIcon = computed(() => {
+  if (props.event.kind !== 'comment') return meta.value.icon;
+  return byUser.value ? User : ClaudeMark;
+});
 const receipt = computed(() => new Intl.ListFormat('en').format(props.deliveredTo ?? []));
 </script>
 
 <template>
   <SystemLine v-if="event.kind === 'system'" :id="`e-${event.id}`" :event="event" />
-  <li v-else :id="`e-${event.id}`" :class="['entry', `kind-${event.kind}`, `tone-${meta.tone}`]">
-    <span class="marker" aria-hidden="true"><component :is="meta.icon" /></span>
+  <li
+    v-else
+    :id="`e-${event.id}`"
+    :class="['entry', `kind-${event.kind}`, `tone-${meta.tone}`, { 'by-agent': !byUser }]"
+  >
+    <span class="marker" aria-hidden="true"><component :is="markerIcon" /></span>
     <div class="content">
       <header class="head">
         <span class="kind">{{ meta.label }}</span>
@@ -148,6 +159,11 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.deliveredT
 .kind-comment .marker {
   background: var(--ink);
   color: var(--on-ink);
+}
+
+.kind-comment.by-agent .marker {
+  background: var(--claude-soft);
+  color: var(--claude);
 }
 
 /* A chat-like receipt: the agent's watch picked the words up. */
