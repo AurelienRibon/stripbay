@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { USER } from '../src/core/context';
 import { readLiveSessions } from '../src/core/live';
@@ -8,8 +8,21 @@ import { listLiveSessions } from '../src/core/sessions';
 import { createTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, tempDir, testStore } from './helpers';
 
-function sessionFile(dir: string, pid: number, fields: object): void {
-  writeFileSync(join(dir, `${pid}.json`), JSON.stringify({ pid, cwd: '/x', status: 'idle', updatedAt: 1, ...fields }));
+// `config` stands for ~/.claude: session files go to sessions/, transcripts to projects/.
+function sessionFile(config: string, pid: number, fields: object): void {
+  mkdirSync(join(config, 'sessions'), { recursive: true });
+  const file = { pid, cwd: '/x', status: 'idle', updatedAt: 1, ...fields };
+  writeFileSync(join(config, 'sessions', `${pid}.json`), JSON.stringify(file));
+}
+
+function transcript(config: string, cwd: string, sessionId: string, entries: object[]): void {
+  const dir = join(config, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${sessionId}.jsonl`), entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+}
+
+function answer(model: string, effort: string | null, fields: object = {}): object {
+  return { type: 'assistant', isSidechain: false, effort, message: { model, role: 'assistant' }, ...fields };
 }
 
 describe('live sessions', () => {
@@ -17,11 +30,17 @@ describe('live sessions', () => {
     const dir = tempDir();
     sessionFile(dir, process.pid, { sessionId: 'alive', name: 'stoic - glitch' });
     sessionFile(dir, 99_999_999, { sessionId: 'dead' });
-    writeFileSync(join(dir, '1.json'), '{not json');
-    writeFileSync(join(dir, '2.json'), JSON.stringify({ pid: 'x' }));
+    writeFileSync(join(dir, 'sessions', '1.json'), '{not json');
+    writeFileSync(join(dir, 'sessions', '2.json'), JSON.stringify({ pid: 'x' }));
     const live = readLiveSessions(dir);
     expect([...live.keys()]).toEqual(['alive']);
-    expect(live.get('alive')).toMatchObject({ pid: process.pid, name: 'stoic - glitch', status: 'idle', jobId: null });
+    expect(live.get('alive')).toMatchObject({
+      pid: process.pid,
+      name: 'stoic - glitch',
+      status: 'idle',
+      jobId: null,
+      setup: null,
+    });
     expect(readLiveSessions(join(dir, 'missing')).size).toBe(0);
   });
 
@@ -50,8 +69,35 @@ describe('live sessions', () => {
       status: 'busy',
       name: 'stoic - glitch',
       jobId: 'job1',
+      setup: null,
     });
     expect(sessions.find((session) => session.sessionId === 's2')?.live).toBeNull();
     expect(listLiveSessions(store, live)).toMatchObject([{ sessionId: 's1', ticketIds: [id] }]);
+  });
+
+  test('read the model and effort of the last answer of the main conversation', () => {
+    const dir = tempDir();
+    const cwd = '/Users/me/stoic/.claude/worktrees/dock-1';
+    sessionFile(dir, process.pid, { sessionId: 's1', cwd });
+    transcript(dir, cwd, 's1', [
+      answer('claude-opus-5-5', 'xhigh'),
+      { type: 'user', message: { role: 'user', content: 'switch' } },
+      answer('claude-fable-5-2', 'high'),
+      answer('claude-haiku-5-5', 'low', { isSidechain: true }),
+      answer('<synthetic>', null),
+      { type: 'last-prompt', sessionId: 's1' },
+    ]);
+    expect(readLiveSessions(dir).get('s1')?.setup).toEqual({ model: 'claude-fable-5-2', effort: 'high' });
+  });
+
+  test('find the last answer behind a long tail, and do without effort or transcript', () => {
+    const dir = tempDir();
+    sessionFile(dir, process.pid, { sessionId: 's1' });
+    sessionFile(dir, process.ppid, { sessionId: 's2' });
+    const longResult = { type: 'user', message: { role: 'user', content: 'x'.repeat(300_000) } };
+    transcript(dir, '/x', 's1', [answer('claude-haiku-5-5', null), longResult, longResult]);
+    const live = readLiveSessions(dir);
+    expect(live.get('s1')?.setup).toEqual({ model: 'claude-haiku-5-5', effort: null });
+    expect(live.get('s2')?.setup).toBeNull();
   });
 });

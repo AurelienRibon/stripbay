@@ -45,6 +45,7 @@ export function liveMap(...sessions: Partial<RunningSession>[]): LiveMap {
         name: null,
         status: 'busy',
         jobId: null,
+        setup: null,
         updatedAt: new Date().toISOString(),
         ...session,
       };
