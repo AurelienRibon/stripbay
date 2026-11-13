@@ -372,6 +372,36 @@ describe('what GitHub says of a pull request', () => {
     ]);
   });
 
+  test('shows an agent fixing a red CI until it is not red, or red again on another commit', async () => {
+    const { store, host } = setup(PR_1);
+    const id = inReview(store, 'Chart', PR_1);
+    const fixing = () => runCli(store.home, ['fixing', id], { sessionId: AGENT.sessionId });
+    const fixingSince = () => ticketPrs(store, id)[0]?.ciFixingSince ?? null;
+    host.set(PR_1, { checks: 'failing', failedChecks: [{ name: 'test', url: null }] });
+    await sync(store, host);
+
+    expect((await fixing()).stdout).toBe('PR #1 shown as being fixed: CI failed\n');
+    await fixing();
+    await sync(store, host);
+    expect(fixingSince()).not.toBeNull();
+    expect(ticketPrs(store, id)[0]?.fixingSince).toBeNull();
+
+    host.set(PR_1, { head: 'def456' });
+    await sync(store, host);
+    expect(fixingSince()).toBeNull();
+    await fixing();
+    host.set(PR_1, { head: 'fed789', checks: 'pending', failedChecks: [] });
+    await sync(store, host);
+    expect(fixingSince()).toBeNull();
+    expect((await fixing()).stderr).toContain('nothing to fix');
+
+    const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.title.startsWith('Fixing'));
+    expect(events.map((event) => [event.author, event.title])).toEqual([
+      ['agent', 'Fixing PR #1: CI failed'],
+      ['agent', 'Fixing PR #1: CI failed'],
+    ]);
+  }, 30_000);
+
   test('reaches the agent through docket claim, with what to do about it said once', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
@@ -387,7 +417,8 @@ describe('what GitHub says of a pull request', () => {
     expect(listening.stdout).toBe(
       [
         `${id}: PR #1: CI failed on abc123: test (https://ci/test)`,
-        '    → Read the failed job (gh run view <run> --log-failed), fix the cause on the branch of the PR and push.',
+        '    → Run docket fixing <id>, then read the failed job (gh run view <run> --log-failed), fix the cause on ' +
+          'the branch of the PR and push.',
         `${id}: PR #1: review from ada (commented, 1 comment): Looks odd (${PR_1}#R1)`,
         `${id}: PR #1: comment from ada: Any news? (${PR_1}#C1)`,
         '    → Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.',

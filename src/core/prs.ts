@@ -2,7 +2,7 @@ import type { Caller } from './context';
 import type { Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
-import { parsePrUrl, type PrRef } from './pr-rules';
+import { isCiRed, parsePrUrl, whatToFix, type PrRef } from './pr-rules';
 import { recordAgent } from './sessions';
 import type { PrCheck, PrChecks, PrFeedback, PrLink, PrMergeable, PrReview, PrState, PullRequest } from './types';
 
@@ -150,13 +150,21 @@ export function prsToWatch(store: Store): string[] {
     .map((row) => row.url);
 }
 
+// A red CI an agent is fixing stays so until it is not red anymore: green, or running again after a push.
 export function savePrSnapshot(store: Store, url: string, snapshot: PrSnapshot, at: string): void {
+  const { title, state, checks, review, mergeable } = snapshot;
   store.db
     .query(
       `UPDATE pull_requests SET title = ?, state = ?, checks = ?, review = ?, mergeable = ?,
+         ci_fixing_since = CASE WHEN ? = 'failing' THEN ci_fixing_since END,
          refreshed_at = ?, refresh_error = NULL WHERE url = ?`,
     )
-    .run(snapshot.title, snapshot.state, snapshot.checks, snapshot.review, snapshot.mergeable, at, url);
+    .run(title, state, checks, review, mergeable, checks, at, url);
+}
+
+// The CI went red on another commit: an agent fixing the previous failure says so again for this one.
+export function stopCiFixing(store: Store, url: string): void {
+  store.db.query('UPDATE pull_requests SET ci_fixing_since = NULL WHERE url = ?').run(url);
 }
 
 // The last known state stays: it is only marked as possibly out of date.
@@ -172,21 +180,24 @@ export function setMergeBlocker(store: Store, url: string, blocker: string | nul
   return changes > 0;
 }
 
-// An agent says it is fixing what keeps Docket from merging the pull requests of the ticket: the web UI shows
-// it until the blocker changes or goes, the timeline once. Returns those pull requests.
+// An agent says it is fixing the pull requests of the ticket: their red CI, or what keeps Docket from merging
+// them. The web UI shows it until that changes or goes, the timeline once. Returns those pull requests.
 // Runs inside the caller's transaction.
 export function markFixing(store: Store, ticketId: string, caller: Caller, at: string): PullRequest[] {
-  const blocked = ticketPrs(store, ticketId).filter((pr) => pr.mergeBlocker !== null);
-  if (!blocked.length) {
-    throw new DocketError('invalid', `${ticketId} has no pull request that Docket could not merge: nothing to fix`);
+  const broken = ticketPrs(store, ticketId).filter((pr) => pr.mergeBlocker !== null || isCiRed(pr));
+  if (!broken.length) {
+    throw new DocketError(
+      'invalid',
+      `${ticketId} has no pull request with a red CI or that Docket could not merge: nothing to fix`,
+    );
   }
   recordAgent(store, ticketId, caller, at);
-  for (const pr of blocked.filter((pr) => pr.fixingSince === null)) {
-    store.db.query('UPDATE pull_requests SET fixing_since = ? WHERE url = ?').run(at, pr.url);
-    const title = `Fixing PR #${pr.number}: ${pr.mergeBlocker}`;
+  for (const pr of broken) {
+    if (!startFixing(store, pr, at)) continue;
+    const title = `Fixing PR #${pr.number}: ${whatToFix(pr)}`;
     insertEvent(store, ticketId, { kind: 'system', title, body: pr.url }, caller, at);
   }
-  return blocked;
+  return broken;
 }
 
 // Remembers what was journaled about the pull request, by key. Returns the keys that were not yet.
@@ -230,8 +241,18 @@ interface PrRow {
   mergeable: PrMergeable;
   merge_blocker: string | null;
   fixing_since: string | null;
+  ci_fixing_since: string | null;
   refreshed_at: string | null;
   refresh_error: string | null;
+}
+
+// Marks what nobody said yet they are fixing on the pull request. Returns whether there was any.
+function startFixing(store: Store, pr: PullRequest, at: string): boolean {
+  const blocker = pr.mergeBlocker !== null && pr.fixingSince === null;
+  const ci = isCiRed(pr) && pr.ciFixingSince === null;
+  if (blocker) store.db.query('UPDATE pull_requests SET fixing_since = ? WHERE url = ?').run(at, pr.url);
+  if (ci) store.db.query('UPDATE pull_requests SET ci_fixing_since = ? WHERE url = ?').run(at, pr.url);
+  return blocker || ci;
 }
 
 function linksByPr(store: Store, urls: string[]): Map<string, PrLink[]> {
@@ -264,6 +285,7 @@ function toPullRequest(row: PrRow, links: PrLink[]): PullRequest | null {
     links,
     mergeBlocker: row.merge_blocker,
     fixingSince: row.fixing_since,
+    ciFixingSince: row.ci_fixing_since,
     refreshedAt: row.refreshed_at,
     refreshError: row.refresh_error,
   };

@@ -23,6 +23,9 @@ export interface PrNews {
 export type MergeVerdict =
   { action: 'merge' } | { action: 'wait'; why: string } | { action: 'blocked'; why: string } | { action: 'none' };
 
+// Why a red CI keeps Docket from merging a pull request.
+export const CI_FAILED = 'CI failed';
+
 // Accepts what a browser shows (".../pull/12/files?diff=split"), null when it is not a pull request URL.
 // One pull request has one URL, however it was typed: https, lowercase, no "www.".
 export function parsePrUrl(value: string): PrRef | null {
@@ -41,7 +44,7 @@ export function mergeVerdict(pr: Pick<PullRequest, 'state' | 'checks' | 'mergeab
   if (pr.state === 'unknown') return { action: 'wait', why: 'not read from GitHub yet' };
   if (pr.state === 'draft') return { action: 'blocked', why: 'draft' };
   if (pr.mergeable === 'conflicting') return { action: 'blocked', why: 'conflict' };
-  if (pr.checks === 'failing') return { action: 'blocked', why: 'CI failed' };
+  if (pr.checks === 'failing') return { action: 'blocked', why: CI_FAILED };
   if (pr.review === 'changes_requested') return { action: 'blocked', why: 'changes requested' };
   if (pr.checks === 'pending') return { action: 'wait', why: 'CI is running' };
   if (pr.mergeable === 'unknown') return { action: 'wait', why: 'GitHub is checking for conflicts' };
@@ -53,13 +56,28 @@ export function isUnmerged(pr: Pick<PullRequest, 'state'>): boolean {
   return pr.state !== 'merged' && pr.state !== 'closed';
 }
 
+// Still to be merged, with a red CI on its last commit.
+export function isCiRed(pr: Pick<PullRequest, 'state' | 'checks'>): boolean {
+  return isUnmerged(pr) && pr.checks === 'failing';
+}
+
+// What an agent fixing the pull request is on: what keeps Docket from merging it, else its red CI.
+export function whatToFix(pr: Pick<PullRequest, 'mergeBlocker'>): string {
+  return pr.mergeBlocker ?? CI_FAILED;
+}
+
+// Names the red CI of a commit among the news of its pull request.
+export function ciNewsKey(head: string): string {
+  return `ci:${head}`;
+}
+
 // A red CI, once per head commit, then each review and comment worth reading.
 export function prNews(pr: PrRef, read: { head: string; failedChecks: PrCheck[]; feedback: PrFeedback[] }): PrNews[] {
   const [failed] = read.failedChecks;
   const ci: PrNews[] = failed
     ? [
         {
-          key: `ci:${read.head}`,
+          key: ciNewsKey(read.head),
           title: ciFailedTitle(pr.number, read.head, read.failedChecks),
           url: failed.url ?? `${pr.url}/checks`,
         },

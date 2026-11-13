@@ -9,7 +9,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -102,6 +102,7 @@ const UPGRADES: Record<number, string[]> = {
   ],
   // The tickets already there stay as they are: only new ones go through the rewrite.
   12: ['ALTER TABLE tickets ADD COLUMN pending_rewrite TEXT'],
+  13: ['ALTER TABLE pull_requests ADD COLUMN ci_fixing_since TEXT'],
 };
 
 export function openStore(home: string = docketHome()): Store {

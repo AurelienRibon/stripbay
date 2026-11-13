@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS pull_requests (
   mergeable     TEXT NOT NULL DEFAULT 'unknown',
   merge_blocker TEXT,             -- why Docket could not merge it though all its tickets are approved
   fixing_since  TEXT,             -- when an agent said it is fixing that blocker, cleared with it
+  ci_fixing_since TEXT,           -- when an agent said it is fixing the red CI, cleared once it is not red anymore
   refreshed_at  TEXT,
   refresh_error TEXT,             -- why the last read failed
   created_at    TEXT NOT NULL,
