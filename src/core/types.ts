@@ -375,6 +375,22 @@ export interface AgentTicket {
 
 export type AgentEntry = Pick<TicketEvent, 'ticketId' | 'kind' | 'title' | 'createdAt'>;
 
+// The Mistral models that turn dictation into text, by their API id. The `-latest` aliases follow each new version.
+export const VOICE_MODELS = ['voxtral-small-transcribe-latest', 'voxtral-mini-transcribe-latest'] as const;
+export type VoiceModel = (typeof VOICE_MODELS)[number];
+
+// Voice dictation as the Settings page shows it (GET /api/settings/voice). The key itself never leaves the server.
+export interface VoiceSettings {
+  model: VoiceModel;
+  keyHint: string | null; // the last characters of the Mistral API key, null without a key
+}
+
+// Body of PATCH /api/settings/voice: what is left out stays as it is, a null key removes it.
+export interface VoicePatch {
+  model?: VoiceModel;
+  apiKey?: string | null;
+}
+
 // Where the server stands with origin/main, which it follows by itself (GET /api/update).
 // blocked: an update waits on the main checkout (wrong branch, uncommitted changes).
 // failed: a commit could not be brought into service, the previous version still runs.

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -33,10 +33,26 @@ export function anthropicApiKey(home: string): string | null {
 export function envFileValue(path: string, name: string): string | null {
   if (!existsSync(path)) return null;
   for (const line of readFileSync(path, 'utf8').split('\n')) {
-    const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
+    const match = ENV_LINE.exec(line);
     if (match?.[1] === name) return (match[2] ?? '').replace(/^(["'])(.*)\1$/, '$2') || null;
   }
   return null;
+}
+
+// Sets `NAME=value` in a .env file, in place of its line, or removes the line for null. The other lines stay as
+// they are. A new file is readable by its owner only: it holds keys.
+export function setEnvFileValue(path: string, name: string, value: string | null): void {
+  const lines = existsSync(path) ? readFileSync(path, 'utf8').split('\n') : [];
+  const kept = lines.filter((line) => envLineName(line) !== name);
+  while (kept.length && kept.at(-1) === '') kept.pop();
+  if (value !== null) kept.push(`${name}=${value}`);
+  writeFileSync(path, kept.length ? `${kept.join('\n')}\n` : '', { mode: 0o600 });
+}
+
+const ENV_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
+
+function envLineName(line: string): string | undefined {
+  return ENV_LINE.exec(line)?.[1];
 }
 
 function claudeConfigDir(): string {

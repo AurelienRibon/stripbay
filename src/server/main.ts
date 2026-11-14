@@ -8,9 +8,11 @@ import type { AgentLauncher } from '../core/launch';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import type { PrHost } from '../core/pr-sync';
 import type { TicketRewriter } from '../core/rewrite';
+import type { Transcriber } from '../core/voice';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
 import { claudeRewriter } from '../llm/rewriter';
+import { mistralTranscriber } from '../llm/transcriber';
 import { selfUpdateRoot } from '../update/checkout';
 import { PREFLIGHT, updateSteps } from '../update/steps';
 import { startUpdater } from '../update/updater';
@@ -29,6 +31,7 @@ import { watchStalled } from './stalled';
 import { rewriteNewTickets } from './rewrite';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
+import { voiceRoutes } from './voice';
 
 export interface ServerOptions {
   store: Store;
@@ -40,6 +43,7 @@ export interface ServerOptions {
   namer?: BranchNamer | null; // names in English the branch of a ticket without a slug, off when absent
   selfUpdateRoot?: string | null; // the checkout this server runs from, kept on origin/main; off when absent
   notifier?: Notifier | null; // tells the owner when an agent hands a ticket over or stops on an error, off when absent
+  transcriber?: Transcriber | null; // turns voice dictation into text, off when absent
 }
 
 export interface RunningServer {
@@ -77,6 +81,7 @@ export function startServer(options: ServerOptions): RunningServer {
     namer: options.namer ?? null,
     resuming: new Set(),
     updater,
+    transcriber: options.transcriber ?? null,
   };
   const server = Bun.serve({
     hostname: '127.0.0.1',
@@ -88,6 +93,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...prRoutes(ctx),
       ...agentRoutes(ctx),
       ...updateRoutes(ctx),
+      ...voiceRoutes(ctx),
       ...feedRoutes(ctx),
       ...artifactRoutes(ctx),
     },
@@ -143,6 +149,7 @@ if (import.meta.main) {
     namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     notifier: systemNotifier(store.home, docketPort()),
+    transcriber: mistralTranscriber(store.home),
   });
   console.log(`Docket listening on ${server.url}`);
 }

@@ -5,6 +5,7 @@ import { DocketError, type ErrorKind } from '../core/errors';
 import type { AgentLauncher } from '../core/launch';
 import type { LiveMap } from '../core/live';
 import type { TicketRewriter } from '../core/rewrite';
+import type { Transcriber } from '../core/voice';
 import type { ChangeHub } from './changes';
 import type { Updater } from '../update/updater';
 import type { PrSync } from './prs';
@@ -21,6 +22,7 @@ export interface ServerContext {
   namer: BranchNamer | null; // null names the branches of tickets without a slug after their title
   resuming: Set<string>; // ids of the sessions being resumed: a second resume would start a copy
   updater: Updater | null; // null leaves the server on the code it started with
+  transcriber: Transcriber | null; // null turns no dictation into text
   webDist: string;
 }
 
@@ -33,14 +35,19 @@ const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const STATUS_BY_KIND: Record<ErrorKind, number> = { invalid: 400, not_found: 404, conflict: 409, failed: 502 };
 
 // Wraps every route: local-only checks first, errors become `{ error }` JSON, and successful writes
-// notify the stream (the server's own commits do not change its data_version).
-export function guarded<P extends string>(ctx: ServerContext, handler: RouteHandler<P>): RouteHandler<P> {
+// notify the stream (the server's own commits do not change its data_version). A POST that changes nothing
+// takes `{ writes: false }`: no page has to reload after it.
+export function guarded<P extends string>(
+  ctx: ServerContext,
+  handler: RouteHandler<P>,
+  { writes = true } = {},
+): RouteHandler<P> {
   return async (req, server) => {
     const rejection = rejectForeign(req, server.port);
     if (rejection) return rejection;
     try {
       const response = await handler(req, server);
-      if (MUTATIONS.has(req.method) && response.ok) ctx.changes.notify();
+      if (writes && MUTATIONS.has(req.method) && response.ok) ctx.changes.notify();
       return response;
     } catch (error) {
       return errorResponse(error);
