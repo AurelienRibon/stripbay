@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import type { Dictation } from '../composables/dictation';
 import { voiceReady } from '../composables/voice';
 
-// The microphone of a text field, there once a Mistral key is set in Settings: press to speak, press again to
+// The microphone of a text field, there once the chosen model has its key in Settings: press to speak, press again to
 // have it written down at the caret. While it records, it turns red, counts the time and shows that Enter stops it.
 const props = defineProps<{ dictation: Dictation }>();
 

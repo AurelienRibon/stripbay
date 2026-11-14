@@ -1,11 +1,19 @@
 import { join } from 'node:path';
 import { envFileValue, setEnvFileValue } from './config';
 import { DocketError } from './errors';
-import { VOICE_MODELS, type VoiceModel, type VoicePatch, type VoiceSettings } from './types';
+import {
+  VOICE_MODELS,
+  VOICE_PROVIDER_NAMES,
+  VOICE_PROVIDERS,
+  type VoiceModel,
+  type VoicePatch,
+  type VoiceProvider,
+  type VoiceSettings,
+} from './types';
 
-// Voice dictation: the browser records, the server has Mistral write it down. The key and the model live in
-// <home>/.env, next to the Anthropic key and out of the database backups. They are read at each use, so a change
-// applies at once.
+// Voice dictation: the browser records, the server has the chosen model write it down, on its provider's key. The
+// keys and the model live in <home>/.env, next to the Anthropic key and out of the database backups. They are read
+// at each use, so a change applies at once.
 
 // Turns a recording into text, or throws a DocketError that says why it could not. The vocabulary lists words to
 // spell right: the names Docket knows that no dictionary does.
@@ -14,36 +22,49 @@ export type Transcriber = (audio: File, vocabulary: string[]) => Promise<string>
 // Fast, cheap and good at French.
 export const DEFAULT_VOICE_MODEL: VoiceModel = 'voxtral-mini-transcribe-3';
 
-const KEY = 'MISTRAL_API_KEY';
-const MODEL = 'MISTRAL_TRANSCRIBE_MODEL';
+const KEYS: Record<VoiceProvider, string> = { mistral: 'MISTRAL_API_KEY', openai: 'OPENAI_API_KEY' };
+const MODEL = 'TRANSCRIBE_MODEL';
+// Where the model was kept while only Mistral transcribed: still read, and dropped once a model is chosen again.
+const MISTRAL_MODEL = 'MISTRAL_TRANSCRIBE_MODEL';
 const HINT_LENGTH = 4;
 
 export function voiceSettings(home: string): VoiceSettings {
-  const key = mistralApiKey(home);
-  return { model: voiceModel(home), keyHint: key ? key.slice(-HINT_LENGTH) : null };
+  return { model: voiceModel(home), keyHints: { mistral: keyHint(home, 'mistral'), openai: keyHint(home, 'openai') } };
 }
 
 export function updateVoiceSettings(home: string, patch: VoicePatch): VoiceSettings {
-  const { apiKey } = patch;
-  if (apiKey !== undefined) setEnvFileValue(envFile(home), KEY, apiKey === null ? null : checkedKey(apiKey));
-  if (patch.model !== undefined) setEnvFileValue(envFile(home), MODEL, patch.model);
+  for (const provider of VOICE_PROVIDERS) {
+    const apiKey = patch.apiKeys?.[provider];
+    if (apiKey === undefined) continue;
+    setEnvFileValue(envFile(home), KEYS[provider], apiKey === null ? null : checkedKey(apiKey, provider));
+  }
+  if (patch.model !== undefined) {
+    setEnvFileValue(envFile(home), MODEL, patch.model);
+    setEnvFileValue(envFile(home), MISTRAL_MODEL, null);
+  }
   return voiceSettings(home);
 }
 
-export function mistralApiKey(home: string): string | null {
-  return envFileValue(envFile(home), KEY);
+export function voiceApiKey(home: string, provider: VoiceProvider): string | null {
+  return envFileValue(envFile(home), KEYS[provider]);
 }
 
 // The model chosen, else the default, also when the one written by hand is unknown.
 export function voiceModel(home: string): VoiceModel {
-  const written = envFileValue(envFile(home), MODEL);
+  const written = envFileValue(envFile(home), MODEL) ?? envFileValue(envFile(home), MISTRAL_MODEL);
   return VOICE_MODELS.find((model) => model === written) ?? DEFAULT_VOICE_MODEL;
 }
 
+function keyHint(home: string, provider: VoiceProvider): string | null {
+  return voiceApiKey(home, provider)?.slice(-HINT_LENGTH) ?? null;
+}
+
 // The key goes in the .env file as it is: one word, nothing a quote or a comment could break.
-function checkedKey(key: string): string {
+function checkedKey(key: string, provider: VoiceProvider): string {
   const trimmed = key.trim();
-  if (!/^[\w.-]+$/.test(trimmed)) throw new DocketError('invalid', 'This does not look like a Mistral API key');
+  if (!/^[\w.-]+$/.test(trimmed)) {
+    throw new DocketError('invalid', `This does not look like an API key from ${VOICE_PROVIDER_NAMES[provider]}`);
+  }
   return trimmed;
 }
 

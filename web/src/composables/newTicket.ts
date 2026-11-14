@@ -12,7 +12,8 @@ export function useNewTicket() {
   return {
     type: (app: string | null) => overlay.open(app ?? '1'),
     dictate: (app: string | null) => {
-      if (!voiceReady.value) return showToast('Set a Mistral API key in Settings to dictate', 'info', '/settings');
+      if (!voiceReady.value)
+        return showToast('Set the key of the voice model in Settings to dictate', 'info', '/settings');
       dictateOnOpen = true;
       overlay.open(app ?? '1');
     },

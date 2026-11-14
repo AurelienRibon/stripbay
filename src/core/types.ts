@@ -375,21 +375,34 @@ export interface AgentTicket {
 
 export type AgentEntry = Pick<TicketEvent, 'ticketId' | 'kind' | 'title' | 'createdAt'>;
 
-// The Mistral models that turn dictation into text, by their API id, lightest first. Each is one precise version, as
-// for agents: new ones are added here as they come out.
-export const VOICE_MODELS = ['voxtral-mini-transcribe-3', 'voxtral-small-transcribe-3'] as const;
+// The services that turn dictation into text, each on an API key of its own.
+export const VOICE_PROVIDERS = ['mistral', 'openai'] as const;
+export type VoiceProvider = (typeof VOICE_PROVIDERS)[number];
+
+export const VOICE_PROVIDER_NAMES: Record<VoiceProvider, string> = { mistral: 'Mistral', openai: 'OpenAI' };
+
+// The models that turn dictation into text, by their API id: Mistral's lightest first, then OpenAI's. Each is one
+// precise version, as for agents: new ones are added here as they come out.
+export const VOICE_MODELS = ['voxtral-mini-transcribe-3', 'voxtral-small-transcribe-3', 'gpt-transcribe'] as const;
 export type VoiceModel = (typeof VOICE_MODELS)[number];
 
-// Voice dictation as the Settings page shows it (GET /api/settings/voice). The key itself never leaves the server.
+// Who runs each model, so whose key a dictation needs.
+export const VOICE_MODEL_PROVIDERS: Record<VoiceModel, VoiceProvider> = {
+  'voxtral-mini-transcribe-3': 'mistral',
+  'voxtral-small-transcribe-3': 'mistral',
+  'gpt-transcribe': 'openai',
+};
+
+// Voice dictation as the Settings page shows it (GET /api/settings/voice). The keys themselves never leave the server.
 export interface VoiceSettings {
   model: VoiceModel;
-  keyHint: string | null; // the last characters of the Mistral API key, null without a key
+  keyHints: Record<VoiceProvider, string | null>; // the last characters of each API key, null without one
 }
 
 // Body of PATCH /api/settings/voice: what is left out stays as it is, a null key removes it.
 export interface VoicePatch {
   model?: VoiceModel;
-  apiKey?: string | null;
+  apiKeys?: Partial<Record<VoiceProvider, string | null>>;
 }
 
 // Where the server stands with origin/main, which it follows by itself (GET /api/update).

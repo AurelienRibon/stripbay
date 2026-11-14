@@ -14,7 +14,7 @@ export interface Dictation {
 // A recording running this long is a forgotten microphone: it stops by itself and delivers what it caught.
 const MAX_RECORDING_SECONDS = 5 * 60;
 
-// Speaking into a text field: a first press records, a second (or Enter, wherever the focus is) has Mistral write
+// Speaking into a text field: a first press records, a second (or Enter, wherever the focus is) has the model write
 // it down at the caret, in place of the selection. The field takes the text as if it were typed, so its v-model
 // follows. A recording still running when the field goes away is dropped, and the microphone released.
 export function useDictation(field: Ref<HTMLTextAreaElement | undefined>): Dictation {
