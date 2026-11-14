@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { Bot, LayoutGrid, Plus, Settings } from 'lucide-vue-next';
+import { Bot, LayoutGrid, Mic, Plus, Settings } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { apps, needsYouCount, openCount } from '../composables/apps';
 import { connected } from '../composables/live';
+import { useNewTicket } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
 import { visibleApps } from '../composables/privacy';
+import { voiceReady } from '../composables/voice';
 import AppDot from './AppDot.vue';
 import BrandMark from './BrandMark.vue';
 import PrivateToggle from './PrivateToggle.vue';
@@ -14,7 +16,7 @@ import ThemeSwitch from './ThemeSwitch.vue';
 import UpdateNotice from './UpdateNotice.vue';
 
 const route = useRoute();
-const newTicket = useOverlay('new');
+const newTicket = useNewTicket();
 const newApp = useOverlay('new-app');
 
 const totalNeedsYou = computed(() => visibleApps.value.reduce((sum, app) => sum + needsYouCount(app), 0));
@@ -29,11 +31,18 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
     </div>
 
     <SearchBox />
-    <button type="button" class="new" @click="newTicket.open(currentApp ?? '1')">
-      <Plus />
-      <span>New ticket</span>
-      <kbd>C</kbd>
-    </button>
+    <div class="new-group">
+      <button type="button" class="new" @click="newTicket.type(currentApp)">
+        <Plus />
+        <span>New ticket</span>
+        <kbd>C</kbd>
+      </button>
+      <button v-if="voiceReady" type="button" class="new" @click="newTicket.dictate(currentApp)">
+        <Mic />
+        <span>Dictate ticket</span>
+        <kbd>D</kbd>
+      </button>
+    </div>
 
     <nav class="nav" aria-label="Main">
       <RouterLink to="/" class="item" exact-active-class="active">
@@ -110,6 +119,12 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
   font-size: var(--text-lg);
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+
+.new-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .new {

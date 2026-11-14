@@ -8,19 +8,20 @@ import StateMessage from './components/StateMessage.vue';
 import ToastStack from './components/ToastStack.vue';
 import { apps } from './composables/apps';
 import { useLeaveTicket } from './composables/leave';
-import { useOverlay } from './composables/overlay';
+import { useNewTicket } from './composables/newTicket';
 import { visibleAppOfTicketId } from './composables/privacy';
 import { useShortcuts } from './composables/shortcuts';
 import { documentTitle } from './composables/title';
 
 const route = useRoute();
 const router = useRouter();
-const newTicket = useOverlay('new');
+const newTicket = useNewTicket();
 
 watchEffect(() => (document.title = documentTitle.value));
 
 useShortcuts({
-  newTicket: () => newTicket.open(currentAppKey() ?? '1'),
+  newTicket: () => newTicket.type(currentAppKey()),
+  dictateTicket: () => newTicket.dictate(currentAppKey()),
   focusSearch: () => document.getElementById('global-search')?.focus(),
   goOverview: () => void router.push('/'),
   back: useLeaveTicket(),

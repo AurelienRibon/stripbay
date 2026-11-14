@@ -34,7 +34,7 @@ const { pending, files, dragging } = attachments;
 
 async function add(): Promise<void> {
   const submitted = text.value;
-  if (!submitted.trim() || saving.value) return;
+  if (!submitted.trim() || saving.value || dictation.state.value !== 'idle') return;
   saving.value = true;
   const sent = pending.value;
   const ticket = await attempt(() =>
@@ -60,7 +60,12 @@ function focus(): void {
   field.value?.focus();
 }
 
-defineExpose({ focus });
+function dictate(): void {
+  focus();
+  if (dictation.state.value === 'idle') dictation.toggle();
+}
+
+defineExpose({ focus, dictate });
 
 // Enter adds the ticket, Shift+Enter breaks the line. Enter that confirms an input method does neither.
 function onEnter(event: KeyboardEvent): void {
@@ -93,7 +98,11 @@ function onEnter(event: KeyboardEvent): void {
       <AttachButton compact @pick="attachments.add" />
       <TypeMenu :type="type" labelled auto @select="type = $event" @auto="type = null" />
       <PriorityMenu :priority="priority" labelled auto @select="priority = $event" @auto="priority = null" />
-      <button type="submit" class="btn btn-sm btn-primary" :disabled="!text.trim() || saving">
+      <button
+        type="submit"
+        class="btn btn-sm btn-primary"
+        :disabled="!text.trim() || saving || dictation.state.value !== 'idle'"
+      >
         Add
         <CornerDownLeft />
       </button>

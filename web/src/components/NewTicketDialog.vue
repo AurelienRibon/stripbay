@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
+import { takeDictateOnOpen } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
 import { visibleApps, visibleAppsByKey } from '../composables/privacy';
 import { showToast } from '../composables/toast';
@@ -8,7 +9,8 @@ import ModalDialog from './ModalDialog.vue';
 import QuickAdd from './QuickAdd.vue';
 
 // The quick add bar in a popup, from anywhere: opened with `?new=1` or `?new=<appKey>` (the C shortcut,
-// the sidebar button). Adding the ticket closes it, and its toast opens it. What was typed survives Esc or a stray click.
+// the sidebar button), recording right away when opened to dictate (D). Adding the ticket closes it, and its toast
+// opens it. What was typed survives Esc or a stray click.
 const overlay = useOverlay('new');
 const open = computed(() => overlay.value.value !== null);
 const chosenApp = ref<string | null>(null);
@@ -25,7 +27,9 @@ const app = computed(
 watch(
   open,
   (isOpen) => {
-    if (isOpen) void nextTick(() => quickAdd.value?.focus());
+    if (!isOpen) return;
+    const dictate = takeDictateOnOpen();
+    void nextTick(() => (dictate ? quickAdd.value?.dictate() : quickAdd.value?.focus()));
   },
   { immediate: true },
 );
