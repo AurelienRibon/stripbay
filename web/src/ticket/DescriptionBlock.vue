@@ -75,10 +75,6 @@ async function attachFiles(): Promise<boolean> {
         @dragleave.self="dragging = false"
         @drop.prevent="attachments.onDrop"
       >
-        <div class="segmented tabs" role="group" aria-label="Description mode">
-          <button type="button" :aria-pressed="!preview" @click="preview = false">Write</button>
-          <button type="button" :aria-pressed="preview" @click="preview = true">Preview</button>
-        </div>
         <MarkdownView v-if="preview" :source="draft || '*Empty description.*'" :ticket-id="ticketId" class="preview" />
         <textarea
           v-else
@@ -93,6 +89,10 @@ async function attachFiles(): Promise<boolean> {
       </div>
       <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
       <div class="actions">
+        <div class="segmented tabs" role="group" aria-label="Description mode">
+          <button type="button" :aria-pressed="!preview" @click="preview = false">Write</button>
+          <button type="button" :aria-pressed="preview" @click="preview = true">Preview</button>
+        </div>
         <AttachButton @pick="attachments.add" />
         <DictateButton :dictation="dictation" />
         <span class="spacer" />
@@ -147,10 +147,6 @@ async function attachFiles(): Promise<boolean> {
   height: 14px;
 }
 
-.editor {
-  position: relative;
-}
-
 .editor.dragging .text {
   border-color: var(--accent);
   border-style: dashed;
@@ -163,13 +159,6 @@ async function attachFiles(): Promise<boolean> {
 
 .spacer {
   flex: 1;
-}
-
-.tabs {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 1;
 }
 
 .tabs button {
@@ -188,7 +177,9 @@ async function attachFiles(): Promise<boolean> {
   field-sizing: content;
 }
 
+/* As wide as the textarea it stands for: rendered markdown is capped at a reading width elsewhere. */
 .preview {
+  max-width: none;
   min-height: 220px;
   padding: 12px 14px;
   border: 1px solid var(--line);
