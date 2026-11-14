@@ -5,7 +5,7 @@ import { updateVoiceSettings, voiceSettings } from '../core/voice';
 import { guarded, json, type ServerContext } from './http';
 import { parseRecording, parseVoicePatch } from './input';
 
-// Voice dictation: its settings, and the recordings the browser sends to be written down. The Mistral key stays
+// Voice dictation: its settings, and the recordings the browser sends to be written down. The API keys stay
 // on the server, which makes the call itself.
 export function voiceRoutes(ctx: ServerContext) {
   return {

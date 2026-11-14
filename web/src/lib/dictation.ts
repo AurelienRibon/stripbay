@@ -14,7 +14,7 @@ export function withDictation(
   return { value: `${written}${trail}${after}`, caret: written.length };
 }
 
-// The name a recording goes by: Mistral takes its extension for the format, so it must say what the browser
+// The name a recording goes by: Mistral and OpenAI take its extension for the format, so it must say what the browser
 // recorded (webm in Chrome, mp4 in Safari).
 export function recordingName(mimeType: string): string {
   const container = mimeType.split(';')[0]?.trim() ?? '';

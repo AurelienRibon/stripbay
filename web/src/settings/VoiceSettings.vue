@@ -1,49 +1,43 @@
 <script setup lang="ts">
 import { Mic } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
-import { VOICE_MODELS, type VoiceModel, type VoicePatch } from '../../../src/core/types';
-import ConfirmDialog from '../components/ConfirmDialog.vue';
+import {
+  VOICE_MODEL_PROVIDERS,
+  VOICE_MODELS,
+  VOICE_PROVIDER_NAMES,
+  VOICE_PROVIDERS,
+  type VoiceModel,
+  type VoiceProvider,
+} from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
-import { attempt } from '../composables/toast';
-import { voice, voiceReady } from '../composables/voice';
-import { updateVoiceSettings } from '../lib/api';
+import { saveVoice, voice, voiceReady } from '../composables/voice';
+import ApiKeyField from './ApiKeyField.vue';
 
-// Voice dictation: the Mistral key the server writes recordings down with, and its model. Each change saves at once.
+// Voice dictation: the model that writes recordings down, and the API key of each provider, kept by the server.
+// Each change saves at once.
 const MODELS: Record<VoiceModel, { name: string; pitch: string }> = {
   'voxtral-mini-transcribe-3': { name: 'Voxtral Mini', pitch: 'Fast, cheap, good at French' },
   'voxtral-small-transcribe-3': { name: 'Voxtral Small', pitch: "Mistral's most accurate" },
+  'gpt-transcribe': { name: 'GPT Transcribe', pitch: "OpenAI's current model" },
+};
+
+const CONSOLES: Record<VoiceProvider, { url: string; label: string }> = {
+  mistral: { url: 'https://console.mistral.ai/api-keys', label: 'console.mistral.ai' },
+  openai: { url: 'https://platform.openai.com/api-keys', label: 'platform.openai.com' },
 };
 
 const settings = computed(() => voice.data.value);
-const newKey = ref('');
-const replacing = ref(false);
-const removing = ref(false); // asking before the key goes
 const saving = ref(false);
 
-const keyFormShown = computed(() => replacing.value || !settings.value?.keyHint);
+// The provider whose key the chosen model waits for, null once dictation can run.
+const missing = computed(() =>
+  settings.value && !voiceReady.value ? VOICE_MODEL_PROVIDERS[settings.value.model] : null,
+);
 
-async function saveKey(): Promise<void> {
-  if (!newKey.value.trim()) return;
-  if (!(await save({ apiKey: newKey.value }))) return;
-  newKey.value = '';
-  replacing.value = false;
-}
-
-async function removeKey(): Promise<void> {
-  if (await save({ apiKey: null })) removing.value = false;
-}
-
-function cancelReplace(): void {
-  newKey.value = '';
-  replacing.value = false;
-}
-
-async function save(patch: VoicePatch): Promise<boolean> {
+async function chooseModel(model: VoiceModel): Promise<void> {
   saving.value = true;
-  const saved = await attempt(() => updateVoiceSettings(patch));
-  if (saved) await voice.reload();
+  await saveVoice({ model });
   saving.value = false;
-  return saved !== null;
 }
 </script>
 
@@ -58,7 +52,7 @@ async function save(patch: VoicePatch): Promise<boolean> {
         </h2>
         <p>
           Speak instead of typing. A microphone shows in the quick add bar, the new ticket popup, comments and
-          descriptions: press it, talk, press it again, and Mistral writes down what you said.
+          descriptions: press it, talk, press it again, and the model below writes down what you said.
         </p>
       </div>
     </header>
@@ -70,33 +64,6 @@ async function save(patch: VoicePatch): Promise<boolean> {
 
     <template v-else>
       <div class="row">
-        <span class="label">Mistral API key</span>
-        <form v-if="keyFormShown" class="key-form" @submit.prevent="saveKey">
-          <input
-            v-model="newKey"
-            type="password"
-            class="field mono"
-            placeholder="Paste a key"
-            aria-label="Mistral API key"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <button type="submit" class="btn btn-primary" :disabled="!newKey.trim() || saving">Save</button>
-          <button v-if="replacing" type="button" class="btn btn-ghost" @click="cancelReplace">Cancel</button>
-        </form>
-        <div v-else class="key-set">
-          <code class="key">••••••••{{ settings.keyHint }}</code>
-          <button type="button" class="btn btn-sm" @click="replacing = true">Replace</button>
-          <button type="button" class="btn btn-sm btn-ghost btn-danger" @click="removing = true">Remove</button>
-        </div>
-        <span class="hint">
-          Create one on
-          <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noreferrer">console.mistral.ai</a>. It
-          stays on this machine, in Docket's <code>.env</code> file: the browser never sees it.
-        </span>
-      </div>
-
-      <div class="row">
         <span class="label">Model</span>
         <div class="models" role="radiogroup" aria-label="Model">
           <button
@@ -107,31 +74,44 @@ async function save(patch: VoicePatch): Promise<boolean> {
             :aria-checked="settings.model === model"
             :class="['model', { selected: settings.model === model }]"
             :disabled="saving"
-            @click="save({ model })"
+            @click="chooseModel(model)"
           >
             <span class="dot" />
-            <span class="name">{{ MODELS[model].name }}</span>
+            <span class="name">
+              {{ MODELS[model].name }}
+              <span class="by">{{ VOICE_PROVIDER_NAMES[VOICE_MODEL_PROVIDERS[model]] }}</span>
+            </span>
             <span class="pitch">{{ MODELS[model].pitch }}</span>
           </button>
         </div>
-        <span class="hint">
-          Both cost less than half a cent per minute of speech. The names of your apps and their tags go along, so they
+        <span v-if="missing" class="hint nudge">
+          {{ MODELS[settings.model].name }} needs a key from {{ VOICE_PROVIDER_NAMES[missing] }}: paste it below to
+          dictate.
+        </span>
+        <span v-else class="hint">
+          All cost less than half a cent per minute of speech. The names of your apps and their tags go along, so they
           come back spelled right.
+        </span>
+      </div>
+
+      <div class="row">
+        <span class="label">API keys</span>
+        <div class="keys">
+          <template v-for="provider in VOICE_PROVIDERS" :key="provider">
+            <span :class="['provider', { needed: missing === provider }]">{{ VOICE_PROVIDER_NAMES[provider] }}</span>
+            <ApiKeyField :provider="provider" :key-hint="settings.keyHints[provider]" />
+            <a class="console" :href="CONSOLES[provider].url" target="_blank" rel="noreferrer">
+              {{ CONSOLES[provider].label }}
+            </a>
+          </template>
+        </div>
+        <span class="hint">
+          Only the key of the chosen model is used. Keys stay on this machine, in Docket's <code>.env</code> file: the
+          browser never sees them.
         </span>
       </div>
     </template>
   </section>
-
-  <ConfirmDialog
-    :open="removing"
-    title="Remove the Mistral key?"
-    confirm-label="Remove"
-    :busy="saving"
-    @confirm="removeKey"
-    @cancel="removing = false"
-  >
-    The microphones go away until a key is set again. Mistral shows a key only once: keep a copy to set it back.
-  </ConfirmDialog>
 </template>
 
 <style scoped>
@@ -218,32 +198,35 @@ async function save(patch: VoicePatch): Promise<boolean> {
   line-height: 1.5;
 }
 
-.hint a {
-  color: var(--accent);
+.nudge {
+  color: var(--amber);
 }
 
-.key-form,
-.key-set {
-  display: flex;
+.keys {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--s2);
+  gap: var(--s2) var(--s4);
 }
 
-.key-form .field {
-  max-width: 360px;
-  font-size: var(--text-sm);
-}
-
-.key {
-  margin-right: var(--s2);
+.provider {
   color: var(--ink-2);
   font-size: var(--text-sm);
-  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+.provider.needed {
+  color: var(--amber);
+}
+
+.console {
+  color: var(--accent);
+  font-size: var(--text-xs);
 }
 
 .models {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 220px));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s2);
 }
 
@@ -293,6 +276,13 @@ async function save(patch: VoicePatch): Promise<boolean> {
 
 .name {
   font-weight: 600;
+}
+
+.by {
+  margin-left: 4px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 500;
 }
 
 .pitch {
