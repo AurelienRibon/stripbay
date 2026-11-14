@@ -5,10 +5,10 @@ import type { Dictation } from '../composables/dictation';
 import { voiceReady } from '../composables/voice';
 
 // The microphone of a text field, there once the chosen model has its key in Settings: press to speak, press again to
-// have it written down at the caret. While it records, it turns red and counts the time.
+// have it written down at the caret. While it records, it turns red, counts the time and shows that Enter stops it.
 const props = defineProps<{ dictation: Dictation }>();
 
-const LABELS = { idle: 'Dictate', recording: 'Stop and write it down', transcribing: 'Writing it down' };
+const LABELS = { idle: 'Dictate', recording: 'Stop and write it down (Enter)', transcribing: 'Writing it down' };
 
 const state = computed(() => props.dictation.state.value);
 const clock = computed(() => {
@@ -30,7 +30,10 @@ const clock = computed(() => {
     <Square v-if="state === 'recording'" class="stop" />
     <LoaderCircle v-else-if="state === 'transcribing'" class="spin" />
     <Mic v-else />
-    <span v-if="state === 'recording'" class="clock num">{{ clock }}</span>
+    <template v-if="state === 'recording'">
+      <span class="clock num">{{ clock }}</span>
+      <kbd class="enter">↵</kbd>
+    </template>
   </button>
 </template>
 
@@ -57,6 +60,12 @@ const clock = computed(() => {
 .clock {
   font-size: var(--text-xs);
   font-weight: 600;
+}
+
+.enter {
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
+  background: transparent;
+  color: inherit;
 }
 
 .dictate.transcribing {

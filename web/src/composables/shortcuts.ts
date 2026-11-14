@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted } from 'vue';
 
 export interface ShortcutActions {
   newTicket: () => void;
+  dictateTicket: () => void;
   focusSearch: () => void;
   goOverview: () => void;
   back: () => void;
@@ -9,7 +10,7 @@ export interface ShortcutActions {
 
 const CHORD_MS = 1000;
 
-// Single-key shortcuts: c, /, j, k, Esc, and the "g o" chord. They never fire while typing, and Esc
+// Single-key shortcuts: c, d, /, j, k, Esc, and the "g o" chord. They never fire while typing, and Esc
 // is left to an open dialog or menu, which closes itself.
 export function useShortcuts(actions: ShortcutActions): void {
   let chordAt = 0;
@@ -26,6 +27,7 @@ export function useShortcuts(actions: ShortcutActions): void {
     if (chord && event.key === 'o') return run(event, actions.goOverview);
     if (event.key === 'g') chordAt = Date.now();
     else if (event.key === 'c') run(event, actions.newTicket);
+    else if (event.key === 'd') run(event, actions.dictateTicket);
     else if (event.key === '/') run(event, actions.focusSearch);
     else if (event.key === 'j') run(event, () => moveFocus(1));
     else if (event.key === 'k') run(event, () => moveFocus(-1));
