@@ -12,9 +12,10 @@ import {
 import StateMessage from '../components/StateMessage.vue';
 import { saveVoice, voice, voiceReady } from '../composables/voice';
 import ApiKeyField from './ApiKeyField.vue';
+import KeywordsField from './KeywordsField.vue';
 
-// Voice dictation: the model that writes recordings down, and the API key of each provider, kept by the server.
-// Each change saves at once.
+// Voice dictation: the model that writes recordings down, the API key of each provider, kept by the server, and the
+// keywords to spell right. Each change saves at once.
 const MODELS: Record<VoiceModel, { name: string; pitch: string }> = {
   'voxtral-mini-transcribe-3': { name: 'Voxtral Mini', pitch: 'Fast, cheap, good at French' },
   'voxtral-small-transcribe-3': { name: 'Voxtral Small', pitch: "Mistral's most accurate" },
@@ -88,10 +89,7 @@ async function chooseModel(model: VoiceModel): Promise<void> {
           {{ MODELS[settings.model].name }} needs a key from {{ VOICE_PROVIDER_NAMES[missing] }}: paste it below to
           dictate.
         </span>
-        <span v-else class="hint">
-          All cost less than half a cent per minute of speech. The names of your apps and their tags go along, so they
-          come back spelled right.
-        </span>
+        <span v-else class="hint">All cost less than half a cent per minute of speech.</span>
       </div>
 
       <div class="row">
@@ -108,6 +106,15 @@ async function chooseModel(model: VoiceModel): Promise<void> {
         <span class="hint">
           Only the key of the chosen model is used. Keys stay on this machine, in Docket's <code>.env</code> file: the
           browser never sees them.
+        </span>
+      </div>
+
+      <div class="row">
+        <span class="label">Keywords</span>
+        <KeywordsField :keywords="settings.keywords" />
+        <span class="hint">
+          The words you say often that a dictionary does not know: names, products, jargon. They go along with each
+          dictation, with the names of your apps and their tags, so they come back spelled right.
         </span>
       </div>
     </template>
