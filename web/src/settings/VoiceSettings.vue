@@ -12,9 +12,11 @@ import {
 import StateMessage from '../components/StateMessage.vue';
 import { saveVoice, voice, voiceReady } from '../composables/voice';
 import ApiKeyField from './ApiKeyField.vue';
+import KeywordsField from './KeywordsField.vue';
+import SettingsSection from './SettingsSection.vue';
 
-// Voice dictation: the model that writes recordings down, and the API key of each provider, kept by the server.
-// Each change saves at once.
+// Voice dictation: the model that writes recordings down, the keywords to spell right, and the API key of each
+// provider, kept by the server. Each change saves at once.
 const MODELS: Record<VoiceModel, { name: string; pitch: string }> = {
   'voxtral-mini-transcribe-3': { name: 'Voxtral Mini', pitch: 'Fast, cheap, good at French' },
   'voxtral-small-transcribe-3': { name: 'Voxtral Small', pitch: "Mistral's most accurate" },
@@ -63,8 +65,10 @@ async function chooseModel(model: VoiceModel): Promise<void> {
     <div v-else-if="!settings" class="skeleton block" />
 
     <template v-else>
-      <div class="row">
-        <span class="label">Model</span>
+      <SettingsSection title="Model">
+        <template #description>
+          The one that writes down what you say. All cost less than half a cent per minute of speech.
+        </template>
         <div class="models" role="radiogroup" aria-label="Model">
           <button
             v-for="model in VOICE_MODELS"
@@ -84,18 +88,25 @@ async function chooseModel(model: VoiceModel): Promise<void> {
             <span class="pitch">{{ MODELS[model].pitch }}</span>
           </button>
         </div>
-        <span v-if="missing" class="hint nudge">
+        <span v-if="missing" class="nudge">
           {{ MODELS[settings.model].name }} needs a key from {{ VOICE_PROVIDER_NAMES[missing] }}: paste it below to
           dictate.
         </span>
-        <span v-else class="hint">
-          All cost less than half a cent per minute of speech. The names of your apps and their tags go along, so they
-          come back spelled right.
-        </span>
-      </div>
+      </SettingsSection>
 
-      <div class="row">
-        <span class="label">API keys</span>
+      <SettingsSection title="Keywords">
+        <template #description>
+          The words you say often that a dictionary does not know: names, products, jargon. They go along with each
+          dictation, with the names of your apps and their tags, so they come back spelled right.
+        </template>
+        <KeywordsField :keywords="settings.keywords" />
+      </SettingsSection>
+
+      <SettingsSection title="API keys">
+        <template #description>
+          Only the key of the chosen model is used. Keys stay on this machine, in Docket's <code>.env</code> file: the
+          browser never sees them.
+        </template>
         <div class="keys">
           <template v-for="provider in VOICE_PROVIDERS" :key="provider">
             <span :class="['provider', { needed: missing === provider }]">{{ VOICE_PROVIDER_NAMES[provider] }}</span>
@@ -105,11 +116,7 @@ async function chooseModel(model: VoiceModel): Promise<void> {
             </a>
           </template>
         </div>
-        <span class="hint">
-          Only the key of the chosen model is used. Keys stay on this machine, in Docket's <code>.env</code> file: the
-          browser never sees them.
-        </span>
-      </div>
+      </SettingsSection>
     </template>
   </section>
 </template>
@@ -118,7 +125,7 @@ async function chooseModel(model: VoiceModel): Promise<void> {
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--s5);
+  gap: var(--s6);
   padding: var(--s5) var(--s6) var(--s6);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -180,26 +187,10 @@ async function chooseModel(model: VoiceModel): Promise<void> {
   border-radius: var(--radius-sm);
 }
 
-.row {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.label {
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-
-.hint {
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-}
-
 .nudge {
   color: var(--amber);
+  font-size: var(--text-xs);
+  line-height: 1.5;
 }
 
 .keys {

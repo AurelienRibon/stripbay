@@ -31,6 +31,7 @@ describe('voice settings', () => {
     expect(voiceSettings(tempDir())).toEqual({
       model: 'voxtral-mini-transcribe-3',
       keyHints: { mistral: null, openai: null },
+      keywords: [],
     });
   });
 
@@ -40,7 +41,7 @@ describe('voice settings', () => {
       apiKeys: { mistral: ' abcd1234WXYZ ', openai: 'sk-proj-a_b.c-9876' },
       model: 'gpt-transcribe',
     });
-    expect(saved).toEqual({ model: 'gpt-transcribe', keyHints: { mistral: 'WXYZ', openai: '9876' } });
+    expect(saved).toEqual({ model: 'gpt-transcribe', keyHints: { mistral: 'WXYZ', openai: '9876' }, keywords: [] });
     const env = readFileSync(join(home, '.env'), 'utf8');
     expect(env).toContain('MISTRAL_API_KEY=abcd1234WXYZ\n');
     expect(env).toContain('OPENAI_API_KEY=sk-proj-a_b.c-9876\n');
@@ -60,6 +61,20 @@ describe('voice settings', () => {
     );
     writeFileSync(join(home, '.env'), 'TRANSCRIBE_MODEL=whisper\n');
     expect(voiceSettings(home).model).toBe('voxtral-mini-transcribe-3');
+  });
+
+  test('keep the keywords on one line, each once, a pasted list split into terms', () => {
+    const home = tempDir();
+    const saved = updateVoiceSettings(home, {
+      keywords: ['Docket', '  Claude   Code ', 'voxtral; Cardslot,\nSTOIC', 'docket', ''],
+    });
+    expect(saved.keywords).toEqual(['Docket', 'Claude Code', 'voxtral', 'Cardslot', 'STOIC']);
+    expect(readFileSync(join(home, '.env'), 'utf8')).toBe(
+      'TRANSCRIBE_KEYWORDS=Docket, Claude Code, voxtral, Cardslot, STOIC\n',
+    );
+    expect(updateVoiceSettings(home, { model: 'gpt-transcribe' }).keywords).toHaveLength(5);
+    expect(updateVoiceSettings(home, { keywords: [] }).keywords).toEqual([]);
+    expect(readFileSync(join(home, '.env'), 'utf8')).toBe('TRANSCRIBE_MODEL=gpt-transcribe\n');
   });
 
   test('read the model where only Mistral kept it, until another one is chosen', () => {
@@ -199,24 +214,35 @@ describe('voice routes', () => {
   test('save the settings and never send the keys back', async () => {
     const patch = { apiKeys: { mistral: 'sk-secret-9876', openai: 'sk-proj-secret-5432' }, model: 'gpt-transcribe' };
     const saved = await call<VoiceSettings>('PATCH', '/api/settings/voice', JSON.stringify(patch));
-    expect(saved).toEqual({ model: 'gpt-transcribe', keyHints: { mistral: '9876', openai: '5432' } });
+    expect(saved).toEqual({ model: 'gpt-transcribe', keyHints: { mistral: '9876', openai: '5432' }, keywords: [] });
     const read = await fetch(`${base}/api/settings/voice`).then((response) => response.text());
     expect(JSON.parse(read)).toEqual(saved);
     expect(read).not.toContain('secret');
   });
 
   test('refuse a model or a provider Docket does not offer', async () => {
-    for (const body of ['{"model":"whisper-1"}', '{"apiKeys":{"elevenlabs":"key"}}', '{"apiKeys":"key"}']) {
+    const bodies = [
+      '{"model":"whisper-1"}',
+      '{"apiKeys":{"elevenlabs":"key"}}',
+      '{"apiKeys":"key"}',
+      '{"keywords":"a"}',
+    ];
+    for (const body of bodies) {
       const response = await fetch(`${base}/api/settings/voice`, { method: 'PATCH', body });
       expect(response.status).toBe(400);
     }
   });
 
-  test('turn a recording into text, with the names of the apps and their tags as vocabulary', async () => {
+  test('turn a recording into text, with the keywords then the names of the apps and their tags as vocabulary', async () => {
     const form = new FormData();
     form.set('audio', recording('dictation.webm'));
     expect(await call<{ text: string }>('POST', '/api/transcriptions', form)).toEqual({ text: 'Ajoute un bouton' });
-    expect(heard).toEqual([{ name: 'dictation.webm', vocabulary: ['STOIC', 'ui', 'charts'] }]);
+    await call('PATCH', '/api/settings/voice', JSON.stringify({ keywords: ['Voxtral', 'ui'] }));
+    await call('POST', '/api/transcriptions', form);
+    expect(heard).toEqual([
+      { name: 'dictation.webm', vocabulary: ['STOIC', 'ui', 'charts'] },
+      { name: 'dictation.webm', vocabulary: ['Voxtral', 'ui', 'STOIC', 'charts'] },
+    ]);
     const empty = await fetch(`${base}/api/transcriptions`, { method: 'POST', body: new FormData() });
     expect(empty.status).toBe(400);
   });

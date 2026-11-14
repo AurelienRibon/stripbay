@@ -1,7 +1,7 @@
 import { listApps } from '../core/apps';
 import type { Store } from '../core/db';
 import { DocketError } from '../core/errors';
-import { updateVoiceSettings, voiceSettings } from '../core/voice';
+import { updateVoiceSettings, voiceKeywords, voiceSettings } from '../core/voice';
 import { guarded, json, type ServerContext } from './http';
 import { parseRecording, parseVoicePatch } from './input';
 
@@ -26,7 +26,9 @@ function transcribe(ctx: ServerContext, audio: File): Promise<string> {
   return ctx.transcriber(audio, vocabulary(ctx.store));
 }
 
-// The names of the apps and of their tags: what the owner talks about, and what a transcription would misspell.
+// The owner's keywords, then the names of the apps and of their tags: what the owner talks about, and what a
+// transcription would misspell. The keywords come first, so a provider that takes only so many keeps them.
 function vocabulary(store: Store): string[] {
-  return [...new Set(listApps(store).flatMap((app) => [app.name, ...app.tags.map((tag) => tag.name)]))];
+  const names = listApps(store).flatMap((app) => [app.name, ...app.tags.map((tag) => tag.name)]);
+  return [...new Set([...voiceKeywords(store.home), ...names])];
 }
