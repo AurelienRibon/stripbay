@@ -220,6 +220,7 @@ async function chooseModel(model: VoiceModel): Promise<void> {
 }
 
 .console {
+  justify-self: end;
   color: var(--accent);
   font-size: var(--text-xs);
 }
