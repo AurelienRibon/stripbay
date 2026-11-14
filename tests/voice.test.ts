@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setEnvFileValue } from '../src/core/config';
-import type { VoiceSettings } from '../src/core/types';
+import type { VoiceModel, VoiceProvider, VoiceSettings } from '../src/core/types';
 import { updateVoiceSettings, voiceSettings, type Transcriber } from '../src/core/voice';
-import { mistralTranscriber } from '../src/llm/transcriber';
+import { voiceTranscriber } from '../src/llm/transcriber';
 import { startServer, type RunningServer } from '../src/server/main';
 import { tempDir, testStore } from './helpers';
 
@@ -27,88 +27,158 @@ describe('.env file writes', () => {
 });
 
 describe('voice settings', () => {
-  test('start without a key, on the light model', () => {
-    expect(voiceSettings(tempDir())).toEqual({ model: 'voxtral-mini-transcribe-3', keyHint: null });
+  test('start without keys, on the light model', () => {
+    expect(voiceSettings(tempDir())).toEqual({
+      model: 'voxtral-mini-transcribe-3',
+      keyHints: { mistral: null, openai: null },
+    });
   });
 
-  test('keep the key in <home>/.env and only show its end', () => {
+  test('keep one key per provider in <home>/.env and only show their end', () => {
     const home = tempDir();
-    const saved = updateVoiceSettings(home, { apiKey: ' abcd1234WXYZ ', model: 'voxtral-small-transcribe-3' });
-    expect(saved).toEqual({ model: 'voxtral-small-transcribe-3', keyHint: 'WXYZ' });
-    expect(readFileSync(join(home, '.env'), 'utf8')).toContain('MISTRAL_API_KEY=abcd1234WXYZ\n');
-    expect(updateVoiceSettings(home, { apiKey: null })).toEqual({ ...saved, keyHint: null });
+    const saved = updateVoiceSettings(home, {
+      apiKeys: { mistral: ' abcd1234WXYZ ', openai: 'sk-proj-a_b.c-9876' },
+      model: 'gpt-transcribe',
+    });
+    expect(saved).toEqual({ model: 'gpt-transcribe', keyHints: { mistral: 'WXYZ', openai: '9876' } });
+    const env = readFileSync(join(home, '.env'), 'utf8');
+    expect(env).toContain('MISTRAL_API_KEY=abcd1234WXYZ\n');
+    expect(env).toContain('OPENAI_API_KEY=sk-proj-a_b.c-9876\n');
+    expect(updateVoiceSettings(home, { apiKeys: { openai: null } }).keyHints).toEqual({
+      mistral: 'WXYZ',
+      openai: null,
+    });
   });
 
   test('refuse a key the .env file could not hold, and ignore an unknown model written by hand', () => {
     const home = tempDir();
-    expect(() => updateVoiceSettings(home, { apiKey: 'two words' })).toThrow('does not look like a Mistral API key');
-    expect(() => updateVoiceSettings(home, { apiKey: '' })).toThrow('does not look like a Mistral API key');
-    writeFileSync(join(home, '.env'), 'MISTRAL_TRANSCRIBE_MODEL=whisper\n');
+    expect(() => updateVoiceSettings(home, { apiKeys: { mistral: 'two words' } })).toThrow(
+      'does not look like an API key from Mistral',
+    );
+    expect(() => updateVoiceSettings(home, { apiKeys: { openai: '' } })).toThrow(
+      'does not look like an API key from OpenAI',
+    );
+    writeFileSync(join(home, '.env'), 'TRANSCRIBE_MODEL=whisper\n');
     expect(voiceSettings(home).model).toBe('voxtral-mini-transcribe-3');
+  });
+
+  test('read the model where only Mistral kept it, until another one is chosen', () => {
+    const home = tempDir();
+    writeFileSync(join(home, '.env'), 'MISTRAL_API_KEY=abc\nMISTRAL_TRANSCRIBE_MODEL=voxtral-small-transcribe-3\n');
+    expect(voiceSettings(home).model).toBe('voxtral-small-transcribe-3');
+    updateVoiceSettings(home, { model: 'gpt-transcribe' });
+    expect(readFileSync(join(home, '.env'), 'utf8')).toBe('MISTRAL_API_KEY=abc\nTRANSCRIBE_MODEL=gpt-transcribe\n');
   });
 });
 
-describe('Mistral transcriber', () => {
-  const received: { auth: string | null; model: unknown; file: unknown; terms: unknown[] }[] = [];
-  let mistral: ReturnType<typeof Bun.serve>;
+describe('voice transcriber', () => {
+  interface Received {
+    provider: VoiceProvider;
+    auth: string | null;
+    model: unknown;
+    file: unknown;
+    contextBias: unknown[];
+    keywords: unknown[];
+  }
+  const received: Received[] = [];
+  let api: ReturnType<typeof Bun.serve>;
+  let urls: Record<VoiceProvider, string>;
   let home: string;
 
-  // Mistral as the tests need it: the text of a recording named after it, or the refusal it names.
+  // Mistral and OpenAI as the tests need them, OpenAI under /openai: the text of a recording named after it, or the
+  // refusal it names, in the words of each.
   beforeAll(() => {
-    mistral = Bun.serve({
+    api = Bun.serve({
       port: 0,
       async fetch(req) {
+        const provider = new URL(req.url).pathname.startsWith('/openai/') ? 'openai' : 'mistral';
         const form = await req.formData();
         const file = form.get('file');
-        const terms = form.getAll('context_bias');
-        received.push({ auth: req.headers.get('authorization'), model: form.get('model'), file, terms });
+        received.push({
+          provider,
+          auth: req.headers.get('authorization'),
+          model: form.get('model'),
+          file,
+          contextBias: form.getAll('context_bias'),
+          keywords: form.getAll('keywords[]'),
+        });
         const name = file instanceof File ? file.name : '';
         if (name === 'refused.webm') return Response.json({ message: 'Unauthorized' }, { status: 401 });
         if (name === 'invalid.webm')
-          return Response.json({ detail: 'Audio file could not be decoded' }, { status: 422 });
-        return Response.json({ model: form.get('model'), text: ' Bonjour Docket. ', language: 'fr', segments: [] });
+          return Response.json(refusal(provider, 'Audio file is corrupted'), { status: 400 });
+        return Response.json({ text: ' Bonjour Docket. ' });
       },
     });
+    urls = { mistral: api.url.origin, openai: `${api.url.origin}/openai` };
     home = tempDir();
-    updateVoiceSettings(home, { apiKey: 'mistral-key' });
+    updateVoiceSettings(home, { apiKeys: { mistral: 'mistral-key', openai: 'openai-key' } });
   });
 
-  afterAll(() => mistral.stop());
+  afterAll(() => api.stop());
 
-  const transcribe = (name: string, vocabulary: string[] = []) =>
-    mistralTranscriber(home, mistral.url.origin)(recording(name), vocabulary);
+  const transcribe = (model: VoiceModel, name: string, vocabulary: string[] = []) => {
+    updateVoiceSettings(home, { model });
+    return voiceTranscriber(home, urls)(recording(name), vocabulary);
+  };
 
-  test('sends the recording as it is to the chosen model with the key, and gives back its text', async () => {
-    expect(await transcribe('dictation.webm', ['STOIC', 'Cardslot'])).toBe('Bonjour Docket.');
+  test('sends the recording as it is to Mistral with its key, the vocabulary as context bias', async () => {
+    expect(await transcribe('voxtral-mini-transcribe-3', 'dictation.webm', ['STOIC', 'Cardslot'])).toBe(
+      'Bonjour Docket.',
+    );
     const last = received.at(-1);
-    expect(last).toMatchObject({ auth: 'Bearer mistral-key', model: 'voxtral-mini-transcribe-3' });
-    expect(last?.terms).toEqual(['STOIC', 'Cardslot']);
+    expect(last).toMatchObject({ provider: 'mistral', auth: 'Bearer mistral-key', model: 'voxtral-mini-transcribe-3' });
+    expect(last).toMatchObject({ contextBias: ['STOIC', 'Cardslot'], keywords: [] });
     expect(last?.file instanceof File && [last.file.name, await last.file.text()]).toEqual(['dictation.webm', 'OPUS']);
   });
 
-  test('sends a hundred words of vocabulary at most, what Mistral takes', async () => {
-    await transcribe(
-      'dictation.webm',
-      Array.from({ length: 120 }, (_, index) => `word${index}`),
-    );
-    expect(received.at(-1)?.terms).toHaveLength(100);
+  test('sends a hundred words of vocabulary to Mistral at most, what it takes', async () => {
+    const vocabulary = Array.from({ length: 120 }, (_, index) => `word${index}`);
+    await transcribe('voxtral-small-transcribe-3', 'dictation.webm', vocabulary);
+    expect(received.at(-1)?.contextBias).toHaveLength(100);
   });
 
-  test("says why Mistral turned the recording down, in Mistral's words", async () => {
-    await expect(transcribe('refused.webm')).rejects.toThrow('Mistral refused the API key: check it in Settings');
-    await expect(transcribe('invalid.webm')).rejects.toThrow(
-      'Mistral could not transcribe (422): Audio file could not',
+  test('sends GPT Transcribe to OpenAI with its key, the vocabulary as keywords it accepts', async () => {
+    expect(await transcribe('gpt-transcribe', 'dictation.webm', ['STOIC', 'a<b', 'two\nlines', 'Cardslot'])).toBe(
+      'Bonjour Docket.',
+    );
+    const last = received.at(-1);
+    expect(last).toMatchObject({ provider: 'openai', auth: 'Bearer openai-key', model: 'gpt-transcribe' });
+    expect(last).toMatchObject({ keywords: ['STOIC', 'Cardslot'], contextBias: [] });
+  });
+
+  test("says why a provider turned the recording down, in the provider's words", async () => {
+    await expect(transcribe('voxtral-mini-transcribe-3', 'refused.webm')).rejects.toThrow(
+      'Mistral refused the API key: check it in Settings',
+    );
+    await expect(transcribe('voxtral-mini-transcribe-3', 'invalid.webm')).rejects.toThrow(
+      'Mistral could not transcribe (400): Audio file is corrupted',
+    );
+    await expect(transcribe('gpt-transcribe', 'refused.webm')).rejects.toThrow(
+      'OpenAI refused the API key: check it in Settings',
+    );
+    await expect(transcribe('gpt-transcribe', 'invalid.webm')).rejects.toThrow(
+      'OpenAI could not transcribe (400): Audio file is corrupted',
     );
   });
 
-  test('asks for a key before calling Mistral', async () => {
+  test("asks for the key of the chosen model's provider before calling it", async () => {
     const calls = received.length;
-    await expect(mistralTranscriber(tempDir(), mistral.url.origin)(recording('x.webm'), [])).rejects.toThrow(
-      'Add a Mistral API key in Settings',
+    const mistralOnly = tempDir();
+    updateVoiceSettings(mistralOnly, { apiKeys: { mistral: 'mistral-key' }, model: 'gpt-transcribe' });
+    await expect(voiceTranscriber(mistralOnly, urls)(recording('x.webm'), [])).rejects.toThrow(
+      'Add your OpenAI API key in Settings',
+    );
+    await expect(voiceTranscriber(tempDir(), urls)(recording('x.webm'), [])).rejects.toThrow(
+      'Add your Mistral API key in Settings',
     );
     expect(received.length).toBe(calls);
   });
 });
+
+// Mistral checks a request into a `detail`, OpenAI says it in `error.message`.
+function refusal(provider: VoiceProvider, message: string): object {
+  return provider === 'openai' ? { error: { message, type: 'invalid_request_error' } } : { detail: message };
+}
 
 describe('voice routes', () => {
   const heard: { name: string; vocabulary: string[] }[] = [];
@@ -126,18 +196,20 @@ describe('voice routes', () => {
 
   afterAll(() => server.stop());
 
-  test('save the settings and never send the key back', async () => {
-    const patch = { apiKey: 'sk-secret-9876', model: 'voxtral-small-transcribe-3' };
+  test('save the settings and never send the keys back', async () => {
+    const patch = { apiKeys: { mistral: 'sk-secret-9876', openai: 'sk-proj-secret-5432' }, model: 'gpt-transcribe' };
     const saved = await call<VoiceSettings>('PATCH', '/api/settings/voice', JSON.stringify(patch));
-    expect(saved).toEqual({ model: 'voxtral-small-transcribe-3', keyHint: '9876' });
+    expect(saved).toEqual({ model: 'gpt-transcribe', keyHints: { mistral: '9876', openai: '5432' } });
     const read = await fetch(`${base}/api/settings/voice`).then((response) => response.text());
     expect(JSON.parse(read)).toEqual(saved);
     expect(read).not.toContain('secret');
   });
 
-  test('refuse a model Docket does not offer', async () => {
-    const response = await fetch(`${base}/api/settings/voice`, { method: 'PATCH', body: '{"model":"whisper-1"}' });
-    expect(response.status).toBe(400);
+  test('refuse a model or a provider Docket does not offer', async () => {
+    for (const body of ['{"model":"whisper-1"}', '{"apiKeys":{"elevenlabs":"key"}}', '{"apiKeys":"key"}']) {
+      const response = await fetch(`${base}/api/settings/voice`, { method: 'PATCH', body });
+      expect(response.status).toBe(400);
+    }
   });
 
   test('turn a recording into text, with the names of the apps and their tags as vocabulary', async () => {

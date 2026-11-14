@@ -147,7 +147,7 @@ export function updateVoiceSettings(patch: VoicePatch): Promise<VoiceSettings> {
   return request('PATCH', '/api/settings/voice', JSON.stringify(patch));
 }
 
-// The server has Mistral write the recording down: a long dictation takes longer than other requests.
+// The server has the chosen model write the recording down: a long dictation takes longer than other requests.
 export async function transcribe(audio: Blob): Promise<string> {
   const form = new FormData();
   form.set('audio', audio, recordingName(audio.type));

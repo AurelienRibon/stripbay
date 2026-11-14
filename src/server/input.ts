@@ -9,6 +9,7 @@ import {
   TICKET_STATUSES,
   TICKET_TYPES,
   VOICE_MODELS,
+  VOICE_PROVIDERS,
   type AgentLaunch,
   type AppPatch,
   type NewApp,
@@ -16,6 +17,7 @@ import {
   type TagEdit,
   type TicketPatch,
   type VoicePatch,
+  type VoiceProvider,
 } from '../core/types';
 import { isRecord, parseEnum, parseStringList } from '../core/validate';
 
@@ -90,7 +92,7 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
 
 export function parseVoicePatch(body: unknown): VoicePatch {
   const fields = asFields(body);
-  return { model: optEnum(fields, 'model', VOICE_MODELS), apiKey: optNullableText(fields, 'apiKey') };
+  return { model: optEnum(fields, 'model', VOICE_MODELS), apiKeys: optVoiceKeys(fields, 'apiKeys') };
 }
 
 // Multipart with the recording in an `audio` file.
@@ -196,6 +198,17 @@ function optBoolean(fields: Fields, key: string): boolean | undefined {
 function optEnum<T extends string>(fields: Fields, key: string, allowed: readonly T[]): T | undefined {
   const value = optText(fields, key);
   return value === undefined ? undefined : parseEnum(value, allowed, key);
+}
+
+// { mistral?, openai? }: a key to set, or null to remove it.
+function optVoiceKeys(fields: Fields, key: string): Partial<Record<VoiceProvider, string | null>> | undefined {
+  if (fields[key] === undefined) return undefined;
+  const given = asFields(fields[key]);
+  const keys: Partial<Record<VoiceProvider, string | null>> = {};
+  for (const provider of Object.keys(given)) {
+    keys[parseEnum(provider, VOICE_PROVIDERS, 'provider')] = optNullableText(given, provider);
+  }
+  return keys;
 }
 
 // [{ name, from? }]
