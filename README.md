@@ -182,7 +182,8 @@ $DOCKET_HOME (default ~/.docket)
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
 ├── server.log                    output of the server started by `docket open`
-└── .env                          optional, `ANTHROPIC_API_KEY=...` for the quick add rewrite
+└── .env                          optional keys: `ANTHROPIC_API_KEY` for the quick add rewrite, `MISTRAL_API_KEY`
+                                  and `MISTRAL_TRANSCRIBE_MODEL` for voice dictation (set from Settings)
 ```
 
 The server writes a backup when it starts, then once a day while it runs (`VACUUM INTO`, consistent even during
@@ -193,12 +194,13 @@ Artifact files are not in the snapshots.
 
 `docket serve` and `docket open` serve the UI from `web/dist`: build it once with `bun run build:web`.
 
-| Page     | Path       | What it is for                                                    |
-| -------- | ---------- | ----------------------------------------------------------------- |
-| Overview | `/`        | Questions to answer, work to review, merges that failed, activity |
-| Agents   | `/agents`  | Every agent at a glance: its state, tickets, branch and last step |
-| App      | `/a/<key>` | Tickets of one app by status, quick add, filters                  |
-| Ticket   | `/t/<id>`  | Timeline with artifacts, pull requests, sessions, review action   |
+| Page     | Path        | What it is for                                                    |
+| -------- | ----------- | ----------------------------------------------------------------- |
+| Overview | `/`         | Questions to answer, work to review, merges that failed, activity |
+| Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step |
+| App      | `/a/<key>`  | Tickets of one app by status, quick add, filters                  |
+| Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action   |
+| Settings | `/settings` | Voice dictation: Mistral API key and model                        |
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
@@ -213,6 +215,10 @@ adds the ticket, Shift+Enter starts a new line (the first line is the title, the
 Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the
 description editor and the comments. They are stored with the ticket's other artifacts, and `docket show` gives agents
 their path.
+The same fields take dictation once a Mistral API key is set in Settings: a microphone shows next to them, a first
+press records, a second has Mistral's Voxtral (Mini or Small, version 3) write it down at the caret. The browser sends
+the recording to the server, which calls Mistral with the key: the key never reaches the page. The names of the apps
+and their tags go along as vocabulary, so they come back spelled right. A recording stops by itself after 5 minutes.
 Launch agent, on a ticket still to do, starts a Claude Code agent on it in the background (`claude --bg`, in auto
 mode), on the model and at the effort set in its card (the last ones used, kept by the browser). The agent runs on
 your Claude login, never on an API key, and outlives the server. The ticket goes to `doing` and shows the session at
