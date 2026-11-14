@@ -13,3 +13,19 @@ export function withDictation(
   const written = `${before}${lead}${spoken}`;
   return { value: `${written}${trail}${after}`, caret: written.length };
 }
+
+// The name a recording goes by: Mistral takes its extension for the format, so it must say what the browser
+// recorded (webm in Chrome, mp4 in Safari).
+export function recordingName(mimeType: string): string {
+  const container = mimeType.split(';')[0]?.trim() ?? '';
+  return `dictation.${EXTENSIONS[container] ?? 'webm'}`;
+}
+
+const EXTENSIONS: Record<string, string> = {
+  'audio/webm': 'webm',
+  'audio/ogg': 'ogg',
+  'audio/mp4': 'm4a',
+  'audio/aac': 'aac',
+  'audio/mpeg': 'mp3',
+  'audio/wav': 'wav',
+};

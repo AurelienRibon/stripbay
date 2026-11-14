@@ -4,15 +4,18 @@ import { mistralApiKey, voiceModel, type Transcriber } from '../core/voice';
 
 const MISTRAL_URL = 'https://api.mistral.ai';
 const TIMEOUT_MS = 60_000;
+const MAX_VOCABULARY = 100; // what Mistral documents
 
 // Writes recordings down with Mistral's Voxtral, on the key and the model of the Settings page, read at each call.
+// Voxtral reads the stream whatever its container (WebM, MP4, AAC), as long as the file name does not contradict it.
 export function mistralTranscriber(home: string, baseUrl = MISTRAL_URL): Transcriber {
-  return async (audio) => {
+  return async (audio, vocabulary) => {
     const apiKey = mistralApiKey(home);
     if (!apiKey) throw new DocketError('invalid', 'Add a Mistral API key in Settings to dictate');
     const form = new FormData();
     form.set('model', voiceModel(home));
     form.set('file', audio);
+    for (const term of vocabulary.slice(0, MAX_VOCABULARY)) form.append('context_bias', term);
     const response = await post(`${baseUrl}/v1/audio/transcriptions`, apiKey, form);
     if (!response.ok) throw new DocketError('failed', await refusal(response));
     const data: unknown = await response.json();

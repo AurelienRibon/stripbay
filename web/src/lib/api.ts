@@ -18,6 +18,7 @@ import type {
   VoicePatch,
   VoiceSettings,
 } from '../../../src/core/types';
+import { recordingName } from './dictation';
 
 // Typed calls to the docket HTTP API. Errors carry the server's message.
 
@@ -149,7 +150,7 @@ export function updateVoiceSettings(patch: VoicePatch): Promise<VoiceSettings> {
 // The server has Mistral write the recording down: a long dictation takes longer than other requests.
 export async function transcribe(audio: Blob): Promise<string> {
   const form = new FormData();
-  form.set('audio', audio, 'dictation.wav');
+  form.set('audio', audio, recordingName(audio.type));
   const { text } = await request<{ text: string }>('POST', '/api/transcriptions', form, TRANSCRIBE_TIMEOUT_MS);
   return text;
 }

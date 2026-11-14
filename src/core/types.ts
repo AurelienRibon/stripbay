@@ -375,8 +375,9 @@ export interface AgentTicket {
 
 export type AgentEntry = Pick<TicketEvent, 'ticketId' | 'kind' | 'title' | 'createdAt'>;
 
-// The Mistral models that turn dictation into text, by their API id. The `-latest` aliases follow each new version.
-export const VOICE_MODELS = ['voxtral-small-transcribe-latest', 'voxtral-mini-transcribe-latest'] as const;
+// The Mistral models that turn dictation into text, by their API id, lightest first. Each is one precise version, as
+// for agents: new ones are added here as they come out.
+export const VOICE_MODELS = ['voxtral-mini-transcribe-3', 'voxtral-small-transcribe-3'] as const;
 export type VoiceModel = (typeof VOICE_MODELS)[number];
 
 // Voice dictation as the Settings page shows it (GET /api/settings/voice). The key itself never leaves the server.

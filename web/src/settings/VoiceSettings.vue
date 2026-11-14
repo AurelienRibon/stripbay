@@ -10,8 +10,8 @@ import { updateVoiceSettings } from '../lib/api';
 
 // Voice dictation: the Mistral key the server writes recordings down with, and its model. Each change saves at once.
 const MODELS: Record<VoiceModel, { name: string; pitch: string }> = {
-  'voxtral-small-transcribe-latest': { name: 'Voxtral Small', pitch: 'The most accurate' },
-  'voxtral-mini-transcribe-latest': { name: 'Voxtral Mini', pitch: 'Lighter, a little cheaper' },
+  'voxtral-mini-transcribe-3': { name: 'Voxtral Mini', pitch: 'Fast, cheap, good at French' },
+  'voxtral-small-transcribe-3': { name: 'Voxtral Small', pitch: "Mistral's most accurate" },
 };
 
 const settings = computed(() => voice.data.value);
@@ -114,7 +114,10 @@ async function save(patch: VoicePatch): Promise<boolean> {
             <span class="pitch">{{ MODELS[model].pitch }}</span>
           </button>
         </div>
-        <span class="hint">Both cost less than half a cent per minute of speech.</span>
+        <span class="hint">
+          Both cost less than half a cent per minute of speech. The names of your apps and their tags go along, so they
+          come back spelled right.
+        </span>
       </div>
     </template>
   </section>

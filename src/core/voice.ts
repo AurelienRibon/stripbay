@@ -7,10 +7,12 @@ import { VOICE_MODELS, type VoiceModel, type VoicePatch, type VoiceSettings } fr
 // <home>/.env, next to the Anthropic key and out of the database backups. They are read at each use, so a change
 // applies at once.
 
-// Turns a recording into text, or throws a DocketError that says why it could not.
-export type Transcriber = (audio: File) => Promise<string>;
+// Turns a recording into text, or throws a DocketError that says why it could not. The vocabulary lists words to
+// spell right: the names Docket knows that no dictionary does.
+export type Transcriber = (audio: File, vocabulary: string[]) => Promise<string>;
 
-export const DEFAULT_VOICE_MODEL: VoiceModel = 'voxtral-small-transcribe-latest';
+// Fast, cheap and good at French.
+export const DEFAULT_VOICE_MODEL: VoiceModel = 'voxtral-mini-transcribe-3';
 
 const KEY = 'MISTRAL_API_KEY';
 const MODEL = 'MISTRAL_TRANSCRIBE_MODEL';

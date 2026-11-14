@@ -27,14 +27,14 @@ describe('.env file writes', () => {
 });
 
 describe('voice settings', () => {
-  test('start without a key, on the most accurate model', () => {
-    expect(voiceSettings(tempDir())).toEqual({ model: 'voxtral-small-transcribe-latest', keyHint: null });
+  test('start without a key, on the light model', () => {
+    expect(voiceSettings(tempDir())).toEqual({ model: 'voxtral-mini-transcribe-3', keyHint: null });
   });
 
   test('keep the key in <home>/.env and only show its end', () => {
     const home = tempDir();
-    const saved = updateVoiceSettings(home, { apiKey: ' abcd1234WXYZ ', model: 'voxtral-mini-transcribe-latest' });
-    expect(saved).toEqual({ model: 'voxtral-mini-transcribe-latest', keyHint: 'WXYZ' });
+    const saved = updateVoiceSettings(home, { apiKey: ' abcd1234WXYZ ', model: 'voxtral-small-transcribe-3' });
+    expect(saved).toEqual({ model: 'voxtral-small-transcribe-3', keyHint: 'WXYZ' });
     expect(readFileSync(join(home, '.env'), 'utf8')).toContain('MISTRAL_API_KEY=abcd1234WXYZ\n');
     expect(updateVoiceSettings(home, { apiKey: null })).toEqual({ ...saved, keyHint: null });
   });
@@ -44,12 +44,12 @@ describe('voice settings', () => {
     expect(() => updateVoiceSettings(home, { apiKey: 'two words' })).toThrow('does not look like a Mistral API key');
     expect(() => updateVoiceSettings(home, { apiKey: '' })).toThrow('does not look like a Mistral API key');
     writeFileSync(join(home, '.env'), 'MISTRAL_TRANSCRIBE_MODEL=whisper\n');
-    expect(voiceSettings(home).model).toBe('voxtral-small-transcribe-latest');
+    expect(voiceSettings(home).model).toBe('voxtral-mini-transcribe-3');
   });
 });
 
 describe('Mistral transcriber', () => {
-  const received: { auth: string | null; model: unknown; file: unknown }[] = [];
+  const received: { auth: string | null; model: unknown; file: unknown; terms: unknown[] }[] = [];
   let mistral: ReturnType<typeof Bun.serve>;
   let home: string;
 
@@ -60,10 +60,11 @@ describe('Mistral transcriber', () => {
       async fetch(req) {
         const form = await req.formData();
         const file = form.get('file');
-        received.push({ auth: req.headers.get('authorization'), model: form.get('model'), file });
+        const terms = form.getAll('context_bias');
+        received.push({ auth: req.headers.get('authorization'), model: form.get('model'), file, terms });
         const name = file instanceof File ? file.name : '';
-        if (name === 'refused.wav') return Response.json({ message: 'Unauthorized' }, { status: 401 });
-        if (name === 'invalid.wav')
+        if (name === 'refused.webm') return Response.json({ message: 'Unauthorized' }, { status: 401 });
+        if (name === 'invalid.webm')
           return Response.json({ detail: 'Audio file could not be decoded' }, { status: 422 });
         return Response.json({ model: form.get('model'), text: ' Bonjour Docket. ', language: 'fr', segments: [] });
       },
@@ -74,23 +75,35 @@ describe('Mistral transcriber', () => {
 
   afterAll(() => mistral.stop());
 
-  const transcribe = (name: string) => mistralTranscriber(home, mistral.url.origin)(recording(name));
+  const transcribe = (name: string, vocabulary: string[] = []) =>
+    mistralTranscriber(home, mistral.url.origin)(recording(name), vocabulary);
 
-  test('sends the recording to the chosen model with the key, and gives back its text', async () => {
-    expect(await transcribe('dictation.wav')).toBe('Bonjour Docket.');
+  test('sends the recording as it is to the chosen model with the key, and gives back its text', async () => {
+    expect(await transcribe('dictation.webm', ['STOIC', 'Cardslot'])).toBe('Bonjour Docket.');
     const last = received.at(-1);
-    expect(last).toMatchObject({ auth: 'Bearer mistral-key', model: 'voxtral-small-transcribe-latest' });
-    expect(last?.file instanceof File && (await last.file.text())).toBe('RIFF');
+    expect(last).toMatchObject({ auth: 'Bearer mistral-key', model: 'voxtral-mini-transcribe-3' });
+    expect(last?.terms).toEqual(['STOIC', 'Cardslot']);
+    expect(last?.file instanceof File && [last.file.name, await last.file.text()]).toEqual(['dictation.webm', 'OPUS']);
+  });
+
+  test('sends a hundred words of vocabulary at most, what Mistral takes', async () => {
+    await transcribe(
+      'dictation.webm',
+      Array.from({ length: 120 }, (_, index) => `word${index}`),
+    );
+    expect(received.at(-1)?.terms).toHaveLength(100);
   });
 
   test("says why Mistral turned the recording down, in Mistral's words", async () => {
-    await expect(transcribe('refused.wav')).rejects.toThrow('Mistral refused the API key: check it in Settings');
-    await expect(transcribe('invalid.wav')).rejects.toThrow('Mistral could not transcribe (422): Audio file could not');
+    await expect(transcribe('refused.webm')).rejects.toThrow('Mistral refused the API key: check it in Settings');
+    await expect(transcribe('invalid.webm')).rejects.toThrow(
+      'Mistral could not transcribe (422): Audio file could not',
+    );
   });
 
   test('asks for a key before calling Mistral', async () => {
     const calls = received.length;
-    await expect(mistralTranscriber(tempDir(), mistral.url.origin)(recording('x.wav'))).rejects.toThrow(
+    await expect(mistralTranscriber(tempDir(), mistral.url.origin)(recording('x.webm'), [])).rejects.toThrow(
       'Add a Mistral API key in Settings',
     );
     expect(received.length).toBe(calls);
@@ -98,9 +111,9 @@ describe('Mistral transcriber', () => {
 });
 
 describe('voice routes', () => {
-  const heard: string[] = [];
-  const transcriber: Transcriber = async (audio) => {
-    heard.push(audio.name);
+  const heard: { name: string; vocabulary: string[] }[] = [];
+  const transcriber: Transcriber = async (audio, vocabulary) => {
+    heard.push({ name: audio.name, vocabulary });
     return 'Ajoute un bouton';
   };
   let server: RunningServer;
@@ -114,9 +127,9 @@ describe('voice routes', () => {
   afterAll(() => server.stop());
 
   test('save the settings and never send the key back', async () => {
-    const patch = { apiKey: 'sk-secret-9876', model: 'voxtral-mini-transcribe-latest' };
+    const patch = { apiKey: 'sk-secret-9876', model: 'voxtral-small-transcribe-3' };
     const saved = await call<VoiceSettings>('PATCH', '/api/settings/voice', JSON.stringify(patch));
-    expect(saved).toEqual({ model: 'voxtral-mini-transcribe-latest', keyHint: '9876' });
+    expect(saved).toEqual({ model: 'voxtral-small-transcribe-3', keyHint: '9876' });
     const read = await fetch(`${base}/api/settings/voice`).then((response) => response.text());
     expect(JSON.parse(read)).toEqual(saved);
     expect(read).not.toContain('secret');
@@ -127,11 +140,11 @@ describe('voice routes', () => {
     expect(response.status).toBe(400);
   });
 
-  test('turn a recording into text', async () => {
+  test('turn a recording into text, with the names of the apps and their tags as vocabulary', async () => {
     const form = new FormData();
-    form.set('audio', recording('dictation.wav'));
+    form.set('audio', recording('dictation.webm'));
     expect(await call<{ text: string }>('POST', '/api/transcriptions', form)).toEqual({ text: 'Ajoute un bouton' });
-    expect(heard).toEqual(['dictation.wav']);
+    expect(heard).toEqual([{ name: 'dictation.webm', vocabulary: ['STOIC', 'ui', 'charts'] }]);
     const empty = await fetch(`${base}/api/transcriptions`, { method: 'POST', body: new FormData() });
     expect(empty.status).toBe(400);
   });
@@ -144,5 +157,5 @@ describe('voice routes', () => {
 });
 
 function recording(name: string): File {
-  return new File(['RIFF'], name, { type: 'audio/wav' });
+  return new File(['OPUS'], name, { type: 'audio/webm' });
 }

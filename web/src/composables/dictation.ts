@@ -1,7 +1,6 @@
 import { onScopeDispose, ref, type Ref } from 'vue';
 import { transcribe } from '../lib/api';
 import { withDictation } from '../lib/dictation';
-import { encodeWav } from '../lib/wav';
 import { attempt, showToast } from './toast';
 
 export type DictationState = 'idle' | 'recording' | 'transcribing';
@@ -11,6 +10,9 @@ export interface Dictation {
   seconds: Ref<number>; // how long the recording has run
   toggle: () => void;
 }
+
+// A recording running this long is a forgotten microphone: it stops by itself and delivers what it caught.
+const MAX_RECORDING_SECONDS = 5 * 60;
 
 // Speaking into a text field: a first press records, a second has Mistral write it down at the caret, in place of
 // the selection. The field takes the text as if it were typed, so its v-model follows. A recording still running
@@ -26,7 +28,9 @@ export function useDictation(field: Ref<HTMLTextAreaElement | undefined>): Dicta
     if (starting) return;
     starting = true;
     seconds.value = 0;
-    recording = await record(() => seconds.value++);
+    recording = await record(() => {
+      if (++seconds.value >= MAX_RECORDING_SECONDS) void stop();
+    });
     starting = false;
     if (disposed) void recording?.stop();
     else if (recording) state.value = 'recording';
@@ -37,7 +41,7 @@ export function useDictation(field: Ref<HTMLTextAreaElement | undefined>): Dicta
     recording = null;
     state.value = 'transcribing';
     const audio = await stopping?.stop();
-    const text = audio?.size ? await attempt(async () => transcribe(await toWav(audio))) : null;
+    const text = audio?.size ? await attempt(() => transcribe(audio)) : null;
     state.value = 'idle';
     if (text === '') showToast('Nothing was heard', 'info');
     if (text && field.value) insert(field.value, text);
@@ -104,23 +108,4 @@ function insert(field: HTMLTextAreaElement, spoken: string): void {
   field.dispatchEvent(new Event('input', { bubbles: true }));
   field.focus();
   field.setSelectionRange(caret, caret);
-}
-
-// Recordings leave the browser as 16 kHz mono WAV, whatever it recorded them in (webm in Chrome, mp4 in Safari):
-// the rate speech models listen at, in a format every transcription API reads. A context at that rate resamples
-// what it decodes.
-const SPEECH_RATE = 16_000;
-
-async function toWav(recording: Blob): Promise<Blob> {
-  const decoded = await new OfflineAudioContext(1, 1, SPEECH_RATE).decodeAudioData(await recording.arrayBuffer());
-  return new Blob([encodeWav(mixDown(decoded), SPEECH_RATE)], { type: 'audio/wav' });
-}
-
-function mixDown(buffer: AudioBuffer): Float32Array {
-  const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel));
-  if (channels.length === 1 && channels[0]) return channels[0];
-  return Float32Array.from(
-    { length: buffer.length },
-    (_, index) => channels.reduce((sum, data) => sum + (data[index] ?? 0), 0) / channels.length,
-  );
 }

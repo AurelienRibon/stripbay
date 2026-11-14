@@ -1,3 +1,5 @@
+import { listApps } from '../core/apps';
+import type { Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { updateVoiceSettings, voiceSettings } from '../core/voice';
 import { guarded, json, type ServerContext } from './http';
@@ -21,5 +23,10 @@ export function voiceRoutes(ctx: ServerContext) {
 
 function transcribe(ctx: ServerContext, audio: File): Promise<string> {
   if (!ctx.transcriber) throw new DocketError('invalid', 'Voice dictation is off on this server');
-  return ctx.transcriber(audio);
+  return ctx.transcriber(audio, vocabulary(ctx.store));
+}
+
+// The names of the apps and of their tags: what the owner talks about, and what a transcription would misspell.
+function vocabulary(store: Store): string[] {
+  return [...new Set(listApps(store).flatMap((app) => [app.name, ...app.tags.map((tag) => tag.name)]))];
 }
