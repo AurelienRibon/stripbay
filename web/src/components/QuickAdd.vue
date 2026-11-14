@@ -65,7 +65,11 @@ function dictate(): void {
   if (dictation.state.value === 'idle') dictation.toggle();
 }
 
-defineExpose({ focus, dictate });
+function stopDictation(): void {
+  if (dictation.state.value === 'recording') dictation.toggle();
+}
+
+defineExpose({ focus, dictate, stopDictation });
 
 // Enter adds the ticket, Shift+Enter breaks the line. Enter that confirms an input method does neither.
 function onEnter(event: KeyboardEvent): void {
