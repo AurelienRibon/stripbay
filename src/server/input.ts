@@ -92,7 +92,11 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
 
 export function parseVoicePatch(body: unknown): VoicePatch {
   const fields = asFields(body);
-  return { model: optEnum(fields, 'model', VOICE_MODELS), apiKeys: optVoiceKeys(fields, 'apiKeys') };
+  return {
+    model: optEnum(fields, 'model', VOICE_MODELS),
+    apiKeys: optVoiceKeys(fields, 'apiKeys'),
+    keywords: optList(fields, 'keywords'),
+  };
 }
 
 // Multipart with the recording in an `audio` file.

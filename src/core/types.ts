@@ -397,12 +397,14 @@ export const VOICE_MODEL_PROVIDERS: Record<VoiceModel, VoiceProvider> = {
 export interface VoiceSettings {
   model: VoiceModel;
   keyHints: Record<VoiceProvider, string | null>; // the last characters of each API key, null without one
+  keywords: string[]; // the owner's own terms to spell right, sent before the names of the apps and their tags
 }
 
 // Body of PATCH /api/settings/voice: what is left out stays as it is, a null key removes it.
 export interface VoicePatch {
   model?: VoiceModel;
   apiKeys?: Partial<Record<VoiceProvider, string | null>>;
+  keywords?: string[]; // the whole list, in place of the one kept
 }
 
 // Where the server stands with origin/main, which it follows by itself (GET /api/update).
