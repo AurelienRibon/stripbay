@@ -89,13 +89,13 @@ async function attachFiles(): Promise<boolean> {
       </div>
       <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
       <div class="actions">
+        <AttachButton @pick="attachments.add" />
+        <DictateButton :dictation="dictation" />
+        <span class="spacer" />
         <div class="segmented tabs" role="group" aria-label="Description mode">
           <button type="button" :aria-pressed="!preview" @click="preview = false">Write</button>
           <button type="button" :aria-pressed="preview" @click="preview = true">Preview</button>
         </div>
-        <AttachButton @pick="attachments.add" />
-        <DictateButton :dictation="dictation" />
-        <span class="spacer" />
         <button type="button" class="btn btn-sm btn-ghost" @click="cancel">Cancel</button>
         <button type="button" class="btn btn-sm btn-primary" :disabled="saving" @click="commit">Save</button>
       </div>
@@ -159,6 +159,10 @@ async function attachFiles(): Promise<boolean> {
 
 .spacer {
   flex: 1;
+}
+
+.tabs {
+  margin-right: var(--s2);
 }
 
 .tabs button {
