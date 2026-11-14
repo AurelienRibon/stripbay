@@ -2,12 +2,14 @@
 import { computed, onMounted, ref } from 'vue';
 import type { TicketStatus } from '../../../src/core/types';
 import { useAttachments } from '../composables/attachments';
+import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { addEntry, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
 import AttachButton from './AttachButton.vue';
+import DictateButton from './DictateButton.vue';
 import PendingFiles from './PendingFiles.vue';
 
 // Writes a user comment (markdown, pasted or dropped files), then optionally moves the ticket to
@@ -31,8 +33,13 @@ const sending = ref(false);
 const focused = ref(false);
 const form = ref<HTMLFormElement>();
 const field = ref<HTMLTextAreaElement>();
+const dictation = useDictation(field);
 
-const expanded = computed(() => !props.compact || focused.value || text.value !== '' || files.value.length > 0);
+// A dictation keeps the composer open: its button is the way to stop it.
+const expanded = computed(
+  () =>
+    !props.compact || focused.value || text.value !== '' || files.value.length > 0 || dictation.state.value !== 'idle',
+);
 
 const canSend = computed(
   () => !sending.value && (text.value.trim() !== '' || (!props.requireText && files.value.length > 0)),
@@ -91,6 +98,7 @@ function onFocusOut(event: FocusEvent): void {
 
     <div v-show="expanded" class="bar">
       <AttachButton @pick="attachments.add" />
+      <DictateButton :dictation="dictation" />
       <span class="hint">Markdown. Paste or drop images.</span>
       <slot name="extra" />
       <button type="submit" class="btn btn-sm btn-primary" :disabled="!canSend">

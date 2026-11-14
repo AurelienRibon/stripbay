@@ -15,6 +15,8 @@ import type {
   TicketStatus,
   TicketSummary,
   UpdateStatus,
+  VoicePatch,
+  VoiceSettings,
 } from '../../../src/core/types';
 
 // Typed calls to the docket HTTP API. Errors carry the server's message.
@@ -136,14 +138,31 @@ export function addEntry(id: string, entry: NewEntry, files: File[] = []): Promi
   return request('POST', `${ticketPath(id)}/events`, form);
 }
 
+export function fetchVoiceSettings(): Promise<VoiceSettings> {
+  return request('GET', '/api/settings/voice');
+}
+
+export function updateVoiceSettings(patch: VoicePatch): Promise<VoiceSettings> {
+  return request('PATCH', '/api/settings/voice', JSON.stringify(patch));
+}
+
+// The server has Mistral write the recording down: a long dictation takes longer than other requests.
+export async function transcribe(audio: Blob): Promise<string> {
+  const form = new FormData();
+  form.set('audio', audio, 'dictation.wav');
+  const { text } = await request<{ text: string }>('POST', '/api/transcriptions', form, TRANSCRIBE_TIMEOUT_MS);
+  return text;
+}
+
 // A request that hangs (server stuck, browser out of connections) fails instead of spinning forever.
 const TIMEOUT_MS = 20_000;
+const TRANSCRIBE_TIMEOUT_MS = 90_000;
 
-async function request<T>(method: string, path: string, body?: string | FormData): Promise<T> {
+async function request<T>(method: string, path: string, body?: string | FormData, timeoutMs = TIMEOUT_MS): Promise<T> {
   const headers: HeadersInit = typeof body === 'string' ? { 'Content-Type': 'application/json' } : {};
   let response: Response;
   try {
-    response = await fetch(path, { method, body, headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    response = await fetch(path, { method, body, headers, signal: AbortSignal.timeout(timeoutMs) });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError') {
       throw new ApiError('The docket server did not answer in time.', null);

@@ -1,0 +1,82 @@
+<script setup lang="ts">
+import { LoaderCircle, Mic, Square } from 'lucide-vue-next';
+import { computed } from 'vue';
+import type { Dictation } from '../composables/dictation';
+import { voiceReady } from '../composables/voice';
+
+// The microphone of a text field, there once a Mistral key is set in Settings: press to speak, press again to
+// have it written down at the caret. While it records, it turns red and counts the time.
+const props = defineProps<{ dictation: Dictation }>();
+
+const LABELS = { idle: 'Dictate', recording: 'Stop and write it down', transcribing: 'Writing it down' };
+
+const state = computed(() => props.dictation.state.value);
+const clock = computed(() => {
+  const seconds = props.dictation.seconds.value;
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+});
+</script>
+
+<template>
+  <button
+    v-if="voiceReady || state !== 'idle'"
+    type="button"
+    :class="['btn btn-ghost btn-sm dictate', state, { 'btn-icon': state !== 'recording' }]"
+    :title="LABELS[state]"
+    :aria-label="LABELS[state]"
+    :aria-busy="state === 'transcribing'"
+    @click="dictation.toggle()"
+  >
+    <Square v-if="state === 'recording'" class="stop" />
+    <LoaderCircle v-else-if="state === 'transcribing'" class="spin" />
+    <Mic v-else />
+    <span v-if="state === 'recording'" class="clock num">{{ clock }}</span>
+  </button>
+</template>
+
+<style scoped>
+.dictate.recording {
+  color: var(--red);
+  background: var(--red-soft);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.dictate.recording:hover {
+  background: color-mix(in srgb, var(--red) 16%, var(--surface));
+}
+
+.stop {
+  fill: currentColor;
+}
+
+.dictate .stop {
+  width: 10px;
+  height: 10px;
+}
+
+.clock {
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.dictate.transcribing {
+  color: var(--accent);
+  cursor: progress;
+}
+
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes breathe {
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 18%, transparent);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>
