@@ -8,12 +8,14 @@ import {
   PRIORITIES,
   TICKET_STATUSES,
   TICKET_TYPES,
+  VOICE_MODELS,
   type AgentLaunch,
   type AppPatch,
   type NewApp,
   type NewTicket,
   type TagEdit,
   type TicketPatch,
+  type VoicePatch,
 } from '../core/types';
 import { isRecord, parseEnum, parseStringList } from '../core/validate';
 
@@ -84,6 +86,18 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
     model: parseEnum(text(fields, 'model'), AGENT_MODELS, 'model'),
     effort: parseEnum(text(fields, 'effort'), AGENT_EFFORTS, 'effort'),
   };
+}
+
+export function parseVoicePatch(body: unknown): VoicePatch {
+  const fields = asFields(body);
+  return { model: optEnum(fields, 'model', VOICE_MODELS), apiKey: optNullableText(fields, 'apiKey') };
+}
+
+// Multipart with the recording in an `audio` file.
+export async function parseRecording(req: Request): Promise<File> {
+  const audio = isMultipart(req) ? (await readForm(req)).get('audio') : null;
+  if (!(audio instanceof File) || !audio.size) throw new DocketError('invalid', 'Expected a recording in "audio"');
+  return audio;
 }
 
 // JSON, or multipart with the same object in a `ticket` JSON field plus `files`.

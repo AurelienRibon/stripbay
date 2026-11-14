@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bot, LayoutGrid, Plus } from 'lucide-vue-next';
+import { Bot, LayoutGrid, Plus, Settings } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { apps, needsYouCount, openCount } from '../composables/apps';
@@ -44,6 +44,10 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
       <RouterLink to="/agents" class="item" active-class="active">
         <Bot class="item-icon" />
         <span class="item-name">Agents</span>
+      </RouterLink>
+      <RouterLink to="/settings" class="item" active-class="active">
+        <Settings class="item-icon" />
+        <span class="item-name">Settings</span>
       </RouterLink>
 
       <h2 class="group">

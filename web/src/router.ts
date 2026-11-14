@@ -3,6 +3,7 @@ import AgentsView from './views/AgentsView.vue';
 import AppView from './views/AppView.vue';
 import NotFoundView from './views/NotFoundView.vue';
 import OverviewView from './views/OverviewView.vue';
+import SettingsView from './views/SettingsView.vue';
 import TicketView from './views/TicketView.vue';
 
 // `docket open` links to these exact paths.
@@ -11,6 +12,7 @@ export const router = createRouter({
   routes: [
     { path: '/', name: 'overview', component: OverviewView },
     { path: '/agents', name: 'agents', component: AgentsView },
+    { path: '/settings', name: 'settings', component: SettingsView },
     { path: '/a/:appKey', name: 'app', component: AppView, props: true },
     { path: '/t/:ticketId', name: 'ticket', component: TicketView, props: true },
     { path: '/:rest(.*)*', name: 'not-found', component: NotFoundView },

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Pencil } from 'lucide-vue-next';
-import { nextTick, ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import AttachButton from '../components/AttachButton.vue';
+import DictateButton from '../components/DictateButton.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import PendingFiles from '../components/PendingFiles.vue';
 import { useAttachments } from '../composables/attachments';
+import { useDictation } from '../composables/dictation';
 import { toggleTask } from '../lib/markdown';
 
 // The ticket body: rendered markdown with clickable task boxes, or a markdown editor. The draft is
@@ -24,6 +26,12 @@ const draft = ref('');
 const field = ref<HTMLTextAreaElement>();
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;
+const dictation = useDictation(field);
+
+// The dictation goes into the text: a dictation that starts or ends its recording shows it.
+watch(dictation.state, (state) => {
+  if (state !== 'idle') preview.value = false;
+});
 
 function edit(): void {
   draft.value = props.body;
@@ -86,6 +94,7 @@ async function attachFiles(): Promise<boolean> {
       <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
       <div class="actions">
         <AttachButton @pick="attachments.add" />
+        <DictateButton :dictation="dictation" />
         <span class="spacer" />
         <button type="button" class="btn btn-sm btn-ghost" @click="cancel">Cancel</button>
         <button type="button" class="btn btn-sm btn-primary" :disabled="saving" @click="commit">Save</button>

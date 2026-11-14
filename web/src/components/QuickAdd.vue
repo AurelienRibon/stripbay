@@ -3,10 +3,12 @@ import { CornerDownLeft } from 'lucide-vue-next';
 import { ref } from 'vue';
 import type { Priority, TicketType } from '../../../src/core/types';
 import AttachButton from './AttachButton.vue';
+import DictateButton from './DictateButton.vue';
 import PendingFiles from './PendingFiles.vue';
 import PriorityMenu from './PriorityMenu.vue';
 import TypeMenu from './TypeMenu.vue';
 import { useAttachments } from '../composables/attachments';
+import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
@@ -26,6 +28,7 @@ const type = ref<TicketType | null>(null);
 const priority = ref<Priority | null>(null);
 const saving = ref(false);
 const field = ref<HTMLTextAreaElement>();
+const dictation = useDictation(field);
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;
 
@@ -86,6 +89,7 @@ function onEnter(event: KeyboardEvent): void {
         @keydown.enter="onEnter"
         @paste="attachments.onPaste"
       />
+      <DictateButton :dictation="dictation" />
       <AttachButton compact @pick="attachments.add" />
       <TypeMenu :type="type" labelled auto @select="type = $event" @auto="type = null" />
       <PriorityMenu :priority="priority" labelled auto @select="priority = $event" @auto="priority = null" />
