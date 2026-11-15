@@ -77,7 +77,7 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
         :to="`/a/${app.key}`"
         class="item"
         active-class="active"
-        :title="app.description || app.name"
+        :title="app.name"
       >
         <AppDot :color="app.color" class="item-icon" />
         <span class="item-name truncate">{{ app.name }}</span>

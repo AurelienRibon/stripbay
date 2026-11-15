@@ -14,7 +14,7 @@ import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 14;
+const CURRENT_VERSION = 15;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -316,6 +316,22 @@ describe('schema upgrade', () => {
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(ticketPrs(store, 'STOIC-1')).toMatchObject([{ checks: 'failing', ciFixingSince: null }]);
+  });
+
+  test('drops the descriptions of the apps of a version 14 database, keeping the apps', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v14.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 14');
+    old.run(`INSERT INTO apps (key, name, prefix, color, description, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 'Journal app', 1, '2026-01-01T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(getApp(store, 'stoic')).toMatchObject({ name: 'STOIC', prefix: 'STOIC' });
+    const columns = store.db.query<{ name: string }, []>('PRAGMA table_info(apps)').all();
+    expect(columns.map((column) => column.name)).not.toContain('description');
   });
 
   test.each([1, 2, 3] as const)(

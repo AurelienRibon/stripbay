@@ -52,10 +52,10 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'app',
     usage: [
-      'docket app add <key> --name <name> --prefix <P> [--color #hex] [--path <dir>]... [--desc <text>] [--private]',
+      'docket app add <key> --name <name> --prefix <P> [--color #hex] [--path <dir>]... [--private]',
       '           [--manual-merge] [--tag <t>]...',
       'docket app edit <key> [--key <key>] [--prefix <P>] [--name <name>] [--color #hex] [--path <dir>]...',
-      '           [--desc <text>] [--private|--public] [--manual-merge|--auto-merge] [--tag <t>]...',
+      '           [--private|--public] [--manual-merge|--auto-merge] [--tag <t>]...',
       '           [--rename-tag <tag>:<new name>]...',
     ],
     about: 'Register or edit an app. --path dirs are used to infer the app from the cwd.',

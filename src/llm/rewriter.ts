@@ -77,9 +77,8 @@ Write the title and the body in the language of the typed line. Write the slug i
 line is in another language, translate it, never copy its words.`;
 
 function describe(draft: TicketDraft): string {
-  const app = draft.app.description ? `${draft.app.name} (${draft.app.description})` : draft.app.name;
   const type = draft.type ? `Ticket type, chosen by the author: ${draft.type}\n` : '';
   const line = draft.author === 'user' ? 'Typed line' : 'Line written by a coding agent';
   const tags = draft.tags.length ? `Tags to pick from: ${draft.tags.join(', ')}\n` : '';
-  return `App: ${app}\n${type}${tags}${line}:\n${draft.text}`;
+  return `App: ${draft.app.name}\n${type}${tags}${line}:\n${draft.text}`;
 }

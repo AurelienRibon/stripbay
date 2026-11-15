@@ -110,15 +110,14 @@ export function createApp(store: Store, input: NewApp): App {
   const appCount = store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM apps').get()?.n ?? 0;
   store.db
     .query(
-      `INSERT INTO apps (key, name, prefix, color, description, paths, private, manual_merge, tags, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO apps (key, name, prefix, color, paths, private, manual_merge, tags, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       key,
       requireText(input.name, 'App name'),
       prefix,
       input.color === undefined ? (APP_COLORS[appCount % APP_COLORS.length] ?? '#6366f1') : checkColor(input.color),
-      input.description?.trim() ?? '',
       JSON.stringify((input.paths ?? []).map(normalizePath)),
       input.private ? 1 : 0,
       input.manualMerge ? 1 : 0,
@@ -141,7 +140,6 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
       prefix: patch.prefix === undefined ? app.prefix : checkPrefix(patch.prefix),
       name: patch.name === undefined ? app.name : requireText(patch.name, 'App name'),
       color: patch.color === undefined ? app.color : checkColor(patch.color),
-      description: patch.description === undefined ? app.description : patch.description.trim(),
       paths: patch.paths === undefined ? app.paths : patch.paths.map(normalizePath),
       private: patch.private ?? app.private,
       manualMerge: patch.manualMerge ?? app.manualMerge,
@@ -150,7 +148,7 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
     const seqs = renameApp(store, app, next);
     store.db
       .query(
-        `UPDATE apps SET key = ?, prefix = ?, name = ?, color = ?, description = ?, paths = ?, private = ?,
+        `UPDATE apps SET key = ?, prefix = ?, name = ?, color = ?, paths = ?, private = ?,
            manual_merge = ?, tags = ? WHERE key = ?`,
       )
       .run(
@@ -158,7 +156,6 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
         next.prefix,
         next.name,
         next.color,
-        next.description,
         JSON.stringify(next.paths),
         next.private ? 1 : 0,
         next.manualMerge ? 1 : 0,
@@ -280,7 +277,6 @@ interface AppRow {
   name: string;
   prefix: string;
   color: string;
-  description: string;
   paths: string;
   private: number;
   manual_merge: number;
@@ -295,7 +291,6 @@ function toApp(row: AppRow): App {
     name: row.name,
     prefix: row.prefix,
     color: row.color,
-    description: row.description,
     paths: parseStringList(row.paths),
     private: row.private === 1,
     manualMerge: row.manual_merge === 1,

@@ -14,7 +14,7 @@ export interface TicketDraft {
   text: string;
   type: TicketType | null; // null when its creator left it on auto
   author: Author; // who wrote the text
-  app: Pick<App, 'name' | 'description'>;
+  app: Pick<App, 'name'>;
   tags: string[]; // the app's tags the model may pick, none when its creator already chose some
 }
 
