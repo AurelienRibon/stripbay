@@ -29,7 +29,6 @@ const name = ref('');
 const keyInput = ref<string | null>(null);
 const prefixInput = ref<string | null>(null);
 const color = ref('');
-const description = ref('');
 const paths = ref('');
 const isPrivate = ref(false);
 const manualMerge = ref(false);
@@ -86,7 +85,6 @@ function reset(): void {
   keyInput.value = app?.key ?? null;
   prefixInput.value = app?.prefix ?? null;
   color.value = app?.color ?? APP_COLORS[(apps.data.value?.length ?? 0) % APP_COLORS.length] ?? '';
-  description.value = app?.description ?? '';
   paths.value = app?.paths.join('\n') ?? '';
   isPrivate.value = app?.private ?? false;
   manualMerge.value = app?.manualMerge ?? false;
@@ -109,7 +107,6 @@ async function submit(): Promise<void> {
   const fields = {
     name: name.value,
     color: color.value,
-    description: description.value,
     paths: paths.value
       .split('\n')
       .map((path) => path.trim())
@@ -221,11 +218,6 @@ function plain(text: string): string {
           <input v-model="color" type="color" class="custom" aria-label="Custom color" title="Custom color" />
         </div>
       </div>
-
-      <label class="row">
-        <span class="label">Description</span>
-        <textarea v-model="description" class="field" rows="2" placeholder="What the app is, in a line or two." />
-      </label>
 
       <label class="row">
         <span class="label">Directories</span>

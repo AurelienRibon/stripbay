@@ -10,7 +10,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 14;
+const SCHEMA_VERSION = 15;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -120,6 +120,7 @@ const UPGRADES: Record<number, string[]> = {
        JOIN ${TAG_PALETTE} AS palette ON palette.column1 = used.rank % ${TAG_COLORS.length})`,
   ],
   14: ['ALTER TABLE pull_requests ADD COLUMN ci_fixing_since TEXT'],
+  15: ['ALTER TABLE apps DROP COLUMN description'],
 };
 
 export function openStore(home: string = docketHome()): Store {

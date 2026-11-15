@@ -68,7 +68,6 @@ export interface App {
   name: string; // display name: "STOIC"
   prefix: string; // ticket id prefix: "STOIC" gives STOIC-12
   color: string; // hex accent used by the UI
-  description: string;
   paths: string[]; // directory prefixes used to infer the app from a cwd
   private: boolean; // left out of the web UI while it hides private apps (screenshots)
   manualMerge: boolean; // the owner merges pull requests on GitHub himself: Docket never merges them
@@ -99,7 +98,6 @@ export interface NewApp {
   name: string;
   prefix: string;
   color?: string;
-  description?: string;
   paths?: string[];
   private?: boolean;
   manualMerge?: boolean;
@@ -112,7 +110,6 @@ export interface AppPatch {
   prefix?: string;
   name?: string;
   color?: string;
-  description?: string;
   paths?: string[];
   private?: boolean;
   manualMerge?: boolean;

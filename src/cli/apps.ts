@@ -12,7 +12,6 @@ interface AppFlags {
   prefix?: string;
   color?: string;
   path?: string[];
-  desc?: string;
   private?: boolean;
   public?: boolean;
   'manual-merge'?: boolean;
@@ -36,7 +35,6 @@ export function app(args: string[]): string {
     prefix: { type: 'string' },
     color: { type: 'string' },
     path: { type: 'string', multiple: true },
-    desc: { type: 'string' },
     private: { type: 'boolean' },
     public: { type: 'boolean' },
     'manual-merge': { type: 'boolean' },
@@ -59,7 +57,6 @@ function addApp(key: string, flags: AppFlags): string {
     name: flags.name ?? '',
     prefix: flags.prefix ?? '',
     color: flags.color,
-    description: flags.desc,
     paths: flags.path,
     private: privacyOf(flags),
     manualMerge: manualMergeOf(flags),
@@ -76,7 +73,6 @@ function editApp(key: string, flags: AppFlags): string {
     prefix: flags.prefix,
     name: flags.name,
     color: flags.color,
-    description: flags.desc,
     paths: flags.path,
     private: privacyOf(flags),
     manualMerge: manualMergeOf(flags),

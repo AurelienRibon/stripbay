@@ -122,10 +122,6 @@ function plural(type: TicketType): string {
           </button>
           <DeleteApp v-if="!ticketCount(app)" :app="app" />
         </div>
-        <p v-if="apps.loading.value" class="description">
-          <span class="skeleton" style="width: 320px; height: 10px" />
-        </p>
-        <p v-else-if="app?.description" class="description">{{ app.description }}</p>
       </header>
 
       <QuickAdd :app-key="appKey" />
@@ -227,12 +223,6 @@ h1 {
 
 .attention {
   color: var(--amber);
-}
-
-.description {
-  grid-column: 1 / -1;
-  max-width: 72ch;
-  color: var(--ink-3);
 }
 
 .filters {

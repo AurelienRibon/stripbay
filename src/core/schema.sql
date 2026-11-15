@@ -7,7 +7,6 @@ CREATE TABLE IF NOT EXISTS apps (
   name        TEXT NOT NULL,
   prefix      TEXT NOT NULL UNIQUE,
   color       TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
   paths       TEXT NOT NULL DEFAULT '[]',
   next_seq    INTEGER NOT NULL DEFAULT 1,
   created_at  TEXT NOT NULL,

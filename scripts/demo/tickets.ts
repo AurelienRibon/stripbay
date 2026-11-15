@@ -10,7 +10,6 @@ export interface DemoApp {
   name: string;
   prefix: string;
   color: string;
-  description: string;
   private?: boolean; // a personal app, left out while the UI hides private apps
   manualMerge?: boolean; // its owner merges the pull requests on GitHub himself
   tags?: string[]; // the only tags its tickets may carry
@@ -60,7 +59,6 @@ export const DEMO_APPS: DemoApp[] = [
     name: 'STOIC',
     prefix: 'STOIC',
     color: '#5468ff',
-    description: 'Journal and mood tracker, iOS and Android (Expo).',
     manualMerge: true,
     tags: ['ios', 'android', 'charts', 'export', 'crash', 'profile', 'widget'],
   },
@@ -69,7 +67,6 @@ export const DEMO_APPS: DemoApp[] = [
     name: 'AirBuilding',
     prefix: 'AIR',
     color: '#14a3b8',
-    description: 'Building management SaaS: tenants, maintenance, energy.',
     tags: ['energy', 'dashboard', 'email', 'database', 'import', 'tenants'],
   },
   {
@@ -77,7 +74,6 @@ export const DEMO_APPS: DemoApp[] = [
     name: 'Loto',
     prefix: 'LOTO',
     color: '#d4a017',
-    description: 'Résultats et statistiques du Loto.',
     tags: ['stats', 'seo', 'dates'],
     private: true,
   },
@@ -86,7 +82,6 @@ export const DEMO_APPS: DemoApp[] = [
     name: 'Cardslot',
     prefix: 'CARD',
     color: '#e05d8a',
-    description: 'Trading card scanner and price tracker.',
     tags: ['scanner', 'ocr', 'prices', 'charts', 'currency', 'export'],
     private: true,
   },
@@ -95,10 +90,9 @@ export const DEMO_APPS: DemoApp[] = [
     name: 'Artizap',
     prefix: 'ART',
     color: '#8f6ae8',
-    description: 'Marketplace for local artisans.',
     tags: ['checkout', 'profile'],
   },
-  { key: 'docket', name: 'Docket', prefix: 'DOCK', color: '#64748b', description: 'This tool.' },
+  { key: 'docket', name: 'Docket', prefix: 'DOCK', color: '#64748b' },
 ];
 
 export const DEMO_SESSIONS: Record<string, DemoSession> = {

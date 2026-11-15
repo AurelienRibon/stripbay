@@ -18,11 +18,11 @@ export function rewriteNewTickets(ctx: ServerContext): () => void {
 // Rewrites a ticket and picks its settings left on auto, without making anything wait for the model. A failure
 // leaves the ticket as written and goes to the server log. Without a rewriter, the ticket stays as written.
 function rewriteInBackground(ctx: ServerContext, { ticket, auto }: PendingRewrite): void {
-  const { name, description, tags } = getApp(ctx.store, ticket.app);
+  const { name, tags } = getApp(ctx.store, ticket.app);
   const draft = { text: typedText(ticket), type: auto.type ? null : ticket.type, author: ticket.createdBy };
   const offered = ticket.tags.length ? [] : tags.map((tag) => tag.name); // the tags chosen stay
   ctx.rewriting.add(ticket.id);
-  Promise.resolve(ctx.rewriter?.({ ...draft, app: { name, description }, tags: offered }) ?? null)
+  Promise.resolve(ctx.rewriter?.({ ...draft, app: { name }, tags: offered }) ?? null)
     .then((rewrite) => {
       if (rewrite) applyRewrite(ctx.store, ticket, rewrite, auto);
     })
