@@ -13,7 +13,8 @@ import SystemLine from './SystemLine.vue';
 
 // One journal entry on the timeline spine. Kinds differ by marker, color and weight; the summary is
 // a panel of its own, the user's comments read as messages, system events as one muted line.
-// `deliveredTo` names the agent sessions the owner's words reached, for a receipt under them.
+// `deliveredTo` names the agent sessions the owner's words reached, for a receipt under them. The default slot
+// closes the entry's content: the review actions under the summary being reviewed.
 const props = defineProps<{ event: TicketEvent; deliveredTo?: string[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
@@ -60,6 +61,7 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.deliveredT
         @media="emit('media', $event)"
         @report="emit('report', $event)"
       />
+      <slot />
       <Transition name="receipt">
         <p v-if="receipt" class="receipt" title="Its docket claim passed it on: the agent has it">
           <CheckCheck aria-hidden="true" />
