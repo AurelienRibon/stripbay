@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TriangleAlert } from 'lucide-vue-next';
+import { ArrowLeft, TriangleAlert } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Artifact, TicketPatch } from '../../../src/core/types';
@@ -12,6 +12,7 @@ import TypeMenu from '../components/TypeMenu.vue';
 import { apps, appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
+import { useLeaveTicket } from '../composables/leave';
 import { holdPage } from '../composables/pageReady';
 import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
 import { useResource } from '../composables/resource';
@@ -47,6 +48,7 @@ holdPage(() => !detail.loading.value);
 // An id the ticket had under a former prefix of its app finds it: the address takes its current one.
 const route = useRoute();
 const router = useRouter();
+const leave = useLeaveTicket();
 watch(
   () => detail.data.value?.id,
   (id) => {
@@ -140,6 +142,11 @@ function openArtifact(artifact: Artifact): void {
       <div class="main">
         <header class="header">
           <nav class="crumbs" aria-label="Breadcrumb">
+            <button type="button" class="btn btn-sm back" aria-keyshortcuts="Escape" @click="leave">
+              <ArrowLeft />
+              Back
+              <kbd>Esc</kbd>
+            </button>
             <RouterLink v-if="app" :to="`/a/${app.key}`" class="crumb">
               <AppDot :color="app.color" />
               {{ app.name }}
@@ -312,6 +319,12 @@ function openArtifact(artifact: Artifact): void {
   color: var(--ink-3);
   font-size: var(--text-sm);
   font-weight: 500;
+}
+
+/* Bigger than the crumbs to hit at a glance, it teaches Esc, which does the same. */
+.back {
+  margin-right: 6px;
+  padding-right: 4px;
 }
 
 .crumb {
