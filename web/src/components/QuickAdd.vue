@@ -11,6 +11,7 @@ import { useAttachments } from '../composables/attachments';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
+import { useStacked } from '../composables/stacked';
 import { attempt } from '../composables/toast';
 import { createTicket } from '../lib/api';
 import { splitTitle } from '../lib/entry';
@@ -20,6 +21,7 @@ import { splitTitle } from '../lib/entry';
 // pasted or dropped screenshots. Type and priority start on auto (null): the server picks them from the
 // text while it rewrites the ticket. A choice sticks between adds. The field is never disabled, so it
 // keeps the focus and the next ticket can be typed right away. The text survives a reload, per app.
+// The controls stand beside a text of one line, and below a longer one, which then takes the whole width.
 const props = defineProps<{ appKey: string }>();
 const emit = defineEmits<{ created: [id: string] }>();
 
@@ -28,6 +30,8 @@ const type = ref<TicketType | null>(null);
 const priority = ref<Priority | null>(null);
 const saving = ref(false);
 const field = ref<HTMLTextAreaElement>();
+const controls = ref<HTMLElement>();
+const stacked = useStacked(text, field, controls);
 const dictation = useDictation(field);
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;
@@ -81,23 +85,23 @@ function onEnter(event: KeyboardEvent): void {
 
 <template>
   <form
-    :class="['quick-add', { dragging }]"
+    :class="['quick-add', { dragging, stacked }]"
     @submit.prevent="add"
     @dragover.prevent="dragging = true"
     @dragleave.self="dragging = false"
     @drop.prevent="attachments.onDrop"
   >
-    <div class="line">
-      <textarea
-        ref="field"
-        v-model="text"
-        class="text"
-        rows="1"
-        placeholder="Add a ticket: type it, press Enter"
-        aria-label="New ticket"
-        @keydown.enter="onEnter"
-        @paste="attachments.onPaste"
-      />
+    <textarea
+      ref="field"
+      v-model="text"
+      class="text"
+      rows="1"
+      placeholder="Add a ticket: type it, press Enter"
+      aria-label="New ticket"
+      @keydown.enter="onEnter"
+      @paste="attachments.onPaste"
+    />
+    <div ref="controls" class="controls">
       <DictateButton :dictation="dictation" />
       <AttachButton compact @pick="attachments.add" />
       <TypeMenu :type="type" labelled auto @select="type = $event" @auto="type = null" />
@@ -116,8 +120,12 @@ function onEnter(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
+/* Beside the text, the controls stay level with its first line. Below it, they close the field after the files. */
 .quick-add {
-  padding: 0 7px 0 14px;
+  display: grid;
+  grid-template: 'text controls' 'files files' / minmax(0, 1fr) auto;
+  column-gap: 6px;
+  padding: 7px 7px 7px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -138,18 +146,27 @@ function onEnter(event: KeyboardEvent): void {
   background: var(--accent-soft);
 }
 
-/* The controls stay at the top right, level with the first line, as the text grows. */
-.line {
+.quick-add.stacked {
+  grid-template: 'text' 'files' 'controls' / minmax(0, 1fr);
+}
+
+.controls {
+  grid-area: controls;
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  min-height: 44px;
-  padding: 7px 0;
+}
+
+.stacked .controls {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  justify-self: end;
+  margin-top: 6px;
 }
 
 .text {
-  flex: 1;
-  min-width: 0;
+  grid-area: text;
+  min-height: 30px;
   max-height: 40vh;
   padding: 2px 0;
   border: 0;
@@ -169,7 +186,7 @@ function onEnter(event: KeyboardEvent): void {
 }
 
 .quick-add .pending {
-  margin-left: -7px;
-  padding-bottom: 7px;
+  grid-area: files;
+  margin: 7px 0 0 -7px;
 }
 </style>
