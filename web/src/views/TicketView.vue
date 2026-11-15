@@ -12,6 +12,7 @@ import TypeMenu from '../components/TypeMenu.vue';
 import { apps, appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
+import { holdPage } from '../composables/pageReady';
 import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
@@ -41,6 +42,7 @@ const missing = computed(
   () => detail.notFound.value || (detail.data.value !== undefined && !ticket.value && !apps.loading.value),
 );
 const app = computed(() => (ticket.value ? appsByKey.value.get(ticket.value.app) : undefined));
+holdPage(() => !detail.loading.value);
 
 // An id the ticket had under a former prefix of its app finds it: the address takes its current one.
 const route = useRoute();

@@ -52,7 +52,7 @@ function cancel(): void {
     @blur="commit"
   />
   <h1 v-else class="title" tabindex="0" title="Click to edit" @click="edit" @keydown.enter.prevent="edit">
-    {{ injectNonBreakingSpaces(title) }}
+    <span class="text">{{ injectNonBreakingSpaces(title) }}</span>
   </h1>
 </template>
 
@@ -75,6 +75,15 @@ function cancel(): void {
 
 h1.title:hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+/* As wide as its words: the title of a list row flies into it as a page transition (pageTransition.ts). */
+.text {
+  display: inline-block;
+}
+
+:root[data-page-transition] .text {
+  view-transition-name: ticket-title;
 }
 
 .editing {

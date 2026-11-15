@@ -1,5 +1,6 @@
 import { nextTick } from 'vue';
 import { useRoute, useRouter, type RouteLocation, type Router } from 'vue-router';
+import { transitionEnd } from './pageTransition';
 import { visibleAppOfTicketId } from './privacy';
 
 // Leaves the open ticket for the page the user came from, or for its app's list when the ticket was
@@ -13,6 +14,7 @@ export function useLeaveTicket(): () => Promise<void> {
     if (window.history.state?.back) await goBack(router);
     else await router.push(fallbackOf(String(route.params.ticketId)));
     await nextTick();
+    await transitionEnd();
   };
 }
 
@@ -27,6 +29,7 @@ export function useReturnToList(): (appKey: string) => Promise<void> {
     if (typeof back === 'string' && isListOf(router.resolve(back), appKey)) await goBack(router);
     else await router.push(`/a/${appKey}`);
     await nextTick();
+    await transitionEnd();
   };
 }
 

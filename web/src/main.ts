@@ -6,12 +6,15 @@ import './styles/base.css';
 import './styles/controls.css';
 import './styles/tones.css';
 import './styles/prose.css';
+import './styles/page-transition.css';
 import { createApp } from 'vue';
 import App from './App.vue';
 import { startLiveUpdates } from './composables/live';
+import { installPageTransitions } from './composables/pageTransition';
 import { applyTheme } from './composables/theme';
 import { router } from './router';
 
 applyTheme();
 startLiveUpdates();
+installPageTransitions(router);
 createApp(App).use(router).mount('#app');

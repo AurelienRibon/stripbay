@@ -7,6 +7,7 @@ import { useLandings } from '../agents/landings';
 import { compareAgents, GROUP_LABELS, GROUPS, standingOf, type Group, type Standing } from '../agents/standing';
 import { MS } from '../app/glide';
 import StateMessage from '../components/StateMessage.vue';
+import { holdPage } from '../composables/pageReady';
 import { isVisible, isVisibleSession } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
@@ -25,6 +26,7 @@ const arrive = `${MS.arrive}ms`;
 usePageTitle(() => 'Agents');
 
 const agents = useResource(fetchAgents);
+holdPage(() => !agents.loading.value);
 const poll = setInterval(() => void agents.reload(), POLL_MS);
 onBeforeUnmount(() => clearInterval(poll));
 
