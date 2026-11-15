@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { pageReady } from './composables/pageReady';
 import AgentsView from './views/AgentsView.vue';
 import AppView from './views/AppView.vue';
 import NotFoundView from './views/NotFoundView.vue';
@@ -17,5 +18,9 @@ export const router = createRouter({
     { path: '/t/:ticketId', name: 'ticket', component: TicketView, props: true },
     { path: '/:rest(.*)*', name: 'not-found', component: NotFoundView },
   ],
-  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
+  // Back to a list, its scroll waits for its rows: the page is too short to scroll into before.
+  scrollBehavior: async (to, from, saved) => {
+    if (saved) await pageReady();
+    return saved ?? (to.path === from.path ? false : { top: 0 });
+  },
 });

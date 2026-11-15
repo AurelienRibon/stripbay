@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount } from 'vue';
 import type { TicketDetail, TicketStatus, TicketSummary } from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
 import { apps } from '../composables/apps';
+import { holdPage } from '../composables/pageReady';
 import { isVisible, isVisibleSession, visibleApps } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { fetchActivity, fetchLiveSessions, fetchTicket, fetchTickets } from '../lib/api';
@@ -20,6 +21,7 @@ const needsYou = useResource(loadNeedsYou);
 const working = useResource(() => fetchTickets({ statuses: ['doing'] }));
 const sessions = useResource(fetchLiveSessions);
 const activity = useResource(() => fetchActivity(120));
+holdPage(() => [needsYou, working, sessions, activity].every((resource) => !resource.loading.value));
 
 const poll = setInterval(() => void sessions.reload(), SESSION_POLL_MS);
 onBeforeUnmount(() => clearInterval(poll));

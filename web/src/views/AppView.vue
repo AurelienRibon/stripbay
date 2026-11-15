@@ -14,6 +14,7 @@ import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
 import { apps, needsYouCount, openCount, ticketCount } from '../composables/apps';
 import { useOverlay } from '../composables/overlay';
+import { holdPage } from '../composables/pageReady';
 import { visibleAppsByKey } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
@@ -30,6 +31,7 @@ const tickets = useResource(
 const app = computed(() => visibleAppsByKey.value.get(props.appKey));
 usePageTitle(() => app.value?.name ?? props.appKey);
 const unknownApp = computed(() => !apps.loading.value && !app.value);
+holdPage(() => !tickets.loading.value && !apps.loading.value);
 
 const typeFilter = ref<TicketType | 'all'>('all');
 const textFilter = ref('');

@@ -1,0 +1,73 @@
+/* Page transitions between a list and a ticket, played by composables/pageTransition.ts: the page fades
+   through to the next one, which rises in when it is a ticket; the title flies between its row and the top
+   of the ticket. The sidebar stays put. */
+
+/* Clicks reach the new page while it settles. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(sidebar),
+::view-transition-new(sidebar) {
+  animation: none;
+}
+
+::view-transition-group(ticket-title) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); /* the ticket list's own (app/motion.ts) */
+}
+
+:root[data-page-transition='open']::view-transition-old(root) {
+  animation: page-fade-out 90ms linear both;
+}
+
+:root[data-page-transition='open']::view-transition-new(root) {
+  animation: page-rise-in 280ms var(--ease-out) 120ms both;
+}
+
+:root[data-page-transition='close']::view-transition-old(root) {
+  animation: page-sink-out 120ms ease-in both;
+}
+
+:root[data-page-transition='close']::view-transition-new(root) {
+  animation: page-fade-in 240ms ease-out 100ms both;
+}
+
+:root[data-page-transition='switch']::view-transition-old(root) {
+  animation: page-fade-out 90ms linear both;
+}
+
+:root[data-page-transition='switch']::view-transition-new(root) {
+  animation: page-fade-in 220ms ease-out 70ms both;
+}
+
+@keyframes page-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes page-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes page-sink-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
