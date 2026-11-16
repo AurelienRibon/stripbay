@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { headOf, selfUpdateRoot } from '../src/update/checkout';
+import { headOf, pullMain, selfUpdateRoot } from '../src/update/checkout';
 import { startUpdater, type Updater, type UpdateSteps } from '../src/update/updater';
 import { tempDir } from './helpers';
 import { commit, git, push, repos } from './repos';
@@ -139,6 +139,37 @@ describe('self update', () => {
     git(checkout, 'worktree', 'add', '--quiet', linked, '-b', 'agent');
     expect(await selfUpdateRoot(linked)).toBeNull();
     expect(await selfUpdateRoot(tempDir())).toBeNull();
+  });
+});
+
+describe('pulling a checkout', () => {
+  test('fast-forwards a clean main to origin/main', async () => {
+    const { checkout, author } = repos();
+    const pushed = push(author, { 'src/chart.ts': 'merged' });
+    expect(await pullMain(checkout)).toBeNull();
+    expect(await headOf(checkout)).toBe(pushed);
+  });
+
+  test('never forces: another branch, uncommitted changes and local commits stay as they are', async () => {
+    const cases: [string, (checkout: string) => void][] = [
+      [
+        'the main checkout is on branch feature, not on main',
+        (dir) => git(dir, 'checkout', '--quiet', '-b', 'feature'),
+      ],
+      ['the main checkout has uncommitted changes', (dir) => writeFileSync(join(dir, 'README.md'), 'in progress')],
+      ['main has local commits that are not on origin', (dir) => void commit(dir, { 'local.txt': 'local' })],
+    ];
+    for (const [why, prepare] of cases) {
+      const { checkout, author } = repos();
+      prepare(checkout);
+      const before = await headOf(checkout);
+      push(author, { 'src/chart.ts': 'merged' });
+      expect(await pullMain(checkout)).toBe(why);
+      expect(await headOf(checkout)).toBe(before);
+    }
+    const dirty = repos().checkout;
+    writeFileSync(join(dirty, 'README.md'), 'in progress');
+    expect(await pullMain(dirty)).toBeNull(); // nothing to pull: uncommitted work is no reason to complain
   });
 });
 

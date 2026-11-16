@@ -4,6 +4,7 @@ import { injectNonBreakingSpaces } from '../web/src/lib/format';
 import { liveStatus } from '../web/src/lib/live-status';
 import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
+import { tooltipSpot } from '../web/src/lib/tooltip-spot';
 import type {
   ApiError,
   Author,
@@ -130,6 +131,35 @@ describe('quick launch popover', () => {
   test('stays inside the viewport, its caret off the corners', () => {
     const near = { top: 500, bottom: 526, left: 0, right: 40 };
     expect(popoverSpot(near, card, viewport)).toMatchObject({ left: 8, caret: 16 });
+  });
+});
+
+describe('tooltip spot', () => {
+  const viewport = { width: 1000, height: 800 };
+  const tip = { width: 100, height: 24 };
+  const target = { top: 400, bottom: 420, left: 450, right: 550 };
+
+  test('sits on the side asked for, centred on the target', () => {
+    expect(tooltipSpot(target, tip, viewport, 'top')).toEqual({ side: 'top', top: 368, left: 450, caret: 50 });
+    expect(tooltipSpot(target, tip, viewport, 'bottom')).toEqual({ side: 'bottom', top: 428, left: 450, caret: 50 });
+    expect(tooltipSpot(target, tip, viewport, 'left')).toEqual({ side: 'left', top: 398, left: 342, caret: 12 });
+    expect(tooltipSpot(target, tip, viewport, 'right')).toEqual({ side: 'right', top: 398, left: 558, caret: 12 });
+  });
+
+  test('flips to the opposite side when only that one has room', () => {
+    const high = { top: 10, bottom: 30, left: 450, right: 550 };
+    expect(tooltipSpot(high, tip, viewport, 'top')).toMatchObject({ side: 'bottom' });
+    expect(tooltipSpot(high, tip, { width: 1000, height: 40 }, 'top')).toMatchObject({ side: 'top' });
+  });
+
+  test('stays inside the viewport along the target, its caret on the target, off the corners', () => {
+    expect(tooltipSpot({ top: 400, bottom: 420, left: 20, right: 40 }, tip, viewport, 'top')).toMatchObject({
+      left: 8,
+      caret: 22,
+    });
+    expect(tooltipSpot({ top: 400, bottom: 420, left: 0, right: 4 }, tip, viewport, 'top')).toMatchObject({
+      caret: 8,
+    });
   });
 });
 

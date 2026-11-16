@@ -127,6 +127,10 @@ Only the owner approves: an agent setting `done` merges nothing, and neither doe
 approval. Merging on GitHub yourself changes nothing in Docket: the ticket stays in review, its PR shows as merged.
 Agents never merge. `$DOCKET_GH` overrides the `gh` binary.
 
+Once a pull request is merged, by Docket or seen merged on GitHub, the local checkout of its app (every path of the
+app) follows `origin/main` the way the server follows its own: fast-forwarded when it is on main, clean and has no
+local commits, left alone otherwise, with the reason in `server.log`.
+
 Cancel and close, next to Approve, drops the ticket: it goes to Closed, and Docket closes its open pull requests on
 GitHub without merging, branches kept. So does dropping it from the status menu. A pull request another open ticket
 still covers stays open.
