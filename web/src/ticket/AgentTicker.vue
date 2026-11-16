@@ -16,13 +16,14 @@ import {
 import { computed, onUnmounted, ref, type Component } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
+import { useOverlay } from '../composables/overlay';
 import { useResource } from '../composables/resource';
 import { fetchSessionActivity } from '../lib/api';
 import { tickerLines, type TickerIcon } from '../lib/ticker';
 
 // What the agent at work on the ticket does now, at the bottom of the timeline: the step it runs, under the three
 // before it fading out, since the last message above. Read from its transcript every few seconds: the agent
-// reports nothing for it.
+// reports nothing for it. A click anywhere on it opens the conversation of the agent.
 const props = defineProps<{ session: TicketSession; messageAt: string }>();
 
 const POLL_MS = 2000;
@@ -46,6 +47,9 @@ const { data, reload } = useResource(
   () => props.session.sessionId,
 );
 
+const conversation = useOverlay('conversation');
+const openConversation = () => conversation.open(props.session.sessionId);
+
 const now = ref(Date.now());
 // A tab in the background reads nothing: it catches up when shown again.
 const poll = () => {
@@ -61,7 +65,15 @@ const tone = computed(() => lines.value.at(-1)?.tone);
 </script>
 
 <template>
-  <li v-if="lines.length" :class="['ticker', tone]">
+  <li
+    v-if="lines.length"
+    :class="['ticker', tone]"
+    tabindex="0"
+    title="Open the conversation of the agent"
+    @click="openConversation"
+    @keydown.enter.self.prevent="openConversation"
+    @keydown.space.self.prevent="openConversation"
+  >
     <span class="mark" aria-hidden="true"><ClaudeMark /></span>
     <TransitionGroup tag="ol" name="tick" class="lines" aria-label="What the agent does now">
       <li
@@ -86,6 +98,11 @@ const tone = computed(() => lines.value.at(-1)?.tone);
   grid-template-columns: 26px minmax(0, 1fr);
   gap: 14px;
   padding-bottom: var(--s4);
+  cursor: pointer;
+}
+
+.ticker:focus-visible {
+  border-radius: var(--radius-sm);
 }
 
 .ticker::before {
