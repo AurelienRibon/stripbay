@@ -1,20 +1,24 @@
 <script setup lang="ts">
 import { TerminalSquare } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
-import type { Artifact, TicketEvent, TicketSession } from '../../../src/core/types';
+import type { Artifact, TicketDetail, TicketSession } from '../../../src/core/types';
+import ReviewActions from '../components/ReviewActions.vue';
+import { useLeaveTicket } from '../composables/leave';
 import { latestDelivery, sessionLabel } from './sessions';
 import TimelineEntry from './TimelineEntry.vue';
 
 // The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
 // that arrive live are briefly highlighted, and the owner's latest words say which sessions they reached.
-const props = defineProps<{ events: TicketEvent[]; sessions: TicketSession[] }>();
+// A ticket in review carries its review actions under its latest summary too, where the owner ends reading it.
+const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
+const leave = useLeaveTicket();
 
 const fresh = ref(new Set<number>());
 let known: Set<number> | null = null;
 
 watch(
-  () => props.events,
+  () => props.ticket.events,
   (events) => {
     const ids = new Set(events.map((event) => event.id));
     if (known) fresh.value = new Set([...ids].filter((id) => !known?.has(id)));
@@ -23,11 +27,17 @@ watch(
   { immediate: true },
 );
 
+const reviewedSummaryId = computed(() => {
+  if (props.ticket.status !== 'review') return null;
+  return props.ticket.events.findLast((event) => event.kind === 'summary')?.id ?? null;
+});
+
 const rows = computed(() => {
-  const byId = new Map(props.sessions.map((session) => [session.sessionId, session]));
-  const delivery = latestDelivery(props.events, props.sessions);
+  const { events, sessions } = props.ticket;
+  const byId = new Map(sessions.map((session) => [session.sessionId, session]));
+  const delivery = latestDelivery(events, sessions);
   let current: string | null = null;
-  return props.events.map((event) => {
+  return events.map((event) => {
     const takesOver = event.author === 'agent' && event.sessionId !== null && event.sessionId !== current;
     if (takesOver) current = event.sessionId;
     const session = takesOver && event.sessionId ? (byId.get(event.sessionId) ?? null) : null;
@@ -63,7 +73,9 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
         :class="{ fresh: fresh.has(row.event.id) }"
         @media="emit('media', $event)"
         @report="emit('report', $event)"
-      />
+      >
+        <ReviewActions v-if="row.event.id === reviewedSummaryId" :ticket="ticket" :leave="leave" class="actions" />
+      </TimelineEntry>
     </template>
   </ol>
 </template>
@@ -127,6 +139,10 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   font-size: 11.5px;
+}
+
+.actions {
+  margin-top: var(--s4);
 }
 
 .fresh :deep(.content) {

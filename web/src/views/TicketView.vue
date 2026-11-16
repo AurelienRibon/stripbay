@@ -182,12 +182,7 @@ function openArtifact(artifact: Artifact): void {
                 >{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span
               >
             </h2>
-            <TicketTimeline
-              :events="ticket.events"
-              :sessions="ticket.sessions"
-              @media="openArtifact"
-              @report="openArtifact"
-            />
+            <TicketTimeline :ticket="ticket" @media="openArtifact" @report="openArtifact" />
             <EntryComposer
               :ticket-id="ticket.id"
               submit-label="Comment"
