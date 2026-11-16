@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CornerDownLeft } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { AgentLaunch, Priority, TicketDetail, TicketType } from '../../../src/core/types';
 import AgentPicker from './AgentPicker.vue';
 import AttachButton from './AttachButton.vue';
@@ -24,7 +24,8 @@ import { splitTitle } from '../lib/entry';
 // each ticket starts with none. The field is never disabled, so it
 // keeps the focus and the next ticket can be typed right away. The text survives a reload, per app.
 // The controls stand beside a text of one line, and below a longer one, which then takes the whole width.
-const props = defineProps<{ appKey: string }>();
+// Where the bar is narrow (`stacked`), they are always below: the first line belongs to the text.
+const props = defineProps<{ appKey: string; stacked?: boolean }>();
 const emit = defineEmits<{ created: [ticket: TicketDetail] }>();
 
 const text = useDraft(() => props.appKey, 'quick-add');
@@ -34,7 +35,8 @@ const agent = ref<AgentLaunch | null>(null);
 const saving = ref(false);
 const field = ref<HTMLTextAreaElement>();
 const controls = ref<HTMLElement>();
-const stacked = useStacked(text, field, controls);
+const outgrown = useStacked(text, field, controls);
+const stacked = computed(() => props.stacked || outgrown.value);
 const dictation = useDictation(field);
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;

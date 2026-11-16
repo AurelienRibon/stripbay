@@ -72,7 +72,7 @@ function appOnScreen(): string {
           {{ candidate.name }}
         </button>
       </div>
-      <QuickAdd v-if="app" ref="quickAdd" :app-key="app" @created="onCreated" />
+      <QuickAdd v-if="app" ref="quickAdd" :app-key="app" stacked @created="onCreated" />
     </div>
   </ModalDialog>
 </template>
