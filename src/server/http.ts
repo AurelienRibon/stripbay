@@ -1,7 +1,7 @@
 import type { BunRequest, Server } from 'bun';
 import type { BranchNamer } from '../core/branch-name';
 import type { Store } from '../core/db';
-import { DocketError, type ErrorKind } from '../core/errors';
+import { DocketError, JournaledError, type ErrorKind } from '../core/errors';
 import type { AgentLauncher } from '../core/launch';
 import type { LiveMap } from '../core/live';
 import type { TicketRewriter } from '../core/rewrite';
@@ -71,7 +71,9 @@ export function json(data: unknown, status = 200): Response {
   return Response.json(data, { status });
 }
 
+// `journaled: true` says Docket's journal tells the rest of the failure.
 export function errorResponse(error: unknown): Response {
+  if (error instanceof JournaledError) return json({ error: error.message, journaled: true }, STATUS_BY_KIND.failed);
   if (error instanceof DocketError) return json({ error: error.message }, STATUS_BY_KIND[error.kind]);
   if (error instanceof SyntaxError) return json({ error: `Invalid JSON: ${error.message}` }, 400);
   console.error(error);

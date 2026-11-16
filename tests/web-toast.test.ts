@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
+import { ApiError } from '../web/src/lib/api-error';
 import {
+  attempt,
   dismissToast,
   holdToasts,
   releaseToasts,
@@ -31,6 +33,15 @@ describe('toasts', () => {
     expect(toasts.value[0]?.to).toBe('/t/STOIC-8');
     jest.advanceTimersByTime(4000);
     expect(toasts.value.map((t) => t.message)).toEqual(['agent launched']);
+  });
+
+  test('a failure told in full in the journal opens it, any other failure opens nothing', async () => {
+    await attempt(() => Promise.reject(new ApiError('Agent not launched on STOIC-8', 502, true)));
+    await attempt(() => Promise.reject(new ApiError('STOIC-8 is held', 409)));
+    expect(toasts.value.map((t) => [t.message, t.tone, t.to])).toEqual([
+      ['Agent not launched on STOIC-8', 'error', '/journal'],
+      ['STOIC-8 is held', 'error', undefined],
+    ]);
   });
 
   test('held toasts stay, and get the time they had left once released', () => {

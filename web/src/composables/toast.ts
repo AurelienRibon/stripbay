@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { ApiError } from '../lib/api-error';
 
 export interface Toast {
   id: number;
@@ -49,12 +50,14 @@ export function releaseToasts(): void {
   for (const [id, clock] of clocks) start(id, clock, Math.max(clock.remaining, AFTER_HOLD_MS));
 }
 
-// Runs a write; a failure becomes an error toast and resolves to null, so callers only handle success.
+// Runs a write; a failure becomes an error toast and resolves to null, so callers only handle success. A failure
+// Docket's journal tells in full opens it.
 export async function attempt<T>(action: () => Promise<T>): Promise<T | null> {
   try {
     return await action();
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), 'error');
+    const journaled = error instanceof ApiError && error.journaled;
+    showToast(error instanceof Error ? error.message : String(error), 'error', journaled ? '/journal' : undefined);
     return null;
   }
 }

@@ -65,7 +65,9 @@ function startArgs(request: LaunchRequest): string[] {
 
 function startedJob(output: string): string {
   const jobId = /^backgrounded · (\S+)/m.exec(output)?.[1];
-  if (!jobId) throw new DocketError('failed', `Claude Code started no background session: ${firstLine(output)}`);
+  if (!jobId) {
+    throw new DocketError('failed', `Claude Code started no background session: ${firstLine(output)}`, output);
+  }
   return jobId;
 }
 
@@ -115,7 +117,8 @@ async function claude(args: string[], cwd: string): Promise<string> {
     child.exited,
   ]);
   if (code !== 0) {
-    throw new DocketError('failed', firstLine(stderr) || firstLine(stdout) || `claude failed with code ${code}`);
+    const said = firstLine(stderr) || firstLine(stdout) || `claude failed with code ${code}`;
+    throw new DocketError('failed', said, `${stdout}\n${stderr}`.trim());
   }
   return stdout;
 }

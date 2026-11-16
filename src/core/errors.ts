@@ -13,3 +13,10 @@ export class DocketError extends Error {
     this.detail = detail;
   }
 }
+
+// A failure told in full in Docket's journal: the caller gets one line, and where to read the rest.
+export class JournaledError extends DocketError {
+  constructor(message: string) {
+    super('failed', message);
+  }
+}

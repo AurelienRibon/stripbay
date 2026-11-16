@@ -19,6 +19,7 @@ import type {
   VoicePatch,
   VoiceSettings,
 } from '../../../src/core/types';
+import { ApiError } from './api-error';
 import { recordingName } from './dictation';
 
 // Typed calls to the docket HTTP API. Errors carry the server's message.
@@ -31,15 +32,6 @@ export interface TicketQuery {
 }
 
 export type NewEntry = Pick<TicketEvent, 'kind' | 'title' | 'body'>;
-
-export class ApiError extends Error {
-  readonly status: number | null; // null when the server could not be reached
-
-  constructor(message: string, status: number | null) {
-    super(message);
-    this.status = status;
-  }
-}
 
 export function fetchApps(): Promise<AppWithCounts[]> {
   return request('GET', '/api/apps');
@@ -176,20 +168,21 @@ async function request<T>(method: string, path: string, body?: string | FormData
     }
     throw new ApiError('The docket server is not reachable. Is `docket serve` running?', null);
   }
-  if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
+  if (!response.ok) throw await failure(response);
   return response.json();
 }
 
-async function errorMessage(response: Response): Promise<string> {
+// The server's `{ error, journaled? }`, or its status line when the answer is not that.
+async function failure(response: Response): Promise<ApiError> {
   try {
     const data: unknown = await response.json();
     if (typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string') {
-      return data.error;
+      return new ApiError(data.error, response.status, 'journaled' in data && data.journaled === true);
     }
   } catch {
     // not JSON: fall through to the status line
   }
-  return `${response.status} ${response.statusText}`;
+  return new ApiError(`${response.status} ${response.statusText}`, response.status);
 }
 
 // JSON alone, or a form carrying it with the files.

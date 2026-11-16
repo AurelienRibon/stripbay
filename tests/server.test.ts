@@ -268,8 +268,19 @@ describe('HTTP API', () => {
       body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
     });
     expect(failed.status).toBe(502);
-    expect(await failed.json()).toEqual({ error: 'Workspace not trusted' });
+    expect(await failed.json()).toEqual({ error: `Agent not launched on ${id}`, journaled: true });
     launcher.error = null;
+    expect(journalOf(id)).toEqual([
+      { kind: 'problem', title: `Agent not launched on ${id}`, detail: 'Workspace not trusted' },
+      { kind: 'action', title: `Agent launched on ${id}`, detail: 'Haiku 5.5, low effort' },
+    ]);
+    updateApp(store, 'stoic', { paths: [join(tempDir(), 'gone')] });
+    const refused = await fetch(`${base}${agentPath}`, {
+      method: 'POST',
+      body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
+    });
+    expect(refused.status).toBe(400);
+    expect(journalOf(id)).toHaveLength(2); // Docket's own refusal is the owner's to read, no news for the journal
   });
 
   test('serves the conversation of a session that worked on the ticket', async () => {
@@ -308,6 +319,7 @@ describe('HTTP API', () => {
       const stopped = await api<TicketDetail>('POST', stopPath);
       expect(stopped.status).toBe('todo');
       expect(launcher.stopped.at(-1)).toBe('job-http');
+      expect(journalOf(id)[0]?.title).toBe(`Agent stopped on ${id}`);
     } finally {
       if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
       else process.env.CLAUDE_CONFIG_DIR = previous;
@@ -323,6 +335,7 @@ describe('HTTP API', () => {
     expect(resumed.events.at(-1)?.title).toBe(`Agent resumed: ${sessionId}`);
     expect(launcher.resumed.at(-1)).toMatchObject({ sessionId, prompt: expect.stringContaining(`docket claim ${id}`) });
     expect((await fetch(`${base}/api/tickets/${id}/sessions/other/resume`, { method: 'POST' })).status).toBe(404);
+    expect(journalOf(id)[0]?.title).toBe(`Agent resumed on ${id}`);
   });
 
   test('resumes the agent of an approved ticket whose pull request has a conflict', async () => {
@@ -341,6 +354,7 @@ describe('HTTP API', () => {
     const count = launcher.resumed.length;
     await api('POST', `/api/tickets/${id}/prs/refresh`);
     expect(launcher.resumed).toHaveLength(count);
+    expect(journalOf(id).map((entry) => entry.title)).toContain(`Agent resumed on ${id} to unblock its merge`);
   });
 
   test('validates input', async () => {
@@ -533,4 +547,11 @@ async function readUntil(stream: ReadableStream<Uint8Array>, marker: string | Re
     if (typeof marker === 'string' ? text.includes(marker) : marker.test(text)) break;
   }
   return text;
+}
+
+// What Docket's journal says of a ticket, the latest first.
+function journalOf(ticketId: string): { kind: string; title: string; detail: string }[] {
+  return listJournal(store, { limit: 500 })
+    .filter((entry) => entry.ticketId === ticketId)
+    .map(({ kind, title, detail }) => ({ kind, title, detail }));
 }
