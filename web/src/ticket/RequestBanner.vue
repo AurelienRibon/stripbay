@@ -19,7 +19,7 @@ const requests = computed(() => props.ticket.events.filter(isOpenRequest));
 
 <template>
   <div v-if="requests.length" class="requests">
-    <section v-for="request in requests" :key="request.id" class="banner tone-amber">
+    <section v-for="request in requests" :key="request.id" class="request tone-amber">
       <header class="head">
         <RaisedHand class="hand" />
         <span class="label">The agent needs you</span>
@@ -46,7 +46,7 @@ const requests = computed(() => props.ticket.events.filter(isOpenRequest));
   gap: var(--s3);
 }
 
-.banner {
+.request {
   display: flex;
   flex-direction: column;
   gap: 8px;
