@@ -35,8 +35,8 @@ to check: `curl -s localhost:7878/api/update`.
 
 - `current`, on the merged commit: it is in service.
 - `blocked` (the main checkout is dirty or not on `main`): do not force it, tell the user.
-- `failed`: the previous version keeps running, the reason is in `~/.docket/server.log`. Tell the user, and fix it
-  with a new pull request.
+- `failed`: the previous version keeps running, `docket journal --problems --source update` says why. Tell the user,
+  and fix it with a new pull request.
 
 Only when the server does not follow main (`null`, or no answer), do it by hand from the main checkout:
 
