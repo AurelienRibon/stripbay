@@ -4,7 +4,8 @@ import { z } from 'zod';
 import type { PrRef } from '../core/pr-rules';
 import type { PrSnapshot } from '../core/prs';
 import type { PrHost } from '../core/pr-sync';
-import type { PrCheck, PrChecks, PrFeedback, PrMergeable, PrReview, PrState, PrVerdict } from '../core/types';
+import { endOfFailedLog, jobIdOf } from './job-log';
+import type { PrCheck, PrChecks, PrFeedback, PrMergeable, PrReview, PrState, PrThread, PrVerdict } from '../core/types';
 
 // Reads, merges and closes pull requests with the GitHub CLI, which carries the owner's GitHub login.
 // Binary: $DOCKET_GH, else `gh` in PATH, else where Homebrew puts it (a LaunchAgent has a bare PATH).
@@ -16,15 +17,26 @@ const TIMEOUT_MS = 30_000;
 const VIEW_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      title state isDraft mergeable reviewDecision headRefOid
+      title state isDraft mergeable reviewDecision headRefOid headRefName
       comments(last: 50) { nodes { id url body author { login } } }
-      reviews(last: 50) { nodes { id url state body author { login } comments(first: 50) { nodes { body } } } }
+      reviews(last: 50) { nodes { id url state body author { login } } }
+      reviewThreads(first: 100) { nodes { id isResolved path line comments(first: 50) { nodes {
+        body author { login __typename } pullRequestReview { id }
+      } } } }
       commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
         ... on CheckRun { name status conclusion detailsUrl startedAt }
         ... on StatusContext { context state targetUrl createdAt }
       } } } } } }
     }
   }
+}`;
+
+const REPLY_MUTATION = `mutation($thread: ID!, $body: String!) {
+  addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $thread, body: $body }) { comment { id } }
+}`;
+
+const RESOLVE_MUTATION = `mutation($thread: ID!) {
+  resolveReviewThread(input: { threadId: $thread }) { thread { id } }
 }`;
 
 export function ghHost(): PrHost {
@@ -46,6 +58,18 @@ export function ghHost(): PrHost {
     async close(pr) {
       await gh(['pr', 'close', String(pr.number), ...repoOf(pr)]);
     },
+    // GitHub Actions only: the job is over once its check failed, whatever the rest of its run does.
+    async failedLog(pr, check) {
+      const job = jobIdOf(check.url);
+      if (!job) return null;
+      return endOfFailedLog(await gh(['api', '--hostname', pr.host, `repos/${pr.repo}/actions/jobs/${job}/logs`]));
+    },
+    async reply(pr, threadId, body) {
+      await mutate(pr, REPLY_MUTATION, { thread: threadId, body });
+    },
+    async resolve(pr, threadId) {
+      await mutate(pr, RESOLVE_MUTATION, { thread: threadId });
+    },
   };
 }
 
@@ -62,7 +86,19 @@ const Check = z.object({
   createdAt: z.string().nullish(),
 });
 
-const Author = z.object({ login: z.string() }).nullish(); // null: the account was deleted
+const Author = z.object({ login: z.string(), __typename: z.string().nullish() }).nullish(); // null: the account was deleted
+
+const Thread = z.object({
+  id: z.string(),
+  isResolved: z.boolean(),
+  path: z.string().nullish(),
+  line: z.number().nullish(),
+  comments: z.object({
+    nodes: z.array(
+      z.object({ body: z.string(), author: Author, pullRequestReview: z.object({ id: z.string() }).nullish() }),
+    ),
+  }),
+});
 
 const View = z.object({
   title: z.string(),
@@ -71,21 +107,14 @@ const View = z.object({
   mergeable: z.string(),
   reviewDecision: z.string().nullish(),
   headRefOid: z.string(),
+  headRefName: z.string(),
   comments: z.object({
     nodes: z.array(z.object({ id: z.string(), url: z.string(), body: z.string(), author: Author })),
   }),
   reviews: z.object({
-    nodes: z.array(
-      z.object({
-        id: z.string(),
-        url: z.string(),
-        state: z.string(),
-        body: z.string(),
-        author: Author,
-        comments: z.object({ nodes: z.array(z.object({ body: z.string() })) }),
-      }),
-    ),
+    nodes: z.array(z.object({ id: z.string(), url: z.string(), state: z.string(), body: z.string(), author: Author })),
   }),
+  reviewThreads: z.object({ nodes: z.array(Thread) }),
   commits: z.object({
     nodes: z.array(
       z.object({
@@ -115,6 +144,7 @@ const VERDICTS: Record<string, PrVerdict> = {
 };
 const MERGEABLE: Record<string, PrMergeable> = { MERGEABLE: 'mergeable', CONFLICTING: 'conflicting' };
 const GHOST = 'ghost';
+const BOT = 'Bot'; // what GitHub calls the author of what an app wrote
 
 function toSnapshot(view: z.infer<typeof View>): PrSnapshot {
   const checks = latestRuns(view.commits.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? []);
@@ -125,8 +155,10 @@ function toSnapshot(view: z.infer<typeof View>): PrSnapshot {
     review: REVIEWS[view.reviewDecision ?? ''] ?? 'none',
     mergeable: MERGEABLE[view.mergeable] ?? 'unknown',
     head: view.headRefOid,
+    headBranch: view.headRefName,
     failedChecks: checks.filter((check) => outcomeOf(check) === 'failing').map(toFailedCheck),
     feedback: feedbackOf(view),
+    threads: view.reviewThreads.nodes.map(toThread),
   };
 }
 
@@ -171,15 +203,12 @@ function startOf(check: z.infer<typeof Check>): string {
   return check.startedAt ?? check.createdAt ?? '';
 }
 
-// The reviews, each with its inline comments, then the comments of the conversation.
+// The reviews, then the comments of the conversation.
 function feedbackOf(view: z.infer<typeof View>): PrFeedback[] {
   const reviews = view.reviews.nodes.flatMap((review): PrFeedback[] => {
     const verdict = VERDICTS[review.state];
     if (!verdict) return [];
-    const inline = review.comments.nodes.map((comment) => comment.body);
-    return [
-      { id: review.id, url: review.url, author: review.author?.login ?? GHOST, verdict, body: review.body, inline },
-    ];
+    return [{ id: review.id, url: review.url, author: review.author?.login ?? GHOST, verdict, body: review.body }];
   });
   const comments = view.comments.nodes.map((comment): PrFeedback => ({
     id: comment.id,
@@ -187,9 +216,28 @@ function feedbackOf(view: z.infer<typeof View>): PrFeedback[] {
     author: comment.author?.login ?? GHOST,
     verdict: null,
     body: comment.body,
-    inline: [],
   }));
   return [...reviews, ...comments];
+}
+
+function toThread(thread: z.infer<typeof Thread>): PrThread {
+  return {
+    id: thread.id,
+    path: thread.path ?? '',
+    line: thread.line ?? null,
+    resolved: thread.isResolved,
+    comments: thread.comments.nodes.map((comment) => ({
+      author: comment.author?.login ?? GHOST,
+      bot: comment.author?.__typename === BOT,
+      body: comment.body,
+      reviewId: comment.pullRequestReview?.id ?? null,
+    })),
+  };
+}
+
+async function mutate(pr: PrRef, query: string, variables: Record<string, string>): Promise<void> {
+  const fields = Object.entries(variables).flatMap(([name, value]) => ['-f', `${name}=${value}`]);
+  await gh(['api', 'graphql', '--hostname', pr.host, ...fields, '-f', `query=${query}`]);
 }
 
 function repoOf(pr: PrRef): string[] {

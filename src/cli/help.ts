@@ -181,13 +181,14 @@ const ENTRIES: HelpEntry[] = [
     ],
   },
   {
-    command: 'fixing',
-    usage: ['docket fixing <id>'],
-    about: 'Tell the owner you are fixing a pull request of the ticket: its red CI, or what keeps it unmerged.',
+    command: 'resolve',
+    usage: ['docket resolve <thread>... ["<reply>"]'],
+    about: 'Answer review threads of a pull request and resolve them on GitHub, once what they ask is dealt with.',
     notes: [
-      'Run it as soon as you start on a "CI failed" or "not merged" line of docket claim: the web UI shows the',
-      'agent fixing it, until the CI is not red anymore, Docket merges the pull request or reports another',
-      'blocker.',
+      '<thread> is the name docket claim and docket show print before each thread to resolve: t41.',
+      'The reply (English, two sentences at most: what you did, or why not) goes to every thread a person',
+      'opened, signed "Claude here 👋". A thread opened by an app (Copilot) is resolved without a reply.',
+      'Example: docket resolve t41 t42 "Moved the export out, in 4f2a9c1."',
     ],
   },
   {

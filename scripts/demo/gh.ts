@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { PrSnapshot } from '../../src/core/prs';
+import type { PrThread } from '../../src/core/types';
 import { demoPrsFile } from './prs';
 
 // The GitHub CLI of the demo: answers the GraphQL read, `gh pr merge` and `gh pr close` from
@@ -58,18 +59,25 @@ function ghView(pr: PrSnapshot): object {
     mergeable: pr.mergeable === 'unknown' ? 'UNKNOWN' : pr.mergeable.toUpperCase(),
     reviewDecision: pr.review === 'none' ? null : pr.review.toUpperCase(),
     headRefOid: pr.head,
+    headRefName: pr.headBranch,
     comments: { nodes: feedback.filter((item) => item.verdict === null) },
     reviews: {
       nodes: feedback
         .filter((item) => item.verdict !== null)
-        .map((item) => ({
-          ...item,
-          state: item.verdict?.toUpperCase(),
-          comments: { nodes: item.inline.map((body) => ({ body })) },
-        })),
+        .map((item) => ({ ...item, state: item.verdict?.toUpperCase() })),
     },
+    reviewThreads: { nodes: pr.threads.map(ghThread) },
     commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: checkRuns(pr) } } } }] },
   };
+}
+
+function ghThread(thread: PrThread): object {
+  const comments = thread.comments.map((comment) => ({
+    body: comment.body,
+    author: { login: comment.author, __typename: comment.bot ? 'Bot' : 'User' },
+    pullRequestReview: comment.reviewId ? { id: comment.reviewId } : null,
+  }));
+  return { ...thread, isResolved: thread.resolved, comments: { nodes: comments } };
 }
 
 function checkRuns(pr: PrSnapshot): object[] {

@@ -11,8 +11,10 @@ const READY: PrSnapshot = {
   review: 'none',
   mergeable: 'mergeable',
   head: '4f2a9c1',
+  headBranch: 'demo',
   failedChecks: [],
   feedback: [],
+  threads: [],
 };
 
 export const DEMO_PRS: Record<string, PrSnapshot> = {
@@ -43,7 +45,22 @@ export const DEMO_PRS: Record<string, PrSnapshot> = {
         author: 'copilot-pull-request-reviewer',
         verdict: 'commented',
         body: 'The quote is kept, but it is not refreshed when the new address changes the shipping zone.',
-        inline: ['`keepQuote` ignores the zone of the new address.'],
+      },
+    ],
+    threads: [
+      {
+        id: 'thread-1',
+        path: 'src/checkout/quote.ts',
+        line: 42,
+        resolved: false,
+        comments: [
+          {
+            author: 'copilot-pull-request-reviewer',
+            bot: true,
+            body: '`keepQuote` ignores the zone of the new address.',
+            reviewId: 'review-1',
+          },
+        ],
       },
     ],
   },

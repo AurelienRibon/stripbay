@@ -178,6 +178,7 @@ export interface TicketDetail extends Ticket {
   events: TicketEvent[]; // oldest first
   sessions: TicketSession[];
   prs: PullRequest[]; // oldest link first
+  threads: ReviewThread[]; // the review threads of its pull requests nobody resolved yet
 }
 
 // unknown: not read from GitHub yet.
@@ -213,14 +214,36 @@ export interface PrCheck {
 
 export type PrVerdict = 'approved' | 'changes_requested' | 'commented';
 
-// What someone wrote on a pull request: a review with its inline comments, or a comment of the conversation.
+// What someone wrote on a pull request: a review, or a comment of the conversation. The comments a review
+// leaves on lines of code are in the threads.
 export interface PrFeedback {
   id: string; // GitHub's own, never reused
   url: string;
   author: string;
   verdict: PrVerdict | null; // of a review, null for a comment of the conversation
   body: string; // may be empty
-  inline: string[]; // the inline comments of a review
+}
+
+// A review thread on a pull request: a comment on a line of code and its replies, until someone resolves it.
+export interface PrThread {
+  id: string; // GitHub's own, never reused
+  path: string;
+  line: number | null; // null once the code it was written on changed
+  resolved: boolean;
+  comments: PrThreadComment[]; // oldest first
+}
+
+export interface PrThreadComment {
+  author: string;
+  bot: boolean; // written by an app (Copilot): nobody reads a reply to it
+  body: string;
+  reviewId: string | null; // PrFeedback.id of the review it came with
+}
+
+// A review thread as Docket keeps it.
+export interface ReviewThread extends PrThread {
+  ref: string; // what agents call it by: "t41"
+  prUrl: string;
 }
 
 export interface PrLink {
@@ -444,11 +467,11 @@ export interface UpdateStatus {
 // sent back: review → todo. answered: blocked → todo with a comment.
 // dropped: any → dropped. status: any other status change. comment: the owner's words alone.
 // merged / merge blocked: what Docket did with a pull request of an approved ticket.
-// ci failed / feedback: what Docket read on GitHub about a pull request of the ticket.
+// ci failed / conflict / feedback: what Docket read on GitHub about a pull request of the ticket.
 export type OwnerActionKind = 'approved' | 'sent back' | 'answered' | 'dropped' | 'status' | 'comment' | PrEventKind;
 
 // What Docket journals about a pull request, on its tickets.
-export type PrEventKind = 'merged' | 'merge blocked' | 'ci failed' | 'feedback';
+export type PrEventKind = 'merged' | 'merge blocked' | 'ci failed' | 'conflict' | 'feedback';
 
 export interface OwnerAction {
   ticketId: string;
@@ -456,6 +479,7 @@ export interface OwnerAction {
   change: StatusChange | null; // null for a comment alone
   comment: TicketEvent | null; // the owner's comment, alone or written just before the status change
   note: string; // note of the status change (`docket status --note`), or what Docket journaled: may be empty
+  journaled: TicketEvent | null; // the event of an action of Docket's own, with what was written and its files
 }
 
 export interface StatusChange {

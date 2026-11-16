@@ -4,16 +4,19 @@ import { lastEventAt } from '../core/events';
 import { listened, startListening, stopListening } from '../core/listeners';
 import { readLiveSessions } from '../core/live';
 import { checkOwnerActions, takeBack, type OwnerCheck } from '../core/owner-actions';
+import { splitNewsBody } from '../core/pr-rules';
+import { noteFixing } from '../core/prs';
 import { markSeen } from '../core/sessions';
 import { artifactLine, indent } from '../core/ticket-text';
-import type { OwnerAction, OwnerActionKind } from '../core/types';
+import { getTicket } from '../core/tickets';
+import type { OwnerAction, OwnerActionKind, TicketEvent } from '../core/types';
 
 const POLL_MS = 2000;
 const SETTLE_MS = 1000;
 const ORPHAN_CHECK_MS = 5000;
 // An agent starts its claim again each time its monitor ends it, a turn that reads its whole context again:
-// with nothing happening on its tickets, it stops there.
-const QUIET_MS = 2 * 60 * 60_000;
+// once all its tickets wait for the owner and nothing happens on them, it stops there.
+const QUIET_MS = 30 * 60_000;
 const ALL_CLOSED = 'Nothing left to listen for: every ticket is closed.';
 
 // What an agent's claim listens with: when the session started listening (`since`), what the owner did before
@@ -28,7 +31,8 @@ export interface Listening {
 // and what Docket journals of their pull requests, as it comes. Each batch is printed at once, so a monitor
 // delivers it as one notification. What was printed is remembered for the session: a claim started again
 // repeats nothing, and the owner sees his words reached it.
-// Ends once every ticket is closed, after two hours with nothing happening on them, or at the timeout.
+// Ends once every ticket is closed, after half an hour with nothing happening on tickets that all wait for the
+// owner, or at the timeout.
 export async function listen(
   store: Store,
   ticketIds: string[],
@@ -55,7 +59,7 @@ export async function listen(
     check = await settledCheck(store, ids, check.since, sessionId);
     if (check.actions.length) continue;
     if (!check.open.length) return over(ALL_CLOSED);
-    const quietAt = lastActivity(store, ids, since) + QUIET_MS;
+    const quietAt = isWorking(store, ids) ? Infinity : lastActivity(store, ids, since) + QUIET_MS;
     if (Date.now() >= quietAt) return over(quietLine(ids));
     const heardMore = await changed(Math.min(deadline, quietAt));
     if (!heardMore && Date.now() >= deadline) return stopListening(store, sessionId, process.pid, false);
@@ -68,11 +72,14 @@ export function heardSoFar(store: Store, ticketIds: string[], sessionId: string)
   return settledCheck(store, ticketIds, null, sessionId);
 }
 
-// The owner's words on a ticket are work for the session: it is taken back as they are passed on.
+// The owner's words on a ticket are work for the session: it is taken back as they are passed on. So is a
+// pull request to repair: the owner sees the agent on it.
 function tell(store: Store, ids: string[], session: AgentCaller, check: OwnerCheck): void {
   if (!check.actions.length) return;
   takeBack(store, check.actions, session, readLiveSessions());
   say(formatActions(check.actions, store.home));
+  const toRepair = check.actions.filter((action) => REPAIRS.has(action.kind)).map((action) => action.ticketId);
+  for (const id of new Set(toRepair)) noteFixing(store, id, session);
   markSeen(store, ids, session.sessionId, check.since);
 }
 
@@ -102,6 +109,11 @@ function changeWatcher(store: Store): Changed {
   };
 }
 
+// A ticket in doing is being worked on, however long nothing is journaled on it.
+function isWorking(store: Store, ids: string[]): boolean {
+  return ids.some((id) => getTicket(store, id).status === 'doing');
+}
+
 function lastActivity(store: Store, ids: string[], since: string): number {
   return Math.max(Date.parse(since), Date.parse(lastEventAt(store, ids) ?? since));
 }
@@ -128,7 +140,7 @@ function takenOverLine(ids: string[]): string {
 
 function quietLine(ids: string[]): string {
   return (
-    `Nothing happened on ${ids.join(', ')} for 2 hours: listening stops here. ` +
+    `Nothing happened on ${ids.join(', ')} for 30 minutes: listening stops here. ` +
     'Do not start docket claim again until you have work to do on a ticket: the owner resumes you from it.'
   );
 }
@@ -143,22 +155,30 @@ function formatActions(actions: OwnerAction[], home: string): string[] {
 }
 
 // Told apart from the words of the owner, indented the same way.
-function hintLine(hint: string): string {
+export function hintLine(hint: string): string {
   return indent(`→ ${hint}`);
 }
 
 // "STOIC-7 sent back (review → todo): <comment title>", then the comment body, the note and the
 // paths of attached files, indented.
 function actionLines(action: OwnerAction, home: string): string[] {
-  // Docket merges for approved tickets only: the outcome of the merge tells the approval too.
-  if (action.kind === 'merged' || action.kind === 'merge blocked')
-    return [`${action.ticketId} approved, ${action.note}`];
-  if (action.kind === 'ci failed' || action.kind === 'feedback') return [`${action.ticketId}: ${action.note}`];
+  if (action.journaled) return journaledLines(action, action.journaled, home);
   const head = `${action.ticketId} ${actionLabel(action)}`;
   const { comment } = action;
   const texts = [comment?.body.trim() ?? '', action.note].filter(Boolean).flatMap((text) => text.split('\n'));
   const artifacts = (comment?.artifacts ?? []).map((artifact) => artifactLine(artifact, home));
   return [comment ? `${head}: ${comment.title}` : head, ...[...texts, ...artifacts].map(indent)];
+}
+
+// What Docket journaled of a pull request: one line, then what was written on GitHub, whole, and the files
+// Docket attached, indented.
+function journaledLines(action: OwnerAction, event: TicketEvent, home: string): string[] {
+  // Docket merges for approved tickets only: the outcome of the merge tells the approval too.
+  const approved = action.kind === 'merged' || action.kind === 'merge blocked';
+  const head = `${action.ticketId}${approved ? ' approved, ' : ': '}${action.note}`;
+  const { text } = splitNewsBody(event.body);
+  const artifacts = event.artifacts.map((artifact) => artifactLine(artifact, home));
+  return [head, ...[...(text ? text.split('\n') : []), ...artifacts].map(indent)];
 }
 
 function actionLabel({ kind, change }: OwnerAction): string {
@@ -167,35 +187,49 @@ function actionLabel({ kind, change }: OwnerAction): string {
   return kind === 'status' ? `status: ${transition}` : `${kind} (${transition})`;
 }
 
+// What Docket tells the owner an agent is repairing, as soon as the agent is told.
+const REPAIRS: ReadonlySet<OwnerActionKind> = new Set(['ci failed', 'merge blocked']);
+
 // What an agent does about each kind of action. It is told here, when it happens, rather than in the skill
 // every agent reads again at every turn.
 const OWNER_WORDS = [
   'The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
   'A closed ticket stays closed: docket status <id> doing reopens it. Its PR is merged already: a new branch ' +
-    'cut from the up-to-date default branch, and a new PR linked with --pr.',
+    'cut from the up-to-date default branch, docket done opens its PR.',
   'Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.',
 ];
+const TIDIED = 'Docket removes the worktree and the branches of a merged PR by itself';
 const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
   approved: [
     'Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
-    'No such PR: stop its preview, pr.sh cleanup <n> (pr skill) for a PR the user merged, or remove its worktree.',
+    `No such PR: stop its preview. ${TIDIED}: remove your worktree only if it never had a PR.`,
   ],
   merged: [
-    'Leave the worktree and run pr.sh cleanup <n> from the main checkout (pr skill). Stop its preview.',
+    `Stop its preview. ${TIDIED}: leave them.`,
     "Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
   ],
   'merge blocked': [
-    'Never merge it yourself. Run docket fixing <id>, then repair it on the branch of the PR and push: Docket ' +
-      'retries within a minute.',
+    'Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within a minute.',
     'A conflict: merge the default branch in. Only the user can lift it: docket comment it once, keep waiting.',
   ],
   'ci failed': [
-    'Run docket fixing <id>, then read the failed job (gh run view <run> --log-failed), fix the cause on the ' +
-      'branch of the PR and push.',
+    'The end of the log of each failed job is attached. Fix the cause on the branch of the PR and push.',
+    'A job that only reports another failure: skip it. A flake unrelated to your diff: gh run rerun <run> ' +
+      '--failed once, docket ask if it fails again.',
   ],
-  feedback: ['Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.'],
+  conflict: ['Merge the default branch into the branch of the PR, resolve and push.'],
+  feedback: [
+    'Each point is a hypothesis: check it against the code. Fix what is right the simplest way, decline ' +
+      'hypothetical edge cases and speculative abstractions. Commit and push.',
+    'Then docket resolve <thread>... "<two sentences at most, in English: what you did, or why not>": Docket ' +
+      'signs the reply, gives none to a bot, and resolves the threads.',
+    'A real design disagreement with a colleague: leave the thread open, docket ask the owner.',
+  ],
   'sent back': OWNER_WORDS,
   answered: OWNER_WORDS,
   comment: OWNER_WORDS,
-  dropped: ['Stop working on it: stop its preview, remove the worktree, keep the branch.'],
+  dropped: [
+    'Stop working on it and stop its preview. Docket removes the worktree of its closed PR and keeps the ' +
+      'branch: remove your worktree only if it never had a PR.',
+  ],
 };

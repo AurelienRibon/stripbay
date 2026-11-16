@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/core/apps';
@@ -62,6 +62,9 @@ export interface FakePrHost extends PrHost {
   mergeError: string | null; // when set, every merge is refused with it
   closes: string[]; // URLs closed, in order
   closeError: string | null; // when set, every close is refused with it
+  logs: Map<string, string>; // the end of the log of the failed checks that have one, by check name
+  replies: [threadId: string, body: string][]; // what was answered in review threads, in order
+  resolved: string[]; // ids of the review threads resolved, in order
   set(url: string, patch: Partial<PrSnapshot>): void;
 }
 
@@ -72,8 +75,10 @@ export const OPEN_PR: PrSnapshot = {
   review: 'none',
   mergeable: 'mergeable',
   head: 'abc123',
+  headBranch: 'fix/chart',
   failedChecks: [],
   feedback: [],
+  threads: [],
 };
 
 export function fakePrHost(): FakePrHost {
@@ -84,6 +89,9 @@ export function fakePrHost(): FakePrHost {
     mergeError: null,
     closes: [],
     closeError: null,
+    logs: new Map(),
+    replies: [],
+    resolved: [],
     set(url, patch) {
       prs.set(url, { ...OPEN_PR, ...prs.get(url), ...patch });
     },
@@ -102,6 +110,15 @@ export function fakePrHost(): FakePrHost {
       if (host.closeError) throw new Error(host.closeError);
       host.set(pr.url, { state: 'closed' });
       host.closes.push(pr.url);
+    },
+    async failedLog(_pr, check) {
+      return host.logs.get(check.name) ?? null;
+    },
+    async reply(_pr, threadId, body) {
+      host.replies.push([threadId, body]);
+    },
+    async resolve(_pr, threadId) {
+      host.resolved.push(threadId);
     },
   };
   return host;
@@ -149,13 +166,44 @@ export function fakeLauncher(): FakeLauncher {
   return launcher;
 }
 
+// The GitHub CLI for tests: a script that logs its arguments and its working directory, prints the given
+// output and exits with the code. Point DOCKET_GH at `binary`.
+export interface FakeGh {
+  binary: string;
+  calls(): string[]; // the arguments of each call, in order
+  cwd(): string; // where it last ran
+}
+
+export function fakeGh(output: object | string, code = 0): FakeGh {
+  const dir = tempDir();
+  const text = typeof output === 'string' ? output : JSON.stringify(output);
+  writeFileSync(join(dir, 'output'), text);
+  const stream = code === 0 ? '' : ' >&2';
+  writeFileSync(
+    join(dir, 'gh'),
+    `#!/bin/sh\nprintf '%s\\036' "$*" >> "${dir}/args"\npwd -P > "${dir}/cwd"\ncat "${dir}/output"${stream}\nexit ${code}\n`,
+  );
+  chmodSync(join(dir, 'gh'), 0o755);
+  const logged = (name: string) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : '');
+  return {
+    binary: join(dir, 'gh'),
+    calls: () => logged('args').split('\x1e').filter(Boolean),
+    cwd: () => logged('cwd').trim(),
+  };
+}
+
 // Runs the CLI in a child process against the given data dir, as the user unless a session id is given.
 export async function runCli(
   home: string,
   args: string[],
-  options: { sessionId?: string; cwd?: string; stdin?: string } = {},
+  options: { sessionId?: string; cwd?: string; stdin?: string; env?: Record<string, string> } = {},
 ): Promise<CliResult> {
-  const env: Record<string, string | undefined> = { ...process.env, DOCKET_HOME: home, CLAUDE_CONFIG_DIR: home };
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    DOCKET_HOME: home,
+    CLAUDE_CONFIG_DIR: home,
+    ...options.env,
+  };
   delete env.CLAUDE_CODE_SESSION_ID;
   if (options.sessionId) env.CLAUDE_CODE_SESSION_ID = options.sessionId;
   const child = Bun.spawn([process.execPath, '--no-env-file', CLI, ...args], {

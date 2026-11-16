@@ -6,6 +6,7 @@ import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent, listEvents } from './events';
 import type { LiveMap } from './live';
+import { openThreads } from './pr-threads';
 import { dropOrphanPrs, MERGE_BLOCKED_SQL, prsByTicket, setPrApproval, ticketPrs } from './prs';
 import { pendingRewriteOf } from './rewrite';
 import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
@@ -105,6 +106,7 @@ export function getTicketDetail(store: Store, ref: string, live: LiveMap): Ticke
     events: listEvents(store, ticket.id),
     sessions: ticketSessions(store, ticket.id, live),
     prs: ticketPrs(store, ticket.id),
+    threads: openThreads(store, ticket.id),
   };
 }
 

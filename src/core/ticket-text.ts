@@ -1,4 +1,5 @@
 import { artifactPath } from './artifacts';
+import { threadLines } from './pr-rules';
 import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
 
 // A ticket as plain text meant to be read by LLM agents: what `docket show` prints, and what an agent
@@ -11,7 +12,7 @@ export function formatTicketDetail(detail: TicketDetail, home: string, eventLimi
   const total = detail.events.length;
   const shown = eventLimit === 'all' ? detail.events : detail.events.slice(Math.max(0, total - eventLimit));
   const lines = [`${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`];
-  lines.push(fieldsLine(detail), ...detail.prs.map((pr) => prLine(pr, detail.id)), datesLine(detail));
+  lines.push(fieldsLine(detail), ...prLines(detail), datesLine(detail));
   if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
   if (detail.body.trim()) lines.push('', detail.body.trim());
   // Files given with the ticket sit on its first event: they stay listed when the timeline leaves it out.
@@ -35,6 +36,14 @@ export function indent(line: string): string {
   return `    ${line}`;
 }
 
+// Where the pull requests of the ticket stand, each followed by its review threads still to resolve, whole.
+export function prLines(detail: Pick<TicketDetail, 'id' | 'prs' | 'threads'>): string[] {
+  return detail.prs.flatMap((pr) => {
+    const threads = detail.threads.filter((thread) => thread.prUrl === pr.url);
+    return [prLine(pr, detail.id, threads.length), ...threads.flatMap(threadLines).map(indent)];
+  });
+}
+
 // The tags the app allows come along: an agent fixes wrong or missing ones from them.
 function fieldsLine(detail: TicketDetail): string {
   const tags = detail.tags.join(', ') || '-';
@@ -42,13 +51,14 @@ function fieldsLine(detail: TicketDetail): string {
   return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · tags: ${tags}${allowed}`;
 }
 
-// "pr: #12 open · CI passing · review approved · https://github.com/o/r/pull/12"
-function prLine(pr: PullRequest, ticketId: string): string {
+// "pr: #12 open · CI passing · review approved · 2 threads to resolve · https://github.com/o/r/pull/12"
+function prLine(pr: PullRequest, ticketId: string, threads: number): string {
   const facts = [`#${pr.number} ${pr.state}`];
   if (pr.state === 'open' || pr.state === 'draft') {
     if (pr.checks !== 'none') facts.push(`CI ${pr.checks}${pr.ciFixingSince ? ', being fixed' : ''}`);
     if (pr.review !== 'none') facts.push(`review ${pr.review.replaceAll('_', ' ')}`);
     if (pr.mergeable === 'conflicting') facts.push('conflict');
+    if (threads) facts.push(`${threads} ${threads === 1 ? 'thread' : 'threads'} to resolve`);
   }
   if (pr.mergeBlocker) facts.push(`NOT MERGED: ${pr.mergeBlocker}${pr.fixingSince ? ', being fixed' : ''}`);
   const others = pr.links.map((link) => link.ticketId).filter((id) => id !== ticketId);
