@@ -10,8 +10,8 @@ usePageTitle(() => 'Settings');
 <template>
   <div class="page">
     <h1 class="heading">Settings</h1>
-    <VoiceSettings />
     <TerminalSettings />
+    <VoiceSettings />
   </div>
 </template>
 
