@@ -4,6 +4,7 @@ import { parsePrUrl, type PrRef } from '../core/pr-rules';
 import type { PrHost } from '../core/pr-sync';
 import { markTidied, prsToTidy, saveHead, type PrToTidy, type Tidied } from '../core/tidy';
 import { findBranchWork, removeBranchWork, whyKeep, type BranchWork } from '../git/tidy';
+import { isOwnName } from '../git/worktree';
 import type { ChangeHub } from './changes';
 import { isInside, stopProcessesIn } from './processes';
 
@@ -35,18 +36,20 @@ export function tidyFinishedWork(
   return () => clearInterval(timer);
 }
 
-// One round. A pull request GitHub could not be read for is added to `unreadable` and left alone from then on.
+// One round, of a few pull requests at most: one left for later, a session still in its worktree, is not
+// counted. A pull request GitHub could not be read for is added to `unreadable` and left alone from then on.
 // Returns whether any was tidied up after.
 export async function tidyOnce(store: Store, host: PrHost, live: LiveMap, unreadable: Set<string>): Promise<boolean> {
-  const waiting = prsToTidy(store, live).filter((pr) => !unreadable.has(pr.url));
-  let tidied = false;
-  for (const pr of waiting.slice(0, PER_SWEEP)) {
+  let tidied = 0;
+  for (const pr of prsToTidy(store, live)) {
+    if (tidied === PER_SWEEP) break;
+    if (unreadable.has(pr.url)) continue;
     const ref = parsePrUrl(pr.url);
     const known = ref && (await withHead(store, host, ref, pr).catch(() => null));
     if (!ref || !known) unreadable.add(pr.url);
-    else tidied = (await tidyPr(store, ref, known, live)) || tidied;
+    else if (await tidyPr(store, ref, known, live)) tidied += 1;
   }
-  return tidied;
+  return tidied > 0;
 }
 
 // A pull request Docket knew before it kept what it merges is read once more.
@@ -58,11 +61,14 @@ async function withHead(store: Store, host: PrHost, ref: PrRef, pr: PrToTidy): P
 }
 
 // False when a session still sits in the worktree: it is left for a later round. What git refuses stays, with
-// its reason.
+// its reason. A branch that is not named after a ticket of the pull request (develop, a fork's main) is not
+// work Docket knows: nothing of it is touched.
 async function tidyPr(store: Store, ref: PrRef, pr: PrToTidy, live: LiveMap): Promise<boolean> {
   const tidied: Tidied = { removed: [], kept: [] };
-  for (const folder of pr.folders) {
-    const work = await findBranchWork(folder, ref, pr.headBranch ?? '').catch(() => null);
+  const branch = pr.headBranch ?? '';
+  const folders = pr.ticketIds.some((id) => isOwnName(branch, id.toLowerCase())) ? pr.folders : [];
+  for (const folder of folders) {
+    const work = await findBranchWork(folder, ref, branch).catch(() => null);
     if (!work) continue;
     if (work.worktree && hasSession(live, work.worktree)) return false;
     try {

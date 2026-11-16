@@ -1,4 +1,4 @@
-import { basename, dirname } from 'node:path';
+import { basename, dirname, sep } from 'node:path';
 import { run } from '../update/run';
 import { parseRemoteUrl, type RemoteRepo } from './branch';
 
@@ -20,6 +20,7 @@ export async function findBranchWork(folder: string, origin: RemoteRepo, branch:
   if (!root) return null;
   const remote = parseRemoteUrl((await git(root, 'config', '--get', 'remote.origin.url').catch(() => null)) ?? '');
   if (remote?.host !== origin.host || remote.repo !== origin.repo) return null;
+  await git(root, 'worktree', 'prune');
   const local =
     (await git(root, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).catch(() => null)) !== null;
   return { root, branch, worktree: await worktreeOf(root, branch), local };
@@ -32,6 +33,10 @@ export async function whyKeep(work: BranchWork, head: string | null, keepBranch:
   if (work.worktree && (await git(work.worktree, 'status', '--porcelain')) !== '') {
     return `uncommitted changes in ${work.worktree}`;
   }
+  // git sees a worktree made inside this one, in a folder it ignores, as nothing: removing this one would take
+  // it along.
+  const inside = work.worktree ? (await worktrees(work.root)).filter(isInside(work.worktree)) : [];
+  if (inside.length > 1) return `another worktree lives inside ${work.worktree}`;
   if (keepBranch || !work.local) return null;
   const reached = head !== null && (await isAncestor(work.root, `refs/heads/${work.branch}`, head));
   return reached ? null : `the branch ${work.branch} has commits that never reached the pull request`;
@@ -54,15 +59,15 @@ export async function removeBranchWork(work: BranchWork, head: string | null, ke
   return removed;
 }
 
-// GitHub usually deleted it with the merge: the copy of it kept here goes too.
+// Deleted on origin only if it is still on that commit there: a push that landed since is never lost. GitHub
+// usually deleted it with the merge: the copy of it kept here goes too.
 async function removeFromOrigin(work: BranchWork, head: string): Promise<boolean> {
-  const ref = `refs/heads/${work.branch}`;
-  const listed = await git(work.root, 'ls-remote', 'origin', ref).catch(() => null);
-  const onHead = listed?.split(/\s/)[0] === head;
-  const deleted =
-    onHead && (await git(work.root, 'push', '--quiet', 'origin', '--delete', work.branch).catch(() => null)) !== null;
-  if (listed !== null && !deleted)
-    await git(work.root, 'update-ref', '-d', `refs/remotes/origin/${work.branch}`).catch(() => null);
+  const lease = `--force-with-lease=refs/heads/${work.branch}:${head}`;
+  const deleted = await git(work.root, 'push', '--quiet', lease, 'origin', '--delete', work.branch).then(
+    () => true,
+    () => false,
+  );
+  if (!deleted) await git(work.root, 'update-ref', '-d', `refs/remotes/origin/${work.branch}`).catch(() => null);
   return deleted;
 }
 
@@ -74,9 +79,28 @@ async function mainCheckout(folder: string): Promise<string | null> {
 
 // The folder the branch is checked out in, the main checkout included.
 async function worktreeOf(root: string, branch: string): Promise<string | null> {
-  const entries = (await git(root, 'worktree', 'list', '--porcelain')).split('\n\n');
-  const entry = entries.find((lines) => lines.split('\n').includes(`branch refs/heads/${branch}`));
-  return entry?.split('\n')[0]?.replace(/^worktree /, '') ?? null;
+  const entry = (await worktreeEntries(root)).find((lines) => lines.includes(`branch refs/heads/${branch}`));
+  return entry ? pathOf(entry) : null;
+}
+
+// The folders of every worktree of the repository, the main checkout first.
+async function worktrees(root: string): Promise<string[]> {
+  return (await worktreeEntries(root)).map(pathOf);
+}
+
+// What git says of each worktree: "worktree <path>", then its commit and its branch.
+async function worktreeEntries(root: string): Promise<string[][]> {
+  const listed = await git(root, 'worktree', 'list', '--porcelain');
+  return listed.split('\n\n').map((entry) => entry.split('\n'));
+}
+
+function pathOf(entry: string[]): string {
+  return (entry[0] ?? '').replace(/^worktree /, '');
+}
+
+// Whether a path is the folder or inside it.
+function isInside(folder: string): (path: string) => boolean {
+  return (path) => path === folder || path.startsWith(`${folder}${sep}`);
 }
 
 // False too when the repository does not have one of the commits.

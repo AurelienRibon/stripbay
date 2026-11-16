@@ -8,6 +8,7 @@ import { USER } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
 import { ticketPrs } from '../src/core/prs';
 import { pendingRewrites } from '../src/core/rewrite';
+import { prsToTidy } from '../src/core/tidy';
 import { listeningSince } from '../src/core/listeners';
 import { seenEventId, ticketSessions } from '../src/core/sessions';
 import { TAG_COLORS } from '../src/core/tag-rules';
@@ -334,7 +335,7 @@ describe('schema upgrade', () => {
     expect(columns.map((column) => column.name)).not.toContain('description');
   });
 
-  test('keeps the pull requests of a version 15 database, with no review thread read yet and nothing tidied', () => {
+  test('keeps the pull requests of a version 15 database, with no review thread read yet and nothing to tidy up after', () => {
     const home = tempDir();
     const old = new Database(join(home, 'docket.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v15.sql'), 'utf8'));
@@ -348,13 +349,26 @@ describe('schema upgrade', () => {
              VALUES ('${OLD_PR}', 'open', 'failing', '["ci:abc123"]', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO ticket_prs (ticket_id, pr_url, created_at)
              VALUES ('STOIC-1', '${OLD_PR}', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STOIC-2', 'stoic', 2, 'bug', 'done', 'high', 'Closed ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.run(
+      `INSERT INTO pull_requests (url, state, created_at) VALUES ('${OLD_PR}0', 'merged', '2026-01-01T00:00:00Z')`,
+    );
+    old.run(`INSERT INTO ticket_prs (ticket_id, pr_url, created_at)
+             VALUES ('STOIC-2', '${OLD_PR}0', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(ticketPrs(store, 'STOIC-1')).toMatchObject([{ state: 'open', checks: 'failing' }]);
     expect(getTicketDetail(store, 'STOIC-1', new Map()).threads).toEqual([]);
-    expect(store.db.query('SELECT head, head_branch, tidied_at, reported FROM pull_requests').get()).toEqual({
+    // What a pull request merged for a ticket closed before the upgrade left here is not Docket's to remove.
+    expect(prsToTidy(store, new Map())).toEqual([]);
+    const tidied = store.db.query(`SELECT tidied_at IS NOT NULL AS tidied FROM pull_requests WHERE state = 'merged'`);
+    expect(tidied.get()).toEqual({ tidied: 1 });
+    const open = `SELECT head, head_branch, tidied_at, reported FROM pull_requests WHERE state = 'open'`;
+    expect(store.db.query(open).get()).toEqual({
       head: null,
       head_branch: null,
       tidied_at: null,

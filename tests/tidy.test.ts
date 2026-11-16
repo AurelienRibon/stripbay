@@ -143,6 +143,69 @@ describe('tidying up after a pull request', () => {
     ]);
   });
 
+  test('leaves the branch on origin when a commit landed there since the pull request was read', async () => {
+    const shop = workshop();
+    const clone = join(dirname(shop.checkout), 'colleague');
+    git(dirname(shop.checkout), 'clone', '--quiet', '--branch', BRANCH, shop.origin, clone);
+    commit(clone, { 'late.ts': 'pushed by someone else' });
+    git(clone, 'push', '--quiet', 'origin', BRANCH);
+    await mergeAndRest(shop);
+    await tidy(shop);
+    expect(branches(shop.origin)).toContain(BRANCH);
+    expect(journaled(shop.store, shop.id)).toEqual([
+      `Tidied up after PR #1: removed the worktree ${shop.worktree}, the branch ${BRANCH}`,
+    ]);
+  });
+
+  test('leaves a worktree another worktree was made inside of, where git ignores it', async () => {
+    const shop = workshop();
+    git(shop.worktree, 'worktree', 'add', '--quiet', '-b', 'nested', join(shop.worktree, 'node_modules/nested'));
+    commit(shop.worktree, { '.gitignore': 'node_modules\n' });
+    git(shop.worktree, 'push', '--quiet', 'origin', BRANCH);
+    shop.host.set(PR, { head: git(shop.worktree, 'rev-parse', 'HEAD') });
+    await mergeAndRest(shop);
+    await tidy(shop);
+    expect(existsSync(join(shop.worktree, 'node_modules/nested'))).toBe(true);
+    expect(journaled(shop.store, shop.id)).toEqual([
+      `Not tidied up after PR #1: another worktree lives inside ${shop.worktree}`,
+    ]);
+  });
+
+  test('touches nothing of a branch that is not named after a ticket of the pull request', async () => {
+    const shop = workshop();
+    git(shop.worktree, 'branch', '--quiet', '-m', 'develop');
+    git(shop.worktree, 'push', '--quiet', 'origin', 'develop');
+    shop.host.set(PR, { headBranch: 'develop' });
+    await mergeAndRest(shop);
+    expect(await tidy(shop)).toBe(true);
+    expect(existsSync(shop.worktree)).toBe(true);
+    expect(branches(shop.checkout)).toContain('develop');
+    expect(branches(shop.origin)).toContain('develop');
+    expect(journaled(shop.store, shop.id)).toEqual([]);
+  });
+
+  test('is not held up by pull requests that wait for a session to leave their worktree', async () => {
+    const shop = workshop();
+    await mergeAndRest(shop);
+    const sitting = liveMap({ sessionId: 'terminal', cwd: shop.worktree, status: 'idle' });
+    for (let n = 2; n <= 8; n++) {
+      const url = `${GITHUB}/pull/${n}`;
+      shop.host.set(url, { state: 'merged', headBranch: `stoic-1-other-${n}` });
+      writeTx(shop.store, () => linkPr(shop.store, shop.id, url, AGENT, nowIso()));
+    }
+    await syncPrs(
+      shop.store,
+      shop.host,
+      [2, 3, 4, 5, 6, 7, 8].map((n) => `${GITHUB}/pull/${n}`),
+    );
+    shop.store.db.run(`UPDATE pull_requests SET created_at = '2030-01-01' WHERE url != '${PR}'`);
+    rest(shop.store);
+    expect(prsToTidy(shop.store, NO_LIVE)[0]?.url).toBe(PR);
+    await tidy(shop, sitting);
+    const left = shop.store.db.query('SELECT url FROM pull_requests WHERE tidied_at IS NULL ORDER BY url').all();
+    expect(left).toEqual([{ url: PR }, { url: `${GITHUB}/pull/7` }, { url: `${GITHUB}/pull/8` }]);
+  });
+
   test('waits while a session sits in the worktree, whatever it does', async () => {
     const shop = workshop();
     await mergeAndRest(shop);
