@@ -3,6 +3,7 @@ import { getApp } from '../core/apps';
 import { USER } from '../core/context';
 import { DocketError } from '../core/errors';
 import { addEntry } from '../core/journal';
+import { moveTicket } from '../core/move';
 import {
   createTicket,
   deleteTicket,
@@ -14,7 +15,7 @@ import {
 import { TICKET_STATUSES, TICKET_TYPES } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { guarded, json, type ServerContext } from './http';
-import { parseNewEntry, parseNewTicketRequest, parseTicketPatch } from './input';
+import { parseNewEntry, parseNewTicketRequest, parseTicketMove, parseTicketPatch } from './input';
 
 type TicketRequest = BunRequest<'/api/tickets/:id'>;
 
@@ -45,6 +46,14 @@ export function ticketRoutes(ctx: ServerContext) {
       DELETE: guarded(ctx, (req: TicketRequest) => {
         deleteTicket(store, req.params.id);
         return json({ ok: true });
+      }),
+    },
+    // A ticket created in the wrong app goes to the right one, under a new id: the UI follows it there.
+    '/api/tickets/:id/move': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/move'>) => {
+        const { app } = parseTicketMove(await req.json());
+        const ticket = moveTicket(store, req.params.id, app, USER);
+        return json(getTicketDetail(store, ticket.id, ctx.live()));
       }),
     },
     '/api/tickets/:id/events': {

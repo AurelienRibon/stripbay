@@ -3,6 +3,7 @@ import { readCaller } from '../core/context';
 import { openStore } from '../core/db';
 import { DocketError } from '../core/errors';
 import { readLiveSessions } from '../core/live';
+import { moveTicket } from '../core/move';
 import { deleteTicket, getTicket, setStatus, updateTicket } from '../core/tickets';
 import { PRIORITIES, TICKET_STATUSES, TICKET_TYPES, type TicketPatch } from '../core/types';
 import { parseEnum } from '../core/validate';
@@ -46,6 +47,16 @@ export function status(args: string[]): string {
   const after = setStatus(store, before.id, target, caller, values.note);
   if (before.status === after.status) return `${after.id} is already ${after.status}`;
   return `${after.id}: ${before.status} → ${after.status}`;
+}
+
+// docket move <id> <app>
+export function move(args: string[]): string {
+  const { positionals } = parseCommand(args, {});
+  expectPositionals('move', positionals, 2, 2);
+  const store = openStore();
+  const from = getTicket(store, arg(positionals, 0)).id;
+  const moved = moveTicket(store, from, arg(positionals, 1), readCaller());
+  return `Moved ${from} to ${moved.app}: it is ${moved.id} now`;
 }
 
 // docket rm <id> --yes

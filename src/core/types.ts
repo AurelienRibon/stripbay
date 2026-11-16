@@ -165,6 +165,11 @@ export interface TicketPatch {
   branch?: string | null;
 }
 
+// Body of POST /api/tickets/:id/move: the app a ticket created in the wrong one goes to.
+export interface TicketMove {
+  app: string; // App.key
+}
+
 // Row of a ticket list: the ticket plus what the UI needs to render a line without extra requests.
 export interface TicketSummary extends Ticket {
   eventCount: number; // journal entries, system events excluded

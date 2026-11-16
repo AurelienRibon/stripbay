@@ -15,6 +15,7 @@ import {
   type NewApp,
   type NewTicket,
   type TagEdit,
+  type TicketMove,
   type TicketPatch,
   type VoicePatch,
   type VoiceProvider,
@@ -79,6 +80,10 @@ export function parseTicketPatch(body: unknown): TicketPatch {
     tags: optList(fields, 'tags'),
     branch: optNullableText(fields, 'branch'),
   };
+}
+
+export function parseTicketMove(body: unknown): TicketMove {
+  return { app: text(asFields(body), 'app') };
 }
 
 export function parseAgentLaunch(body: unknown): AgentLaunch {

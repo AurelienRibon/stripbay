@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { GitBranch, Trash2 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { isMovable } from '../../../src/core/move-rules';
 import type { TicketDetail } from '../../../src/core/types';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { requestRefresh } from '../composables/live';
+import { visibleApps } from '../composables/privacy';
 import { attempt } from '../composables/toast';
 import { deleteTicket } from '../lib/api';
 import { absoluteTime } from '../lib/time';
 import AgentSection from './AgentSection.vue';
+import MoveMenu from './MoveMenu.vue';
 import PullRequestList from './PullRequestList.vue';
 
 // Who works on it (the agent, started from here, and its sessions), where the work lives (branch, pull
@@ -18,6 +21,8 @@ import PullRequestList from './PullRequestList.vue';
 const props = defineProps<{ ticket: TicketDetail }>();
 
 const router = useRouter();
+// Only while nobody worked on it, and when there is another app to go to.
+const movable = computed(() => isMovable(props.ticket) && visibleApps.value.length > 1);
 const confirming = ref(false);
 const deleting = ref(false);
 
@@ -66,10 +71,13 @@ async function remove(): Promise<void> {
       </dl>
     </section>
 
-    <button type="button" class="btn btn-ghost btn-sm btn-danger delete" @click="confirming = true">
-      <Trash2 />
-      Delete ticket
-    </button>
+    <div class="actions">
+      <MoveMenu v-if="movable" :ticket="ticket" />
+      <button type="button" class="btn btn-ghost btn-sm btn-danger" @click="confirming = true">
+        <Trash2 />
+        Delete ticket
+      </button>
+    </div>
 
     <ConfirmDialog
       :open="confirming"
@@ -151,8 +159,11 @@ dd {
   color: var(--ink-3);
 }
 
-.delete {
-  align-self: flex-start;
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   margin-left: -8px;
 }
 
@@ -165,7 +176,7 @@ dd {
       'agent branch'
       'agent prs'
       'agent dates'
-      'agent delete';
+      'agent actions';
     grid-template-rows: auto auto auto 1fr;
     gap: var(--s4) var(--s8);
   }
@@ -186,8 +197,8 @@ dd {
     grid-area: dates;
   }
 
-  .delete {
-    grid-area: delete;
+  .actions {
+    grid-area: actions;
     align-self: start;
     justify-self: start;
   }

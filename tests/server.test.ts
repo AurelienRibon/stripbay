@@ -165,6 +165,29 @@ describe('HTTP API', () => {
     expect((await fetch(`${base}/api/apps/tmp`, { method: 'DELETE' })).status).toBe(404);
   });
 
+  test('moves a ticket created in the wrong app', async () => {
+    await api('POST', '/api/apps', { key: 'here', name: 'Here', prefix: 'HERE' });
+    await api('POST', '/api/apps', { key: 'there', name: 'There', prefix: 'THERE' });
+    await api('POST', '/api/tickets', { app: 'here', title: 'Wrong app' });
+    const moved = await api<TicketDetail>('POST', '/api/tickets/HERE-1/move', { app: 'there' });
+    expect(moved).toMatchObject({ id: 'THERE-1', app: 'there', title: 'Wrong app' });
+    expect(moved.events.map((event) => event.title)).toContain('Moved from HERE-1 (Here)');
+    const missing = await fetch(`${base}/api/tickets/THERE-1/move`, { method: 'POST', body: '{}' });
+    expect(await missing.json()).toEqual({ error: 'Missing "app"' });
+
+    // Moved while the model rewrites it: the rewrite is for the app it moved to.
+    await api('POST', '/api/tickets', { app: 'here', title: SLOW_MOVED });
+    await api('POST', '/api/tickets/HERE-2/move', { app: 'there' });
+    releaseMoved();
+    const rewritten = await waitForTicket('THERE-2', (ticket) => ticket.title !== SLOW_MOVED);
+    expect(rewritten.body).toStartWith('About There');
+
+    await api('DELETE', '/api/tickets/THERE-1');
+    await api('DELETE', '/api/tickets/THERE-2');
+    await api('DELETE', '/api/apps/here');
+    await api('DELETE', '/api/apps/there');
+  });
+
   test('creates and edits private apps', async () => {
     const created = await api<App>('POST', '/api/apps', { key: 'diary', name: 'Diary', prefix: 'DIA', private: true });
     expect(created.private).toBe(true);
@@ -481,15 +504,19 @@ describe('HTTP API', () => {
   });
 });
 
-// A line the model answers only once the test releases it.
+// Lines the model answers only once the test releases them.
 const SLOW = 'slow to rewrite';
 let releaseSlow = () => {};
 const slowAnswer = new Promise<void>((resolve) => (releaseSlow = resolve));
+const SLOW_MOVED = 'slow to rewrite, moved meanwhile';
+let releaseMoved = () => {};
+const movedAnswer = new Promise<void>((resolve) => (releaseMoved = resolve));
 
 // Rewrites the lines typed in lowercase, in a hurry: it has nothing better than the others.
 const fakeRewriter: TicketRewriter = async (draft) => {
   if (draft.text === 'boom') throw new Error('The model is down');
   if (draft.text === SLOW) await slowAnswer;
+  if (draft.text === SLOW_MOVED) await movedAnswer;
   if (draft.text.charAt(0) !== draft.text.charAt(0).toLowerCase()) return null;
   const chosen = draft.type ? `, a ${draft.type}` : '';
   const author = draft.author === 'user' ? '' : `, by ${draft.author}`;
