@@ -130,6 +130,9 @@ function staying(box: HTMLElement): number {
   align-items: center;
   gap: 9px;
   min-height: 36px;
+  /* While the island changes size, the lines keep their final width, centered: it opens and closes over them
+     (lib/island.ts sets the width). */
+  margin-inline: calc((100% - var(--lines-width, 100%)) / 2);
   padding: 8px 14px 8px 12px;
   border-radius: 16px;
   color: var(--island-ink-2);
