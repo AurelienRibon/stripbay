@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCheck, User } from 'lucide-vue-next';
+import { CheckCheck, LoaderCircle, User } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Artifact, TicketEvent } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
@@ -9,13 +9,14 @@ import { entryMarkdown } from '../lib/entry';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
 import ArtifactList from './ArtifactList.vue';
+import { sessionLabel, type Delivery } from './sessions';
 import SystemLine from './SystemLine.vue';
 
 // One journal entry on the timeline spine. Kinds differ by marker, color and weight; the summary is
 // a panel of its own, the user's comments read as messages, system events as one muted line.
-// `deliveredTo` names the agent sessions the owner's words reached, for a receipt under them. The default slot
-// closes the entry's content: the review actions under the summary being reviewed.
-const props = defineProps<{ event: TicketEvent; deliveredTo?: string[] }>();
+// `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them.
+// The default slot closes the entry's content: the review actions under the summary being reviewed.
+const props = defineProps<{ event: TicketEvent; delivery?: Delivery }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
 const meta = computed(() => KIND_META[props.event.kind]);
@@ -26,7 +27,7 @@ const markerIcon = computed(() => {
   if (props.event.kind !== 'comment') return meta.value.icon;
   return byUser.value ? User : ClaudeMark;
 });
-const receipt = computed(() => new Intl.ListFormat('en').format(props.deliveredTo ?? []));
+const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.to.map(sessionLabel) ?? []));
 </script>
 
 <template>
@@ -63,7 +64,11 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.deliveredT
       />
       <slot />
       <Transition name="receipt">
-        <p v-if="receipt" class="receipt" title="Its docket claim passed it on: the agent has it">
+        <p v-if="delivery?.pending" class="receipt" title="Its docket claim is passing it on to the agent">
+          <LoaderCircle class="spinner" aria-hidden="true" />
+          Delivering to <strong>{{ receipt }}</strong>
+        </p>
+        <p v-else-if="delivery" class="receipt" title="Its docket claim passed it on: the agent has it">
           <CheckCheck aria-hidden="true" />
           Delivered to <strong>{{ receipt }}</strong>
         </p>
@@ -190,6 +195,17 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.deliveredT
   height: 14px;
   color: var(--green);
   stroke-width: 2.2;
+}
+
+.receipt .spinner {
+  color: var(--ink-3);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .receipt strong {

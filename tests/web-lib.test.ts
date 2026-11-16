@@ -28,8 +28,17 @@ describe('web helpers', () => {
     const caught = ticketSession('caught-up', 4);
     const behind = ticketSession('behind', 2);
     expect(latestDelivery(events, [behind])).toBeNull();
-    expect(latestDelivery(events, [caught, behind])).toEqual({ eventId: 3, to: [caught] });
+    expect(latestDelivery(events, [caught, behind])).toEqual({ eventId: 3, to: [caught], pending: false });
     expect(latestDelivery([event(1, 'system')], [caught])).toBeNull();
+  });
+
+  test('words no session has yet are on their way to the sessions listening, delivered once one has them', () => {
+    const events = [event(1, 'comment'), event(2, 'progress', 'agent'), event(3, 'comment')];
+    const listening = { ...ticketSession('listening', 2), listening: true };
+    const ended = ticketSession('ended', 2);
+    expect(latestDelivery(events, [listening, ended])).toEqual({ eventId: 3, to: [listening], pending: true });
+    const caught = ticketSession('caught-up', 3);
+    expect(latestDelivery(events, [listening, caught])).toEqual({ eventId: 3, to: [caught], pending: false });
   });
 });
 
