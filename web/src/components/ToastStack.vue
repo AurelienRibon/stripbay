@@ -90,12 +90,15 @@ function staying(box: HTMLElement): number {
 </template>
 
 <style scoped>
-/* Top center of the page, beside the sidebar. The band lets clicks through, only the island takes them. */
+/* Top center of the page shown (beside the sidebar where anchors are not supported). The band lets clicks
+   through, only the island takes them. */
 .band {
   position: fixed;
   top: var(--s3);
   right: 0;
   left: var(--sidebar-width);
+  right: anchor(--page right, 0px);
+  left: anchor(--page left, var(--sidebar-width));
   z-index: 10;
   display: flex;
   justify-content: center;
