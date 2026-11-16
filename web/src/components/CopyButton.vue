@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Check, Copy } from 'lucide-vue-next';
 import { ref } from 'vue';
-import { showToast } from '../composables/toast';
+import { copyText } from '../composables/clipboard';
 
 // Copies `text`; the icon turns into a check for a moment to confirm.
 const props = defineProps<{ text: string; label?: string; title?: string }>();
@@ -10,12 +10,7 @@ const copied = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 async function copy(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(props.text);
-  } catch {
-    showToast('Could not copy: the browser refused clipboard access.', 'error');
-    return;
-  }
+  if (!(await copyText(props.text))) return;
   copied.value = true;
   clearTimeout(timer);
   timer = setTimeout(() => (copied.value = false), 1400);

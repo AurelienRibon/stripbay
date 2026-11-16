@@ -22,6 +22,7 @@ import { addEntry, fetchTicket, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
 import ContextPanel from '../ticket/ContextPanel.vue';
+import CopyableId from '../ticket/CopyableId.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
 import InlineTitle from '../ticket/InlineTitle.vue';
 import { artifactsOf, isMedia } from '../ticket/media';
@@ -152,7 +153,7 @@ function openArtifact(artifact: Artifact): void {
               {{ app.name }}
             </RouterLink>
             <span class="sep">/</span>
-            <span class="num id">{{ ticket.id }}</span>
+            <CopyableId :id="ticket.id" />
           </nav>
           <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
           <div class="fields">
