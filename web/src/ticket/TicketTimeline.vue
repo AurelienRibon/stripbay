@@ -5,13 +5,13 @@ import type { Artifact, TicketDetail, TicketSession } from '../../../src/core/ty
 import ReviewActions from '../components/ReviewActions.vue';
 import { useLeaveTicket } from '../composables/leave';
 import AgentTicker from './AgentTicker.vue';
-import { latestDelivery, sessionLabel } from './sessions';
+import { latestDelivery, sessionLabel, workingSession } from './sessions';
 import TimelineEntry from './TimelineEntry.vue';
 
 // The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
 // that arrive live are briefly highlighted, and the owner's latest words say which sessions they reached.
 // A ticket in review carries its review actions under its latest summary too, where the owner ends reading it.
-// While an agent holds the ticket, a ticker at the bottom says what it does now.
+// While an agent is at work on the ticket, in doing or not, a ticker at the bottom says what it does now.
 const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 const leave = useLeaveTicket();
@@ -34,7 +34,7 @@ const reviewedSummaryId = computed(() => {
   return props.ticket.events.findLast((event) => event.kind === 'summary')?.id ?? null;
 });
 
-const holder = computed(() => props.ticket.sessions.find((session) => session.claimed && session.live) ?? null);
+const working = computed(() => workingSession(props.ticket.sessions));
 const lastMessageAt = computed(() => props.ticket.events.at(-1)?.createdAt ?? props.ticket.createdAt);
 
 const rows = computed(() => {
@@ -81,7 +81,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
         <ReviewActions v-if="row.event.id === reviewedSummaryId" :ticket="ticket" :leave="leave" class="actions" />
       </TimelineEntry>
     </template>
-    <AgentTicker v-if="holder" :key="holder.sessionId" :session="holder" :message-at="lastMessageAt" />
+    <AgentTicker v-if="working" :key="working.sessionId" :session="working" :message-at="lastMessageAt" />
   </ol>
 </template>
 

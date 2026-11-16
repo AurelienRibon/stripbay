@@ -72,7 +72,9 @@ export function workedOn(store: Store, ticketId: string, sessionId: string): boo
 export function sessionsByTicket(store: Store, ticketIds: string[], live: LiveMap): Map<string, TicketSession[]> {
   const rows = store.db
     .query<SessionRow, [string]>(
-      `SELECT sessions.*, tickets.claimed_session IS sessions.session_id AS claimed
+      `SELECT sessions.*, tickets.claimed_session IS sessions.session_id AS claimed,
+         EXISTS (SELECT 1 FROM tickets other
+           WHERE other.claimed_session = sessions.session_id AND other.id != sessions.ticket_id) AS claimed_elsewhere
        FROM sessions JOIN tickets ON tickets.id = sessions.ticket_id
        WHERE ticket_id IN (SELECT value FROM json_each(?))
        ORDER BY last_seen_at DESC, sessions.rowid DESC`,
@@ -120,6 +122,7 @@ interface SessionRow {
   last_seen_at: string;
   seen_event: number;
   claimed: number; // 0 or 1
+  claimed_elsewhere: number; // 0 or 1
   listener_pid: number | null;
 }
 
@@ -136,6 +139,7 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
     seenEventId: row.seen_event,
     listening: isListening(row.listener_pid),
     claimed: row.claimed === 1,
+    claimedElsewhere: row.claimed_elsewhere === 1,
     live: running ? liveState(running) : null,
   };
 }

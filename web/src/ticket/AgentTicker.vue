@@ -20,7 +20,7 @@ import { useResource } from '../composables/resource';
 import { fetchSessionActivity } from '../lib/api';
 import { tickerLines, type TickerIcon } from '../lib/ticker';
 
-// What the agent holding the ticket does now, at the bottom of the timeline: the step it runs, under the three
+// What the agent at work on the ticket does now, at the bottom of the timeline: the step it runs, under the three
 // before it fading out, since the last message above. Read from its transcript every few seconds: the agent
 // reports nothing for it.
 const props = defineProps<{ session: TicketSession; messageAt: string }>();

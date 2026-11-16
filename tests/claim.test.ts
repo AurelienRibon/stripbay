@@ -19,6 +19,19 @@ describe('claim', () => {
     expect(detail.events.at(-1)).toMatchObject({ kind: 'system', title: 'Status: todo → doing', sessionId: 's1' });
   });
 
+  test('tells the other tickets of the session that it holds one elsewhere', () => {
+    const store = testStore();
+    const reviewed = createTicket(store, { app: 'stoic', title: 'reviewed' }, USER).id;
+    const next = createTicket(store, { app: 'stoic', title: 'next' }, USER).id;
+    claimTicket(store, reviewed, agent('s1'), NO_LIVE);
+    setStatus(store, reviewed, 'review', agent('s1'));
+    const session = (id: string) => getTicketDetail(store, id, NO_LIVE).sessions[0];
+    expect(session(reviewed)).toMatchObject({ claimed: false, claimedElsewhere: false });
+    claimTicket(store, next, agent('s1'), NO_LIVE);
+    expect(session(reviewed)).toMatchObject({ claimed: false, claimedElsewhere: true });
+    expect(session(next)).toMatchObject({ claimed: true, claimedElsewhere: false });
+  });
+
   test('by the same session again is a no-op', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);

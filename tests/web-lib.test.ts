@@ -15,7 +15,7 @@ import type {
   TicketSession,
 } from '../src/core/types';
 import { ciRepair, mergeProgress, prFacts, prTone, type Fact } from '../web/src/lib/prs';
-import { latestDelivery, resumeCommand } from '../web/src/ticket/sessions';
+import { latestDelivery, resumeCommand, workingSession } from '../web/src/ticket/sessions';
 
 describe('web helpers', () => {
   test('the resume command quotes the directory and the session id', () => {
@@ -39,6 +39,27 @@ describe('web helpers', () => {
     expect(latestDelivery(events, [listening, ended])).toEqual({ eventId: 3, to: [listening], pending: true });
     const caught = ticketSession('caught-up', 3);
     expect(latestDelivery(events, [listening, caught])).toEqual({ eventId: 3, to: [caught], pending: false });
+  });
+});
+
+describe('the session at work on a ticket', () => {
+  const live = running('busy');
+  const holding = { ...ticketSession('holding', 0), claimed: true, live };
+  const listening = { ...ticketSession('listening', 0), listening: true, live };
+
+  test('is the running one the ticket is in doing for', () => {
+    expect(workingSession([listening, holding])).toBe(holding);
+    expect(workingSession([{ ...holding, live: null }])).toBeNull();
+  });
+
+  test('is the running one listening on a ticket nobody holds: it fixes a merge without taking the ticket', () => {
+    expect(workingSession([ticketSession('ended', 0), listening])).toBe(listening);
+    expect(workingSession([{ ...listening, live: null }])).toBeNull();
+    expect(workingSession([{ ...ticketSession('deaf', 0), live }])).toBeNull();
+  });
+
+  test('is not one listening while it holds another ticket: its steps are for that one', () => {
+    expect(workingSession([{ ...listening, claimedElsewhere: true }])).toBeNull();
   });
 });
 
@@ -185,6 +206,7 @@ function ticketSession(sessionId: string, seenEventId: number): TicketSession {
     seenEventId,
     listening: false,
     claimed: false,
+    claimedElsewhere: false,
     live: null,
   };
 }
