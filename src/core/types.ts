@@ -331,6 +331,13 @@ export interface SessionActivity {
   status: string; // as on LiveState
   apiError: ApiError | null; // as on LiveState
   steps: AgentStep[]; // its last steps, oldest first
+  turn: AgentTurn; // its latest turn
+}
+
+// A turn of a session: from the prompt or the notification that woke it up, until it rests.
+export interface AgentTurn {
+  startedAt: string | null; // null when it began before the steps read, which are all its own then
+  endedAt: string | null; // null while it runs, or when it was cut short
 }
 
 // A tool the agent called, or a thought that took it a while.

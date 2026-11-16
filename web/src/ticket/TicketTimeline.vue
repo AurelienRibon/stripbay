@@ -35,6 +35,7 @@ const reviewedSummaryId = computed(() => {
 });
 
 const holder = computed(() => props.ticket.sessions.find((session) => session.claimed && session.live) ?? null);
+const lastMessageAt = computed(() => props.ticket.events.at(-1)?.createdAt ?? props.ticket.createdAt);
 
 const rows = computed(() => {
   const { events, sessions } = props.ticket;
@@ -80,7 +81,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
         <ReviewActions v-if="row.event.id === reviewedSummaryId" :ticket="ticket" :leave="leave" class="actions" />
       </TimelineEntry>
     </template>
-    <AgentTicker v-if="holder" :key="holder.sessionId" :session="holder" />
+    <AgentTicker v-if="holder" :key="holder.sessionId" :session="holder" :message-at="lastMessageAt" />
   </ol>
 </template>
 

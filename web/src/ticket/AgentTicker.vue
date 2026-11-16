@@ -21,8 +21,9 @@ import { fetchSessionActivity } from '../lib/api';
 import { tickerLines, type TickerIcon } from '../lib/ticker';
 
 // What the agent holding the ticket does now, at the bottom of the timeline: the step it runs, under the three
-// before it fading out. Read from its transcript every few seconds: the agent reports nothing for it.
-const props = defineProps<{ session: TicketSession }>();
+// before it fading out, since the last message above. Read from its transcript every few seconds: the agent
+// reports nothing for it.
+const props = defineProps<{ session: TicketSession; messageAt: string }>();
 
 const POLL_MS = 2000;
 const ICONS: Record<TickerIcon, Component> = {
@@ -53,7 +54,9 @@ const poll = () => {
 const timers = [setInterval(() => (now.value = Date.now()), 1000), setInterval(poll, POLL_MS)];
 onUnmounted(() => timers.forEach(clearInterval));
 
-const lines = computed(() => (data.value ? tickerLines(data.value, props.session.listening, now.value) : []));
+const lines = computed(() =>
+  data.value ? tickerLines(data.value, props.session.listening, props.messageAt, now.value) : [],
+);
 const tone = computed(() => lines.value.at(-1)?.tone);
 </script>
 
