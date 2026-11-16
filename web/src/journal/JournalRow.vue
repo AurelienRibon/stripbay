@@ -119,6 +119,7 @@ defineEmits<{ toggle: [] }>();
   color: var(--ink-3);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .chevron {
@@ -151,12 +152,23 @@ defineEmits<{ toggle: [] }>();
   font-size: var(--text-xs);
 }
 
+.meta > span {
+  white-space: nowrap;
+}
+
+/* Only the ticket's title gives way to the width, its id stays whole. */
 .ticket-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   max-width: 420px;
   color: var(--ink-2);
+}
+
+.ticket-link .num {
+  flex: none;
+  white-space: nowrap;
 }
 
 .ticket-link:hover {
