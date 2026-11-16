@@ -1,6 +1,7 @@
 import { nowIso } from '../core/db';
-import type { UpdateStatus } from '../core/types';
-import { changedPaths, headOf, pullMain } from './checkout';
+import { failureDetail, type JournalNote } from '../core/docket-journal';
+import type { JournalKind, UpdateStatus } from '../core/types';
+import { changedPaths, commitsBetween, headOf, pullMain } from './checkout';
 
 // Keeps the running server on origin/main: when the main branch moves, the checkout is fast-forwarded,
 // then whatever the new commits touched is brought into service.
@@ -10,60 +11,72 @@ export interface Updater {
   stop(): void;
 }
 
-// What bringing a commit into service takes. Each step rejects with a one-line reason.
+// What bringing a commit into service takes. Each step rejects with a one-line reason, and all its command said
+// as the detail. The install and the build resolve to what their command said.
 export interface UpdateSteps {
-  install(where: 'root' | 'web'): Promise<void>;
-  buildWeb(): Promise<void>; // leaves the UI in service untouched when it fails
+  install(where: 'root' | 'web'): Promise<string>;
+  buildWeb(): Promise<string>; // leaves the UI in service untouched when it fails
   preflight(): Promise<void>; // proves the new server code starts, and upgrades the database
   restart(): Promise<void>; // the real one never returns: the process is replaced
 }
 
-const CHECK_EVERY_MS = 60_000;
+export interface UpdaterHooks {
+  onChange: () => void; // the status changed
+  journal: (note: JournalNote) => void; // each step taken, and what stops the update
+}
+
+export const CHECK_EVERY_MS = 60_000;
 const ROOT_DEPS = ['package.json', 'bun.lock'];
 const WEB_DEPS = ['web/package.json', 'web/bun.lock'];
 
 export function startUpdater(
   root: string,
   steps: UpdateSteps,
-  onChange: () => void,
+  { onChange, journal }: UpdaterHooks,
   everyMs = CHECK_EVERY_MS,
 ): Updater {
   let served = ''; // the commit this process has in service: the one checked out when it started
   let failed: string | null = null; // a commit that could not be brought into service: not tried again
   let status: UpdateStatus = { state: 'current', message: '', commit: served, checkedAt: null };
   let running: Promise<void> | null = null;
+  const note: Note = (kind, title, detail = '') => journal({ source: 'update', kind, title, detail });
 
+  // A blocked update is journaled when it starts being blocked, or for another reason: not at every check.
   const set = (state: UpdateStatus['state'], message = ''): void => {
     const first = status.checkedAt === null;
     const changed = status.state !== state || status.message !== message || status.commit !== served;
     status = { state, message, commit: served, checkedAt: nowIso() };
     if (changed && !(first && state === 'current')) onChange(); // starting up to date is no news
+    if (changed && state === 'blocked') note('problem', `Update blocked: ${message}`);
   };
 
   // Whoever moved the checkout, this pull or someone else, the new commit is brought into service.
   const update = async (): Promise<void> => {
     served ||= await headOf(root);
-    const blocker = await pullMain(root);
+    const blocker = await pullMain(root, (output) => note('problem', 'Could not fetch origin/main', output));
     if (blocker) return set('blocked', blocker);
     const head = await headOf(root);
     if (head === served) return set('current');
     if (head === failed) return;
     set('updating');
     failed = head;
+    note('action', `New version on main: ${short(head)}`, await commitsBetween(root, served, head));
     try {
-      await bringIntoService(root, steps, served, head);
+      await bringIntoService(root, steps, served, head, note);
       served = head;
       failed = null;
       set('current');
     } catch (error) {
-      set('failed', error instanceof Error ? error.message : String(error));
+      const message = error instanceof Error ? error.message : String(error);
+      note('problem', `Update to ${short(head)} failed: ${message}`, failureDetail(error));
+      set('failed', message);
     }
   };
 
   // One at a time: a check asked while one runs gets that one. It never rejects.
   const check = (): Promise<void> =>
     (running ??= update()
-      .catch((error: unknown) => console.error('Update check failed:', error))
+      .catch((error: unknown) => note('problem', 'Update check failed', failureDetail(error)))
       .finally(() => (running = null)));
   const timer = setInterval(() => void check(), everyMs);
   void check();
@@ -71,16 +84,24 @@ export function startUpdater(
   return { status: () => status, check, stop: () => clearInterval(timer) };
 }
 
-// Does only what the commits between `from` and `to` call for. The UI imports its types and rules from
-// src/core, so a change there rebuilds it too.
-async function bringIntoService(root: string, steps: UpdateSteps, from: string, to: string): Promise<void> {
+type Note = (kind: JournalKind, title: string, detail?: string) => void;
+
+// Does only what the commits between `from` and `to` call for, and journals each step. The UI imports its types
+// and rules from src/core, so a change there rebuilds it too.
+async function bringIntoService(root: string, steps: UpdateSteps, from: string, to: string, note: Note): Promise<void> {
   const paths = await changedPaths(root, from, to);
   const touched = (...prefixes: string[]) => paths.some((path) => prefixes.some((prefix) => path.startsWith(prefix)));
   const rootDeps = paths.some((path) => ROOT_DEPS.includes(path));
-  if (rootDeps) await steps.install('root');
-  if (paths.some((path) => WEB_DEPS.includes(path))) await steps.install('web');
-  if (touched('web/', 'src/core/')) await steps.buildWeb();
-  if (!touched('src/') && !rootDeps) return;
+  if (rootDeps) note('action', 'Installed the dependencies', await steps.install('root'));
+  if (paths.some((path) => WEB_DEPS.includes(path)))
+    note('action', 'Installed the dependencies of the UI', await steps.install('web'));
+  if (touched('web/', 'src/core/')) note('action', 'Built the UI', await steps.buildWeb());
+  if (!touched('src/') && !rootDeps) return note('action', `In service: ${short(to)}`);
   await steps.preflight();
+  note('action', `Restarting on ${short(to)}`, 'The new server code starts, and the database is ready for it.');
   await steps.restart();
+}
+
+function short(commit: string): string {
+  return commit.slice(0, 7);
 }

@@ -34,7 +34,6 @@ export function uiVersion(webDist: string): string {
 // again by itself; any other server starts its successor before leaving. A request that will not end
 // does not hold the restart back: leaving frees the port anyway.
 export async function relaunch(server: RunningServer, home: string): Promise<never> {
-  console.log('Restarting on the new version');
   await Promise.race([server.stop(), Bun.sleep(STOP_TIMEOUT_MS)]);
   if (!isLaunchdJob()) spawnServer(home, server.port);
   process.exit(0);

@@ -4,6 +4,7 @@ import { scheduleBackups } from '../core/backup';
 import type { BranchNamer } from '../core/branch-name';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
+import { recordJournal } from '../core/docket-journal';
 import type { AgentLauncher } from '../core/launch';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import type { PrHost } from '../core/pr-sync';
@@ -59,7 +60,12 @@ export function startServer(options: ServerOptions): RunningServer {
   const { store, selfUpdateRoot: root } = options;
   const changes = watchChanges(store.db);
   const restart = () => relaunch(running, store.home);
-  const updater = root ? startUpdater(root, updateSteps(root, store.home, restart), changes.notify) : null;
+  const updater = root
+    ? startUpdater(root, updateSteps(root, store.home, restart), {
+        onChange: changes.notify,
+        journal: (note) => recordJournal(store, note),
+      })
+    : null;
   // A pull request Docket merges may be one of its own: the update does not wait for the next check.
   const checkForUpdate = () => void updater?.check();
   const live = cachedLiveSessions(LIVE_CACHE_MS);
