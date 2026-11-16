@@ -246,7 +246,9 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
   color: var(--ink);
 }
 
+/* The frame stops where its text does: the 72ch of the prose, plus its own padding and border. */
 .kind-question .content {
+  max-width: calc(72ch + 30px);
   margin-top: -2px;
   padding: 10px 14px 12px;
   border: 1px solid var(--amber-line);
