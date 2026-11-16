@@ -4,6 +4,7 @@ import { injectNonBreakingSpaces } from '../web/src/lib/format';
 import { liveStatus } from '../web/src/lib/live-status';
 import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
+import { springAt } from '../web/src/lib/spring';
 import { tooltipSpot } from '../web/src/lib/tooltip-spot';
 import type {
   ApiError,
@@ -237,3 +238,11 @@ function approvedPr(mergeBlocker: string, fixingSince: string | null): PullReque
     refreshError: null,
   };
 }
+
+describe('spring', () => {
+  test('its first swing goes the overshoot past its rest, and it settles there', () => {
+    const swing = Math.max(...Array.from({ length: 1000 }, (_, i) => springAt(0.24, i / 1000)));
+    expect(swing).toBeCloseTo(1.24, 3);
+    expect(springAt(0.24, 1)).toBeCloseTo(1, 2);
+  });
+});

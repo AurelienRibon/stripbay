@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ChevronRight, CircleAlert, Info } from 'lucide-vue-next';
-import { computed, onBeforeUpdate, onUpdated, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { visibleAppOfTicketId } from '../composables/privacy';
 import { dismissToast, holdToasts, releaseToasts, toasts, type Toast } from '../composables/toast';
-import { appear, lineIn, lineOut, resizeFrom, shake, stopVanishing, vanish } from '../lib/island';
+import { appear, lineIn, lineOut, resizeFrom, stopVanishing, vanish } from '../lib/island';
 import AppDot from './AppDot.vue';
 
 // The toasts share one dark island at the top center of the page, a line each, the newest on top. The island
@@ -13,16 +13,29 @@ import AppDot from './AppDot.vue';
 const island = ref<HTMLElement>();
 const lines = computed(() => [...toasts.value].reverse().map((toast) => ({ toast, color: appColor(toast) })));
 
-// Its size before an update, to glide to the one after. Null while it is hidden: the first line makes it appear.
+// What gives the island its size: the toasts it shows and what they say. Watched rather than the renders, which
+// are the TransitionGroup's, and rather than the lines, rebuilt whenever the colors of the apps refresh.
+const shape = computed(() => toasts.value.map((toast) => `${toast.id} ${toast.message}`).join('\n'));
+
+// Its size before the shape changes, to glide to the one after. Null while it is hidden: the first line makes it
+// appear.
 let before: DOMRect | null = null;
 
-onBeforeUpdate(() => {
-  before = island.value && staying(island.value) > 0 ? island.value.getBoundingClientRect() : null;
-});
+watch(
+  shape,
+  () => {
+    before = island.value && staying(island.value) > 0 ? island.value.getBoundingClientRect() : null;
+  },
+  { flush: 'pre' },
+);
 
-onUpdated(() => {
-  if (island.value && before) resizeFrom(island.value, before);
-});
+watch(
+  shape,
+  () => {
+    if (island.value && before && staying(island.value) > 0) resizeFrom(island.value, before);
+  },
+  { flush: 'post' },
+);
 
 function onEnter(line: Element, done: () => void): void {
   const box = island.value;
@@ -31,7 +44,6 @@ function onEnter(line: Element, done: () => void): void {
   for (const leaving of box.querySelectorAll('[data-leaving]')) leaving.classList.add('gone');
   const first = staying(box) === 1;
   void (first ? appear(box, line) : lineIn(line)).then(done);
-  if (line.classList.contains('error')) shake(box, first ? 560 : 160);
 }
 
 function onLeave(line: Element, done: () => void): void {
@@ -118,6 +130,15 @@ function staying(box: HTMLElement): number {
     0 2px 6px -2px rgb(0 0 0 / 0.2);
   overflow: hidden;
   pointer-events: auto;
+  translate: 0 calc(var(--give) / 2);
+}
+
+/* What the island's height lacks of its new size as it swings around it (lib/island.ts animates it): it moves down
+   by half of it and its lines back up as much, so that both its edges swing evenly around the text. */
+@property --give {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
 }
 
 .island:not(:has(.toast)) {
@@ -133,6 +154,7 @@ function staying(box: HTMLElement): number {
   /* While the island changes size, the lines keep their final width, centered: it opens and closes over them
      (lib/island.ts sets the width). */
   margin-inline: calc((100% - var(--lines-width, 100%)) / 2);
+  translate: 0 calc(var(--give) / -2);
   padding: 8px 14px 8px 12px;
   border-radius: 16px;
   color: var(--island-ink-2);
