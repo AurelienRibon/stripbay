@@ -105,7 +105,7 @@ const plan = computed(() => {
 
 .meta {
   flex: 1;
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .gauge.is-amber .meta {
