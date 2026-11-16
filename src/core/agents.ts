@@ -31,7 +31,7 @@ export function listAgents(store: Store, live: LiveMap, now: number = Date.now()
 // Agents page shows it in.
 export function workingByApp(store: Store, live: LiveMap): Map<string, number> {
   const busy = [...live.values()].filter((session) => session.status === BUSY);
-  const firstApps = firstTicketApps(store, busy.map(({ sessionId }) => sessionId));
+  const firstApps = firstTicketApps(store, busy);
   const counts = new Map<string, number>();
   for (const { sessionId, cwd } of busy) {
     const app = agentApp(store, firstApps.get(sessionId), cwd);
@@ -79,13 +79,13 @@ function ticketRows(store: Store, running: string[], endedSince: string): Ticket
 }
 
 // The app of the first ticket of each session that has one, by session id.
-function firstTicketApps(store: Store, sessionIds: string[]): Map<string, string> {
+function firstTicketApps(store: Store, sessions: RunningSession[]): Map<string, string> {
   const rows = store.db
     .query<{ session_id: string; app: string }, [string]>(
       `SELECT s.session_id, t.app FROM sessions s JOIN tickets t ON t.id = s.ticket_id
        WHERE s.session_id IN (SELECT value FROM json_each(?)) ORDER BY ${TICKET_ORDER}`,
     )
-    .all(JSON.stringify(sessionIds));
+    .all(JSON.stringify(sessions.map((session) => session.sessionId)));
   const apps = new Map<string, string>();
   for (const row of rows) if (!apps.has(row.session_id)) apps.set(row.session_id, row.app);
   return apps;
