@@ -54,6 +54,11 @@ export function absoluteTime(iso: string): string {
   });
 }
 
+// The time of day only: "15:28".
+export function clockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
