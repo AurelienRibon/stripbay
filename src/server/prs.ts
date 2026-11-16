@@ -1,7 +1,7 @@
 import type { BunRequest } from 'bun';
+import { getApp } from '../core/apps';
 import type { Store } from '../core/db';
 import { closePr, syncPrs, type PrHost } from '../core/pr-sync';
-import { getApp } from '../core/apps';
 import { getPr, prsToClose, prsToWatch, ticketPrs } from '../core/prs';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import { pullMain } from '../update/checkout';
