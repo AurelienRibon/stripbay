@@ -17,12 +17,12 @@ import { holdPage } from '../composables/pageReady';
 import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
-import { attempt, showToast } from '../composables/toast';
-import { copyText } from '../composables/clipboard';
+import { attempt } from '../composables/toast';
 import { addEntry, fetchTicket, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
 import ContextPanel from '../ticket/ContextPanel.vue';
+import CopyableId from '../ticket/CopyableId.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
 import InlineTitle from '../ticket/InlineTitle.vue';
 import { artifactsOf, isMedia } from '../ticket/media';
@@ -102,10 +102,6 @@ function openArtifact(artifact: Artifact): void {
   else if (artifact.kind === 'link') window.open(artifact.url, '_blank', 'noopener');
   else window.location.assign(artifact.url);
 }
-
-async function copyId(id: string): Promise<void> {
-  if (await copyText(id)) showToast(`Copied ${id}`);
-}
 </script>
 
 <template>
@@ -157,9 +153,7 @@ async function copyId(id: string): Promise<void> {
               {{ app.name }}
             </RouterLink>
             <span class="sep">/</span>
-            <button type="button" class="num id" :title="`Copy ${ticket.id}`" @click="copyId(ticket.id)">
-              {{ ticket.id }}
-            </button>
+            <CopyableId :id="ticket.id" />
           </nav>
           <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
           <div class="fields">
@@ -347,20 +341,6 @@ async function copyId(id: string): Promise<void> {
 
 .sep {
   color: var(--ink-4);
-}
-
-/* Double-clicking the id selects half of it, at the hyphen: a click copies it whole. */
-.id {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.id:hover {
-  color: var(--ink);
 }
 
 .fields {
