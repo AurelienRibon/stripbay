@@ -97,8 +97,8 @@ const BLUR_IN = [
   { opacity: 1, filter: 'blur(0)' },
 ];
 
-// The island's size once settled, its lines held at that width while it swings around it: the island clips
-// their text rather than reflow it at each swing.
+// The island's size once settled, its lines held at that width and in place while it swings around them: it
+// opens and closes over their text rather than reflow it.
 function holdLines(island: HTMLElement): DOMRect {
   freeLines(island);
   const settled = island.getBoundingClientRect();
