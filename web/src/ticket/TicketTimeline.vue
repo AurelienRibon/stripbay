@@ -41,12 +41,11 @@ const rows = computed(() => {
     const takesOver = event.author === 'agent' && event.sessionId !== null && event.sessionId !== current;
     if (takesOver) current = event.sessionId;
     const session = takesOver && event.sessionId ? (byId.get(event.sessionId) ?? null) : null;
-    const deliveredTo = event.id === delivery?.eventId ? delivery.to.map(sessionLabel) : undefined;
     return {
       event,
       divider: takesOver ? dividerLabel(event.sessionId, session) : null,
       branch: session?.branch,
-      deliveredTo,
+      delivery: event.id === delivery?.eventId ? delivery : undefined,
     };
   });
 });
@@ -69,7 +68,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
       </li>
       <TimelineEntry
         :event="row.event"
-        :delivered-to="row.deliveredTo"
+        :delivery="row.delivery"
         :class="{ fresh: fresh.has(row.event.id) }"
         @media="emit('media', $event)"
         @report="emit('report', $event)"
