@@ -17,7 +17,7 @@ defineEmits<{ toggle: [] }>();
   <div :id="`journal-${entry.id}`" :class="['row', entry.kind, { open, linked }]">
     <button type="button" class="line" :aria-expanded="open" @click="$emit('toggle')">
       <time class="time num" :datetime="entry.at" :title="absoluteTime(entry.at)">{{ clockSeconds(entry.at) }}</time>
-      <span class="source">{{ entry.source }}</span>
+      <span class="source" :data-source="entry.source">{{ entry.source }}</span>
       <span class="title truncate">
         {{ entry.title }}
         <span v-if="entry.count > 1" class="count num" :title="`Since ${absoluteTime(entry.firstAt)}`">
@@ -95,12 +95,39 @@ defineEmits<{ toggle: [] }>();
   color: var(--ink-3);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+/* A color per source, shared by the ones that work together. Red stays for problems. */
+.source[data-source='server'] {
+  color: var(--ink-2);
+}
+.source[data-source='update'],
+.source[data-source='checkouts'] {
+  color: var(--teal);
+}
+.source[data-source='prs'] {
+  color: var(--blue);
+}
+.source[data-source='tidy'],
+.source[data-source='cleanup'] {
+  color: var(--green);
+}
+.source[data-source='agents'] {
+  color: var(--claude);
+}
+.source[data-source='rewrite'] {
+  color: var(--violet);
+}
+.source[data-source='notify'] {
+  color: var(--amber);
 }
 
 .title {
   font-size: var(--text-sm);
 }
 
+.problem .time,
 .problem .title,
 .problem .source {
   color: var(--red);
