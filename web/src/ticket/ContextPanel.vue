@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { GitBranch, Trash2 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { isMovable } from '../../../src/core/move-rules';
 import type { TicketDetail } from '../../../src/core/types';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { requestRefresh } from '../composables/live';
-import { visibleApps } from '../composables/privacy';
 import { attempt } from '../composables/toast';
 import { deleteTicket } from '../lib/api';
 import { absoluteTime } from '../lib/time';
@@ -21,8 +19,6 @@ import PullRequestList from './PullRequestList.vue';
 const props = defineProps<{ ticket: TicketDetail }>();
 
 const router = useRouter();
-// Only while nobody worked on it, and when there is another app to go to.
-const movable = computed(() => isMovable(props.ticket) && visibleApps.value.length > 1);
 const confirming = ref(false);
 const deleting = ref(false);
 
@@ -72,7 +68,7 @@ async function remove(): Promise<void> {
     </section>
 
     <div class="actions">
-      <MoveMenu v-if="movable" :ticket="ticket" />
+      <MoveMenu :ticket="ticket" />
       <button type="button" class="btn btn-ghost btn-sm btn-danger" @click="confirming = true">
         <Trash2 />
         Delete ticket
