@@ -99,8 +99,7 @@ async function attach(files: File[]): Promise<boolean> {
 function openArtifact(artifact: Artifact): void {
   if (isMedia(artifact)) mediaOverlay.open(String(artifact.id));
   else if (artifact.kind === 'html') reportOverlay.open(String(artifact.id));
-  else if (artifact.kind === 'link') window.open(artifact.url, '_blank', 'noopener');
-  else window.location.assign(artifact.url);
+  else window.open(artifact.url, '_blank', 'noopener');
 }
 </script>
 
