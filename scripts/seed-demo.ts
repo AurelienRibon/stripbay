@@ -16,6 +16,7 @@ import { createTicket, setStatus } from '../src/core/tickets';
 import type { AgentLaunch, AgentSetup } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { makeAssets, type AssetName } from './demo/assets';
+import { seedJournal } from './demo/journal';
 import { DEMO_PRS, demoPrsFile } from './demo/prs';
 import {
   DEMO_APPS,
@@ -61,6 +62,7 @@ for (const app of DEMO_APPS) createApp(store, { ...app, paths: [projectDir(app.k
 const ids = new Map<DemoTicket, string>();
 const actions = DEMO_TICKETS.flatMap(schedule).sort((a, b) => a.at - b.at);
 for (const action of actions) play(store, action, ids, asset);
+seedJournal(store); // backdated: before the pull requests read now journal anything
 await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
 for (const [launch, times] of DEMO_LAUNCHES) for (let i = 0; i < times; i++) recordLaunch(store, launch);

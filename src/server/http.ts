@@ -74,9 +74,10 @@ export function json(data: unknown, status = 200): Response {
   return Response.json(data, { status });
 }
 
-// `journaled: true` says Docket's journal tells the rest of the failure.
+// `journal: <entry id>` names the entry of Docket's journal that tells the rest of the failure.
 export function errorResponse(error: unknown): Response {
-  if (error instanceof JournaledError) return json({ error: error.message, journaled: true }, STATUS_BY_KIND.failed);
+  if (error instanceof JournaledError)
+    return json({ error: error.message, journal: error.entryId }, STATUS_BY_KIND.failed);
   if (error instanceof DocketError) return json({ error: error.message }, STATUS_BY_KIND[error.kind]);
   if (error instanceof SyntaxError) return json({ error: `Invalid JSON: ${error.message}` }, 400);
   console.error(error);
@@ -87,8 +88,8 @@ export function errorResponse(error: unknown): Response {
 function internalError(ctx: ServerContext, req: Request, error: unknown): Response {
   const title = `Internal error on ${req.method} ${new URL(req.url).pathname}`;
   const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
-  recordJournal(ctx.store, { source: 'server', kind: 'problem', title, detail });
-  return json({ error: 'Internal error', journaled: true }, 500);
+  const entryId = recordJournal(ctx.store, { source: 'server', kind: 'problem', title, detail });
+  return json({ error: 'Internal error', journal: entryId }, 500);
 }
 
 function isExpected(error: unknown): boolean {

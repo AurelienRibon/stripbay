@@ -27,28 +27,23 @@ const KEEP_ROWS = 5000;
 
 // Writes a note in the journal, and lets the oldest entries go. A problem that is the last word of its source on
 // the same ticket already is counted on that entry, which comes up to now: a fetch failing every minute is one line.
-// The journal never stops the work it tells of: a note it cannot write goes to the server log.
-export function recordJournal(store: Store, note: JournalNote, at: string = nowIso()): void {
+// Returns the id of the entry. The journal never stops the work it tells of: a note it cannot write goes to the
+// server log, and null comes back.
+export function recordJournal(store: Store, note: JournalNote, at: string = nowIso()): number | null {
   try {
-    writeTx(store, () => {
+    return writeTx(store, () => {
       const ticketId = existingTicket(store, note.ticketId ?? null);
       const last = lastOfSource(store, note.source, ticketId);
-      if (last && note.kind === 'problem' && last.kind === 'problem' && last.title === note.title) {
-        store.db
-          .query('UPDATE docket_journal SET count = count + 1, at = ?, detail = ? WHERE id = ?')
-          .run(at, note.detail ?? '', last.id);
-      } else {
-        store.db
-          .query(
-            `INSERT INTO docket_journal (source, kind, title, detail, ticket_id, first_at, at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          )
-          .run(note.source, note.kind, note.title, note.detail ?? '', ticketId, at, at);
-      }
+      const id =
+        last && note.kind === 'problem' && last.kind === 'problem' && last.title === note.title
+          ? countAgain(store, last.id, note, at)
+          : insert(store, note, ticketId, at);
       purge(store, at);
+      return id;
     });
   } catch (error) {
     console.error(`Not journaled (${note.source}: ${note.title}):`, error);
+    return null;
   }
 }
 
@@ -121,6 +116,24 @@ function lastOfSource(store: Store, source: JournalSource, ticketId: string | nu
        ORDER BY at DESC, id DESC LIMIT 1`,
     )
     .get(source, ticketId);
+}
+
+function countAgain(store: Store, id: number, note: JournalNote, at: string): number {
+  store.db
+    .query('UPDATE docket_journal SET count = count + 1, at = ?, detail = ? WHERE id = ?')
+    .run(at, note.detail ?? '', id);
+  return id;
+}
+
+function insert(store: Store, note: JournalNote, ticketId: string | null, at: string): number {
+  const row = store.db
+    .query<{ id: number }, [string, string, string, string, string | null, string, string]>(
+      `INSERT INTO docket_journal (source, kind, title, detail, ticket_id, first_at, at)
+       VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    )
+    .get(note.source, note.kind, note.title, note.detail ?? '', ticketId, at, at);
+  if (!row) throw new Error('Journal insert returned no id');
+  return row.id;
 }
 
 function purge(store: Store, now: string): void {

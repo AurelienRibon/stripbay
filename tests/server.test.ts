@@ -283,7 +283,7 @@ describe('HTTP API', () => {
       body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
     });
     expect(failed.status).toBe(502);
-    expect(await failed.json()).toEqual({ error: `Agent not launched on ${id}`, journaled: true });
+    expect(await failed.json()).toEqual({ error: `Agent not launched on ${id}`, journal: expect.any(Number) });
     launcher.error = null;
     expect(journalOf(id)).toEqual([
       { kind: 'problem', title: `Agent not launched on ${id}`, detail: 'Workspace not trusted' },

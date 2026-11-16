@@ -35,11 +35,13 @@ describe('toasts', () => {
     expect(toasts.value.map((t) => t.message)).toEqual(['agent launched']);
   });
 
-  test('a failure told in full in the journal opens it, any other failure opens nothing', async () => {
-    await attempt(() => Promise.reject(new ApiError('Agent not launched on STOIC-8', 502, true)));
+  test('a failure told in full in the journal opens its entry, any other failure opens nothing', async () => {
+    await attempt(() => Promise.reject(new ApiError('Agent not launched on STOIC-8', 502, 2290)));
+    await attempt(() => Promise.reject(new ApiError('Internal error', 500, null)));
     await attempt(() => Promise.reject(new ApiError('STOIC-8 is held', 409)));
     expect(toasts.value.map((t) => [t.message, t.tone, t.to])).toEqual([
-      ['Agent not launched on STOIC-8', 'error', '/journal'],
+      ['Agent not launched on STOIC-8', 'error', '/journal#2290'],
+      ['Internal error', 'error', '/journal'],
       ['STOIC-8 is held', 'error', undefined],
     ]);
   });

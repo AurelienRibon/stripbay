@@ -110,8 +110,7 @@ async function journaled<T>(ctx: ServerContext, ticketId: string, work: AgentWor
     return result;
   } catch (error) {
     if (error instanceof DocketError && error.kind !== 'failed') throw error;
-    note('problem', work.failed, failureDetail(error));
-    throw new JournaledError(work.failed);
+    throw new JournaledError(work.failed, note('problem', work.failed, failureDetail(error)));
   }
 }
 

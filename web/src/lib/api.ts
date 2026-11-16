@@ -6,6 +6,7 @@ import type {
   AppPatch,
   AppWithCounts,
   ConversationEntry,
+  JournalPage,
   LiveSession,
   NewApp,
   NewTicket,
@@ -108,6 +109,10 @@ export function fetchAgents(): Promise<Agent[]> {
   return request('GET', '/api/agents');
 }
 
+export function fetchJournal(): Promise<JournalPage> {
+  return request('GET', '/api/journal');
+}
+
 // Null when the server does not follow its main branch (a development server).
 export function fetchUpdateStatus(): Promise<UpdateStatus | null> {
   return request('GET', '/api/update');
@@ -172,12 +177,14 @@ async function request<T>(method: string, path: string, body?: string | FormData
   return response.json();
 }
 
-// The server's `{ error, journaled? }`, or its status line when the answer is not that.
+// The server's `{ error, journal? }`, or its status line when the answer is not that.
 async function failure(response: Response): Promise<ApiError> {
   try {
     const data: unknown = await response.json();
     if (typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string') {
-      return new ApiError(data.error, response.status, 'journaled' in data && data.journaled === true);
+      const journal =
+        'journal' in data && (typeof data.journal === 'number' || data.journal === null) ? data.journal : undefined;
+      return new ApiError(data.error, response.status, journal);
     }
   } catch {
     // not JSON: fall through to the status line

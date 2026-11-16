@@ -14,9 +14,13 @@ export class DocketError extends Error {
   }
 }
 
-// A failure told in full in Docket's journal: the caller gets one line, and where to read the rest.
+// A failure told in full in Docket's journal: the caller gets one line, and the entry to read the rest in (null when
+// the journal could not be written).
 export class JournaledError extends DocketError {
-  constructor(message: string) {
+  readonly entryId: number | null;
+
+  constructor(message: string, entryId: number | null) {
     super('failed', message);
+    this.entryId = entryId;
   }
 }

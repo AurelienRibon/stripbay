@@ -69,7 +69,8 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
     saveRefreshError(store, url, reason(error));
     const ticketId = getPr(store, url)?.links[0]?.ticketId;
     const title = `PR #${pr.number} not read: ${reason(error)}`;
-    return recordJournal(store, { source: 'prs', kind: 'problem', title, detail: failureDetail(error), ticketId });
+    recordJournal(store, { source: 'prs', kind: 'problem', title, detail: failureDetail(error), ticketId });
+    return;
   }
   const ready = writeTx(store, () => recordSnapshot(store, pr, snapshot));
   if (!ready) return;

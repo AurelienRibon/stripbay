@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { pageReady } from './composables/pageReady';
 import AgentsView from './views/AgentsView.vue';
 import AppView from './views/AppView.vue';
+import JournalView from './views/JournalView.vue';
 import NotFoundView from './views/NotFoundView.vue';
 import OverviewView from './views/OverviewView.vue';
 import SettingsView from './views/SettingsView.vue';
@@ -13,6 +14,7 @@ export const router = createRouter({
   routes: [
     { path: '/', name: 'overview', component: OverviewView },
     { path: '/agents', name: 'agents', component: AgentsView },
+    { path: '/journal', name: 'journal', component: JournalView },
     { path: '/settings', name: 'settings', component: SettingsView },
     { path: '/a/:appKey', name: 'app', component: AppView, props: true },
     { path: '/t/:ticketId', name: 'ticket', component: TicketView, props: true },
