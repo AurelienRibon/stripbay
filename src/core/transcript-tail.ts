@@ -15,10 +15,17 @@ export function transcriptPath(projectsDir: string, sessionId: string, cwd: stri
 // What `pick` makes of the last line it picks one from, going up from the end of the transcript. Null when it
 // picks none, or the transcript cannot be read.
 export function findFromEnd<T>(path: string, pick: (line: string) => T | null): T | null {
+  return readFromEnd(path, (lines) => lastPicked(lines, pick));
+}
+
+// What `read` makes of the last lines of the transcript, in their order: the window grows until `read` returns
+// something. `last` says it is the last window, holding the whole transcript or as much as is ever read. Null
+// when `read` returns nothing, or the transcript cannot be read.
+export function readFromEnd<T>(path: string, read: (lines: string[], last: boolean) => T | null): T | null {
   try {
     const fd = openSync(path, 'r');
     try {
-      return findInTail(fd, fstatSync(fd).size, pick);
+      return readInTail(fd, fstatSync(fd).size, read);
     } finally {
       closeSync(fd);
     }
@@ -27,15 +34,21 @@ export function findFromEnd<T>(path: string, pick: (line: string) => T | null): 
   }
 }
 
-function findInTail<T>(fd: number, size: number, pick: (line: string) => T | null): T | null {
+function readInTail<T>(fd: number, size: number, read: (lines: string[], last: boolean) => T | null): T | null {
   for (let window = FIRST_WINDOW; ; window *= 2) {
     const start = Math.max(0, size - window);
-    for (const line of completeLines(fd, start, size).reverse()) {
-      const found = pick(line);
-      if (found !== null) return found;
-    }
-    if (start === 0 || window >= MAX_WINDOW) return null;
+    const last = start === 0 || window >= MAX_WINDOW;
+    const found = read(completeLines(fd, start, size), last);
+    if (found !== null || last) return found;
   }
+}
+
+function lastPicked<T>(lines: string[], pick: (line: string) => T | null): T | null {
+  for (const line of lines.reverse()) {
+    const found = pick(line);
+    if (found !== null) return found;
+  }
+  return null;
 }
 
 // The lines of the file from `start` to its end, without the first one when the window cuts it.

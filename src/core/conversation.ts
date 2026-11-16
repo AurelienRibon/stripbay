@@ -37,7 +37,7 @@ export function readConversation(sessionId: string, dir: string = claudeProjects
   return entries;
 }
 
-type JsonRecord = Record<string, unknown>;
+export type JsonRecord = Record<string, unknown>;
 
 // The folder depends on where the session started (a worktree, the main checkout): look in all of them.
 function transcriptPath(sessionId: string, dir: string): string | null {
@@ -57,7 +57,7 @@ function listFolders(dir: string): string[] {
 }
 
 // The last line may be half written while the session works.
-function parseRecord(line: string): JsonRecord | null {
+export function parseRecord(line: string): JsonRecord | null {
   try {
     const data: unknown = JSON.parse(line);
     return isRecord(data) ? data : null;
@@ -132,7 +132,7 @@ function turnEntries(turn: JsonRecord, text: string, at: string): ConversationEn
   return [];
 }
 
-function blocksOf(content: unknown): JsonRecord[] {
+export function blocksOf(content: unknown): JsonRecord[] {
   return Array.isArray(content) ? content.filter(isRecord) : [];
 }
 
@@ -144,7 +144,7 @@ function textOf(content: unknown): string {
 }
 
 // The first of the usual inputs that says what the call is about, relative to the session's folder.
-function toolSummary(input: JsonRecord, cwd: string): string {
+export function toolSummary(input: JsonRecord, cwd: string): string {
   const value = SUMMARY_KEYS.map((key) => input[key]).find((each) => typeof each === 'string' && each.trim());
   const line = typeof value === 'string' ? (value.trim().split('\n')[0] ?? '') : '';
   return cwd && line.startsWith(`${cwd}/`) ? line.slice(cwd.length + 1) : line;

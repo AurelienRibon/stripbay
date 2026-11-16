@@ -1,5 +1,6 @@
 import type { BunRequest } from 'bun';
 import { agentPresets } from '../core/agent-presets';
+import { ticketActivity } from '../core/agent-steps';
 import { nameBranch } from '../core/branch-name';
 import { ticketConversation } from '../core/conversation';
 import { DocketError } from '../core/errors';
@@ -36,6 +37,12 @@ export function agentRoutes(ctx: ServerContext) {
     '/api/tickets/:id/sessions/:sessionId/conversation': {
       GET: guarded(ctx, (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/conversation'>) =>
         json(ticketConversation(ctx.store, req.params.id, req.params.sessionId)),
+      ),
+    },
+    // Polled by the ticker at the bottom of the timeline, while the session holds the ticket.
+    '/api/tickets/:id/sessions/:sessionId/activity': {
+      GET: guarded(ctx, (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/activity'>) =>
+        json(ticketActivity(ctx.store, req.params.id, req.params.sessionId, ctx.live())),
       ),
     },
     '/api/tickets/:id/sessions/:sessionId/resume': {

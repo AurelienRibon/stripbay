@@ -326,6 +326,25 @@ export interface ConversationNotice {
   text: string;
 }
 
+// What a running session does now, read from the end of its transcript: the ticker at the bottom of a timeline.
+export interface SessionActivity {
+  status: string; // as on LiveState
+  apiError: ApiError | null; // as on LiveState
+  steps: AgentStep[]; // its last steps, oldest first
+}
+
+// A tool the agent called, or a thought that took it a while.
+export interface AgentStep {
+  id: string;
+  kind: AgentStepKind;
+  label: string; // the description of a command, else the tool and what it is about: "Read src/chart.ts", or "Thought"
+  at: string;
+  endedAt: string | null; // null while it runs
+  error: boolean;
+}
+
+export type AgentStepKind = 'command' | 'read' | 'edit' | 'search' | 'web' | 'agent' | 'thought' | 'tool';
+
 export interface ActivityItem extends TicketEvent {
   ticketTitle: string;
   app: string;
