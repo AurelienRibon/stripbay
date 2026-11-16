@@ -8,6 +8,8 @@ import { getTicket } from '../core/tickets';
 import type { EventKind, TicketEvent } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { arg, ATTACH_OPTIONS, BODY_OPTIONS, expectPositionals, parseCommand, readAttachments, readBody } from './args';
+import { ghHost } from '../github/gh';
+import { deliver, readPrMessage } from './deliver';
 import { uiUrl } from './format';
 
 const LOG_KINDS = ['progress', 'problem', 'solution', 'decision'] as const;
@@ -15,6 +17,7 @@ const LOG_KINDS = ['progress', 'problem', 'solution', 'decision'] as const;
 const ENTRY_OPTIONS = { ...BODY_OPTIONS, ...ATTACH_OPTIONS } as const;
 // Journal entries that move the work forward belong to the session holding the ticket.
 const HELD_OPTIONS = { ...ENTRY_OPTIONS, force: { type: 'boolean' } } as const;
+const PR_OPTIONS = { pr: { type: 'string' }, 'pr-file': { type: 'string' } } as const;
 
 // docket log <id> <kind> "<title>" [--body|--body-file] [--attach]... [--link]... [--force]
 export async function log(args: string[]): Promise<string> {
@@ -33,12 +36,18 @@ export async function ask(args: string[]): Promise<string> {
   return `Asked on ${event.ticketId} (#${event.id}), the ticket is blocked until the owner answers`;
 }
 
-// docket done <id> "<summary>" ... [--pr <url>]... [--force]
+// docket done <id> "<summary>" ... [--pr "<title>\n\n<description>" | --pr-file <path|->] [--force]
+// Pushes the branch the caller stands on and opens its pull request first: the ticket only goes to review
+// with the work delivered.
 export async function done(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, { ...HELD_OPTIONS, pr: { type: 'string', multiple: true } });
+  const { values, positionals } = parseCommand(args, { ...HELD_OPTIONS, ...PR_OPTIONS });
   expectPositionals('done', positionals, 2, 2);
-  const event = await writeEntry(arg(positionals, 0), 'summary', arg(positionals, 1), values);
-  return `${event.ticketId} handed over for review (#${event.id}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
+  const id = arg(positionals, 0);
+  checkMayWrite(id, values.force ?? false);
+  const delivery = await deliver(process.cwd(), await readPrMessage(values), ghHost());
+  const event = await writeEntry(id, 'summary', arg(positionals, 1), values, delivery.url);
+  const handedOver = `${event.ticketId} handed over for review (#${event.id}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
+  return `${handedOver}\n${delivery.said}`;
 }
 
 // docket comment <id> "<text>": open to every session, holder or not.
@@ -55,10 +64,16 @@ interface EntryFlags {
   attach?: string[];
   link?: string[];
   force?: boolean;
-  pr?: string[]; // done only: the pull requests, linked to the ticket with the summary
 }
 
-async function writeEntry(id: string, kind: EventKind, title: string, flags: EntryFlags): Promise<TicketEvent> {
+// `prUrl`: the pull request `done` delivered the work in, linked to the ticket with the summary.
+async function writeEntry(
+  id: string,
+  kind: EventKind,
+  title: string,
+  flags: EntryFlags,
+  prUrl: string | null = null,
+): Promise<TicketEvent> {
   const store = openStore();
   const live = readLiveSessions();
   const caller = readCaller(live);
@@ -66,10 +81,16 @@ async function writeEntry(id: string, kind: EventKind, title: string, flags: Ent
   if (kind !== 'comment') checkNotHeld(store, id, caller, live, flags.force ?? false);
   const entry = { kind, title, body: await readBody(flags), attachments: readAttachments(flags) };
   return writeTx(store, () => {
-    const at = nowIso();
-    for (const url of flags.pr ?? []) linkPr(store, ticket.id, url, caller, at);
+    if (prUrl) linkPr(store, ticket.id, prUrl, caller, nowIso());
     return addEntry(store, id, entry, caller);
   });
+}
+
+// Fails before anything is pushed for a ticket that does not exist, or that another running session holds.
+function checkMayWrite(id: string, force: boolean): void {
+  const store = openStore();
+  const live = readLiveSessions();
+  checkNotHeld(store, getTicket(store, id).id, readCaller(live), live, force);
 }
 
 function artifactNote(event: TicketEvent): string {

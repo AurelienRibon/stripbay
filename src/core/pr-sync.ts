@@ -15,6 +15,7 @@ import {
   parsePrUrl,
   prNews,
   SHORT_SHA,
+  type PrMessage,
   type PrRef,
 } from './pr-rules';
 import { prThreads } from './pr-threads';
@@ -33,8 +34,17 @@ import {
 } from './prs';
 import type { PrCheck } from './types';
 
+// A repository on the host: github.com, acme/stoic.
+export type RepoRef = Pick<PrRef, 'host' | 'repo'>;
+
 // Where pull requests live. Every call rejects with a one-line reason.
 export interface PrHost {
+  // The URL of the open pull request of a branch, null when it has none.
+  find(repo: RepoRef, branch: string): Promise<string | null>;
+  // Opens the pull request of a pushed branch against the default branch, never as a draft. Resolves to its URL.
+  open(repo: RepoRef, branch: string, message: PrMessage): Promise<string>;
+  // Gives the pull request another title and description.
+  edit(pr: PrRef, message: PrMessage): Promise<void>;
   view(pr: PrRef): Promise<PrSnapshot>;
   // Squashed into one commit named after the pull request, remote branch deleted. Refused by the host when
   // the head of `read` is not the last commit anymore.

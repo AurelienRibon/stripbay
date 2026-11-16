@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { z } from 'zod';
-import type { PrRef } from '../core/pr-rules';
+import { parsePrUrl, type PrMessage, type PrRef } from '../core/pr-rules';
 import type { PrSnapshot } from '../core/prs';
-import type { PrHost } from '../core/pr-sync';
+import type { PrHost, RepoRef } from '../core/pr-sync';
 import { endOfFailedLog, jobIdOf } from './job-log';
 import type { PrCheck, PrChecks, PrFeedback, PrMergeable, PrReview, PrState, PrThread, PrVerdict } from '../core/types';
 
@@ -41,6 +41,21 @@ const RESOLVE_MUTATION = `mutation($thread: ID!) {
 
 export function ghHost(): PrHost {
   return {
+    async find(repo, branch) {
+      const options = ['--head', branch, '--state', 'open', '--json', 'url', '--limit', '1'];
+      const [found] = Found.parse(JSON.parse(await gh(['pr', 'list', ...repoOf(repo), ...options])));
+      return found?.url ?? null;
+    },
+    // With --head, gh opens the pull request of a branch already pushed and touches no checkout.
+    async open(repo, branch, message) {
+      const output = await gh(['pr', 'create', ...repoOf(repo), '--head', branch, ...messageOf(message)]);
+      const url = output.trim().split('\n').at(-1) ?? '';
+      if (!parsePrUrl(url)) throw new Error(`gh pr create gave no pull request URL: ${output.trim()}`);
+      return url;
+    },
+    async edit(pr, message) {
+      await gh(['pr', 'edit', String(pr.number), ...repoOf(pr), ...messageOf(message)]);
+    },
     async view(pr) {
       const [owner = '', name = ''] = pr.repo.split('/');
       const variables = ['-f', `owner=${owner}`, '-f', `name=${name}`, '-F', `number=${pr.number}`];
@@ -85,6 +100,8 @@ const Check = z.object({
   targetUrl: z.string().nullish(),
   createdAt: z.string().nullish(),
 });
+
+const Found = z.array(z.object({ url: z.string() }));
 
 const Author = z.object({ login: z.string(), __typename: z.string().nullish() }).nullish(); // null: the account was deleted
 
@@ -240,8 +257,12 @@ async function mutate(pr: PrRef, query: string, variables: Record<string, string
   await gh(['api', 'graphql', '--hostname', pr.host, ...fields, '-f', `query=${query}`]);
 }
 
-function repoOf(pr: PrRef): string[] {
-  return ['--repo', `${pr.host}/${pr.repo}`];
+function repoOf(repo: RepoRef): string[] {
+  return ['--repo', `${repo.host}/${repo.repo}`];
+}
+
+function messageOf(message: PrMessage): string[] {
+  return ['--title', message.title, '--body', message.body];
 }
 
 // Runs outside any repository, so gh never touches a local checkout. Rejects with gh's own message.

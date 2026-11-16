@@ -4,7 +4,8 @@ import type { PrSnapshot } from '../../src/core/prs';
 // The pull requests of the demo tickets, as GitHub would describe them. The seed writes them to
 // $DOCKET_HOME/demo-prs.json, which scripts/demo/gh.ts serves in place of the GitHub CLI.
 
-const READY: PrSnapshot = {
+// A pull request just opened, with nothing against it.
+export const NEW_PR: PrSnapshot = {
   title: '',
   state: 'open',
   checks: 'passing',
@@ -18,22 +19,22 @@ const READY: PrSnapshot = {
 };
 
 export const DEMO_PRS: Record<string, PrSnapshot> = {
-  'https://github.com/stoic-app/stoic/pull/214': { ...READY, title: 'Keep the mood chart points between tabs' },
-  'https://github.com/stoic-app/stoic/pull/209': { ...READY, title: 'Expo SDK 54', state: 'merged' },
+  'https://github.com/stoic-app/stoic/pull/214': { ...NEW_PR, title: 'Keep the mood chart points between tabs' },
+  'https://github.com/stoic-app/stoic/pull/209': { ...NEW_PR, title: 'Expo SDK 54', state: 'merged' },
   'https://github.com/airbuilding/app/pull/1187': {
-    ...READY,
+    ...NEW_PR,
     title: 'Energy dashboard: consumption and cost per building',
     review: 'approved',
   },
-  'https://github.com/airbuilding/app/pull/1191': { ...READY, title: 'Energy dashboard: anomaly detection' },
+  'https://github.com/airbuilding/app/pull/1191': { ...NEW_PR, title: 'Energy dashboard: anomaly detection' },
   'https://github.com/airbuilding/app/pull/1175': {
-    ...READY,
+    ...NEW_PR,
     title: 'Store lease dates as plain dates',
     mergeable: 'conflicting',
   },
-  'https://github.com/artizap/api/pull/88': { ...READY, title: 'Laravel 12', checks: 'pending' },
+  'https://github.com/artizap/api/pull/88': { ...NEW_PR, title: 'Laravel 12', checks: 'pending' },
   'https://github.com/artizap/web/pull/92': {
-    ...READY,
+    ...NEW_PR,
     title: 'Keep the shipping quote when the address changes',
     state: 'draft',
     checks: 'failing',

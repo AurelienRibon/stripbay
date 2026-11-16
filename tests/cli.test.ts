@@ -41,7 +41,9 @@ describe('CLI', () => {
     expect(shown).toContain(`artifact: shot.png (image) "before" → ${join(home, 'artifacts', 'STOIC-1')}/`);
 
     const done = await run(['done', 'STOIC-1', 'Fixed', '--body', '- debounced\n- tested'], 'session-1');
-    expect(done.stdout).toMatch(/^STOIC-1 handed over for review \(#\d+\) http:\/\/localhost:7878\/t\/STOIC-1\n$/);
+    expect(done.stdout).toMatch(
+      /^STOIC-1 handed over for review \(#\d+\) http:\/\/localhost:7878\/t\/STOIC-1\nNo pull request: /,
+    );
 
     const detail: TicketDetail = JSON.parse((await run(['show', 'STOIC-1', '--json'])).stdout);
     expect(detail.sessions[0]?.sessionId).toBe('session-1');

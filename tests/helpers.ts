@@ -95,6 +95,20 @@ export function fakePrHost(): FakePrHost {
     set(url, patch) {
       prs.set(url, { ...OPEN_PR, ...prs.get(url), ...patch });
     },
+    async find(repo, branch) {
+      const open = [...prs].find(
+        ([url, pr]) => url.includes(repo.repo) && pr.headBranch === branch && pr.state === 'open',
+      );
+      return open?.[0] ?? null;
+    },
+    async open(repo, branch, message) {
+      const url = `https://${repo.host}/${repo.repo}/pull/${prs.size + 1}`;
+      host.set(url, { title: message.title, headBranch: branch });
+      return url;
+    },
+    async edit(pr, message) {
+      host.set(pr.url, { title: message.title });
+    },
     async view(pr) {
       const snapshot = prs.get(pr.url);
       if (!snapshot) throw new Error(`no pull requests found for ${pr.url}\nsecond line`);

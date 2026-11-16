@@ -19,6 +19,12 @@ export interface PrRef {
   number: number;
 }
 
+// How a pull request reads on GitHub: its title names the commit Docket squashes it into.
+export interface PrMessage {
+  title: string;
+  body: string; // markdown, may be empty
+}
+
 // Something GitHub says of a pull request that the agents working on it have to know. It is journaled on
 // the tickets once: `key` names it for good.
 export interface PrNews {
@@ -55,6 +61,13 @@ export function parsePrUrl(value: string): PrRef | null {
   if (!match?.[1] || !match[2] || !match[3]) return null;
   const [host, repo, number] = [match[1].toLowerCase(), match[2].toLowerCase(), Number(match[3])];
   return { url: `https://${host}/${repo}/pull/${number}`, host, repo, number };
+}
+
+// A pull request written like a commit message: the title on the first line, then its description. Null when
+// it has no title.
+export function parsePrMessage(text: string): PrMessage | null {
+  const [title = '', ...rest] = text.trim().split('\n');
+  return title.trim() ? { title: title.trim(), body: rest.join('\n').trim() } : null;
 }
 
 // Docket never forces a merge: a draft, a conflict, a red CI or a reviewer asking for changes stay
