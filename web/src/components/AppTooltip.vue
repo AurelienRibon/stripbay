@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { nextTick, ref, useId, watch } from 'vue';
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { tooltipSpot, type TooltipSide } from '../lib/tooltip-spot';
 
 // A tooltip on whatever the slot holds, shown on hover or keyboard focus after a short delay, much quicker
-// than the browser's `title`. It sits in the top layer (a manual popover), so dialogs and overflow never hide
-// it. `text` may change while it shows ("Copied"): it moves to stay centred.
+// than the browser's `title`: a bubble whose caret points at the target. It sits in the top layer (a manual
+// popover), so dialogs and overflow never hide it, and goes away on scroll, which would leave it behind.
+// `text` may change while it shows ("Copied"): it moves to stay centred.
 const props = withDefaults(defineProps<{ text: string; side?: TooltipSide }>(), { side: 'top' });
 
 const DELAY_MS = 120;
@@ -18,17 +19,20 @@ watch(
   () => props.text,
   () => void nextTick(place),
 );
+onBeforeUnmount(hide);
 
 function show(): void {
   clearTimeout(timer);
   timer = setTimeout(() => {
     tip.value?.showPopover();
     place();
+    window.addEventListener('scroll', hide, { capture: true, passive: true });
   }, DELAY_MS);
 }
 
 function hide(): void {
   clearTimeout(timer);
+  window.removeEventListener('scroll', hide, { capture: true });
   if (tip.value?.matches(':popover-open')) tip.value.hidePopover();
 }
 
@@ -44,6 +48,7 @@ function place(): void {
   el.dataset.side = spot.side;
   el.style.top = `${spot.top}px`;
   el.style.left = `${spot.left}px`;
+  el.style.setProperty('--caret', `${spot.caret}px`);
 }
 </script>
 
@@ -69,7 +74,9 @@ function place(): void {
 
 .tooltip {
   --shift: 3px;
+  --caret-size: 5px;
   position: fixed;
+  overflow: visible;
   inset: auto;
   margin: 0;
   max-width: 280px;
@@ -90,6 +97,41 @@ function place(): void {
     translate 100ms var(--ease-out),
     display 100ms allow-discrete,
     overlay 100ms allow-discrete;
+}
+
+/* The caret: a triangle of borders, pointing back at the target. */
+.tooltip::before {
+  content: '';
+  position: absolute;
+  border: var(--caret-size) solid transparent;
+}
+
+.tooltip[data-side='top']::before {
+  top: 100%;
+  left: calc(var(--caret) - var(--caret-size));
+  border-top-color: var(--ink);
+  border-bottom-width: 0;
+}
+
+.tooltip[data-side='bottom']::before {
+  bottom: 100%;
+  left: calc(var(--caret) - var(--caret-size));
+  border-bottom-color: var(--ink);
+  border-top-width: 0;
+}
+
+.tooltip[data-side='left']::before {
+  left: 100%;
+  top: calc(var(--caret) - var(--caret-size));
+  border-left-color: var(--ink);
+  border-right-width: 0;
+}
+
+.tooltip[data-side='right']::before {
+  right: 100%;
+  top: calc(var(--caret) - var(--caret-size));
+  border-right-color: var(--ink);
+  border-left-width: 0;
 }
 
 /* It slides in from its target. */
