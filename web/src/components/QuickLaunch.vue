@@ -1,28 +1,36 @@
 <script setup lang="ts">
 import { LoaderCircle, Play } from 'lucide-vue-next';
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Ticket } from '../../../src/core/types';
+import { forgetLaunched, isLaunching } from '../composables/launches';
 import { popoverSpot } from '../lib/popover-spot';
 import AgentLauncher from '../ticket/AgentLauncher.vue';
 
 // Launches an agent from the list, without opening the ticket: the launcher of the ticket's page, in a popover
 // that opens like a tooltip on the button (popover-spot.ts). It is a popover, so it sits in the top layer and
 // closes on Esc or an outside click by itself. Launching closes it at once: the button turns into a spinner while
-// the agent starts, then the list shows the ticket move to Doing.
-defineProps<{ ticket: Pick<Ticket, 'id'> }>();
+// the agent starts, then the list shows the ticket move to Doing. It spins as well for a launch from the ticket's
+// page, which comes back to the list as the agent starts.
+const props = defineProps<{ ticket: Pick<Ticket, 'id'> }>();
 
 const trigger = ref<HTMLButtonElement>();
 const popover = ref<HTMLDivElement>();
 const open = ref(false);
-const launching = ref(false);
+const launching = computed(() => isLaunching(props.ticket.id));
 // Each opening mounts a new launcher: it reads the last choice again, made on another ticket maybe, and the
 // presets. The last one stays while the popover fades out.
 const openings = ref(0);
 
 // The presets come a moment after the card: it grows, away from the button, and moves if it no longer fits.
 const resizes = new ResizeObserver(() => open.value && place());
-onMounted(() => popover.value && resizes.observe(popover.value));
-onBeforeUnmount(() => resizes.disconnect());
+onMounted(() => {
+  forgetLaunched(props.ticket.id);
+  if (popover.value) resizes.observe(popover.value);
+});
+onBeforeUnmount(() => {
+  resizes.disconnect();
+  forgetLaunched(props.ticket.id);
+});
 
 function toggle(): void {
   if (open.value) close();
@@ -87,14 +95,7 @@ function place(): void {
       :aria-label="`Launch an agent on ${ticket.id}`"
       @toggle="onToggle"
     >
-      <AgentLauncher
-        v-if="openings"
-        :key="openings"
-        v-model:launching="launching"
-        :ticket="ticket"
-        :leave="close"
-        class="card"
-      />
+      <AgentLauncher v-if="openings" :key="openings" :ticket="ticket" :leave="close" class="card" />
     </div>
   </div>
 </template>

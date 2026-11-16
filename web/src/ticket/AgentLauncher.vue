@@ -11,6 +11,7 @@ import {
 } from '../../../src/core/types';
 import OptionMenu from '../components/OptionMenu.vue';
 import { requestRefresh } from '../composables/live';
+import { endLaunch, isLaunching, startLaunch } from '../composables/launches';
 import { attempt, showTicketToast } from '../composables/toast';
 import { EFFORT_LABELS } from '../lib/agent-setup';
 import { fetchAgentPresets, launchAgent } from '../lib/api';
@@ -22,8 +23,8 @@ const props = defineProps<{ ticket: Pick<Ticket, 'id'>; leave: () => void | Prom
 
 const choice = ref(storedChoice());
 const presets = ref<AgentLaunch[]>([]);
-// While the request runs: the list's button shows it, the popover being closed by then.
-const launching = defineModel<boolean>('launching', { default: false });
+// While the request runs: the list's button shows it, the card being gone by then.
+const launching = computed(() => isLaunching(props.ticket.id));
 
 onMounted(async () => (presets.value = (await attempt(fetchAgentPresets)) ?? []));
 
@@ -43,14 +44,11 @@ function isChosen(preset: AgentLaunch): boolean {
 async function launch(): Promise<void> {
   const { id } = props.ticket;
   const options = { ...choice.value };
-  launching.value = true;
+  startLaunch(id);
   await props.leave();
   const launched = await attempt(() => launchAgent(id, options));
-  // Launched, the ticket goes to Doing and takes the launcher away: it spins until then.
-  if (!launched) {
-    launching.value = false;
-    return;
-  }
+  endLaunch(id, launched !== null);
+  if (!launched) return;
   showTicketToast(id, 'agent launched');
   requestRefresh();
 }
