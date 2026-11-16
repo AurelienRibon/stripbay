@@ -19,6 +19,7 @@ reads tickets in a web UI, you never need it.
 - One ticket per deliverable: several asks in one sentence are several tickets.
 - Tags come from the app's list only (`docket apps`): put the obvious ones, none rather than a wrong one.
 - Adding a ticket is not a request to work on it: add, confirm in one line with the id, stop.
+- Added to the wrong app: `docket move <id> <app>` gives it the next id there, while nobody worked on it.
 
 ## Working on a ticket
 
@@ -41,11 +42,11 @@ the claim of step 1 all the same, it prints nothing and listens.
    from inside it: each call records your branch and session on the ticket.
 4. Journal the major steps as they happen:
    `docket log <id> progress|problem|solution|decision "<title>" [--body "<md>"] [--attach <file>::<caption>]`
-5. Finish with a pull request (none when no code changed): push, open it as the `pr` skill says but without its
-   `pr.sh wait`, then `docket done <id> "<one-line result>" --pr <url> --body "<md>" [--attach ...]`: the ticket
-   goes to review. Several PRs: repeat `--pr`. One PR for several tickets, or linked before the work is finished:
-   `docket pr <url> <id>...`. Never merge, on GitHub or locally: Docket squash-merges the PRs of an approved
-   ticket under the PR title, so write it as a commit subject. Only the user sets `done`.
+5. Finish with `docket done <id> "<one-line result>" --body "<md>" [--attach ...] --pr "<title>\n\n<description>"`,
+   run from your worktree with everything committed: Docket pushes the branch, opens its pull request, and the
+   ticket goes to review. `--pr` (or `--pr-file <path>`) is written like a commit message, in English: Docket
+   squash-merges under its title. A branch that already has its PR needs no `--pr`, and neither does a ticket
+   with no code changed. Never merge, on GitHub or locally. Only the user sets `done`.
 6. Something only the user can decide: `docket ask <id> "<question>"` (the ticket goes to blocked). Do not guess
    on product decisions, do not ask what you can find out.
 
@@ -55,11 +56,12 @@ Your `docket claim` stays open from your first minute on a ticket until it is cl
 ONE claim for all your tickets (another ticket: TaskStop it and start it again with them all). Each notification
 is something the user did, in the middle of your work too, with what to do about it on its `→` lines: do it, the
 claim keeps running. When the monitor expires (30 min), start the same command again without commenting: nothing
-is repeated. It ends by itself once every ticket is closed, or after 2 hours with nothing happening: do not start
-it again then, the user resumes you.
+is repeated. It ends by itself once every ticket is closed, or after 30 minutes with nothing happening while they
+all wait for the user: do not start it again then, the user resumes you.
 
-Docket watches the CI and the reviews of your PRs and notifies the user itself: no other watch, no
-PushNotification.
+Docket watches your PRs, tells you through the claim what GitHub says of them (a red CI with its log, a conflict,
+a review with its threads) and removes worktree and branches after the merge: no other watch, no `gh` to follow
+a PR, no PushNotification.
 
 ## Journal
 

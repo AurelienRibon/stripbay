@@ -60,7 +60,7 @@ async function ownBranch(repository: string, id: string): Promise<string | null>
 
 // The name of a worktree or branch made for the ticket: its id, alone or followed by words. dock-4 is not
 // dock-40, and a name with a slash would be no folder of its own.
-function isOwnName(name: string, id: string): boolean {
+export function isOwnName(name: string, id: string): boolean {
   return name === id || (name.startsWith(`${id}-`) && !name.includes('/'));
 }
 

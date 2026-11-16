@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { CornerDownLeft } from 'lucide-vue-next';
-import { ref } from 'vue';
-import type { Priority, TicketType } from '../../../src/core/types';
+import { computed, ref } from 'vue';
+import type { AgentLaunch, Priority, TicketDetail, TicketType } from '../../../src/core/types';
+import AgentPicker from './AgentPicker.vue';
 import AttachButton from './AttachButton.vue';
 import DictateButton from './DictateButton.vue';
 import PendingFiles from './PendingFiles.vue';
@@ -19,19 +20,23 @@ import { splitTitle } from '../lib/entry';
 // A few words, type, priority, Enter: the fastest way to note a ticket. The field grows with what is
 // typed (Shift+Enter starts a new line: the first line is the title, the rest the description) and takes
 // pasted or dropped screenshots. Type and priority start on auto (null): the server picks them from the
-// text while it rewrites the ticket. A choice sticks between adds. The field is never disabled, so it
+// text while it rewrites the ticket. A choice sticks between adds, except the agent to launch once it is rewritten:
+// each ticket starts with none. The field is never disabled, so it
 // keeps the focus and the next ticket can be typed right away. The text survives a reload, per app.
 // The controls stand beside a text of one line, and below a longer one, which then takes the whole width.
-const props = defineProps<{ appKey: string }>();
-const emit = defineEmits<{ created: [id: string] }>();
+// Where the bar is narrow (`stacked`), they are always below: the first line belongs to the text.
+const props = defineProps<{ appKey: string; stacked?: boolean }>();
+const emit = defineEmits<{ created: [ticket: TicketDetail] }>();
 
 const text = useDraft(() => props.appKey, 'quick-add');
 const type = ref<TicketType | null>(null);
 const priority = ref<Priority | null>(null);
+const agent = ref<AgentLaunch | null>(null);
 const saving = ref(false);
 const field = ref<HTMLTextAreaElement>();
 const controls = ref<HTMLElement>();
-const stacked = useStacked(text, field, controls);
+const outgrown = useStacked(text, field, controls);
+const stacked = computed(() => props.stacked || outgrown.value);
 const dictation = useDictation(field);
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;
@@ -48,6 +53,7 @@ async function add(): Promise<void> {
         ...splitTitle(submitted),
         type: type.value ?? undefined,
         priority: priority.value ?? undefined,
+        agent: agent.value ?? undefined,
       },
       files.value,
     ),
@@ -56,8 +62,9 @@ async function add(): Promise<void> {
   if (!ticket) return;
   if (text.value === submitted) text.value = ''; // keep what was typed meanwhile
   sent.forEach(attachments.remove); // and what was pasted meanwhile
+  agent.value = null;
   requestRefresh();
-  emit('created', ticket.id);
+  emit('created', ticket);
 }
 
 function focus(): void {
@@ -106,6 +113,7 @@ function onEnter(event: KeyboardEvent): void {
       <AttachButton compact @pick="attachments.add" />
       <TypeMenu :type="type" labelled auto @select="type = $event" @auto="type = null" />
       <PriorityMenu :priority="priority" labelled auto @select="priority = $event" @auto="priority = null" />
+      <AgentPicker v-model="agent" @picked="focus" />
       <button
         type="submit"
         class="btn btn-sm btn-primary"

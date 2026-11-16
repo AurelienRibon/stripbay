@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowRight } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { splitNewsBody } from '../../../src/core/pr-rules';
 import { parseTagChange } from '../../../src/core/tag-rules';
 import type { TicketEvent, TicketStatus } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
@@ -9,6 +10,7 @@ import TagChip from '../components/TagChip.vue';
 import { appOfTicketId, tagColor } from '../composables/apps';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { STATUS_META } from '../lib/meta';
+import ClampedNote from './ClampedNote.vue';
 
 // An automatic event (created, claimed, status or tags change) as a small muted line on the spine.
 const props = defineProps<{ event: TicketEvent }>();
@@ -18,7 +20,8 @@ const tagChange = computed(() => parseTagChange(props.event.title));
 const app = computed(() => appOfTicketId(props.event.ticketId));
 // Docket's own events (a pull request merged, or not) name nobody.
 const who = computed(() => ({ user: 'by you', agent: 'by an agent', docket: '' })[props.event.author]);
-const link = computed(() => (/^https?:\/\/\S+$/.test(props.event.body) ? props.event.body : null));
+// What Docket journals of a pull request opens with its link: the title takes it, the words written there follow.
+const news = computed(() => splitNewsBody(props.event.body));
 </script>
 
 <script lang="ts">
@@ -59,12 +62,14 @@ function isStatus(value: string): value is TicketStatus {
         <span class="by">{{ who }}</span>
       </template>
       <template v-else>
-        <a v-if="link" :href="link" target="_blank" rel="noopener noreferrer" class="linked">{{ event.title }}</a>
+        <a v-if="news.url" :href="news.url" target="_blank" rel="noopener noreferrer" class="linked">{{
+          event.title
+        }}</a>
         <template v-else>{{ shortIds(event.title) }}</template>
         <span v-if="who" class="by">{{ who }}</span>
       </template>
       <RelTime :at="event.createdAt" class="time" />
-      <span v-if="event.body && !link" class="note">{{ injectNonBreakingSpaces(event.body) }}</span>
+      <ClampedNote v-if="news.text" class="note" :text="injectNonBreakingSpaces(news.text)" />
     </span>
   </li>
 </template>
@@ -143,6 +148,7 @@ function isStatus(value: string): value is TicketStatus {
   flex-basis: 100%;
   color: var(--ink-3);
   font-style: italic;
+  white-space: pre-line; /* a review keeps its lines: its words, then each thread */
 }
 
 .time {

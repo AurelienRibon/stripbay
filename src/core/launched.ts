@@ -11,7 +11,7 @@ import { hasPendingMerge } from './prs';
 
 // How long a session and its tickets must have been at rest. An agent told of a merge still has a worktree
 // and a preview to clean up: it gets busy within seconds, this leaves it far more.
-const REST_MS = 10 * 60_000;
+export const REST_MS = 10 * 60_000;
 
 // A session Docket put in the background, at launch or by resuming it: one removed before is back in Claude
 // Code's list.
@@ -75,7 +75,7 @@ function sessionsOfSettledTickets(store: Store, restingSince: string): string[] 
 }
 
 // A session waiting for the owner (a question, a permission prompt) is not at rest.
-function isAtRest(session: RunningSession | undefined, restingSince: string): boolean {
+export function isAtRest(session: RunningSession | undefined, restingSince: string): boolean {
   return !session || (session.status === 'idle' && session.updatedAt < restingSince);
 }
 

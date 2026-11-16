@@ -10,8 +10,10 @@ import { addEntry } from '../src/core/journal';
 import { launchAgent, stopAgent } from '../src/core/launch';
 import { startListening } from '../src/core/listeners';
 import type { LiveMap } from '../src/core/live';
+import { dueAgents, failPendingAgent } from '../src/core/pending-agent';
 import { linkPr, setMergeBlocker } from '../src/core/prs';
 import { resumeAgent, sessionsToResumeOnBlockedMerge } from '../src/core/resume';
+import { finishRewrite } from '../src/core/rewrite';
 import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import type { AgentLaunch } from '../src/core/types';
 import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
@@ -108,6 +110,43 @@ describe('launch', () => {
     const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
     expect(launchAgent(store, launcher, id, OPUS, () => NO_LIVE)).rejects.toThrow('Workspace not trusted');
     expect(getTicketDetail(store, id, NO_LIVE)).toMatchObject({ status: 'todo', sessions: [] });
+  });
+});
+
+describe('agent chosen with a new ticket', () => {
+  const SONNET: AgentLaunch = { model: 'claude-sonnet-5-5', effort: 'medium' };
+
+  test('is due once the ticket is rewritten, until an agent is launched on it', async () => {
+    const { store } = storeWithFolder();
+    const { id } = createTicket(store, { app: 'stoic', title: 'fix the chart', agent: SONNET }, USER);
+    expect(getTicket(store, id).pendingAgent).toEqual(SONNET);
+    expect(dueAgents(store)).toEqual([]);
+    finishRewrite(store, id);
+    expect(dueAgents(store)).toEqual([{ ticketId: id, agent: SONNET }]);
+    await launchAgent(store, fakeLauncher(), id, OPUS, () => NO_LIVE);
+    expect(getTicket(store, id).pendingAgent).toBeNull();
+    expect(dueAgents(store)).toEqual([]);
+  });
+
+  test('that fails to start leaves the reason in the timeline, once', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 'fix the chart', agent: SONNET }, USER);
+    failPendingAgent(store, id, 'Workspace not trusted');
+    failPendingAgent(store, id, 'Workspace not trusted');
+    const detail = getTicketDetail(store, id, NO_LIVE);
+    expect(detail).toMatchObject({ status: 'todo', pendingAgent: null });
+    expect(detail.events.slice(1)).toMatchObject([
+      { author: 'docket', title: 'Agent chosen with the ticket not launched', body: 'Workspace not trusted' },
+    ]);
+  });
+
+  test('is none for a model this version no longer offers', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 'fix the chart' }, USER);
+    finishRewrite(store, id);
+    store.db.query(`UPDATE tickets SET pending_agent = '{"model":"claude-gone","effort":"high"}' WHERE id = ?`).run(id);
+    expect(getTicket(store, id).pendingAgent).toBeNull();
+    expect(dueAgents(store)).toEqual([]);
   });
 });
 

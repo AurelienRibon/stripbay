@@ -61,28 +61,16 @@ describe('CLI guidance for agents', () => {
     expect((await runCli(home, ['done', 'LOTO-1', 'Taken over', '--force'], { sessionId: 'other' })).code).toBe(0);
   }, 30_000);
 
-  test('done links its PRs, --body - reads stdin, edit names the fields as flags', async () => {
+  test('done --body - reads stdin and says there is no pull request, edit names the fields as flags', async () => {
     const home = await lotoHome();
-    await runCli(home, ['add', 'loto', 'With two PRs']);
-    const [first, second] = ['https://github.com/x/loto/pull/7', 'https://github.com/x/loto/pull/9'];
-    const done = await runCli(
-      home,
-      ['done', 'LOTO-1', 'Shipped', '--pr', `${first}/files`, '--pr', second, '--body', '-'],
-      { stdin: '- tested' },
+    await runCli(home, ['add', 'loto', 'No code']);
+    const done = await runCli(home, ['done', 'LOTO-1', 'Shipped', '--body', '-'], { stdin: '- tested' });
+    expect(done.stdout).toMatch(
+      /^LOTO-1 handed over for review \(#\d+\) \S+\nNo pull request: this folder is in no git repository\.\n$/,
     );
-    expect(done.code).toBe(0);
     const detail: TicketDetail = JSON.parse((await runCli(home, ['show', 'LOTO-1', '--json'])).stdout);
-    expect(detail.status).toBe('review');
-    expect(detail.prs.map((pr) => [pr.url, pr.number, pr.state])).toEqual([
-      [first, 7, 'unknown'],
-      [second, 9, 'unknown'],
-    ]);
+    expect(detail).toMatchObject({ status: 'review', prs: [] });
     expect(detail.events.find((event) => event.kind === 'summary')?.body).toBe('- tested');
-    expect((await runCli(home, ['done', 'LOTO-1', 'Again', '--pr', 'https://nope'])).stderr).toBe(
-      'docket: Invalid PR URL "https://nope": expected https://github.com/<owner>/<repo>/pull/<number>\n',
-    );
-    const after: TicketDetail = JSON.parse((await runCli(home, ['show', 'LOTO-1', '--json'])).stdout);
-    expect(after.events.filter((event) => event.kind === 'summary')).toHaveLength(1);
     expect((await runCli(home, ['edit', 'LOTO-1', '--branch', 'fix/pr', '--title', 'PR'])).stdout).toBe(
       'Updated LOTO-1: title, branch\n',
     );

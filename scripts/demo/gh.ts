@@ -1,46 +1,132 @@
 #!/usr/bin/env bun
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { PrSnapshot } from '../../src/core/prs';
-import { demoPrsFile } from './prs';
+import type { PrThread } from '../../src/core/types';
+import { demoPrsFile, NEW_PR } from './prs';
 
-// The GitHub CLI of the demo: answers the GraphQL read, `gh pr merge` and `gh pr close` from
-// $DOCKET_HOME/demo-prs.json, so Docket reads, merges and closes the demo pull requests without GitHub. Serve the demo with DOCKET_GH
-// pointing here. Edit the JSON file to play GitHub: a CI turning green, a conflict fixed, a new review.
+// The GitHub CLI of the demo: answers what Docket asks gh (src/github/gh.ts) from $DOCKET_HOME/demo-prs.json, so
+// Docket opens, reads, answers, merges and closes the demo pull requests without GitHub. Serve the demo with
+// DOCKET_GH pointing here. Edit the JSON file to play GitHub: a CI turning green, a conflict fixed, a new review.
 
 const args = Bun.argv.slice(2);
 const file = demoPrsFile(process.env.DOCKET_HOME ?? '');
 const prs: Record<string, PrSnapshot> = JSON.parse(readFileSync(file, 'utf8'));
+const [command, action] = args;
 
-if (args[0] === 'api' && args[1] === 'graphql') view();
-else if (args[0] === 'pr' && args[1] === 'merge') merge();
-else if (args[0] === 'pr' && args[1] === 'close') close();
+if (command === 'api' && action === 'graphql') graphql();
+else if (command === 'api') jobLog();
+else if (command === 'pr' && action === 'list') list();
+else if (command === 'pr' && action === 'create') create();
+else if (command === 'pr' && action === 'edit') edit();
+else if (command === 'pr' && action === 'merge') merge();
+else if (command === 'pr' && action === 'close') close();
 else fail(`unknown command "${args.slice(0, 2).join(' ')}"`);
+
+function graphql(): void {
+  const query = field('query');
+  if (query.includes('addPullRequestReviewThreadReply')) reply();
+  else if (query.includes('resolveReviewThread')) resolve();
+  else view();
+}
 
 // gh api graphql --hostname <host> -f owner=<owner> -f name=<name> -F number=<n> -f query=...
 function view(): void {
-  const host = args[args.indexOf('--hostname') + 1];
+  const host = option('--hostname');
   const number = field('number');
   const pr = prs[`https://${host}/${field('owner')}/${field('name')}/pull/${number}`];
   if (!pr) fail(`Could not resolve to a PullRequest with the number of ${number}.`);
   console.log(JSON.stringify({ data: { repository: { pullRequest: ghView(pr) } } }));
 }
 
+// gh api graphql --hostname <host> -f thread=<id> -f body=<text> -f query=mutation...
+function reply(): void {
+  const comment = { author: 'you', bot: false, body: field('body'), reviewId: null };
+  changeThread((thread) => ({ ...thread, comments: [...thread.comments, comment] }));
+}
+
+// gh api graphql --hostname <host> -f thread=<id> -f query=mutation...
+function resolve(): void {
+  changeThread((thread) => ({ ...thread, resolved: true }));
+}
+
+function changeThread(change: (thread: PrThread) => PrThread): void {
+  const id = field('thread');
+  const found = Object.entries(prs).find(([, pr]) => pr.threads.some((thread) => thread.id === id));
+  if (!found) fail(`Could not resolve to a node with the global id of '${id}'`);
+  const [url, pr] = found;
+  save(url, { ...pr, threads: pr.threads.map((thread) => (thread.id === id ? change(thread) : thread)) });
+  console.log('{}');
+}
+
+// gh api --hostname <host> repos/<owner>/<name>/actions/jobs/<job>/logs
+function jobLog(): void {
+  console.log(
+    [
+      '2026-01-01T10:00:00.0000000Z ##[group]Run bun test',
+      '2026-01-01T10:00:04.0000000Z error: expect(received).toBe(expected)',
+      '2026-01-01T10:00:04.0000000Z Expected: "CHF 12.40"',
+      '2026-01-01T10:00:04.0000000Z Received: "CHF 9.90"',
+      '2026-01-01T10:00:05.0000000Z ##[error]Process completed with exit code 1.',
+      '2026-01-01T10:00:06.0000000Z Post job cleanup.',
+    ].join('\n'),
+  );
+}
+
+// gh pr list --repo <host>/<owner>/<name> --head <branch> --state open --json url --limit 1
+function list(): void {
+  const prefix = `https://${option('--repo')}/pull/`;
+  const open = Object.entries(prs).filter(
+    ([url, pr]) => url.startsWith(prefix) && pr.headBranch === option('--head') && isOpen(pr),
+  );
+  console.log(JSON.stringify(open.map(([url]) => ({ url }))));
+}
+
+// gh pr create --repo <host>/<owner>/<name> --head <branch> --title <title> --body <body>
+function create(): void {
+  const prefix = `https://${option('--repo')}/pull/`;
+  const numbers = Object.keys(prs).flatMap((url) => (url.startsWith(prefix) ? [Number(url.slice(prefix.length))] : []));
+  const url = `${prefix}${Math.max(0, ...numbers) + 1}`;
+  save(url, { ...NEW_PR, title: option('--title'), headBranch: option('--head') });
+  console.log(url);
+}
+
+// gh pr edit <n> --repo <host>/<owner>/<name> --title <title> --body <body>
+function edit(): void {
+  const url = `https://${option('--repo')}/pull/${args[2]}`;
+  const pr = prs[url];
+  if (!pr) fail(`no pull requests found for ${url}`);
+  save(url, { ...pr, title: option('--title') });
+}
+
 // gh pr merge <n> --repo <host>/<owner>/<name> ...
 function merge(): void {
-  const repo = args[args.indexOf('--repo') + 1];
+  const repo = option('--repo');
   const url = `https://${repo}/pull/${args[2]}`;
   const pr = prs[url];
   if (pr?.state !== 'open') fail(`Pull request ${repo}#${args[2]} is not open`);
-  writeFileSync(file, JSON.stringify({ ...prs, [url]: { ...pr, state: 'merged' } }, null, 2));
+  save(url, { ...pr, state: 'merged' });
 }
 
 // gh pr close <n> --repo <host>/<owner>/<name>
 function close(): void {
-  const repo = args[args.indexOf('--repo') + 1];
+  const repo = option('--repo');
   const url = `https://${repo}/pull/${args[2]}`;
   const pr = prs[url];
   if (!pr || pr.state === 'merged') fail(`Pull request ${repo}#${args[2]} can't be closed`);
-  writeFileSync(file, JSON.stringify({ ...prs, [url]: { ...pr, state: 'closed' } }, null, 2));
+  save(url, { ...pr, state: 'closed' });
+}
+
+function save(url: string, pr: PrSnapshot): void {
+  writeFileSync(file, JSON.stringify({ ...prs, [url]: pr }, null, 2));
+}
+
+function isOpen(pr: PrSnapshot): boolean {
+  return pr.state === 'open' || pr.state === 'draft';
+}
+
+// The value that follows an option: --repo <value>.
+function option(name: string): string {
+  return args[args.indexOf(name) + 1] ?? '';
 }
 
 function field(name: string): string {
@@ -58,18 +144,25 @@ function ghView(pr: PrSnapshot): object {
     mergeable: pr.mergeable === 'unknown' ? 'UNKNOWN' : pr.mergeable.toUpperCase(),
     reviewDecision: pr.review === 'none' ? null : pr.review.toUpperCase(),
     headRefOid: pr.head,
+    headRefName: pr.headBranch,
     comments: { nodes: feedback.filter((item) => item.verdict === null) },
     reviews: {
       nodes: feedback
         .filter((item) => item.verdict !== null)
-        .map((item) => ({
-          ...item,
-          state: item.verdict?.toUpperCase(),
-          comments: { nodes: item.inline.map((body) => ({ body })) },
-        })),
+        .map((item) => ({ ...item, state: item.verdict?.toUpperCase() })),
     },
+    reviewThreads: { nodes: pr.threads.map(ghThread) },
     commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: checkRuns(pr) } } } }] },
   };
+}
+
+function ghThread(thread: PrThread): object {
+  const comments = thread.comments.map((comment) => ({
+    body: comment.body,
+    author: { login: comment.author, __typename: comment.bot ? 'Bot' : 'User' },
+    pullRequestReview: comment.reviewId ? { id: comment.reviewId } : null,
+  }));
+  return { ...thread, isResolved: thread.resolved, comments: { nodes: comments } };
 }
 
 function checkRuns(pr: PrSnapshot): object[] {

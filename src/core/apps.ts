@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { moveTicketArtifacts } from './artifacts';
 import { USER } from './context';
-import { nowIso, writeTx, type Store } from './db';
+import { nowIso, referencesTo, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
 import { isListening } from './listeners';
@@ -25,7 +25,8 @@ export function listApps(store: Store): App[] {
   return store.db.query<AppRow, []>('SELECT * FROM apps ORDER BY key').all().map(toApp);
 }
 
-export function listAppsWithCounts(store: Store): AppWithCounts[] {
+// `working` holds how many agents work in each app, by key (workingByApp).
+export function listAppsWithCounts(store: Store, working: ReadonlyMap<string, number>): AppWithCounts[] {
   const rows = store.db
     .query<{ app: string; status: TicketStatus; n: number }, []>(
       'SELECT app, status, count(*) AS n FROM tickets GROUP BY app, status',
@@ -57,6 +58,7 @@ export function listAppsWithCounts(store: Store): AppWithCounts[] {
       ...app,
       counts,
       unmerged: unmerged.get(app.key) ?? 0,
+      working: working.get(app.key) ?? 0,
       formerPrefixes,
       pullsUrl: pullsUrls.get(app.key) ?? null,
       tagCounts,
@@ -248,17 +250,6 @@ function checkNoListener(store: Store, app: App): void {
   if (!listened.length) return;
   const ids = [...new Set(listened)].join(', ');
   throw new DocketError('conflict', `An agent listens on ${ids}: change the prefix once it stops`);
-}
-
-// The columns pointing to a table, read from the foreign keys so that a new one is never left out.
-function referencesTo(store: Store, table: string): { table: string; column: string }[] {
-  return store.db
-    .query<{ table: string; column: string }, [string]>(
-      `SELECT m.name AS "table", f."from" AS "column"
-       FROM sqlite_master m, pragma_foreign_key_list(m.name) f
-       WHERE m.type = 'table' AND f."table" = ?`,
-    )
-    .all(table);
 }
 
 // No other app has the key, or the prefix as its own or a former one.

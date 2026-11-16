@@ -13,6 +13,9 @@ The owner's tickets live in `~/.docket` and his server runs on port 7878, from t
 - Serve it with `DOCKET_CLAUDE=$PWD/scripts/demo/claude.ts` too: the server launches agents for real with
   `claude`, and a real agent would work with the owner's `docket`. This stand-in starts none.
 - In a worktree, run the CLI as `bun src/cli/main.ts ...`: the `docket` in PATH runs the main checkout's code.
+- `docket done` pushes the branch of the folder it is run from and opens its pull request, `docket resolve` writes
+  on GitHub: on demo data, run them with `DOCKET_GH` set as above, and `done` from outside the repository
+  (`cd /tmp`), or it delivers your own branch.
 - A demo server started from the main checkout takes `DOCKET_SELF_UPDATE=off`: only the real server moves that
   checkout. Started from a worktree, it never follows main. Any demo server takes `DOCKET_NOTIFY=off`: only the
   real one sends notifications.

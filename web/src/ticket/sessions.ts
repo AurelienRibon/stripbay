@@ -13,6 +13,19 @@ export function sessionLabel(session: Pick<TicketSession, 'sessionId' | 'name' |
   return session.live?.name ?? session.name ?? session.sessionId.slice(0, 8);
 }
 
+// The running session at work on the ticket, whose steps the timeline follows: the one the ticket is in doing
+// for, else the one listening on it. Docket wakes that one up on a ticket it does not take back (a merge
+// blocked, a red CI, a review of its pull request). A listening session busy with another ticket is not on
+// this one.
+export function workingSession(sessions: TicketSession[]): TicketSession | null {
+  const running = sessions.filter((session) => session.live);
+  return (
+    running.find((session) => session.claimed) ??
+    running.find((session) => session.listening && !session.claimedElsewhere) ??
+    null
+  );
+}
+
 export function resumeCommand(session: TicketSession): string {
   return `cd ${shellQuote(session.cwd)} && claude --resume ${shellQuote(session.sessionId)}`;
 }

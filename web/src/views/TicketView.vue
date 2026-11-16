@@ -99,8 +99,7 @@ async function attach(files: File[]): Promise<boolean> {
 function openArtifact(artifact: Artifact): void {
   if (isMedia(artifact)) mediaOverlay.open(String(artifact.id));
   else if (artifact.kind === 'html') reportOverlay.open(String(artifact.id));
-  else if (artifact.kind === 'link') window.open(artifact.url, '_blank', 'noopener');
-  else window.location.assign(artifact.url);
+  else window.open(artifact.url, '_blank', 'noopener');
 }
 </script>
 
@@ -128,7 +127,7 @@ function openArtifact(artifact: Artifact): void {
       <span class="skeleton" style="width: 140px; height: 12px" />
       <span class="skeleton" style="width: 70%; height: 26px; margin-top: 14px" />
       <span class="skeleton" style="width: 40%; height: 20px; margin-top: 14px" />
-      <span class="skeleton" style="width: 100%; height: 160px; margin-top: 36px" />
+      <span class="skeleton" style="width: 100%; height: 160px; margin-top: 24px" />
     </div>
 
     <template v-else>
@@ -255,7 +254,8 @@ function openArtifact(artifact: Artifact): void {
   font-weight: 600;
 }
 
-/* Stays in view while the ticket scrolls, ruled off from what passes under it once stuck. */
+/* Stays in view while the ticket scrolls, ruled off from what passes under it once stuck.
+   Its bottom padding and margin add up to the 24px that parts every block of the page. */
 .header {
   position: sticky;
   top: 0;
@@ -264,7 +264,7 @@ function openArtifact(artifact: Artifact): void {
   flex-direction: column;
   gap: 10px;
   max-width: 820px;
-  margin-bottom: var(--s6);
+  margin-bottom: var(--s2);
   padding: var(--s6) 0 var(--s4);
   background: var(--canvas);
   container-type: scroll-state;

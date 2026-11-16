@@ -166,6 +166,29 @@ describe('HTTP API', () => {
     expect((await fetch(`${base}/api/apps/tmp`, { method: 'DELETE' })).status).toBe(404);
   });
 
+  test('moves a ticket created in the wrong app', async () => {
+    await api('POST', '/api/apps', { key: 'here', name: 'Here', prefix: 'HERE' });
+    await api('POST', '/api/apps', { key: 'there', name: 'There', prefix: 'THERE' });
+    await api('POST', '/api/tickets', { app: 'here', title: 'Wrong app' });
+    const moved = await api<TicketDetail>('POST', '/api/tickets/HERE-1/move', { app: 'there' });
+    expect(moved).toMatchObject({ id: 'THERE-1', app: 'there', title: 'Wrong app' });
+    expect(moved.events.map((event) => event.title)).toContain('Moved from HERE-1 (Here)');
+    const missing = await fetch(`${base}/api/tickets/THERE-1/move`, { method: 'POST', body: '{}' });
+    expect(await missing.json()).toEqual({ error: 'Missing "app"' });
+
+    // Moved while the model rewrites it: the rewrite is for the app it moved to.
+    await api('POST', '/api/tickets', { app: 'here', title: SLOW_MOVED });
+    await api('POST', '/api/tickets/HERE-2/move', { app: 'there' });
+    releaseMoved();
+    const rewritten = await waitForTicket('THERE-2', (ticket) => ticket.title !== SLOW_MOVED);
+    expect(rewritten.body).toStartWith('About There');
+
+    await api('DELETE', '/api/tickets/THERE-1');
+    await api('DELETE', '/api/tickets/THERE-2');
+    await api('DELETE', '/api/apps/here');
+    await api('DELETE', '/api/apps/there');
+  });
+
   test('creates and edits private apps', async () => {
     const created = await api<App>('POST', '/api/apps', { key: 'diary', name: 'Diary', prefix: 'DIA', private: true });
     expect(created.private).toBe(true);
@@ -184,7 +207,7 @@ describe('HTTP API', () => {
     const url = 'https://github.com/acme/stoic/pull/31';
     prHost.set(url, { checks: 'pending', title: 'Fix the chart' });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With a PR' });
-    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
+    await handOver(id, url, 's1');
 
     const refreshed = await api<TicketDetail>('POST', `/api/tickets/${id}/prs/refresh`);
     expect(refreshed.prs).toMatchObject([{ number: 31, title: 'Fix the chart', state: 'open', checks: 'pending' }]);
@@ -207,7 +230,7 @@ describe('HTTP API', () => {
     const next = 'https://github.com/acme/stoic/pull/32';
     prHost.set(next, {});
     const second = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Merged on approval' });
-    await runCli(store.home, ['done', second.id, 'Shipped', '--pr', next], { sessionId: 's1' });
+    await handOver(second.id, next, 's1');
     await api('PATCH', `/api/tickets/${second.id}`, { status: 'done' });
     const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
     expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
@@ -223,6 +246,7 @@ describe('HTTP API', () => {
       'Database backup',
       'Agents stopped on an error',
       'Session cleanup',
+      'Tidying up',
     ]);
     expect(page.loops[0]).toMatchObject({ everyMs: 60_000, state: expect.stringMatching(/^\d+ watched$/) });
     expect(page.loops[1]?.lastRunAt).not.toBeNull(); // the backup runs at start
@@ -235,7 +259,7 @@ describe('HTTP API', () => {
     const url = 'https://github.com/acme/stoic/pull/40';
     prHost.set(url, {});
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Pulled once merged' });
-    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
+    await handOver(id, url, 's1');
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
     const pulled = () => listJournal(store, { source: 'checkouts', limit: 1 })[0]?.title;
     for (let attempt = 0; attempt < 100 && !pulled(); attempt++) await Bun.sleep(20);
@@ -247,7 +271,7 @@ describe('HTTP API', () => {
     const url = 'https://github.com/acme/stoic/pull/33';
     prHost.set(url, {});
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Bad idea' });
-    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
+    await handOver(id, url, 's1');
     await api('PATCH', `/api/tickets/${id}`, { status: 'dropped' });
     const closed = await waitForTicket(id, (ticket) => ticket.prs[0]?.state === 'closed');
     expect(closed.status).toBe('dropped');
@@ -298,6 +322,31 @@ describe('HTTP API', () => {
     expect(journalOf(id)).toHaveLength(2); // Docket's own refusal is the owner's to read, no news for the journal
   });
 
+  test('launches the agent chosen with a new ticket once it is rewritten, or says why it could not', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const agent = { model: 'claude-sonnet-5-5', effort: 'medium' };
+    const typed = 'the chart flickers, an agent should fix it';
+    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: typed, agent });
+    expect(created).toMatchObject({ title: typed, pendingAgent: agent });
+    const launched = await waitForTicket(created.id, (ticket) => ticket.status === 'doing');
+    expect(launched).toMatchObject({ title: 'Short title', pendingAgent: null });
+    expect(launched.events.map((event) => event.title)).toContain('Agent launched: Sonnet 5.5, medium effort');
+    expect(launcher.requests.at(-1)).toMatchObject({ ...agent, prompt: expect.stringContaining('Short title') });
+
+    launcher.error = 'Workspace not trusted';
+    const failing = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'fix it too', agent });
+    const failed = await waitForTicket(failing.id, (ticket) => ticket.pendingAgent === null);
+    launcher.error = null;
+    expect(failed.status).toBe('todo');
+    expect(failed.events.at(-1)).toMatchObject({ author: 'docket', body: 'Workspace not trusted' });
+
+    const bad = await fetch(`${base}/api/tickets`, {
+      method: 'POST',
+      body: JSON.stringify({ app: 'stoic', title: 'Bad agent', agent: { model: 'gpt', effort: 'low' } }),
+    });
+    expect(bad.status).toBe(400);
+  });
+
   test('serves the conversation of a session that worked on the ticket', async () => {
     updateApp(store, 'stoic', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Talkative' });
@@ -341,6 +390,17 @@ describe('HTTP API', () => {
     }
   });
 
+  test('deletes the agent of a ticket once it stopped, which can then move', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'In the wrong app' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    const deleted = await api<TicketDetail>('DELETE', `/api/tickets/${id}/sessions/${sessionId}`);
+    expect(deleted).toMatchObject({ status: 'todo', sessions: [] });
+    expect(deleted.events.at(-1)?.title).toBe(`Agent deleted: ${sessionId}`);
+    expect((await fetch(`${base}/api/tickets/${id}/sessions/${sessionId}`, { method: 'DELETE' })).status).toBe(404);
+  });
+
   test('resumes the session of a ticket that ended, once', async () => {
     updateApp(store, 'stoic', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Left alone' });
@@ -360,7 +420,7 @@ describe('HTTP API', () => {
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Conflicting' });
     const launch = { model: 'claude-haiku-5-5', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
-    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId });
+    await handOver(id, url, sessionId);
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
     const resumed = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.title === `Agent resumed: ${sessionId}`);
     expect(resumed.events.at(-1)?.author).toBe('docket');
@@ -488,15 +548,19 @@ describe('HTTP API', () => {
   });
 });
 
-// A line the model answers only once the test releases it.
+// Lines the model answers only once the test releases them.
 const SLOW = 'slow to rewrite';
 let releaseSlow = () => {};
 const slowAnswer = new Promise<void>((resolve) => (releaseSlow = resolve));
+const SLOW_MOVED = 'slow to rewrite, moved meanwhile';
+let releaseMoved = () => {};
+const movedAnswer = new Promise<void>((resolve) => (releaseMoved = resolve));
 
 // Rewrites the lines typed in lowercase, in a hurry: it has nothing better than the others.
 const fakeRewriter: TicketRewriter = async (draft) => {
   if (draft.text === 'boom') throw new Error('The model is down');
   if (draft.text === SLOW) await slowAnswer;
+  if (draft.text === SLOW_MOVED) await movedAnswer;
   if (draft.text.charAt(0) !== draft.text.charAt(0).toLowerCase()) return null;
   const chosen = draft.type ? `, a ${draft.type}` : '';
   const author = draft.author === 'user' ? '' : `, by ${draft.author}`;
@@ -562,6 +626,12 @@ async function readUntil(stream: ReadableStream<Uint8Array>, marker: string | Re
     if (typeof marker === 'string' ? text.includes(marker) : marker.test(text)) break;
   }
   return text;
+}
+
+// An agent links the pull request it works in to the ticket, then hands the ticket over.
+async function handOver(id: string, url: string, sessionId: string | undefined): Promise<void> {
+  await runCli(store.home, ['pr', url, id], { sessionId });
+  await runCli(store.home, ['done', id, 'Shipped'], { sessionId });
 }
 
 // What Docket's journal says of a ticket, the latest first.

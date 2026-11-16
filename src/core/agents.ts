@@ -1,12 +1,15 @@
 import { inferApp } from './apps';
 import type { Store } from './db';
 import { isListening } from './listeners';
-import type { LiveMap, RunningSession } from './live';
+import { BUSY, type LiveMap, type RunningSession } from './live';
 import { prsByTicket } from './prs';
 import type { Agent, AgentEntry, AgentTicket, EventKind, LiveState, PullRequest, TicketStatus } from './types';
 
 // How long a session that ended stays among the agents. One that still holds a ticket stays for good.
 const ENDED_SHOWN_MS = 24 * 3_600_000;
+
+// The tickets of a session as its agent lists them: the open ones first, then the last written on.
+const TICKET_ORDER = "t.status IN ('done', 'dropped'), s.last_seen_at DESC, s.rowid DESC";
 
 // The agents worth a look: every Claude Code session running on this machine, tracked by a ticket or not, and
 // those that are gone but worked lately or still hold a ticket in doing. The last one heard from first.
@@ -22,6 +25,19 @@ export function listAgents(store: Store, live: LiveMap, now: number = Date.now()
   return sessionIds
     .map((id) => toAgent(store, id, rows.get(id) ?? [], live.get(id), known))
     .sort((a, b) => b.activeAt.localeCompare(a.activeAt));
+}
+
+// How many agents are working on a turn right now in each app, by App.key. An agent counts for the app the
+// Agents page shows it in.
+export function workingByApp(store: Store, live: LiveMap): Map<string, number> {
+  const busy = [...live.values()].filter((session) => session.status === BUSY);
+  const firstApps = firstTicketApps(store, busy);
+  const counts = new Map<string, number>();
+  for (const { sessionId, cwd } of busy) {
+    const app = agentApp(store, firstApps.get(sessionId), cwd);
+    if (app) counts.set(app, (counts.get(app) ?? 0) + 1);
+  }
+  return counts;
 }
 
 // What the database tells about the sessions, read once for all of them.
@@ -57,9 +73,27 @@ function ticketRows(store: Store, running: string[], endedSince: string): Ticket
          SELECT value FROM json_each(?)
          UNION SELECT session_id FROM sessions WHERE last_seen_at >= ?
          UNION SELECT claimed_session FROM tickets WHERE claimed_session IS NOT NULL)
-       ORDER BY t.status IN ('done', 'dropped'), s.last_seen_at DESC, s.rowid DESC`,
+       ORDER BY ${TICKET_ORDER}`,
     )
     .all(JSON.stringify(running), endedSince);
+}
+
+// The app of the first ticket of each session that has one, by session id.
+function firstTicketApps(store: Store, sessions: RunningSession[]): Map<string, string> {
+  const rows = store.db
+    .query<{ session_id: string; app: string }, [string]>(
+      `SELECT s.session_id, t.app FROM sessions s JOIN tickets t ON t.id = s.ticket_id
+       WHERE s.session_id IN (SELECT value FROM json_each(?)) ORDER BY ${TICKET_ORDER}`,
+    )
+    .all(JSON.stringify(sessions.map((session) => session.sessionId)));
+  const apps = new Map<string, string>();
+  for (const row of rows) if (!apps.has(row.session_id)) apps.set(row.session_id, row.app);
+  return apps;
+}
+
+// The app an agent belongs to: the one of its first ticket, else the one of the folder it runs in.
+function agentApp(store: Store, firstTicketApp: string | undefined, cwd: string): string | null {
+  return firstTicketApp ?? inferApp(store, cwd)?.key ?? null;
 }
 
 function toAgent(
@@ -78,7 +112,7 @@ function toAgent(
     sessionId,
     name: running?.name ?? latest?.name ?? null,
     cwd,
-    app: rows[0]?.app ?? inferApp(store, cwd)?.key ?? null,
+    app: agentApp(store, rows[0]?.app, cwd),
     branch: latest?.branch ?? null,
     live: running ? liveState(running) : null,
     launched: known.launched.has(sessionId),

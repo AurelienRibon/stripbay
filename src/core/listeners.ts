@@ -22,9 +22,14 @@ export function isListening(listenerPid: number | null): boolean {
 // When the stretch of listening the session is in on these tickets started: now, unless it was interrupted a
 // moment ago on all of them. To read before the session writes anything.
 export function listeningSince(store: Store, ticketIds: string[], sessionId: string, now = new Date()): string {
-  const rows = listenerRows(store, ticketIds, sessionId);
-  const starts = rows.flatMap((row) => (continues(row, now) && row.listening_since ? [row.listening_since] : []));
+  const starts = stretchStarts(store, ticketIds, sessionId, now);
   return starts.length === ticketIds.length ? starts.reduce((a, b) => (a < b ? a : b)) : now.toISOString();
+}
+
+// Whether the session goes on with a stretch of listening on all these tickets, rather than starting one: it
+// missed nothing in between. To read before the session writes anything.
+export function listensOn(store: Store, ticketIds: string[], sessionId: string, now = new Date()): boolean {
+  return stretchStarts(store, ticketIds, sessionId, now).length === ticketIds.length;
 }
 
 // Runs once the session has a row on each ticket: any write of it on the ticket made one.
@@ -99,6 +104,12 @@ interface ListenerRow {
   listener_pid: number | null;
   listening_since: string | null;
   last_seen_at: string;
+}
+
+// When the stretch the session is in started, for each of the tickets it has one on.
+function stretchStarts(store: Store, ticketIds: string[], sessionId: string, now: Date): string[] {
+  const rows = listenerRows(store, ticketIds, sessionId);
+  return rows.flatMap((row) => (continues(row, now) && row.listening_since ? [row.listening_since] : []));
 }
 
 function listenerRows(store: Store, ticketIds: string[], sessionId: string): ListenerRow[] {

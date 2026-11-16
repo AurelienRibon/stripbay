@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createApp, listAppsWithCounts, updateApp } from '../src/core/apps';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
@@ -9,9 +11,9 @@ import { mergeVerdict, parsePrUrl } from '../src/core/pr-rules';
 import { closePr, syncPrs } from '../src/core/pr-sync';
 import { linkPr, prsToClose, prsToWatch, ticketPrs } from '../src/core/prs';
 import { createTicket, deleteTicket, getTicketDetail, listTickets, setStatus } from '../src/core/tickets';
-import type { PrFeedback, PrVerdict } from '../src/core/types';
+import type { PrFeedback, PrThread, PrThreadComment, PrVerdict } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/owner-actions';
-import { agent, fakePrHost, NO_LIVE, runCli, testStore, type FakePrHost } from './helpers';
+import { agent, fakeGh, fakePrHost, NO_LIVE, runCli, testStore, type CliResult, type FakePrHost } from './helpers';
 
 const AGENT = agent('s1');
 const PR_1 = 'https://github.com/acme/stoic/pull/1';
@@ -108,7 +110,7 @@ describe('approving a ticket', () => {
     expect(host.merges).toEqual([]);
     expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'open', mergeBlocker: 'conflict' });
     expect(listTickets(store, { mergeBlocked: true }, NO_LIVE).map((ticket) => ticket.id)).toEqual([id]);
-    expect(listAppsWithCounts(store)[0]?.unmerged).toBe(1);
+    expect(listAppsWithCounts(store, new Map())[0]?.unmerged).toBe(1);
     const blocked = checkOwnerActions(store, [id], null);
     expect(blocked.actions.map((action) => [action.kind, action.note])).toEqual([
       ['merge blocked', `PR #1 not merged: conflict (${PR_1})`],
@@ -125,36 +127,34 @@ describe('approving a ticket', () => {
     expect(after.open).toEqual([]);
   });
 
-  test('shows an agent fixing the blocker until it changes, journaled once', async () => {
+  test('shows the agent fixing the blocker once its claim told it, until the blocker changes', async () => {
     const { store, host } = setup(PR_1);
     host.set(PR_1, { mergeable: 'conflicting' });
     const id = inReview(store, 'Chart', PR_1);
-    const early = await runCli(store.home, ['fixing', id], { sessionId: AGENT.sessionId });
-    expect(early.stderr).toContain('nothing to fix');
     setStatus(store, id, 'done', USER);
     await sync(store, host);
-    const blocked = checkOwnerActions(store, [id], null);
+    expect(ticketPrs(store, id)[0]).toMatchObject({ mergeBlocker: 'conflict', fixingSince: null });
+    expect(listTickets(store, { mergeBlocked: true }, NO_LIVE).map((ticket) => ticket.id)).toEqual([id]);
 
-    const fixing = await runCli(store.home, ['fixing', id], { sessionId: AGENT.sessionId });
-    expect(fixing.stdout).toBe('PR #1 shown as being fixed: conflict\n');
-    await runCli(store.home, ['fixing', id], { sessionId: AGENT.sessionId });
+    await listen(store, id);
+    await listen(store, id);
     expect(ticketPrs(store, id)[0]?.fixingSince).not.toBeNull();
     const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.title.startsWith('Fixing'));
     expect(events.map((event) => [event.kind, event.author, event.title])).toEqual([
       ['system', 'agent', 'Fixing PR #1: conflict'],
     ]);
-    expect(checkOwnerActions(store, [id], blocked.since).actions).toEqual([]);
     expect(listTickets(store, { mergeBlocked: true }, NO_LIVE)).toEqual([]);
-    expect(listAppsWithCounts(store)[0]?.unmerged).toBe(0);
+    expect(listAppsWithCounts(store, new Map())[0]?.unmerged).toBe(0);
 
     host.set(PR_1, { mergeable: 'mergeable', checks: 'failing' });
     await sync(store, host);
     expect(ticketPrs(store, id)[0]).toMatchObject({ mergeBlocker: 'CI failed', fixingSince: null });
-    await runCli(store.home, ['fixing', id], { sessionId: AGENT.sessionId });
+    await listen(store, id);
+    expect(ticketPrs(store, id)[0]?.fixingSince).not.toBeNull();
     host.set(PR_1, { checks: 'passing' });
     await sync(store, host);
     expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'merged', mergeBlocker: null, fixingSince: null });
-  });
+  }, 30_000);
 
   test('waits for a running CI, does not force a red one, merges once it is green', async () => {
     const { store, host } = setup(PR_1);
@@ -346,47 +346,107 @@ describe('what GitHub says of a pull request', () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
     const feedback = [
-      review('R1', 'changes_requested', 'Split   this\nfunction', ['Here', 'And here']),
-      review('R2', 'commented', '', ['Claude here 👋 Split in abc123.']),
+      review('R1', 'changes_requested', 'Split   this\nfunction'),
+      review('R2', 'commented', ''),
       review('R3', 'approved', ''),
       review('R4', 'commented', ''),
       comment('C1', 'Any news?'),
       comment('C2', 'Claude here 👋 Soon.'),
     ];
+    const threads = [
+      thread('T1', 'src/chart.ts', 12, said('R1', 'Here'), said('R2', 'Claude here 👋 Split in abc123.')),
+      thread('T2', 'src/axis.ts', null, said('R1', 'And here')),
+    ];
     const failedChecks = [
       { name: 'test', url: 'https://ci/test' },
       { name: 'lint', url: null },
     ];
-    host.set(PR_1, { checks: 'failing', failedChecks, feedback });
+    host.set(PR_1, { checks: 'failing', failedChecks, feedback, threads });
     await sync(store, host);
     await sync(store, host);
+    const [t1 = '', t2 = ''] = getTicketDetail(store, id, NO_LIVE).threads.map((each) => each.ref);
     expect(journaled(store, id)).toEqual([
       ['PR #1: CI failed on abc123: test, lint', 'https://ci/test'],
-      ['PR #1: review from ada (changes requested, 2 comments): Split this function', `${PR_1}#R1`],
+      [
+        'PR #1: review from ada (changes requested, 2 comments): Split this function',
+        [
+          `${PR_1}#R1`,
+          '',
+          'Split   this',
+          'function',
+          '',
+          `[${t1}] src/chart.ts:12`,
+          '  ada: Here',
+          '  ada: Claude here 👋 Split in abc123.',
+          '',
+          `[${t2}] src/axis.ts`,
+          '  ada: And here',
+        ].join('\n'),
+      ],
       ['PR #1: review from ada (approved)', `${PR_1}#R3`],
-      ['PR #1: comment from ada: Any news?', `${PR_1}#C1`],
+      ['PR #1: comment from ada: Any news?', `${PR_1}#C1\n\nAny news?`],
     ]);
 
     host.set(PR_1, { head: 'def4567890', failedChecks: [{ name: 'lint', url: null }] });
     await sync(store, host);
-    host.set(PR_1, { checks: 'passing', failedChecks: [], feedback: [...feedback, comment('C3', 'x'.repeat(200))] });
+    const long = `<!-- hidden -->${'x'.repeat(200)}`;
+    host.set(PR_1, { checks: 'passing', failedChecks: [], feedback: [...feedback, comment('C3', long)] });
     await sync(store, host);
     expect(journaled(store, id).slice(4)).toEqual([
       ['PR #1: CI failed on def4567: lint', `${PR_1}/checks`],
-      [`PR #1: comment from ada: ${'x'.repeat(139)}…`, `${PR_1}#C3`],
+      [`PR #1: comment from ada: ${'x'.repeat(139)}…`, `${PR_1}#C3\n\n${long}`],
     ]);
   });
 
-  test('shows an agent fixing a red CI until it is not red, or red again on another commit', async () => {
+  test('attaches the end of the log of the failed checks to the red CI it journals', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
-    const fixing = () => runCli(store.home, ['fixing', id], { sessionId: AGENT.sessionId });
+    const failedChecks = [
+      { name: 'unit / test', url: 'https://ci/test' },
+      { name: 'lint', url: null },
+    ];
+    host.logs.set('unit / test', 'expect(received).toBe(expected)');
+    host.set(PR_1, { checks: 'failing', failedChecks });
+    await sync(store, host);
+    await sync(store, host);
+    const [event] = getTicketDetail(store, id, NO_LIVE).events.filter((each) => each.author === 'docket');
+    expect(event?.artifacts.map((artifact) => [artifact.name, artifact.caption, artifact.kind])).toEqual([
+      ['ci-unit-test-abc123.txt', 'End of the log of unit / test', 'file'],
+    ]);
+    const [log] = event?.artifacts ?? [];
+    expect(readFileSync(join(store.home, decodeURIComponent(log?.url ?? '')), 'utf8')).toBe(
+      'expect(received).toBe(expected)',
+    );
+  });
+
+  test('tells a conflict as soon as it appears, once per commit, and leaves it to the merge once approved', async () => {
+    const { store, host } = setup(PR_1, PR_2);
+    const early = inReview(store, 'Chart', PR_1);
+    host.set(PR_1, { mergeable: 'conflicting' });
+    await sync(store, host);
+    await sync(store, host);
+    expect(journaled(store, early)).toEqual([['PR #1: conflict with its base branch', PR_1]]);
+    expect(checkOwnerActions(store, [early], null).actions.map((action) => action.kind)).toEqual(['conflict']);
+    host.set(PR_1, { head: 'def456' });
+    await sync(store, host);
+    expect(journaled(store, early)).toHaveLength(2);
+
+    const approved = inReview(store, 'Legend', PR_2);
+    setStatus(store, approved, 'done', USER);
+    host.set(PR_2, { mergeable: 'conflicting' });
+    await sync(store, host);
+    expect(journaled(store, approved)).toEqual([['PR #2 not merged: conflict', PR_2]]);
+  });
+
+  test('shows the agent fixing a red CI once its claim told it, until it is not red or red on another commit', async () => {
+    const { store, host } = setup(PR_1);
+    const id = inReview(store, 'Chart', PR_1);
     const fixingSince = () => ticketPrs(store, id)[0]?.ciFixingSince ?? null;
     host.set(PR_1, { checks: 'failing', failedChecks: [{ name: 'test', url: null }] });
     await sync(store, host);
+    expect(fixingSince()).toBeNull();
 
-    expect((await fixing()).stdout).toBe('PR #1 shown as being fixed: CI failed\n');
-    await fixing();
+    await listen(store, id);
     await sync(store, host);
     expect(fixingSince()).not.toBeNull();
     expect(ticketPrs(store, id)[0]?.fixingSince).toBeNull();
@@ -394,11 +454,11 @@ describe('what GitHub says of a pull request', () => {
     host.set(PR_1, { head: 'def456' });
     await sync(store, host);
     expect(fixingSince()).toBeNull();
-    await fixing();
+    await listen(store, id);
+    expect(fixingSince()).not.toBeNull();
     host.set(PR_1, { head: 'fed789', checks: 'pending', failedChecks: [] });
     await sync(store, host);
     expect(fixingSince()).toBeNull();
-    expect((await fixing()).stderr).toContain('nothing to fix');
 
     const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.title.startsWith('Fixing'));
     expect(events.map((event) => [event.author, event.title])).toEqual([
@@ -407,29 +467,98 @@ describe('what GitHub says of a pull request', () => {
     ]);
   }, 30_000);
 
-  test('reaches the agent through docket claim, with what to do about it said once', async () => {
+  test('reaches the agent through docket claim, whole, with what to do about it said once', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
+    host.logs.set('test', 'expect(received).toBe(expected)');
     host.set(PR_1, {
       checks: 'failing',
       failedChecks: [{ name: 'test', url: 'https://ci/test' }],
-      feedback: [review('R1', 'commented', 'Looks odd', ['Here']), comment('C1', 'Any news?')],
+      feedback: [review('R1', 'commented', 'Looks odd'), comment('C1', 'Any news?\nStill red here.')],
+      threads: [thread('T1', 'src/chart.ts', 12, said('R1', 'Here'))],
     });
     await sync(store, host);
     const check = checkOwnerActions(store, [id], null);
     expect(check.actions.map((action) => action.kind)).toEqual(['ci failed', 'feedback', 'feedback']);
-    const listening = await runCli(store.home, ['claim', id, '--timeout', '0.01'], { sessionId: AGENT.sessionId });
-    expect(listening.stdout).toBe(
+    const [t1] = getTicketDetail(store, id, NO_LIVE).threads.map((each) => each.ref);
+    const log = join(store.home, 'artifacts', id, `${check.actions[0]?.journaled?.id}-ci-test-abc123.txt`);
+    expect((await listen(store, id)).stdout).toBe(
       [
+        `${id} pull requests now:`,
+        `    pr: #1 open · CI failing · 1 thread to resolve · ${PR_1}`,
+        `        [${t1}] src/chart.ts:12`,
+        '          ada: Here',
+        '    → A red CI, a conflict, a thread to resolve: yours to handle. Fix on the branch of the PR and push, ' +
+          'then docket resolve <thread>... "<reply>". docket show <id> has the timeline.',
         `${id}: PR #1: CI failed on abc123: test (https://ci/test)`,
-        '    → Run docket fixing <id>, then read the failed job (gh run view <run> --log-failed), fix the cause on ' +
-          'the branch of the PR and push.',
+        `    artifact: ci-test-abc123.txt (file) "End of the log of test" → ${log}`,
+        '    → The end of the log of each failed job is attached. Fix the cause on the branch of the PR and push.',
+        '    → A job that only reports another failure: skip it. A flake unrelated to your diff: gh run rerun ' +
+          '<run> --failed once, docket ask if it fails again.',
         `${id}: PR #1: review from ada (commented, 1 comment): Looks odd (${PR_1}#R1)`,
-        `${id}: PR #1: comment from ada: Any news? (${PR_1}#C1)`,
-        '    → Triage it as the pr skill says for reviews: pr.sh threads <n> lists the unresolved threads.',
+        '    Looks odd',
+        '    ',
+        `    [${t1}] src/chart.ts:12`,
+        '      ada: Here',
+        `${id}: PR #1: comment from ada: Any news? Still red here. (${PR_1}#C1)`,
+        '    Any news?',
+        '    Still red here.',
+        '    → Each point is a hypothesis: check it against the code. Fix what is right the simplest way, decline ' +
+          'hypothetical edge cases and speculative abstractions. Commit and push.',
+        '    → Then docket resolve <thread>... "<two sentences at most, in English: what you did, or why not>": ' +
+          'Docket signs the reply, gives none to a bot, and resolves the threads.',
+        '    → A real design disagreement with a colleague: leave the thread open, docket ask the owner.',
         '',
       ].join('\n'),
     );
+    expect((await listen(store, id)).stdout).toBe('');
+  }, 30_000);
+});
+
+describe('docket resolve', () => {
+  test('answers the threads people opened, signed, resolves them all and journals it', async () => {
+    const { store, host } = setup(PR_1);
+    const id = inReview(store, 'Chart', PR_1);
+    host.set(PR_1, {
+      feedback: [review('R1', 'commented', 'Two things')],
+      threads: [
+        thread('T1', 'src/chart.ts', 12, said('R1', 'Here')),
+        thread('T2', 'src/axis.ts', 3, { ...said('R1', 'And here'), author: 'copilot', bot: true }),
+      ],
+    });
+    await sync(store, host);
+    const [t1 = '', t2 = ''] = getTicketDetail(store, id, NO_LIVE).threads.map((each) => each.ref);
+    const gh = fakeGh('{}');
+
+    const resolved = await runCli(store.home, ['resolve', t1, t2, 'Moved it in 4f2a9c1.'], {
+      sessionId: AGENT.sessionId,
+      env: { DOCKET_GH: gh.binary },
+    });
+    expect(resolved.stderr).toBe('');
+    expect(resolved.stdout).toBe(
+      `${t1} resolved on PR #1, reply posted\n${t2} resolved on PR #1, no reply to an app\n`,
+    );
+    const calls = gh.calls();
+    expect(calls).toHaveLength(3);
+    expect(calls[0]).toStartWith(
+      'api graphql --hostname github.com -f thread=T1 -f body=Claude here 👋 Moved it in 4f2a9c1.',
+    );
+    expect(calls[1]).toStartWith('api graphql --hostname github.com -f thread=T1 -f query=mutation');
+    expect(calls[2]).toStartWith('api graphql --hostname github.com -f thread=T2 -f query=mutation');
+    expect(getTicketDetail(store, id, NO_LIVE).threads).toEqual([]);
+    const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.title.startsWith('Resolved'));
+    expect(events.map((event) => [event.author, event.title])).toEqual([
+      ['agent', `Resolved ${t1} on PR #1, with a reply`],
+      ['agent', `Resolved ${t2} on PR #1`],
+    ]);
+  }, 30_000);
+
+  test('refuses a thread it does not know, and a call that names none', async () => {
+    const { store } = setup(PR_1);
+    const unknown = await runCli(store.home, ['resolve', 't99', 'Done.']);
+    expect(unknown.stderr).toContain('No review thread t99');
+    const none = await runCli(store.home, ['resolve', 'Done.']);
+    expect(none.stderr).toContain('Usage: docket resolve <thread>... ["<reply>"]');
   }, 30_000);
 });
 
@@ -497,12 +626,26 @@ function inReview(store: Store, title: string, ...rest: string[]): string {
   return id;
 }
 
-function review(id: string, verdict: PrVerdict, body: string, inline: string[] = []): PrFeedback {
-  return { id, url: `${PR_1}#${id}`, author: 'ada', verdict, body, inline };
+function review(id: string, verdict: PrVerdict, body: string): PrFeedback {
+  return { id, url: `${PR_1}#${id}`, author: 'ada', verdict, body };
 }
 
 function comment(id: string, body: string): PrFeedback {
-  return { id, url: `${PR_1}#${id}`, author: 'ada', verdict: null, body, inline: [] };
+  return { id, url: `${PR_1}#${id}`, author: 'ada', verdict: null, body };
+}
+
+function thread(id: string, path: string, line: number | null, ...comments: PrThreadComment[]): PrThread {
+  return { id, path, line, resolved: false, comments };
+}
+
+// What ada wrote in a thread, with the review it came with.
+function said(reviewId: string, body: string): PrThreadComment {
+  return { author: 'ada', bot: false, body, reviewId };
+}
+
+// The session that worked on the ticket listens on it for a moment, as its docket claim does.
+function listen(store: Store, id: string): Promise<CliResult> {
+  return runCli(store.home, ['claim', id, '--timeout', '0.01'], { sessionId: AGENT.sessionId });
 }
 
 // What Docket journaled on the ticket, with the link of each entry.

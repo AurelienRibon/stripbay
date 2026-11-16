@@ -19,7 +19,7 @@ import { voiceTranscriber } from '../llm/transcriber';
 import { selfUpdateRoot } from '../update/checkout';
 import { PREFLIGHT, updateSteps } from '../update/steps';
 import { startUpdater, UPDATE_EVERY_MS, type Updater } from '../update/updater';
-import { agentRoutes, resumeOnBlockedMerge } from './agents';
+import { agentRoutes, launchChosenAgents, resumeOnBlockedMerge } from './agents';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { CLEANUP_EVERY_MS, cleanUpSessions } from './cleanup';
@@ -33,7 +33,9 @@ import { journaledNotifier, notifyHandovers, systemNotifier, type Notifier } fro
 import { prRoutes, startPrSync, SYNC_EVERY_MS } from './prs';
 import { ROOT } from './spawn';
 import { STALLED_EVERY_MS, watchStalled } from './stalled';
+import { watchWorking } from './working';
 import { rewriteNewTickets } from './rewrite';
+import { TIDY_EVERY_MS, tidyFinishedWork } from './tidy';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 import { voiceRoutes } from './voice';
@@ -91,6 +93,7 @@ export function startServer(options: ServerOptions): RunningServer {
         })
       : null,
     launcher: options.launcher ?? null,
+    launching: new Set(),
     namer: options.namer ?? null,
     resuming: new Set(),
     updater,
@@ -117,13 +120,18 @@ export function startServer(options: ServerOptions): RunningServer {
   });
   const stopBackups = scheduleBackups(store, loops.add('Database backup', BACKUP_EVERY_MS));
   const stopRewrites = rewriteNewTickets(ctx);
+  const stopLaunches = launchChosenAgents(ctx);
   const stopListeners = watchListeners(store, changes);
   const notifier = options.notifier ? journaledNotifier(store, options.notifier) : null;
   const stalledRan = loops.add('Agents stopped on an error', STALLED_EVERY_MS);
   const stopStalled = watchStalled(store, changes, live.get, notifier, stalledRan);
+  const stopWorking = watchWorking(store, changes, live.get);
   const stopNotices = notifier ? notifyHandovers(store, changes, notifier) : () => {};
   const stopCleanup = options.launcher
     ? cleanUpSessions(store, options.launcher, live.read, loops.add('Session cleanup', CLEANUP_EVERY_MS))
+    : () => {};
+  const stopTidying = options.prHost
+    ? tidyFinishedWork(store, options.prHost, live.read, changes, loops.add('Tidying up', TIDY_EVERY_MS))
     : () => {};
   const stopJournal = watchJournal(store, changes);
   const port = server.port ?? options.port;
@@ -134,10 +142,13 @@ export function startServer(options: ServerOptions): RunningServer {
     async stop() {
       stopBackups();
       stopRewrites();
+      stopLaunches();
       stopListeners();
       stopStalled();
+      stopWorking();
       stopNotices();
       stopCleanup();
+      stopTidying();
       stopJournal();
       updater?.stop();
       ctx.prs?.stop();

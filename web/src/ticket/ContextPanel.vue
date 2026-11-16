@@ -11,6 +11,7 @@ import { attempt } from '../composables/toast';
 import { deleteTicket } from '../lib/api';
 import { absoluteTime } from '../lib/time';
 import AgentSection from './AgentSection.vue';
+import MoveMenu from './MoveMenu.vue';
 import PullRequestList from './PullRequestList.vue';
 
 // Who works on it (the agent, started from here, and its sessions), where the work lives (branch, pull
@@ -66,10 +67,13 @@ async function remove(): Promise<void> {
       </dl>
     </section>
 
-    <button type="button" class="btn btn-ghost btn-sm btn-danger delete" @click="confirming = true">
-      <Trash2 />
-      Delete ticket
-    </button>
+    <div class="actions">
+      <MoveMenu :ticket="ticket" />
+      <button type="button" class="btn btn-ghost btn-sm btn-danger" @click="confirming = true">
+        <Trash2 />
+        Delete ticket
+      </button>
+    </div>
 
     <ConfirmDialog
       :open="confirming"
@@ -151,8 +155,11 @@ dd {
   color: var(--ink-3);
 }
 
-.delete {
-  align-self: flex-start;
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   margin-left: -8px;
 }
 
@@ -165,7 +172,7 @@ dd {
       'agent branch'
       'agent prs'
       'agent dates'
-      'agent delete';
+      'agent actions';
     grid-template-rows: auto auto auto 1fr;
     gap: var(--s4) var(--s8);
   }
@@ -186,8 +193,8 @@ dd {
     grid-area: dates;
   }
 
-  .delete {
-    grid-area: delete;
+  .actions {
+    grid-area: actions;
     align-self: start;
     justify-self: start;
   }

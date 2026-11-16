@@ -13,6 +13,7 @@ import type {
   SessionActivity,
   TicketDetail,
   TicketEvent,
+  TicketMove,
   TicketPatch,
   TicketStatus,
   TicketSummary,
@@ -87,6 +88,10 @@ export function stopAgent(id: string, sessionId: string): Promise<TicketDetail> 
   return request('POST', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/stop`);
 }
 
+export function deleteAgent(id: string, sessionId: string): Promise<TicketDetail> {
+  return request('DELETE', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}`);
+}
+
 // The setups the owner launches agents with most, for one-click presets.
 export function fetchAgentPresets(): Promise<AgentLaunch[]> {
   return request('GET', '/api/agent-presets');
@@ -126,6 +131,12 @@ export function createTicket(input: NewTicket, files: File[] = []): Promise<Tick
 
 export function updateTicket(id: string, patch: TicketPatch): Promise<TicketDetail> {
   return request('PATCH', ticketPath(id), JSON.stringify(patch));
+}
+
+// Moves a ticket nobody worked on to another app, where it takes the next id.
+export function moveTicket(id: string, app: string): Promise<TicketDetail> {
+  const move: TicketMove = { app };
+  return request('POST', `${ticketPath(id)}/move`, JSON.stringify(move));
 }
 
 export function deleteTicket(id: string): Promise<{ ok: boolean }> {

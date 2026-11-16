@@ -84,6 +84,7 @@ export interface AppTag {
 export interface AppWithCounts extends App {
   counts: Record<TicketStatus, number>;
   unmerged: number; // approved tickets with a pull request Docket could not merge and no agent is fixing
+  working: number; // agents working on a turn right now, as counted by workingByApp
   formerPrefixes: string[]; // prefixes the app's tickets had before a rename, still found by them
   tagCounts: Record<string, number>; // how many tickets carry each of its tags, absent when none
   pullsUrl: string | null; // "https://github.com/<owner>/<repo>/pull", from its latest linked PR: #12 links there
@@ -135,6 +136,7 @@ export interface Ticket {
   tags: string[]; // names of tags of its app
   branch: string | null;
   slug: string | null; // a few English words naming it, for its branch: chart-flicker-on-phones
+  pendingAgent: AgentLaunch | null; // chosen as it was added, until the server launches it after the rewrite
   createdBy: Author;
   createdAt: string;
   updatedAt: string;
@@ -150,6 +152,7 @@ export interface NewTicket {
   status?: TicketStatus;
   body?: string;
   tags?: string[];
+  agent?: AgentLaunch; // launched by the server once the new ticket is rewritten
 }
 
 // Body of PATCH /api/tickets/:id. Absent fields are left unchanged, null clears the branch.
@@ -161,6 +164,11 @@ export interface TicketPatch {
   status?: TicketStatus;
   tags?: string[];
   branch?: string | null;
+}
+
+// Body of POST /api/tickets/:id/move: the app a ticket created in the wrong one goes to.
+export interface TicketMove {
+  app: string; // App.key
 }
 
 // Row of a ticket list: the ticket plus what the UI needs to render a line without extra requests.
@@ -178,6 +186,7 @@ export interface TicketDetail extends Ticket {
   events: TicketEvent[]; // oldest first
   sessions: TicketSession[];
   prs: PullRequest[]; // oldest link first
+  threads: ReviewThread[]; // the review threads of its pull requests nobody resolved yet
 }
 
 // unknown: not read from GitHub yet.
@@ -213,14 +222,36 @@ export interface PrCheck {
 
 export type PrVerdict = 'approved' | 'changes_requested' | 'commented';
 
-// What someone wrote on a pull request: a review with its inline comments, or a comment of the conversation.
+// What someone wrote on a pull request: a review, or a comment of the conversation. The comments a review
+// leaves on lines of code are in the threads.
 export interface PrFeedback {
   id: string; // GitHub's own, never reused
   url: string;
   author: string;
   verdict: PrVerdict | null; // of a review, null for a comment of the conversation
   body: string; // may be empty
-  inline: string[]; // the inline comments of a review
+}
+
+// A review thread on a pull request: a comment on a line of code and its replies, until someone resolves it.
+export interface PrThread {
+  id: string; // GitHub's own, never reused
+  path: string;
+  line: number | null; // null once the code it was written on changed
+  resolved: boolean;
+  comments: PrThreadComment[]; // oldest first
+}
+
+export interface PrThreadComment {
+  author: string;
+  bot: boolean; // written by an app (Copilot): nobody reads a reply to it
+  body: string;
+  reviewId: string | null; // PrFeedback.id of the review it came with
+}
+
+// A review thread as Docket keeps it.
+export interface ReviewThread extends PrThread {
+  ref: string; // what agents call it by: "t41"
+  prUrl: string;
 }
 
 export interface PrLink {
@@ -266,6 +297,7 @@ export interface TicketSession {
   seenEventId: number; // last event `docket claim` reported to the session: the owner's words up to it reached it
   listening: boolean; // a `docket claim` of the session runs on the ticket: the owner's words reach it as they come
   claimed: boolean; // the ticket is in doing for this session
+  claimedElsewhere: boolean; // another ticket is in doing for this session: what it does now is done there
   live: LiveState | null; // null when the session is not running anymore
 }
 
@@ -444,11 +476,11 @@ export interface UpdateStatus {
 // sent back: review → todo. answered: blocked → todo with a comment.
 // dropped: any → dropped. status: any other status change. comment: the owner's words alone.
 // merged / merge blocked: what Docket did with a pull request of an approved ticket.
-// ci failed / feedback: what Docket read on GitHub about a pull request of the ticket.
+// ci failed / conflict / feedback: what Docket read on GitHub about a pull request of the ticket.
 export type OwnerActionKind = 'approved' | 'sent back' | 'answered' | 'dropped' | 'status' | 'comment' | PrEventKind;
 
 // What Docket journals about a pull request, on its tickets.
-export type PrEventKind = 'merged' | 'merge blocked' | 'ci failed' | 'feedback';
+export type PrEventKind = 'merged' | 'merge blocked' | 'ci failed' | 'conflict' | 'feedback';
 
 export interface OwnerAction {
   ticketId: string;
@@ -456,6 +488,7 @@ export interface OwnerAction {
   change: StatusChange | null; // null for a comment alone
   comment: TicketEvent | null; // the owner's comment, alone or written just before the status change
   note: string; // note of the status change (`docket status --note`), or what Docket journaled: may be empty
+  journaled: TicketEvent | null; // the event of an action of Docket's own, with what was written and its files
 }
 
 export interface StatusChange {
@@ -465,14 +498,16 @@ export interface StatusChange {
 
 // Docket's own journal: what it does in the background, and the problems it meets on the way.
 // server: the server itself (start, internal errors). update: following origin/main. prs: reading, merging
-// and closing pull requests. checkouts: the apps' checkouts pulled after a merge. agents: launching, resuming,
-// stopping. cleanup: finished sessions removed from Claude Code. notify: notifications sent. rewrite: new
-// tickets rewritten by a model. backup: the daily snapshot of the database.
+// and closing pull requests. checkouts: the apps' checkouts pulled after a merge. tidy: worktrees and branches
+// removed once their pull request is over. agents: launching, resuming, stopping. cleanup: finished sessions
+// removed from Claude Code. notify: notifications sent. rewrite: new tickets rewritten by a model. backup: the
+// daily snapshot of the database.
 export const JOURNAL_SOURCES = [
   'server',
   'update',
   'prs',
   'checkouts',
+  'tidy',
   'agents',
   'cleanup',
   'notify',

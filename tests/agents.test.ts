@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { listAgents } from '../src/core/agents';
-import { updateApp } from '../src/core/apps';
+import { listAgents, workingByApp } from '../src/core/agents';
+import { createApp, updateApp } from '../src/core/apps';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso } from '../src/core/db';
@@ -9,7 +9,9 @@ import { recordLaunchedSession } from '../src/core/launched';
 import { startListening } from '../src/core/listeners';
 import { linkPr } from '../src/core/prs';
 import { createTicket, setStatus } from '../src/core/tickets';
+import type { ChangeHub } from '../src/server/changes';
 import { startServer } from '../src/server/main';
+import { workingCheck } from '../src/server/working';
 import { agent, liveMap, NO_LIVE, tempDir, testStore } from './helpers';
 
 const DAY_MS = 24 * 3_600_000;
@@ -95,6 +97,52 @@ describe('agents', () => {
     expect(ids(Date.now()).sort()).toEqual(['finished', 'holder']);
     expect(listAgents(store, NO_LIVE)[0]?.live).toBeNull();
     expect(ids(Date.now() + 2 * DAY_MS)).toEqual(['holder']);
+  });
+
+  test('count the agents working on a turn in each app, under the app the page shows them in', () => {
+    const store = testStore();
+    const folder = tempDir();
+    createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO', paths: [folder] });
+    const open = createTicket(store, { app: 'stoic', title: 'Open' }, USER).id;
+    const closed = createTicket(store, { app: 'loto', title: 'Closed' }, USER).id;
+    claimTicket(store, open, agent('ticketed'), NO_LIVE);
+    claimTicket(store, closed, agent('ticketed'), NO_LIVE);
+    setStatus(store, closed, 'done', USER);
+    claimTicket(store, open, agent('resting'), NO_LIVE);
+    const live = liveMap(
+      { sessionId: 'ticketed', cwd: folder, status: 'busy' },
+      { sessionId: 'in-folder', cwd: folder, status: 'busy' },
+      { sessionId: 'resting', status: 'idle' },
+      { sessionId: 'elsewhere', cwd: '/nowhere', status: 'busy' },
+    );
+
+    expect(workingByApp(store, live)).toEqual(
+      new Map([
+        ['stoic', 1],
+        ['loto', 1],
+      ]),
+    );
+    expect(listAgents(store, live).find((each) => each.sessionId === 'ticketed')?.app).toBe('stoic');
+  });
+
+  test('tell the pages whenever the number of agents at work in an app changes', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    claimTicket(store, id, agent('s1'), NO_LIVE);
+    let live = liveMap({ sessionId: 's1', status: 'idle' });
+    let changes = 0;
+    const hub: ChangeHub = { subscribe: () => () => true, notify: () => changes++, stop: () => {} };
+    const check = workingCheck(store, hub, () => live);
+
+    check();
+    expect(changes).toBe(0);
+    live = liveMap({ sessionId: 's1', status: 'busy' });
+    check();
+    check();
+    expect(changes).toBe(1);
+    live = liveMap({ sessionId: 's1', status: 'waiting' });
+    check();
+    expect(changes).toBe(2);
   });
 
   test('are served on /api/agents', async () => {
