@@ -1,4 +1,4 @@
-import { getApp } from '../core/apps';
+import { getApp, listApps } from '../core/apps';
 import { failureDetail, recordJournal } from '../core/docket-journal';
 import { applyRewrite, finishRewrite, pendingRewrites, typedText, type PendingRewrite } from '../core/rewrite';
 import type { JournalKind } from '../core/types';
@@ -23,10 +23,11 @@ function rewriteInBackground(ctx: ServerContext, { ticket, auto }: PendingRewrit
   const { name, tags } = getApp(ctx.store, ticket.app);
   const draft = { text: typedText(ticket), type: auto.type ? null : ticket.type, author: ticket.createdBy };
   const offered = ticket.tags.length ? [] : tags.map((tag) => tag.name); // the tags chosen stay
+  const apps = listApps(ctx.store).map((app) => ({ name: app.name, prefix: app.prefix }));
   const note = (kind: JournalKind, title: string, detail = '') =>
     recordJournal(ctx.store, { source: 'rewrite', kind, title, detail, ticketId: ticket.id });
   ctx.rewriting.add(ticket.id);
-  Promise.resolve(ctx.rewriter?.({ ...draft, app: { name }, tags: offered }) ?? null)
+  Promise.resolve(ctx.rewriter?.({ ...draft, app: { name }, tags: offered, apps }) ?? null)
     .then((rewrite) => {
       if (!rewrite) return;
       applyRewrite(ctx.store, ticket, rewrite, auto);

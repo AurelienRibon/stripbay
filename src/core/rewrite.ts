@@ -16,6 +16,7 @@ export interface TicketDraft {
   author: Author; // who wrote the text
   app: Pick<App, 'name'>;
   tags: string[]; // the app's tags the model may pick, none when its creator already chose some
+  apps: Pick<App, 'name' | 'prefix'>[]; // every app, whose ticket ids the text may cite, dictated without their hyphen
 }
 
 export interface TicketRewrite {

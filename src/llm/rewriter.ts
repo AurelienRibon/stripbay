@@ -73,6 +73,14 @@ only there to help you understand the line: do not repeat it.
 When the title already says everything the line says, return an empty body. This is the usual case for a \
 short line.
 
+Ticket ids are the prefix of an app, a hyphen and a number: STOIC-12. The line is often dictated, and speech \
+recognition does not write them: it drops the hyphen, spells the prefix as a word in any case ("stoic 12"), \
+sometimes mishears it ("doc 126" for DOCK-126). So when a word that sounds like one of the prefixes that come \
+with the line is followed by a number, ask yourself whether the author cited a ticket, and when the sentence \
+reads as one, write the id in its exact form, prefix in capitals: STOIC-12. Mind false positives: a number that \
+counts, measures, dates or versions something stays as written ("iOS 18", "3 tickets", "page 4"), and so does \
+a word that is not close to a prefix. In doubt, keep the words as typed.
+
 Write the title and the body in the language of the typed line. Write the slug in English, always: when the \
 line is in another language, translate it, never copy its words.`;
 
@@ -80,5 +88,7 @@ function describe(draft: TicketDraft): string {
   const type = draft.type ? `Ticket type, chosen by the author: ${draft.type}\n` : '';
   const line = draft.author === 'user' ? 'Typed line' : 'Line written by a coding agent';
   const tags = draft.tags.length ? `Tags to pick from: ${draft.tags.join(', ')}\n` : '';
-  return `App: ${draft.app.name}\n${type}${tags}${line}:\n${draft.text}`;
+  const prefixes = draft.apps.map((app) => `${app.prefix} (${app.name})`).join(', ');
+  const ids = prefixes ? `Ticket id prefixes, by app: ${prefixes}\n` : '';
+  return `App: ${draft.app.name}\n${type}${tags}${ids}${line}:\n${draft.text}`;
 }
