@@ -129,6 +129,7 @@ function staying(box: HTMLElement): number {
   flex: none;
   align-items: center;
   gap: 9px;
+  min-width: var(--lines-width, 0); /* set while the island changes size, see lib/island.ts */
   min-height: 36px;
   padding: 8px 14px 8px 12px;
   border-radius: 16px;
