@@ -8,6 +8,7 @@ import { insertEvent, listEvents } from './events';
 import type { LiveMap } from './live';
 import { openThreads } from './pr-threads';
 import { dropOrphanPrs, MERGE_BLOCKED_SQL, prsByTicket, setPrApproval, ticketPrs } from './prs';
+import { parsePendingAgent } from './pending-agent';
 import { pendingRewriteOf } from './rewrite';
 import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
 import { tagChangeTitle, tagNames } from './tag-rules';
@@ -56,8 +57,8 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
       .query(
         `INSERT INTO tickets
            (id, app, seq, type, status, priority, title, body, tags, created_by, created_at, updated_at, closed_at,
-            pending_rewrite)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            pending_rewrite, pending_agent)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -74,6 +75,7 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
         at,
         CLOSED_STATUSES.has(status) ? at : null,
         pendingRewriteOf(input),
+        input.agent ? JSON.stringify(input.agent) : null,
       );
     const created = insertEvent(store, id, { kind: 'system', title: 'Created' }, caller, at);
     storeAttachments(store, id, created, attachments, at);
@@ -225,6 +227,7 @@ interface TicketRow {
   branch: string | null;
   slug: string | null;
   pending_rewrite: string | null;
+  pending_agent: string | null;
   created_by: Author;
   created_at: string;
   updated_at: string;
@@ -239,7 +242,7 @@ interface SummaryRow extends TicketRow {
   last_at: string | null;
 }
 
-function allocateSeq(store: Store, appKey: string): number {
+export function allocateSeq(store: Store, appKey: string): number {
   const row = store.db
     .query<{ seq: number }, [string]>(
       'UPDATE apps SET next_seq = next_seq + 1 WHERE key = ? RETURNING next_seq - 1 AS seq',
@@ -314,6 +317,7 @@ function toTicket(row: TicketRow): Ticket {
     tags: parseStringList(row.tags),
     branch: row.branch,
     slug: row.slug,
+    pendingAgent: parsePendingAgent(row.pending_agent),
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

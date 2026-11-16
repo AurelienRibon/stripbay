@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS tickets (
   claimed_session TEXT,      -- agent session that claimed the ticket, while it is in doing
   slug       TEXT,           -- English words for its branch name (chart-flicker-on-phones), from the rewrite
   pending_rewrite TEXT,      -- JSON array of the settings left to the model, until the server rewrote the new ticket
+  pending_agent TEXT,        -- JSON { model, effort } of the agent chosen with the new ticket, until it is launched
   UNIQUE (app, seq)
 );
 CREATE INDEX IF NOT EXISTS tickets_app_status ON tickets(app, status);

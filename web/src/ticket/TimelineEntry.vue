@@ -116,9 +116,16 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
   stroke-width: 2.2;
 }
 
+/* One width for the whole entry, title, body and artifacts alike: the measure for a step, the frame around it for a
+   comment, the column for the question and the summary. */
 .content {
   min-width: 0;
+  max-width: var(--measure);
   padding-top: 3px;
+}
+
+.kind-comment .content {
+  max-width: var(--frame-width);
 }
 
 .head {
@@ -142,6 +149,12 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
   text-wrap: pretty;
 }
 
+/* Rendered markdown caps itself at the measure: here the entry sets the width, for the text and the comment's frame. */
+.body,
+.comment {
+  max-width: none;
+}
+
 .body {
   margin-top: 4px;
   color: var(--ink-2);
@@ -157,7 +170,6 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
   border-radius: 4px var(--radius-md) var(--radius-md) var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--line);
-  max-width: var(--frame-width);
 }
 
 .kind-comment .author {
@@ -226,7 +238,7 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
 
 /* The summary is what the owner reads first: a panel, larger title. */
 .kind-summary .content {
-  max-width: var(--frame-width);
+  max-width: none;
   margin-top: -2px;
   padding: 14px var(--frame-inset) 16px;
   border: 1px solid var(--violet-line);
@@ -248,7 +260,7 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
 }
 
 .kind-question .content {
-  max-width: var(--frame-width);
+  max-width: none;
   margin-top: -2px;
   padding: 10px var(--frame-inset) 12px;
   border: 1px solid var(--amber-line);

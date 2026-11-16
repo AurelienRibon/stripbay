@@ -30,8 +30,9 @@
   --radius-md: 9px;
   --radius-lg: 14px;
 
-  /* The reading width of prose. A frame around text keeps it: the measure, plus the same inset and a 1px border
-     on each side, for every frame to stop at one width. ch resolves where it is used: in a frame and its text alike. */
+  /* The reading width of prose, and of a journal step: its title wraps with its text. A frame around such text keeps
+     it: the measure, plus the same inset and a 1px border on each side. The question and the summary, which call for
+     the owner, span the column instead, text included. ch resolves where it is used: in a frame and its text alike. */
   --measure: 72ch;
   --frame-inset: 16px;
   --frame-width: calc(var(--measure) + 2 * var(--frame-inset) + 2px);

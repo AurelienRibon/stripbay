@@ -3,6 +3,7 @@ import {
   AGENT_MODEL_NAMES,
   AGENT_MODELS,
   type AgentEffort,
+  type AgentLaunch,
   type AgentModel,
 } from '../../../src/core/types';
 
@@ -39,6 +40,12 @@ export function modelTone(model: string): string {
 export function effortLabel(effort: string): string {
   const known = AGENT_EFFORTS.find((level) => level === effort);
   return known ? EFFORT_LABELS[known] : effort;
+}
+
+// Short enough for three in a row: the model family then the effort ("Opus High"), the full name in a tooltip.
+export function setupLabel(setup: AgentLaunch): string {
+  const [family] = AGENT_MODEL_NAMES[setup.model].split(' ');
+  return `${family} ${EFFORT_LABELS[setup.effort]}`;
 }
 
 function offeredModel(model: string): AgentModel | undefined {

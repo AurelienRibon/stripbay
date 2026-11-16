@@ -16,7 +16,7 @@ import { voiceTranscriber } from '../llm/transcriber';
 import { selfUpdateRoot } from '../update/checkout';
 import { PREFLIGHT, updateSteps } from '../update/steps';
 import { startUpdater } from '../update/updater';
-import { agentRoutes, resumeOnBlockedMerge } from './agents';
+import { agentRoutes, launchChosenAgents, resumeOnBlockedMerge } from './agents';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { cleanUpSessions } from './cleanup';
@@ -79,6 +79,7 @@ export function startServer(options: ServerOptions): RunningServer {
         })
       : null,
     launcher: options.launcher ?? null,
+    launching: new Set(),
     namer: options.namer ?? null,
     resuming: new Set(),
     updater,
@@ -103,6 +104,7 @@ export function startServer(options: ServerOptions): RunningServer {
   });
   const stopBackups = scheduleBackups(store);
   const stopRewrites = rewriteNewTickets(ctx);
+  const stopLaunches = launchChosenAgents(ctx);
   const stopListeners = watchListeners(store, changes);
   const stopStalled = watchStalled(store, changes, live.get, options.notifier ?? null);
   const stopNotices = options.notifier ? notifyHandovers(store, changes, options.notifier) : () => {};
@@ -115,6 +117,7 @@ export function startServer(options: ServerOptions): RunningServer {
     async stop() {
       stopBackups();
       stopRewrites();
+      stopLaunches();
       stopListeners();
       stopStalled();
       stopNotices();

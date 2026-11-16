@@ -10,6 +10,7 @@ import { insertEvent } from './events';
 import { isLaunchable } from './launch-rules';
 import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
+import { clearPendingAgent } from './pending-agent';
 import { ticketSession } from './sessions';
 import { DEFAULT_EVENTS, formatTicketDetail } from './ticket-text';
 import { changeStatus, getTicket, getTicketDetail } from './tickets';
@@ -72,6 +73,7 @@ export async function launchAgent(
     insertEvent(store, ticket.id, { kind: 'system', title }, USER, at);
     recordLaunch(store, options, at);
     recordLaunchedSession(store, sessionId, at);
+    clearPendingAgent(store, ticket.id);
     return claimTicket(store, ticket.id, agent, live);
   });
 }

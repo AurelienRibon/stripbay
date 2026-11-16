@@ -15,6 +15,7 @@ import {
   type NewApp,
   type NewTicket,
   type TagEdit,
+  type TicketMove,
   type TicketPatch,
   type VoicePatch,
   type VoiceProvider,
@@ -64,6 +65,7 @@ export function parseNewTicket(body: unknown): NewTicket {
     status: optEnum(fields, 'status', TICKET_STATUSES),
     body: optText(fields, 'body'),
     tags: optList(fields, 'tags'),
+    agent: fields.agent === undefined ? undefined : parseAgentLaunch(fields.agent),
   };
 }
 
@@ -78,6 +80,10 @@ export function parseTicketPatch(body: unknown): TicketPatch {
     tags: optList(fields, 'tags'),
     branch: optNullableText(fields, 'branch'),
   };
+}
+
+export function parseTicketMove(body: unknown): TicketMove {
+  return { app: text(asFields(body), 'app') };
 }
 
 export function parseAgentLaunch(body: unknown): AgentLaunch {

@@ -6,30 +6,20 @@ import { ticketConversation } from '../core/conversation';
 import { DocketError } from '../core/errors';
 import { launchAgent, stopAgent } from '../core/launch';
 import { DOCKET, USER, type Caller } from '../core/context';
+import { dueAgents, failPendingAgent } from '../core/pending-agent';
 import { resumeAgent, sessionsToResumeOnBlockedMerge } from '../core/resume';
 import { getTicket, getTicketDetail } from '../core/tickets';
-import type { Ticket } from '../core/types';
+import type { AgentLaunch, Ticket } from '../core/types';
 import { guarded, json, type ServerContext } from './http';
 import { parseAgentLaunch } from './input';
 
 export function agentRoutes(ctx: ServerContext) {
-  // Starting a session takes a second or two: a second click in the meantime would start another one.
-  const launching = new Set<string>();
   return {
     '/api/agent-presets': { GET: guarded(ctx, () => json(agentPresets(ctx.store))) },
     '/api/tickets/:id/agent': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/agent'>) => {
-        if (!ctx.launcher) throw new DocketError('invalid', 'This server launches no agent');
         const options = parseAgentLaunch(await req.json());
-        const { id } = getTicket(ctx.store, req.params.id);
-        if (launching.has(id)) throw new DocketError('conflict', `An agent is already being launched on ${id}`);
-        launching.add(id);
-        try {
-          await nameInEnglish(ctx, id);
-          await launchAgent(ctx.store, ctx.launcher, id, options, ctx.readLive);
-        } finally {
-          launching.delete(id);
-        }
+        const { id } = await launchOnce(ctx, req.params.id, options);
         return json(getTicketDetail(ctx.store, id, ctx.readLive()), 201);
       }),
     },
@@ -61,6 +51,29 @@ export function agentRoutes(ctx: ServerContext) {
   };
 }
 
+// The agent chosen with a new ticket starts once the ticket is rewritten, at start for the tickets rewritten while
+// the server was down and after each change. One that fails to start leaves the reason in the timeline. Returns
+// how to stop.
+export function launchChosenAgents(ctx: ServerContext): () => void {
+  if (!ctx.launcher) return () => {};
+  const starting = new Set<string>(); // until the launch, or its failure, is written
+  const launchDue = () => {
+    for (const { ticketId, agent } of dueAgents(ctx.store)) {
+      if (starting.has(ticketId)) continue;
+      starting.add(ticketId);
+      launchOnce(ctx, ticketId, agent)
+        .catch((error: unknown) => failPendingAgent(ctx.store, ticketId, errorMessage(error)))
+        .catch((error: unknown) => console.error(`Agent chosen with ${ticketId} not launched:`, errorMessage(error)))
+        .finally(() => {
+          starting.delete(ticketId);
+          ctx.changes.notify();
+        });
+    }
+  };
+  launchDue();
+  return ctx.changes.subscribe(launchDue);
+}
+
 // Docket could not merge the pull request: the agents of its tickets that hear nothing are resumed to fix it.
 // One Docket may not resume (in a terminal, in the middle of a turn, its folder gone) is left as it is: the
 // owner sees the merge blocked.
@@ -71,6 +84,20 @@ export function resumeOnBlockedMerge(ctx: ServerContext, url: string): void {
       () => ctx.changes.notify(),
       (error: unknown) => console.error(`Agent not resumed on ${ticketId}:`, errorMessage(error)),
     );
+  }
+}
+
+// Starting a session takes a second or two: a second launch in the meantime would start another one.
+async function launchOnce(ctx: ServerContext, ref: string, options: AgentLaunch): Promise<Ticket> {
+  if (!ctx.launcher) throw new DocketError('invalid', 'This server launches no agent');
+  const { id } = getTicket(ctx.store, ref);
+  if (ctx.launching.has(id)) throw new DocketError('conflict', `An agent is already being launched on ${id}`);
+  ctx.launching.add(id);
+  try {
+    await nameInEnglish(ctx, id);
+    return await launchAgent(ctx.store, ctx.launcher, id, options, ctx.readLive);
+  } finally {
+    ctx.launching.delete(id);
   }
 }
 

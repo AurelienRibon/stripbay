@@ -62,7 +62,7 @@ const merge = computed(() => {
     <template v-if="pivot">
       <p v-if="blocked" class="title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
       <a v-else :href="`#e-${pivot.id}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
-      <MarkdownView v-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small />
+      <MarkdownView v-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small class="body" />
       <ArtifactList
         v-if="pivot.artifacts.length"
         :artifacts="pivot.artifacts"
@@ -90,7 +90,6 @@ const merge = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: var(--frame-width);
   padding: 14px var(--frame-inset) 16px;
   border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent);
   border-radius: var(--radius-md);
@@ -118,6 +117,11 @@ const merge = computed(() => {
   font-size: var(--text-lg);
   font-weight: 600;
   line-height: 1.4;
+}
+
+/* As in the timeline, the question or the summary spans the column, text included. */
+.body {
+  max-width: none;
 }
 
 .link:hover {

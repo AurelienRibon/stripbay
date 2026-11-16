@@ -19,6 +19,7 @@ reads tickets in a web UI, you never need it.
 - One ticket per deliverable: several asks in one sentence are several tickets.
 - Tags come from the app's list only (`docket apps`): put the obvious ones, none rather than a wrong one.
 - Adding a ticket is not a request to work on it: add, confirm in one line with the id, stop.
+- Added to the wrong app: `docket move <id> <app>` gives it the next id there, while nobody worked on it.
 
 ## Working on a ticket
 
