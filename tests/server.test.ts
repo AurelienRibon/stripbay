@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { request } from 'node:http';
 import { updateApp } from '../src/core/apps';
 import type { Store } from '../src/core/db';
-import { listJournal } from '../src/core/docket-journal';
+import { listJournal, recordJournal } from '../src/core/docket-journal';
 import type { TicketRewriter } from '../src/core/rewrite';
-import type { App, AppWithCounts, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
+import type { App, AppWithCounts, JournalPage, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
 import { headOf } from '../src/update/checkout';
 import { fakeLauncher, fakePrHost, runCli, tempDir, testStore } from './helpers';
@@ -212,6 +212,21 @@ describe('HTTP API', () => {
     const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
     expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
   }, 30_000);
+
+  test('serves the journal, the latest first, with the loops running in the background', async () => {
+    recordJournal(store, { source: 'update', kind: 'problem', title: 'Update blocked: on a branch' });
+    const page = await api<JournalPage>('GET', '/api/journal');
+    expect(page.entries[0]).toMatchObject({ source: 'update', kind: 'problem', title: 'Update blocked: on a branch' });
+    expect(page.entries.map((entry) => entry.title)).toContain(`Server started on port ${server.port}`);
+    expect(page.loops.map((loop) => loop.name)).toEqual([
+      'Pull requests',
+      'Database backup',
+      'Agents stopped on an error',
+      'Session cleanup',
+    ]);
+    expect(page.loops[0]).toMatchObject({ everyMs: 60_000, state: expect.stringMatching(/^\d+ watched$/) });
+    expect(page.loops[1]?.lastRunAt).not.toBeNull(); // the backup runs at start
+  });
 
   test('a merge moves the local checkout of the app to origin/main', async () => {
     const { checkout, author } = repos();

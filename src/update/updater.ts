@@ -23,17 +23,18 @@ export interface UpdateSteps {
 export interface UpdaterHooks {
   onChange: () => void; // the status changed
   journal: (note: JournalNote) => void; // each step taken, and what stops the update
+  onChecked?: () => void; // a check is over
 }
 
-export const CHECK_EVERY_MS = 60_000;
+export const UPDATE_EVERY_MS = 60_000;
 const ROOT_DEPS = ['package.json', 'bun.lock'];
 const WEB_DEPS = ['web/package.json', 'web/bun.lock'];
 
 export function startUpdater(
   root: string,
   steps: UpdateSteps,
-  { onChange, journal }: UpdaterHooks,
-  everyMs = CHECK_EVERY_MS,
+  { onChange, journal, onChecked = () => {} }: UpdaterHooks,
+  everyMs = UPDATE_EVERY_MS,
 ): Updater {
   let served = ''; // the commit this process has in service: the one checked out when it started
   let failed: string | null = null; // a commit that could not be brought into service: not tried again
@@ -77,7 +78,10 @@ export function startUpdater(
   const check = (): Promise<void> =>
     (running ??= update()
       .catch((error: unknown) => note('problem', 'Update check failed', failureDetail(error)))
-      .finally(() => (running = null)));
+      .finally(() => {
+        running = null;
+        onChecked();
+      }));
   const timer = setInterval(() => void check(), everyMs);
   void check();
 

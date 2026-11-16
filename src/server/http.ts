@@ -8,6 +8,7 @@ import type { LiveMap } from '../core/live';
 import type { TicketRewriter } from '../core/rewrite';
 import type { Transcriber } from '../core/voice';
 import type { ChangeHub } from './changes';
+import type { LoopBoard } from './loops';
 import type { Updater } from '../update/updater';
 import type { PrSync } from './prs';
 
@@ -24,6 +25,7 @@ export interface ServerContext {
   resuming: Set<string>; // ids of the sessions being resumed: a second resume would start a copy
   updater: Updater | null; // null leaves the server on the code it started with
   transcriber: Transcriber | null; // null turns no dictation into text
+  loops: LoopBoard; // the work the server repeats on its own, and when it last ran
   webDist: string;
 }
 

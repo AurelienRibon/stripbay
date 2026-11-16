@@ -20,11 +20,12 @@ export interface PrSync {
   stop(): void;
 }
 
-const SYNC_EVERY_MS = 60_000;
+export const SYNC_EVERY_MS = 60_000;
 
 export interface PrSyncHooks {
   onMerged?: () => void; // a sync found or made one merged, and the checkouts of its apps were pulled
   onBlocked?: (url: string) => void; // a sync found a new reason it cannot merge this one
+  onRun?: () => void; // a periodic sync is over
 }
 
 export function prRoutes(ctx: ServerContext) {
@@ -44,7 +45,7 @@ export function startPrSync(
   store: Store,
   host: PrHost,
   changes: ChangeHub,
-  { onMerged = () => {}, onBlocked = () => {} }: PrSyncHooks = {},
+  { onMerged = () => {}, onBlocked = () => {}, onRun = () => {} }: PrSyncHooks = {},
   everyMs = SYNC_EVERY_MS,
 ): PrSync {
   const running = new Map<string, Promise<void>>();
@@ -80,9 +81,11 @@ export function startPrSync(
   };
 
   const tick = () =>
-    void sync(prsToWatch(store)).catch((error: unknown) =>
-      recordJournal(store, { source: 'prs', kind: 'problem', title: 'PR sync failed', detail: failureDetail(error) }),
-    );
+    void sync(prsToWatch(store))
+      .catch((error: unknown) =>
+        recordJournal(store, { source: 'prs', kind: 'problem', title: 'PR sync failed', detail: failureDetail(error) }),
+      )
+      .finally(onRun);
   tick();
   const timer = setInterval(tick, everyMs);
 

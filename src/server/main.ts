@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { claudeLauncher } from '../claude/launcher';
-import { scheduleBackups } from '../core/backup';
+import { BACKUP_EVERY_MS, scheduleBackups } from '../core/backup';
 import type { BranchNamer } from '../core/branch-name';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
@@ -8,7 +8,9 @@ import { recordJournal } from '../core/docket-journal';
 import type { AgentLauncher } from '../core/launch';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import type { PrHost } from '../core/pr-sync';
+import { prsToWatch } from '../core/prs';
 import type { TicketRewriter } from '../core/rewrite';
+import type { UpdateStatus } from '../core/types';
 import type { Transcriber } from '../core/voice';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
@@ -16,19 +18,21 @@ import { claudeRewriter } from '../llm/rewriter';
 import { voiceTranscriber } from '../llm/transcriber';
 import { selfUpdateRoot } from '../update/checkout';
 import { PREFLIGHT, updateSteps } from '../update/steps';
-import { startUpdater } from '../update/updater';
+import { startUpdater, UPDATE_EVERY_MS, type Updater } from '../update/updater';
 import { agentRoutes, resumeOnBlockedMerge } from './agents';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
-import { cleanUpSessions } from './cleanup';
+import { CLEANUP_EVERY_MS, cleanUpSessions } from './cleanup';
 import { feedRoutes } from './feed';
+import { journalRoutes, watchJournal } from './journal';
+import { loopBoard } from './loops';
 import { artifactRoutes, serveStatic } from './files';
 import { errorResponse, type ServerContext } from './http';
 import { watchListeners } from './listeners';
 import { journaledNotifier, notifyHandovers, systemNotifier, type Notifier } from './notify';
-import { prRoutes, startPrSync } from './prs';
+import { prRoutes, startPrSync, SYNC_EVERY_MS } from './prs';
 import { ROOT } from './spawn';
-import { watchStalled } from './stalled';
+import { STALLED_EVERY_MS, watchStalled } from './stalled';
 import { rewriteNewTickets } from './rewrite';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
@@ -59,11 +63,13 @@ const LIVE_CACHE_MS = 2000;
 export function startServer(options: ServerOptions): RunningServer {
   const { store, selfUpdateRoot: root } = options;
   const changes = watchChanges(store.db);
+  const loops = loopBoard();
   const restart = () => relaunch(running, store.home);
-  const updater = root
+  const updater: Updater | null = root
     ? startUpdater(root, updateSteps(root, store.home, restart), {
         onChange: changes.notify,
         journal: (note) => recordJournal(store, note),
+        onChecked: loops.add('Self-update', UPDATE_EVERY_MS, () => (updater ? updateState(updater.status()) : '')),
       })
     : null;
   // A pull request Docket merges may be one of its own: the update does not wait for the next check.
@@ -81,6 +87,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ? startPrSync(store, options.prHost, changes, {
           onMerged: checkForUpdate,
           onBlocked: (url) => resumeOnBlockedMerge(ctx, url),
+          onRun: loops.add('Pull requests', SYNC_EVERY_MS, () => watchedState(store)),
         })
       : null,
     launcher: options.launcher ?? null,
@@ -88,6 +95,7 @@ export function startServer(options: ServerOptions): RunningServer {
     resuming: new Set(),
     updater,
     transcriber: options.transcriber ?? null,
+    loops,
   };
   const server = Bun.serve({
     hostname: '127.0.0.1',
@@ -101,18 +109,23 @@ export function startServer(options: ServerOptions): RunningServer {
       ...updateRoutes(ctx),
       ...voiceRoutes(ctx),
       ...feedRoutes(ctx),
+      ...journalRoutes(ctx),
       ...artifactRoutes(ctx),
     },
     fetch: (req, srv) => serveStatic(ctx, req, srv),
     error: errorResponse, // anything a handler did not catch: a JSON message, never a stack or a path
   });
-  const stopBackups = scheduleBackups(store);
+  const stopBackups = scheduleBackups(store, loops.add('Database backup', BACKUP_EVERY_MS));
   const stopRewrites = rewriteNewTickets(ctx);
   const stopListeners = watchListeners(store, changes);
   const notifier = options.notifier ? journaledNotifier(store, options.notifier) : null;
-  const stopStalled = watchStalled(store, changes, live.get, notifier);
+  const stalledRan = loops.add('Agents stopped on an error', STALLED_EVERY_MS);
+  const stopStalled = watchStalled(store, changes, live.get, notifier, stalledRan);
   const stopNotices = notifier ? notifyHandovers(store, changes, notifier) : () => {};
-  const stopCleanup = options.launcher ? cleanUpSessions(store, options.launcher, live.read) : () => {};
+  const stopCleanup = options.launcher
+    ? cleanUpSessions(store, options.launcher, live.read, loops.add('Session cleanup', CLEANUP_EVERY_MS))
+    : () => {};
+  const stopJournal = watchJournal(store, changes);
   const port = server.port ?? options.port;
   recordJournal(store, { source: 'server', kind: 'action', title: `Server started on port ${port}` });
   const running: RunningServer = {
@@ -125,6 +138,7 @@ export function startServer(options: ServerOptions): RunningServer {
       stopStalled();
       stopNotices();
       stopCleanup();
+      stopJournal();
       updater?.stop();
       ctx.prs?.stop();
       ctx.changes.stop();
@@ -132,6 +146,19 @@ export function startServer(options: ServerOptions): RunningServer {
     },
   };
   return running;
+}
+
+// What the self-update found on its last check, for the list of loops.
+function updateState(status: UpdateStatus): string {
+  const commit = status.commit.slice(0, 7);
+  if (status.state === 'current') return commit ? `on ${commit}` : '';
+  if (status.state === 'updating') return `updating from ${commit}`;
+  return `${status.state}, still on ${commit}`;
+}
+
+function watchedState(store: Store): string {
+  const watched = prsToWatch(store).length;
+  return `${watched} watched`;
 }
 
 // The running sessions, read at most every `maxAgeMs` unless asked to read them now.
