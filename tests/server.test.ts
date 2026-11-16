@@ -5,7 +5,7 @@ import { request } from 'node:http';
 import { updateApp } from '../src/core/apps';
 import type { Store } from '../src/core/db';
 import { listJournal, recordJournal } from '../src/core/docket-journal';
-import type { TicketRewriter } from '../src/core/rewrite';
+import type { TicketDraft, TicketRewriter } from '../src/core/rewrite';
 import type { App, AppWithCounts, JournalPage, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
 import { headOf } from '../src/update/checkout';
@@ -100,6 +100,15 @@ describe('HTTP API', () => {
     const chosen = await api<TicketDetail>('POST', '/api/tickets', typed);
     await waitForRewrite(chosen.id);
     expect((await api<TicketDetail>('GET', `/api/tickets/${chosen.id}`)).tags).toEqual(['ui']);
+  });
+
+  test('offers the model the prefixes of every app, to fix the ticket ids dictated without their hyphen', async () => {
+    await api('POST', '/api/apps', { key: 'sections', name: 'Sections', prefix: 'SEC' });
+    const typed = 'same crash as stoic 4 and sec 12, seen 3 times';
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: typed });
+    const rewritten = await waitForTicket(id, (ticket) => ticket.title !== typed);
+    expect(rewritten.body).toBe('About STOIC: same crash as STOIC-4 and SEC-12, seen 3 times');
+    await api('DELETE', '/api/apps/sections');
   });
 
   test('renames the tags of an app on its tickets, and refuses the others', async () => {
@@ -566,13 +575,19 @@ const fakeRewriter: TicketRewriter = async (draft) => {
   const author = draft.author === 'user' ? '' : `, by ${draft.author}`;
   return {
     title: 'Short title',
-    body: `About ${draft.app.name}${chosen}${author}: ${draft.text}`,
+    body: `About ${draft.app.name}${chosen}${author}: ${citeTickets(draft)}`,
     type: 'bug',
     priority: 'high',
     slug: 'short-title',
     tags: draft.tags.filter((tag) => draft.text.includes(tag)),
   };
 };
+
+// Writes "stoic 12" as STOIC-12, as the model does with an id dictated without its hyphen.
+function citeTickets({ text, apps }: TicketDraft): string {
+  const dictated = new RegExp(`\\b(${apps.map((app) => app.prefix).join('|')}) (\\d+)\\b`, 'gi');
+  return text.replace(dictated, (_, prefix: string, number: string) => `${prefix.toUpperCase()}-${number}`);
+}
 
 async function waitForTicket(id: string, done: (ticket: TicketDetail) => boolean): Promise<TicketDetail> {
   for (let attempt = 0; attempt < 100; attempt++) {
