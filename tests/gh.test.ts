@@ -170,7 +170,7 @@ describe('gh', () => {
   test('reads the end of the log of a failed GitHub Actions job, up to its last error', async () => {
     const log = [
       '2026-01-01T10:00:00.1234567Z ##[group]Run bun test',
-      '2026-01-01T10:00:01.1234567Z expect(received).toBe(expected)',
+      '2026-01-01T10:00:01.1234567Z \x1b[31mexpect(received).toBe(expected)\x1b[0m\r',
       '2026-01-01T10:00:02.1234567Z ##[error]Process completed with exit code 1.',
       '2026-01-01T10:00:03.1234567Z Post job cleanup.',
     ].join('\n');
@@ -179,7 +179,9 @@ describe('gh', () => {
     expect(await ghHost().failedLog(PR, check)).toBe(
       '##[group]Run bun test\nexpect(received).toBe(expected)\n##[error]Process completed with exit code 1.',
     );
-    expect(gh.calls()).toEqual(['api --hostname github.com repos/acme/stoic/actions/jobs/21544/logs']);
+    expect(gh.calls()).toEqual([
+      'api --hostname github.com --allow-escape-sequences repos/acme/stoic/actions/jobs/21544/logs',
+    ]);
     expect(await ghHost().failedLog(PR, { name: 'deploy', url: 'https://ci.example.com/42' })).toBeNull();
     expect(await ghHost().failedLog(PR, { name: 'lint', url: null })).toBeNull();
   });

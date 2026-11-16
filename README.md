@@ -43,8 +43,9 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket claim <id>... [--force]`                                 | Take the tickets, then listen to the owner on them    |
 | `docket log <id> <kind> "<title>" [--attach f::caption]...`      | Journal a step: progress, problem, solution, decision |
 | `docket ask <id> "<question>"`                                   | Ask the owner, the ticket goes to blocked             |
-| `docket done <id> "<summary>" [--pr <url>]...`                   | Final summary, the ticket goes to review              |
-| `docket pr <url> <id>... [--remove]`                             | Link a GitHub pull request to the tickets it covers   |
+| `docket done <id> "<summary>" [--pr "<title>\n\n<description>"]` | Push, open the PR, the ticket goes to review          |
+| `docket resolve <thread>... ["<reply>"]`                         | Answer review threads of a PR and resolve them        |
+| `docket pr <url> <id>... [--remove]`                             | Link a pull request opened outside `docket done`      |
 | `docket status <id> <status> [--note]`                           | Set the status                                        |
 | `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields                                           |
 | `docket comment <id> "<text>"`                                   | Comment on the timeline                               |
@@ -83,8 +84,11 @@ minute on a ticket: each action is a notification, in the middle of its work too
   session at once: he sees them taken, and a ticket in review is not approved while it changes.
 - It remembers what it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing,
   prints no ticket again and leaves a ticket in review or blocked where it is.
-- It ends once every ticket is closed, or after 2 hours with nothing happening on them: each restart is a turn of
-  the agent, so a silent ticket stops costing any. The owner resumes the session when he has something for it.
+- It ends once every ticket is closed, or after 30 minutes with nothing happening on tickets that all wait for the
+  owner: each restart is a turn of the agent, so a silent ticket stops costing any. The owner resumes the session
+  when he has something for it. A ticket in `doing` keeps it listening, however long nothing is journaled.
+- A session that starts listening again is told where its open pull requests stand: state, CI, conflict, and the
+  review threads still to resolve, whole.
 - The process signs its tickets with its pid: the UI shows a session as listening exactly as long as it runs. On
   a ticket, a green dot that pings says an agent hears you, a coral one that an agent is or was there and hears
   nothing, an amber ping that one is stopped on you (a question, a permission prompt), a red ping that one is
@@ -97,25 +101,40 @@ the system notifies you once per session. It lasts until the next answer of the 
 
 ## Pull requests
 
-A ticket has as many pull requests as it takes (a follow-up after a send back), and a pull request may cover
-several tickets: `docket done --pr <url>` or `docket pr <url> <id>...` links them. The server reads their state, CI,
-reviews and conflicts with the [GitHub CLI](https://cli.github.com) (`gh`, logged in), when a ticket is opened, every
-minute for open tickets, and on the refresh button.
+A pull request belongs to Docket from its first to its last minute. The agent keeps three gestures:
 
-What an agent has to act on is journaled on the tickets of the pull request, once each, and `docket claim` reports
-it: a red CI (per head commit, with the checks that failed), a review with its inline comments, a comment. What
-agents write themselves (it opens with "Claude here") is left out.
+| The agent                              | Docket                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| `docket done --pr "<message>"`         | pushes the branch, opens the PR (never a draft), links it to the ticket |
+| `docket claim`                         | says where the PRs stand, then what GitHub says of them as it comes     |
+| `docket resolve <thread>... "<reply>"` | answers the review threads (signed "Claude here 👋") and resolves them  |
+
+A ticket has as many pull requests as it takes (a follow-up after a send back), and a pull request may cover
+several tickets: `docket done` handles the pull request of the branch it is run from, opening it or pushing to it.
+`docket pr <url> <id>...` links one opened elsewhere. The server reads their state, CI, reviews, threads and conflicts
+with the [GitHub CLI](https://cli.github.com) (`gh`, logged in), when a ticket is opened, every minute for open
+tickets, and on the refresh button.
+
+What an agent has to act on is journaled on the tickets of the pull request, once each and whole, and `docket claim`
+reports it: a red CI (per head commit, with the checks that failed and the end of their log as files), a conflict
+with the base branch, a review with the threads it wrote in, a comment. What agents write themselves (it opens with
+"Claude here") is left out. An agent told of a red CI or of a merge that is blocked shows as fixing it.
 
 ```
- agent: docket done --pr <url> ──> review ──> you: Approve ──> done
-                                                  │
-                    Docket merges each open PR ◄──┘   squashed under the PR's title, branch deleted
+ agent: docket done --pr "<message>" ──> review ──> you: Approve ──> done
+          push, PR opened and linked                    │
+                                                        │
+                    Docket merges each open PR ◄────────┘   squashed under the PR's title, branch deleted
                       ├─ CI still running      waits, merges when it is green
                       ├─ conflict, red CI,     never forced: shown on the ticket and in Needs you,
-                      │  draft, changes        reported by docket wait, merged once fixed and pushed
+                      │  draft, changes        reported by docket claim, merged once fixed and pushed
                       │  requested
                       └─ shared with another   waits until that ticket is approved too
                          ticket
+                               │
+                    10 minutes after everything went quiet
+                               ▼
+                    Docket tidies up: worktree, local branch, branch on origin
 ```
 
 | Merge mode          | Approve                                         | Who merges |
@@ -130,6 +149,13 @@ Agents never merge. `$DOCKET_GH` overrides the `gh` binary.
 Once a pull request is merged, by Docket or seen merged on GitHub, the local checkout of its app (every path of the
 app) follows `origin/main` the way the server follows its own: fast-forwarded when it is on main, clean and has no
 local commits, left alone otherwise, with the reason in `server.log`.
+
+Docket tidies up after a pull request once every ticket it covers is closed, nothing was journaled on them for ten
+minutes and the sessions that worked on them are gone or idle since as long. It stops what still runs in the worktree
+(a preview left behind), removes the worktree, the local branch, and the branch on origin while it is still on the
+last commit of the pull request. It never forces: uncommitted changes, commits that never reached the pull request, a
+session sitting in the worktree or the main checkout being on the branch leave everything in place, with the reason on
+the ticket. A pull request closed without merging only loses its worktree.
 
 Cancel and close, next to Approve, drops the ticket: it goes to Closed, and Docket closes its open pull requests on
 GitHub without merging, branches kept. So does dropping it from the status menu. A pull request another open ticket

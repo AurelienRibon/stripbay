@@ -73,11 +73,13 @@ export function ghHost(): PrHost {
     async close(pr) {
       await gh(['pr', 'close', String(pr.number), ...repoOf(pr)]);
     },
-    // GitHub Actions only: the job is over once its check failed, whatever the rest of its run does.
+    // GitHub Actions only: the job is over once its check failed, whatever the rest of its run does. A log has
+    // colors, which gh prints only when asked to.
     async failedLog(pr, check) {
       const job = jobIdOf(check.url);
       if (!job) return null;
-      return endOfFailedLog(await gh(['api', '--hostname', pr.host, `repos/${pr.repo}/actions/jobs/${job}/logs`]));
+      const path = `repos/${pr.repo}/actions/jobs/${job}/logs`;
+      return endOfFailedLog(await gh(['api', '--hostname', pr.host, '--allow-escape-sequences', path]));
     },
     async reply(pr, threadId, body) {
       await mutate(pr, REPLY_MUTATION, { thread: threadId, body });

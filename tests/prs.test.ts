@@ -406,7 +406,7 @@ describe('what GitHub says of a pull request', () => {
     await sync(store, host);
     const [event] = getTicketDetail(store, id, NO_LIVE).events.filter((each) => each.author === 'docket');
     expect(event?.artifacts.map((artifact) => [artifact.name, artifact.caption, artifact.kind])).toEqual([
-      ['ci-unit / test-abc123.txt', 'End of the log of unit / test', 'file'],
+      ['ci-unit-test-abc123.txt', 'End of the log of unit / test', 'file'],
     ]);
     const [log] = event?.artifacts ?? [];
     expect(readFileSync(join(store.home, decodeURIComponent(log?.url ?? '')), 'utf8')).toBe(

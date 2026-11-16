@@ -168,7 +168,7 @@ async function failedLogs(store: Store, host: PrHost, pr: PrRef, snapshot: PrSna
 function logFile(check: PrCheck, head: string, log: string): BytesAttachment {
   return {
     type: 'bytes',
-    name: `ci-${check.name}-${head.slice(0, SHORT_SHA)}.txt`,
+    name: `ci-${check.name.replace(/\W+/g, '-')}-${head.slice(0, SHORT_SHA)}.txt`,
     data: new TextEncoder().encode(log),
     caption: `End of the log of ${check.name}`,
   };
