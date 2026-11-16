@@ -112,7 +112,9 @@ describe('docket request', () => {
         `Once you no longer need him for it: docket request ${id} --close ${request?.id} "<what unblocked you>"\n`,
     );
     expect(getTicket(store, id).status).toBe('doing');
-    expect((await runCli(store.home, ['show', id])).stdout).toContain('request, open (agent) Delete the old bucket');
+    const shown = (await runCli(store.home, ['show', id])).stdout;
+    expect(shown).toContain(`\nopen request: #${request?.id} Delete the old bucket by hand\n`);
+    expect(shown).toContain('request, open (agent) Delete the old bucket');
 
     const wrong = await runCli(store.home, ['request', id, '--close', '99999'], session);
     expect(wrong.stderr).toBe(
@@ -122,7 +124,9 @@ describe('docket request', () => {
     const closed = await runCli(store.home, ['request', id, '--close', `#${request?.id}`, 'Allowed, deleted'], session);
     expect(closed.stdout).toBe(`Request #${request?.id} of ${id} closed\n`);
     expect(openRequests(store, id)).toEqual([]);
-    expect((await runCli(store.home, ['show', id])).stdout).toContain('request, handled by agent (agent) Delete');
+    const after = (await runCli(store.home, ['show', id])).stdout;
+    expect(after).toContain('request, handled by agent (agent) Delete');
+    expect(after).not.toContain('open request:');
     const again = await runCli(store.home, ['request', id, '--close', String(request?.id)], session);
     expect(again.stderr).toBe(`docket: ${request?.id} is not an open request of ${id}: it has none\n`);
   }, 30_000);
