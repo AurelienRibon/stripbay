@@ -1,0 +1,92 @@
+import { basename, dirname } from 'node:path';
+import { run } from '../update/run';
+import { parseRemoteUrl, type RemoteRepo } from './branch';
+
+// What a pull request left in a repository once its work is over: a worktree, its branch, the branch on
+// origin. Removed with the same care a person would take: nothing uncommitted, nothing unpushed, ever lost.
+
+export interface BranchWork {
+  root: string; // the main checkout of the repository
+  branch: string;
+  worktree: string | null; // the folder the branch is checked out in
+  local: boolean; // the repository has the branch
+}
+
+// Where the branch of a pull request lives in the repository the folder is in. Null when the folder is in no
+// repository, or in one of another origin than the pull request: nothing there belongs to it. Pruning first
+// forgets a worktree whose folder was deleted by hand.
+export async function findBranchWork(folder: string, origin: RemoteRepo, branch: string): Promise<BranchWork | null> {
+  const root = await mainCheckout(folder);
+  if (!root) return null;
+  const remote = parseRemoteUrl((await git(root, 'config', '--get', 'remote.origin.url').catch(() => null)) ?? '');
+  if (remote?.host !== origin.host || remote.repo !== origin.repo) return null;
+  const local =
+    (await git(root, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).catch(() => null)) !== null;
+  return { root, branch, worktree: await worktreeOf(root, branch), local };
+}
+
+// Why what the branch left must stay, null when it can go. `head` is the last commit of the pull request, and
+// `keepBranch` leaves the branch itself alone: only its worktree is in question then.
+export async function whyKeep(work: BranchWork, head: string | null, keepBranch: boolean): Promise<string | null> {
+  if (work.worktree === work.root) return `the main checkout is on the branch ${work.branch}`;
+  if (work.worktree && (await git(work.worktree, 'status', '--porcelain')) !== '') {
+    return `uncommitted changes in ${work.worktree}`;
+  }
+  if (keepBranch || !work.local) return null;
+  const reached = head !== null && (await isAncestor(work.root, `refs/heads/${work.branch}`, head));
+  return reached ? null : `the branch ${work.branch} has commits that never reached the pull request`;
+}
+
+// Removes the worktree, then the branch here and on origin unless it is kept. The branch on origin goes only
+// while it is still on the last commit of the pull request. Returns what was removed, in words.
+export async function removeBranchWork(work: BranchWork, head: string | null, keepBranch: boolean): Promise<string[]> {
+  const removed: string[] = [];
+  if (work.worktree) {
+    await git(work.root, 'worktree', 'remove', work.worktree);
+    removed.push(`the worktree ${work.worktree}`);
+  }
+  if (keepBranch) return removed;
+  if (work.local) {
+    await git(work.root, 'branch', '--quiet', '-D', work.branch);
+    removed.push(`the branch ${work.branch}`);
+  }
+  if (head !== null && (await removeFromOrigin(work, head))) removed.push('its branch on origin');
+  return removed;
+}
+
+// GitHub usually deleted it with the merge: the copy of it kept here goes too.
+async function removeFromOrigin(work: BranchWork, head: string): Promise<boolean> {
+  const ref = `refs/heads/${work.branch}`;
+  const listed = await git(work.root, 'ls-remote', 'origin', ref).catch(() => null);
+  const onHead = listed?.split(/\s/)[0] === head;
+  const deleted =
+    onHead && (await git(work.root, 'push', '--quiet', 'origin', '--delete', work.branch).catch(() => null)) !== null;
+  if (listed !== null && !deleted)
+    await git(work.root, 'update-ref', '-d', `refs/remotes/origin/${work.branch}`).catch(() => null);
+  return deleted;
+}
+
+// The main checkout of the repository the folder is in, whether the folder is in it or in a linked worktree.
+async function mainCheckout(folder: string): Promise<string | null> {
+  const commonDir = await git(folder, 'rev-parse', '--path-format=absolute', '--git-common-dir').catch(() => null);
+  return commonDir && basename(commonDir) === '.git' ? dirname(commonDir) : null;
+}
+
+// The folder the branch is checked out in, the main checkout included.
+async function worktreeOf(root: string, branch: string): Promise<string | null> {
+  const entries = (await git(root, 'worktree', 'list', '--porcelain')).split('\n\n');
+  const entry = entries.find((lines) => lines.split('\n').includes(`branch refs/heads/${branch}`));
+  return entry?.split('\n')[0]?.replace(/^worktree /, '') ?? null;
+}
+
+// False too when the repository does not have one of the commits.
+async function isAncestor(dir: string, ancestor: string, commit: string): Promise<boolean> {
+  return git(dir, 'merge-base', '--is-ancestor', ancestor, commit).then(
+    () => true,
+    () => false,
+  );
+}
+
+async function git(dir: string, ...args: string[]): Promise<string> {
+  return (await run(['git', ...args], dir)).trim();
+}
