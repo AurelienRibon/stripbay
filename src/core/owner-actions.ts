@@ -5,7 +5,7 @@ import { listEvents } from './events';
 import type { LiveMap } from './live';
 import { parsePrTitle, splitNewsBody } from './pr-rules';
 import { hasPendingMerge } from './prs';
-import { handledRequestTitle } from './requests';
+import { handledRequestTitle } from './request-rules';
 import { seenEventId } from './sessions';
 import { getTicket } from './tickets';
 import {

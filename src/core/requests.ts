@@ -2,6 +2,7 @@ import type { Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { getEvent, insertEvent, listEvents } from './events';
+import { handledTitle, isOpenRequest } from './request-rules';
 import { recordAgent } from './sessions';
 import type { TicketEvent } from './types';
 
@@ -19,10 +20,6 @@ export function openRequests(store: Store, ticketId: string): TicketEvent[] {
   return listEvents(store, ticketId).filter(isOpenRequest);
 }
 
-export function isOpenRequest(event: TicketEvent): boolean {
-  return event.kind === 'request' && event.handled === null;
-}
-
 // Ends a request and journals it: the timeline shows who lowered the hand, and the claim of the agent tells
 // it when the owner did. `note`: what the agent says unblocked it.
 export function handleRequest(store: Store, eventId: number, caller: Caller, note = ''): TicketEvent {
@@ -33,8 +30,7 @@ export function handleRequest(store: Store, eventId: number, caller: Caller, not
     const at = nowIso();
     recordAgent(store, request.ticketId, caller, at);
     store.db.query('UPDATE events SET handled_at = ?, handled_by = ? WHERE id = ?').run(at, caller.author, eventId);
-    const news = { kind: 'system' as const, title: `${HANDLED}${request.title}`, body: note };
-    insertEvent(store, request.ticketId, news, caller, at);
+    insertEvent(store, request.ticketId, { kind: 'system', title: handledTitle(request), body: note }, caller, at);
     return getEvent(store, eventId);
   });
 }
@@ -46,10 +42,3 @@ export function endRequests(store: Store, ticketId: string, caller: Caller, at: 
     .query(`UPDATE events SET handled_at = ?, handled_by = ? WHERE ticket_id = ? AND ${openRequestSql('events')}`)
     .run(at, caller.author, ticketId);
 }
-
-// The title of the request an event says was handled, null for any other event.
-export function handledRequestTitle(event: TicketEvent): string | null {
-  return event.kind === 'system' && event.title.startsWith(HANDLED) ? event.title.slice(HANDLED.length) : null;
-}
-
-const HANDLED = 'Request handled: ';

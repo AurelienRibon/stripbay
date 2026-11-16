@@ -2,6 +2,7 @@
 import { ChevronRight, GitMerge } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
+import RaisedHand from '../components/RaisedHand.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import TicketRow from '../components/TicketRow.vue';
 import { GROUP_BY_KEY } from './groups';
@@ -18,6 +19,7 @@ const props = defineProps<{
   foldable: boolean;
   open: boolean;
   note?: string; // what needs the owner in the group, in red
+  calls?: number; // how many of its tickets carry a request of their agent: a raised hand, in amber
 }>();
 const emit = defineEmits<{ toggle: [] }>();
 
@@ -55,6 +57,7 @@ function beatClass(name: string, beat: Beat | null): string[] {
       <span class="label">{{ meta.label }}</span>
       <RollingCount :value="group.count" :class="['count', ...beatClass('bump', group.bump)]" />
       <span v-if="note" class="note">{{ note }}</span>
+      <span v-if="calls" class="calls"><RaisedHand />{{ calls }} {{ calls === 1 ? 'needs' : 'need' }} you</span>
     </component>
     <TransitionGroup tag="div" class="rows" name="slot" @enter="growIn" @leave="shrinkOut">
       <div
@@ -140,6 +143,20 @@ function beatClass(name: string, beat: Beat | null): string[] {
   color: var(--red);
   font-size: var(--text-xs);
   font-weight: 500;
+}
+
+.calls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--amber);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.calls svg {
+  width: 12px;
+  height: 12px;
 }
 
 .merging {

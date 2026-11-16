@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import AgentDot from '../components/AgentDot.vue';
 import AppDot from '../components/AppDot.vue';
+import RaisedHand from '../components/RaisedHand.vue';
 import RelTime from '../components/RelTime.vue';
 import { appsByKey } from '../composables/apps';
 import { liveStatus } from '../lib/live-status';
@@ -10,8 +11,8 @@ import { KIND_META } from '../lib/meta';
 import { sessionPresence } from '../lib/presence';
 import { sessionLabel } from '../ticket/sessions';
 
-// A ticket in `doing`: who is on it, whether that session still runs and hears the owner, and the last step
-// it logged.
+// A ticket in `doing`: who is on it, whether that session still runs and hears the owner, the last step
+// it logged, and a raised hand when it made a request the owner has not handled.
 const props = defineProps<{ ticket: TicketSummary }>();
 
 const app = computed(() => appsByKey.value.get(props.ticket.app));
@@ -25,6 +26,7 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
       <AppDot v-if="app" :color="app.color" :size="8" />
       <span class="id num">{{ ticket.id }}</span>
       <RouterLink :to="`/t/${ticket.id}`" class="title truncate" data-nav>{{ ticket.title }}</RouterLink>
+      <RaisedHand v-if="ticket.openRequests" class="hand" />
       <span v-if="session" :class="['session', { gone: !session.live }]" :title="session.cwd">
         <AgentDot v-if="presence" :presence="presence" />
         <span class="session-name truncate">{{ sessionLabel(session) }}</span>
@@ -99,6 +101,12 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
   content: '';
   position: absolute;
   inset: 0;
+}
+
+.hand {
+  width: 14px;
+  height: 14px;
+  color: var(--amber);
 }
 
 .session {

@@ -7,7 +7,8 @@ import { DocketError } from '../core/errors';
 import { getEvent } from '../core/events';
 import { addEntry, type NewEntry } from '../core/journal';
 import { moveTicket } from '../core/move';
-import { handleRequest, isOpenRequest } from '../core/requests';
+import { isOpenRequest } from '../core/request-rules';
+import { handleRequest } from '../core/requests';
 import {
   createTicket,
   deleteTicket,

@@ -6,7 +6,7 @@ import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
-import { addEntry, updateTicket } from '../lib/api';
+import { addEntry, handleRequest, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
 import AttachButton from './AttachButton.vue';
 import DictateButton from './DictateButton.vue';
@@ -14,11 +14,13 @@ import PendingFiles from './PendingFiles.vue';
 
 // Writes a user comment (markdown, pasted or dropped files), then optionally moves the ticket to
 // `then`: answering a question or sending work back both reopen it as todo for an agent.
+// With `handles`, it ends a request of the agent instead, with the comment or with nothing written.
 const props = defineProps<{
   ticketId: string;
   submitLabel: string;
   placeholder: string;
   then?: TicketStatus;
+  handles?: number; // id of the request sending handles
   requireText?: boolean;
   autofocus?: boolean;
   rows?: number;
@@ -26,7 +28,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ done: [] }>();
 
-const text = useDraft(() => props.ticketId, props.submitLabel);
+const text = useDraft(() => props.ticketId, [props.submitLabel, props.handles].filter(Boolean).join(' '));
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;
 const sending = ref(false);
@@ -41,9 +43,8 @@ const expanded = computed(
     !props.compact || focused.value || text.value !== '' || files.value.length > 0 || dictation.state.value !== 'idle',
 );
 
-const canSend = computed(
-  () => !sending.value && (text.value.trim() !== '' || (!props.requireText && files.value.length > 0)),
-);
+const written = computed(() => text.value.trim() !== '' || (!props.requireText && files.value.length > 0));
+const canSend = computed(() => !sending.value && (written.value || props.handles !== undefined));
 
 onMounted(() => {
   if (props.autofocus) field.value?.focus();
@@ -53,8 +54,10 @@ async function send(): Promise<void> {
   if (!canSend.value) return;
   sending.value = true;
   const attached = files.value;
+  const comment = written.value ? commentEntry(text.value, attached) : null;
   const posted = await attempt(async () => {
-    await addEntry(props.ticketId, commentEntry(text.value, attached), attached);
+    if (props.handles !== undefined) await handleRequest(props.handles, comment, attached);
+    else if (comment) await addEntry(props.ticketId, comment, attached);
     if (props.then) await updateTicket(props.ticketId, { status: props.then });
     return true;
   });

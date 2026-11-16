@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { Folder, GitBranch, MessageSquareText, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { resumeBlocker, resumeCommand, runsInTerminal } from '../../../src/core/resume-rules';
+import { resumeBlocker, resumeCommand } from '../../../src/core/resume-rules';
 import type { TicketDetail, TicketSession } from '../../../src/core/types';
 import AgentDot from '../components/AgentDot.vue';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
-import { terminal } from '../composables/terminal';
+import { terminalFor } from '../composables/terminal';
 import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
@@ -34,8 +34,7 @@ const resumable = computed(() => resumeBlocker(props.ticket, props.session) === 
 const presence = computed(() => sessionPresence(props.session));
 const setup = computed(() => props.session.live?.setup ?? null);
 const conversation = useOverlay('conversation');
-// None for a session in a terminal already, nor where Docket opens no terminal.
-const terminalApp = computed(() => (runsInTerminal(props.session) ? null : (terminal.data.value?.chosen ?? null)));
+const terminalApp = computed(() => terminalFor(props.session));
 </script>
 
 <template>

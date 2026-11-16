@@ -11,6 +11,7 @@ import { addEntry } from '../src/core/journal';
 import type { LiveMap } from '../src/core/live';
 import { syncPrs } from '../src/core/pr-sync';
 import { linkPr } from '../src/core/prs';
+import { handleRequest, openRequests } from '../src/core/requests';
 import { finishRewrite } from '../src/core/rewrite';
 import { createTicket, setStatus } from '../src/core/tickets';
 import type { AgentLaunch, AgentSetup } from '../src/core/types';
@@ -112,6 +113,7 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
   if (step.do === 'claim') claimTicket(store, id, agent(step.by), NO_LIVE);
   else if (step.do === 'status') setStatus(store, id, step.status, caller(step.by), step.note);
   else if (step.do === 'pr') linkPr(store, id, step.url, agent(step.by), nowIso());
+  else if (step.do === 'handle') handleLastRequest(store, id, step);
   else {
     const attachments: Attachment[] = [
       ...(step.files ?? []).map(([name, caption]): Attachment => ({ type: 'file', path: asset(name), caption })),
@@ -119,6 +121,12 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
     ];
     addEntry(store, id, { kind: step.kind, title: step.title, body: step.body, attachments }, caller(step.by));
   }
+}
+
+function handleLastRequest(store: Store, id: string, step: Extract<Step, { do: 'handle' }>): void {
+  const request = openRequests(store, id).at(-1);
+  if (!request) throw new Error(`${id} has no open request to handle`);
+  handleRequest(store, request.id, caller(step.by), step.note);
 }
 
 // Reads every demo pull request once through the demo gh, as the server does every minute: the approved

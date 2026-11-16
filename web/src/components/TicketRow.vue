@@ -15,6 +15,7 @@ import AppDot from './AppDot.vue';
 import ApproveButton from './ApproveButton.vue';
 import MergeNote from './MergeNote.vue';
 import PrBadge from './PrBadge.vue';
+import RaisedHand from './RaisedHand.vue';
 import PriorityMenu from './PriorityMenu.vue';
 import QuickLaunch from './QuickLaunch.vue';
 import RelTime from './RelTime.vue';
@@ -25,7 +26,7 @@ import TypeIcon from './TypeIcon.vue';
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
 // priority change in place, a ticket in review is approved from here, an agent is launched on one to do and one
 // in the backlog is moved to Todo. An agent stopped on an API error says so in words, in red: the owner has to
-// step in.
+// step in. So does one that made a request and works on, a raised hand in amber.
 // A spinner before the title says a language model is rewriting it, then a caret retypes it. `merged`: its
 // merge just finished, it says so a moment before it leaves for Closed.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean; merged?: boolean }>();
@@ -34,9 +35,19 @@ const retyped = useRetypedTitle(() => props.ticket);
 const presence = computed(() => ticketPresence(props.ticket.status, props.ticket.sessions));
 const apiError = computed(() => props.ticket.sessions.find((session) => session.live?.apiError)?.live?.apiError);
 const app = computed(() => appsByKey.value.get(props.ticket.app));
-// Approved work Docket has not merged yet is not over: it does not fade out like closed tickets.
+// Approved work Docket has not merged yet is not over, nor is a ticket whose agent still needs the owner: they
+// do not fade out like closed tickets.
 const closed = computed(
-  () => CLOSED.has(props.ticket.status) && !props.merged && !awaitingMerge(props.ticket, app.value).length,
+  () =>
+    CLOSED.has(props.ticket.status) &&
+    !props.merged &&
+    !awaitingMerge(props.ticket, app.value).length &&
+    !props.ticket.openRequests,
+);
+const requestsHint = computed(() =>
+  props.ticket.openRequests === 1
+    ? 'Its agent made a request and works on: open the ticket to handle it'
+    : `Its agent made ${props.ticket.openRequests} requests and works on: open the ticket to handle them`,
 );
 
 // The quick action takes the empty end of the title column; a title that fills it leaves it the time's place.
@@ -95,6 +106,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
       <span v-if="ticket.artifactCount" class="count num" :title="`${ticket.artifactCount} artifacts`">
         <Paperclip />{{ ticket.artifactCount }}
       </span>
+      <span v-if="ticket.openRequests" class="needs" :title="requestsHint"><RaisedHand />Needs you</span>
       <span v-if="presence === 'stalled'" class="stalled" :title="apiError?.message">
         <TriangleAlert />Agent stopped on an error
       </span>
@@ -247,6 +259,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
   height: 13px;
 }
 
+.needs,
 .stalled {
   display: inline-flex;
   align-items: center;
@@ -257,6 +270,12 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
   white-space: nowrap;
 }
 
+.needs {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.needs svg,
 .stalled svg {
   flex: none;
   width: 13px;
