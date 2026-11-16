@@ -233,7 +233,9 @@ again. `$DOCKET_CLAUDE` overrides the `claude` binary.
 While an agent holds a ticket in `doing`, a ticker at the bottom of its timeline says what it does now: the step
 it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before
 it, with their times, or that it waits for you, stopped on an error or sits idle. The page reads them from the end of
-the session's transcript every 2 seconds: the agent reports nothing for it.
+the session's transcript every 2 seconds: the agent reports nothing for it. The ticker follows the session's turns: woken
+up after a rest, it starts over with the new turn; resting, it keeps the steps of its last turn until anything else
+happens on the ticket.
 
 Stop, on the card of a session running in the background, ends it (`claude stop`, after a confirmation): an agent
 launched by mistake, or gone astray. Its conversation is kept, resuming it takes it up again. A ticket it held

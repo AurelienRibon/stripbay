@@ -38,12 +38,12 @@ export function tickerLines(
   const { steps } = activity;
   const inTurn = activity.status === BUSY || activity.status === WAITING;
   const current = inTurn ? steps.findLast((step) => step.endedAt === null) : undefined;
-  const from = inTurn ? epoch(activity.turn.startedAt) : restingFrom(activity, messageAt);
+  const from = Math.max(epoch(activity.turn.startedAt), inTurn ? 0 : restingFrom(activity, messageAt));
   const past = steps.filter((step) => step !== current && epoch(step.at) >= from).slice(-PAST);
   return [...past.map((step) => pastLine(step, now)), lastLine(activity, current, listening, now)];
 }
 
-// Resting, the steps of the last turn stay until anything happens on the ticket after it.
+// Resting, the steps of its last turn stay until anything happens on the ticket after it.
 function restingFrom(activity: SessionActivity, messageAt: string): number {
   const restedAt = epoch(restStart(activity));
   return epoch(messageAt) > restedAt ? restedAt : 0;

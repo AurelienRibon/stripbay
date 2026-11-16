@@ -92,6 +92,11 @@ describe('agent ticker', () => {
       ['idle', 'for 14 min'],
     ]);
     expect(tickerLines(rested, true, iso(-5), NOW).map((line) => line.id)).toEqual(['idle']);
+    const twoTurns = activity('idle', [...before, step('b', 'read', 'Read README.md', -60, -59)], {
+      startedAt: iso(-90),
+      endedAt: iso(-50),
+    });
+    expect(tickerLines(twoTurns, true, iso(-950), NOW).map((line) => line.id)).toEqual(['b', 'idle']);
     const cutShort = activity('idle', before, { startedAt: iso(-1000), endedAt: null });
     expect(tickerLines(cutShort, true, iso(-950), NOW).map((line) => line.id)).toEqual(['a', 'idle']);
     expect(tickerLines(cutShort, true, iso(-880), NOW).map((line) => line.id)).toEqual(['idle']);
