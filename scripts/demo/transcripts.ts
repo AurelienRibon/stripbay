@@ -126,11 +126,26 @@ function transcript(store: Store, session: SessionRow, busy: boolean): JsonRecor
     ),
     ...events.flatMap((event) => eventRecords(id, event, session.session_id)),
   ];
-  if (busy)
-    records.push(
-      ...tool(Date.now() - MINUTE, 'Bash', { command: 'bun test', description: 'Run the test suite' }, null),
-    );
+  if (busy) records.push(...lastMinutes(session.cwd));
   return records;
+}
+
+// What a busy session did in its last minutes, up to the tool it runs now: the ticker of its ticket shows them.
+function lastMinutes(cwd: string): JsonRecord[] {
+  const now = Date.now();
+  const file = `${cwd}/src/app.ts`;
+  return [
+    ...tool(now - 6 * MINUTE, 'Grep', { pattern: 'onLaunch', path: `${cwd}/src` }, 'src/app.ts'),
+    ...tool(now - 5 * MINUTE, 'Read', { file_path: file }, '…'),
+    thought(now - 3 * MINUTE, 14_000),
+    ...tool(
+      now - 2 * MINUTE,
+      'Edit',
+      { file_path: file, old_string: '…', new_string: '…' },
+      'The file has been updated.',
+    ),
+    ...tool(now - MINUTE, 'Bash', { command: 'bun test', description: 'Run the test suite' }, null),
+  ];
 }
 
 // What the session wrote on the ticket it also said, then logged; the owner's words woke it up.
@@ -174,6 +189,12 @@ function apiError(at: number, text: string): JsonRecord {
     message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text }] },
     isApiErrorMessage: true,
   };
+}
+
+// Claude Code keeps how long the model thought, not what.
+function thought(at: number, ms: number): JsonRecord {
+  const content = [{ type: 'thinking', thinking: '', signature: 'demo' }];
+  return { type: 'assistant', timestamp: iso(at), thinkingDurationMs: ms, message: { role: 'assistant', content } };
 }
 
 function notification(at: number, summary: string): JsonRecord {

@@ -15,10 +15,10 @@ describe('agent ticker', () => {
 
   test('the step running now under the three before it, each with its time', () => {
     expect(tickerLines(activity('busy', steps), true, NOW)).toEqual([
-      { id: 'a', icon: 'edit', label: 'Edit src/chart.ts', time: '6 min ago', tone: null },
-      { id: 'b', icon: 'thought', label: 'Thought for 12s', time: '3 min ago', tone: null },
-      { id: 'c', icon: 'command', label: 'Run the tests', time: 'now', tone: null },
-      { id: 'd', icon: 'command', label: 'Push the branch', time: 'for 34s', tone: 'working' },
+      { id: 'a', icon: 'edit', label: 'Edit src/chart.ts', time: '6 min ago', tone: null, failed: false },
+      { id: 'b', icon: 'thought', label: 'Thought for 12s', time: '3 min ago', tone: null, failed: false },
+      { id: 'c', icon: 'command', label: 'Run the tests', time: 'now', tone: null, failed: true },
+      { id: 'd', icon: 'command', label: 'Push the branch', time: 'for 34s', tone: 'working', failed: false },
     ]);
   });
 
@@ -30,6 +30,7 @@ describe('agent ticker', () => {
       label: 'Working',
       time: 'for 2s',
       tone: 'working',
+      failed: false,
     });
   });
 
@@ -49,7 +50,7 @@ describe('agent ticker', () => {
     expect(idle.map((line) => line.id)).toEqual(['a', 'b', 'c', 'idle']);
     expect(idle.at(-1)).toMatchObject({ icon: 'listening', label: 'Idle, listening for your comments' });
     expect(tickerLines(activity('idle', []), false, NOW)).toEqual([
-      { id: 'idle', icon: 'idle', label: 'Idle', time: '', tone: 'idle' },
+      { id: 'idle', icon: 'idle', label: 'Idle', time: '', tone: 'idle', failed: false },
     ]);
   });
 

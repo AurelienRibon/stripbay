@@ -60,7 +60,7 @@ const tone = computed(() => lines.value.at(-1)?.tone);
       <li
         v-for="(line, index) in lines"
         :key="line.id"
-        :class="['line', line.tone ?? 'past', `icon-${line.icon}`]"
+        :class="['line', line.tone ?? 'past', `icon-${line.icon}`, { failed: line.failed }]"
         :style="{ '--age': lines.length - 1 - index }"
       >
         <span v-if="line.tone === 'working'" class="spinner" />
@@ -152,12 +152,12 @@ const tone = computed(() => lines.value.at(-1)?.tone);
   height: 14px;
 }
 
-/* The steps before, older ones fainter. */
+/* The steps before, older ones fainter: the last of them at full strength. */
 .past {
   min-height: 20px;
   color: var(--ink-3);
   font-size: var(--text-sm);
-  opacity: calc(1 - var(--age) * 0.2);
+  opacity: calc(1 - (var(--age) - 1) * 0.2);
 }
 
 .past .label {
@@ -167,11 +167,14 @@ const tone = computed(() => lines.value.at(-1)?.tone);
 .past .icon {
   width: 12px;
   height: 12px;
-  color: var(--ink-4);
 }
 
 .past .time {
   color: var(--ink-4);
+}
+
+.past.failed {
+  color: var(--red);
 }
 
 .waiting {

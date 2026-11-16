@@ -15,6 +15,7 @@ export interface TickerLine {
   label: string;
   time: string; // "12s ago" for a step done, "for 34s" for what goes on now
   tone: TickerTone | null; // null for a step done
+  failed: boolean; // a step done that ended on an error
 }
 
 // What Claude Code reports for a session working on a turn, and for one stopped on the owner.
@@ -33,7 +34,7 @@ export function tickerLines(activity: SessionActivity, listening: boolean, now: 
 
 function pastLine(step: AgentStep, now: number): TickerLine {
   const time = secondsAgo(now - Date.parse(step.endedAt ?? step.at));
-  return { id: step.id, icon: step.kind, label: stepLabel(step), time, tone: null };
+  return { id: step.id, icon: step.kind, label: stepLabel(step), time, tone: null, failed: step.error };
 }
 
 // An API error stops the session whatever its status says; a step that runs keeps its line once done.
@@ -52,6 +53,7 @@ function lastLine(
       label: 'Stopped on an API error',
       time: since(activity.apiError.at),
       tone: 'stalled',
+      failed: false,
     };
   }
   if (activity.status === WAITING) {
@@ -62,17 +64,32 @@ function lastLine(
       label,
       time: since(current?.at ?? lastAt),
       tone: 'waiting',
+      failed: false,
     };
   }
   if (activity.status === BUSY && current) {
-    return { id: current.id, icon: current.kind, label: stepLabel(current), time: since(current.at), tone: 'working' };
+    return {
+      id: current.id,
+      icon: current.kind,
+      label: stepLabel(current),
+      time: since(current.at),
+      tone: 'working',
+      failed: false,
+    };
   }
   // Between two tools the model writes: its thought, its answer or the input of the next tool.
   if (activity.status === BUSY) {
-    return { id: 'working', icon: 'tool', label: 'Working', time: since(lastAt), tone: 'working' };
+    return { id: 'working', icon: 'tool', label: 'Working', time: since(lastAt), tone: 'working', failed: false };
   }
   const label = listening ? 'Idle, listening for your comments' : 'Idle';
-  return { id: 'idle', icon: listening ? 'listening' : 'idle', label, time: since(lastAt), tone: 'idle' };
+  return {
+    id: 'idle',
+    icon: listening ? 'listening' : 'idle',
+    label,
+    time: since(lastAt),
+    tone: 'idle',
+    failed: false,
+  };
 }
 
 function stepLabel(step: AgentStep): string {
