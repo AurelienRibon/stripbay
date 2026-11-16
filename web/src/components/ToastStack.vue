@@ -25,19 +25,25 @@ import { dismissToast, toasts } from '../composables/toast';
 </template>
 
 <style scoped>
+/* Top center of the page, beside the sidebar. The newest toast sits on top and pushes the others down.
+   The band lets clicks through, only the toasts take them. */
 .toasts {
   position: fixed;
-  right: var(--s5);
-  bottom: var(--s5);
+  top: var(--s4);
+  right: 0;
+  left: var(--sidebar-width);
   z-index: 10;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
+  align-items: center;
   gap: var(--s2);
-  width: min(400px, calc(100vw - 40px));
+  pointer-events: none;
 }
 
 .toast {
   position: relative;
+  width: min(400px, calc(100% - 40px));
+  pointer-events: auto;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -106,7 +112,8 @@ import { dismissToast, toasts } from '../composables/toast';
 }
 
 .toast-enter-active,
-.toast-leave-active {
+.toast-leave-active,
+.toast-move {
   transition:
     opacity 200ms var(--ease-out),
     transform 200ms var(--ease-out);
@@ -115,6 +122,6 @@ import { dismissToast, toasts } from '../composables/toast';
 .toast-enter-from,
 .toast-leave-to {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(-8px);
 }
 </style>

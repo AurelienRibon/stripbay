@@ -74,6 +74,12 @@
   --sidebar-width: 244px;
 }
 
+@media (max-width: 1000px) {
+  :root {
+    --sidebar-width: 216px;
+  }
+}
+
 :root[data-theme='light'] {
   color-scheme: light;
 }

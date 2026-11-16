@@ -74,10 +74,4 @@ function currentAppKey(): string | null {
   display: flex;
   width: fit-content;
 }
-
-@media (max-width: 1000px) {
-  .shell {
-    --sidebar-width: 216px;
-  }
-}
 </style>
