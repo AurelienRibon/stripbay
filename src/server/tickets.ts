@@ -1,6 +1,7 @@
 import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
 import { USER } from '../core/context';
+import { DocketError } from '../core/errors';
 import { addEntry } from '../core/journal';
 import {
   createTicket,
@@ -24,8 +25,10 @@ export function ticketRoutes(ctx: ServerContext) {
     '/api/tickets': {
       GET: guarded(ctx, (req) => json(listTickets(store, ticketFilter(ctx, new URL(req.url)), ctx.live()))),
       // A model rewrites the new ticket shortly after, and picks the type and the priority the request leaves out.
+      // The agent it may name starts then (launchChosenAgents).
       POST: guarded(ctx, async (req) => {
         const { ticket: input, attachments } = await parseNewTicketRequest(req);
+        if (input.agent && !ctx.launcher) throw new DocketError('invalid', 'This server launches no agent');
         const ticket = createTicket(store, input, USER, attachments);
         return json(getTicketDetail(store, ticket.id, ctx.live()), 201);
       }),

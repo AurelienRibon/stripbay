@@ -269,6 +269,31 @@ describe('HTTP API', () => {
     launcher.error = null;
   });
 
+  test('launches the agent chosen with a new ticket once it is rewritten, or says why it could not', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const agent = { model: 'claude-sonnet-5-5', effort: 'medium' };
+    const typed = 'the chart flickers, an agent should fix it';
+    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: typed, agent });
+    expect(created).toMatchObject({ title: typed, pendingAgent: agent });
+    const launched = await waitForTicket(created.id, (ticket) => ticket.status === 'doing');
+    expect(launched).toMatchObject({ title: 'Short title', pendingAgent: null });
+    expect(launched.events.map((event) => event.title)).toContain('Agent launched: Sonnet 5.5, medium effort');
+    expect(launcher.requests.at(-1)).toMatchObject({ ...agent, prompt: expect.stringContaining('Short title') });
+
+    launcher.error = 'Workspace not trusted';
+    const failing = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'fix it too', agent });
+    const failed = await waitForTicket(failing.id, (ticket) => ticket.pendingAgent === null);
+    launcher.error = null;
+    expect(failed.status).toBe('todo');
+    expect(failed.events.at(-1)).toMatchObject({ author: 'docket', body: 'Workspace not trusted' });
+
+    const bad = await fetch(`${base}/api/tickets`, {
+      method: 'POST',
+      body: JSON.stringify({ app: 'stoic', title: 'Bad agent', agent: { model: 'gpt', effort: 'low' } }),
+    });
+    expect(bad.status).toBe(400);
+  });
+
   test('serves the conversation of a session that worked on the ticket', async () => {
     updateApp(store, 'stoic', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Talkative' });
