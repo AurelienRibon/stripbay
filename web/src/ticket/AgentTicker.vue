@@ -46,7 +46,11 @@ const { data, reload } = useResource(
 );
 
 const now = ref(Date.now());
-const timers = [setInterval(() => (now.value = Date.now()), 1000), setInterval(() => void reload(), POLL_MS)];
+// A tab in the background reads nothing: it catches up when shown again.
+const poll = () => {
+  if (!document.hidden) void reload();
+};
+const timers = [setInterval(() => (now.value = Date.now()), 1000), setInterval(poll, POLL_MS)];
 onUnmounted(() => timers.forEach(clearInterval));
 
 const lines = computed(() => (data.value ? tickerLines(data.value, props.session.listening, now.value) : []));
