@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PrChecks } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
-import { OPEN_PR, tempDir } from './helpers';
+import { fakeGh as sharedFakeGh, OPEN_PR, tempDir, type FakeGh } from './helpers';
 
 const PR = { url: 'https://github.com/acme/stoic/pull/7', host: 'github.com', repo: 'acme/stoic', number: 7 };
 const VIEW = {
@@ -13,8 +12,10 @@ const VIEW = {
   mergeable: 'MERGEABLE',
   reviewDecision: null,
   headRefOid: 'abc123',
+  headRefName: 'fix/chart',
   comments: { nodes: [] },
   reviews: { nodes: [] },
+  reviewThreads: { nodes: [] },
 };
 
 // What GitHub answers to the read: the pull request, with the checks of its last commit.
@@ -29,24 +30,16 @@ afterEach(() => {
   else process.env.DOCKET_GH = previous;
 });
 
-// A gh that logs its arguments and its working directory, prints the given output and exits with the code.
-function fakeGh(output: object | string, code = 0): string {
-  const dir = tempDir();
-  const text = typeof output === 'string' ? output : JSON.stringify(output);
-  writeFileSync(join(dir, 'output'), text);
-  const stream = code === 0 ? '' : ' >&2';
-  writeFileSync(
-    join(dir, 'gh'),
-    `#!/bin/sh\necho "$@" >> "${dir}/args"\npwd -P >> "${dir}/cwd"\ncat "${dir}/output"${stream}\nexit ${code}\n`,
-  );
-  chmodSync(join(dir, 'gh'), 0o755);
-  process.env.DOCKET_GH = join(dir, 'gh');
-  return dir;
+// Points Docket at a fake gh for the test.
+function fakeGh(output: object | string, code = 0): FakeGh {
+  const gh = sharedFakeGh(output, code);
+  process.env.DOCKET_GH = gh.binary;
+  return gh;
 }
 
 describe('gh', () => {
   test('reads a pull request by repository and number', async () => {
-    const dir = fakeGh(reply({ reviewDecision: 'APPROVED' }));
+    const gh = fakeGh(reply({ reviewDecision: 'APPROVED' }));
     expect(await ghHost().view(PR)).toEqual({
       title: 'Fix the chart',
       state: 'open',
@@ -54,10 +47,12 @@ describe('gh', () => {
       review: 'approved',
       mergeable: 'mergeable',
       head: 'abc123',
+      headBranch: 'fix/chart',
       failedChecks: [],
       feedback: [],
+      threads: [],
     });
-    expect(readFileSync(join(dir, 'args'), 'utf8')).toStartWith(
+    expect(gh.calls()[0]).toStartWith(
       'api graphql --hostname github.com -f owner=acme -f name=stoic -F number=7 -f query=query(',
     );
   });
@@ -89,7 +84,7 @@ describe('gh', () => {
     expect((await ghHost().view(PR)).checks).toBe(expected);
   });
 
-  test('names the checks that failed, and reads the reviews and comments that were posted', async () => {
+  test('names the checks that failed, and reads the reviews, their threads and the comments that were posted', async () => {
     const review = { id: 'R1', url: `${PR.url}#pullrequestreview-1`, author: { login: 'ada' }, body: 'Split it' };
     const comment = { id: 'C1', url: `${PR.url}#issuecomment-1`, author: null, body: 'Any news?' };
     const checks = [
@@ -98,37 +93,108 @@ describe('gh', () => {
       { context: 'deploy', state: 'FAILURE', targetUrl: null },
     ];
     const reviews = [
-      { ...review, state: 'CHANGES_REQUESTED', comments: { nodes: [{ body: 'Here' }, { body: 'And here' }] } },
-      { ...review, id: 'R2', state: 'PENDING', comments: { nodes: [] } },
-      { ...review, id: 'R3', state: 'DISMISSED', comments: { nodes: [] } },
+      { ...review, state: 'CHANGES_REQUESTED' },
+      { ...review, id: 'R2', state: 'PENDING' },
+      { ...review, id: 'R3', state: 'DISMISSED' },
     ];
-    fakeGh(reply({ reviews: { nodes: reviews }, comments: { nodes: [comment] } }, checks));
+    const said = (login: string, type: string, body: string, reviewId: string | null) => ({
+      body,
+      author: { login, __typename: type },
+      pullRequestReview: reviewId ? { id: reviewId } : null,
+    });
+    const threads = [
+      {
+        id: 'T1',
+        isResolved: false,
+        path: 'src/chart.ts',
+        line: 12,
+        comments: { nodes: [said('ada', 'User', 'Here', 'R1'), said('me', 'User', 'Claude here 👋 Done.', 'R9')] },
+      },
+      {
+        id: 'T2',
+        isResolved: true,
+        path: 'src/axis.ts',
+        line: null,
+        comments: { nodes: [said('copilot', 'Bot', 'And here', null)] },
+      },
+    ];
+    const view = { reviews: { nodes: reviews }, comments: { nodes: [comment] }, reviewThreads: { nodes: threads } };
+    fakeGh(reply(view, checks));
     expect(await ghHost().view(PR)).toMatchObject({
       failedChecks: [
         { name: 'test', url: 'https://ci/test' },
         { name: 'deploy', url: null },
       ],
       feedback: [
-        { id: 'R1', author: 'ada', verdict: 'changes_requested', body: 'Split it', inline: ['Here', 'And here'] },
-        { id: 'C1', url: `${PR.url}#issuecomment-1`, author: 'ghost', verdict: null, body: 'Any news?', inline: [] },
+        { id: 'R1', author: 'ada', verdict: 'changes_requested', body: 'Split it' },
+        { id: 'C1', url: `${PR.url}#issuecomment-1`, author: 'ghost', verdict: null, body: 'Any news?' },
+      ],
+      threads: [
+        {
+          id: 'T1',
+          path: 'src/chart.ts',
+          line: 12,
+          resolved: false,
+          comments: [
+            { author: 'ada', bot: false, body: 'Here', reviewId: 'R1' },
+            { author: 'me', bot: false, body: 'Claude here 👋 Done.', reviewId: 'R9' },
+          ],
+        },
+        {
+          id: 'T2',
+          path: 'src/axis.ts',
+          line: null,
+          resolved: true,
+          comments: [{ author: 'copilot', bot: true, body: 'And here', reviewId: null }],
+        },
       ],
     });
   });
 
   test('squashes under the title of the pull request, at the commit it read, away from any checkout', async () => {
-    const dir = fakeGh('');
+    const gh = fakeGh('');
     await ghHost().merge(PR, { ...OPEN_PR, title: 'Fix the chart', head: 'abc123' });
-    expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
-      'pr merge 7 --repo github.com/acme/stoic --squash --subject Fix the chart (#7) --delete-branch --match-head-commit abc123\n',
-    );
-    expect(readFileSync(join(dir, 'cwd'), 'utf8').trim()).not.toBe(process.cwd());
+    expect(gh.calls()).toEqual([
+      'pr merge 7 --repo github.com/acme/stoic --squash --subject Fix the chart (#7) --delete-branch --match-head-commit abc123',
+    ]);
+    expect(gh.cwd()).not.toBe(process.cwd());
   });
 
   test('closes without deleting the branch, away from any checkout', async () => {
-    const dir = fakeGh('');
+    const gh = fakeGh('');
     await ghHost().close(PR);
-    expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('pr close 7 --repo github.com/acme/stoic\n');
-    expect(readFileSync(join(dir, 'cwd'), 'utf8').trim()).not.toBe(process.cwd());
+    expect(gh.calls()).toEqual(['pr close 7 --repo github.com/acme/stoic']);
+    expect(gh.cwd()).not.toBe(process.cwd());
+  });
+
+  test('reads the end of the log of a failed GitHub Actions job, up to its last error', async () => {
+    const log = [
+      '2026-01-01T10:00:00.1234567Z ##[group]Run bun test',
+      '2026-01-01T10:00:01.1234567Z \x1b[31mexpect(received).toBe(expected)\x1b[0m\r',
+      '2026-01-01T10:00:02.1234567Z ##[error]Process completed with exit code 1.',
+      '2026-01-01T10:00:03.1234567Z Post job cleanup.',
+    ].join('\n');
+    const gh = fakeGh(log);
+    const check = { name: 'test', url: 'https://github.com/acme/stoic/actions/runs/7731/job/21544' };
+    expect(await ghHost().failedLog(PR, check)).toBe(
+      '##[group]Run bun test\nexpect(received).toBe(expected)\n##[error]Process completed with exit code 1.',
+    );
+    expect(gh.calls()).toEqual([
+      'api --hostname github.com --allow-escape-sequences repos/acme/stoic/actions/jobs/21544/logs',
+    ]);
+    expect(await ghHost().failedLog(PR, { name: 'deploy', url: 'https://ci.example.com/42' })).toBeNull();
+    expect(await ghHost().failedLog(PR, { name: 'lint', url: null })).toBeNull();
+  });
+
+  test('answers in a review thread and resolves it, by its GitHub id', async () => {
+    const gh = fakeGh('{}');
+    await ghHost().reply(PR, 'T1', 'Claude here 👋 Done.');
+    await ghHost().resolve(PR, 'T1');
+    const [reply, resolve] = gh.calls();
+    expect(reply).toStartWith('api graphql --hostname github.com -f thread=T1 -f body=Claude here 👋 Done. -f query=');
+    expect(reply).toContain('addPullRequestReviewThreadReply');
+    expect(resolve).toStartWith('api graphql --hostname github.com -f thread=T1 -f query=');
+    expect(resolve).toContain('resolveReviewThread');
   });
 
   test('fails with what gh says, or that gh is missing', async () => {

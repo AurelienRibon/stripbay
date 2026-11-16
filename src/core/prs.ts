@@ -1,10 +1,21 @@
 import type { Caller } from './context';
-import type { Store } from './db';
+import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
 import { isCiRed, parsePrUrl, whatToFix, type PrRef } from './pr-rules';
+import { saveThreads } from './pr-threads';
 import { recordAgent } from './sessions';
-import type { PrCheck, PrChecks, PrFeedback, PrLink, PrMergeable, PrReview, PrState, PullRequest } from './types';
+import type {
+  PrCheck,
+  PrChecks,
+  PrFeedback,
+  PrLink,
+  PrMergeable,
+  PrReview,
+  PrState,
+  PrThread,
+  PullRequest,
+} from './types';
 
 // Pull requests and their links to tickets: several PRs per ticket, several tickets per PR.
 // The state columns are written by the server's sync (pr-sync.ts), everything here is local.
@@ -17,8 +28,10 @@ export interface PrSnapshot {
   review: PrReview;
   mergeable: PrMergeable;
   head: string; // sha of the last commit
+  headBranch: string; // the branch it merges
   failedChecks: PrCheck[]; // on that commit
   feedback: PrFeedback[]; // the latest reviews, then the latest comments of the conversation
+  threads: PrThread[]; // its review threads, resolved or not
 }
 
 // SQL condition on a ticket `t`: it is approved but one of its pull requests could not be merged, and no agent
@@ -152,14 +165,15 @@ export function prsToWatch(store: Store): string[] {
 
 // A red CI an agent is fixing stays so until it is not red anymore: green, or running again after a push.
 export function savePrSnapshot(store: Store, url: string, snapshot: PrSnapshot, at: string): void {
-  const { title, state, checks, review, mergeable } = snapshot;
+  const { title, state, checks, review, mergeable, head, headBranch } = snapshot;
   store.db
     .query(
-      `UPDATE pull_requests SET title = ?, state = ?, checks = ?, review = ?, mergeable = ?,
+      `UPDATE pull_requests SET title = ?, state = ?, checks = ?, review = ?, mergeable = ?, head = ?, head_branch = ?,
          ci_fixing_since = CASE WHEN ? = 'failing' THEN ci_fixing_since END,
          refreshed_at = ?, refresh_error = NULL WHERE url = ?`,
     )
-    .run(title, state, checks, review, mergeable, checks, at, url);
+    .run(title, state, checks, review, mergeable, head, headBranch, checks, at, url);
+  saveThreads(store, url, snapshot.threads);
 }
 
 // The CI went red on another commit: an agent fixing the previous failure says so again for this one.
@@ -180,32 +194,27 @@ export function setMergeBlocker(store: Store, url: string, blocker: string | nul
   return changes > 0;
 }
 
-// An agent says it is fixing the pull requests of the ticket: their red CI, or what keeps Docket from merging
-// them. The web UI shows it until that changes or goes, the timeline once. Returns those pull requests.
-// Runs inside the caller's transaction.
-export function markFixing(store: Store, ticketId: string, caller: Caller, at: string): PullRequest[] {
-  const broken = ticketPrs(store, ticketId).filter((pr) => pr.mergeBlocker !== null || isCiRed(pr));
-  if (!broken.length) {
-    throw new DocketError(
-      'invalid',
-      `${ticketId} has no pull request with a red CI or that Docket could not merge: nothing to fix`,
-    );
-  }
-  recordAgent(store, ticketId, caller, at);
-  for (const pr of broken) {
-    if (!startFixing(store, pr, at)) continue;
-    const title = `Fixing PR #${pr.number}: ${whatToFix(pr)}`;
-    insertEvent(store, ticketId, { kind: 'system', title, body: pr.url }, caller, at);
-  }
-  return broken;
+// An agent was told of the red CI of the ticket's pull requests, or of what keeps Docket from merging them: it
+// is on it. The web UI shows it until that changes or goes, the timeline once.
+export function noteFixing(store: Store, ticketId: string, caller: Caller): void {
+  writeTx(store, () => {
+    const at = nowIso();
+    for (const pr of ticketPrs(store, ticketId)) {
+      if (!startFixing(store, pr, at)) continue;
+      const title = `Fixing PR #${pr.number}: ${whatToFix(pr)}`;
+      insertEvent(store, ticketId, { kind: 'system', title, body: pr.url }, caller, at);
+    }
+  });
+}
+
+// Whether that was journaled about the pull request already.
+export function isReported(store: Store, url: string, key: string): boolean {
+  return reportedKeys(store, url).includes(key);
 }
 
 // Remembers what was journaled about the pull request, by key. Returns the keys that were not yet.
 export function markReported(store: Store, url: string, keys: string[]): Set<string> {
-  const row = store.db
-    .query<{ reported: string }, [string]>('SELECT reported FROM pull_requests WHERE url = ?')
-    .get(url);
-  const reported: string[] = row ? JSON.parse(row.reported) : [];
+  const reported = reportedKeys(store, url);
   const fresh = new Set(keys.filter((key) => !reported.includes(key)));
   if (fresh.size) {
     store.db
@@ -230,6 +239,13 @@ export function markClosed(store: Store, url: string): void {
 // Pull requests no ticket links to anymore (a ticket was deleted, a link removed).
 export function dropOrphanPrs(store: Store): void {
   store.db.run('DELETE FROM pull_requests WHERE url NOT IN (SELECT pr_url FROM ticket_prs)');
+}
+
+function reportedKeys(store: Store, url: string): string[] {
+  const row = store.db
+    .query<{ reported: string }, [string]>('SELECT reported FROM pull_requests WHERE url = ?')
+    .get(url);
+  return row ? JSON.parse(row.reported) : [];
 }
 
 interface PrRow {

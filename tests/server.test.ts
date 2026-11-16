@@ -206,7 +206,7 @@ describe('HTTP API', () => {
     const url = 'https://github.com/acme/stoic/pull/31';
     prHost.set(url, { checks: 'pending', title: 'Fix the chart' });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With a PR' });
-    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
+    await handOver(id, url, 's1');
 
     const refreshed = await api<TicketDetail>('POST', `/api/tickets/${id}/prs/refresh`);
     expect(refreshed.prs).toMatchObject([{ number: 31, title: 'Fix the chart', state: 'open', checks: 'pending' }]);
@@ -229,7 +229,7 @@ describe('HTTP API', () => {
     const next = 'https://github.com/acme/stoic/pull/32';
     prHost.set(next, {});
     const second = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Merged on approval' });
-    await runCli(store.home, ['done', second.id, 'Shipped', '--pr', next], { sessionId: 's1' });
+    await handOver(second.id, next, 's1');
     await api('PATCH', `/api/tickets/${second.id}`, { status: 'done' });
     const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
     expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
@@ -242,7 +242,7 @@ describe('HTTP API', () => {
     const url = 'https://github.com/acme/stoic/pull/40';
     prHost.set(url, {});
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Pulled once merged' });
-    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
+    await handOver(id, url, 's1');
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
     for (let attempt = 0; attempt < 100 && (await headOf(checkout)) !== merged; attempt++) await Bun.sleep(20);
     expect(await headOf(checkout)).toBe(merged);
@@ -252,7 +252,7 @@ describe('HTTP API', () => {
     const url = 'https://github.com/acme/stoic/pull/33';
     prHost.set(url, {});
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Bad idea' });
-    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
+    await handOver(id, url, 's1');
     await api('PATCH', `/api/tickets/${id}`, { status: 'dropped' });
     const closed = await waitForTicket(id, (ticket) => ticket.prs[0]?.state === 'closed');
     expect(closed.status).toBe('dropped');
@@ -377,7 +377,7 @@ describe('HTTP API', () => {
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Conflicting' });
     const launch = { model: 'claude-haiku-5-5', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
-    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId });
+    await handOver(id, url, sessionId);
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
     const resumed = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.title === `Agent resumed: ${sessionId}`);
     expect(resumed.events.at(-1)?.author).toBe('docket');
@@ -582,4 +582,10 @@ async function readUntil(stream: ReadableStream<Uint8Array>, marker: string | Re
     if (typeof marker === 'string' ? text.includes(marker) : marker.test(text)) break;
   }
   return text;
+}
+
+// An agent links the pull request it works in to the ticket, then hands the ticket over.
+async function handOver(id: string, url: string, sessionId: string | undefined): Promise<void> {
+  await runCli(store.home, ['pr', url, id], { sessionId });
+  await runCli(store.home, ['done', id, 'Shipped'], { sessionId });
 }

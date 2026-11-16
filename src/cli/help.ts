@@ -20,12 +20,16 @@ Agent workflow
   docket log STOIC-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
   docket ask STOIC-12 "Drop Safari 15 support?"
                                     ticket becomes blocked until the owner answers
-  docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --pr <pr-url>
-                                    final summary; ticket goes to review, the owner closes it
-Pull requests: never merge one yourself. When the owner approves a ticket, Docket merges its PRs (or the
-owner does, in an app set to manual merge). A PR it cannot merge (conflict, red CI, draft, changes requested)
-comes back through docket claim: fix it on its branch and push, Docket retries. So do a red CI and the
-reviews and comments posted on the PR.
+  docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --pr "Debounce the chart switch"
+                                    from your worktree: pushes the branch, opens its pull request, final
+                                    summary; ticket goes to review, the owner closes it
+  docket resolve t41 t42 "Moved the export out, in 4f2a9c1."
+                                    answers review threads of the pull request and resolves them
+Pull requests are Docket's: docket done opens yours, docket claim tells you what GitHub says of it (a red CI
+with the end of its log, a conflict, a review with its threads, whole), with what to do about it. When the
+owner approves a ticket, Docket merges its PRs (or the owner does, in an app set to manual merge), then removes
+their worktree and branches. Never merge one yourself. A PR it cannot merge (conflict, red CI, draft, changes
+requested) comes back through docket claim: fix it on its branch and push, Docket retries.
 Journal the major steps (progress, problem, solution, decision), not every command you run.
 Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
 
@@ -114,7 +118,8 @@ const ENTRIES: HelpEntry[] = [
       'your tickets: to add one, stop it and start it again with them all.',
       'A ticket new to your session moves to doing and is printed with its timeline (a line cut short by the',
       'monitor: docket show <id>). One you already work on is not printed again, and stays where it is when it',
-      'waits for the owner (review, blocked) or is closed.',
+      'waits for the owner (review, blocked) or is closed. When you start listening on it again, where its open',
+      'pull requests stand is printed: state, CI, conflict, and the review threads still to resolve, whole.',
       'Refused when another running session holds a ticket: take another one. --force takes it over, only',
       'when the user asked you to: that session is told and stops listening on it.',
       'Then it stays open. Owner actions: comment, send back, answer, approve, drop, any status change. A',
@@ -123,8 +128,11 @@ const ENTRIES: HelpEntry[] = [
       'one line tells it with the merge ("STOIC-12 approved, PR #214 merged"), or with why the merge is blocked',
       '("STOIC-12 approved, PR #214 not merged: conflict"), to fix on the branch and push. An approval the',
       'owner wrote something with is reported at once.',
-      'What the server reads on GitHub about the pull requests of a ticket is reported too, once each: a red',
-      'CI ("STOIC-12: PR #214: CI failed on 4f2a9c1: test"), a review, a comment. No other watch is needed.',
+      'What the server reads on GitHub about the pull requests of a ticket is reported too, once each and whole:',
+      'a red CI ("STOIC-12: PR #214: CI failed on 4f2a9c1: test") with the end of the log of the failed jobs as',
+      'files, a conflict, a comment, a review with the threads it wrote in, each under the name docket resolve',
+      'takes ("[t41] src/chart.ts:12"). The owner sees you repairing a red CI or a blocked merge from the moment',
+      'you are told. No other watch is needed.',
       'What to do about an action follows it on "→" lines, said once for the actions of a batch it applies to.',
       'Example: docket claim STOIC-12 STOIC-14',
       '  STOIC-12 approved (review → done)',
@@ -132,8 +140,9 @@ const ENTRIES: HelpEntry[] = [
       '  STOIC-14 sent back (review → todo): Keep the old icon',
       '      → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
       'It remembers what it printed to your session: when the monitor ends it, start the same command again,',
-      'nothing is repeated. It ends by itself once every ticket is closed, or after 2 hours with nothing',
-      'happening on them: do not start it again then, the owner resumes you from the ticket.',
+      'nothing is repeated. It ends by itself once every ticket is closed, or after 30 minutes with nothing',
+      'happening on tickets that all wait for the owner: do not start it again then, the owner resumes you from',
+      'the ticket.',
       'Run by the user, it only takes the tickets and prints them.',
     ],
   },
@@ -162,18 +171,29 @@ const ENTRIES: HelpEntry[] = [
     command: 'done',
     usage: [
       'docket done <id> "<one-line summary>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
-      '           [--pr <url>]... [--force]',
+      '           [--pr "<title>\\n\\n<description>" | --pr-file <path|->] [--force]',
     ],
-    about: 'Hand the ticket over with a final summary. It moves to review; the owner sets done.',
-    notes: ['--pr links a pull request to the ticket, like docket pr. Repeat it for several pull requests.'],
+    about: 'Deliver the work and hand the ticket over with a final summary. It moves to review; the owner sets done.',
+    notes: [
+      'Run it from your worktree. It pushes the branch you are on and opens its pull request, never as a draft,',
+      'then links it to the ticket. --pr is the pull request, written like a commit message, in English: the',
+      'title on the first line (Docket squash-merges under it), then its description.',
+      'A branch that already has its pull request is only pushed: --pr is not needed, and given again it',
+      'replaces the title and the description. One pull request for several tickets: docket done each of them',
+      'from the same branch.',
+      'Refused while changes are uncommitted: commit them, or remove what is not part of the work.',
+      'No pull request, and none needed, from a folder with no branch of work: outside a repository, on the',
+      'default branch, or on a branch with no commit of its own. The second line of the output says which.',
+    ],
   },
   {
     command: 'pr',
     usage: ['docket pr <url> <id>... [--remove] [--force]'],
-    about: 'Link a GitHub pull request to the tickets it covers, as soon as it exists.',
+    about: 'Link a GitHub pull request that docket done did not open to the tickets it covers.',
     notes: [
       'A ticket may have several pull requests (a follow-up after a send back), a pull request several tickets.',
-      'docket show lists them with their state, CI, reviews and conflicts, as the server reads them with gh.',
+      'docket show lists them with their state, CI, reviews, conflicts and the review threads still to resolve,',
+      'as the server reads them with gh.',
       'Approving a ticket makes Docket merge its open pull requests (squashed into one commit named after the',
       'pull request, branch deleted), each one once all its tickets are approved and its CI is green. Linked',
       'after the approval, it is not merged.',
@@ -181,13 +201,14 @@ const ENTRIES: HelpEntry[] = [
     ],
   },
   {
-    command: 'fixing',
-    usage: ['docket fixing <id>'],
-    about: 'Tell the owner you are fixing a pull request of the ticket: its red CI, or what keeps it unmerged.',
+    command: 'resolve',
+    usage: ['docket resolve <thread>... ["<reply>"]'],
+    about: 'Answer review threads of a pull request and resolve them on GitHub, once what they ask is dealt with.',
     notes: [
-      'Run it as soon as you start on a "CI failed" or "not merged" line of docket claim: the web UI shows the',
-      'agent fixing it, until the CI is not red anymore, Docket merges the pull request or reports another',
-      'blocker.',
+      '<thread> is the name docket claim and docket show print before each thread to resolve: t41.',
+      'The reply (English, two sentences at most: what you did, or why not) goes to every thread a person',
+      'opened, signed "Claude here 👋". A thread opened by an app (Copilot) is resolved without a reply.',
+      'Example: docket resolve t41 t42 "Moved the export out, in 4f2a9c1."',
     ],
   },
   {

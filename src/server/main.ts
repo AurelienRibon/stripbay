@@ -29,6 +29,7 @@ import { prRoutes, startPrSync } from './prs';
 import { ROOT } from './spawn';
 import { watchStalled } from './stalled';
 import { rewriteNewTickets } from './rewrite';
+import { tidyFinishedWork } from './tidy';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 import { voiceRoutes } from './voice';
@@ -108,6 +109,7 @@ export function startServer(options: ServerOptions): RunningServer {
   const stopStalled = watchStalled(store, changes, live.get, options.notifier ?? null);
   const stopNotices = options.notifier ? notifyHandovers(store, changes, options.notifier) : () => {};
   const stopCleanup = options.launcher ? cleanUpSessions(store, options.launcher, live.read) : () => {};
+  const stopTidying = options.prHost ? tidyFinishedWork(store, options.prHost, live.read, changes) : () => {};
   const port = server.port ?? options.port;
   const running: RunningServer = {
     port,
@@ -120,6 +122,7 @@ export function startServer(options: ServerOptions): RunningServer {
       stopStalled();
       stopNotices();
       stopCleanup();
+      stopTidying();
       updater?.stop();
       ctx.prs?.stop();
       ctx.changes.stop();

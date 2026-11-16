@@ -167,10 +167,10 @@ describe('docket claim, listening', () => {
     expect((await runCli(store.home, ['claim', silent], { sessionId: 's1' })).stdout).toBe(
       [
         `${silent} approved, PR #7 not merged: conflict (${PR})`,
-        '    → Never merge it yourself. Run docket fixing <id>, then repair it on the branch of the PR and push: Docket retries within a minute.',
+        '    → Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within a minute.',
         '    → A conflict: merge the default branch in. Only the user can lift it: docket comment it once, keep waiting.',
         `${silent} approved, PR #7 merged (${PR})`,
-        '    → Leave the worktree and run pr.sh cleanup <n> from the main checkout (pr skill). Stop its preview.',
+        '    → Stop its preview. Docket removes the worktree and the branches of a merged PR by itself: leave them.',
         "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
         'Nothing left to listen for: every ticket is closed.',
         '',
@@ -192,14 +192,14 @@ describe('docket claim, listening', () => {
     expect(stdout.split('\n').slice(0, -1)).toEqual([
       `${approved} approved (review → done)`,
       '    → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
-      '    → No such PR: stop its preview, pr.sh cleanup <n> (pr skill) for a PR the user merged, or remove its worktree.',
+      '    → No such PR: stop its preview. Docket removes the worktree and the branches of a merged PR by itself: remove your worktree only if it never had a PR.',
       `${sentBack} sent back (review → todo): Keep the old icon`,
       `${commented} comment: Also the font`,
       '    → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
-      '    → A closed ticket stays closed: docket status <id> doing reopens it. Its PR is merged already: a new branch cut from the up-to-date default branch, and a new PR linked with --pr.',
+      '    → A closed ticket stays closed: docket status <id> doing reopens it. Its PR is merged already: a new branch cut from the up-to-date default branch, docket done opens its PR.',
       '    → Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.',
       `${dropped} dropped`,
-      '    → Stop working on it: stop its preview, remove the worktree, keep the branch.',
+      '    → Stop working on it and stop its preview. Docket removes the worktree of its closed PR and keeps the branch: remove your worktree only if it never had a PR.',
     ]);
   }, 30_000);
 
@@ -297,7 +297,7 @@ describe('docket claim, listening', () => {
     });
   }, 30_000);
 
-  test('stops after two hours with nothing happening, counted over the claims started again in a row', async () => {
+  test('stops after half an hour with nothing happening, counted over the claims started again in a row', async () => {
     const store = testStore();
     const id = inReview(store, 'Chart');
     const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
@@ -307,14 +307,24 @@ describe('docket claim, listening', () => {
 
     stretch(hoursAgo(3), nowIso()); // interrupted a moment ago: the same stretch goes on
     expect((await runCli(store.home, ['claim', id], { sessionId: 's1' })).stdout).toBe(
-      `Nothing happened on ${id} for 2 hours: listening stops here. ` +
+      `Nothing happened on ${id} for 30 minutes: listening stops here. ` +
         'Do not start docket claim again until you have work to do on a ticket: the owner resumes you from it.\n',
     );
     expect(store.db.query('SELECT listening_since FROM sessions').get()).toEqual({ listening_since: null });
 
     stretch(hoursAgo(3), hoursAgo(1)); // interrupted long ago: a new stretch
     expect((await listenBriefly(store, [id])).stdout).toBe('');
-    stretch(hoursAgo(1), nowIso());
+    stretch(hoursAgo(0.25), nowIso());
+    expect((await listenBriefly(store, [id])).stdout).toBe('');
+  }, 30_000);
+
+  test('keeps listening on a ticket in doing, however long nothing is journaled on it', async () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 'Chart' }, USER);
+    claimTicket(store, id, AGENT, NO_LIVE);
+    const hoursAgo = new Date(Date.now() - 3 * 3_600_000).toISOString();
+    store.db.query('UPDATE events SET created_at = ?').run(hoursAgo);
+    store.db.query('UPDATE sessions SET listening_since = ?, last_seen_at = ?').run(hoursAgo, nowIso());
     expect((await listenBriefly(store, [id])).stdout).toBe('');
   }, 30_000);
 

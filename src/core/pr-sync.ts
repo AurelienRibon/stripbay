@@ -1,21 +1,28 @@
+import { storeAttachments, type BytesAttachment } from './artifacts';
 import { DOCKET } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent } from './events';
 import {
   ciNewsKey,
   closedTitle,
+  conflictNewsKey,
   isUnmerged,
   mergedTitle,
   mergeVerdict,
+  newsBody,
   notClosedTitle,
   notMergedTitle,
   parsePrUrl,
   prNews,
+  SHORT_SHA,
+  type PrMessage,
   type PrRef,
 } from './pr-rules';
+import { prThreads } from './pr-threads';
 import {
   docketMayMerge,
   getPr,
+  isReported,
   markClosed,
   markMerged,
   markReported,
@@ -25,20 +32,40 @@ import {
   stopCiFixing,
   type PrSnapshot,
 } from './prs';
+import type { PrCheck } from './types';
+
+// A repository on the host: github.com, acme/stoic.
+export type RepoRef = Pick<PrRef, 'host' | 'repo'>;
 
 // Where pull requests live. Every call rejects with a one-line reason.
 export interface PrHost {
+  // The URL of the open pull request of a branch, null when it has none.
+  find(repo: RepoRef, branch: string): Promise<string | null>;
+  // Opens the pull request of a pushed branch against the default branch, never as a draft. Resolves to its URL.
+  open(repo: RepoRef, branch: string, message: PrMessage): Promise<string>;
+  // Gives the pull request another title and description.
+  edit(pr: PrRef, message: PrMessage): Promise<void>;
   view(pr: PrRef): Promise<PrSnapshot>;
   // Squashed into one commit named after the pull request, remote branch deleted. Refused by the host when
   // the head of `read` is not the last commit anymore.
   merge(pr: PrRef, read: PrSnapshot): Promise<void>;
   // Closed without merging, branch kept: the work can still be picked up again.
   close(pr: PrRef): Promise<void>;
+  // The end of the log of a failed check, where it says what went wrong. Null for a check with no log to read.
+  failedLog(pr: PrRef, check: PrCheck): Promise<string | null>;
+  // Answers in a review thread, by its GitHub id.
+  reply(pr: PrRef, threadId: string, body: string): Promise<void>;
+  // Marks a review thread as resolved, by its GitHub id.
+  resolve(pr: PrRef, threadId: string): Promise<void>;
 }
 
+// The failed checks whose log is attached to a red CI: the first ones tell what broke.
+const LOGS_ATTACHED = 3;
+
 // Reads the pull requests again, then merges those Docket may merge and that are ready. One it cannot
-// merge is journaled on its tickets, once per reason, and retried at every sync. So are a red CI, a review
-// and a comment, once each: the agents watching the tickets need no watch of their own on GitHub.
+// merge is journaled on its tickets, once per reason, and retried at every sync. So are a red CI with the end
+// of its log, a conflict, a review with its threads and a comment, once each and whole: the agents watching the
+// tickets need no watch of their own on GitHub.
 export async function syncPrs(store: Store, host: PrHost, urls: string[]): Promise<void> {
   await Promise.all(urls.map((url) => syncPr(store, host, url)));
 }
@@ -65,7 +92,8 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
   } catch (error) {
     return saveRefreshError(store, url, reason(error));
   }
-  const ready = writeTx(store, () => recordSnapshot(store, pr, snapshot));
+  const logs = await failedLogs(store, host, pr, snapshot);
+  const ready = writeTx(store, () => recordSnapshot(store, pr, snapshot, logs));
   if (!ready) return;
   const failure = await host.merge(pr, snapshot).then(() => null, reason);
   writeTx(store, () => {
@@ -79,10 +107,10 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
 }
 
 // Stores what GitHub says and what it means for the approved tickets. Returns whether to merge now.
-function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot): boolean {
+function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot, logs: BytesAttachment[]): boolean {
   const wasMerged = getPr(store, pr.url)?.state === 'merged';
   savePrSnapshot(store, pr.url, snapshot, nowIso());
-  journalNews(store, pr, snapshot);
+  journalNews(store, pr, snapshot, logs);
   if (!docketMayMerge(store, pr.url)) {
     setMergeBlocker(store, pr.url, null);
     return false;
@@ -97,15 +125,20 @@ function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot): boolean 
   return verdict.action === 'merge';
 }
 
-function journalNews(store: Store, pr: PrRef, snapshot: PrSnapshot): void {
-  const news = prNews(pr, snapshot);
+// A conflict Docket is about to flag as what keeps it from merging is not told twice.
+function journalNews(store: Store, pr: PrRef, snapshot: PrSnapshot, logs: BytesAttachment[]): void {
+  const ci = ciNewsKey(snapshot.head);
+  const flagged = docketMayMerge(store, pr.url) ? conflictNewsKey(snapshot.head) : null;
+  const news = prNews(pr, snapshot, prThreads(store, pr.url)).filter((item) => item.key !== flagged);
   const fresh = markReported(
     store,
     pr.url,
     news.map((item) => item.key),
   );
-  for (const item of news) if (fresh.has(item.key)) journal(store, pr, item.title, item.url);
-  if (fresh.has(ciNewsKey(snapshot.head))) stopCiFixing(store, pr.url);
+  for (const item of news) {
+    if (fresh.has(item.key)) journal(store, pr, item.title, newsBody(item), item.key === ci ? logs : []);
+  }
+  if (fresh.has(ci)) stopCiFixing(store, pr.url);
 }
 
 function recordBlocker(store: Store, pr: PrRef, why: string): void {
@@ -113,11 +146,32 @@ function recordBlocker(store: Store, pr: PrRef, why: string): void {
 }
 
 // On every ticket of the pull request: `docket claim` reports it to the agents listening on them.
-function journal(store: Store, pr: PrRef, title: string, link = pr.url): void {
+function journal(store: Store, pr: PrRef, title: string, body = pr.url, files: BytesAttachment[] = []): void {
   const at = nowIso();
   for (const { ticketId } of getPr(store, pr.url)?.links ?? []) {
-    insertEvent(store, ticketId, { kind: 'system', title, body: link }, DOCKET, at);
+    const eventId = insertEvent(store, ticketId, { kind: 'system', title, body }, DOCKET, at);
+    storeAttachments(store, ticketId, eventId, files, at);
   }
+}
+
+// The end of the logs of the checks that failed on the last commit, when that red CI is news. A log that
+// cannot be read is left out: the red CI is journaled all the same.
+async function failedLogs(store: Store, host: PrHost, pr: PrRef, snapshot: PrSnapshot): Promise<BytesAttachment[]> {
+  if (!snapshot.failedChecks.length || isReported(store, pr.url, ciNewsKey(snapshot.head))) return [];
+  const read = snapshot.failedChecks.slice(0, LOGS_ATTACHED).map(async (check): Promise<BytesAttachment[]> => {
+    const log = await host.failedLog(pr, check).catch(() => null);
+    return log ? [logFile(check, snapshot.head, log)] : [];
+  });
+  return (await Promise.all(read)).flat();
+}
+
+function logFile(check: PrCheck, head: string, log: string): BytesAttachment {
+  return {
+    type: 'bytes',
+    name: `ci-${check.name.replace(/\W+/g, '-')}-${head.slice(0, SHORT_SHA)}.txt`,
+    data: new TextEncoder().encode(log),
+    caption: `End of the log of ${check.name}`,
+  };
 }
 
 function reason(error: unknown): string {

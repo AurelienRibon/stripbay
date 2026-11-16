@@ -3,15 +3,16 @@ import { claimNext, findNext, joinTicket } from '../core/claim';
 import { readCaller } from '../core/context';
 import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
-import { listeningSince } from '../core/listeners';
+import { listeningSince, listensOn } from '../core/listeners';
 import { readLiveSessions, type LiveMap } from '../core/live';
+import { isCiRed } from '../core/pr-rules';
 import { hasWorkedOn } from '../core/sessions';
-import { DEFAULT_EVENTS } from '../core/ticket-text';
-import { getTicket, listTickets } from '../core/tickets';
-import { TICKET_TYPES, type TicketStatus, type TicketType } from '../core/types';
+import { DEFAULT_EVENTS, indent, prLines } from '../core/ticket-text';
+import { getTicket, getTicketDetail, listTickets } from '../core/tickets';
+import { TICKET_TYPES, type PullRequest, type TicketStatus, type TicketType } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { expectPositionals, JSON_OPTION, parseCommand } from './args';
-import { heardSoFar, listen } from './listen';
+import { heardSoFar, hintLine, listen } from './listen';
 import { renderTicket } from './show';
 
 // docket claim <id>... [--force] [--timeout <minutes>]
@@ -36,10 +37,12 @@ export async function claim(args: string[]): Promise<string | void> {
       .join('\n\n');
   if (caller.author !== 'agent') return print(join());
   const known = ids.filter((id) => hasWorkedOn(store, id, caller.sessionId));
+  const missedSome = !listensOn(store, ids, caller.sessionId);
   const since = listeningSince(store, ids, caller.sessionId);
   const heard = await heardSoFar(store, known, caller.sessionId);
   const tickets = print(join());
-  if (tickets) process.stdout.write(`${tickets}\n`);
+  const standing = missedSome ? prStandings(store, known, live).join('\n') : '';
+  for (const text of [tickets, standing]) if (text) process.stdout.write(`${text}\n`);
   return listen(store, ids, caller, { since, heard, timeoutMs });
 }
 
@@ -60,6 +63,31 @@ export function next(args: string[]): string {
     : findNext(store, app.key, type);
   if (!ticket) return values.json ? 'null' : nothingNext(store, app.key, type, live);
   return renderTicket(store, ticket.id, live, { json: values.json ?? false, events: DEFAULT_EVENTS });
+}
+
+const STANDING_HINT =
+  'A red CI, a conflict, a thread to resolve: yours to handle. Fix on the branch of the PR and push, then ' +
+  'docket resolve <thread>... "<reply>". docket show <id> has the timeline.';
+
+// Where the pull requests still to merge stand now, on tickets the session knows: it starts listening again,
+// and what GitHub said meanwhile is in there. A ticket new to it is printed whole, with them.
+function prStandings(store: Store, ids: string[], live: LiveMap): string[] {
+  return ids.flatMap((id) => {
+    const detail = getTicketDetail(store, id, live);
+    const open = { id, prs: detail.prs.filter(isRead), threads: detail.threads };
+    if (!open.prs.length) return [];
+    const toRepair = open.threads.length > 0 || open.prs.some(needsRepair);
+    return [`${id} pull requests now:`, ...prLines(open).map(indent), ...(toRepair ? [hintLine(STANDING_HINT)] : [])];
+  });
+}
+
+// Still to merge, and read from GitHub: one not read yet has nothing to tell.
+function isRead(pr: PullRequest): boolean {
+  return pr.state === 'open' || pr.state === 'draft';
+}
+
+function needsRepair(pr: PullRequest): boolean {
+  return isCiRed(pr) || pr.mergeable === 'conflicting' || pr.mergeBlocker !== null;
 }
 
 const NOT_READY_SHOWN = 5;

@@ -10,7 +10,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 16;
+const SCHEMA_VERSION = 17;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -122,6 +122,27 @@ const UPGRADES: Record<number, string[]> = {
   14: ['ALTER TABLE pull_requests ADD COLUMN ci_fixing_since TEXT'],
   15: ['ALTER TABLE apps DROP COLUMN description'],
   16: ['ALTER TABLE tickets ADD COLUMN pending_agent TEXT'],
+  17: [
+    'ALTER TABLE pull_requests ADD COLUMN head TEXT',
+    'ALTER TABLE pull_requests ADD COLUMN head_branch TEXT',
+    'ALTER TABLE pull_requests ADD COLUMN tidied_at TEXT',
+    // What the pull requests of tickets closed so far left on this machine stays: Docket tidies up after those
+    // it sees closed from now on.
+    `UPDATE pull_requests SET tidied_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE state IN ('merged', 'closed') AND NOT EXISTS (
+         SELECT 1 FROM ticket_prs l JOIN tickets t ON t.id = l.ticket_id
+         WHERE l.pr_url = pull_requests.url AND t.status NOT IN ('done', 'dropped'))`,
+    `CREATE TABLE pr_threads (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       pr_url TEXT NOT NULL REFERENCES pull_requests(url) ON DELETE CASCADE,
+       node_id TEXT NOT NULL UNIQUE,
+       path TEXT NOT NULL DEFAULT '',
+       line INTEGER,
+       resolved INTEGER NOT NULL DEFAULT 0,
+       comments TEXT NOT NULL DEFAULT '[]'
+     )`,
+    'CREATE INDEX pr_threads_pr ON pr_threads(pr_url)',
+  ],
 };
 
 export function openStore(home: string = docketHome()): Store {

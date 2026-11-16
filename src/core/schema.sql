@@ -100,8 +100,23 @@ CREATE TABLE IF NOT EXISTS pull_requests (
   refreshed_at  TEXT,
   refresh_error TEXT,             -- why the last read failed
   created_at    TEXT NOT NULL,
-  reported      TEXT NOT NULL DEFAULT '[]' -- keys of the red CIs, reviews and comments already journaled
+  reported      TEXT NOT NULL DEFAULT '[]', -- keys of the red CIs, conflicts, reviews and comments already journaled
+  head          TEXT,             -- sha of its last commit
+  head_branch   TEXT,             -- the branch it merges
+  tidied_at     TEXT              -- when Docket removed its worktree and branches, or found it could not
 );
+
+-- The review threads of the pull requests, as the server last read them: `docket resolve t<id>` closes one.
+CREATE TABLE IF NOT EXISTS pr_threads (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  pr_url   TEXT NOT NULL REFERENCES pull_requests(url) ON DELETE CASCADE,
+  node_id  TEXT NOT NULL UNIQUE,  -- GitHub's own id
+  path     TEXT NOT NULL DEFAULT '',
+  line     INTEGER,               -- NULL once the code it was written on changed
+  resolved INTEGER NOT NULL DEFAULT 0,
+  comments TEXT NOT NULL DEFAULT '[]' -- [{ author, bot, body, reviewId }], oldest first
+);
+CREATE INDEX IF NOT EXISTS pr_threads_pr ON pr_threads(pr_url);
 
 -- A ticket may have several pull requests, a pull request may cover several tickets.
 CREATE TABLE IF NOT EXISTS ticket_prs (

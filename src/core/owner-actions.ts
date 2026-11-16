@@ -3,7 +3,7 @@ import type { AgentCaller } from './context';
 import type { Store } from './db';
 import { listEvents } from './events';
 import type { LiveMap } from './live';
-import { parsePrTitle } from './pr-rules';
+import { parsePrTitle, splitNewsBody } from './pr-rules';
 import { hasPendingMerge } from './prs';
 import { seenEventId } from './sessions';
 import { getTicket } from './tickets';
@@ -111,15 +111,18 @@ function ownerAction(
   comment: TicketEvent | null,
   note: string,
 ): OwnerAction {
-  return { ticketId, kind: actionKind(change, comment !== null || note !== ''), change, comment, note };
+  const kind = actionKind(change, comment !== null || note !== '');
+  return { ticketId, kind, change, comment, note, journaled: null };
 }
 
-// Docket journals what becomes of a pull request (merged or not, a red CI, a review) as system events of
-// its own (pr-sync.ts).
+// Docket journals what becomes of a pull request (merged or not, a red CI, a conflict, a review) as system
+// events of its own (pr-sync.ts).
 function docketAction(ticketId: string, event: TicketEvent): OwnerAction | null {
   const kind = event.author === 'docket' && event.kind === 'system' ? parsePrTitle(event.title) : null;
   if (!kind) return null;
-  return { ticketId, kind, change: null, comment: null, note: `${event.title} (${event.body.trim()})` };
+  const { url } = splitNewsBody(event.body);
+  const note = url ? `${event.title} (${url})` : event.title;
+  return { ticketId, kind, change: null, comment: null, note, journaled: event };
 }
 
 function actionKind(change: StatusChange | null, withWords: boolean): OwnerActionKind {
