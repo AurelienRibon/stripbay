@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
+import type { TicketDetail } from '../../../src/core/types';
 import { takeDictateOnOpen } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
 import { visibleApps, visibleAppsByKey } from '../composables/privacy';
@@ -36,10 +37,10 @@ function pick(key: string): void {
   quickAdd.value?.focus();
 }
 
-function onCreated(id: string): void {
+function onCreated(ticket: TicketDetail): void {
   chosenApp.value = null;
   overlay.close();
-  showTicketToast(id, 'added');
+  showTicketToast(ticket.id, ticket.pendingAgent ? 'added, its agent starts once rewritten' : 'added');
 }
 
 function appOnScreen(): string {

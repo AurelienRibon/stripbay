@@ -64,6 +64,7 @@ export function parseNewTicket(body: unknown): NewTicket {
     status: optEnum(fields, 'status', TICKET_STATUSES),
     body: optText(fields, 'body'),
     tags: optList(fields, 'tags'),
+    agent: fields.agent === undefined ? undefined : parseAgentLaunch(fields.agent),
   };
 }
 
