@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import RollingCount from '../app/RollingCount.vue';
+import WorkingCount from './WorkingCount.vue';
 
 // An app's color. Given how many of its agents are working, it pings while any is and shows how many inside:
 // room for a digit only at 16px, as in the sidebar.
@@ -13,7 +13,7 @@ defineProps<{ color: string; size?: number; working?: number }>();
     :title="working ? `${working} ${working === 1 ? 'agent' : 'agents'} working` : undefined"
     aria-hidden="true"
   >
-    <RollingCount v-if="working !== undefined" :value="working" class="count" />
+    <WorkingCount v-if="working !== undefined" :value="working" class="count" />
   </span>
 </template>
 
@@ -29,11 +29,10 @@ defineProps<{ color: string; size?: number; working?: number }>();
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
-/* The digit clips at the edge of the dot as it rolls. White on a dark color, near black on a light one. */
+/* The digit clips at the edge of the dot as it moves. White on a dark color, near black on a light one. */
 .count {
   position: absolute;
   inset: 0;
-  place-items: center;
   overflow: hidden;
   border-radius: 50%;
   color: oklch(from var(--dot) clamp(0.2, (0.67 - l) * 100, 1) 0 0);
