@@ -19,6 +19,24 @@ export function relativeTime(iso: string, at: number): string {
   return shortDate(iso, at);
 }
 
+// The age of what an agent just did, to the second: "now", "12s ago", "3 min ago".
+export function secondsAgo(ms: number): string {
+  if (ms < 5_000) return 'now';
+  if (ms < MINUTE) return `${Math.floor(ms / 1000)}s ago`;
+  if (ms < HOUR) return `${Math.floor(ms / MINUTE)} min ago`;
+  return `${Math.floor(ms / HOUR)} h ago`;
+}
+
+// How long something lasts: "34s", "2m 05s", "12 min", "3 h".
+export function duration(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 10) return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h`;
+}
+
 export function shortDate(iso: string, at: number = Date.now()): string {
   const date = new Date(iso);
   const sameYear = date.getFullYear() === new Date(at).getFullYear();

@@ -230,6 +230,11 @@ your Claude login, never on an API key, and outlives the server. The ticket goes
 once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
 again. `$DOCKET_CLAUDE` overrides the `claude` binary.
 
+While an agent holds a ticket in `doing`, a ticker at the bottom of its timeline says what it does now: the step
+it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before
+it, with their times, or that it waits for you, stopped on an error or sits idle. The page reads them from the end of
+the session's transcript every 2 seconds: the agent reports nothing for it.
+
 Stop, on the card of a session running in the background, ends it (`claude stop`, after a confirmation): an agent
 launched by mistake, or gone astray. Its conversation is kept, resuming it takes it up again. A ticket it held
 in `doing` goes back to `todo`, its worktree and branch stay for the next launch. A session in a terminal is stopped

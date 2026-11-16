@@ -4,12 +4,14 @@ import { computed, ref, watch } from 'vue';
 import type { Artifact, TicketDetail, TicketSession } from '../../../src/core/types';
 import ReviewActions from '../components/ReviewActions.vue';
 import { useLeaveTicket } from '../composables/leave';
+import AgentTicker from './AgentTicker.vue';
 import { latestDelivery, sessionLabel } from './sessions';
 import TimelineEntry from './TimelineEntry.vue';
 
 // The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
 // that arrive live are briefly highlighted, and the owner's latest words say which sessions they reached.
 // A ticket in review carries its review actions under its latest summary too, where the owner ends reading it.
+// While an agent holds the ticket, a ticker at the bottom says what it does now.
 const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 const leave = useLeaveTicket();
@@ -31,6 +33,8 @@ const reviewedSummaryId = computed(() => {
   if (props.ticket.status !== 'review') return null;
   return props.ticket.events.findLast((event) => event.kind === 'summary')?.id ?? null;
 });
+
+const holder = computed(() => props.ticket.sessions.find((session) => session.claimed && session.live) ?? null);
 
 const rows = computed(() => {
   const { events, sessions } = props.ticket;
@@ -76,6 +80,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
         <ReviewActions v-if="row.event.id === reviewedSummaryId" :ticket="ticket" :leave="leave" class="actions" />
       </TimelineEntry>
     </template>
+    <AgentTicker v-if="holder" :key="holder.sessionId" :session="holder" />
   </ol>
 </template>
 
