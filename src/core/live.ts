@@ -9,7 +9,7 @@ import { isRecord } from './validate';
 export type RunningSession = Omit<LiveSession, 'ticketIds'>;
 
 // What Claude Code reports for a session working on a turn.
-const BUSY = 'busy';
+export const BUSY = 'busy';
 
 // Running Claude Code sessions by session id.
 export type LiveMap = Map<string, RunningSession>;

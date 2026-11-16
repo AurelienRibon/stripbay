@@ -25,7 +25,8 @@ export function listApps(store: Store): App[] {
   return store.db.query<AppRow, []>('SELECT * FROM apps ORDER BY key').all().map(toApp);
 }
 
-export function listAppsWithCounts(store: Store): AppWithCounts[] {
+// `working` holds how many agents work in each app, by key (workingByApp).
+export function listAppsWithCounts(store: Store, working: ReadonlyMap<string, number>): AppWithCounts[] {
   const rows = store.db
     .query<{ app: string; status: TicketStatus; n: number }, []>(
       'SELECT app, status, count(*) AS n FROM tickets GROUP BY app, status',
@@ -57,6 +58,7 @@ export function listAppsWithCounts(store: Store): AppWithCounts[] {
       ...app,
       counts,
       unmerged: unmerged.get(app.key) ?? 0,
+      working: working.get(app.key) ?? 0,
       formerPrefixes,
       pullsUrl: pullsUrls.get(app.key) ?? null,
       tagCounts,
