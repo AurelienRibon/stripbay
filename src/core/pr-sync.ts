@@ -1,6 +1,7 @@
 import { storeAttachments, type BytesAttachment } from './artifacts';
 import { DOCKET } from './context';
 import { nowIso, writeTx, type Store } from './db';
+import { failureDetail, recordJournal } from './docket-journal';
 import { insertEvent } from './events';
 import {
   ciNewsKey,
@@ -32,7 +33,7 @@ import {
   stopCiFixing,
   type PrSnapshot,
 } from './prs';
-import type { PrCheck } from './types';
+import type { JournalKind, PrCheck } from './types';
 
 // A repository on the host: github.com, acme/stoic.
 export type RepoRef = Pick<PrRef, 'host' | 'repo'>;
@@ -79,7 +80,8 @@ export async function closePr(store: Store, host: PrHost, url: string): Promise<
   const failure = await host.close(pr).then(() => null, reason);
   writeTx(store, () => {
     if (failure === null) markClosed(store, pr.url);
-    journal(store, pr, failure === null ? closedTitle(pr.number) : notClosedTitle(pr.number, failure));
+    if (failure === null) journal(store, pr, closedTitle(pr.number));
+    else journal(store, pr, notClosedTitle(pr.number, failure), { kind: 'problem' });
   });
 }
 
@@ -90,7 +92,11 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
   try {
     snapshot = await host.view(pr);
   } catch (error) {
-    return saveRefreshError(store, url, reason(error));
+    saveRefreshError(store, url, reason(error));
+    const ticketId = getPr(store, url)?.links[0]?.ticketId;
+    const title = `PR #${pr.number} not read: ${reason(error)}`;
+    recordJournal(store, { source: 'prs', kind: 'problem', title, detail: failureDetail(error), ticketId });
+    return;
   }
   const logs = await failedLogs(store, host, pr, snapshot);
   const ready = writeTx(store, () => recordSnapshot(store, pr, snapshot, logs));
@@ -136,22 +142,37 @@ function journalNews(store: Store, pr: PrRef, snapshot: PrSnapshot, logs: BytesA
     news.map((item) => item.key),
   );
   for (const item of news) {
-    if (fresh.has(item.key)) journal(store, pr, item.title, newsBody(item), item.key === ci ? logs : []);
+    if (fresh.has(item.key))
+      journal(store, pr, item.title, { body: newsBody(item), files: item.key === ci ? logs : [] });
   }
   if (fresh.has(ci)) stopCiFixing(store, pr.url);
 }
 
 function recordBlocker(store: Store, pr: PrRef, why: string): void {
-  if (setMergeBlocker(store, pr.url, why)) journal(store, pr, notMergedTitle(pr.number, why));
+  if (setMergeBlocker(store, pr.url, why)) journal(store, pr, notMergedTitle(pr.number, why), { kind: 'problem' });
 }
 
-// On every ticket of the pull request: `docket claim` reports it to the agents listening on them.
-function journal(store: Store, pr: PrRef, title: string, body = pr.url, files: BytesAttachment[] = []): void {
+// On every ticket of the pull request: `docket claim` reports it to the agents listening on them. In Docket's
+// journal too, about the first of them: a problem when Docket could not do what it tried.
+function journal(
+  store: Store,
+  pr: PrRef,
+  title: string,
+  { body = pr.url, files = [], kind = 'action' }: News = {},
+): void {
   const at = nowIso();
-  for (const { ticketId } of getPr(store, pr.url)?.links ?? []) {
+  const links = getPr(store, pr.url)?.links ?? [];
+  for (const { ticketId } of links) {
     const eventId = insertEvent(store, ticketId, { kind: 'system', title, body }, DOCKET, at);
     storeAttachments(store, ticketId, eventId, files, at);
   }
+  recordJournal(store, { source: 'prs', kind, title, detail: body, ticketId: links[0]?.ticketId }, at);
+}
+
+interface News {
+  body?: string;
+  files?: BytesAttachment[];
+  kind?: JournalKind;
 }
 
 // The end of the logs of the checks that failed on the last commit, when that red CI is news. A log that

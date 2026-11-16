@@ -1,6 +1,7 @@
 import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
 import { USER } from '../core/context';
+import { failureDetail, recordJournal } from '../core/docket-journal';
 import { DocketError } from '../core/errors';
 import { addEntry } from '../core/journal';
 import { moveTicket } from '../core/move';
@@ -66,16 +67,17 @@ export function ticketRoutes(ctx: ServerContext) {
 
 // The owner just approved the ticket: its pull requests are merged now, not at the next sync.
 function mergeInBackground(ctx: ServerContext, ticketId: string): void {
-  ctx.prs
-    ?.refreshTicket(ticketId)
-    .catch((error: unknown) => console.error(`Could not sync the pull requests of ${ticketId}:`, error));
+  ctx.prs?.refreshTicket(ticketId).catch(journalFailure(ctx, ticketId, `Pull requests of ${ticketId} not synced`));
 }
 
 // The owner dropped the ticket: the pull requests it alone needed are closed, its branches kept.
 function closeInBackground(ctx: ServerContext, ticketId: string): void {
-  ctx.prs
-    ?.closeTicket(ticketId)
-    .catch((error: unknown) => console.error(`Could not close the pull requests of ${ticketId}:`, error));
+  ctx.prs?.closeTicket(ticketId).catch(journalFailure(ctx, ticketId, `Pull requests of ${ticketId} not closed`));
+}
+
+function journalFailure(ctx: ServerContext, ticketId: string, title: string): (error: unknown) => void {
+  return (error) =>
+    recordJournal(ctx.store, { source: 'prs', kind: 'problem', title, detail: failureDetail(error), ticketId });
 }
 
 // ?app=&status=a,b&type=&tag=&q=&open=1&merge=blocked

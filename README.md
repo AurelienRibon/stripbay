@@ -148,7 +148,7 @@ Agents never merge. `$DOCKET_GH` overrides the `gh` binary.
 
 Once a pull request is merged, by Docket or seen merged on GitHub, the local checkout of its app (every path of the
 app) follows `origin/main` the way the server follows its own: fast-forwarded when it is on main, clean and has no
-local commits, left alone otherwise, with the reason in `server.log`.
+local commits, left alone otherwise, with the reason in the [journal](#journal).
 
 Docket tidies up after a pull request once every ticket it covers is closed, nothing was journaled on them for ten
 minutes and the sessions that worked on them are gone or idle since as long. It stops what still runs in the worktree
@@ -199,16 +199,36 @@ origin/main moves ──▶ on main, clean, no local commits? ──no──▶ 
 
 - Blocked: the checkout is on another branch, has uncommitted changes to tracked files, or local commits. The update
   goes through at the next check once that is sorted out.
-- Failed: the sidebar names the step, `server.log` has what its command wrote. That commit is not tried again; the
+- Failed: the sidebar names the step, the journal has what its command wrote. That commit is not tried again; the
   next one on main is, and so is a server restarted by hand.
 - A server run from a linked worktree (an agent's) never follows main. `DOCKET_SELF_UPDATE=off` turns it off anywhere.
 - `GET /api/update` tells where the server stands, `POST /api/update` makes it look now.
+
+## Journal
+
+The Journal page, between Agents and Settings, lists live what the server does on its own and the problems it meets:
+pull requests merged, closed or not read, checkouts pulled, each step of an update, agents launched, resumed or
+stopped, sessions cleaned up, notifications sent, tickets rewritten, backups, internal errors. A line unfolds into what
+the tools said, with Copy output. Beside it, the loops the server runs and when each last ran.
+
+```
+14:33:08  agents   Agent not launched on DOCK-106                        DOCK-106  ▸
+                   git made no worktree for the agent: error: cannot lock ref 'refs/remotes/origin/main' ...
+                   [Copy output]
+14:51:02  checkouts ~/Dev/stoic not pulled: uncommitted changes  x3
+```
+
+- A problem repeated with nothing else from its source in between stays one entry, counted (x3).
+- A notification keeps the ticket, not the technical detail: the toast of a failure opens its entry in the journal.
+- Kept 14 days, 5000 entries at most, in `docket.db`.
+- `docket journal [--problems] [--since 6h|15:40|2026-11-16] [--source update]` prints it, oldest first, for an agent
+  debugging Docket; `docket journal <entry>` prints one in full.
 
 ## Where data lives
 
 ```
 $DOCKET_HOME (default ~/.docket)
-├── docket.db                     SQLite: apps, tickets, events, artifacts, sessions, pull requests
+├── docket.db                     SQLite: apps, tickets, events, artifacts, sessions, pull requests, journal
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
 ├── server.log                    output of the server started by `docket open`

@@ -1,4 +1,5 @@
 import type { Store } from '../core/db';
+import { failureDetail, recordJournal } from '../core/docket-journal';
 import type { LiveMap } from '../core/live';
 import { parsePrUrl, type PrRef } from '../core/pr-rules';
 import type { PrHost } from '../core/pr-sync';
@@ -8,7 +9,7 @@ import { isOwnName } from '../git/worktree';
 import type { ChangeHub } from './changes';
 import { isInside, stopProcessesIn } from './processes';
 
-const CHECK_EVERY_MS = 60_000;
+export const TIDY_EVERY_MS = 60_000;
 // Each one may read GitHub and talk to origin: a backlog is worked through over a few minutes.
 const PER_SWEEP = 5;
 
@@ -19,7 +20,8 @@ export function tidyFinishedWork(
   host: PrHost,
   readLive: () => LiveMap,
   changes: ChangeHub,
-  everyMs = CHECK_EVERY_MS,
+  onRun: () => void = () => {},
+  everyMs = TIDY_EVERY_MS,
 ): () => void {
   const unreadable = new Set<string>();
   let sweeping = false;
@@ -28,8 +30,18 @@ export function tidyFinishedWork(
     sweeping = true;
     await tidyOnce(store, host, readLive(), unreadable)
       .then((tidied) => tidied && changes.notify())
-      .catch((error: unknown) => console.error('Tidying up failed:', error))
-      .finally(() => (sweeping = false));
+      .catch((error: unknown) =>
+        recordJournal(store, {
+          source: 'tidy',
+          kind: 'problem',
+          title: 'Tidying up failed',
+          detail: failureDetail(error),
+        }),
+      )
+      .finally(() => {
+        sweeping = false;
+        onRun();
+      });
   };
   void sweep();
   const timer = setInterval(() => void sweep(), everyMs);

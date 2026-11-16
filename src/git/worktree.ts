@@ -79,7 +79,7 @@ async function freshBase(root: string): Promise<string> {
 // With what git says: a branch checked out somewhere else.
 function refuse(error: unknown): never {
   if (!(error instanceof CommandError)) throw error;
-  throw new DocketError('failed', `git made no worktree for the agent: ${error.message}`);
+  throw new DocketError('failed', `git made no worktree for the agent: ${error.message}`, error.output);
 }
 
 async function git(dir: string, ...args: string[]): Promise<string> {

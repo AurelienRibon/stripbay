@@ -248,6 +248,20 @@ const ENTRIES: HelpEntry[] = [
     about: 'Delete a ticket, its timeline and its artifact files.',
   },
   {
+    command: 'journal',
+    usage: [
+      'docket journal [--problems] [--since <30m|6h|2d|15:40|date>] [--source <source>] [--limit <n>]',
+      'docket journal <entry>',
+    ],
+    about: "Print Docket's own journal: what the server does in the background, and the problems it meets.",
+    notes: [
+      'To debug Docket itself: an update blocked or failed, a pull request not merged, an agent not launched.',
+      'The latest 50 entries, oldest first, each problem with the start of what the tools said. <entry> (2290)',
+      'prints one in full. A problem repeated is one entry, counted (x3 since 14:20). Kept 14 days.',
+      'Sources: server update prs checkouts agents cleanup notify rewrite backup. The web UI shows it at /journal.',
+    ],
+  },
+  {
     command: 'serve',
     usage: ['docket serve [--port <n>]'],
     about: 'Run the web UI and API in the foreground (default port 7878, or $DOCKET_PORT).',

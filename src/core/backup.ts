@@ -1,25 +1,29 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Store } from './db';
+import { failureDetail, recordJournal } from './docket-journal';
 
 // Daily snapshots of the database in $DOCKET_HOME/backups, the 7 most recent kept.
 
 const KEEP = 7;
-const CHECK_EVERY_MS = 60 * 60 * 1000;
+export const BACKUP_EVERY_MS = 60 * 60 * 1000;
 const BACKUP_NAME = /^docket-\d{4}-\d{2}-\d{2}\.db$/;
 
 // Backs up now, then checks every hour, so a server running for days (or waking from sleep) still
 // writes one snapshot a day. Returns a function that stops the checks.
-export function scheduleBackups(store: Store): () => void {
+export function scheduleBackups(store: Store, onRun: () => void = () => {}): () => void {
   const run = () => {
     try {
-      backupToday(store);
+      const path = backupToday(store);
+      if (path)
+        recordJournal(store, { source: 'backup', kind: 'action', title: 'Backed up the database', detail: path });
     } catch (error) {
-      console.error(`Backup failed: ${error instanceof Error ? error.message : String(error)}`);
+      recordJournal(store, { source: 'backup', kind: 'problem', title: 'Backup failed', detail: failureDetail(error) });
     }
+    onRun();
   };
   run();
-  const timer = setInterval(run, CHECK_EVERY_MS);
+  const timer = setInterval(run, BACKUP_EVERY_MS);
   return () => clearInterval(timer);
 }
 

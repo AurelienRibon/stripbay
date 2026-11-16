@@ -1,9 +1,10 @@
 import type { Store } from '../core/db';
+import { failureDetail, recordJournal } from '../core/docket-journal';
 import type { AgentLauncher } from '../core/launch';
 import { removeFinishedSessions } from '../core/launched';
 import type { LiveMap } from '../core/live';
 
-const CHECK_EVERY_MS = 60_000;
+export const CLEANUP_EVERY_MS = 60_000;
 
 // Removes from Claude Code the sessions Docket launched once their work is over (launched.ts), at start then
 // every minute. Returns how to stop.
@@ -11,7 +12,8 @@ export function cleanUpSessions(
   store: Store,
   launcher: AgentLauncher,
   readLive: () => LiveMap,
-  everyMs = CHECK_EVERY_MS,
+  onRun: () => void = () => {},
+  everyMs = CLEANUP_EVERY_MS,
 ): () => void {
   const refused = new Set<string>();
   let sweeping = false;
@@ -20,8 +22,18 @@ export function cleanUpSessions(
     if (sweeping) return;
     sweeping = true;
     await removeFinishedSessions(store, launcher, readLive(), refused)
-      .catch((error: unknown) => console.error('Session cleanup failed:', error))
-      .finally(() => (sweeping = false));
+      .catch((error: unknown) =>
+        recordJournal(store, {
+          source: 'cleanup',
+          kind: 'problem',
+          title: 'Session cleanup failed',
+          detail: failureDetail(error),
+        }),
+      )
+      .finally(() => {
+        sweeping = false;
+        onRun();
+      });
   };
   void sweep();
   const timer = setInterval(() => void sweep(), everyMs);

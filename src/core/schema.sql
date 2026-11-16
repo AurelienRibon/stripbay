@@ -143,3 +143,18 @@ CREATE TABLE IF NOT EXISTS launched_sessions (
   launched_at TEXT NOT NULL,
   removed_at  TEXT              -- when Docket removed it from Claude Code, or found it gone
 );
+
+-- Docket's own journal: what the server does in the background and the problems it meets. A problem repeated
+-- with nothing else from its source in between stays one row, counted. Kept 14 days, 5000 rows at most.
+CREATE TABLE IF NOT EXISTS docket_journal (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  source     TEXT NOT NULL,
+  kind       TEXT NOT NULL,   -- action | problem
+  title      TEXT NOT NULL,
+  detail     TEXT NOT NULL DEFAULT '', -- what the tools said
+  ticket_id  TEXT REFERENCES tickets(id) ON DELETE SET NULL,
+  count      INTEGER NOT NULL DEFAULT 1,
+  first_at   TEXT NOT NULL,
+  at         TEXT NOT NULL   -- the last time it happened
+);
+CREATE INDEX IF NOT EXISTS docket_journal_at ON docket_journal(at);
