@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { TicketDetail } from '../../../src/core/types';
+import type { Artifact, TicketDetail } from '../../../src/core/types';
 import EntryComposer from '../components/EntryComposer.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
@@ -10,13 +10,16 @@ import { appsByKey } from '../composables/apps';
 import { useLeaveTicket } from '../composables/leave';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { awaitingMerge } from '../lib/prs';
+import ArtifactList from './ArtifactList.vue';
 import MergeStatus from './MergeStatus.vue';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
 // or see why an approved pull request is not merged yet. Renders nothing otherwise.
+// The question or summary brings its artifacts along, a report to open from here as from the timeline.
 // Approving or cancelling ends the visit: back to the list the owner came from, for the next ticket. Approval
 // waits until the list is on screen, for the owner to see the ticket move.
 const props = defineProps<{ ticket: TicketDetail }>();
+const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 const leave = useLeaveTicket();
 
 const blocked = computed(() => props.ticket.status === 'blocked');
@@ -59,6 +62,13 @@ const merge = computed(() => {
     <template v-if="blocked">
       <p v-if="pivot" class="title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
       <MarkdownView v-if="pivot?.body" :source="pivot.body" :ticket-id="ticket.id" small />
+      <ArtifactList
+        v-if="pivot?.artifacts.length"
+        :artifacts="pivot.artifacts"
+        class="artifacts"
+        @media="emit('media', $event)"
+        @report="emit('report', $event)"
+      />
       <EntryComposer
         :ticket-id="ticket.id"
         submit-label="Answer"
@@ -72,6 +82,13 @@ const merge = computed(() => {
 
     <template v-else>
       <a v-if="pivot" :href="`#e-${pivot.id}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
+      <ArtifactList
+        v-if="pivot?.artifacts.length"
+        :artifacts="pivot.artifacts"
+        class="artifacts"
+        @media="emit('media', $event)"
+        @report="emit('report', $event)"
+      />
       <ReviewActions :ticket="ticket" :leave="leave" class="actions" />
     </template>
   </section>
@@ -122,6 +139,7 @@ const merge = computed(() => {
   font-size: var(--text-sm);
 }
 
+.artifacts,
 .composer {
   margin-top: 4px;
 }
