@@ -5,10 +5,15 @@ import type { Dictation } from '../composables/dictation';
 import { voiceReady } from '../composables/voice';
 
 // The microphone of a text field, there once the chosen model has its key in Settings: press to speak, press again to
-// have it written down at the caret. While it records, it turns red, counts the time and shows that Enter stops it.
+// have it written down at the caret. While it records, it turns red, counts the time and shows that Enter stops it
+// and Escape drops it.
 const props = defineProps<{ dictation: Dictation }>();
 
-const LABELS = { idle: 'Dictate', recording: 'Stop and write it down (Enter)', transcribing: 'Writing it down' };
+const LABELS = {
+  idle: 'Dictate',
+  recording: 'Stop and write it down (Enter), or drop it (Esc)',
+  transcribing: 'Writing it down',
+};
 
 const state = computed(() => props.dictation.state.value);
 const clock = computed(() => {
@@ -32,7 +37,8 @@ const clock = computed(() => {
     <Mic v-else />
     <template v-if="state === 'recording'">
       <span class="clock num">{{ clock }}</span>
-      <kbd class="enter">↵</kbd>
+      <kbd class="key">↵</kbd>
+      <kbd class="key">esc</kbd>
     </template>
   </button>
 </template>
@@ -62,7 +68,7 @@ const clock = computed(() => {
   font-weight: 600;
 }
 
-.enter {
+.key {
   border-color: color-mix(in srgb, var(--red) 35%, transparent);
   background: transparent;
   color: inherit;

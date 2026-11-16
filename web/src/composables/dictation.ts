@@ -15,8 +15,9 @@ export interface Dictation {
 const MAX_RECORDING_SECONDS = 5 * 60;
 
 // Speaking into a text field: a first press records, a second (or Enter, wherever the focus is) has the model write
-// it down at the caret, in place of the selection. The field takes the text as if it were typed, so its v-model
-// follows. A recording still running when the field goes away is dropped, and the microphone released.
+// it down at the caret, in place of the selection, and Escape drops it unheard. The field takes the text as if it
+// were typed, so its v-model follows. A recording still running when the field goes away is dropped, and the
+// microphone released.
 export function useDictation(field: Ref<HTMLTextAreaElement | undefined>): Dictation {
   const state = ref<DictationState>('idle');
   const seconds = ref(0);
@@ -35,14 +36,12 @@ export function useDictation(field: Ref<HTMLTextAreaElement | undefined>): Dicta
     if (disposed) void recording?.stop();
     else if (recording) {
       state.value = 'recording';
-      window.addEventListener('keydown', stopOnEnter, true);
+      window.addEventListener('keydown', onKeydown, true);
     }
   }
 
   async function stop(): Promise<void> {
-    window.removeEventListener('keydown', stopOnEnter, true);
-    const stopping = recording;
-    recording = null;
+    const stopping = release();
     state.value = 'transcribing';
     const audio = await stopping?.stop();
     const text = audio?.size ? await attempt(() => transcribe(audio)) : null;
@@ -51,18 +50,32 @@ export function useDictation(field: Ref<HTMLTextAreaElement | undefined>): Dicta
     if (text && field.value) insert(field.value, text);
   }
 
-  // Caught before the page sees it: Enter never reaches the field (a new line, a sent comment) nor the button.
-  function stopOnEnter(event: KeyboardEvent): void {
-    if (event.key !== 'Enter' || event.isComposing) return;
+  function cancel(): void {
+    void release()?.stop();
+    state.value = 'idle';
+  }
+
+  // Caught before the page sees them: Enter never reaches the field (a new line, a sent comment) nor the button,
+  // and Escape never closes the dialog around it nor leaves the page.
+  function onKeydown(event: KeyboardEvent): void {
+    if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
     event.preventDefault();
     event.stopPropagation();
-    void stop();
+    if (event.key === 'Enter') void stop();
+    else cancel();
+  }
+
+  // The running recording, no longer listening to the keys: the caller stops it.
+  function release(): Recording | null {
+    window.removeEventListener('keydown', onKeydown, true);
+    const running = recording;
+    recording = null;
+    return running;
   }
 
   onScopeDispose(() => {
     disposed = true;
-    window.removeEventListener('keydown', stopOnEnter, true);
-    void recording?.stop();
+    void release()?.stop();
   });
 
   return {
