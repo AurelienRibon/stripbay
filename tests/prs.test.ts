@@ -3,6 +3,7 @@ import { createApp, listAppsWithCounts, updateApp } from '../src/core/apps';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
+import { listJournal } from '../src/core/docket-journal';
 import { addEntry } from '../src/core/journal';
 import { mergeVerdict, parsePrUrl } from '../src/core/pr-rules';
 import { closePr, syncPrs } from '../src/core/pr-sync';
@@ -93,6 +94,7 @@ describe('approving a ticket', () => {
       ['system', 'docket'],
       ['system', 'docket'],
     ]);
+    expect(docketJournal(store).sort()).toEqual([`action prs ${id} PR #1 merged`, `action prs ${id} PR #2 merged`]);
   });
 
   test('flags a conflicting pull request once, then merges it after the fix', async () => {
@@ -181,6 +183,9 @@ describe('approving a ticket', () => {
     await sync(store, host);
     expect(ticketPrs(store, id)[0]?.mergeBlocker).toBe('Pull request is not mergeable: 1 approving review is required');
     expect(notMerged(store, id)).toHaveLength(1);
+    expect(docketJournal(store)).toEqual([
+      `problem prs ${id} PR #1 not merged: Pull request is not mergeable: 1 approving review is required`,
+    ]);
 
     host.mergeError = null;
     await sync(store, host);
@@ -439,6 +444,10 @@ describe('reading GitHub', () => {
       state: 'open',
       refreshError: `no pull requests found for ${PR_1}`,
     });
+    await sync(store, host);
+    expect(listJournal(store, { limit: 10 })).toMatchObject([
+      { kind: 'problem', title: `PR #1 not read: no pull requests found for ${PR_1}`, ticketId: id, count: 2 },
+    ]);
     host.set(PR_1, { state: 'closed' });
     await sync(store, host);
     expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'closed', refreshError: null });
@@ -510,4 +519,11 @@ function notMerged(store: Store, id: string): string[] {
 
 function link(store: Store, id: string, url: string): void {
   writeTx(store, () => linkPr(store, id, url, AGENT, nowIso()));
+}
+
+// Docket's own journal, as "kind source ticket title".
+function docketJournal(store: Store): string[] {
+  return listJournal(store, { limit: 100 }).map(
+    (entry) => `${entry.kind} ${entry.source} ${entry.ticketId} ${entry.title}`,
+  );
 }

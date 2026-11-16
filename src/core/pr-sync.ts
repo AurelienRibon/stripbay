@@ -1,5 +1,6 @@
 import { DOCKET } from './context';
 import { nowIso, writeTx, type Store } from './db';
+import { failureDetail, recordJournal } from './docket-journal';
 import { insertEvent } from './events';
 import {
   ciNewsKey,
@@ -25,6 +26,7 @@ import {
   stopCiFixing,
   type PrSnapshot,
 } from './prs';
+import type { JournalKind } from './types';
 
 // Where pull requests live. Every call rejects with a one-line reason.
 export interface PrHost {
@@ -52,7 +54,8 @@ export async function closePr(store: Store, host: PrHost, url: string): Promise<
   const failure = await host.close(pr).then(() => null, reason);
   writeTx(store, () => {
     if (failure === null) markClosed(store, pr.url);
-    journal(store, pr, failure === null ? closedTitle(pr.number) : notClosedTitle(pr.number, failure));
+    if (failure === null) journal(store, pr, closedTitle(pr.number));
+    else journal(store, pr, notClosedTitle(pr.number, failure), pr.url, 'problem');
   });
 }
 
@@ -63,7 +66,10 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
   try {
     snapshot = await host.view(pr);
   } catch (error) {
-    return saveRefreshError(store, url, reason(error));
+    saveRefreshError(store, url, reason(error));
+    const ticketId = getPr(store, url)?.links[0]?.ticketId;
+    const title = `PR #${pr.number} not read: ${reason(error)}`;
+    return recordJournal(store, { source: 'prs', kind: 'problem', title, detail: failureDetail(error), ticketId });
   }
   const ready = writeTx(store, () => recordSnapshot(store, pr, snapshot));
   if (!ready) return;
@@ -109,15 +115,18 @@ function journalNews(store: Store, pr: PrRef, snapshot: PrSnapshot): void {
 }
 
 function recordBlocker(store: Store, pr: PrRef, why: string): void {
-  if (setMergeBlocker(store, pr.url, why)) journal(store, pr, notMergedTitle(pr.number, why));
+  if (setMergeBlocker(store, pr.url, why)) journal(store, pr, notMergedTitle(pr.number, why), pr.url, 'problem');
 }
 
-// On every ticket of the pull request: `docket claim` reports it to the agents listening on them.
-function journal(store: Store, pr: PrRef, title: string, link = pr.url): void {
+// On every ticket of the pull request: `docket claim` reports it to the agents listening on them. In Docket's
+// journal too, about the first of them.
+function journal(store: Store, pr: PrRef, title: string, link = pr.url, kind: JournalKind = 'action'): void {
   const at = nowIso();
-  for (const { ticketId } of getPr(store, pr.url)?.links ?? []) {
+  const links = getPr(store, pr.url)?.links ?? [];
+  for (const { ticketId } of links) {
     insertEvent(store, ticketId, { kind: 'system', title, body: link }, DOCKET, at);
   }
+  recordJournal(store, { source: 'prs', kind, title, detail: link, ticketId: links[0]?.ticketId }, at);
 }
 
 function reason(error: unknown): string {

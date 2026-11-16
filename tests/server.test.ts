@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { request } from 'node:http';
 import { updateApp } from '../src/core/apps';
 import type { Store } from '../src/core/db';
+import { listJournal } from '../src/core/docket-journal';
 import type { TicketRewriter } from '../src/core/rewrite';
 import type { App, AppWithCounts, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
@@ -221,8 +222,10 @@ describe('HTTP API', () => {
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Pulled once merged' });
     await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
-    for (let attempt = 0; attempt < 100 && (await headOf(checkout)) !== merged; attempt++) await Bun.sleep(20);
+    const pulled = () => listJournal(store, { source: 'checkouts', limit: 1 })[0]?.title;
+    for (let attempt = 0; attempt < 100 && !pulled(); attempt++) await Bun.sleep(20);
     expect(await headOf(checkout)).toBe(merged);
+    expect(pulled()).toMatch(new RegExp(`^Pulled /.*/checkout to ${merged.slice(0, 7)}$`));
   }, 30_000);
 
   test('dropping a ticket closes its pull request at once', async () => {
