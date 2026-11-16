@@ -42,7 +42,8 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket next [app] [-t type] [--claim]`                          | First todo ticket by priority, optionally claimed     |
 | `docket claim <id>... [--force]`                                 | Take the tickets, then listen to the owner on them    |
 | `docket log <id> <kind> "<title>" [--attach f::caption]...`      | Journal a step: progress, problem, solution, decision |
-| `docket ask <id> "<question>"`                                   | Ask the owner, the ticket goes to blocked             |
+| `docket blocked <id> "<question>"`                               | Ask the owner, the ticket goes to blocked             |
+| `docket request <id> "<need>"`, `--close <n> ["<note>"]`         | Call the owner for one thing, the work goes on        |
 | `docket done <id> "<summary>" [--pr "<title>\n\n<description>"]` | Push, open the PR, the ticket goes to review          |
 | `docket resolve <thread>... ["<reply>"]`                         | Answer review threads of a PR and resolve them        |
 | `docket pr <url> <id>... [--remove]`                             | Link a pull request opened outside `docket done`      |
@@ -61,7 +62,7 @@ browser builds can hang in headless mode on some macOS versions: the headless sh
 that hangs is killed after 20 seconds.
 
 A ticket belongs to the session that claimed it, while it is in `doing` and that session runs, or while that
-session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `ask`, `done` and
+session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `done` and
 `status` are refused (`--force` overrides, for when the user asks for a takeover). The user is never refused. A value starting with `-` goes last, after the options and `--`:
 `docket add loto -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
@@ -75,13 +76,17 @@ so an agent needs no watch of its own on GitHub. An agent runs it under Claude C
 minute on a ticket: each action is a notification, in the middle of its work too.
 
 ```
-            docket claim                done / ask              owner comments        approved, merged
+            docket claim              done / blocked            owner comments        approved, merged
  todo ──────────▶ doing ──────────────▶ review / blocked ──────────▶ doing ─ ··· ──────────▶ done
                   └──────────────── the same claim listens all along ─────────────────────┘ ends
 ```
 
 - A ticket the owner hands back with words (a comment, a send back, an answer) moves to `doing` for the listening
   session at once: he sees them taken, and a ticket in review is not approved while it changes.
+- An agent that needs the owner for one thing only (a command its sandbox refuses, a secret) and can go on with
+  the rest makes a request (`docket request`): the ticket stays where it is and shows a raised hand, in the lists
+  and in Needs you. The owner handles it there, with a word or not, and the claim tells the agent. Or he lets the
+  agent do it from its session, and the agent closes its request itself (`--close`).
 - It remembers what it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing,
   prints no ticket again and leaves a ticket in review or blocked where it is.
 - It ends once every ticket is closed, or after 30 minutes with nothing happening on tickets that all wait for the
@@ -168,7 +173,7 @@ it starts at login and launchd restarts it if it stops. It keeps `DOCKET_HOME` a
 logs to `$DOCKET_HOME/server.log`. Stop a server started by `docket open` first, install refuses a busy port.
 `docket service status` tells whether it is loaded and answering, `docket service uninstall` removes it.
 
-On macOS the server posts a notification when an agent asks a question or hands a ticket over for review, so the tab
+On macOS the server posts a notification when an agent asks a question, makes a request or hands a ticket over for review, so the tab
 does not have to be watched. A ticket of a private app is named by its id only. `DOCKET_NOTIFY=off` turns it off.
 The notifications come from `$DOCKET_HOME/notifier/Docket.app`, a small helper the server compiles from
 `src/notifier/notifier.swift` (Xcode command line tools): they carry the app's name and color, and a click opens the
