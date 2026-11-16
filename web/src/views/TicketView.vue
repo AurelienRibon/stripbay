@@ -143,10 +143,13 @@ function openArtifact(artifact: Artifact): void {
       <div class="main">
         <header class="header">
           <nav class="crumbs" aria-label="Breadcrumb">
-            <button type="button" class="btn btn-sm back" aria-keyshortcuts="Escape" @click="leave">
+            <button type="button" class="btn btn-sm back" aria-keyshortcuts="Escape Backspace" @click="leave">
               <ArrowLeft />
               Back
-              <kbd>Esc</kbd>
+              <span class="keys">
+                <kbd>Esc</kbd>
+                <kbd aria-label="Delete">⌫</kbd>
+              </span>
             </button>
             <RouterLink v-if="app" :to="`/a/${app.key}`" class="crumb">
               <AppDot :color="app.color" />
@@ -319,10 +322,15 @@ function openArtifact(artifact: Artifact): void {
   font-weight: 500;
 }
 
-/* Bigger than the crumbs to hit at a glance, it teaches Esc, which does the same. */
+/* Bigger than the crumbs to hit at a glance, it teaches Esc and Delete, which do the same. */
 .back {
   margin-right: 6px;
   padding-right: 4px;
+}
+
+.keys {
+  display: inline-flex;
+  gap: 3px;
 }
 
 .crumb {
