@@ -31,10 +31,10 @@ export function notifyHandovers(store: Store, changes: ChangeHub, notify: Notifi
 
 // The notification center of macOS, through Docket.app once it is built, through Script Editor before or
 // without it (a click there opens Script Editor). Null elsewhere, and with DOCKET_NOTIFY=off (a demo server).
-export function systemNotifier(home: string, port: number): Notifier | null {
+export function systemNotifier(store: Store, port: number): Notifier | null {
   if (process.platform !== 'darwin' || process.env.DOCKET_NOTIFY === 'off') return null;
   let app: string | null = null;
-  void notifierApp(home).then((executable) => (app = executable));
+  void notifierApp(store).then((executable) => (app = executable));
   return (notice) => {
     const url = `http://localhost:${port}${notice.path}`;
     const command = app ? [app, JSON.stringify({ ...notice, url })] : scriptEditorCommand(notice);

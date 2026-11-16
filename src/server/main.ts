@@ -156,7 +156,7 @@ if (import.meta.main) {
     launcher: claudeLauncher(),
     namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
-    notifier: systemNotifier(store.home, docketPort()),
+    notifier: systemNotifier(store, docketPort()),
     transcriber: voiceTranscriber(store.home),
   });
   console.log(`Docket listening on ${server.url}`);
