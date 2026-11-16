@@ -513,3 +513,53 @@ export interface StatusChange {
   from: TicketStatus;
   to: TicketStatus;
 }
+
+// Docket's own journal: what it does in the background, and the problems it meets on the way.
+// server: the server itself (start, internal errors). update: following origin/main. prs: reading, merging
+// and closing pull requests. checkouts: the apps' checkouts pulled after a merge. tidy: worktrees and branches
+// removed once their pull request is over. agents: launching, resuming, stopping. cleanup: finished sessions
+// removed from Claude Code. notify: notifications sent. rewrite: new tickets rewritten by a model. backup: the
+// daily snapshot of the database.
+export const JOURNAL_SOURCES = [
+  'server',
+  'update',
+  'prs',
+  'checkouts',
+  'tidy',
+  'agents',
+  'cleanup',
+  'notify',
+  'rewrite',
+  'backup',
+] as const;
+export type JournalSource = (typeof JOURNAL_SOURCES)[number];
+
+// action: something Docket did. problem: something it could not do, or found broken.
+export const JOURNAL_KINDS = ['action', 'problem'] as const;
+export type JournalKind = (typeof JOURNAL_KINDS)[number];
+
+export interface JournalEntry {
+  id: number;
+  source: JournalSource;
+  kind: JournalKind;
+  title: string;
+  detail: string; // what the tools said, empty when there is nothing more than the title
+  ticketId: string | null;
+  ticketTitle: string | null;
+  count: number; // how many times in a row it happened, from firstAt to at
+  firstAt: string;
+  at: string;
+}
+
+// A piece of work the server repeats on its own, as the Journal page lists it.
+export interface BackgroundLoop {
+  name: string;
+  everyMs: number;
+  lastRunAt: string | null; // null until its first run is over
+  state: string; // what it found on its last run, may be empty
+}
+
+export interface JournalPage {
+  entries: JournalEntry[];
+  loops: BackgroundLoop[];
+}

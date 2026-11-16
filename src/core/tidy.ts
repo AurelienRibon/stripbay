@@ -1,11 +1,13 @@
 import { getApp } from './apps';
 import { DOCKET } from './context';
 import { nowIso, writeTx, type Store } from './db';
+import { recordJournal } from './docket-journal';
 import { insertEvent } from './events';
 import { isAtRest, REST_MS } from './launched';
 import type { LiveMap } from './live';
 import type { PrRef } from './pr-rules';
 import { getTicket } from './tickets';
+import type { JournalKind } from './types';
 
 // Once the work of a pull request is over, what it left on this machine goes: its worktree, its branch, and
 // the branch on origin. Docket does it when everybody is done with them, never by force (server/tidy.ts).
@@ -49,21 +51,26 @@ export function saveHead(store: Store, url: string, head: string, headBranch: st
   store.db.query('UPDATE pull_requests SET head = ?, head_branch = ? WHERE url = ?').run(head, headBranch, url);
 }
 
-// Nothing is tried twice. What was removed, and what stays and why, is journaled on the tickets: one that
-// left nothing here says nothing.
+// Nothing is tried twice. What was removed, and what stays and why, is journaled on the tickets, and in Docket's
+// journal about the first of them: one that left nothing here says nothing.
 export function markTidied(store: Store, pr: PrRef, ticketIds: string[], tidied: Tidied): void {
   writeTx(store, () => {
     const at = nowIso();
     store.db.query('UPDATE pull_requests SET tidied_at = ? WHERE url = ?').run(at, pr.url);
-    for (const title of tidiedTitles(pr.number, tidied)) {
+    for (const { kind, title } of tidiedNews(pr.number, tidied)) {
       for (const id of ticketIds) insertEvent(store, id, { kind: 'system', title, body: pr.url }, DOCKET, at);
+      recordJournal(store, { source: 'tidy', kind, title, detail: pr.url, ticketId: ticketIds[0] }, at);
     }
   });
 }
 
-export function tidiedTitles(number: number, { removed, kept }: Tidied): string[] {
+// What was removed is done; what stays is a problem, for whoever wants it gone.
+function tidiedNews(number: number, { removed, kept }: Tidied): { kind: JournalKind; title: string }[] {
   const done = removed.length ? [`Tidied up after PR #${number}: removed ${removed.join(', ')}`] : [];
-  return [...done, ...kept.map((why) => `Not tidied up after PR #${number}: ${why}`)];
+  return [
+    ...done.map((title) => ({ kind: 'action' as const, title })),
+    ...kept.map((why) => ({ kind: 'problem' as const, title: `Not tidied up after PR #${number}: ${why}` })),
+  ];
 }
 
 interface SettledRow {

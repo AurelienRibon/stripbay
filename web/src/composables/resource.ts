@@ -1,5 +1,5 @@
 import { ref, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
-import { ApiError } from '../lib/api';
+import { ApiError } from '../lib/api-error';
 import { revision } from './live';
 
 export interface Resource<T> {

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { JournalNote } from '../src/core/docket-journal';
+import { DocketError } from '../src/core/errors';
 import { headOf, pullMain, selfUpdateRoot } from '../src/update/checkout';
 import { startUpdater, type Updater, type UpdateSteps } from '../src/update/updater';
 import { tempDir } from './helpers';
@@ -15,16 +17,17 @@ afterEach(() => {
 describe('self update', () => {
   test('does nothing while the checkout is on origin/main', async () => {
     const { checkout } = repos();
-    const { updater, calls, changes } = start(checkout);
+    const { updater, calls, changes, journaled } = start(checkout);
     await updater.check();
     expect(updater.status()).toMatchObject({ state: 'current', message: '', commit: await headOf(checkout) });
     expect(calls).toEqual([]);
     expect(changes.count).toBe(0);
+    expect(journaled()).toEqual([]);
   });
 
   test('pulls a UI change and rebuilds the UI, without restarting', async () => {
     const { checkout, author } = repos();
-    const { updater, calls, changes } = start(checkout);
+    const { updater, calls, changes, notes, journaled } = start(checkout);
     await updater.check();
     const pushed = push(author, { 'web/src/App.vue': 'new ui' });
     await updater.check();
@@ -32,29 +35,43 @@ describe('self update', () => {
     expect(calls).toEqual(['build']);
     expect(updater.status()).toMatchObject({ state: 'current', commit: pushed });
     expect(changes.count).toBeGreaterThan(0);
+    const short = pushed.slice(0, 7);
+    expect(journaled()).toEqual([
+      `action: New version on main: ${short}`,
+      'action: Built the UI',
+      `action: In service: ${short}`,
+    ]);
+    expect(notes[0]?.detail).toContain(short);
+    expect(notes[1]?.detail).toBe('built');
+    expect(notes.every((note) => note.source === 'update')).toBe(true);
   });
 
   test('restarts on a server change, after proving the new code starts', async () => {
     const { checkout, author } = repos();
-    const { updater, calls } = start(checkout);
+    const { updater, calls, journaled } = start(checkout);
     await updater.check();
-    push(author, { 'src/server/main.ts': 'new server' });
+    const pushed = push(author, { 'src/server/main.ts': 'new server' });
     await updater.check();
     expect(calls).toEqual(['preflight', 'restart']);
+    expect(journaled().at(-1)).toBe(`action: Restarting on ${pushed.slice(0, 7)}`);
   });
 
   test('installs changed dependencies first, and rebuilds the UI for the code it shares with the server', async () => {
     const { checkout, author } = repos();
-    const { updater, calls } = start(checkout);
+    const { updater, calls, journaled } = start(checkout);
     await updater.check();
     push(author, { 'package.json': '{"v":2}', 'web/bun.lock': 'v2', 'src/core/types.ts': 'shared' });
     await updater.check();
     expect(calls).toEqual(['install root', 'install web', 'build', 'preflight', 'restart']);
+    expect(journaled().slice(1, 3)).toEqual([
+      'action: Installed the dependencies',
+      'action: Installed the dependencies of the UI',
+    ]);
   });
 
   test('leaves a checkout with uncommitted changes alone, and says so, until it is clean', async () => {
     const { checkout, author } = repos();
-    const { updater, calls } = start(checkout);
+    const { updater, calls, journaled } = start(checkout);
     await updater.check();
     const before = await headOf(checkout);
     writeFileSync(join(checkout, 'README.md'), 'work in progress');
@@ -68,6 +85,8 @@ describe('self update', () => {
     });
     expect(await headOf(checkout)).toBe(before);
     expect(calls).toEqual([]);
+    await updater.check();
+    expect(journaled()).toEqual(['problem: Update blocked: the main checkout has uncommitted changes']);
 
     git(checkout, 'checkout', '--', 'README.md');
     await updater.check();
@@ -100,12 +119,17 @@ describe('self update', () => {
 
   test('keeps the previous version when the build fails, and tries again only on a new commit', async () => {
     const { checkout, author } = repos();
-    const { updater, calls, fail } = start(checkout);
+    const { updater, calls, fail, notes } = start(checkout);
     await updater.check();
     const served = await headOf(checkout);
     fail.build = 'error TS2322: type mismatch in App.vue';
-    push(author, { 'web/src/App.vue': 'broken', 'src/server/main.ts': 'new server' });
+    const broken = push(author, { 'web/src/App.vue': 'broken', 'src/server/main.ts': 'new server' });
     await updater.check();
+    expect(notes.at(-1)).toMatchObject({
+      kind: 'problem',
+      title: `Update to ${broken.slice(0, 7)} failed: error TS2322: type mismatch in App.vue`,
+      detail: 'error TS2322: type mismatch in App.vue\n\nvite build\nerror TS2322: type mismatch in App.vue',
+    });
     expect(updater.status()).toMatchObject({
       state: 'failed',
       message: 'error TS2322: type mismatch in App.vue',
@@ -150,6 +174,15 @@ describe('pulling a checkout', () => {
     expect(await headOf(checkout)).toBe(pushed);
   });
 
+  test('works with what was last fetched when the fetch fails, and tells what git said', async () => {
+    const { checkout } = repos();
+    git(checkout, 'remote', 'set-url', 'origin', join(tempDir(), 'gone'));
+    const said: string[] = [];
+    expect(await pullMain(checkout, (output) => said.push(output))).toBeNull();
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('gone');
+  });
+
   test('never forces: another branch, uncommitted changes and local commits stay as they are', async () => {
     const cases: [string, (checkout: string) => void][] = [
       [
@@ -173,21 +206,29 @@ describe('pulling a checkout', () => {
   });
 });
 
-// An updater on the checkout whose steps only record that they ran, or fail with the given reason.
+// An updater on the checkout whose steps only record that they ran, or fail with the given reason. What it
+// journals is kept as "kind: title".
 function start(checkout: string) {
   const calls: string[] = [];
   const changes = { count: 0 };
+  const notes: JournalNote[] = [];
   const fail: { build: string | null } = { build: null };
   const steps: UpdateSteps = {
-    install: async (where) => void calls.push(`install ${where}`),
+    async install(where) {
+      calls.push(`install ${where}`);
+      return `installed ${where}`;
+    },
     async buildWeb() {
       calls.push('build');
-      if (fail.build) throw new Error(fail.build);
+      if (fail.build) throw new DocketError('failed', fail.build, `vite build\n${fail.build}`);
+      return 'built';
     },
     preflight: async () => void calls.push('preflight'),
     restart: async () => void calls.push('restart'),
   };
-  const updater = startUpdater(checkout, steps, () => changes.count++, NEVER_MS);
+  const hooks = { onChange: () => changes.count++, journal: (note: JournalNote) => notes.push(note) };
+  const updater = startUpdater(checkout, steps, hooks, NEVER_MS);
   updaters.push(updater);
-  return { updater, calls, changes, fail };
+  const journaled = () => notes.map((note) => `${note.kind}: ${note.title}`);
+  return { updater, calls, changes, fail, notes, journaled };
 }

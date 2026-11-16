@@ -4,13 +4,14 @@ import { ticketActivity } from '../core/agent-steps';
 import { nameBranch } from '../core/branch-name';
 import { ticketConversation } from '../core/conversation';
 import { deleteAgent } from '../core/delete-agent';
-import { DocketError } from '../core/errors';
+import { failureDetail, recordJournal } from '../core/docket-journal';
+import { DocketError, JournaledError } from '../core/errors';
 import { launchAgent, stopAgent } from '../core/launch';
 import { DOCKET, USER, type Caller } from '../core/context';
 import { dueAgents, failPendingAgent } from '../core/pending-agent';
 import { resumeAgent, sessionsToResumeOnBlockedMerge } from '../core/resume';
 import { getTicket, getTicketDetail } from '../core/tickets';
-import type { AgentLaunch, Ticket } from '../core/types';
+import { AGENT_MODEL_NAMES, type AgentLaunch, type JournalKind, type Ticket } from '../core/types';
 import { guarded, json, type ServerContext } from './http';
 import { parseAgentLaunch } from './input';
 
@@ -20,7 +21,8 @@ export function agentRoutes(ctx: ServerContext) {
     '/api/tickets/:id/agent': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/agent'>) => {
         const options = parseAgentLaunch(await req.json());
-        const { id } = await launchOnce(ctx, req.params.id, options);
+        const { id } = getTicket(ctx.store, req.params.id);
+        await journaled(ctx, id, launchWork(id, options), () => launchOnce(ctx, id, options));
         return json(getTicketDetail(ctx.store, id, ctx.readLive()), 201);
       }),
     },
@@ -38,7 +40,9 @@ export function agentRoutes(ctx: ServerContext) {
     },
     '/api/tickets/:id/sessions/:sessionId/resume': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/resume'>) => {
-        const { id } = await resumeOnce(ctx, req.params.id, req.params.sessionId, USER);
+        const { id } = getTicket(ctx.store, req.params.id);
+        const work = { done: `Agent resumed on ${id}`, failed: `Agent not resumed on ${id}` };
+        await journaled(ctx, id, work, () => resumeOnce(ctx, id, req.params.sessionId, USER));
         return json(getTicketDetail(ctx.store, id, ctx.readLive()));
       }),
     },
@@ -50,8 +54,11 @@ export function agentRoutes(ctx: ServerContext) {
     },
     '/api/tickets/:id/sessions/:sessionId/stop': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/stop'>) => {
-        if (!ctx.launcher) throw new DocketError('invalid', 'This server stops no agent');
-        const { id } = await stopAgent(ctx.store, ctx.launcher, req.params.id, req.params.sessionId, ctx.readLive);
+        const launcher = ctx.launcher;
+        if (!launcher) throw new DocketError('invalid', 'This server stops no agent');
+        const { id } = getTicket(ctx.store, req.params.id);
+        const work = { done: `Agent stopped on ${id}`, failed: `Agent not stopped on ${id}` };
+        await journaled(ctx, id, work, () => stopAgent(ctx.store, launcher, id, req.params.sessionId, ctx.readLive));
         return json(getTicketDetail(ctx.store, id, ctx.readLive()));
       }),
     },
@@ -59,8 +66,8 @@ export function agentRoutes(ctx: ServerContext) {
 }
 
 // The agent chosen with a new ticket starts once the ticket is rewritten, at start for the tickets rewritten while
-// the server was down and after each change. One that fails to start leaves the reason in the timeline. Returns
-// how to stop.
+// the server was down and after each change. One that fails to start leaves the reason in the timeline, and all the
+// tools said in the journal. Returns how to stop.
 export function launchChosenAgents(ctx: ServerContext): () => void {
   if (!ctx.launcher) return () => {};
   const starting = new Set<string>(); // until the launch, or its failure, is written
@@ -68,8 +75,13 @@ export function launchChosenAgents(ctx: ServerContext): () => void {
     for (const { ticketId, agent } of dueAgents(ctx.store)) {
       if (starting.has(ticketId)) continue;
       starting.add(ticketId);
+      const work = launchWork(ticketId, agent);
       launchOnce(ctx, ticketId, agent)
-        .catch((error: unknown) => failPendingAgent(ctx.store, ticketId, errorMessage(error)))
+        .then(() => noteAgent(ctx, ticketId, 'action', work.done, `${work.detail}, chosen with the ticket`))
+        .catch((error: unknown) => {
+          noteAgent(ctx, ticketId, 'problem', work.failed, failureDetail(error));
+          failPendingAgent(ctx.store, ticketId, errorMessage(error));
+        })
         .catch((error: unknown) => console.error(`Agent chosen with ${ticketId} not launched:`, errorMessage(error)))
         .finally(() => {
           starting.delete(ticketId);
@@ -87,11 +99,48 @@ export function launchChosenAgents(ctx: ServerContext): () => void {
 export function resumeOnBlockedMerge(ctx: ServerContext, url: string): void {
   if (!ctx.launcher) return;
   for (const { ticketId, sessionId } of sessionsToResumeOnBlockedMerge(ctx.store, url, ctx.readLive())) {
+    const why = 'to unblock its merge';
     resumeOnce(ctx, ticketId, sessionId, DOCKET).then(
-      () => ctx.changes.notify(),
-      (error: unknown) => console.error(`Agent not resumed on ${ticketId}:`, errorMessage(error)),
+      () => {
+        noteAgent(ctx, ticketId, 'action', `Agent resumed on ${ticketId} ${why}`);
+        ctx.changes.notify();
+      },
+      (error: unknown) =>
+        noteAgent(ctx, ticketId, 'problem', `Agent not resumed on ${ticketId} ${why}`, failureDetail(error)),
     );
   }
+}
+
+interface AgentWork {
+  done: string;
+  failed: string;
+  detail?: string;
+}
+
+function launchWork(ticketId: string, options: AgentLaunch): Required<AgentWork> {
+  return {
+    done: `Agent launched on ${ticketId}`,
+    failed: `Agent not launched on ${ticketId}`,
+    detail: `${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`,
+  };
+}
+
+// An agent launched, resumed or stopped by the owner is journaled. So is a failure of the tools behind it (git,
+// Claude Code): the owner gets one line, the journal all they said. Docket's own refusals (the ticket is held, the
+// folder is gone) are the owner's to read, and are no news for the journal.
+async function journaled<T>(ctx: ServerContext, ticketId: string, work: AgentWork, run: () => Promise<T>): Promise<T> {
+  try {
+    const result = await run();
+    noteAgent(ctx, ticketId, 'action', work.done, work.detail);
+    return result;
+  } catch (error) {
+    if (error instanceof DocketError && error.kind !== 'failed') throw error;
+    throw new JournaledError(work.failed, noteAgent(ctx, ticketId, 'problem', work.failed, failureDetail(error)));
+  }
+}
+
+function noteAgent(ctx: ServerContext, ticketId: string, kind: JournalKind, title: string, detail = ''): number | null {
+  return recordJournal(ctx.store, { source: 'agents', kind, title, detail, ticketId });
 }
 
 // Starting a session takes a second or two: a second launch in the meantime would start another one.
@@ -125,7 +174,7 @@ async function resumeOnce(ctx: ServerContext, ticketId: string, sessionId: strin
 async function nameInEnglish(ctx: ServerContext, id: string): Promise<void> {
   if (!ctx.namer) return;
   await nameBranch(ctx.store, ctx.namer, id).catch((error: unknown) =>
-    console.error(`Could not name the branch of ${id}:`, error),
+    noteAgent(ctx, id, 'problem', `Branch of ${id} not named in English`, failureDetail(error)),
   );
 }
 

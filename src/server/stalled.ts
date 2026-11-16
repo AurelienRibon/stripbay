@@ -14,11 +14,18 @@ export function watchStalled(
   changes: ChangeHub,
   live: () => LiveMap,
   notify: Notifier | null,
-  intervalMs = 5000,
+  onRun: () => void = () => {},
+  intervalMs = STALLED_EVERY_MS,
 ): () => void {
-  const timer = setInterval(stalledCheck(store, changes, live, notify), intervalMs);
+  const check = stalledCheck(store, changes, live, notify);
+  const timer = setInterval(() => {
+    check();
+    onRun();
+  }, intervalMs);
   return () => clearInterval(timer);
 }
+
+export const STALLED_EVERY_MS = 5000;
 
 // One look at the running sessions. The owner is notified once for a session stopped on a ticket, and again
 // only after it answered in between: during an outage, each event that wakes it up fails the same way. Those
@@ -38,7 +45,7 @@ export function stalledCheck(
     for (const sessionId of told) if (isBack(sessions.get(sessionId))) told.delete(sessionId);
     for (const session of stalled.filter((each) => !told.has(each.sessionId))) {
       told.add(session.sessionId);
-      if (session.ticket) notify?.(stalledNotice(session.ticket, session.apiError));
+      if (session.ticket) notify?.(stalledNotice(session.ticket));
     }
     if (signature(stalled) === known) return;
     known = signature(stalled);

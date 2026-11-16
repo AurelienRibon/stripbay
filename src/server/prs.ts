@@ -1,10 +1,12 @@
 import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
 import type { Store } from '../core/db';
+import { failureDetail, homePath, recordJournal } from '../core/docket-journal';
 import { closePr, syncPrs, type PrHost } from '../core/pr-sync';
 import { getPr, prsToClose, prsToWatch, ticketPrs } from '../core/prs';
 import { getTicket, getTicketDetail } from '../core/tickets';
-import { pullMain } from '../update/checkout';
+import type { JournalKind } from '../core/types';
+import { commitsBetween, headOf, pullMain } from '../update/checkout';
 import type { ChangeHub } from './changes';
 import { guarded, json, type ServerContext } from './http';
 
@@ -18,11 +20,12 @@ export interface PrSync {
   stop(): void;
 }
 
-const SYNC_EVERY_MS = 60_000;
+export const SYNC_EVERY_MS = 60_000;
 
 export interface PrSyncHooks {
   onMerged?: () => void; // a sync found or made one merged, and the checkouts of its apps were pulled
   onBlocked?: (url: string) => void; // a sync found a new reason it cannot merge this one
+  onRun?: () => void; // a periodic sync is over
 }
 
 export function prRoutes(ctx: ServerContext) {
@@ -42,7 +45,7 @@ export function startPrSync(
   store: Store,
   host: PrHost,
   changes: ChangeHub,
-  { onMerged = () => {}, onBlocked = () => {} }: PrSyncHooks = {},
+  { onMerged = () => {}, onBlocked = () => {}, onRun = () => {} }: PrSyncHooks = {},
   everyMs = SYNC_EVERY_MS,
 ): PrSync {
   const running = new Map<string, Promise<void>>();
@@ -74,10 +77,15 @@ export function startPrSync(
     await Promise.all(urls.map(each));
     if (shownState(store, urls) !== before) changes.notify();
     const merged = unmerged.filter((url) => isMerged(store, url));
-    if (merged.length) void pullCheckouts(appPaths(store, merged)).then(onMerged);
+    if (merged.length) void pullCheckouts(store, appPaths(store, merged)).then(onMerged);
   };
 
-  const tick = () => void sync(prsToWatch(store)).catch((error: unknown) => console.error('PR sync failed:', error));
+  const tick = () =>
+    void sync(prsToWatch(store))
+      .catch((error: unknown) =>
+        recordJournal(store, { source: 'prs', kind: 'problem', title: 'PR sync failed', detail: failureDetail(error) }),
+      )
+      .finally(onRun);
   tick();
   const timer = setInterval(tick, everyMs);
 
@@ -103,12 +111,26 @@ function appPaths(store: Store, urls: string[]): Set<string> {
   return new Set(links.flatMap((link) => getApp(store, getTicket(store, link.ticketId).app).paths));
 }
 
-// One after the other: two paths of an app may be the same repository. A checkout left behind says why
-// in the server log.
-async function pullCheckouts(paths: Set<string>): Promise<void> {
+// One after the other: two paths of an app may be the same repository. Each checkout pulled, or left behind
+// with why, is journaled.
+async function pullCheckouts(store: Store, paths: Set<string>): Promise<void> {
   for (const path of paths) {
-    const blocker = await pullMain(path);
-    if (blocker) console.log(`Not pulled ${path}: ${blocker}`);
+    const where = homePath(path);
+    const note = (kind: JournalKind, title: string, detail = '') =>
+      recordJournal(store, { source: 'checkouts', kind, title, detail });
+    const before = await headOf(path).catch(() => null);
+    const blocker = await pullMain(path, (output) =>
+      note('problem', `Could not fetch origin/main in ${where}`, output),
+    );
+    const after = await headOf(path).catch(() => null);
+    if (blocker) note('problem', `${where} not pulled: ${blocker}`);
+    else if (before && after && after !== before) {
+      note(
+        'action',
+        `Pulled ${where} to ${after.slice(0, 7)}`,
+        await commitsBetween(path, before, after).catch(() => ''),
+      );
+    }
   }
 }
 

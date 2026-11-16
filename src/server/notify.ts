@@ -1,12 +1,13 @@
 import type { Store } from '../core/db';
+import { recordJournal } from '../core/docket-journal';
 import { handoversAfter, lastEventId, type Handover } from '../core/handovers';
 import type { StalledTicket } from '../core/stalled';
-import type { ApiError } from '../core/types';
 import { notifierApp } from '../notifier/app';
 import type { ChangeHub } from './changes';
 
 // What a notification of the system shows, and the UI route a click on it opens.
 export interface Notice {
+  ticketId: string;
   title: string; // the app's name
   subtitle: string; // what happened to which ticket
   body: string; // may be empty
@@ -30,10 +31,10 @@ export function notifyHandovers(store: Store, changes: ChangeHub, notify: Notifi
 
 // The notification center of macOS, through Docket.app once it is built, through Script Editor before or
 // without it (a click there opens Script Editor). Null elsewhere, and with DOCKET_NOTIFY=off (a demo server).
-export function systemNotifier(home: string, port: number): Notifier | null {
+export function systemNotifier(store: Store, port: number): Notifier | null {
   if (process.platform !== 'darwin' || process.env.DOCKET_NOTIFY === 'off') return null;
   let app: string | null = null;
-  void notifierApp(home).then((executable) => (app = executable));
+  void notifierApp(store).then((executable) => (app = executable));
   return (notice) => {
     const url = `http://localhost:${port}${notice.path}`;
     const command = app ? [app, JSON.stringify({ ...notice, url })] : scriptEditorCommand(notice);
@@ -41,10 +42,18 @@ export function systemNotifier(home: string, port: number): Notifier | null {
   };
 }
 
-// The agent of the ticket stopped on an API error. The error says nothing of the ticket: shown for a private
-// app too.
-export function stalledNotice(ticket: StalledTicket, apiError: ApiError): Notice {
-  return { ...ticketNotice(ticket.id, ticket.app, 'agent stopped on an error'), body: apiError.message };
+// Each notification sent is journaled, about its ticket.
+export function journaledNotifier(store: Store, notify: Notifier): Notifier {
+  return (notice) => {
+    notify(notice);
+    const title = `Notified: ${notice.subtitle}`;
+    recordJournal(store, { source: 'notify', kind: 'action', title, detail: notice.body, ticketId: notice.ticketId });
+  };
+}
+
+// The agent of the ticket stopped on an API error. The notification names the ticket only: the error shows on it.
+export function stalledNotice(ticket: StalledTicket): Notice {
+  return ticketNotice(ticket.id, ticket.app, 'agent stopped on an error');
 }
 
 function noticeOf(handover: Handover): Notice {
@@ -56,6 +65,7 @@ function noticeOf(handover: Handover): Notice {
 // A private app's ticket is named by its id only: a notification shows on a shared screen too.
 function ticketNotice(ticketId: string, app: Handover['app'], what: string): Notice {
   return {
+    ticketId,
     title: app.private ? 'Docket' : app.name,
     subtitle: `${ticketId} ${what}`,
     body: '',

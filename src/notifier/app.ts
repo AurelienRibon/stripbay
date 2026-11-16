@@ -1,5 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Store } from '../core/db';
+import { failureDetail, recordJournal } from '../core/docket-journal';
 import { run } from '../update/run';
 
 // Docket.app shows the notifications of macOS under Docket's name and icon, and opens the ticket on a click.
@@ -10,11 +12,12 @@ const SOURCE = join(import.meta.dir, 'notifier.swift');
 const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
-// The path of the helper's executable, built when missing or stale. Null when it cannot be built.
-export async function notifierApp(home: string): Promise<string | null> {
-  const app = join(home, 'notifier', 'Docket.app');
+// The path of the helper's executable, built when missing or stale. Null when it cannot be built, which is
+// journaled.
+export async function notifierApp(store: Store): Promise<string | null> {
+  const app = join(store.home, 'notifier', 'Docket.app');
   const executable = join(app, 'Contents', 'MacOS', 'docket-notifier');
-  const stamp = join(home, 'notifier', 'source.sha256'); // outside the bundle, which its signature seals
+  const stamp = join(store.home, 'notifier', 'source.sha256'); // outside the bundle, which its signature seals
   const hash = sourceHash();
   if (readOrNull(stamp) === hash) return executable;
   try {
@@ -23,7 +26,8 @@ export async function notifierApp(home: string): Promise<string | null> {
     writeFileSync(stamp, hash);
     return executable;
   } catch (error) {
-    console.error(`Docket.app could not be built, notifications go through Script Editor: ${String(error)}`);
+    const title = 'Docket.app not built, notifications go through Script Editor';
+    recordJournal(store, { source: 'notify', kind: 'problem', title, detail: failureDetail(error) });
     return null;
   }
 }

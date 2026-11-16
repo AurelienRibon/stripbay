@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { request } from 'node:http';
 import { updateApp } from '../src/core/apps';
 import type { Store } from '../src/core/db';
+import { listJournal, recordJournal } from '../src/core/docket-journal';
 import type { TicketRewriter } from '../src/core/rewrite';
-import type { App, AppWithCounts, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
+import type { App, AppWithCounts, JournalPage, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
 import { headOf } from '../src/update/checkout';
 import { fakeLauncher, fakePrHost, runCli, tempDir, testStore } from './helpers';
@@ -235,6 +236,22 @@ describe('HTTP API', () => {
     expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
   }, 30_000);
 
+  test('serves the journal, the latest first, with the loops running in the background', async () => {
+    recordJournal(store, { source: 'update', kind: 'problem', title: 'Update blocked: on a branch' });
+    const page = await api<JournalPage>('GET', '/api/journal');
+    expect(page.entries[0]).toMatchObject({ source: 'update', kind: 'problem', title: 'Update blocked: on a branch' });
+    expect(page.entries.map((entry) => entry.title)).toContain(`Server started on port ${server.port}`);
+    expect(page.loops.map((loop) => loop.name)).toEqual([
+      'Pull requests',
+      'Database backup',
+      'Agents stopped on an error',
+      'Session cleanup',
+      'Tidying up',
+    ]);
+    expect(page.loops[0]).toMatchObject({ everyMs: 60_000, state: expect.stringMatching(/^\d+ watched$/) });
+    expect(page.loops[1]?.lastRunAt).not.toBeNull(); // the backup runs at start
+  });
+
   test('a merge moves the local checkout of the app to origin/main', async () => {
     const { checkout, author } = repos();
     updateApp(store, 'stoic', { paths: [checkout] });
@@ -244,8 +261,10 @@ describe('HTTP API', () => {
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Pulled once merged' });
     await handOver(id, url, 's1');
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
-    for (let attempt = 0; attempt < 100 && (await headOf(checkout)) !== merged; attempt++) await Bun.sleep(20);
+    const pulled = () => listJournal(store, { source: 'checkouts', limit: 1 })[0]?.title;
+    for (let attempt = 0; attempt < 100 && !pulled(); attempt++) await Bun.sleep(20);
     expect(await headOf(checkout)).toBe(merged);
+    expect(pulled()).toMatch(new RegExp(`^Pulled /.*/checkout to ${merged.slice(0, 7)}$`));
   }, 30_000);
 
   test('dropping a ticket closes its pull request at once', async () => {
@@ -288,8 +307,19 @@ describe('HTTP API', () => {
       body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
     });
     expect(failed.status).toBe(502);
-    expect(await failed.json()).toEqual({ error: 'Workspace not trusted' });
+    expect(await failed.json()).toEqual({ error: `Agent not launched on ${id}`, journal: expect.any(Number) });
     launcher.error = null;
+    expect(journalOf(id)).toEqual([
+      { kind: 'problem', title: `Agent not launched on ${id}`, detail: 'Workspace not trusted' },
+      { kind: 'action', title: `Agent launched on ${id}`, detail: 'Haiku 5.5, low effort' },
+    ]);
+    updateApp(store, 'stoic', { paths: [join(tempDir(), 'gone')] });
+    const refused = await fetch(`${base}${agentPath}`, {
+      method: 'POST',
+      body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
+    });
+    expect(refused.status).toBe(400);
+    expect(journalOf(id)).toHaveLength(2); // Docket's own refusal is the owner's to read, no news for the journal
   });
 
   test('launches the agent chosen with a new ticket once it is rewritten, or says why it could not', async () => {
@@ -353,6 +383,7 @@ describe('HTTP API', () => {
       const stopped = await api<TicketDetail>('POST', stopPath);
       expect(stopped.status).toBe('todo');
       expect(launcher.stopped.at(-1)).toBe('job-http');
+      expect(journalOf(id)[0]?.title).toBe(`Agent stopped on ${id}`);
     } finally {
       if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
       else process.env.CLAUDE_CONFIG_DIR = previous;
@@ -379,6 +410,7 @@ describe('HTTP API', () => {
     expect(resumed.events.at(-1)?.title).toBe(`Agent resumed: ${sessionId}`);
     expect(launcher.resumed.at(-1)).toMatchObject({ sessionId, prompt: expect.stringContaining(`docket claim ${id}`) });
     expect((await fetch(`${base}/api/tickets/${id}/sessions/other/resume`, { method: 'POST' })).status).toBe(404);
+    expect(journalOf(id)[0]?.title).toBe(`Agent resumed on ${id}`);
   });
 
   test('resumes the agent of an approved ticket whose pull request has a conflict', async () => {
@@ -397,6 +429,7 @@ describe('HTTP API', () => {
     const count = launcher.resumed.length;
     await api('POST', `/api/tickets/${id}/prs/refresh`);
     expect(launcher.resumed).toHaveLength(count);
+    expect(journalOf(id).map((entry) => entry.title)).toContain(`Agent resumed on ${id} to unblock its merge`);
   });
 
   test('validates input', async () => {
@@ -599,4 +632,11 @@ async function readUntil(stream: ReadableStream<Uint8Array>, marker: string | Re
 async function handOver(id: string, url: string, sessionId: string | undefined): Promise<void> {
   await runCli(store.home, ['pr', url, id], { sessionId });
   await runCli(store.home, ['done', id, 'Shipped'], { sessionId });
+}
+
+// What Docket's journal says of a ticket, the latest first.
+function journalOf(ticketId: string): { kind: string; title: string; detail: string }[] {
+  return listJournal(store, { limit: 500 })
+    .filter((entry) => entry.ticketId === ticketId)
+    .map(({ kind, title, detail }) => ({ kind, title, detail }));
 }

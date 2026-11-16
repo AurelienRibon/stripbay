@@ -1,13 +1,15 @@
 import type { BunRequest, Server } from 'bun';
 import type { BranchNamer } from '../core/branch-name';
 import type { Store } from '../core/db';
-import { DocketError, type ErrorKind } from '../core/errors';
+import { recordJournal } from '../core/docket-journal';
+import { DocketError, JournaledError, type ErrorKind } from '../core/errors';
 import type { AgentLauncher } from '../core/launch';
 import type { LiveMap } from '../core/live';
 import type { TicketRewriter } from '../core/rewrite';
 import type { TerminalHost } from '../core/terminal';
 import type { Transcriber } from '../core/voice';
 import type { ChangeHub } from './changes';
+import type { LoopBoard } from './loops';
 import type { Updater } from '../update/updater';
 import type { PrSync } from './prs';
 
@@ -26,6 +28,7 @@ export interface ServerContext {
   updater: Updater | null; // null leaves the server on the code it started with
   transcriber: Transcriber | null; // null turns no dictation into text
   terminals: TerminalHost | null; // null opens no terminal
+  loops: LoopBoard; // the work the server repeats on its own, and when it last ran
   webDist: string;
 }
 
@@ -53,7 +56,7 @@ export function guarded<P extends string>(
       if (writes && MUTATIONS.has(req.method) && response.ok) ctx.changes.notify();
       return response;
     } catch (error) {
-      return errorResponse(error);
+      return isExpected(error) ? errorResponse(error) : internalError(ctx, req, error);
     }
   };
 }
@@ -74,9 +77,24 @@ export function json(data: unknown, status = 200): Response {
   return Response.json(data, { status });
 }
 
+// `journal: <entry id>` names the entry of Docket's journal that tells the rest of the failure.
 export function errorResponse(error: unknown): Response {
+  if (error instanceof JournaledError)
+    return json({ error: error.message, journal: error.entryId }, STATUS_BY_KIND.failed);
   if (error instanceof DocketError) return json({ error: error.message }, STATUS_BY_KIND[error.kind]);
   if (error instanceof SyntaxError) return json({ error: `Invalid JSON: ${error.message}` }, 400);
   console.error(error);
   return json({ error: 'Internal error, see the server log' }, 500);
+}
+
+// A failure no handler expected is journaled with its stack: the caller only learns it happened.
+function internalError(ctx: ServerContext, req: Request, error: unknown): Response {
+  const title = `Internal error on ${req.method} ${new URL(req.url).pathname}`;
+  const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+  const entryId = recordJournal(ctx.store, { source: 'server', kind: 'problem', title, detail });
+  return json({ error: 'Internal error', journal: entryId }, 500);
+}
+
+function isExpected(error: unknown): boolean {
+  return error instanceof DocketError || error instanceof SyntaxError;
 }
