@@ -64,17 +64,19 @@ function isOwnName(name: string, id: string): boolean {
   return name === id || (name.startsWith(`${id}-`) && !name.includes('/'));
 }
 
-// The default branch of origin, fetched now. In a repository that has none, the commit it is on.
+// The default branch of origin, fetched now. A fetch that fails leaves it as last fetched, still a base to cut
+// from: offline, or when another fetch moves the same ref at that moment (a merged pull request pulls the
+// checkout of its app as an agent is launched in it). In a repository that has no origin, the commit it is on.
 async function freshBase(root: string): Promise<string> {
   const remoteHead = await git(root, 'symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD').catch(
     () => null,
   );
   if (!remoteHead) return 'HEAD';
-  await git(root, 'fetch', '--quiet', 'origin', remoteHead.replace(/^origin\//, ''));
+  await git(root, 'fetch', '--quiet', 'origin', remoteHead.replace(/^origin\//, '')).catch(() => {});
   return remoteHead;
 }
 
-// With what git says: a fetch that failed, a branch checked out somewhere else.
+// With what git says: a branch checked out somewhere else.
 function refuse(error: unknown): never {
   if (!(error instanceof CommandError)) throw error;
   throw new DocketError('failed', `git made no worktree for the agent: ${error.message}`);

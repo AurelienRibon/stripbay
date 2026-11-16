@@ -90,7 +90,8 @@ const merge = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 16px 16px;
+  max-width: var(--frame-width);
+  padding: 14px var(--frame-inset) 16px;
   border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent);
   border-radius: var(--radius-md);
   background: var(--tone-soft);

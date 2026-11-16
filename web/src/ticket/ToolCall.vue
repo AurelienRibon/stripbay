@@ -26,11 +26,12 @@ defineProps<{ tool: ConversationTool; running: boolean }>();
   font-size: var(--text-sm);
 }
 
+/* Baseline-aligned, so the row lines up on its text with what sits beside it (the time in the conversation) */
 summary {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
-  height: 24px;
+  line-height: 24px;
   padding: 0 6px 0 2px;
   border-radius: var(--radius-sm);
   color: var(--ink-3);
@@ -48,6 +49,7 @@ summary:hover {
 
 .chevron {
   flex: none;
+  align-self: center;
   width: 13px;
   height: 13px;
   color: var(--ink-4);

@@ -128,6 +128,7 @@ async function attachFiles(): Promise<boolean> {
   align-items: center;
   gap: 8px;
   width: 100%;
+  max-width: var(--frame-width);
   padding: 12px 14px;
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-md);

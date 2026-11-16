@@ -32,6 +32,16 @@ describe('agent worktree', () => {
     expect(git(first.cwd, 'rev-parse', 'HEAD')).toBe(work);
   });
 
+  test('is cut from the default branch as last fetched when another fetch holds it', async () => {
+    const { checkout, author } = repos();
+    const fetched = git(checkout, 'rev-parse', 'origin/main');
+    push(author, { 'README.md': 'pushed as the checkout fetches' });
+    writeFileSync(join(checkout, '.git/refs/remotes/origin/main.lock'), fetched);
+    const worktree = await agentWorktree(checkout, 'stoic-12', NAME);
+    expect(worktree?.branch).toBe(NAME);
+    expect(git(worktree?.cwd ?? checkout, 'rev-parse', 'HEAD')).toBe(fetched);
+  });
+
   test('is the one the ticket already has, under the name it was given then', async () => {
     const { checkout } = repos();
     const old = await agentWorktree(checkout, 'stoic-12', 'stoic-12');
