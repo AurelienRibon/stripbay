@@ -38,7 +38,7 @@ export function stalledCheck(
     for (const sessionId of told) if (isBack(sessions.get(sessionId))) told.delete(sessionId);
     for (const session of stalled.filter((each) => !told.has(each.sessionId))) {
       told.add(session.sessionId);
-      if (session.ticket) notify?.(stalledNotice(session.ticket, session.apiError));
+      if (session.ticket) notify?.(stalledNotice(session.ticket));
     }
     if (signature(stalled) === known) return;
     known = signature(stalled);

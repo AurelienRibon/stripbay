@@ -1,4 +1,5 @@
 import { nowIso, type Store } from './db';
+import { failureDetail, recordJournal } from './docket-journal';
 import type { AgentLauncher } from './launch';
 import type { LiveMap, RunningSession } from './live';
 import { hasPendingMerge } from './prs';
@@ -32,12 +33,16 @@ export async function removeFinishedSessions(
 ): Promise<void> {
   for (const sessionId of finishedSessions(store, live)) {
     if (refused.has(sessionId)) continue;
+    const ticketId = ticketsOf(store, sessionId)[0];
     try {
       await launcher.remove(sessionId);
       markRemoved(store, sessionId);
+      const title = `Removed the finished session ${sessionId}`;
+      recordJournal(store, { source: 'cleanup', kind: 'action', title, ticketId });
     } catch (error) {
       refused.add(sessionId);
-      console.error(`Session ${sessionId} not removed:`, error instanceof Error ? error.message : error);
+      const title = `Session ${sessionId} not removed, left alone until the server restarts`;
+      recordJournal(store, { source: 'cleanup', kind: 'problem', title, detail: failureDetail(error), ticketId });
     }
   }
 }

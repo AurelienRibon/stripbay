@@ -1,5 +1,7 @@
 import { getApp } from '../core/apps';
+import { failureDetail, recordJournal } from '../core/docket-journal';
 import { applyRewrite, finishRewrite, pendingRewrites, typedText, type PendingRewrite } from '../core/rewrite';
+import type { JournalKind } from '../core/types';
 import type { ServerContext } from './http';
 
 // Every new ticket goes through the rewrite, from the quick add bar or from `docket add`, which writes to the
@@ -16,17 +18,21 @@ export function rewriteNewTickets(ctx: ServerContext): () => void {
 }
 
 // Rewrites a ticket and picks its settings left on auto, without making anything wait for the model. A failure
-// leaves the ticket as written and goes to the server log. Without a rewriter, the ticket stays as written.
+// leaves the ticket as written. Both are journaled. Without a rewriter, the ticket stays as written.
 function rewriteInBackground(ctx: ServerContext, { ticket, auto }: PendingRewrite): void {
   const { name, tags } = getApp(ctx.store, ticket.app);
   const draft = { text: typedText(ticket), type: auto.type ? null : ticket.type, author: ticket.createdBy };
   const offered = ticket.tags.length ? [] : tags.map((tag) => tag.name); // the tags chosen stay
+  const note = (kind: JournalKind, title: string, detail = '') =>
+    recordJournal(ctx.store, { source: 'rewrite', kind, title, detail, ticketId: ticket.id });
   ctx.rewriting.add(ticket.id);
   Promise.resolve(ctx.rewriter?.({ ...draft, app: { name }, tags: offered }) ?? null)
     .then((rewrite) => {
-      if (rewrite) applyRewrite(ctx.store, ticket, rewrite, auto);
+      if (!rewrite) return;
+      applyRewrite(ctx.store, ticket, rewrite, auto);
+      note('action', `Rewrote ${ticket.id} with a model`);
     })
-    .catch((error: unknown) => console.error(`Could not rewrite ${ticket.id}:`, error))
+    .catch((error: unknown) => note('problem', `${ticket.id} not rewritten, left as written`, failureDetail(error)))
     .finally(() => {
       finishRewrite(ctx.store, ticket.id);
       ctx.rewriting.delete(ticket.id);

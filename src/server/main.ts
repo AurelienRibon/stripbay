@@ -25,7 +25,7 @@ import { feedRoutes } from './feed';
 import { artifactRoutes, serveStatic } from './files';
 import { errorResponse, type ServerContext } from './http';
 import { watchListeners } from './listeners';
-import { notifyHandovers, systemNotifier, type Notifier } from './notify';
+import { journaledNotifier, notifyHandovers, systemNotifier, type Notifier } from './notify';
 import { prRoutes, startPrSync } from './prs';
 import { ROOT } from './spawn';
 import { watchStalled } from './stalled';
@@ -109,10 +109,12 @@ export function startServer(options: ServerOptions): RunningServer {
   const stopBackups = scheduleBackups(store);
   const stopRewrites = rewriteNewTickets(ctx);
   const stopListeners = watchListeners(store, changes);
-  const stopStalled = watchStalled(store, changes, live.get, options.notifier ?? null);
-  const stopNotices = options.notifier ? notifyHandovers(store, changes, options.notifier) : () => {};
+  const notifier = options.notifier ? journaledNotifier(store, options.notifier) : null;
+  const stopStalled = watchStalled(store, changes, live.get, notifier);
+  const stopNotices = notifier ? notifyHandovers(store, changes, notifier) : () => {};
   const stopCleanup = options.launcher ? cleanUpSessions(store, options.launcher, live.read) : () => {};
   const port = server.port ?? options.port;
+  recordJournal(store, { source: 'server', kind: 'action', title: `Server started on port ${port}` });
   const running: RunningServer = {
     port,
     url: `http://localhost:${port}`,

@@ -1,6 +1,7 @@
 import type { BunRequest, Server } from 'bun';
 import type { BranchNamer } from '../core/branch-name';
 import type { Store } from '../core/db';
+import { recordJournal } from '../core/docket-journal';
 import { DocketError, JournaledError, type ErrorKind } from '../core/errors';
 import type { AgentLauncher } from '../core/launch';
 import type { LiveMap } from '../core/live';
@@ -50,7 +51,7 @@ export function guarded<P extends string>(
       if (writes && MUTATIONS.has(req.method) && response.ok) ctx.changes.notify();
       return response;
     } catch (error) {
-      return errorResponse(error);
+      return isExpected(error) ? errorResponse(error) : internalError(ctx, req, error);
     }
   };
 }
@@ -78,4 +79,16 @@ export function errorResponse(error: unknown): Response {
   if (error instanceof SyntaxError) return json({ error: `Invalid JSON: ${error.message}` }, 400);
   console.error(error);
   return json({ error: 'Internal error, see the server log' }, 500);
+}
+
+// A failure no handler expected is journaled with its stack: the caller only learns it happened.
+function internalError(ctx: ServerContext, req: Request, error: unknown): Response {
+  const title = `Internal error on ${req.method} ${new URL(req.url).pathname}`;
+  const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+  recordJournal(ctx.store, { source: 'server', kind: 'problem', title, detail });
+  return json({ error: 'Internal error', journaled: true }, 500);
+}
+
+function isExpected(error: unknown): boolean {
+  return error instanceof DocketError || error instanceof SyntaxError;
 }

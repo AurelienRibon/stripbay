@@ -1,9 +1,10 @@
-import { describe, expect, spyOn, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { updateApp } from '../src/core/apps';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
 import { launchAgent } from '../src/core/launch';
+import { listJournal } from '../src/core/docket-journal';
 import { finishedSessions, removeFinishedSessions } from '../src/core/launched';
 import { linkPr, markMerged } from '../src/core/prs';
 import { createTicket, deleteTicket, setStatus } from '../src/core/tickets';
@@ -91,20 +92,29 @@ describe('a session Docket launched', () => {
     await removeFinishedSessions(store, launcher, NO_LIVE, new Set());
     await removeFinishedSessions(store, launcher, NO_LIVE, new Set());
     expect(launcher.removed).toEqual(['s1']);
+    expect(listJournal(store, { limit: 10 })).toMatchObject([
+      { source: 'cleanup', kind: 'action', title: 'Removed the finished session s1', ticketId: id },
+    ]);
   });
 
   test('is left alone once Claude Code refused to remove it', async () => {
     const { store, launcher, id } = await launched();
     setStatus(store, id, 'done', USER);
     backdateEvents(store);
-    const logged = spyOn(console, 'error').mockImplementation(() => {});
     const refused = new Set<string>();
     launcher.error = 'unpushed commits';
     await removeFinishedSessions(store, launcher, NO_LIVE, refused);
     launcher.error = null;
     await removeFinishedSessions(store, launcher, NO_LIVE, refused);
-    expect(logged.mock.calls).toEqual([['Session s1 not removed:', 'unpushed commits']]);
-    logged.mockRestore();
+    expect(listJournal(store, { limit: 10 })).toMatchObject([
+      {
+        source: 'cleanup',
+        kind: 'problem',
+        title: 'Session s1 not removed, left alone until the server restarts',
+        detail: 'unpushed commits',
+        ticketId: id,
+      },
+    ]);
     expect(launcher.removed).toEqual([]);
     expect(finishedSessions(store, NO_LIVE)).toEqual(['s1']);
   });

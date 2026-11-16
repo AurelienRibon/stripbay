@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { createApp } from '../src/core/apps';
 import { USER } from '../src/core/context';
+import { listJournal } from '../src/core/docket-journal';
 import { addEntry } from '../src/core/journal';
 import { createTicket, setStatus } from '../src/core/tickets';
 import type { ChangeHub } from '../src/server/changes';
 import type { RunningSession } from '../src/core/live';
-import { notifyHandovers, type Notice } from '../src/server/notify';
+import { journaledNotifier, notifyHandovers, type Notice } from '../src/server/notify';
 import { stalledCheck } from '../src/server/stalled';
 import { agent, liveMap, testStore } from './helpers';
 
@@ -42,6 +43,7 @@ describe('notifications', () => {
     hub.notify();
     expect(notices).toEqual([
       {
+        ticketId: 'LOTO-1',
         title: 'Loto',
         subtitle: 'LOTO-1 is ready for review',
         body: 'Drawn',
@@ -61,6 +63,30 @@ describe('notifications', () => {
     hub.notify();
     expect(notices.map(({ title, subtitle, body }) => [title, subtitle, body])).toEqual([
       ['Docket', 'SEC-1 is ready for review', ''],
+    ]);
+  });
+
+  test('are journaled, about their ticket', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 'Chart glitch' }, USER);
+    const sent: Notice[] = [];
+    const hub = changeHub();
+    notifyHandovers(
+      store,
+      hub,
+      journaledNotifier(store, (notice) => sent.push(notice)),
+    );
+    addEntry(store, id, { kind: 'summary', title: 'Fixed the glitch' }, agent('s1'));
+    hub.notify();
+    expect(sent).toHaveLength(1);
+    expect(listJournal(store, { limit: 10 })).toMatchObject([
+      {
+        source: 'notify',
+        kind: 'action',
+        title: `Notified: ${id} is ready for review`,
+        detail: 'Fixed the glitch',
+        ticketId: id,
+      },
     ]);
   });
 });
@@ -84,9 +110,10 @@ describe('sessions stopped on an API error', () => {
     check();
     expect(notices).toEqual([
       {
+        ticketId: id,
         title: 'STOIC',
         subtitle: `${id} agent stopped on an error`,
-        body: 'API Error: 403 Attention Required!',
+        body: '',
         color: expect.any(String),
         badge: 'S',
         path: `/t/${id}`,
@@ -130,7 +157,7 @@ describe('sessions stopped on an API error', () => {
     sessions.set({ sessionId: 's1', status: 'idle', apiError: failed });
     check();
     expect(notices.map(({ title, subtitle, body }) => [title, subtitle, body])).toEqual([
-      ['Docket', `${open.id} agent stopped on an error`, 'API Error: 403 Attention Required!'],
+      ['Docket', `${open.id} agent stopped on an error`, ''],
     ]);
   });
 });
@@ -153,8 +180,16 @@ function watchSessions(store: ReturnType<typeof testStore>, ...running: Partial<
 
 // A change hub the test fires by hand, and what the owner was told.
 function watch(store: ReturnType<typeof testStore>): { hub: ChangeHub; notices: Notice[] } {
+  const hub = changeHub();
+  const notices: Notice[] = [];
+  notifyHandovers(store, hub, (notice) => notices.push(notice));
+  return { hub, notices };
+}
+
+// Changes told by hand.
+function changeHub(): ChangeHub {
   const listeners = new Set<() => void>();
-  const hub: ChangeHub = {
+  return {
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -162,7 +197,4 @@ function watch(store: ReturnType<typeof testStore>): { hub: ChangeHub; notices: 
     notify: () => listeners.forEach((listener) => listener()),
     stop: () => {},
   };
-  const notices: Notice[] = [];
-  notifyHandovers(store, hub, (notice) => notices.push(notice));
-  return { hub, notices };
 }
