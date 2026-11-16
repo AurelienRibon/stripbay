@@ -65,6 +65,11 @@ function currentAppKey(): string | null {
   min-width: 0;
 }
 
+/* The page shown, which stops at its own max width: the toasts center on it. */
+.main > :deep(*) {
+  anchor-name: --page;
+}
+
 .unreachable {
   max-width: 720px;
   padding: var(--s8) var(--s10);
