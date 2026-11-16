@@ -128,8 +128,7 @@ defineEmits<{ toggle: [] }>();
 }
 
 .problem .time,
-.problem .title,
-.problem .source {
+.problem .title {
   color: var(--red);
 }
 
