@@ -11,7 +11,7 @@ import SettingsSection from './SettingsSection.vue';
 // The terminal an agent's session opens in, among those of this machine Docket can open. A choice saves at once.
 const PITCHES: Record<TerminalApp, string> = {
   ghostty: 'A new tab in its front window',
-  terminal: 'A new window: it lets no script open a tab',
+  terminal: 'A new window',
 };
 
 const settings = computed(() => terminal.data.value);
@@ -45,7 +45,9 @@ async function choose(chosen: TerminalApp): Promise<void> {
     </StateMessage>
 
     <SettingsSection v-else title="Opens in">
-      <template #description>The terminals of this Mac Docket can open.</template>
+      <template #description>
+        Those of this Mac Docket can open. Terminal gets a window: it lets no script open a tab.
+      </template>
       <ChoiceCards :choices="choices" :chosen="settings.chosen" label="Terminal" :saving="saving" @choose="choose" />
     </SettingsSection>
   </SettingsCard>
