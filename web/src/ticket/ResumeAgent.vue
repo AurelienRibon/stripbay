@@ -3,7 +3,7 @@ import { Play } from 'lucide-vue-next';
 import { ref } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
 import { requestRefresh } from '../composables/live';
-import { attempt, showToast } from '../composables/toast';
+import { attempt, showTicketToast } from '../composables/toast';
 import { resumeAgent } from '../lib/api';
 
 // Gets a session going again in the background, in one click: it listens again and carries on where it
@@ -17,7 +17,7 @@ async function resume(): Promise<void> {
   const resumed = await attempt(() => resumeAgent(props.session.ticketId, props.session.sessionId));
   resuming.value = false;
   if (!resumed) return;
-  showToast(`Agent resumed on ${props.session.ticketId}`);
+  showTicketToast(props.session.ticketId, 'agent resumed');
   requestRefresh();
 }
 </script>

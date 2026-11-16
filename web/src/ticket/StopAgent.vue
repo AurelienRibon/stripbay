@@ -4,7 +4,7 @@ import { ref } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import { requestRefresh } from '../composables/live';
-import { attempt, showToast } from '../composables/toast';
+import { attempt, showTicketToast } from '../composables/toast';
 import { stopAgent } from '../lib/api';
 import { sessionLabel } from './sessions';
 
@@ -20,7 +20,7 @@ async function stop(): Promise<void> {
   stopping.value = false;
   if (!stopped) return;
   confirming.value = false;
-  showToast(`Agent stopped on ${props.session.ticketId}`);
+  showTicketToast(props.session.ticketId, 'agent stopped');
   requestRefresh();
 }
 </script>

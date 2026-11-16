@@ -11,7 +11,7 @@ import {
 } from '../../../src/core/types';
 import OptionMenu from '../components/OptionMenu.vue';
 import { requestRefresh } from '../composables/live';
-import { attempt, showToast } from '../composables/toast';
+import { attempt, showTicketToast } from '../composables/toast';
 import { EFFORT_LABELS } from '../lib/agent-setup';
 import { fetchAgentPresets, launchAgent } from '../lib/api';
 
@@ -51,7 +51,7 @@ async function launch(): Promise<void> {
     launching.value = false;
     return;
   }
-  showToast(`Agent launched on ${id}`);
+  showTicketToast(id, 'agent launched');
   requestRefresh();
 }
 </script>

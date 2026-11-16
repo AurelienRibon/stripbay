@@ -70,6 +70,14 @@
   --shadow-md: 0 1px 2px var(--shadow-color), 0 6px 16px -4px var(--shadow-color);
   --shadow-lg: 0 4px 10px -2px var(--shadow-color), 0 24px 56px -12px var(--shadow-strong);
 
+  /* The toasts' island stays dark in both themes, ringed in the dark one, its inks those of the dark theme. */
+  --island: light-dark(#141718, #050606);
+  --island-line: light-dark(transparent, #2a2f31);
+  --island-ink: #eceeee;
+  --island-ink-2: #b9bfc1;
+  --island-ink-3: #8d9497;
+  --island-red: #ff8b74;
+
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --sidebar-width: 244px;
 }
