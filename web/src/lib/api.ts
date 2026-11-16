@@ -9,6 +9,7 @@ import type {
   LiveSession,
   NewApp,
   NewTicket,
+  SessionActivity,
   TicketDetail,
   TicketEvent,
   TicketPatch,
@@ -78,6 +79,11 @@ export function launchAgent(id: string, options: AgentLaunch): Promise<TicketDet
 // Stops a background session that works on the ticket. The ticket it held goes back to todo.
 export function fetchConversation(id: string, sessionId: string): Promise<ConversationEntry[]> {
   return request('GET', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/conversation`);
+}
+
+// What the session does now: its status and last steps. Null once it is not running anymore.
+export function fetchSessionActivity(id: string, sessionId: string): Promise<SessionActivity | null> {
+  return request('GET', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/activity`);
 }
 
 export function resumeAgent(id: string, sessionId: string): Promise<TicketDetail> {
