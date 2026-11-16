@@ -1,16 +1,6 @@
 import { nowIso } from '../core/db';
 import type { UpdateStatus } from '../core/types';
-import {
-  branchOf,
-  changedPaths,
-  fastForward,
-  fetchMain,
-  headOf,
-  isAncestor,
-  isDirty,
-  MAIN,
-  remoteHeadOf,
-} from './checkout';
+import { changedPaths, headOf, pullMain } from './checkout';
 
 // Keeps the running server on origin/main: when the main branch moves, the checkout is fast-forwarded,
 // then whatever the new commits touched is brought into service.
@@ -50,23 +40,19 @@ export function startUpdater(
     if (changed && !(first && state === 'current')) onChange(); // starting up to date is no news
   };
 
+  // Whoever moved the checkout, this pull or someone else, the new commit is brought into service.
   const update = async (): Promise<void> => {
-    await fetchMain(root).catch(() => {}); // offline: work with what is known
-    const head = await headOf(root);
-    served ||= head;
-    const remote = await remoteHeadOf(root);
-    const behind = remote !== null && remote !== head && !(await isAncestor(root, remote, head));
-    if (!behind && head === served) return set('current');
-    if (!behind && head === failed) return;
-    const blocker = await blockerOf(root, behind ? { head, remote } : null);
+    served ||= await headOf(root);
+    const blocker = await pullMain(root);
     if (blocker) return set('blocked', blocker);
+    const head = await headOf(root);
+    if (head === served) return set('current');
+    if (head === failed) return;
     set('updating');
+    failed = head;
     try {
-      if (behind) await fastForward(root);
-      const next = await headOf(root);
-      failed = next;
-      await bringIntoService(root, steps, served, next);
-      served = next;
+      await bringIntoService(root, steps, served, head);
+      served = head;
       failed = null;
       set('current');
     } catch (error) {
@@ -83,18 +69,6 @@ export function startUpdater(
   void check();
 
   return { status: () => status, check, stop: () => clearInterval(timer) };
-}
-
-// Why the checkout cannot be moved, or brought into service as it is. Null when nothing is in the way.
-async function blockerOf(root: string, behind: { head: string; remote: string } | null): Promise<string | null> {
-  const branch = await branchOf(root);
-  if (branch !== MAIN) {
-    return `the main checkout is on ${branch ? `branch ${branch}` : 'a detached commit'}, not on ${MAIN}`;
-  }
-  if (!behind) return null;
-  if (await isDirty(root)) return 'the main checkout has uncommitted changes';
-  if (!(await isAncestor(root, behind.head, behind.remote))) return `${MAIN} has local commits that are not on origin`;
-  return null;
 }
 
 // Does only what the commits between `from` and `to` call for. The UI imports its types and rules from

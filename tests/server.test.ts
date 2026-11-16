@@ -7,7 +7,9 @@ import type { Store } from '../src/core/db';
 import type { TicketRewriter } from '../src/core/rewrite';
 import type { App, AppWithCounts, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
+import { headOf } from '../src/update/checkout';
 import { fakeLauncher, fakePrHost, runCli, tempDir, testStore } from './helpers';
+import { push, repos } from './repos';
 
 const prHost = fakePrHost();
 const launcher = fakeLauncher();
@@ -208,6 +210,19 @@ describe('HTTP API', () => {
     await api('PATCH', `/api/tickets/${second.id}`, { status: 'done' });
     const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
     expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
+  }, 30_000);
+
+  test('a merge moves the local checkout of the app to origin/main', async () => {
+    const { checkout, author } = repos();
+    updateApp(store, 'stoic', { paths: [checkout] });
+    const merged = push(author, { 'src/chart.ts': 'the merged work' });
+    const url = 'https://github.com/acme/stoic/pull/40';
+    prHost.set(url, {});
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Pulled once merged' });
+    await runCli(store.home, ['done', id, 'Shipped', '--pr', url], { sessionId: 's1' });
+    await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
+    for (let attempt = 0; attempt < 100 && (await headOf(checkout)) !== merged; attempt++) await Bun.sleep(20);
+    expect(await headOf(checkout)).toBe(merged);
   }, 30_000);
 
   test('dropping a ticket closes its pull request at once', async () => {

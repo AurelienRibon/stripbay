@@ -1,13 +1,15 @@
 import type { BunRequest } from 'bun';
 import type { Store } from '../core/db';
 import { closePr, syncPrs, type PrHost } from '../core/pr-sync';
+import { getApp } from '../core/apps';
 import { getPr, prsToClose, prsToWatch, ticketPrs } from '../core/prs';
 import { getTicket, getTicketDetail } from '../core/tickets';
+import { pullMain } from '../update/checkout';
 import type { ChangeHub } from './changes';
 import { guarded, json, type ServerContext } from './http';
 
 // Keeps the pull requests of the tickets in step with GitHub, merges those of approved tickets and closes
-// those of dropped ones.
+// those of dropped ones. Once merged, the local checkouts of their apps follow origin/main.
 export interface PrSync {
   // Reads the ticket's pull requests again now, and merges what is ready.
   refreshTicket(ticketId: string): Promise<void>;
@@ -19,7 +21,7 @@ export interface PrSync {
 const SYNC_EVERY_MS = 60_000;
 
 export interface PrSyncHooks {
-  onMerged?: () => void; // a sync found or made one merged
+  onMerged?: () => void; // a sync found or made one merged, and the checkouts of its apps were pulled
   onBlocked?: (url: string) => void; // a sync found a new reason it cannot merge this one
 }
 
@@ -68,10 +70,11 @@ export function startPrSync(
 
   const sync = async (urls: string[], each = syncOne): Promise<void> => {
     const before = shownState(store, urls);
-    const mergedBefore = mergedAmong(store, urls);
+    const unmerged = urls.filter((url) => !isMerged(store, url));
     await Promise.all(urls.map(each));
     if (shownState(store, urls) !== before) changes.notify();
-    if (mergedAmong(store, urls) > mergedBefore) onMerged();
+    const merged = unmerged.filter((url) => isMerged(store, url));
+    if (merged.length) void pullCheckouts(appPaths(store, merged)).then(onMerged);
   };
 
   const tick = () => void sync(prsToWatch(store)).catch((error: unknown) => console.error('PR sync failed:', error));
@@ -90,8 +93,23 @@ export function startPrSync(
   };
 }
 
-function mergedAmong(store: Store, urls: string[]): number {
-  return urls.filter((url) => getPr(store, url)?.state === 'merged').length;
+function isMerged(store: Store, url: string): boolean {
+  return getPr(store, url)?.state === 'merged';
+}
+
+// Where the apps of the pull requests' tickets live on this machine.
+function appPaths(store: Store, urls: string[]): Set<string> {
+  const links = urls.flatMap((url) => getPr(store, url)?.links ?? []);
+  return new Set(links.flatMap((link) => getApp(store, getTicket(store, link.ticketId).app).paths));
+}
+
+// One after the other: two paths of an app may be the same repository. A checkout left behind says why
+// in the server log.
+async function pullCheckouts(paths: Set<string>): Promise<void> {
+  for (const path of paths) {
+    const blocker = await pullMain(path);
+    if (blocker) console.log(`Not pulled ${path}: ${blocker}`);
+  }
 }
 
 // What the UI shows of the pull requests: a sync that changes none of it needs no live update.
