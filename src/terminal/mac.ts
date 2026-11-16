@@ -76,5 +76,6 @@ async function osascript(app: TerminalApp, args: string[]): Promise<void> {
       `macOS does not let Docket control ${name}: allow it in System Settings, Privacy & Security, Automation`,
     );
   }
+  if (child.signalCode) throw new DocketError('failed', `${name} did not answer in time`);
   throw new DocketError('failed', `${name} did not open: ${stderr.trim() || `osascript failed with code ${code}`}`);
 }
