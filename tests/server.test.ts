@@ -5,11 +5,12 @@ import { request } from 'node:http';
 import { updateApp } from '../src/core/apps';
 import type { Store } from '../src/core/db';
 import { listJournal, recordJournal } from '../src/core/docket-journal';
+import { addEntry } from '../src/core/journal';
 import type { TicketDraft, TicketRewriter } from '../src/core/rewrite';
 import type { App, AppWithCounts, JournalPage, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
 import { headOf } from '../src/update/checkout';
-import { fakeLauncher, fakePrHost, runCli, tempDir, testStore } from './helpers';
+import { agent, fakeLauncher, fakePrHost, runCli, tempDir, testStore } from './helpers';
 import { push, repos } from './repos';
 
 const prHost = fakePrHost();
@@ -196,6 +197,33 @@ describe('HTTP API', () => {
     await api('DELETE', '/api/tickets/THERE-2');
     await api('DELETE', '/api/apps/here');
     await api('DELETE', '/api/apps/there');
+  });
+
+  test('handles the request of an agent, with the comment the owner leaves or none', async () => {
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With requests' });
+    const worded = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket' }, agent('s1'));
+    const silent = addEntry(store, id, { kind: 'request', title: 'Rotate the key' }, agent('s1'));
+    const calling = await api<TicketSummary[]>('GET', '/api/tickets?requests=open');
+    expect(calling).toMatchObject([{ id, openRequests: 2 }]);
+
+    const comment = { kind: 'comment', title: 'Deleted', body: '0.83 TB freed.' };
+    const handled = await api<TicketEvent>('POST', `/api/requests/${worded.id}/handle`, comment);
+    expect(handled).toMatchObject({ id: worded.id, handled: { by: 'user' } });
+    await api<TicketEvent>('POST', `/api/requests/${silent.id}/handle`, { kind: 'comment', title: '' });
+
+    const detail = await api<TicketDetail>('GET', `/api/tickets/${id}`);
+    expect(detail.events.slice(-3).map((event) => [event.kind, event.title])).toEqual([
+      ['comment', 'Deleted'],
+      ['system', 'Request handled: Delete the old bucket'],
+      ['system', 'Request handled: Rotate the key'],
+    ]);
+    expect(await api<TicketSummary[]>('GET', '/api/tickets?requests=open')).toEqual([]);
+    const again = await fetch(`${base}/api/requests/${worded.id}/handle`, {
+      method: 'POST',
+      body: '{"kind":"comment","title":"Twice"}',
+    });
+    expect(again.status).toBe(409);
+    expect((await api<TicketDetail>('GET', `/api/tickets/${id}`)).events).toHaveLength(detail.events.length);
   });
 
   test('creates and edits private apps', async () => {

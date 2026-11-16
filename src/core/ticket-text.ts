@@ -83,9 +83,15 @@ function timelineHeader(shown: number, total: number): string {
 }
 
 function eventLines(event: TicketEvent, home: string): string[] {
-  const head = `#${event.id} ${shortDate(event.createdAt)} ${event.kind} (${event.author}) ${event.title}`;
+  const head = `#${event.id} ${shortDate(event.createdAt)} ${kindLabel(event)} (${event.author}) ${event.title}`;
   const body = event.body.trim() ? event.body.trim().split('\n').map(indent) : [];
   return [head, ...body, ...event.artifacts.map((artifact) => indent(artifactLine(artifact, home)))];
+}
+
+// A request says whether it still calls for the owner.
+function kindLabel(event: TicketEvent): string {
+  if (event.kind !== 'request') return event.kind;
+  return event.handled ? `request, handled by ${event.handled.by}` : 'request, open';
 }
 
 // Local time, MM-DD HH:mm.

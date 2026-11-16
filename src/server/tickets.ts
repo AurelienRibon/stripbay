@@ -1,10 +1,13 @@
 import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
 import { USER } from '../core/context';
+import { writeTx, type Store } from '../core/db';
 import { failureDetail, recordJournal } from '../core/docket-journal';
 import { DocketError } from '../core/errors';
-import { addEntry } from '../core/journal';
+import { getEvent } from '../core/events';
+import { addEntry, type NewEntry } from '../core/journal';
 import { moveTicket } from '../core/move';
+import { handleRequest, isOpenRequest } from '../core/requests';
 import {
   createTicket,
   deleteTicket,
@@ -13,7 +16,7 @@ import {
   updateTicket,
   type TicketFilter,
 } from '../core/tickets';
-import { TICKET_STATUSES, TICKET_TYPES } from '../core/types';
+import { TICKET_STATUSES, TICKET_TYPES, type TicketEvent } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { guarded, json, type ServerContext } from './http';
 import { parseNewEntry, parseNewTicketRequest, parseTicketMove, parseTicketPatch } from './input';
@@ -62,7 +65,25 @@ export function ticketRoutes(ctx: ServerContext) {
         json(addEntry(store, req.params.id, await parseNewEntry(req), USER), 201),
       ),
     },
+    // The owner did what an agent requested, or says why not. The body is the comment he leaves with it, as for
+    // an entry, its title empty when he has nothing to say.
+    '/api/requests/:id/handle': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/requests/:id/handle'>) =>
+        json(handleAsOwner(store, Number(req.params.id), await parseNewEntry(req))),
+      ),
+    },
   };
+}
+
+// The owner's words are a comment written just before the request is handled, in one write: the claim of the
+// agent tells it both at once.
+function handleAsOwner(store: Store, requestId: number, words: NewEntry): TicketEvent {
+  return writeTx(store, () => {
+    const request = getEvent(store, requestId);
+    const said = words.title.trim() !== '' || (words.attachments ?? []).length > 0;
+    if (said && isOpenRequest(request)) addEntry(store, request.ticketId, { ...words, kind: 'comment' }, USER);
+    return handleRequest(store, requestId, USER);
+  });
 }
 
 // The owner just approved the ticket: its pull requests are merged now, not at the next sync.
@@ -80,7 +101,7 @@ function journalFailure(ctx: ServerContext, ticketId: string, title: string): (e
     recordJournal(ctx.store, { source: 'prs', kind: 'problem', title, detail: failureDetail(error), ticketId });
 }
 
-// ?app=&status=a,b&type=&tag=&q=&open=1&merge=blocked
+// ?app=&status=a,b&type=&tag=&q=&open=1&merge=blocked&requests=open
 function ticketFilter(ctx: ServerContext, url: URL): TicketFilter {
   const param = (name: string) => url.searchParams.get(name) || undefined;
   const app = param('app');
@@ -95,5 +116,6 @@ function ticketFilter(ctx: ServerContext, url: URL): TicketFilter {
     search: param('q'),
     openOnly: param('open') === '1',
     mergeBlocked: param('merge') === 'blocked',
+    requesting: param('requests') === 'open',
   };
 }

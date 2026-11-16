@@ -494,7 +494,7 @@ describe('what GitHub says of a pull request', () => {
         `    artifact: ci-test-abc123.txt (file) "End of the log of test" → ${log}`,
         '    → The end of the log of each failed job is attached. Fix the cause on the branch of the PR and push.',
         '    → A job that only reports another failure: skip it. A flake unrelated to your diff: gh run rerun ' +
-          '<run> --failed once, docket ask if it fails again.',
+          '<run> --failed once, docket blocked if it fails again.',
         `${id}: PR #1: review from ada (commented, 1 comment): Looks odd (${PR_1}#R1)`,
         '    Looks odd',
         '    ',
@@ -507,7 +507,7 @@ describe('what GitHub says of a pull request', () => {
           'hypothetical edge cases and speculative abstractions. Commit and push.',
         '    → Then docket resolve <thread>... "<two sentences at most, in English: what you did, or why not>": ' +
           'Docket signs the reply, gives none to a bot, and resolves the threads.',
-        '    → A real design disagreement with a colleague: leave the thread open, docket ask the owner.',
+        '    → A real design disagreement with a colleague: leave the thread open, docket blocked asks the owner.',
         '',
       ].join('\n'),
     );

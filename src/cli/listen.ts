@@ -163,6 +163,7 @@ export function hintLine(hint: string): string {
 // paths of attached files, indented.
 function actionLines(action: OwnerAction, home: string): string[] {
   if (action.journaled) return journaledLines(action, action.journaled, home);
+  if (action.kind === 'handled') return handledLines(action, home);
   const head = `${action.ticketId} ${actionLabel(action)}`;
   const { comment } = action;
   const texts = [comment?.body.trim() ?? '', action.note].filter(Boolean).flatMap((text) => text.split('\n'));
@@ -179,6 +180,13 @@ function journaledLines(action: OwnerAction, event: TicketEvent, home: string): 
   const { text } = splitNewsBody(event.body);
   const artifacts = event.artifacts.map((artifact) => artifactLine(artifact, home));
   return [head, ...[...(text ? text.split('\n') : []), ...artifacts].map(indent)];
+}
+
+// "STOIC-7 request handled: <its title>", then what the owner wrote about it and the paths of his files, indented.
+function handledLines({ ticketId, comment, note }: OwnerAction, home: string): string[] {
+  const words = comment ? [comment.title, ...comment.body.trim().split('\n')].filter(Boolean) : [];
+  const artifacts = (comment?.artifacts ?? []).map((artifact) => artifactLine(artifact, home));
+  return [`${ticketId} request handled: ${note}`, ...[...words, ...artifacts].map(indent)];
 }
 
 function actionLabel({ kind, change }: OwnerAction): string {
@@ -215,7 +223,7 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
   'ci failed': [
     'The end of the log of each failed job is attached. Fix the cause on the branch of the PR and push.',
     'A job that only reports another failure: skip it. A flake unrelated to your diff: gh run rerun <run> ' +
-      '--failed once, docket ask if it fails again.',
+      '--failed once, docket blocked if it fails again.',
   ],
   conflict: ['Merge the default branch into the branch of the PR, resolve and push.'],
   feedback: [
@@ -223,10 +231,14 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
       'hypothetical edge cases and speculative abstractions. Commit and push.',
     'Then docket resolve <thread>... "<two sentences at most, in English: what you did, or why not>": Docket ' +
       'signs the reply, gives none to a bot, and resolves the threads.',
-    'A real design disagreement with a colleague: leave the thread open, docket ask the owner.',
+    'A real design disagreement with a colleague: leave the thread open, docket blocked asks the owner.',
   ],
   'sent back': OWNER_WORDS,
   answered: OWNER_WORDS,
+  handled: [
+    'The owner did what you requested, or says why not: take it into account and carry on.',
+    'It changes work you already handed over: docket status <id> doing, then docket done again.',
+  ],
   comment: OWNER_WORDS,
   dropped: [
     'Stop working on it and stop its preview. Docket removes the worktree of its closed PR and keeps the ' +

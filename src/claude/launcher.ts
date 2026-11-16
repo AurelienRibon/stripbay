@@ -18,7 +18,7 @@ const TIMEOUT_MS = 30_000;
 const LISTED_WITHIN_MS = 5000;
 const LIST_EVERY_MS = 250;
 // Tools of no use to a session nobody sits in front of. Their definitions would be read again at each
-// turn: close to a quarter of the context it starts with. A question goes through `docket ask`, and Docket
+// turn: close to a quarter of the context it starts with. A question goes through `docket blocked`, and Docket
 // notifies the owner itself.
 const AUTO_MODE = ['--permission-mode', 'auto'];
 // A background session wakes up with the options it was started with, and any option given starts a copy of

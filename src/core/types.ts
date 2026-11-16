@@ -19,7 +19,8 @@ export type Priority = (typeof PRIORITIES)[number];
 // progress: a major step was completed.
 // problem / solution: something went wrong / how it was resolved.
 // decision: a choice the user should know about.
-// question: the agent needs the user (moves the ticket to blocked).
+// question: the agent cannot go on without the user (moves the ticket to blocked).
+// request: the agent needs the user for one thing and goes on with the rest (the ticket keeps its status).
 // comment: written by the user, from the UI.
 // summary: final report when the agent hands the ticket over for review.
 // system: automatic entries (created, claimed, status changes).
@@ -29,6 +30,7 @@ export const EVENT_KINDS = [
   'solution',
   'decision',
   'question',
+  'request',
   'comment',
   'summary',
   'system',
@@ -84,6 +86,7 @@ export interface AppTag {
 export interface AppWithCounts extends App {
   counts: Record<TicketStatus, number>;
   unmerged: number; // approved tickets with a pull request Docket could not merge and no agent is fixing
+  requests: number; // requests of agents still calling for the owner, on its tickets
   working: number; // agents working on a turn right now, as counted by workingByApp
   formerPrefixes: string[]; // prefixes the app's tickets had before a rename, still found by them
   tagCounts: Record<string, number>; // how many tickets carry each of its tags, absent when none
@@ -176,6 +179,7 @@ export interface TicketSummary extends Ticket {
   eventCount: number; // journal entries, system events excluded
   artifactCount: number;
   lastEvent: Pick<TicketEvent, 'kind' | 'title' | 'createdAt'> | null; // last journal entry, system events excluded
+  openRequests: number; // requests of its agent still calling for the owner
   sessions: TicketSession[];
   prs: PullRequest[];
   rewriting: boolean; // new, it waits for a language model to rewrite it
@@ -269,6 +273,13 @@ export interface TicketEvent {
   sessionId: string | null;
   artifacts: Artifact[];
   createdAt: string;
+  handled: RequestEnd | null; // of a request: how it ended, null while it calls for the owner
+}
+
+// The end of a request: the owner did what it asked or said why not, or the agent no longer needs him.
+export interface RequestEnd {
+  at: string;
+  by: Author;
 }
 
 // An artifact always belongs to one event, so it is tied to a step of the work.
@@ -492,10 +503,12 @@ export interface UpdateStatus {
 
 // approved: review → done, left out when it says nothing and Docket has a pull request to merge for it.
 // sent back: review → todo. answered: blocked → todo with a comment.
+// handled: the owner ended a request of the agent, with or without words.
 // dropped: any → dropped. status: any other status change. comment: the owner's words alone.
 // merged / merge blocked: what Docket did with a pull request of an approved ticket.
 // ci failed / conflict / feedback: what Docket read on GitHub about a pull request of the ticket.
-export type OwnerActionKind = 'approved' | 'sent back' | 'answered' | 'dropped' | 'status' | 'comment' | PrEventKind;
+export type OwnerActionKind =
+  'approved' | 'sent back' | 'answered' | 'handled' | 'dropped' | 'status' | 'comment' | PrEventKind;
 
 // What Docket journals about a pull request, on its tickets.
 export type PrEventKind = 'merged' | 'merge blocked' | 'ci failed' | 'conflict' | 'feedback';
@@ -504,8 +517,10 @@ export interface OwnerAction {
   ticketId: string;
   kind: OwnerActionKind;
   change: StatusChange | null; // null for a comment alone
-  comment: TicketEvent | null; // the owner's comment, alone or written just before the status change
-  note: string; // note of the status change (`docket status --note`), or what Docket journaled: may be empty
+  comment: TicketEvent | null; // the owner's comment, alone or written just before the status change or the handling
+  // Note of the status change (`docket status --note`), title of the request handled, or what Docket journaled:
+  // may be empty.
+  note: string;
   journaled: TicketEvent | null; // the event of an action of Docket's own, with what was written and its files
 }
 

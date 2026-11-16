@@ -18,8 +18,11 @@ Agent workflow
   docket next --claim               or reserve the most urgent todo ticket of this app, then docket claim it
   docket log STOIC-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
   docket log STOIC-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
-  docket ask STOIC-12 "Drop Safari 15 support?"
-                                    ticket becomes blocked until the owner answers
+  docket blocked STOIC-12 "Drop Safari 15 support?"
+                                    you cannot go on without the owner: the ticket is blocked until he answers
+  docket request STOIC-12 "Delete the old bucket by hand" --body "My sandbox refuses: s5cmd rm 's3://tmp/old/*'"
+                                    only the owner can do or allow one thing, and the rest goes on: he is
+                                    called, the ticket stays yours
   docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --pr "Debounce the chart switch"
                                     from your worktree: pushes the branch, opens its pull request, final
                                     summary; ticket goes to review, the owner closes it
@@ -122,7 +125,8 @@ const ENTRIES: HelpEntry[] = [
       'pull requests stand is printed: state, CI, conflict, and the review threads still to resolve, whole.',
       'Refused when another running session holds a ticket: take another one. --force takes it over, only',
       'when the user asked you to: that session is told and stops listening on it.',
-      'Then it stays open. Owner actions: comment, send back, answer, approve, drop, any status change. A',
+      'Then it stays open. Owner actions: comment, send back, answer, approve, drop, any status change, a request',
+      'of yours he handled. A',
       'ticket he hands back with words (comment, send back, answer) moves to doing for you at once.',
       'While Docket has a pull request of an approved ticket to merge, the approval is not reported alone:',
       'one line tells it with the merge ("STOIC-12 approved, PR #214 merged"), or with why the merge is blocked',
@@ -155,17 +159,37 @@ const ENTRIES: HelpEntry[] = [
     about: 'Journal a major step, with its evidence.',
     notes: [
       'Example: docket log STOIC-12 problem "Safari ignores the resize event" --attach safari.mov',
-      'log, ask, done and status are refused on a ticket another running session holds:',
+      'log, blocked, request, done and status are refused on a ticket another running session holds:',
       'comment instead. --force only if the user asked you to take that ticket over.',
     ],
   },
   {
-    command: 'ask',
+    command: 'blocked',
     usage: [
-      'docket ask <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]... [--force]',
+      'docket blocked <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
+      '           [--force]',
     ],
-    about: 'Ask the owner a question. The ticket moves to blocked until answered.',
-    notes: ['The answer comes through your docket claim, and the ticket is yours again, in doing.'],
+    about: 'You cannot go on without the owner: ask him. The ticket moves to blocked until answered.',
+    notes: [
+      'The answer comes through your docket claim, and the ticket is yours again, in doing.',
+      'Work left that does not depend on the answer: docket request instead, and go on.',
+    ],
+  },
+  {
+    command: 'request',
+    usage: [
+      'docket request <id> "<what you need>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
+      '           [--force]',
+      'docket request <id> --close <request> ["<what unblocked you>"] [--force]',
+    ],
+    about: 'Call the owner for one thing only he can do or allow, while you go on with the rest.',
+    notes: [
+      'A command your sandbox refuses, a secret, an access: the body gives the exact command or step, and what it',
+      'unblocks. The ticket keeps its status and stays yours, and shows a raised hand until the request is handled.',
+      'The owner handles it from the UI (your docket claim tells you, with what he says), or lets you do it from',
+      'your session: then close it yourself with --close and its number, as docket request printed it.',
+      'Example: docket request STOIC-12 --close 2041 "Allowed in the session, the bucket is deleted"',
+    ],
   },
   {
     command: 'done',
@@ -304,6 +328,9 @@ const ENTRIES: HelpEntry[] = [
 
 const OUTRO = 'Data: $DOCKET_HOME (default ~/.docket). Web UI: http://localhost:7878/t/<id>.';
 
+// Commands that changed name, still called by sessions that read the skill before.
+const FORMER_NAMES: Record<string, string> = { ask: 'blocked' };
+
 export function helpText(command?: string): string {
   if (!command) return [INTRO, '', 'Commands', ...ENTRIES.flatMap(summaryLines), '', OUTRO].join('\n');
   return summaryLines(findEntry(command)).join('\n');
@@ -316,7 +343,8 @@ export function usageOf(command: string): string {
 }
 
 function findEntry(command: string): HelpEntry {
-  const entry = ENTRIES.find((candidate) => candidate.command === command);
+  const name = FORMER_NAMES[command] ?? command;
+  const entry = ENTRIES.find((candidate) => candidate.command === name);
   if (!entry) throw new DocketError('invalid', `Unknown command "${command}", run "docket help"`);
   return entry;
 }

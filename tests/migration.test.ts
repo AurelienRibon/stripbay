@@ -7,6 +7,9 @@ import { getApp, updateApp } from '../src/core/apps';
 import { USER } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
 import { listJournal, recordJournal } from '../src/core/docket-journal';
+import { listEvents } from '../src/core/events';
+import { addEntry } from '../src/core/journal';
+import { handleRequest } from '../src/core/requests';
 import { ticketPrs } from '../src/core/prs';
 import { dueAgents } from '../src/core/pending-agent';
 import { pendingRewrites } from '../src/core/rewrite';
@@ -15,9 +18,9 @@ import { listeningSince } from '../src/core/listeners';
 import { seenEventId, ticketSessions } from '../src/core/sessions';
 import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
-import { runCli, tempDir } from './helpers';
+import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 18;
+const CURRENT_VERSION = 19;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -413,6 +416,28 @@ describe('schema upgrade', () => {
     expect(listJournal(store, { limit: 10 })).toEqual([]);
     recordJournal(store, { source: 'agents', kind: 'action', title: 'Launched', ticketId: 'STOIC-1' });
     expect(listJournal(store, { limit: 10 })).toMatchObject([{ ticketId: 'STOIC-1', ticketTitle: 'Old ticket' }]);
+  });
+
+  test('keeps the timeline of a version 18 database, where an agent can now make requests', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v18.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 18');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'blocked', 'high', 'Old ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO events (ticket_id, kind, author, title, created_at)
+             VALUES ('STOIC-1', 'question', 'agent', 'Blue or green?', '2026-01-01T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(listEvents(store, 'STOIC-1')).toMatchObject([{ kind: 'question', title: 'Blue or green?', handled: null }]);
+    const request = addEntry(store, 'STOIC-1', { kind: 'request', title: 'A key' }, agent('s1'));
+    expect(handleRequest(store, request.id, USER).handled?.by).toBe('user');
+    expect(getTicket(store, 'STOIC-1').status).toBe('blocked');
   });
 
   test.each([1, 2, 3] as const)(

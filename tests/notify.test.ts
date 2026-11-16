@@ -23,12 +23,15 @@ describe('notifications', () => {
     hub.notify();
     expect(notices).toEqual([]);
 
+    addEntry(store, id, { kind: 'request', title: 'Allow the deploy command' }, agent('s1'));
+    hub.notify();
     addEntry(store, id, { kind: 'question', title: 'Dark mode too?' }, agent('s1'));
     hub.notify();
     addEntry(store, id, { kind: 'summary', title: 'Fixed the glitch' }, agent('s1'));
     hub.notify();
     hub.notify();
     expect(notices.map((notice) => [notice.subtitle, notice.body])).toEqual([
+      [`${id} needs you`, 'Allow the deploy command'],
       [`${id} needs your answer`, 'Dark mode too?'],
       [`${id} is ready for review`, 'Fixed the glitch'],
     ]);

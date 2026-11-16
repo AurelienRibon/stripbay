@@ -6,7 +6,7 @@ import { claim, next } from './claim';
 import { journal } from './docket-journal';
 import { edit, move, rm, status } from './edit';
 import { helpText } from './help';
-import { ask, comment, done, log } from './journal';
+import { blocked, comment, done, log, request } from './journal';
 import { list } from './list';
 import { pr } from './pr';
 import { resolve } from './resolve';
@@ -24,7 +24,9 @@ const COMMANDS = new Map<string, Command>([
   ['next', next],
   ['claim', claim],
   ['log', log],
-  ['ask', ask],
+  ['blocked', blocked],
+  ['ask', blocked], // its former name: sessions that read the skill before the change still call it
+  ['request', request],
   ['done', done],
   ['pr', pr],
   ['resolve', resolve],

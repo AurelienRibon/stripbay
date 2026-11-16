@@ -1,9 +1,11 @@
 import { checkNotHeld } from '../core/claim';
 import { readCaller } from '../core/context';
 import { nowIso, openStore, writeTx } from '../core/db';
+import { DocketError } from '../core/errors';
 import { addEntry } from '../core/journal';
 import { readLiveSessions } from '../core/live';
 import { linkPr } from '../core/prs';
+import { handleRequest, openRequests } from '../core/requests';
 import { getTicket } from '../core/tickets';
 import type { EventKind, TicketEvent } from '../core/types';
 import { parseEnum } from '../core/validate';
@@ -18,6 +20,7 @@ const ENTRY_OPTIONS = { ...BODY_OPTIONS, ...ATTACH_OPTIONS } as const;
 // Journal entries that move the work forward belong to the session holding the ticket.
 const HELD_OPTIONS = { ...ENTRY_OPTIONS, force: { type: 'boolean' } } as const;
 const PR_OPTIONS = { pr: { type: 'string' }, 'pr-file': { type: 'string' } } as const;
+const REQUEST_OPTIONS = { ...HELD_OPTIONS, close: { type: 'string' } } as const;
 
 // docket log <id> <kind> "<title>" [--body|--body-file] [--attach]... [--link]... [--force]
 export async function log(args: string[]): Promise<string> {
@@ -28,12 +31,29 @@ export async function log(args: string[]): Promise<string> {
   return `Logged ${kind} #${event.id} on ${event.ticketId}${artifactNote(event)}`;
 }
 
-// docket ask <id> "<question>" ... [--force]
-export async function ask(args: string[]): Promise<string> {
+// docket blocked <id> "<question>" ... [--force]
+export async function blocked(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, HELD_OPTIONS);
-  expectPositionals('ask', positionals, 2, 2);
+  expectPositionals('blocked', positionals, 2, 2);
   const event = await writeEntry(arg(positionals, 0), 'question', arg(positionals, 1), values);
   return `Asked on ${event.ticketId} (#${event.id}), the ticket is blocked until the owner answers`;
+}
+
+// docket request <id> "<what you need>" ... [--force]
+// docket request <id> --close <request> ["<what unblocked it>"] [--force]
+export async function request(args: string[]): Promise<string> {
+  const { values, positionals } = parseCommand(args, REQUEST_OPTIONS);
+  if (values.close !== undefined) {
+    expectPositionals('request', positionals, 1, 2);
+    return closeRequest(arg(positionals, 0), values.close, positionals[1] ?? '', values.force ?? false);
+  }
+  expectPositionals('request', positionals, 2, 2);
+  const event = await writeEntry(arg(positionals, 0), 'request', arg(positionals, 1), values);
+  const { ticketId, id } = event;
+  return [
+    `Requested on ${ticketId} (#${id}${artifactNote(event)}): the owner is called, the ticket stays yours, carry on.`,
+    `Once you no longer need him for it: docket request ${ticketId} --close ${id} "<what unblocked you>"`,
+  ].join('\n');
 }
 
 // docket done <id> "<summary>" ... [--pr "<title>\n\n<description>" | --pr-file <path|->] [--force]
@@ -84,6 +104,24 @@ async function writeEntry(
     if (prUrl) linkPr(store, ticket.id, prUrl, caller, nowIso());
     return addEntry(store, id, entry, caller);
   });
+}
+
+// The agent no longer needs the owner for a request of its own: he allowed it in its session, or it found
+// another way.
+function closeRequest(id: string, ref: string, note: string, force: boolean): string {
+  const store = openStore();
+  const live = readLiveSessions();
+  const caller = readCaller(live);
+  const ticket = getTicket(store, id);
+  checkNotHeld(store, ticket.id, caller, live, force);
+  const open = openRequests(store, ticket.id);
+  const request = open.find((event) => String(event.id) === ref.replace(/^#/, ''));
+  if (!request) {
+    const listed = open.map((event) => `#${event.id} "${event.title}"`).join(', ');
+    throw new DocketError('invalid', `${ref} is not an open request of ${ticket.id}: ${listed || 'it has none'}`);
+  }
+  handleRequest(store, request.id, caller, note);
+  return `Request #${request.id} of ${ticket.id} closed`;
 }
 
 // Fails before anything is pushed for a ticket that does not exist, or that another running session holds.
