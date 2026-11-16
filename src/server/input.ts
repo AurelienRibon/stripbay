@@ -6,6 +6,7 @@ import {
   AGENT_MODELS,
   EVENT_KINDS,
   PRIORITIES,
+  TERMINAL_APPS,
   TICKET_STATUSES,
   TICKET_TYPES,
   VOICE_MODELS,
@@ -15,6 +16,7 @@ import {
   type NewApp,
   type NewTicket,
   type TagEdit,
+  type TerminalPatch,
   type TicketMove,
   type TicketPatch,
   type VoicePatch,
@@ -101,6 +103,10 @@ export function parseVoicePatch(body: unknown): VoicePatch {
     apiKeys: optVoiceKeys(fields, 'apiKeys'),
     keywords: optList(fields, 'keywords'),
   };
+}
+
+export function parseTerminalPatch(body: unknown): TerminalPatch {
+  return { chosen: parseEnum(text(asFields(body), 'chosen'), TERMINAL_APPS, 'chosen') };
 }
 
 // Multipart with the recording in an `audio` file.

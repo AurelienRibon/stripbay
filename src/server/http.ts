@@ -6,6 +6,7 @@ import { DocketError, JournaledError, type ErrorKind } from '../core/errors';
 import type { AgentLauncher } from '../core/launch';
 import type { LiveMap } from '../core/live';
 import type { TicketRewriter } from '../core/rewrite';
+import type { TerminalHost } from '../core/terminal';
 import type { Transcriber } from '../core/voice';
 import type { ChangeHub } from './changes';
 import type { LoopBoard } from './loops';
@@ -26,6 +27,7 @@ export interface ServerContext {
   resuming: Set<string>; // ids of the sessions being resumed: a second resume would start a copy
   updater: Updater | null; // null leaves the server on the code it started with
   transcriber: Transcriber | null; // null turns no dictation into text
+  terminals: TerminalHost | null; // null opens no terminal
   loops: LoopBoard; // the work the server repeats on its own, and when it last ran
   webDist: string;
 }
