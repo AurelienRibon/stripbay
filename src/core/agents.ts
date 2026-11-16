@@ -31,7 +31,7 @@ export function listAgents(store: Store, live: LiveMap, now: number = Date.now()
 // Agents page shows it in.
 export function workingByApp(store: Store, live: LiveMap): Map<string, number> {
   const busy = [...live.values()].filter((session) => session.status === BUSY);
-  const firstApps = firstTicketApps(store, busy.map((session) => session.sessionId));
+  const firstApps = firstTicketApps(store, busy.map(({ sessionId }) => sessionId));
   const counts = new Map<string, number>();
   for (const { sessionId, cwd } of busy) {
     const app = agentApp(store, firstApps.get(sessionId), cwd);

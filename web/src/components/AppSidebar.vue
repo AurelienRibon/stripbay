@@ -83,7 +83,7 @@ const litApp = computed(() =>
         :class="{ active: app.key === litApp }"
         :title="app.name"
       >
-        <AppDot :color="app.color" class="item-icon" />
+        <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
         <span class="item-name truncate">{{ app.name }}</span>
         <span v-if="needsYouCount(app)" class="marker" :title="`${needsYouCount(app)} need you`" />
         <span class="count num">{{ openCount(app) || '' }}</span>
@@ -231,11 +231,6 @@ const litApp = computed(() =>
 .item-icon {
   width: 16px;
   height: 16px;
-  margin: 0 4px;
-}
-
-svg.item-icon {
-  margin: 0;
 }
 
 .item-name {
