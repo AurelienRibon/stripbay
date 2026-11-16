@@ -17,7 +17,8 @@ import { holdPage } from '../composables/pageReady';
 import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
-import { attempt } from '../composables/toast';
+import { attempt, showToast } from '../composables/toast';
+import { copyText } from '../composables/clipboard';
 import { addEntry, fetchTicket, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
@@ -101,6 +102,10 @@ function openArtifact(artifact: Artifact): void {
   else if (artifact.kind === 'link') window.open(artifact.url, '_blank', 'noopener');
   else window.location.assign(artifact.url);
 }
+
+async function copyId(id: string): Promise<void> {
+  if (await copyText(id)) showToast(`Copied ${id}`);
+}
 </script>
 
 <template>
@@ -152,7 +157,9 @@ function openArtifact(artifact: Artifact): void {
               {{ app.name }}
             </RouterLink>
             <span class="sep">/</span>
-            <span class="num id">{{ ticket.id }}</span>
+            <button type="button" class="num id" :title="`Copy ${ticket.id}`" @click="copyId(ticket.id)">
+              {{ ticket.id }}
+            </button>
           </nav>
           <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
           <div class="fields">
@@ -340,6 +347,20 @@ function openArtifact(artifact: Artifact): void {
 
 .sep {
   color: var(--ink-4);
+}
+
+/* Double-clicking the id selects half of it, at the hyphen: a click copies it whole. */
+.id {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.id:hover {
+  color: var(--ink);
 }
 
 .fields {
