@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { takeDictateOnOpen } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
 import { visibleApps, visibleAppsByKey } from '../composables/privacy';
-import { showToast } from '../composables/toast';
+import { showTicketToast } from '../composables/toast';
 import AppDot from './AppDot.vue';
 import ModalDialog from './ModalDialog.vue';
 import QuickAdd from './QuickAdd.vue';
@@ -39,7 +39,7 @@ function pick(key: string): void {
 function onCreated(id: string): void {
   chosenApp.value = null;
   overlay.close();
-  showToast(`${id} added`, 'info', `/t/${id}`);
+  showTicketToast(id, 'added');
 }
 
 function appOnScreen(): string {

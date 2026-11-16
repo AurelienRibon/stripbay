@@ -1,120 +1,204 @@
 <script setup lang="ts">
-import { CircleAlert, Info, X } from 'lucide-vue-next';
-import { dismissToast, toasts } from '../composables/toast';
+import { ChevronRight, CircleAlert, Info } from 'lucide-vue-next';
+import { computed, onBeforeUpdate, onUpdated, ref } from 'vue';
+import { RouterLink } from 'vue-router';
+import { visibleAppOfTicketId } from '../composables/privacy';
+import { dismissToast, holdToasts, releaseToasts, toasts, type Toast } from '../composables/toast';
+import { appear, lineIn, lineOut, resizeFrom, shake, stopVanishing, vanish } from '../lib/island';
+import AppDot from './AppDot.vue';
+
+// The toasts share one dark island at the top center of the page, a line each, the newest on top. The island
+// changes shape as they come and go, a toast about a ticket already there updates its line, and the pointer on
+// the island holds them all.
+const island = ref<HTMLElement>();
+const lines = computed(() => [...toasts.value].reverse().map((toast) => ({ toast, color: appColor(toast) })));
+
+// Its size before an update, to glide to the one after. Null while it is hidden: the first line makes it appear.
+let before: DOMRect | null = null;
+
+onBeforeUpdate(() => {
+  before = island.value && staying(island.value) > 0 ? island.value.getBoundingClientRect() : null;
+});
+
+onUpdated(() => {
+  if (island.value && before) resizeFrom(island.value, before);
+});
+
+function onEnter(line: Element, done: () => void): void {
+  const box = island.value;
+  if (!box) return done();
+  stopVanishing(box);
+  for (const leaving of box.querySelectorAll('[data-leaving]')) leaving.classList.add('gone');
+  const first = staying(box) === 1;
+  void (first ? appear(box, line) : lineIn(line)).then(done);
+  if (line.classList.contains('error')) shake(box, first ? 560 : 160);
+}
+
+function onLeave(line: Element, done: () => void): void {
+  const box = island.value;
+  if (!box) return done();
+  line.setAttribute('data-leaving', '');
+  if (staying(box) === 0) {
+    releaseToasts(); // gone from under the pointer, which may never leave it
+    return void vanish(box, line).then(done);
+  }
+  void lineOut(line).then(() => {
+    const from = box.getBoundingClientRect();
+    line.classList.add('gone');
+    resizeFrom(box, from);
+    done();
+  });
+}
+
+function appColor(toast: Toast): string | undefined {
+  return toast.ticketId ? visibleAppOfTicketId(toast.ticketId)?.color : undefined;
+}
+
+function staying(box: HTMLElement): number {
+  return box.querySelectorAll('.toast:not([data-leaving])').length;
+}
 </script>
 
 <template>
-  <TransitionGroup tag="div" name="toast" class="toasts" aria-live="polite">
-    <div v-for="toast in toasts" :key="toast.id" :class="['toast', toast.tone, { linked: toast.to }]" role="status">
-      <CircleAlert v-if="toast.tone === 'error'" class="icon" />
-      <Info v-else class="icon" />
-      <RouterLink v-if="toast.to" :to="toast.to" class="message link" @click="dismissToast(toast.id)">
-        {{ toast.message }}
-      </RouterLink>
-      <p v-else class="message">{{ toast.message }}</p>
-      <button
-        type="button"
-        class="dismiss btn btn-ghost btn-sm btn-icon"
-        aria-label="Dismiss"
-        @click="dismissToast(toast.id)"
-      >
-        <X />
-      </button>
+  <div class="band">
+    <div ref="island" class="island" aria-live="polite" @mouseenter="holdToasts" @mouseleave="releaseToasts">
+      <TransitionGroup :css="false" @enter="onEnter" @leave="onLeave">
+        <component
+          :is="toast.to ? RouterLink : 'button'"
+          v-for="{ toast, color } in lines"
+          :key="toast.id"
+          :to="toast.to"
+          :type="toast.to ? undefined : 'button'"
+          :class="['toast', toast.tone]"
+          role="status"
+          @click="dismissToast(toast.id)"
+        >
+          <span class="lead">
+            <CircleAlert v-if="toast.tone === 'error'" />
+            <AppDot v-else-if="color" :color="color" :size="10" />
+            <Info v-else />
+          </span>
+          <span :key="toast.message" class="text">
+            <strong v-if="toast.ticketId" class="ticket">{{ toast.ticketId }}</strong>
+            {{ toast.message }}
+          </span>
+          <ChevronRight v-if="toast.to" class="go" />
+        </component>
+      </TransitionGroup>
     </div>
-  </TransitionGroup>
+  </div>
 </template>
 
 <style scoped>
-.toasts {
+/* Top center of the page, beside the sidebar. The band lets clicks through, only the island takes them. */
+.band {
   position: fixed;
-  right: var(--s5);
-  bottom: var(--s5);
+  top: var(--s3);
+  right: 0;
+  left: var(--sidebar-width);
   z-index: 10;
   display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.island {
+  display: flex;
   flex-direction: column;
-  gap: var(--s2);
-  width: min(400px, calc(100vw - 40px));
+  max-width: min(560px, calc(100% - 40px));
+  padding: 2px 0;
+  border-radius: 20px;
+  background: var(--island);
+  box-shadow:
+    0 0 0 1px var(--island-line),
+    0 8px 24px -8px rgb(0 0 0 / 0.45),
+    0 2px 6px -2px rgb(0 0 0 / 0.2);
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.island:not(:has(.toast)) {
+  display: none;
 }
 
 .toast {
-  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 8px 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-  font-size: var(--text-md);
-}
-
-.message {
-  flex: 1;
-  padding-top: 3px;
-}
-
-.link {
-  color: inherit;
-}
-
-.link:focus-visible {
-  outline: none;
-}
-
-/* Stretched link: the whole toast opens the page, the dismiss button sits above it. */
-.link::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
-.linked {
-  transition:
-    border-color 120ms var(--ease-out),
-    background-color 120ms var(--ease-out);
-}
-
-.linked:hover,
-.linked:has(.link:focus-visible) {
-  border-color: var(--line-strong);
-  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
-}
-
-.linked:has(.link:focus-visible) {
-  box-shadow:
-    var(--shadow-lg),
-    0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
-}
-
-.dismiss {
-  position: relative;
-  z-index: 1;
-}
-
-.icon {
   flex: none;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 8px 14px 8px 12px;
+  border-radius: 16px;
+  color: var(--island-ink-2);
+  font-size: var(--text-md);
+  line-height: 20px;
+  text-align: left;
+  transition: background-color 120ms var(--ease-out);
+}
+
+.toast:hover,
+.toast:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--island-ink) 8%, transparent);
+}
+
+.toast.gone {
+  display: none;
+}
+
+.lead {
+  display: grid;
+  flex: none;
+  place-items: center;
   width: 16px;
-  height: 16px;
-  margin-top: 5px;
-  color: var(--ink-3);
 }
 
-.error .icon {
-  color: var(--red);
+.lead svg {
+  width: 15px;
+  height: 15px;
+  color: var(--island-ink-3);
 }
 
-.toast-enter-active,
-.toast-leave-active {
-  transition:
-    opacity 200ms var(--ease-out),
-    transform 200ms var(--ease-out);
+.error .lead svg,
+.error .text {
+  color: var(--island-red);
 }
 
-.toast-enter-from,
-.toast-leave-to {
+/* Replays when the message changes: the updated line slides in. */
+.text {
+  min-width: 0;
+  animation: swap-in 280ms var(--ease-out);
+}
+
+.ticket {
+  margin-right: 2px;
+  color: var(--island-ink);
+  font-weight: 600;
+}
+
+.go {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  color: var(--island-ink-3);
   opacity: 0;
-  transform: translateY(8px);
+  translate: -4px 0;
+  transition:
+    opacity 160ms var(--ease-out),
+    translate 160ms var(--ease-out);
+}
+
+.toast:hover .go,
+.toast:focus-visible .go {
+  opacity: 1;
+  translate: 0;
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 </style>
