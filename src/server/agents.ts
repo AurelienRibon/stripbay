@@ -3,6 +3,7 @@ import { agentPresets } from '../core/agent-presets';
 import { ticketActivity } from '../core/agent-steps';
 import { nameBranch } from '../core/branch-name';
 import { ticketConversation } from '../core/conversation';
+import { deleteAgent } from '../core/delete-agent';
 import { DocketError } from '../core/errors';
 import { launchAgent, stopAgent } from '../core/launch';
 import { DOCKET, USER, type Caller } from '../core/context';
@@ -38,6 +39,12 @@ export function agentRoutes(ctx: ServerContext) {
     '/api/tickets/:id/sessions/:sessionId/resume': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/resume'>) => {
         const { id } = await resumeOnce(ctx, req.params.id, req.params.sessionId, USER);
+        return json(getTicketDetail(ctx.store, id, ctx.readLive()));
+      }),
+    },
+    '/api/tickets/:id/sessions/:sessionId': {
+      DELETE: guarded(ctx, (req: BunRequest<'/api/tickets/:id/sessions/:sessionId'>) => {
+        const { id } = deleteAgent(ctx.store, req.params.id, req.params.sessionId, ctx.readLive());
         return json(getTicketDetail(ctx.store, id, ctx.readLive()));
       }),
     },

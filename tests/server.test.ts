@@ -359,6 +359,17 @@ describe('HTTP API', () => {
     }
   });
 
+  test('deletes the agent of a ticket once it stopped, which can then move', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'In the wrong app' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    const deleted = await api<TicketDetail>('DELETE', `/api/tickets/${id}/sessions/${sessionId}`);
+    expect(deleted).toMatchObject({ status: 'todo', sessions: [] });
+    expect(deleted.events.at(-1)?.title).toBe(`Agent deleted: ${sessionId}`);
+    expect((await fetch(`${base}/api/tickets/${id}/sessions/${sessionId}`, { method: 'DELETE' })).status).toBe(404);
+  });
+
   test('resumes the session of a ticket that ended, once', async () => {
     updateApp(store, 'stoic', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Left alone' });

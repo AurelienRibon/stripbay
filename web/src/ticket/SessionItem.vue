@@ -12,6 +12,7 @@ import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
 import { sessionPresence } from '../lib/presence';
+import DeleteAgent from './DeleteAgent.vue';
 import ResumeAgent from './ResumeAgent.vue';
 import { resumeCommand, sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
@@ -19,8 +20,8 @@ import StopAgent from './StopAgent.vue';
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state,
 // the API error it stopped on if any, whether it hears the owner (the dot, and a line in words) and, while it
 // runs, the model and effort it thinks with. Then where it works, and last its conversation, a way to resume
-// it when it stopped, the command that resumes it by hand and, in the background, a way to stop it, one action
-// per line. Nothing is cut: a long name or branch wraps.
+// it when it stopped, the command that resumes it by hand, in the background a way to stop it and, once it
+// stopped, a way to forget it, one action per line. Nothing is cut: a long name or branch wraps.
 const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
 
 const command = computed(() => resumeCommand(props.session));
@@ -75,6 +76,7 @@ const conversation = useOverlay('conversation');
       <ResumeAgent v-if="resumable" :session="session" />
       <CopyButton :text="command" label="Copy resume command" :title="command" />
       <span v-if="session.live?.jobId"><StopAgent :session="session" /></span>
+      <span v-if="!session.live"><DeleteAgent :session="session" /></span>
     </div>
   </div>
 </template>
