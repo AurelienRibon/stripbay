@@ -29,8 +29,7 @@ const pivotKind = computed(() => (props.ticket.status === 'blocked' ? 'question'
 const pivot = computed(() => props.ticket.events.findLast((event) => event.kind === pivotKind.value) ?? null);
 
 function openArtifact(artifact: Artifact): void {
-  if (artifact.kind === 'link') window.open(artifact.url, '_blank', 'noopener');
-  else if (artifact.kind === 'file') window.location.assign(artifact.url);
+  if (artifact.kind === 'link' || artifact.kind === 'file') window.open(artifact.url, '_blank', 'noopener');
   else {
     const param = artifact.kind === 'html' ? 'report' : 'media';
     void router.push({ path: `/t/${props.ticket.id}`, query: { [param]: String(artifact.id) } });

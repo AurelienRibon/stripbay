@@ -10,6 +10,7 @@ import TagChip from '../components/TagChip.vue';
 import { appOfTicketId, tagColor } from '../composables/apps';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { STATUS_META } from '../lib/meta';
+import ClampedNote from './ClampedNote.vue';
 
 // An automatic event (created, claimed, status or tags change) as a small muted line on the spine.
 const props = defineProps<{ event: TicketEvent }>();
@@ -68,7 +69,7 @@ function isStatus(value: string): value is TicketStatus {
         <span v-if="who" class="by">{{ who }}</span>
       </template>
       <RelTime :at="event.createdAt" class="time" />
-      <span v-if="news.text" class="note" :title="news.text">{{ injectNonBreakingSpaces(news.text) }}</span>
+      <ClampedNote v-if="news.text" class="note" :text="injectNonBreakingSpaces(news.text)" />
     </span>
   </li>
 </template>
@@ -144,15 +145,10 @@ function isStatus(value: string): value is TicketStatus {
 }
 
 .note {
-  display: -webkit-box;
   flex-basis: 100%;
-  overflow: hidden;
   color: var(--ink-3);
   font-style: italic;
-  white-space: pre-line;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  line-clamp: 6;
+  white-space: pre-line; /* a review keeps its lines: its words, then each thread */
 }
 
 .time {
