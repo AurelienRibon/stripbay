@@ -1,7 +1,7 @@
 import type { AgentStep, AgentStepKind, SessionActivity } from '../../../src/core/types';
 import { duration, secondsAgo } from './time';
 
-// The ticker at the bottom of a ticket's timeline: what the agent holding it does now, under the steps before
+// The ticker at the bottom of a ticket's timeline: what the agent at work on it does now, under the steps before
 // it. Rebuilt at each tick of a one-second clock, so its times move as they are read.
 //
 // It follows the turns of the session. Woken up after a rest, it starts over: the steps of the turns before

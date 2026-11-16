@@ -273,6 +273,7 @@ export interface TicketSession {
   seenEventId: number; // last event `docket claim` reported to the session: the owner's words up to it reached it
   listening: boolean; // a `docket claim` of the session runs on the ticket: the owner's words reach it as they come
   claimed: boolean; // the ticket is in doing for this session
+  claimedElsewhere: boolean; // another ticket is in doing for this session: what it does now is done there
   live: LiveState | null; // null when the session is not running anymore
 }
 
