@@ -23,6 +23,7 @@ export interface DemoSession {
   listening?: true; // its `docket claim` runs: it hears the owner on its open tickets
   setup?: AgentLaunch; // the model and effort a running session thinks with
   stoppedOn?: string; // the API error its last turn ended on: it sits there until it is resumed
+  woken?: true; // busy since a notification woke it up a moment ago, after a rest: nothing done yet
 }
 
 export type Step =
@@ -139,6 +140,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     branch: 'feat/frequences',
     live: 'busy',
     setup: { model: 'claude-haiku-5-5', effort: 'low' },
+    woken: true,
   },
   'card-scan': { name: 'cardslot-holo', app: 'cardslot', branch: 'fix/holo-glare' },
   'card-export': { name: 'cardslot-export', app: 'cardslot', branch: 'feat/collection-export' },

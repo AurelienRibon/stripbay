@@ -6,7 +6,7 @@ import type { LiveMap } from './live';
 import { workedOn } from './sessions';
 import { getTicket } from './tickets';
 import { readFromEnd, transcriptPath } from './transcript-tail';
-import type { AgentStep, AgentStepKind, SessionActivity } from './types';
+import type { AgentStep, AgentStepKind, AgentTurn, SessionActivity } from './types';
 import { isRecord } from './validate';
 
 // What an agent does now, for the ticker at the bottom of its ticket's timeline: its last steps, read from the
@@ -48,22 +48,32 @@ export function ticketActivity(
   }
   const session = live.get(sessionId);
   if (!session) return null;
-  const steps = readSteps(transcriptPath(projectsDir, sessionId, session.cwd));
-  return { status: session.status, apiError: session.apiError, steps };
-}
-
-// The last steps of the transcript, oldest first: the window read grows until it holds enough of them.
-export function readSteps(path: string): AgentStep[] {
-  const lastSteps = (lines: string[], last: boolean): AgentStep[] | null => {
-    const steps = stepsOf(lines).slice(-STEPS);
-    return steps.length === STEPS || last ? steps : null;
+  return {
+    status: session.status,
+    apiError: session.apiError,
+    ...readSteps(transcriptPath(projectsDir, sessionId, session.cwd)),
   };
-  return readFromEnd(path, lastSteps) ?? [];
 }
 
-function stepsOf(lines: string[]): AgentStep[] {
+type StepsRead = Pick<SessionActivity, 'steps' | 'turn'>;
+
+// The last steps of the transcript, oldest first, and the turn they lead to: the window read grows until it
+// holds enough steps.
+export function readSteps(path: string): StepsRead {
+  const lastSteps = (lines: string[], last: boolean): StepsRead | null => {
+    const { steps, turn } = stepsOf(lines);
+    const kept = steps.slice(-STEPS);
+    return kept.length === STEPS || last ? { steps: kept, turn } : null;
+  };
+  return readFromEnd(path, lastSteps) ?? { steps: [], turn: { startedAt: null, endedAt: null } };
+}
+
+// Claude Code opens a turn with the prompt or the notification that wakes the session up, marked with its
+// place among the turns, and closes it with how long it lasted. A turn cut short is never closed.
+function stepsOf(lines: string[]): StepsRead {
   const steps: AgentStep[] = [];
   const running = new Map<string, AgentStep>();
+  let turn: AgentTurn = { startedAt: null, endedAt: null };
   for (const line of lines) {
     const record = parseRecord(line);
     if (!record || record.isSidechain === true) continue;
@@ -71,8 +81,10 @@ function stepsOf(lines: string[]): AgentStep[] {
     const blocks = blocksOf(isRecord(record.message) ? record.message.content : null);
     if (record.type === 'assistant') steps.push(...assistantSteps(record, blocks, at, running));
     if (record.type === 'user') endSteps(blocks, at, running);
+    if (record.type === 'user' && isRecord(record.turnPosition)) turn = { startedAt: at, endedAt: null };
+    if (record.type === 'system' && record.subtype === 'turn_duration') turn = { ...turn, endedAt: at };
   }
-  return steps;
+  return { steps, turn };
 }
 
 function assistantSteps(

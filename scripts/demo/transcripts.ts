@@ -11,6 +11,8 @@ import { isRecord } from '../../src/core/validate';
 // up by the owner's comments. Written where Claude Code writes them: <projects>/<folder of cwd>/<id>.jsonl.
 
 const MINUTE = 60_000;
+// Docket reads only that a record opens a turn, not which one.
+const TURN = { promptIndex: 1, turnIndex: 1 };
 
 interface SessionRow {
   session_id: string;
@@ -33,12 +35,14 @@ interface EventRow {
 
 type JsonRecord = Record<string, unknown>;
 
-// `busy`: the sessions working on a turn right now, whose last tool has no result yet. `setups`: the model and
-// effort each running session answers with. `stoppedOn`: the API error the last turn of a session ended on.
+// `busy`: the sessions working on a turn right now, whose last tool has no result yet. `woken`: those working
+// on a turn a notification just opened, after a rest. `setups`: the model and effort each running session
+// answers with. `stoppedOn`: the API error the last turn of a session ended on.
 export function writeTranscripts(
   store: Store,
   projectsDir: string,
   busy: Set<string>,
+  woken: Set<string>,
   setups: Map<string, AgentSetup>,
   stoppedOn: Map<string, string>,
 ): void {
@@ -50,11 +54,15 @@ export function writeTranscripts(
     .all();
   for (const session of sessions) {
     const path = transcriptPath(projectsDir, session.session_id, session.cwd);
-    const setup = setups.get(session.session_id);
-    const records = [
-      ...transcript(store, session, busy.has(session.session_id)).map((record) => answeredWith(record, setup)),
-      ...outage(session, stoppedOn.get(session.session_id)),
-    ];
+    const id = session.session_id;
+    const setup = setups.get(id);
+    const records = closeTurns(
+      [
+        ...transcript(store, session, busy.has(id), woken.has(id)).map((record) => answeredWith(record, setup)),
+        ...outage(session, stoppedOn.get(id)),
+      ],
+      busy.has(id) || woken.has(id),
+    );
     const lines = records.map((record) =>
       JSON.stringify({ sessionId: session.session_id, cwd: session.cwd, ...record }),
     );
@@ -89,7 +97,7 @@ function outage(session: SessionRow, error: string | undefined): JsonRecord[] {
   return [notification(at, 'Monitor expired after 30m with no events delivered'), apiError(at + 1_000, error)];
 }
 
-function transcript(store: Store, session: SessionRow, busy: boolean): JsonRecord[] {
+function transcript(store: Store, session: SessionRow, busy: boolean, woken: boolean): JsonRecord[] {
   const id = session.ticket_id;
   const start = Date.parse(session.first_seen_at) - 3 * MINUTE;
   const events = store.db
@@ -127,7 +135,24 @@ function transcript(store: Store, session: SessionRow, busy: boolean): JsonRecor
     ...events.flatMap((event) => eventRecords(id, event, session.session_id)),
   ];
   if (busy) records.push(...lastMinutes(session.cwd));
+  if (woken) records.push(notification(Date.now() - 20_000, 'Background command "Build the app" completed'));
   return records;
+}
+
+// Claude Code closes a turn a moment after its last record: before the prompt or the notification that opens
+// the next one, and at the end unless the session works on its last one.
+function closeTurns(records: JsonRecord[], working: boolean): JsonRecord[] {
+  const closed = records.flatMap((record, index) => {
+    const previous = records[index - 1];
+    return previous && isRecord(record.turnPosition) ? [turnEnd(previous), record] : [record];
+  });
+  const last = records.at(-1);
+  return last && !working ? [...closed, turnEnd(last)] : closed;
+}
+
+function turnEnd(after: JsonRecord): JsonRecord {
+  const at = Date.parse(typeof after.timestamp === 'string' ? after.timestamp : '') + 3_000;
+  return { type: 'system', subtype: 'turn_duration', timestamp: iso(at) };
 }
 
 // What a busy session did in its last minutes, up to the tool it runs now: the ticker of its ticket shows them.
@@ -168,8 +193,15 @@ function eventRecords(id: string, event: EventRow, sessionId: string): JsonRecor
   ];
 }
 
+// A prompt and a notification open a turn, marked with its place among the turns.
 function prompt(at: number, text: string): JsonRecord {
-  return { type: 'user', timestamp: iso(at), origin: { kind: 'human' }, message: { role: 'user', content: text } };
+  return {
+    type: 'user',
+    timestamp: iso(at),
+    origin: { kind: 'human' },
+    turnPosition: TURN,
+    message: { role: 'user', content: text },
+  };
 }
 
 // Text Claude Code injects, which the panel skips.
@@ -203,6 +235,7 @@ function notification(at: number, summary: string): JsonRecord {
     type: 'user',
     timestamp: iso(at),
     origin: { kind: 'task-notification' },
+    turnPosition: TURN,
     message: { role: 'user', content: text },
   };
 }

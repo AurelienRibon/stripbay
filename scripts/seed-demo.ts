@@ -65,7 +65,14 @@ await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
 for (const [launch, times] of DEMO_LAUNCHES) for (let i = 0; i < times; i++) recordLaunch(store, launch);
 writeLiveSessions(join(home, 'claude', 'sessions'));
-writeTranscripts(store, join(home, 'claude', 'projects'), busySessions(), sessionSetups(), stoppedSessions());
+writeTranscripts(
+  store,
+  join(home, 'claude', 'projects'),
+  busySessions(),
+  wokenSessions(),
+  sessionSetups(),
+  stoppedSessions(),
+);
 markListening(store);
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
@@ -188,8 +195,14 @@ function markListening(store: Store): void {
 
 function busySessions(): Set<string> {
   return new Set(
-    Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.live === 'busy' ? [sessionId(key)] : [])),
+    Object.entries(DEMO_SESSIONS).flatMap(([key, session]) =>
+      session.live === 'busy' && !session.woken ? [sessionId(key)] : [],
+    ),
   );
+}
+
+function wokenSessions(): Set<string> {
+  return new Set(Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.woken ? [sessionId(key)] : [])));
 }
 
 // The model and effort of the running sessions, told by their transcripts.

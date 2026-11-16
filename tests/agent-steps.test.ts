@@ -24,7 +24,7 @@ describe('agent steps', () => {
       result('t2', '10:00:25'),
       tool('t3', 'Bash', { command: 'bun test' }, '10:00:26'),
     ]);
-    expect(readSteps(path)).toEqual([
+    expect(readSteps(path).steps).toEqual([
       {
         id: 'u-10:00:20',
         kind: 'thought',
@@ -49,14 +49,28 @@ describe('agent steps', () => {
   test('read further back when the end of the transcript holds too few steps', () => {
     const steps = ['a', 'b', 'c', 'd'].map((id) => tool(id, 'Bash', { description: `Step ${id}` }, '10:00:00'));
     const bulky = { type: 'attachment', attachment: { type: 'note', content: 'x'.repeat(200_000) } };
-    expect(readSteps(transcript([...steps, bulky])).map((step) => step.label)).toEqual([
+    expect(readSteps(transcript([...steps, bulky])).steps.map((step) => step.label)).toEqual([
       'Step a',
       'Step b',
       'Step c',
       'Step d',
     ]);
-    expect(readSteps(transcript([steps[0] ?? {}]))).toHaveLength(1);
-    expect(readSteps(join(tempDir(), 'missing.jsonl'))).toEqual([]);
+    expect(readSteps(transcript([steps[0] ?? {}])).steps).toHaveLength(1);
+    expect(readSteps(join(tempDir(), 'missing.jsonl'))).toEqual({
+      steps: [],
+      turn: { startedAt: null, endedAt: null },
+    });
+  });
+
+  test('tell when the latest turn started, and when it ended', () => {
+    const first = [prompt('09:59:00'), tool('t0', 'Bash', { command: 'ls' }, '10:00:00'), result('t0', '10:00:01')];
+    const rested = [...first, turnEnd('10:00:05')];
+    expect(readSteps(transcript(first)).turn).toEqual({ startedAt: at('09:59:00'), endedAt: null });
+    expect(readSteps(transcript(rested)).turn).toEqual({ startedAt: at('09:59:00'), endedAt: at('10:00:05') });
+    const woken = [...rested, { ...prompt('10:15:00'), origin: { kind: 'task-notification' } }];
+    expect(readSteps(transcript(woken)).turn).toEqual({ startedAt: at('10:15:00'), endedAt: null });
+    const subagent = { ...turnEnd('10:15:02'), isSidechain: true };
+    expect(readSteps(transcript([...woken, subagent])).turn.endedAt).toBeNull();
   });
 
   test('follow only a running session that worked on the ticket', () => {
@@ -102,6 +116,16 @@ function tool(id: string, name: string, input: object, time: string): object {
 function result(id: string, time: string, error = false): object {
   const block = { type: 'tool_result', tool_use_id: id, content: 'ok', is_error: error };
   return { type: 'user', timestamp: at(time), message: { role: 'user', content: [block] } };
+}
+
+// What opens a turn: a prompt, or a notification that wakes the session up.
+function prompt(time: string): object {
+  const turnPosition = { promptIndex: 1, turnIndex: 1 };
+  return { type: 'user', timestamp: at(time), turnPosition, message: { role: 'user', content: 'Work on STOIC-1' } };
+}
+
+function turnEnd(time: string): object {
+  return { type: 'system', subtype: 'turn_duration', timestamp: at(time), durationMs: 5000 };
 }
 
 function thinking(ms: number, time: string): object {
