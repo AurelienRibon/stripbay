@@ -213,6 +213,15 @@ const ENTRIES: HelpEntry[] = [
     about: 'Add a comment to the timeline. Open to every session, even on a ticket another one holds.',
   },
   {
+    command: 'move',
+    usage: ['docket move <id> <app>'],
+    about: 'Move a ticket created in the wrong app to the right one, as its next ticket there.',
+    notes: [
+      'Only a ticket nobody worked on yet moves: no agent session, no pull request. Its id changes',
+      '(DOCK-111 becomes STOIC-46) and the former one finds nothing anymore. Tags the app lacks are dropped.',
+    ],
+  },
+  {
     command: 'rm',
     usage: ['docket rm <id> --yes'],
     about: 'Delete a ticket, its timeline and its artifact files.',

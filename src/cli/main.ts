@@ -3,7 +3,7 @@ import { add } from './add';
 import { app, apps } from './apps';
 import { DashValue, HelpRequested, shellWord, type Command } from './args';
 import { claim, next } from './claim';
-import { edit, rm, status } from './edit';
+import { edit, move, rm, status } from './edit';
 import { helpText } from './help';
 import { ask, comment, done, log } from './journal';
 import { list } from './list';
@@ -30,6 +30,7 @@ const COMMANDS = new Map<string, Command>([
   ['status', status],
   ['edit', edit],
   ['comment', comment],
+  ['move', move],
   ['rm', rm],
   ['serve', serve],
   ['open', open],
