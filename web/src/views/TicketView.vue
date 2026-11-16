@@ -165,7 +165,7 @@ function openArtifact(artifact: Artifact): void {
           </div>
         </header>
 
-        <StatusBanner :ticket="ticket" class="banner" />
+        <StatusBanner :ticket="ticket" class="banner" @media="openArtifact" @report="openArtifact" />
 
         <div class="content">
           <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
