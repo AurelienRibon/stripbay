@@ -28,7 +28,21 @@ export function resumeBlocker(
   return null;
 }
 
+// The command that resumes the session by hand, from its folder. It joins one still running in the background.
+export function resumeCommand(session: Pick<TicketSession, 'cwd' | 'sessionId'>): string {
+  return `cd ${shellQuote(session.cwd)} && claude --resume ${shellQuote(session.sessionId)}`;
+}
+
+// A session running in a terminal is in front of its owner already: a second terminal would run a copy of it.
+export function runsInTerminal(session: Pick<TicketSession, 'live'>): boolean {
+  return Boolean(session.live && !session.live.jobId);
+}
+
 // The ticket is approved and Docket could not merge one of its pull requests: an agent has to fix it.
 export function mergeBlocked(ticket: ResumedTicket): boolean {
   return ticket.status === 'done' && ticket.prs.some((pr) => pr.mergeBlocker !== null);
+}
+
+function shellQuote(value: string): string {
+  return /^[\w@%+=:,./~-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
 }

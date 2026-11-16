@@ -1,0 +1,87 @@
+<script setup lang="ts">
+import { useId } from 'vue';
+
+// A box of the Settings page, one per subject: its icon, its title with its state if it has one, what it does, then
+// its parts.
+defineProps<{ title: string; state?: { label: string; on: boolean } }>();
+
+const titleId = useId();
+</script>
+
+<template>
+  <section class="card" :aria-labelledby="titleId">
+    <header class="head">
+      <span class="badge"><slot name="icon" /></span>
+      <div class="intro">
+        <h2 :id="titleId">
+          {{ title }}
+          <span v-if="state" :class="['state', { on: state.on }]">{{ state.label }}</span>
+        </h2>
+        <p><slot name="intro" /></p>
+      </div>
+    </header>
+    <slot />
+  </section>
+</template>
+
+<style scoped>
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  padding: var(--s5) var(--s6) var(--s6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.head {
+  display: flex;
+  gap: var(--s4);
+}
+
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.badge :slotted(svg) {
+  width: 18px;
+  height: 18px;
+}
+
+.intro h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--text-xl);
+}
+
+.intro p {
+  max-width: 60ch;
+  margin-top: 4px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.state.on {
+  background: var(--green-soft);
+  color: var(--green);
+}
+</style>

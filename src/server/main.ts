@@ -8,11 +8,13 @@ import type { AgentLauncher } from '../core/launch';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import type { PrHost } from '../core/pr-sync';
 import type { TicketRewriter } from '../core/rewrite';
+import type { TerminalHost } from '../core/terminal';
 import type { Transcriber } from '../core/voice';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
 import { claudeRewriter } from '../llm/rewriter';
 import { voiceTranscriber } from '../llm/transcriber';
+import { macTerminals } from '../terminal/mac';
 import { selfUpdateRoot } from '../update/checkout';
 import { PREFLIGHT, updateSteps } from '../update/steps';
 import { startUpdater } from '../update/updater';
@@ -31,6 +33,7 @@ import { watchStalled } from './stalled';
 import { watchWorking } from './working';
 import { rewriteNewTickets } from './rewrite';
 import { tidyFinishedWork } from './tidy';
+import { terminalRoutes } from './terminal';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 import { voiceRoutes } from './voice';
@@ -46,6 +49,7 @@ export interface ServerOptions {
   selfUpdateRoot?: string | null; // the checkout this server runs from, kept on origin/main; off when absent
   notifier?: Notifier | null; // tells the owner when an agent hands a ticket over or stops on an error, off when absent
   transcriber?: Transcriber | null; // turns voice dictation into text, off when absent
+  terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
 }
 
 export interface RunningServer {
@@ -85,6 +89,7 @@ export function startServer(options: ServerOptions): RunningServer {
     resuming: new Set(),
     updater,
     transcriber: options.transcriber ?? null,
+    terminals: options.terminals ?? null,
   };
   const server = Bun.serve({
     hostname: '127.0.0.1',
@@ -97,6 +102,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...agentRoutes(ctx),
       ...updateRoutes(ctx),
       ...voiceRoutes(ctx),
+      ...terminalRoutes(ctx),
       ...feedRoutes(ctx),
       ...artifactRoutes(ctx),
     },
@@ -159,6 +165,7 @@ if (import.meta.main) {
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     notifier: systemNotifier(store.home, docketPort()),
     transcriber: voiceTranscriber(store.home),
+    terminals: macTerminals(),
   });
   console.log(`Docket listening on ${server.url}`);
 }

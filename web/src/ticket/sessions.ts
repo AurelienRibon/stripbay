@@ -26,10 +26,6 @@ export function workingSession(sessions: TicketSession[]): TicketSession | null 
   );
 }
 
-export function resumeCommand(session: TicketSession): string {
-  return `cd ${shellQuote(session.cwd)} && claude --resume ${shellQuote(session.sessionId)}`;
-}
-
 // A session was told every event of the ticket up to its cursor. Null when the latest words reached no session
 // and none listens to pass them on.
 export function latestDelivery(events: TicketEvent[], sessions: TicketSession[]): Delivery | null {
@@ -39,8 +35,4 @@ export function latestDelivery(events: TicketEvent[], sessions: TicketSession[])
   if (reached.length) return { eventId: words.id, to: reached, pending: false };
   const listening = sessions.filter((session) => session.listening);
   return listening.length ? { eventId: words.id, to: listening, pending: true } : null;
-}
-
-function shellQuote(value: string): string {
-  return /^[\w@%+=:,./~-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
 }

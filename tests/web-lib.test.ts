@@ -15,7 +15,8 @@ import type {
   TicketSession,
 } from '../src/core/types';
 import { ciRepair, mergeProgress, prFacts, prTone, type Fact } from '../web/src/lib/prs';
-import { latestDelivery, resumeCommand, workingSession } from '../web/src/ticket/sessions';
+import { latestDelivery, workingSession } from '../web/src/ticket/sessions';
+import { resumeCommand } from '../src/core/resume-rules';
 
 describe('web helpers', () => {
   test('the resume command quotes the directory and the session id', () => {

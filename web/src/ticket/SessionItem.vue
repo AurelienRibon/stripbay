@@ -1,27 +1,30 @@
 <script setup lang="ts">
 import { Folder, GitBranch, MessageSquareText, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { resumeBlocker } from '../../../src/core/resume-rules';
+import { resumeBlocker, resumeCommand, runsInTerminal } from '../../../src/core/resume-rules';
 import type { TicketDetail, TicketSession } from '../../../src/core/types';
 import AgentDot from '../components/AgentDot.vue';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
+import { terminal } from '../composables/terminal';
 import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
 import { sessionPresence } from '../lib/presence';
 import DeleteAgent from './DeleteAgent.vue';
+import OpenTerminal from './OpenTerminal.vue';
 import ResumeAgent from './ResumeAgent.vue';
-import { resumeCommand, sessionLabel } from './sessions';
+import { sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state,
 // the API error it stopped on if any, whether it hears the owner (the dot, and a line in words) and, while it
 // runs, the model and effort it thinks with. Then where it works, and last its conversation, the command that
-// resumes it by hand, a way to resume it when it stopped, in the background a way to stop it and, once it
-// stopped, a way to forget it, one action per line. Nothing is cut: a long name or branch wraps.
+// resumes it, in a terminal in one click or by hand, a way to resume it when it stopped, in the background a way
+// to stop it and, once it stopped, a way to forget it, one action per line. Nothing is cut: a long name or branch
+// wraps.
 const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
 
 const command = computed(() => resumeCommand(props.session));
@@ -31,6 +34,8 @@ const resumable = computed(() => resumeBlocker(props.ticket, props.session) === 
 const presence = computed(() => sessionPresence(props.session));
 const setup = computed(() => props.session.live?.setup ?? null);
 const conversation = useOverlay('conversation');
+// None for a session in a terminal already, nor where Docket opens no terminal.
+const terminalApp = computed(() => (runsInTerminal(props.session) ? null : (terminal.data.value?.chosen ?? null)));
 </script>
 
 <template>
@@ -73,6 +78,7 @@ const conversation = useOverlay('conversation');
         <MessageSquareText />
         Conversation
       </button>
+      <OpenTerminal v-if="terminalApp" :session="session" :app="terminalApp" />
       <CopyButton :text="command" label="Copy resume command" :title="command" />
       <ResumeAgent v-if="resumable" :session="session" />
       <span v-if="session.live?.jobId"><StopAgent :session="session" /></span>

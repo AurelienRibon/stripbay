@@ -12,7 +12,9 @@ import {
 import StateMessage from '../components/StateMessage.vue';
 import { saveVoice, voice, voiceReady } from '../composables/voice';
 import ApiKeyField from './ApiKeyField.vue';
+import ChoiceCards from './ChoiceCards.vue';
 import KeywordsField from './KeywordsField.vue';
+import SettingsCard from './SettingsCard.vue';
 import SettingsSection from './SettingsSection.vue';
 
 // Voice dictation: the model that writes recordings down, the keywords to spell right, and the API key of each
@@ -27,6 +29,12 @@ const CONSOLES: Record<VoiceProvider, { url: string; label: string }> = {
   mistral: { url: 'https://console.mistral.ai/api-keys', label: 'console.mistral.ai' },
   openai: { url: 'https://platform.openai.com/api-keys', label: 'platform.openai.com' },
 };
+
+const modelChoices = VOICE_MODELS.map((model) => ({
+  value: model,
+  ...MODELS[model],
+  by: VOICE_PROVIDER_NAMES[VOICE_MODEL_PROVIDERS[model]],
+}));
 
 const settings = computed(() => voice.data.value);
 const saving = ref(false);
@@ -44,20 +52,12 @@ async function chooseModel(model: VoiceModel): Promise<void> {
 </script>
 
 <template>
-  <section class="card" aria-labelledby="voice-title">
-    <header class="head">
-      <span class="badge"><Mic /></span>
-      <div class="intro">
-        <h2 id="voice-title">
-          Voice dictation
-          <span :class="['state', { on: voiceReady }]">{{ voiceReady ? 'On' : 'Off' }}</span>
-        </h2>
-        <p>
-          Speak instead of typing. A microphone shows in the quick add bar, the new ticket popup, comments and
-          descriptions: press it, talk, press it again, and the model below writes down what you said.
-        </p>
-      </div>
-    </header>
+  <SettingsCard title="Voice dictation" :state="{ label: voiceReady ? 'On' : 'Off', on: voiceReady }">
+    <template #icon><Mic /></template>
+    <template #intro>
+      Speak instead of typing. A microphone shows in the quick add bar, the new ticket popup, comments and descriptions:
+      press it, talk, press it again, and the model below writes down what you said.
+    </template>
 
     <StateMessage v-if="voice.error.value && !settings" title="Could not load the settings" tone="error">
       {{ voice.error.value }}
@@ -69,25 +69,13 @@ async function chooseModel(model: VoiceModel): Promise<void> {
         <template #description>
           The one that writes down what you say. All cost less than half a cent per minute of speech.
         </template>
-        <div class="models" role="radiogroup" aria-label="Model">
-          <button
-            v-for="model in VOICE_MODELS"
-            :key="model"
-            type="button"
-            role="radio"
-            :aria-checked="settings.model === model"
-            :class="['model', { selected: settings.model === model }]"
-            :disabled="saving"
-            @click="chooseModel(model)"
-          >
-            <span class="dot" />
-            <span class="name">
-              {{ MODELS[model].name }}
-              <span class="by">{{ VOICE_PROVIDER_NAMES[VOICE_MODEL_PROVIDERS[model]] }}</span>
-            </span>
-            <span class="pitch">{{ MODELS[model].pitch }}</span>
-          </button>
-        </div>
+        <ChoiceCards
+          :choices="modelChoices"
+          :chosen="settings.model"
+          label="Model"
+          :saving="saving"
+          @choose="chooseModel"
+        />
         <span v-if="missing" class="nudge">
           {{ MODELS[settings.model].name }} needs a key from {{ VOICE_PROVIDER_NAMES[missing] }}: paste it below to
           dictate.
@@ -118,70 +106,10 @@ async function chooseModel(model: VoiceModel): Promise<void> {
         </div>
       </SettingsSection>
     </template>
-  </section>
+  </SettingsCard>
 </template>
 
 <style scoped>
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s6);
-  padding: var(--s5) var(--s6) var(--s6);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.head {
-  display: flex;
-  gap: var(--s4);
-}
-
-.badge {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.badge svg {
-  width: 18px;
-  height: 18px;
-}
-
-.intro h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  font-size: var(--text-xl);
-}
-
-.intro p {
-  max-width: 60ch;
-  margin-top: 4px;
-  color: var(--ink-2);
-  line-height: 1.5;
-}
-
-.state {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-
-.state.on {
-  background: var(--green-soft);
-  color: var(--green);
-}
-
 .block {
   height: 140px;
   border-radius: var(--radius-sm);
@@ -213,72 +141,6 @@ async function chooseModel(model: VoiceModel): Promise<void> {
 .console {
   justify-self: end;
   color: var(--accent);
-  font-size: var(--text-xs);
-}
-
-.models {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s2);
-}
-
-.model {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--ink-2);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 150ms var(--ease-out),
-    background-color 150ms var(--ease-out);
-}
-
-.model:hover {
-  border-color: var(--line-strong);
-}
-
-.model.selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--ink);
-}
-
-.model:disabled {
-  cursor: progress;
-}
-
-.dot {
-  grid-row: span 2;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 50%;
-}
-
-.selected .dot {
-  border: 4px solid var(--accent);
-}
-
-.name {
-  font-weight: 600;
-}
-
-.by {
-  margin-left: 4px;
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-  font-weight: 500;
-}
-
-.pitch {
-  color: var(--ink-3);
   font-size: var(--text-xs);
 }
 </style>

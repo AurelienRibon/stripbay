@@ -462,6 +462,24 @@ export interface VoicePatch {
   keywords?: string[]; // the whole list, in place of the one kept
 }
 
+// The terminals Docket opens a session in, the one it prefers first: a terminal installed besides Terminal is the
+// one its owner uses.
+export const TERMINAL_APPS = ['ghostty', 'terminal'] as const;
+export type TerminalApp = (typeof TERMINAL_APPS)[number];
+
+export const TERMINAL_APP_NAMES: Record<TerminalApp, string> = { ghostty: 'Ghostty', terminal: 'Terminal' };
+
+// The terminal a session opens in as the Settings page shows it (GET /api/settings/terminal).
+export interface TerminalSettings {
+  chosen: TerminalApp | null; // the one chosen, else the first installed; null when Docket can open none here
+  installed: TerminalApp[]; // those of this machine Docket can open
+}
+
+// Body of PATCH /api/settings/terminal.
+export interface TerminalPatch {
+  chosen: TerminalApp;
+}
+
 // Where the server stands with origin/main, which it follows by itself (GET /api/update).
 // blocked: an update waits on the main checkout (wrong branch, uncommitted changes).
 // failed: a commit could not be brought into service, the previous version still runs.

@@ -10,6 +10,9 @@ import type {
   NewApp,
   NewTicket,
   SessionActivity,
+  TerminalApp,
+  TerminalPatch,
+  TerminalSettings,
   TicketDetail,
   TicketEvent,
   TicketMove,
@@ -95,6 +98,12 @@ export function stopAgent(id: string, sessionId: string): Promise<TicketDetail> 
   return request('POST', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/stop`);
 }
 
+// Waits while macOS asks the owner, the first time, to let Docket control the terminal.
+export function openTerminal(id: string, sessionId: string): Promise<{ opened: TerminalApp }> {
+  const path = `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/terminal`;
+  return request('POST', path, undefined, OPEN_TERMINAL_TIMEOUT_MS);
+}
+
 export function deleteAgent(id: string, sessionId: string): Promise<TicketDetail> {
   return request('DELETE', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}`);
 }
@@ -164,6 +173,14 @@ export function updateVoiceSettings(patch: VoicePatch): Promise<VoiceSettings> {
   return request('PATCH', '/api/settings/voice', JSON.stringify(patch));
 }
 
+export function fetchTerminalSettings(): Promise<TerminalSettings> {
+  return request('GET', '/api/settings/terminal');
+}
+
+export function updateTerminalSettings(patch: TerminalPatch): Promise<TerminalSettings> {
+  return request('PATCH', '/api/settings/terminal', JSON.stringify(patch));
+}
+
 // The server has the chosen model write the recording down: a long dictation takes longer than other requests.
 export async function transcribe(audio: Blob): Promise<string> {
   const form = new FormData();
@@ -175,6 +192,7 @@ export async function transcribe(audio: Blob): Promise<string> {
 // A request that hangs (server stuck, browser out of connections) fails instead of spinning forever.
 const TIMEOUT_MS = 20_000;
 const TRANSCRIBE_TIMEOUT_MS = 90_000;
+const OPEN_TERMINAL_TIMEOUT_MS = 70_000; // a little longer than the server gives the terminal
 
 async function request<T>(method: string, path: string, body?: string | FormData, timeoutMs = TIMEOUT_MS): Promise<T> {
   const headers: HeadersInit = typeof body === 'string' ? { 'Content-Type': 'application/json' } : {};

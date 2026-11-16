@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePageTitle } from '../composables/title';
+import TerminalSettings from '../settings/TerminalSettings.vue';
 import VoiceSettings from '../settings/VoiceSettings.vue';
 
 // How Docket works for its owner, one box per subject.
@@ -10,6 +11,7 @@ usePageTitle(() => 'Settings');
   <div class="page">
     <h1 class="heading">Settings</h1>
     <VoiceSettings />
+    <TerminalSettings />
   </div>
 </template>
 
