@@ -118,6 +118,14 @@ const NOTES: DemoNote[] = [
     title: `${stoic} not pulled: the main checkout has uncommitted changes`,
   },
   {
+    minutesAgo: 52,
+    source: 'tidy',
+    kind: 'action',
+    title: `Tidied up after PR #9: removed the worktree ${stoic}/.claude/worktrees/stoic-2-expo-54, the branch stoic-2-expo-54`,
+    detail: 'https://github.com/aurelienribon/stoic/pull/9',
+    ticketId: 'STOIC-2',
+  },
+  {
     minutesAgo: 34,
     source: 'agents',
     kind: 'action',
