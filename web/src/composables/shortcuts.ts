@@ -9,15 +9,16 @@ export interface ShortcutActions {
 }
 
 const CHORD_MS = 1000;
+const BACK_KEYS = ['Escape', 'Backspace', 'Delete'];
 
-// Single-key shortcuts: c, d, /, j, k, Esc, and the "g o" chord. They never fire while typing, and Esc
-// is left to an open dialog or menu, which closes itself.
+// Single-key shortcuts: c, d, /, j, k, Esc, Delete and the "g o" chord. They never fire while typing, and
+// Esc is left to an open dialog or menu, which closes itself. Delete (the Mac's ⌫, or ⌦) goes back like Esc.
 export function useShortcuts(actions: ShortcutActions): void {
   let chordAt = 0;
 
   function onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === 'Escape') {
+    if (BACK_KEYS.includes(event.key)) {
       if (!overlayOpen() && !isTyping(event.target)) actions.back();
       return;
     }
