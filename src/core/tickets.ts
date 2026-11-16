@@ -237,7 +237,7 @@ interface SummaryRow extends TicketRow {
   last_at: string | null;
 }
 
-function allocateSeq(store: Store, appKey: string): number {
+export function allocateSeq(store: Store, appKey: string): number {
   const row = store.db
     .query<{ seq: number }, [string]>(
       'UPDATE apps SET next_seq = next_seq + 1 WHERE key = ? RETURNING next_seq - 1 AS seq',

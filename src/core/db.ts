@@ -148,6 +148,17 @@ export function nowIso(): string {
   return new Date().toISOString();
 }
 
+// The columns pointing to a table, read from the foreign keys so that a new one is never left out.
+export function referencesTo(store: Store, table: string): { table: string; column: string }[] {
+  return store.db
+    .query<{ table: string; column: string }, [string]>(
+      `SELECT m.name AS "table", f."from" AS "column"
+       FROM sqlite_master m, pragma_foreign_key_list(m.name) f
+       WHERE m.type = 'table' AND f."table" = ?`,
+    )
+    .all(table);
+}
+
 // Switching a new database to WAL fails with SQLITE_BUSY, without waiting on busy_timeout, when other
 // processes open it at the same moment. Retry for a while instead.
 function enableWal(db: Database): void {
