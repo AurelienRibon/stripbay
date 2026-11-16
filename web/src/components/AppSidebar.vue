@@ -2,7 +2,7 @@
 import { Bot, LayoutGrid, Mic, Plus, Settings } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { apps, needsYouCount, openCount } from '../composables/apps';
+import { appOfTicketId, apps, needsYouCount, openCount } from '../composables/apps';
 import { connected } from '../composables/live';
 import { useNewTicket } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
@@ -21,6 +21,10 @@ const newApp = useOverlay('new-app');
 
 const totalNeedsYou = computed(() => visibleApps.value.reduce((sum, app) => sum + needsYouCount(app), 0));
 const currentApp = computed(() => (route.name === 'app' ? String(route.params.appKey) : null));
+// The app lit in the list: the one shown, or the one of the ticket shown.
+const litApp = computed(() =>
+  route.name === 'ticket' ? appOfTicketId(String(route.params.ticketId))?.key : currentApp.value,
+);
 </script>
 
 <template>
@@ -76,7 +80,7 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
         :key="app.key"
         :to="`/a/${app.key}`"
         class="item"
-        active-class="active"
+        :class="{ active: app.key === litApp }"
         :title="app.name"
       >
         <AppDot :color="app.color" class="item-icon" />
