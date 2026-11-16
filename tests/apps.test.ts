@@ -80,7 +80,7 @@ describe('apps', () => {
     expect(artifact && existsSync(artifactPath(store.home, artifact) ?? '')).toBe(true);
     expect(getTicket(store, 'STPI-2').title).toBe('b');
     expect(createTicket(store, { app: 'pitch', title: 'c' }, USER).id).toBe('STPI-3');
-    expect(listAppsWithCounts(store)[0]).toMatchObject({ counts: { doing: 1 }, formerPrefixes: ['STOIC'] });
+    expect(listAppsWithCounts(store, new Map())[0]).toMatchObject({ counts: { doing: 1 }, formerPrefixes: ['STOIC'] });
   });
 
   test('keep a former prefix their tickets carried, and get it back on request', () => {
@@ -98,7 +98,7 @@ describe('apps', () => {
 
     updateApp(store, 'stoic', { prefix: 'stoic' });
     expect(getTicket(store, 'ST-1').id).toBe('STOIC-1');
-    expect(listAppsWithCounts(store).find((app) => app.key === 'stoic')?.formerPrefixes).toEqual(['ST']);
+    expect(listAppsWithCounts(store, new Map()).find((app) => app.key === 'stoic')?.formerPrefixes).toEqual(['ST']);
     expect(createApp(store, { key: 'other', name: 'x', prefix: 'TIC' }).prefix).toBe('TIC');
   });
 
@@ -129,7 +129,7 @@ describe('apps', () => {
     expect(updateApp(store, 'stoic', { private: true }).private).toBe(true);
     expect(updateApp(store, 'stoic', { name: 'Stoic' }).private).toBe(true);
     expect(updateApp(store, 'diary', { private: false }).private).toBe(false);
-    expect(listAppsWithCounts(store).map((app) => [app.key, app.private])).toEqual([
+    expect(listAppsWithCounts(store, new Map()).map((app) => [app.key, app.private])).toEqual([
       ['diary', false],
       ['stoic', true],
     ]);
@@ -139,7 +139,7 @@ describe('apps', () => {
     const store = testStore();
     createTicket(store, { app: 'stoic', title: 'a' }, USER);
     createTicket(store, { app: 'stoic', title: 'b', type: 'idea' }, USER);
-    const [app] = listAppsWithCounts(store);
+    const [app] = listAppsWithCounts(store, new Map());
     expect(app?.counts).toMatchObject({ todo: 1, backlog: 1, doing: 0, done: 0 });
   });
 
@@ -166,7 +166,7 @@ describe('apps', () => {
     createApp(store, { key: 'stoic', name: 'STOIC', prefix: 'STOIC', tags: ['ingest', 'pitch', 'live'] });
     const { id } = createTicket(store, { app: 'stoic', title: 't', tags: ['ingest', 'pitch'] }, USER);
     const untouched = createTicket(store, { app: 'stoic', title: 'u', tags: ['live'] }, USER);
-    expect(listAppsWithCounts(store)[0]?.tagCounts).toEqual({ ingest: 1, pitch: 1, live: 1 });
+    expect(listAppsWithCounts(store, new Map())[0]?.tagCounts).toEqual({ ingest: 1, pitch: 1, live: 1 });
 
     const edits = [
       { name: 'Intake', from: 'ingest' },
@@ -194,7 +194,7 @@ describe('apps', () => {
   test('know their repository from the pull request linked last', () => {
     const store = testStore();
     createApp(store, { key: 'other', name: 'Other', prefix: 'OT' });
-    const pullsUrl = (key: string) => listAppsWithCounts(store).find((app) => app.key === key)?.pullsUrl;
+    const pullsUrl = (key: string) => listAppsWithCounts(store, new Map()).find((app) => app.key === key)?.pullsUrl;
     expect(pullsUrl('stoic')).toBeNull();
 
     const { id } = createTicket(store, { app: 'stoic', title: 'a' }, USER);

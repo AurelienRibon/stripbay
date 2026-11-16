@@ -1,6 +1,8 @@
+import { workingByApp } from '../core/agents';
 import { createApp, getApp, listAppsWithCounts, updateApp } from '../core/apps';
 import { openStore } from '../core/db';
 import { DocketError } from '../core/errors';
+import { readLiveSessions } from '../core/live';
 import type { App, TagEdit } from '../core/types';
 import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { formatApps, toJson } from './format';
@@ -23,7 +25,8 @@ interface AppFlags {
 export function apps(args: string[]): string {
   const { values, positionals } = parseCommand(args, JSON_OPTION);
   expectPositionals('apps', positionals, 0, 0);
-  const list = listAppsWithCounts(openStore());
+  const store = openStore();
+  const list = listAppsWithCounts(store, workingByApp(store, readLiveSessions()));
   return values.json ? toJson(list) : formatApps(list);
 }
 

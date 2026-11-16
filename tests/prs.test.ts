@@ -108,7 +108,7 @@ describe('approving a ticket', () => {
     expect(host.merges).toEqual([]);
     expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'open', mergeBlocker: 'conflict' });
     expect(listTickets(store, { mergeBlocked: true }, NO_LIVE).map((ticket) => ticket.id)).toEqual([id]);
-    expect(listAppsWithCounts(store)[0]?.unmerged).toBe(1);
+    expect(listAppsWithCounts(store, new Map())[0]?.unmerged).toBe(1);
     const blocked = checkOwnerActions(store, [id], null);
     expect(blocked.actions.map((action) => [action.kind, action.note])).toEqual([
       ['merge blocked', `PR #1 not merged: conflict (${PR_1})`],
@@ -142,7 +142,7 @@ describe('approving a ticket', () => {
       ['system', 'agent', 'Fixing PR #1: conflict'],
     ]);
     expect(listTickets(store, { mergeBlocked: true }, NO_LIVE)).toEqual([]);
-    expect(listAppsWithCounts(store)[0]?.unmerged).toBe(0);
+    expect(listAppsWithCounts(store, new Map())[0]?.unmerged).toBe(0);
 
     host.set(PR_1, { mergeable: 'mergeable', checks: 'failing' });
     await sync(store, host);

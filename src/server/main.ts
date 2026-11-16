@@ -28,6 +28,7 @@ import { notifyHandovers, systemNotifier, type Notifier } from './notify';
 import { prRoutes, startPrSync } from './prs';
 import { ROOT } from './spawn';
 import { watchStalled } from './stalled';
+import { watchWorking } from './working';
 import { rewriteNewTickets } from './rewrite';
 import { tidyFinishedWork } from './tidy';
 import { relaunch, updateRoutes } from './update';
@@ -107,6 +108,7 @@ export function startServer(options: ServerOptions): RunningServer {
   const stopLaunches = launchChosenAgents(ctx);
   const stopListeners = watchListeners(store, changes);
   const stopStalled = watchStalled(store, changes, live.get, options.notifier ?? null);
+  const stopWorking = watchWorking(store, changes, live.get);
   const stopNotices = options.notifier ? notifyHandovers(store, changes, options.notifier) : () => {};
   const stopCleanup = options.launcher ? cleanUpSessions(store, options.launcher, live.read) : () => {};
   const stopTidying = options.prHost ? tidyFinishedWork(store, options.prHost, live.read, changes) : () => {};
@@ -120,6 +122,7 @@ export function startServer(options: ServerOptions): RunningServer {
       stopLaunches();
       stopListeners();
       stopStalled();
+      stopWorking();
       stopNotices();
       stopCleanup();
       stopTidying();
