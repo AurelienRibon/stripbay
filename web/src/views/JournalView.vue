@@ -175,8 +175,9 @@ function lineKey(line: JournalLine): string {
   border-radius: var(--radius-md);
 }
 
-/* Clipped, not hidden: the day headings stick to the top of the page as it scrolls. */
+/* Clipped, not hidden: the tools, then the day headings below them, stick to the top of the page as it scrolls. */
 .list {
+  --tools-height: 47px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -185,11 +186,17 @@ function lineKey(line: JournalLine): string {
 }
 
 .tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
+  box-sizing: border-box;
+  height: var(--tools-height);
   align-items: center;
   gap: var(--s3);
   padding: var(--s2) var(--s3);
   border-bottom: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .search {
@@ -228,7 +235,7 @@ function lineKey(line: JournalLine): string {
 
 .day {
   position: sticky;
-  top: 0;
+  top: var(--tools-height);
   z-index: 1;
   margin: 0;
   padding: 6px 16px;
