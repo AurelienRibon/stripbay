@@ -15,7 +15,7 @@ import MergeStatus from './MergeStatus.vue';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
 // or see why an approved pull request is not merged yet. Renders nothing otherwise.
-// The question or summary brings its artifacts along, a report to open from here as from the timeline.
+// The question or summary reads here as in the timeline: title, body and artifacts.
 // Approving or cancelling ends the visit: back to the list the owner came from, for the next ticket. Approval
 // waits until the list is on screen, for the owner to see the ticket move.
 const props = defineProps<{ ticket: TicketDetail }>();
@@ -59,38 +59,29 @@ const merge = computed(() => {
       <RelTime v-if="pivot" :at="pivot.createdAt" class="time" />
     </header>
 
-    <template v-if="blocked">
-      <p v-if="pivot" class="title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
-      <MarkdownView v-if="pivot?.body" :source="pivot.body" :ticket-id="ticket.id" small />
+    <template v-if="pivot">
+      <p v-if="blocked" class="title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
+      <a v-else :href="`#e-${pivot.id}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
+      <MarkdownView v-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small />
       <ArtifactList
-        v-if="pivot?.artifacts.length"
+        v-if="pivot.artifacts.length"
         :artifacts="pivot.artifacts"
         class="artifacts"
         @media="emit('media', $event)"
         @report="emit('report', $event)"
       />
-      <EntryComposer
-        :ticket-id="ticket.id"
-        submit-label="Answer"
-        placeholder="Your answer. The ticket goes back to todo so an agent can pick it up."
-        then="todo"
-        require-text
-        :rows="2"
-        class="composer"
-      />
     </template>
-
-    <template v-else>
-      <a v-if="pivot" :href="`#e-${pivot.id}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
-      <ArtifactList
-        v-if="pivot?.artifacts.length"
-        :artifacts="pivot.artifacts"
-        class="artifacts"
-        @media="emit('media', $event)"
-        @report="emit('report', $event)"
-      />
-      <ReviewActions :ticket="ticket" :leave="leave" class="actions" />
-    </template>
+    <EntryComposer
+      v-if="blocked"
+      :ticket-id="ticket.id"
+      submit-label="Answer"
+      placeholder="Your answer. The ticket goes back to todo so an agent can pick it up."
+      then="todo"
+      require-text
+      :rows="2"
+      class="composer"
+    />
+    <ReviewActions v-else :ticket="ticket" :leave="leave" class="actions" />
   </section>
 </template>
 
