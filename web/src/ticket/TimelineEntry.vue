@@ -153,11 +153,11 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
 
 .comment {
   margin-top: 6px;
-  padding: 10px 14px;
+  padding: 10px var(--frame-inset);
   border-radius: 4px var(--radius-md) var(--radius-md) var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--line);
-  max-width: 72ch;
+  max-width: var(--frame-width);
 }
 
 .kind-comment .author {
@@ -226,8 +226,9 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
 
 /* The summary is what the owner reads first: a panel, larger title. */
 .kind-summary .content {
+  max-width: var(--frame-width);
   margin-top: -2px;
-  padding: 14px 18px 16px;
+  padding: 14px var(--frame-inset) 16px;
   border: 1px solid var(--violet-line);
   border-radius: var(--radius-md);
   background: var(--violet-soft);
@@ -246,11 +247,10 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
   color: var(--ink);
 }
 
-/* The frame stops where its text does: the 72ch of the prose, plus its own padding and border. */
 .kind-question .content {
-  max-width: calc(72ch + 30px);
+  max-width: var(--frame-width);
   margin-top: -2px;
-  padding: 10px 14px 12px;
+  padding: 10px var(--frame-inset) 12px;
   border: 1px solid var(--amber-line);
   border-radius: var(--radius-md);
   background: var(--amber-soft);

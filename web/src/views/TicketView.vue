@@ -287,7 +287,6 @@ function openArtifact(artifact: Artifact): void {
 }
 
 .banner {
-  max-width: 820px;
   margin-bottom: var(--s6);
 }
 
@@ -371,8 +370,10 @@ function openArtifact(artifact: Artifact): void {
   font-weight: 500;
 }
 
+/* As wide as the frames of the timeline above it. */
 .composer {
   position: relative;
+  max-width: var(--frame-width);
   margin-left: 40px;
 }
 

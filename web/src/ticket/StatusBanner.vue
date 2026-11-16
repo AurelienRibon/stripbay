@@ -51,7 +51,7 @@ const merge = computed(() => {
 
   <section
     v-else-if="blocked || ticket.status === 'review'"
-    :class="['banner', blocked ? 'tone-amber question' : 'tone-violet']"
+    :class="['banner', blocked ? 'tone-amber' : 'tone-violet']"
   >
     <header class="head">
       <StatusIcon :status="ticket.status" />
@@ -90,15 +90,11 @@ const merge = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 16px 16px;
+  max-width: var(--frame-width);
+  padding: 14px var(--frame-inset) 16px;
   border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent);
   border-radius: var(--radius-md);
   background: var(--tone-soft);
-}
-
-/* As in the timeline, the question frame stops where its text does: the 72ch of the prose, plus padding and border. */
-.banner.question {
-  max-width: calc(72ch + 34px);
 }
 
 .head {
