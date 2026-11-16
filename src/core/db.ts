@@ -10,7 +10,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -121,6 +121,20 @@ const UPGRADES: Record<number, string[]> = {
   ],
   14: ['ALTER TABLE pull_requests ADD COLUMN ci_fixing_since TEXT'],
   15: ['ALTER TABLE apps DROP COLUMN description'],
+  16: [
+    `CREATE TABLE docket_journal (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       source TEXT NOT NULL,
+       kind TEXT NOT NULL,
+       title TEXT NOT NULL,
+       detail TEXT NOT NULL DEFAULT '',
+       ticket_id TEXT REFERENCES tickets(id) ON DELETE SET NULL,
+       count INTEGER NOT NULL DEFAULT 1,
+       first_at TEXT NOT NULL,
+       at TEXT NOT NULL
+     )`,
+    'CREATE INDEX docket_journal_at ON docket_journal(at)',
+  ],
 };
 
 export function openStore(home: string = docketHome()): Store {

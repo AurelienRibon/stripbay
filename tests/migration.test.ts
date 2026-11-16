@@ -6,6 +6,7 @@ import { agentPresets } from '../src/core/agent-presets';
 import { getApp, updateApp } from '../src/core/apps';
 import { USER } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
+import { listJournal, recordJournal } from '../src/core/docket-journal';
 import { ticketPrs } from '../src/core/prs';
 import { pendingRewrites } from '../src/core/rewrite';
 import { listeningSince } from '../src/core/listeners';
@@ -14,7 +15,7 @@ import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket } from '../src/core/tickets';
 import { runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 15;
+const CURRENT_VERSION = 16;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -332,6 +333,25 @@ describe('schema upgrade', () => {
     expect(getApp(store, 'stoic')).toMatchObject({ name: 'STOIC', prefix: 'STOIC' });
     const columns = store.db.query<{ name: string }, []>('PRAGMA table_info(apps)').all();
     expect(columns.map((column) => column.name)).not.toContain('description');
+  });
+
+  test('gives a version 15 database an empty journal of its own', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v15.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 15');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'todo', 'high', 'Old ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(listJournal(store, { limit: 10 })).toEqual([]);
+    recordJournal(store, { source: 'agents', kind: 'action', title: 'Launched', ticketId: 'STOIC-1' });
+    expect(listJournal(store, { limit: 10 })).toMatchObject([{ ticketId: 'STOIC-1', ticketTitle: 'Old ticket' }]);
   });
 
   test.each([1, 2, 3] as const)(
