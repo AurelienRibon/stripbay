@@ -57,7 +57,10 @@ const groups = computed(() =>
   ),
 );
 const callsByGroup = computed(
-  () => new Map(groups.value.map((group) => [group.key, group.tickets.filter((ticket) => ticket.openRequests).length])),
+  () =>
+    new Map(
+      groups.value.map((group) => [group.key, group.tickets.reduce((sum, ticket) => sum + ticket.openRequests, 0)]),
+    ),
 );
 const filtering = computed(() => typeFilter.value !== 'all' || textFilter.value.trim() !== '');
 const stuckMerges = computed(

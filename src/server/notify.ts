@@ -63,7 +63,7 @@ function noticeOf(handover: Handover): Notice {
 
 const CALLS: Record<Handover['kind'], string> = {
   question: 'needs your answer',
-  request: 'needs you',
+  request: 'has a request',
   summary: 'is ready for review',
   answer: 'has an answer',
 };
