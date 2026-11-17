@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-vue-next';
 import { ref } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
+import WhyDisabled from '../components/WhyDisabled.vue';
 import { requestRefresh } from '../composables/live';
 import { attempt, showTicketToast } from '../composables/toast';
 import { deleteAgent } from '../lib/api';
@@ -10,7 +11,7 @@ import { sessionLabel } from './sessions';
 
 // Forgets a session that does not run anymore, after a confirmation: an agent launched by mistake leaves the
 // ticket as it was before it.
-const props = defineProps<{ session: TicketSession }>();
+const props = defineProps<{ session: TicketSession; blocked: string | null }>();
 
 const confirming = ref(false);
 const deleting = ref(false);
@@ -27,15 +28,18 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <button
-    type="button"
-    class="btn btn-ghost btn-sm delete"
-    title="Forget this agent and what it wrote on the ticket"
-    @click="confirming = true"
-  >
-    <Trash2 />
-    Delete agent
-  </button>
+  <WhyDisabled :reason="blocked">
+    <button
+      type="button"
+      class="btn btn-ghost btn-sm delete"
+      :title="blocked ? undefined : 'Forget this agent and what it wrote on the ticket'"
+      :disabled="blocked !== null"
+      @click="confirming = true"
+    >
+      <Trash2 />
+      Delete agent
+    </button>
+  </WhyDisabled>
 
   <ConfirmDialog
     :open="confirming"

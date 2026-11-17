@@ -3,13 +3,14 @@ import { CircleStop } from 'lucide-vue-next';
 import { ref } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
+import WhyDisabled from '../components/WhyDisabled.vue';
 import { requestRefresh } from '../composables/live';
 import { attempt, showTicketToast } from '../composables/toast';
 import { stopAgent } from '../lib/api';
 import { sessionLabel } from './sessions';
 
 // Stops a background session, after a confirmation: an agent launched by mistake, or gone astray.
-const props = defineProps<{ session: TicketSession }>();
+const props = defineProps<{ session: TicketSession; blocked: string | null }>();
 
 const confirming = ref(false);
 const stopping = ref(false);
@@ -26,10 +27,18 @@ async function stop(): Promise<void> {
 </script>
 
 <template>
-  <button type="button" class="btn btn-ghost btn-sm stop" title="Stop this agent" @click="confirming = true">
-    <CircleStop />
-    Stop agent
-  </button>
+  <WhyDisabled :reason="blocked">
+    <button
+      type="button"
+      class="btn btn-ghost btn-sm stop"
+      :title="blocked ? undefined : 'Stop this agent'"
+      :disabled="blocked !== null"
+      @click="confirming = true"
+    >
+      <CircleStop />
+      Stop agent
+    </button>
+  </WhyDisabled>
 
   <ConfirmDialog
     :open="confirming"
