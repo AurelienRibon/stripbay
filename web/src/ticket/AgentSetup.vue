@@ -55,18 +55,19 @@ function isChosen(preset: AgentLaunch): boolean {
 .presets {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px;
 }
 
 .preset {
   height: 24px;
-  padding: 0 6px;
+  padding: 0 2px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: none;
   color: var(--ink-3);
   font-size: 11px;
+  letter-spacing: -0.02em; /* "Sonnet Medium" fits a third of the narrowest card */
   white-space: nowrap;
   text-overflow: ellipsis;
   cursor: pointer;
