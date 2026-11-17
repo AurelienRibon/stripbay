@@ -320,7 +320,8 @@ there.
 Resume in background, on the card of a session of a ticket that is not dropped, gets it going again in the background
 (`claude --bg --resume`): one that ended, or one in the background that sits there and hears nothing or stopped on an
 API error. Its conversation goes on, on a prompt to start its `docket claim` again for all its open tickets and
-carry on where it stopped: what you wrote meanwhile reaches it. One still running is stopped first, Claude Code would
+carry on where it stopped: what you did meanwhile is in that prompt, your words quoted, and the claim does not repeat
+it. One still running is stopped first, Claude Code would
 start a copy of it otherwise. A background session wakes up with the model, effort and mode it was started with, one
 that only ran in a terminal goes on in auto mode. Not offered for a session in the middle of a turn, nor for one
 running in a terminal: tell it there.

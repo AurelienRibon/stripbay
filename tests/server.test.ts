@@ -341,9 +341,11 @@ describe('HTTP API', () => {
     expect(prHost.merges).toEqual([]);
     prHost.set(url, { checks: 'failing' });
     await api('POST', `/api/tickets/${id}/prs/refresh`);
-    const blocked = await api<TicketSummary[]>('GET', '/api/tickets?merge=blocked');
-    expect(blocked.map((ticket) => [ticket.id, ticket.prs[0]?.mergeBlocker])).toEqual([[id, 'CI failed']]);
-    expect((await api<AppWithCounts[]>('GET', '/api/apps')).find((app) => app.key === 'stoic')?.unmerged).toBe(1);
+    // The session that worked on it is resumed to repair it: nothing left for the owner to unblock.
+    const repairing = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.title === 'Fixing PR #31: CI failed');
+    expect(repairing.prs).toMatchObject([{ mergeBlocker: 'CI failed' }]);
+    expect(await api<TicketSummary[]>('GET', '/api/tickets?merge=blocked')).toEqual([]);
+    expect((await api<AppWithCounts[]>('GET', '/api/apps')).find((app) => app.key === 'stoic')?.unmerged).toBe(0);
 
     prHost.set(url, { checks: 'passing' });
     const merged = await api<TicketDetail>('POST', `/api/tickets/${id}/prs/refresh`);
@@ -559,9 +561,12 @@ describe('HTTP API', () => {
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     await handOver(id, url, sessionId);
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
-    const resumed = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.title === `Agent resumed: ${sessionId}`);
-    expect(resumed.events.at(-1)?.author).toBe('docket');
-    expect(resumed.events.at(-2)?.title).toBe('PR #34 not merged: conflict');
+    const resumed = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.title === 'Fixing PR #34: conflict');
+    expect(resumed.events.slice(-3).map(({ author, title }) => [author, title])).toEqual([
+      ['docket', 'PR #34 not merged: conflict'],
+      ['docket', `Agent resumed: ${sessionId}`],
+      ['agent', 'Fixing PR #34: conflict'],
+    ]);
     expect(launcher.resumed.at(-1)).toMatchObject({ sessionId, prompt: expect.stringContaining(`docket claim ${id}`) });
     const count = launcher.resumed.length;
     await api('POST', `/api/tickets/${id}/prs/refresh`);

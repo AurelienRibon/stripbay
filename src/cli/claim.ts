@@ -12,7 +12,8 @@ import { getTicket, getTicketDetail, listTickets } from '../core/tickets';
 import { TICKET_TYPES, type PullRequest, type TicketStatus, type TicketType } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { expectPositionals, JSON_OPTION, parseCommand } from './args';
-import { heardSoFar, hintLine, listen } from './listen';
+import { hintLine } from '../core/owner-news';
+import { heardSoFar, listen } from './listen';
 import { requestReminders } from './open-requests';
 import { renderTicket } from './show';
 
