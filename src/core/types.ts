@@ -193,6 +193,9 @@ export interface TicketDetail extends Ticket {
   threads: ReviewThread[]; // the review threads of its pull requests nobody resolved yet
 }
 
+// What a reference to a ticket shows on hover. Asked by a former id, it answers with the current one.
+export type TicketBrief = Pick<Ticket, 'id' | 'type' | 'status' | 'priority' | 'title'>;
+
 // unknown: not read from GitHub yet.
 export const PR_STATES = ['unknown', 'open', 'draft', 'merged', 'closed'] as const;
 export type PrState = (typeof PR_STATES)[number];

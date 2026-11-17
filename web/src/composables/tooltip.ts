@@ -3,7 +3,8 @@ import type { TooltipSide } from '../lib/tooltip-spot';
 
 // The one tooltip of the UI: a single bubble (TooltipLayer, mounted once) that shows for whichever element the
 // pointer or the keyboard focus rests on, after a short delay, much quicker than the browser's `title`.
-// `v-tooltip="text"` puts it on an element, `v-tooltip:right` on a side of it; AppTooltip, for HTML content.
+// `v-tooltip="text"` puts it on an element, `v-tooltip:right` on a side of it; AppTooltip, for HTML content;
+// showTooltipFor, for elements no template reaches (links in rendered markdown).
 
 // Plain text, or a slot of the component that asked: the bubble renders it, with its markup and styles.
 export type TooltipContent = string | (() => VNode[]);
@@ -20,9 +21,9 @@ export const shownTooltip = shallowRef<ShownTooltip | null>(null);
 export const vTooltip: Directive<HTMLElement, TooltipContent | null | undefined> = {
   mounted(el, binding) {
     const listeners: Listeners = {
-      mouseenter: () => show(el),
+      mouseenter: () => show(el, () => targets.get(el)),
       focusin: () => {
-        if (el.matches(':focus-visible, :has(:focus-visible)')) show(el);
+        if (el.matches(':focus-visible, :has(:focus-visible)')) show(el, () => targets.get(el));
       },
       mouseleave: () => hide(el),
       focusout: () => hide(el),
@@ -48,6 +49,16 @@ export const vTooltip: Directive<HTMLElement, TooltipContent | null | undefined>
   },
 };
 
+// The same bubble, shown and hidden by hand. Already showing or about to for this anchor, nothing changes.
+export function showTooltipFor(anchor: HTMLElement, content: TooltipContent, side: TooltipSide = 'top'): void {
+  if (pending?.anchor === anchor || shownTooltip.value?.anchor === anchor) return;
+  show(anchor, () => ({ content, side }));
+}
+
+export function hideTooltipFor(anchor: HTMLElement): void {
+  hide(anchor);
+}
+
 // Whatever shows goes, with what was about to: a scroll would leave it behind its target.
 export function hideTooltip(): void {
   if (pending) hide(pending.anchor);
@@ -67,11 +78,12 @@ interface Target {
 const targets = new WeakMap<HTMLElement, Target>();
 let pending: { anchor: HTMLElement; timer: ReturnType<typeof setTimeout> } | null = null;
 
-function show(anchor: HTMLElement): void {
+// What to show is read once the delay is over: it may have changed meanwhile.
+function show(anchor: HTMLElement, read: () => Pick<Target, 'content' | 'side'> | undefined): void {
   if (pending) clearTimeout(pending.timer);
   const timer = setTimeout(() => {
     pending = null;
-    const target = targets.get(anchor);
+    const target = read();
     if (target?.content && anchor.isConnected) {
       shownTooltip.value = { anchor, content: target.content, side: target.side };
     }
