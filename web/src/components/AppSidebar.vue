@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bot, LayoutGrid, Mic, Plus, ScrollText, Settings } from 'lucide-vue-next';
+import { Bot, LayoutGrid, Mic, Plus, ScrollText, Settings, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { appOfTicketId, apps, needsYouCount, openCount } from '../composables/apps';
@@ -70,9 +70,9 @@ const litApp = computed(() =>
       <RouterLink to="/settings" :class="['item', { calling: anthropicKeyMissing }]" active-class="active">
         <Settings class="item-icon" />
         <span class="item-name">Settings</span>
-        <span
+        <TriangleAlert
           v-if="anthropicKeyMissing"
-          class="marker"
+          class="warning"
           v-tooltip="'Add an Anthropic key: Sonnet rewrites new tickets'"
         />
       </RouterLink>
@@ -251,8 +251,13 @@ const litApp = computed(() =>
 }
 
 /* Settings while a key Docket needs is missing. */
-.item.calling .item-icon {
+.item.calling {
   color: var(--amber);
+}
+
+.warning {
+  width: 14px;
+  height: 14px;
 }
 
 .item-name {

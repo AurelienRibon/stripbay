@@ -18,7 +18,6 @@ const settings = computed(() => terminal.data.value);
 const choices = computed(() =>
   (settings.value?.installed ?? []).map((app) => ({ value: app, name: TERMINAL_APP_NAMES[app], pitch: PITCHES[app] })),
 );
-const button = computed(() => `Open in ${settings.value?.chosen ? TERMINAL_APP_NAMES[settings.value.chosen] : '…'}`);
 const saving = ref(false);
 
 async function choose(chosen: TerminalApp): Promise<void> {
@@ -31,10 +30,7 @@ async function choose(chosen: TerminalApp): Promise<void> {
 <template>
   <SettingsCard title="Terminal">
     <template #icon><SquareTerminal /></template>
-    <template #intro
-      ><strong>{{ button }}</strong
-      >, on each agent of a ticket, resumes its session there.</template
-    >
+    <template #intro>Resume an agent's session in a terminal, in one click.</template>
 
     <StateMessage v-if="terminal.error.value && !settings" title="Could not load the settings" tone="error">
       {{ terminal.error.value }}
