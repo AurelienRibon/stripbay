@@ -7,7 +7,7 @@ import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { addEntry, handleRequest, updateTicket } from '../lib/api';
-import { commentEntry } from '../lib/entry';
+import { commentEntry, type WrittenComment } from '../lib/entry';
 import AttachButton from './AttachButton.vue';
 import DictateButton from './DictateButton.vue';
 import PendingFiles from './PendingFiles.vue';
@@ -15,6 +15,8 @@ import PendingFiles from './PendingFiles.vue';
 // Writes a user comment (markdown, pasted or dropped files), then optionally moves the ticket to
 // `then`: answering a question or sending work back both reopen it as todo for an agent.
 // With `handles`, it ends a request of the agent instead, with the comment or with nothing written.
+// The `actions` slot replaces the hint and the send button by buttons of the caller, the `extra` one adds some
+// before it: both get `take`, the comment being written, to post with what they do.
 const props = defineProps<{
   ticketId: string;
   submitLabel: string;
@@ -63,10 +65,21 @@ async function send(): Promise<void> {
   });
   sending.value = false;
   if (!posted) return;
-  text.value = '';
-  attachments.clear();
+  empty();
   requestRefresh();
   emit('done');
+}
+
+// Null when nothing is written.
+function take(): WrittenComment | null {
+  if (!written.value) return null;
+  const attached = files.value;
+  return { entry: commentEntry(text.value, attached), files: attached, sent: empty };
+}
+
+function empty(): void {
+  text.value = '';
+  attachments.clear();
 }
 
 function onFocusOut(event: FocusEvent): void {
@@ -102,12 +115,14 @@ function onFocusOut(event: FocusEvent): void {
     <div v-show="expanded" class="bar">
       <AttachButton @pick="attachments.add" />
       <DictateButton :dictation="dictation" />
-      <span class="hint">Markdown. Paste or drop images.</span>
-      <slot name="extra" />
-      <button type="submit" class="btn btn-sm btn-primary" :disabled="!canSend">
-        {{ submitLabel }}
-        <kbd class="on-primary">⌘↵</kbd>
-      </button>
+      <slot name="actions" :take="take" :can-send="canSend">
+        <span class="hint">Markdown. Paste or drop images.</span>
+        <slot name="extra" :take="take" :can-send="canSend" />
+        <button type="submit" class="btn btn-sm btn-primary" :disabled="!canSend">
+          {{ submitLabel }}
+          <kbd class="on-primary">⌘↵</kbd>
+        </button>
+      </slot>
     </div>
   </form>
 </template>
@@ -165,6 +180,7 @@ function onFocusOut(event: FocusEvent): void {
 
 .bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 6px 6px 4px;

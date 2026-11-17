@@ -8,16 +8,21 @@ import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
 import { updateTicket } from '../lib/api';
+import { postWritten, type WrittenComment } from '../lib/entry';
 import { sleep } from '../lib/time';
 
 // Approve closes the ticket and has Docket merge its pull requests. In an app merged by hand, it waits
 // for the merge on GitHub. `short` keeps the label to one word, the icon and the tooltip tell the merge.
 // `leave`: approving ends the visit of the ticket's page. The owner is back on the list before the ticket
 // is approved, to see it move to Merging.
+// `take`: the comment written next to it leaves with the approval, for the agent to do next. Taken at the
+// click, its composer may be gone by the time it is posted, right before the approval: a claim listening
+// tells both as one.
 const props = defineProps<{
   ticket: Pick<TicketDetail, 'id' | 'app' | 'prs'>;
   short?: boolean;
   leave?: () => Promise<void>;
+  take?: () => WrittenComment | null;
 }>();
 
 // Long enough for the list to show the ticket where it was before it moves.
@@ -37,12 +42,16 @@ const hint = computed(() => {
 
 async function approve(): Promise<void> {
   const { id } = props.ticket;
+  const words = props.take?.() ?? null;
   approving.value = true;
   if (props.leave) {
     await props.leave();
     await sleep(SETTLE_MS);
   }
-  const done = await attempt(() => updateTicket(id, { status: 'done' }));
+  const done = await attempt(async () => {
+    await postWritten(id, words);
+    return updateTicket(id, { status: 'done' });
+  });
   approving.value = false;
   if (done) requestRefresh();
 }

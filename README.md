@@ -173,6 +173,10 @@ Cancel and close, next to Approve, drops the ticket: it goes to Closed, and Dock
 GitHub without merging, branches kept. So does dropping it from the status menu. A pull request another open ticket
 still covers stays open.
 
+A summary to review comes with a comment field: what you write there leaves with the button you click. With Approve
+it tells the agent what to do next, once the pull request is merged (deploy it, check that the server starts). Send
+back needs one, Cancel and close takes it as the reason.
+
 ## Keep the UI up
 
 `docket service install` registers the server as a macOS LaunchAgent (`~/Library/LaunchAgents/dev.docket.server.plist`):
@@ -310,6 +314,10 @@ carry on where it stopped: what you wrote meanwhile reaches it. One still runnin
 start a copy of it otherwise. A background session wakes up with the model, effort and mode it was started with, one
 that only ran in a terminal goes on in auto mode. Not offered for a session in the middle of a turn, nor for one
 running in a terminal: tell it there.
+
+Under the timeline of a ticket no agent listens on, Comment & wake agent posts your comment and resumes the session
+that worked on it last, in one click: on an approved ticket too, days later. A plain Comment waits for the next
+claim.
 
 The agent starts with all it needs, so its first turn is already work:
 

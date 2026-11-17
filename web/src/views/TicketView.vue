@@ -2,6 +2,7 @@
 import { ArrowLeft, TriangleAlert } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { resumeBlocker } from '../../../src/core/resume-rules';
 import type { Artifact, TicketPatch } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
 import EntryComposer from '../components/EntryComposer.vue';
@@ -21,6 +22,7 @@ import { attempt } from '../composables/toast';
 import { addEntry, fetchTicket, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
+import CommentAndWake from '../ticket/CommentAndWake.vue';
 import ContextPanel from '../ticket/ContextPanel.vue';
 import CopyableId from '../ticket/CopyableId.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
@@ -30,6 +32,7 @@ import { artifactsOf, isMedia } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
 import RequestBanner from '../ticket/RequestBanner.vue';
+import { sessionLabel } from '../ticket/sessions';
 import StatusBanner from '../ticket/StatusBanner.vue';
 import TagEditor from '../ticket/TagEditor.vue';
 import TicketTimeline from '../ticket/TicketTimeline.vue';
@@ -72,6 +75,11 @@ const report = computed(
 );
 // A comment reaches an agent through a session listening on the ticket: with none, it waits for the next claim.
 const noAgent = computed(() => !ticket.value?.sessions.some((session) => session.listening));
+// Unless it wakes the session that worked on the ticket last, when Docket can resume that one.
+const toWake = computed(() => {
+  const last = ticket.value?.sessions[0];
+  return ticket.value && last && noAgent.value && resumeBlocker(ticket.value, last) === null ? last : null;
+});
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
 const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
@@ -195,10 +203,18 @@ function openArtifact(artifact: Artifact): void {
               submit-label="Comment"
               placeholder="Comment for the agents on this ticket. They read it before resuming."
               class="composer"
-            />
+            >
+              <template v-if="toWake" #extra="{ take, canSend }">
+                <CommentAndWake :session="toWake" :take="take" :disabled="!canSend" />
+              </template>
+            </EntryComposer>
             <p v-if="noAgent" class="no-agent" role="note">
               <TriangleAlert aria-hidden="true" />
-              No agent is listening on this ticket: this comment waits until one claims it.
+              <template v-if="toWake">
+                No agent is listening on this ticket: a comment waits until one claims it, unless it wakes
+                {{ sessionLabel(toWake) }}.
+              </template>
+              <template v-else>No agent is listening on this ticket: this comment waits until one claims it.</template>
             </p>
           </section>
         </div>
