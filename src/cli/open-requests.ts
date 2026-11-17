@@ -3,7 +3,7 @@ import { DocketError } from '../core/errors';
 import { eventRef } from '../core/event-refs';
 import { openRequests } from '../core/requests';
 import type { TicketEvent } from '../core/types';
-import { hintLine } from './listen';
+import { hintLine } from '../core/owner-news';
 
 // The owner may allow a request in the agent's session, where Docket does not see it, and the agent's attention
 // then goes to what he allowed. So the requests still open are told again whenever the agent gets back to the

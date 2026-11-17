@@ -1,21 +1,24 @@
 import { existsSync } from 'node:fs';
-import { USER, type Caller } from './context';
+import { USER, type AgentCaller, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
 import type { AgentLauncher } from './launch';
 import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
+import { checkOwnerActions } from './owner-actions';
+import { markTold, newsLines } from './owner-news';
 import { getPr, hasPendingMerge } from './prs';
 import { resumeBlocker } from './resume-rules';
 import { ticketSession, ticketSessions } from './sessions';
 import { getTicket } from './tickets';
-import type { Ticket, TicketStatus } from './types';
+import type { Ticket, TicketSession, TicketStatus } from './types';
 
 // Gets a session of the ticket going again, in the background: one that ended, or one that sits there deaf or
 // stopped on an API error. Its conversation goes on where it was, on a prompt to listen again and carry on.
-// One still running is stopped first: Claude Code would start a copy of it. The ticket stays as it is, the
-// claim of the session moves it if it has to.
+// One still running is stopped first: Claude Code would start a copy of it. What the owner did meanwhile is
+// in the prompt, and passed on as its claim would (the owner's words take the ticket back): the claim repeats
+// none of it.
 export async function resumeAgent(
   store: Store,
   launcher: AgentLauncher,
@@ -33,21 +36,22 @@ export async function resumeAgent(
     throw new DocketError('conflict', `The folder the session "${name}" worked in is gone: ${session.cwd}`);
   }
   if (session.live?.jobId) await launcher.stop(session.live.jobId);
-  await launcher.resume({
-    sessionId,
-    cwd: session.cwd,
-    prompt: resumePrompt(openTickets(store, sessionId, ticket.id)),
-  });
-  return writeTx(store, () => {
+  const ids = openTickets(store, sessionId, ticket.id);
+  // The owner is done when the session is resumed: no comment waits for the status change of a send back.
+  const heard = checkOwnerActions(store, ids, null, sessionId);
+  const prompt = resumePrompt(ids, newsLines(store, ids, heard.actions));
+  await launcher.resume({ sessionId, cwd: session.cwd, prompt });
+  writeTx(store, () => {
     const at = nowIso();
     insertEvent(store, ticket.id, { kind: 'system', title: `Agent resumed: ${name}` }, caller, at);
     recordLaunchedSession(store, sessionId, at);
-    return getTicket(store, ticket.id);
   });
+  if (heard.actions.length) markTold(store, ids, agentOf(session), heard, readLive());
+  return getTicket(store, ticket.id);
 }
 
 // Docket could not merge the pull request: on each of its tickets that no agent listens on, the session that
-// worked on it last is to resume, each session once. Its claim tells it why.
+// worked on it last is to resume, each session once. Its prompt tells it why.
 export function sessionsToResumeOnBlockedMerge(store: Store, url: string, live: LiveMap): SessionOnTicket[] {
   const picked: SessionOnTicket[] = [];
   for (const { ticketId } of getPr(store, url)?.links ?? []) {
@@ -66,13 +70,19 @@ export interface SessionOnTicket {
 
 // A slash command, as at launch: the skill is read again, a long conversation may have lost it. One claim for
 // all the tickets of the session: started by the session that already worked on them, it prints only what
-// the owner did meanwhile.
-export function resumePrompt(ticketIds: string[]): string {
-  return (
-    `/docket Docket resumed you on ${ticketIds.join(', ')}: you had stopped listening, or your last turn was cut ` +
-    `short. Run \`docket claim ${ticketIds.join(' ')}\` with the Monitor tool again, then carry on where you ` +
-    'stopped, or keep listening if nothing was left to do.'
-  );
+// the owner does from now on. `news`: what he did meanwhile, as the claim prints it.
+export function resumePrompt(ticketIds: string[], news: string[]): string {
+  const claim = `Run \`docket claim ${ticketIds.join(' ')}\` with the Monitor tool again`;
+  if (!news.length) {
+    return (
+      `/docket Docket resumed you on ${ticketIds.join(', ')}: you had stopped listening, or your last turn was cut ` +
+      `short. ${claim}, then carry on where you stopped, or keep listening if nothing was left to do.`
+    );
+  }
+  const brief =
+    `/docket Docket resumed you on ${ticketIds.join(', ')}, for what the owner did while you were not listening. ` +
+    `${claim} (it repeats none of it), then act on it.`;
+  return `${brief}\n\n${news.join('\n')}`;
 }
 
 // The tickets the session worked on that it still listens on, the one it is resumed from first: those not
@@ -88,4 +98,9 @@ function openTickets(store: Store, sessionId: string, first: string): string[] {
     .filter((row) => row.status !== 'done' || hasPendingMerge(store, row.ticket_id))
     .map((row) => row.ticket_id);
   return [first, ...others];
+}
+
+// The session as it last ran docket on the ticket.
+function agentOf({ sessionId, cwd, branch, name }: TicketSession): AgentCaller {
+  return { author: 'agent', sessionId, cwd, branch, name };
 }

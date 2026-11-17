@@ -10,6 +10,7 @@ import { launchAgent, stopAgent } from '../src/core/launch';
 import { startListening } from '../src/core/listeners';
 import type { LiveMap } from '../src/core/live';
 import { dueAgents, failPendingAgent } from '../src/core/pending-agent';
+import { checkOwnerActions } from '../src/core/owner-actions';
 import { linkPr, setMergeBlocker } from '../src/core/prs';
 import { resumeAgent, sessionsToResumeOnBlockedMerge } from '../src/core/resume';
 import { finishRewrite } from '../src/core/rewrite';
@@ -236,6 +237,38 @@ describe('resume', () => {
       author: 'user',
       title: 'Agent resumed: s1',
     });
+  });
+
+  test('gives in its prompt what the owner wrote meanwhile, and its claim repeats none of it', async () => {
+    const { store, launcher, id } = await launched();
+    setStatus(store, id, 'review', agent('s1'));
+    setStatus(store, id, 'done', USER);
+    addEntry(store, id, { kind: 'comment', title: 'Deploy it too', body: 'On the box' }, USER);
+
+    const resumed = await resumeAgent(store, launcher, id, 's1', () => NO_LIVE);
+    const [prompt = ''] = launcher.resumed.map((request) => request.prompt);
+    expect(prompt).toStartWith(
+      `/docket Docket resumed you on ${id}, for what the owner did while you were not listening. ` +
+        `Run \`docket claim ${id}\` with the Monitor tool again (it repeats none of it), then act on it.\n\n` +
+        `${id} approved (review → done)\n`,
+    );
+    expect(prompt).toContain(`\n${id} comment: Deploy it too\n    On the box\n    → The ticket is closed`);
+    expect(resumed.status).toBe('done'); // reopened by the agent, if the words ask for anything
+    expect(checkOwnerActions(store, [id], null, 's1').actions).toEqual([]);
+  });
+
+  test('takes the ticket back for the session when the owner sent it back', async () => {
+    const { store, launcher, id } = await launched();
+    setStatus(store, id, 'review', agent('s1'));
+    addEntry(store, id, { kind: 'comment', title: 'Make it blue' }, USER);
+    setStatus(store, id, 'todo', USER);
+
+    const resumed = await resumeAgent(store, launcher, id, 's1', () => NO_LIVE);
+    expect(launcher.resumed.map((request) => request.prompt)).toEqual([
+      expect.stringContaining(`\n${id} sent back (review → todo): Make it blue\n    → The text is an instruction`),
+    ]);
+    expect(resumed.status).toBe('doing');
+    expect(getTicketDetail(store, id, NO_LIVE).sessions).toMatchObject([{ sessionId: 's1', claimed: true }]);
   });
 
   test('stops first a background session that sits there deaf, or stopped on an API error', async () => {
