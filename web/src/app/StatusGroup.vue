@@ -19,7 +19,7 @@ const props = defineProps<{
   foldable: boolean;
   open: boolean;
   note?: string; // what needs the owner in the group, in red
-  calls?: number; // how many of its tickets carry a request of their agent: a raised hand, in amber
+  calls?: number; // the open requests of its tickets' agents: a raised hand, in amber
 }>();
 const emit = defineEmits<{ toggle: [] }>();
 
@@ -57,7 +57,7 @@ function beatClass(name: string, beat: Beat | null): string[] {
       <span class="label">{{ meta.label }}</span>
       <RollingCount :value="group.count" :class="['count', ...beatClass('bump', group.bump)]" />
       <span v-if="note" class="note">{{ note }}</span>
-      <span v-if="calls" class="calls"><RaisedHand />{{ calls }} {{ calls === 1 ? 'needs' : 'need' }} you</span>
+      <span v-if="calls" class="calls"><RaisedHand />{{ calls }} {{ calls === 1 ? 'request' : 'requests' }}</span>
     </component>
     <TransitionGroup tag="div" class="rows" name="slot" @enter="growIn" @leave="shrinkOut">
       <div

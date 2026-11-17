@@ -107,7 +107,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
       <span v-if="ticket.artifactCount" class="count num" v-tooltip="`${ticket.artifactCount} artifacts`">
         <Paperclip />{{ ticket.artifactCount }}
       </span>
-      <span v-if="ticket.openRequests" class="needs" v-tooltip="requestsHint"><RaisedHand />Needs you</span>
+      <span v-if="ticket.openRequests" class="needs" v-tooltip="requestsHint"><RaisedHand />Request</span>
       <span v-if="presence === 'stalled'" class="stalled" v-tooltip="apiError?.message">
         <TriangleAlert />Agent stopped on an error
       </span>
