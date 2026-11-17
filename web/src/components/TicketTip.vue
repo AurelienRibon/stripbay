@@ -46,6 +46,9 @@ p {
   font-weight: 500;
   line-height: 1.35;
   text-wrap: pretty;
+  padding-bottom: 5px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
 }
 
 .facts {
