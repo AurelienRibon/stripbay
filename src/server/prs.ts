@@ -2,8 +2,9 @@ import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
 import type { Store } from '../core/db';
 import { failureDetail, homePath, recordJournal } from '../core/docket-journal';
+import { isUnsettled } from '../core/pr-rules';
 import { closePr, syncPrs, type PrHost } from '../core/pr-sync';
-import { getPr, prsToClose, prsToWatch, ticketPrs } from '../core/prs';
+import { docketMayMerge, getPr, prsToClose, prsToWatch, ticketPrs } from '../core/prs';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import type { JournalKind } from '../core/types';
 import { commitsBetween, headOf, pullMain } from '../update/checkout';
@@ -21,6 +22,16 @@ export interface PrSync {
 }
 
 export const SYNC_EVERY_MS = 60_000;
+
+// How often the pull requests are read. An unsettled one (see isUnsettled) is read more often, for as long as
+// something new was read of it in the last `unsettledForMs`: one nobody repairs goes back to the slow pace.
+export interface PrSyncPace {
+  everyMs: number;
+  unsettledEveryMs: number;
+  unsettledForMs: number;
+}
+
+export const SYNC_PACE: PrSyncPace = { everyMs: SYNC_EVERY_MS, unsettledEveryMs: 10_000, unsettledForMs: 15 * 60_000 };
 
 export interface PrSyncHooks {
   onMerged?: () => void; // a sync found or made one merged, and the checkouts of its apps were pulled
@@ -40,13 +51,14 @@ export function prRoutes(ctx: ServerContext) {
   };
 }
 
-// Syncs at start, then every minute, the pull requests whose state may still matter.
+// Syncs at start, then every minute, the pull requests whose state may still matter. Those about to change are
+// synced every few seconds: a conflict resolved and pushed is gone, and the pull request merged, right away.
 export function startPrSync(
   store: Store,
   host: PrHost,
   changes: ChangeHub,
   { onMerged = () => {}, onBlocked = () => {}, onRun = () => {} }: PrSyncHooks = {},
-  everyMs = SYNC_EVERY_MS,
+  pace = SYNC_PACE,
 ): PrSync {
   const running = new Map<string, Promise<void>>();
   const track = (url: string, task: () => Promise<void>): Promise<void> => {
@@ -80,14 +92,15 @@ export function startPrSync(
     if (merged.length) void pullCheckouts(store, appPaths(store, merged)).then(onMerged);
   };
 
-  const tick = () =>
-    void sync(prsToWatch(store))
-      .catch((error: unknown) =>
-        recordJournal(store, { source: 'prs', kind: 'problem', title: 'PR sync failed', detail: failureDetail(error) }),
-      )
-      .finally(onRun);
+  const run = (urls: string[]): Promise<void> =>
+    sync(urls).catch((error: unknown) => {
+      recordJournal(store, { source: 'prs', kind: 'problem', title: 'PR sync failed', detail: failureDetail(error) });
+    });
+  const tick = () => void run(prsToWatch(store)).finally(onRun);
+  const stillMoves = trackMoves(store, pace.unsettledForMs);
+  const quickTick = () => void run(prsToWatch(store).filter(stillMoves));
   tick();
-  const timer = setInterval(tick, everyMs);
+  const timers = [setInterval(tick, pace.everyMs), setInterval(quickTick, pace.unsettledEveryMs)];
 
   return {
     refreshTicket(ticketId) {
@@ -97,7 +110,25 @@ export function startPrSync(
     closeTicket(ticketId) {
       return sync(prsToClose(store, ticketId), closeOne);
     },
-    stop: () => clearInterval(timer),
+    stop: () => timers.forEach(clearInterval),
+  };
+}
+
+// Tells whether a pull request is unsettled with something new shown of it in the last `forMs`. One whose last
+// read failed waits for the slow pace: its failure is journaled at every read.
+function trackMoves(store: Store, forMs: number): (url: string) => boolean {
+  const seen = new Map<string, { state: string; since: number }>();
+  return (url) => {
+    const pr = getPr(store, url);
+    if (!pr || pr.refreshError !== null || !isUnsettled(pr, docketMayMerge(store, url))) {
+      seen.delete(url);
+      return false;
+    }
+    const state = shownState(store, [url]);
+    const last = seen.get(url);
+    const since = last?.state === state ? last.since : Date.now();
+    seen.set(url, { state, since });
+    return Date.now() - since < forMs;
   };
 }
 

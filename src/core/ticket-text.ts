@@ -1,5 +1,5 @@
 import { artifactPath } from './artifacts';
-import { threadLines } from './pr-rules';
+import { isRecheckingConflict, threadLines } from './pr-rules';
 import { isOpenRequest } from './request-rules';
 import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
 
@@ -67,7 +67,8 @@ function prLine(pr: PullRequest, ticketId: string, threads: number): string {
     if (pr.mergeable === 'conflicting') facts.push('conflict');
     if (threads) facts.push(`${threads} ${threads === 1 ? 'thread' : 'threads'} to resolve`);
   }
-  if (pr.mergeBlocker) facts.push(`NOT MERGED: ${pr.mergeBlocker}${pr.fixingSince ? ', being fixed' : ''}`);
+  if (isRecheckingConflict(pr)) facts.push('not merged yet: GitHub is checking for conflicts');
+  else if (pr.mergeBlocker) facts.push(`NOT MERGED: ${pr.mergeBlocker}${pr.fixingSince ? ', being fixed' : ''}`);
   const others = pr.links.map((link) => link.ticketId).filter((id) => id !== ticketId);
   if (others.length) facts.push(`shared with ${others.join(', ')}`);
   return `pr: ${[...facts, pr.url].join(' · ')}`;

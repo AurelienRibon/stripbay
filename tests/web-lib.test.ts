@@ -96,6 +96,13 @@ describe('merge progress', () => {
     expect(mergeProgress(approvedPr('CI failed', '2026-01-01T10:00:00Z'), []).label).toBe('Fixing CI');
     expect(mergeProgress(approvedPr('draft', '2026-01-01T10:00:00Z'), []).label).toBe('Fixing: draft');
   });
+
+  test('a conflict GitHub checks again after a push is not shown as still there', () => {
+    const rechecked: PullRequest = { ...approvedPr('conflict', '2026-01-01T10:00:00Z'), mergeable: 'unknown' };
+    const checking: Fact = { label: 'Checking for conflicts', tone: 'amber', working: true };
+    expect([mergeProgress(rechecked, []), prTone(rechecked)]).toEqual([checking, 'amber']);
+    expect(prTone(approvedPr('conflict', null))).toBe('red');
+  });
 });
 
 describe('a red CI', () => {

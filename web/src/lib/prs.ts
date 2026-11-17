@@ -1,5 +1,12 @@
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, type LucideIcon } from 'lucide-vue-next';
-import { CI_FAILED, isCiRed, isUnmerged, mergeVerdict } from '../../../src/core/pr-rules';
+import {
+  CI_FAILED,
+  CONFLICT,
+  isCiRed,
+  isRecheckingConflict,
+  isUnmerged,
+  mergeVerdict,
+} from '../../../src/core/pr-rules';
 import type { App, PrState, PullRequest, TicketDetail } from '../../../src/core/types';
 import type { Tone } from './meta';
 
@@ -22,6 +29,7 @@ export const PR_STATE_META: Record<PrState, Fact & { icon: LucideIcon }> = {
 // Most urgent first: what a single indicator shows for several pull requests.
 const URGENCY: Tone[] = ['red', 'amber', 'green', 'muted', 'violet'];
 
+const RECHECKING: Fact = { label: 'Checking for conflicts', tone: 'amber', working: true };
 const FIXING_CI: Fact = { label: 'Fixing CI', tone: 'amber', working: true };
 
 // CI, reviews and conflicts of a pull request still to merge. Nothing once it is merged or closed.
@@ -40,7 +48,7 @@ export function prFacts(pr: PullRequest): Fact[] {
 
 // One tone for the whole pull request: its worst news, else its state.
 export function prTone(pr: PullRequest): Tone {
-  if (pr.mergeBlocker) return 'red';
+  if (pr.mergeBlocker) return blockerNote(pr).tone;
   return mostUrgent([PR_STATE_META[pr.state].tone, ...prFacts(pr).map((fact) => fact.tone)]);
 }
 
@@ -51,8 +59,15 @@ export function mostUrgent(tones: Tone[]): Tone {
 // "PR #12, open, CI failed"
 export function prSentence(pr: PullRequest): string {
   const facts = [PR_STATE_META[pr.state].label, ...prFacts(pr).map((fact) => fact.label)];
-  if (pr.mergeBlocker) facts.push(`not merged: ${pr.mergeBlocker}`);
+  if (pr.mergeBlocker) facts.push(blockerNote(pr).label);
   return `PR #${pr.number}, ${facts.join(', ').toLowerCase()}`;
+}
+
+// What keeps Docket from merging an approved pull request, for one that has a blocker. A conflict GitHub is
+// checking again is not announced as still there.
+export function blockerNote(pr: PullRequest): Fact {
+  if (isRecheckingConflict(pr)) return RECHECKING;
+  return { label: `Not merged: ${pr.mergeBlocker}`, tone: 'red' };
 }
 
 // Pull requests the owner approved with the ticket and that Docket has not merged yet.
@@ -67,8 +82,9 @@ export function awaitingMerge(
 // Where the merge of an approved pull request stands. `otherTickets` still wait for an approval. A blocker an
 // agent is fixing needs nobody else.
 export function mergeProgress(pr: PullRequest, otherTickets: string[]): Fact {
+  if (isRecheckingConflict(pr)) return RECHECKING;
   if (pr.mergeBlocker && pr.fixingSince) return { label: fixingLabel(pr.mergeBlocker), tone: 'amber', working: true };
-  if (pr.mergeBlocker) return { label: `Not merged: ${pr.mergeBlocker}`, tone: 'red' };
+  if (pr.mergeBlocker) return blockerNote(pr);
   if (otherTickets.length) return { label: `Waiting for the approval of ${otherTickets.join(', ')}`, tone: 'amber' };
   const verdict = mergeVerdict(pr);
   if (verdict.action === 'blocked') return { label: `Not merged: ${verdict.why}`, tone: 'red' };
@@ -105,6 +121,6 @@ function isApproved(pr: PullRequest, ticketId: string): boolean {
 }
 
 function fixingLabel(blocker: string): string {
-  if (blocker === 'conflict') return 'Resolving conflict';
+  if (blocker === CONFLICT) return 'Resolving conflict';
   return blocker === CI_FAILED ? FIXING_CI.label : `Fixing: ${blocker}`;
 }

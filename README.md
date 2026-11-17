@@ -133,7 +133,8 @@ A ticket has as many pull requests as it takes (a follow-up after a send back), 
 several tickets: `docket done` handles the pull request of the branch it is run from, opening it or pushing to it.
 `docket pr <url> <id>...` links one opened elsewhere. The server reads their state, CI, reviews, threads and conflicts
 with the [GitHub CLI](https://cli.github.com) (`gh`, logged in), when a ticket is opened, every minute for open
-tickets, and on the refresh button.
+tickets, and on the refresh button. One about to change (a conflict to resolve, GitHub still checking for one, an
+approved ticket waiting for its merge) is read every 10 seconds, until nothing new was read of it for 15 minutes.
 
 What an agent has to act on is journaled on the tickets of the pull request, once each and whole, and `docket claim`
 reports it: a red CI (per head commit, with the checks that failed and the end of their log as files), a conflict
