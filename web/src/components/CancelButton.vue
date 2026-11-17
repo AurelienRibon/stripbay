@@ -7,10 +7,12 @@ import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
 import { updateTicket } from '../lib/api';
+import { postWritten, type WrittenComment } from '../lib/entry';
 
 // The owner gives up on the idea: the ticket is dropped (a normal closed ticket, not a failure) and Docket
-// closes the pull requests only this ticket needed, branches kept.
-const props = defineProps<{ ticket: Pick<TicketDetail, 'id' | 'prs'> }>();
+// closes the pull requests only this ticket needed, branches kept. `take`: the comment written next to it says
+// why, and leaves with it.
+const props = defineProps<{ ticket: Pick<TicketDetail, 'id' | 'prs'>; take?: () => WrittenComment | null }>();
 const emit = defineEmits<{ cancelled: [] }>();
 
 const cancelling = ref(false);
@@ -24,8 +26,13 @@ const hint = computed(() => {
 });
 
 async function cancel(): Promise<void> {
+  const { id } = props.ticket;
+  const words = props.take?.() ?? null;
   cancelling.value = true;
-  const done = await attempt(() => updateTicket(props.ticket.id, { status: 'dropped' }));
+  const done = await attempt(async () => {
+    await postWritten(id, words);
+    return updateTicket(id, { status: 'dropped' });
+  });
   cancelling.value = false;
   if (!done) return;
   requestRefresh();

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
@@ -98,7 +99,7 @@ describe('owner actions', () => {
 });
 
 describe('docket claim, listening', () => {
-  test('prints what the owner did, with attachment paths, and ends once every ticket is closed', async () => {
+  test('prints what the owner did, with attachment paths, and ends once every ticket is long closed', async () => {
     const store = testStore();
     const approved = inReview(store, 'Approved');
     const sentBack = inReview(store, 'Sent back');
@@ -129,6 +130,7 @@ describe('docket claim, listening', () => {
 
     updateTicket(store, sentBack, { status: 'dropped' }, USER);
     updateTicket(store, waiting, { status: 'done' }, USER);
+    backdateEvents(store);
     const allClosed = await runCli(store.home, ['claim', approved, sentBack, waiting], { sessionId: 's1' });
     expect(withoutHints(allClosed.stdout)).toBe(
       `${sentBack} dropped\n${waiting} approved (review → done)\nNothing left to listen for: every ticket is closed.\n`,
@@ -164,6 +166,7 @@ describe('docket claim, listening', () => {
     await syncPrs(store, host, [PR]);
     host.set(PR, { mergeable: 'mergeable' });
     await syncPrs(store, host, [PR]);
+    backdateEvents(store);
     expect((await runCli(store.home, ['claim', silent], { sessionId: 's1' })).stdout).toBe(
       [
         `${silent} approved, PR #7 not merged: conflict (${PR})`,
@@ -184,26 +187,91 @@ describe('docket claim, listening', () => {
     const sentBack = inReview(store, 'B');
     const commented = inReview(store, 'C');
     const dropped = inReview(store, 'D');
+    const withWords = inReview(store, 'E');
+    const closed = inReview(store, 'F');
     setStatus(store, approved, 'done', USER);
     commentThenStatus(store, sentBack, 'Keep the old icon', 'todo');
     addEntry(store, commented, { kind: 'comment', title: 'Also the font' }, USER);
     setStatus(store, dropped, 'dropped', USER);
-    const { stdout } = await listenBriefly(store, [approved, sentBack, commented, dropped]);
+    commentThenStatus(store, withWords, 'Deploy it too', 'done');
+    setStatus(store, closed, 'done', USER);
+    addEntry(store, closed, { kind: 'comment', title: 'Is the server up?' }, USER);
+    const { stdout } = await listenBriefly(store, [approved, sentBack, commented, dropped, withWords, closed]);
     expect(stdout.split('\n').slice(0, -1)).toEqual([
       `${approved} approved (review → done)`,
-      '    → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
-      '    → No such PR: stop its preview. Docket removes the worktree and the branches of a merged PR by itself: remove your worktree only if it never had a PR.',
       `${sentBack} sent back (review → todo): Keep the old icon`,
       `${commented} comment: Also the font`,
       '    → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
-      '    → A closed ticket stays closed: docket status <id> doing reopens it. Its PR is merged already: a new branch cut from the up-to-date default branch, docket done opens its PR.',
-      '    → Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.',
+      MERGE_YOURSELF,
       `${dropped} dropped`,
       '    → Stop working on it and stop its preview. Docket removes the worktree of its closed PR and keeps the branch: remove your worktree only if it never had a PR.',
+      `${withWords} approved (review → done): Deploy it too`,
+      ...APPROVED,
+      '    → What he wrote with the approval is for you to do next, once that PR is merged.',
+      ...MORE_TO_DO,
+      `${closed} approved (review → done)`,
+      ...APPROVED,
+      `${closed} comment: Is the server up?`,
+      '    → The ticket is closed and his words are still for you, once Docket has merged its PR if it has not yet.',
+      ...MORE_TO_DO,
+      MERGE_YOURSELF,
     ]);
+    expect(getTicket(store, closed).status).toBe('done');
   }, 30_000);
 
-  test('end to end: tells each action as it comes, takes back a ticket handed back, ends when all are closed', async () => {
+  test('keeps listening on an approved ticket for a while, not on a dropped one', async () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    setStatus(store, id, 'done', USER);
+    const listening = runCli(store.home, ['claim', id], { sessionId: 's1' });
+    await Bun.sleep(800);
+    expect(session(store, id)?.listening).toBe(true);
+
+    const words = addEntry(store, id, { kind: 'comment', title: 'Deploy it and check it starts' }, USER);
+    await Bun.sleep(3500);
+    expect(session(store, id)).toMatchObject({ listening: true, seenEventId: words.id });
+    expect(getTicket(store, id).status).toBe('done');
+
+    backdateEvents(store); // nothing more for a while: over
+    expect(withoutHints((await listening).stdout)).toBe(
+      [
+        `${id} approved (review → done)`,
+        `${id} comment: Deploy it and check it starts`,
+        'Nothing left to listen for: every ticket is closed.',
+        '',
+      ].join('\n'),
+    );
+
+    const dropped = inReview(store, 'Legend');
+    setStatus(store, dropped, 'dropped', USER);
+    const atOnce = await runCli(store.home, ['claim', dropped], { sessionId: 's1' });
+    expect(withoutHints(atOnce.stdout)).toBe(
+      `${dropped} dropped\nNothing left to listen for: every ticket is closed.\n`,
+    );
+  }, 30_000);
+
+  test('keeps listening on an approved ticket while its session is in the middle of a turn', async () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    setStatus(store, id, 'done', USER);
+    backdateEvents(store);
+    const sessionFile = (fields: object) => {
+      mkdirSync(join(store.home, 'sessions'), { recursive: true });
+      const file = { pid: process.pid, sessionId: 's1', cwd: '/tmp', ...fields };
+      writeFileSync(join(store.home, 'sessions', `${process.pid}.json`), JSON.stringify(file));
+    };
+
+    sessionFile({ status: 'busy', updatedAt: Date.now() - 3_600_000 });
+    expect(withoutHints((await listenBriefly(store, [id])).stdout)).toBe(`${id} approved (review → done)\n`);
+    sessionFile({ status: 'idle', updatedAt: Date.now() });
+    expect((await listenBriefly(store, [id])).stdout).toBe('');
+    sessionFile({ status: 'idle', updatedAt: Date.now() - 3_600_000 });
+    expect((await runCli(store.home, ['claim', id], { sessionId: 's1' })).stdout).toBe(
+      'Nothing left to listen for: every ticket is closed.\n',
+    );
+  }, 30_000);
+
+  test('end to end: tells each action as it comes, takes back a ticket handed back, ends when all are long closed', async () => {
     const store = testStore();
     const first = inReview(store, 'First');
     const second = inReview(store, 'Second');
@@ -227,6 +295,8 @@ describe('docket claim, listening', () => {
     addEntry(store, first, { kind: 'summary', title: 'Both done' }, AGENT);
     updateTicket(store, first, { status: 'done' }, USER);
     updateTicket(store, second, { status: 'dropped' }, USER);
+    await Bun.sleep(3500);
+    backdateEvents(store);
     const listened = await listening;
     expect({ ...listened, stdout: withoutHints(listened.stdout) }).toEqual({
       code: 0,
@@ -374,6 +444,22 @@ function commentThenStatus(store: Store, id: string, text: string, status: Ticke
   addEntry(store, id, { kind: 'comment', title: text }, USER);
   updateTicket(store, id, { status }, USER);
 }
+
+// As if everything on the tickets happened an hour ago.
+function backdateEvents(store: Store): void {
+  store.db.run('UPDATE events SET created_at = ?', [new Date(Date.now() - 3_600_000).toISOString()]);
+}
+
+const MERGE_YOURSELF =
+  '    → Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.';
+const APPROVED = [
+  '    → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
+  '    → No such PR: stop its preview. Docket removes the worktree and the branches of a merged PR by itself: remove your worktree only if it never had a PR.',
+];
+const MORE_TO_DO = [
+  '    → Something to deliver, that he has to accept (a deploy, a check, a fix): docket status <id> doing takes the ticket back, do it, docket done hands it over again. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+  '    → A question, a remark: docket comment <id> "<answer>" notifies him, the ticket stays closed.',
+];
 
 function lastEventId(store: Store): number {
   return store.db.query<{ id: number }, []>('SELECT max(id) AS id FROM events').get()?.id ?? 0;

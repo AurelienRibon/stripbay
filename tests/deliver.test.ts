@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { openStore } from '../src/core/db';
 import type { PrSnapshot } from '../src/core/prs';
 import type { TicketDetail } from '../src/core/types';
 import { parseRemoteUrl } from '../src/git/branch';
@@ -81,6 +82,25 @@ describe('docket done', () => {
     const renamed = await done(home, checkout, second.id, '--pr', 'Keep the chart points and the legend');
     expect(renamed.stdout.split('\n')[1]).toBe(`Pushed to PR #1, title and description updated: ${GITHUB}/pull/1`);
     expect(demoPrs(home)[`${GITHUB}/pull/1`]?.title).toBe('Keep the chart points and the legend');
+  }, 60_000);
+
+  test('hands over again without a pull request from a branch already merged: the ticket went on without code', async () => {
+    const { home, checkout } = workshop();
+    await runCli(home, ['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC', '--path', checkout]);
+    const { id } = await ticket(home, 'Chart');
+    git(checkout, 'checkout', '--quiet', '-b', 'stoic-1-chart');
+    const head = commit(checkout, { 'chart.ts': 'points' });
+    await done(home, checkout, id, '--pr', MESSAGE);
+    await runCli(home, ['status', id, 'done']);
+    const store = openStore(home);
+    store.db.run("UPDATE pull_requests SET state = 'merged', head = ?", [head]);
+    store.db.close();
+
+    await runCli(home, ['status', id, 'doing'], { sessionId: 's1' });
+    const deployed = await done(home, checkout, id);
+    expect(deployed.stderr).toBe('');
+    expect(deployed.stdout.split('\n')[1]).toBe('No pull request: the branch stoic-1-chart is merged already.');
+    expect((await show(home, id)).status).toBe('review');
   }, 60_000);
 
   test('hands a ticket over without a pull request when there is no branch of work, and says why', async () => {
