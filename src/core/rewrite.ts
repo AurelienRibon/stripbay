@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { getApp } from './apps';
+import { artifactPath, ticketArtifacts } from './artifacts';
 import { slugify } from './branch-name';
 import { DOCKET, USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
@@ -17,7 +19,17 @@ export interface TicketDraft {
   app: Pick<App, 'name'>;
   tags: string[]; // the app's tags the model may pick, none when its creator already chose some
   apps: Pick<App, 'name' | 'prefix'>[]; // every app, whose ticket ids the text may cite, dictated without their hyphen
+  images: DraftImage[]; // pasted with the text, often what it is about: "fix this" over a screenshot of an error
 }
+
+// An image of the ticket, in a format the model reads.
+export interface DraftImage {
+  type: ImageType;
+  data: Uint8Array;
+}
+
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
+export type ImageType = (typeof IMAGE_TYPES)[number];
 
 export interface TicketRewrite {
   title: string;
@@ -44,6 +56,8 @@ export interface PendingRewrite {
 export type TicketRewriter = (draft: TicketDraft) => Promise<TicketRewrite | null>;
 
 const MAX_TITLE_LENGTH = 120;
+const MAX_IMAGES = 20; // beyond, the API refuses large images
+const MAX_IMAGE_BYTES = 3_750_000; // the API takes 5 MB per image, counted in base64
 const AUTO_FIELDS = ['type', 'priority'] as const;
 
 // Every new ticket waits for its rewrite, whoever created it and however: the server rewrites what waits
@@ -66,6 +80,18 @@ export function pendingRewrites(store: Store): PendingRewrite[] {
       auto: { type: auto.includes('type'), priority: auto.includes('priority') },
     };
   });
+}
+
+// The images of the ticket the model can read: the others stay out of the rewrite, still attached to the ticket.
+export function draftImages(store: Store, ticketId: string): DraftImage[] {
+  return ticketArtifacts(store, ticketId)
+    .flatMap((artifact) => {
+      const path = artifactPath(store.home, artifact);
+      const type = IMAGE_TYPES.find((type) => type === artifact.mime);
+      const fits = artifact.size !== null && artifact.size <= MAX_IMAGE_BYTES;
+      return path && type && fits ? [{ type, data: readFileSync(path) }] : [];
+    })
+    .slice(0, MAX_IMAGES);
 }
 
 // The rewrite is over, applied or not: a failure leaves the ticket as written.

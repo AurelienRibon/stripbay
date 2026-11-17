@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { BytesAttachment } from '../src/core/artifacts';
 import { envFileValue } from '../src/core/config';
 import { USER } from '../src/core/context';
 import { listEvents } from '../src/core/events';
-import { applyRewrite, finishRewrite, pendingRewrites, type TicketRewrite } from '../src/core/rewrite';
+import { applyRewrite, draftImages, finishRewrite, pendingRewrites, type TicketRewrite } from '../src/core/rewrite';
 import { createTicket, deleteTicket, getTicket, updateTicket } from '../src/core/tickets';
 import { agent, tempDir, testStore } from './helpers';
 
@@ -155,6 +156,26 @@ describe('pending rewrites', () => {
       title: 'Rewritten by a language model from the text the agent wrote',
       body: 'Export\nAs csv',
     });
+  });
+});
+
+describe('draft images', () => {
+  test('are the images of the ticket a model reads, small enough for its API', () => {
+    const store = testStore();
+    const image = (name: string, size: number): BytesAttachment => ({
+      type: 'bytes',
+      name,
+      data: new Uint8Array(size),
+      caption: '',
+    });
+    const attached = [
+      image('error.png', 9),
+      image('logo.svg', 9),
+      image('photo.jpg', 4_000_000),
+      image('notes.txt', 9),
+    ];
+    const ticket = createTicket(store, { app: 'stoic', title: 'fix this' }, USER, attached);
+    expect(draftImages(store, ticket.id)).toEqual([{ type: 'image/png', data: new Uint8Array(9) }]);
   });
 });
 

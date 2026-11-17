@@ -162,6 +162,17 @@ describe('HTTP API', () => {
     expect((await fetch(`${base}/api/tickets`, { method: 'POST', body: form })).status).toBe(400);
   });
 
+  test('shows the model the images pasted with a new ticket, in the formats it reads', async () => {
+    const form = new FormData();
+    form.set('ticket', JSON.stringify({ app: 'stoic', title: 'fix this' }));
+    form.append('files', new File(['the error'], 'Screenshot.png', { type: 'image/png' }));
+    form.append('files', new File(['<svg/>'], 'Logo.svg', { type: 'image/svg+xml' }));
+    const response = await fetch(`${base}/api/tickets`, { method: 'POST', body: form });
+    const created: TicketDetail = JSON.parse(await response.text());
+    const rewritten = await waitForTicket(created.id, (ticket) => ticket.title !== 'fix this');
+    expect(rewritten.body).toBe('About STOIC: fix this, over image/png "the error"');
+  });
+
   test('deletes an app only when it has no tickets', async () => {
     await api('POST', '/api/apps', { key: 'tmp', name: 'Tmp', prefix: 'TMP' });
     await api('POST', '/api/tickets', { app: 'tmp', title: 'Keeps the app alive' });
@@ -603,7 +614,7 @@ const fakeRewriter: TicketRewriter = async (draft) => {
   const author = draft.author === 'user' ? '' : `, by ${draft.author}`;
   return {
     title: 'Short title',
-    body: `About ${draft.app.name}${chosen}${author}: ${citeTickets(draft)}`,
+    body: `About ${draft.app.name}${chosen}${author}: ${citeTickets(draft)}${seen(draft)}`,
     type: 'bug',
     priority: 'high',
     slug: 'short-title',
@@ -615,6 +626,11 @@ const fakeRewriter: TicketRewriter = async (draft) => {
 function citeTickets({ text, apps }: TicketDraft): string {
   const dictated = new RegExp(`\\b(${apps.map((app) => app.prefix).join('|')}) (\\d+)\\b`, 'gi');
   return text.replace(dictated, (_, prefix: string, number: string) => `${prefix.toUpperCase()}-${number}`);
+}
+
+// Reads the images as text: the tests send words for pixels.
+function seen({ images }: TicketDraft): string {
+  return images.map((image) => `, over ${image.type} "${new TextDecoder().decode(image.data)}"`).join('');
 }
 
 async function waitForTicket(id: string, done: (ticket: TicketDetail) => boolean): Promise<TicketDetail> {
