@@ -340,7 +340,10 @@ describe('HTTP API', () => {
     const fable = { model: 'claude-fable-5-2', effort: 'max' };
     expect(await api('PUT', path, [fable, haiku])).toEqual([haiku, fable]);
     expect(await api('GET', path)).toEqual([haiku, fable]);
-    const bad = await fetch(`${base}${path}`, { method: 'PUT', body: JSON.stringify([{ model: 'gpt', effort: 'low' }]) });
+    const bad = await fetch(`${base}${path}`, {
+      method: 'PUT',
+      body: JSON.stringify([{ model: 'gpt', effort: 'low' }]),
+    });
     expect(bad.status).toBe(400);
     expect(await api('GET', path)).toEqual([haiku, fable]);
   });

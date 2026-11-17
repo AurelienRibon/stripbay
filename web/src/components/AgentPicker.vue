@@ -55,7 +55,7 @@ function clear(close: () => void): void {
       </button>
     </template>
     <template #default="{ close }">
-      <AgentSetup v-model="draft" input-id="effort-new-ticket">
+      <AgentSetup v-model="draft">
         <div class="actions">
           <button type="button" class="btn" @click="clear(close)">No agent</button>
           <button type="button" class="btn btn-primary" @click="pick(close)"><Play />Launch once added</button>
