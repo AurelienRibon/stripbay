@@ -5,17 +5,24 @@ import RewriteSettings from '../settings/RewriteSettings.vue';
 import TerminalSettings from '../settings/TerminalSettings.vue';
 import VoiceSettings from '../settings/VoiceSettings.vue';
 
-// How Docket works for its owner, one box per subject.
+// How Docket works for its owner, one box per subject: the work of agents on the left, the features on the right.
+// On a narrow screen the right column goes under the left one.
 usePageTitle(() => 'Settings');
 </script>
 
 <template>
   <div class="page">
     <h1 class="heading">Settings</h1>
-    <TerminalSettings />
-    <RewriteSettings />
-    <VoiceSettings />
-    <AgentSettings />
+    <div class="columns">
+      <div class="column">
+        <TerminalSettings />
+        <AgentSettings />
+      </div>
+      <div class="column">
+        <RewriteSettings />
+        <VoiceSettings />
+      </div>
+    </div>
   </div>
 </template>
 
@@ -24,12 +31,25 @@ usePageTitle(() => 'Settings');
   display: flex;
   flex-direction: column;
   gap: var(--s4);
-  max-width: 800px;
+  max-width: 1320px;
   padding: var(--s8) var(--s10) var(--s12);
 }
 
 .heading {
   font-size: var(--text-2xl);
   letter-spacing: -0.01em;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  align-items: start;
+  gap: var(--s4);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
 }
 </style>
