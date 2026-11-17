@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Play } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
 import { requestRefresh } from '../composables/live';
@@ -39,7 +38,6 @@ async function wake(): Promise<void> {
   <!-- A disabled button shows no tooltip: the wrapper carries it. -->
   <span class="wake" v-tooltip="hint">
     <button type="button" class="btn btn-sm" :disabled="disabled || waking" @click="wake">
-      <Play />
       {{ waking ? 'Waking…' : 'Comment & wake agent' }}
     </button>
   </span>
