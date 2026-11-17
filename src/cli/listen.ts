@@ -259,12 +259,13 @@ const APPROVED = [
   'Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
   `No such PR: stop its preview. ${TIDIED}: remove your worktree only if it never had a PR.`,
 ];
-// A ticket may take more steps than its pull request: a deploy, a check, a question.
+// Whatever the owner asks on a closed ticket, he learns it is over from the ticket: it goes back to doing, then to
+// review with a new summary. Only words that ask nothing leave it where it is.
 const MORE_TO_DO = [
-  'Something to deliver, that he has to accept (a deploy, a check, a fix): docket status <id> doing takes the ' +
-    'ticket back, do it, docket done hands it over again. Code to change: on a new branch cut from the ' +
-    'up-to-date default branch, docket done opens its PR.',
-  'A question, a remark: docket comment <id> "<answer>" notifies him, the ticket stays closed.',
+  'He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): docket status ' +
+    '<id> doing before you start, do it, then docket done <id> with a new summary, so he knows it is over. ' +
+    'Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+  'He asks for nothing (thanks, goodbye, a fact to note): leave the ticket as it is.',
 ];
 const APPROVED_WITH_WORDS = [
   ...APPROVED,

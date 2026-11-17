@@ -457,8 +457,8 @@ const APPROVED = [
   '    → No such PR: stop its preview. Docket removes the worktree and the branches of a merged PR by itself: remove your worktree only if it never had a PR.',
 ];
 const MORE_TO_DO = [
-  '    → Something to deliver, that he has to accept (a deploy, a check, a fix): docket status <id> doing takes the ticket back, do it, docket done hands it over again. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
-  '    → A question, a remark: docket comment <id> "<answer>" notifies him, the ticket stays closed.',
+  '    → He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): docket status <id> doing before you start, do it, then docket done <id> with a new summary, so he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+  '    → He asks for nothing (thanks, goodbye, a fact to note): leave the ticket as it is.',
 ];
 
 function lastEventId(store: Store): number {
