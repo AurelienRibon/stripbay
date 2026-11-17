@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Folder, GitBranch, MessageSquareText, TriangleAlert } from 'lucide-vue-next';
+import { Folder, MessageSquareText, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { resumeCommand } from '../../../src/core/resume-rules';
 import type { TicketDetail, TicketSession } from '../../../src/core/types';
@@ -17,16 +17,18 @@ import { sessionPresence } from '../lib/presence';
 import DeleteAgent from './DeleteAgent.vue';
 import OpenTerminal from './OpenTerminal.vue';
 import ResumeAgent from './ResumeAgent.vue';
+import SessionBranch from './SessionBranch.vue';
 import { sessionBlockers } from './session-actions';
 import { sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state,
 // the API error it stopped on if any, whether it hears the owner (the dot, and a line in words) and, while it
-// runs, the model and effort it thinks with. Then where it works, and last its conversation, the command that
-// resumes it, in a terminal in one click or by hand, a way to resume it, to stop it and to forget it, one action
-// per line. Every action stays: one that cannot run is greyed out, its tooltip says why. Nothing is cut: a long
-// name or branch wraps.
+// runs, the model and effort it thinks with. Then where it works: its branch on one line (a click copies it), its
+// folder. Last its actions, one per line, in three groups by what they change: reading or opening its
+// conversation (nothing), driving it in the background (the agent, and the ticket it holds), deleting it. Each
+// tooltip says what happens behind the button; one that cannot run is greyed out, its tooltip says why. A long
+// name or folder wraps.
 const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
 
 const command = computed(() => resumeCommand(props.session));
@@ -37,6 +39,9 @@ const resumable = computed(() => blockers.value.resume === null);
 const presence = computed(() => sessionPresence(props.session));
 const setup = computed(() => props.session.live?.setup ?? null);
 const conversation = useOverlay('conversation');
+const copyHint = computed(
+  () => `Paste it in any terminal: it opens this conversation there, nothing else changes.\n${command.value}`,
+);
 </script>
 
 <template>
@@ -66,23 +71,26 @@ const conversation = useOverlay('conversation');
       </p>
     </div>
     <div class="where mono">
-      <p v-if="session.branch" class="line" v-tooltip="'Branch'"><GitBranch />{{ session.branch }}</p>
+      <SessionBranch v-if="session.branch" :branch="session.branch" />
       <p class="line" v-tooltip="session.cwd"><Folder />{{ tildePath(session.cwd) }}</p>
     </div>
     <div class="actions">
+      <hr />
       <button
         type="button"
         class="btn btn-ghost btn-sm"
-        v-tooltip="'Read what the agent was asked, said and did'"
+        v-tooltip="'Read what it was asked, said and did. Changes nothing.'"
         @click="conversation.open(session.sessionId)"
       >
         <MessageSquareText />
-        Conversation
+        See conversation
       </button>
       <OpenTerminal :session="session" :app="terminal.data.value?.chosen ?? null" :blocked="blockers.terminal" />
-      <CopyButton :text="command" label="Copy resume command" :hint="command" />
+      <CopyButton :text="command" label="Copy terminal command" :hint="copyHint" />
+      <hr />
       <ResumeAgent :session="session" :blocked="blockers.resume" />
       <span><StopAgent :session="session" :blocked="blockers.stop" /></span>
+      <hr />
       <span><DeleteAgent :session="session" :blocked="blockers.delete" /></span>
     </div>
   </div>
@@ -231,5 +239,12 @@ const conversation = useOverlay('conversation');
   flex-direction: column;
   align-items: flex-start;
   margin: 0 -8px;
+}
+
+.actions hr {
+  align-self: stretch;
+  margin: 4px 8px;
+  border: 0;
+  border-top: 1px solid var(--line);
 }
 </style>

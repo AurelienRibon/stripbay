@@ -28,7 +28,10 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <WhyDisabled hint="Forget this agent and what it wrote on the ticket" :reason="blocked">
+  <WhyDisabled
+    hint="Removes it from the ticket, with the entries it wrote. A ticket it holds goes back to todo. Its worktree stays on disk."
+    :reason="blocked"
+  >
     <button type="button" class="btn btn-ghost btn-sm delete" :disabled="blocked !== null" @click="confirming = true">
       <Trash2 />
       Delete agent

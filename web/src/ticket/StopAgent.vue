@@ -27,7 +27,10 @@ async function stop(): Promise<void> {
 </script>
 
 <template>
-  <WhyDisabled hint="Stop this agent" :reason="blocked">
+  <WhyDisabled
+    hint="Ends its background process. Its conversation is kept. A ticket it holds goes back to todo."
+    :reason="blocked"
+  >
     <button type="button" class="btn btn-ghost btn-sm stop" :disabled="blocked !== null" @click="confirming = true">
       <CircleStop />
       Stop agent
