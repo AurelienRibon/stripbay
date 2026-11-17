@@ -1,7 +1,7 @@
 import type { Caller } from './context';
 import { writeTx, type Store } from './db';
 import { DocketError } from './errors';
-import { isListening } from './listeners';
+import { hearsOwner } from './listeners';
 import type { LiveMap, RunningSession } from './live';
 import type { LiveSession, LiveState, TicketSession } from './types';
 
@@ -124,6 +124,7 @@ interface SessionRow {
   claimed: number; // 0 or 1
   claimed_elsewhere: number; // 0 or 1
   listener_pid: number | null;
+  listening_since: string | null;
 }
 
 function toSession(row: SessionRow, live: LiveMap): TicketSession {
@@ -137,7 +138,7 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
     firstSeenAt: row.first_seen_at,
     lastSeenAt: row.last_seen_at,
     seenEventId: row.seen_event,
-    listening: isListening(row.listener_pid),
+    listening: hearsOwner(row, running),
     claimed: row.claimed === 1,
     claimedElsewhere: row.claimed_elsewhere === 1,
     live: running ? liveState(running) : null,

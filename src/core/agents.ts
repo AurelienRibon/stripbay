@@ -1,6 +1,6 @@
 import { inferApp } from './apps';
 import type { Store } from './db';
-import { isListening } from './listeners';
+import { hearsOwner } from './listeners';
 import { BUSY, type LiveMap, type RunningSession } from './live';
 import { prsByTicket } from './prs';
 import type { Agent, AgentEntry, AgentTicket, EventKind, LiveState, PullRequest, TicketStatus } from './types';
@@ -55,6 +55,7 @@ interface TicketRow {
   name: string | null;
   last_seen_at: string;
   listener_pid: number | null;
+  listening_since: string | null;
   id: string;
   app: string;
   title: string;
@@ -66,7 +67,7 @@ interface TicketRow {
 function ticketRows(store: Store, running: string[], endedSince: string): TicketRow[] {
   return store.db
     .query<TicketRow, [string, string]>(
-      `SELECT s.session_id, s.cwd, s.branch, s.name, s.last_seen_at, s.listener_pid,
+      `SELECT s.session_id, s.cwd, s.branch, s.name, s.last_seen_at, s.listener_pid, s.listening_since,
          t.id, t.app, t.title, t.status, t.claimed_session IS s.session_id AS claimed
        FROM sessions s JOIN tickets t ON t.id = s.ticket_id
        WHERE s.session_id IN (
@@ -117,7 +118,7 @@ function toAgent(
     live: running ? liveState(running) : null,
     launched: known.launched.has(sessionId),
     activeAt: later(running?.updatedAt ?? '', latest?.last_seen_at ?? ''),
-    tickets: rows.map((row) => toTicket(row, known.prs.get(row.id) ?? [])),
+    tickets: rows.map((row) => toTicket(row, known.prs.get(row.id) ?? [], running)),
     lastEntry: known.entries.get(sessionId) ?? null,
   };
 }
@@ -127,14 +128,14 @@ function liveState({ sessionId, cwd, updatedAt, ...state }: RunningSession): Liv
   return state;
 }
 
-function toTicket(row: TicketRow, prs: PullRequest[]): AgentTicket {
+function toTicket(row: TicketRow, prs: PullRequest[], running: RunningSession | undefined): AgentTicket {
   return {
     id: row.id,
     app: row.app,
     title: row.title,
     status: row.status,
     claimed: row.claimed === 1,
-    listening: isListening(row.listener_pid),
+    listening: hearsOwner(row, running),
     prs,
   };
 }

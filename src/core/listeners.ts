@@ -1,5 +1,5 @@
 import { nowIso, writeTx, type Store } from './db';
-import { isAlive } from './live';
+import { BUSY, isAlive, type RunningSession } from './live';
 
 // A `docket claim` process stays open and tells its session what the owner does on its tickets: the session
 // listens on them. The process signs each ticket with its pid, so listening lasts exactly as long as it runs,
@@ -15,8 +15,22 @@ export interface Listened {
   takenOver: string[];
 }
 
+// What the row of a session on a ticket says of its listening there.
+export interface ListenerState {
+  listener_pid: number | null;
+  listening_since: string | null;
+  last_seen_at: string;
+}
+
 export function isListening(listenerPid: number | null): boolean {
   return listenerPid !== null && isAlive(listenerPid);
+}
+
+// Whether the owner's words reach the session on the ticket: its claim runs there, or its monitor ended it a
+// moment ago in the middle of a turn. The agent starts it again at its next step and hears there what it
+// missed, no later than a running claim would have told it: a turn takes events between its steps only.
+export function hearsOwner(state: ListenerState, running: RunningSession | undefined, now = new Date()): boolean {
+  return isListening(state.listener_pid) || (running?.status === BUSY && continues(state, now));
 }
 
 // When the stretch of listening the session is in on these tickets started: now, unless it was interrupted a
@@ -99,11 +113,8 @@ export function listenersSignature(store: Store): string {
     .join(' ');
 }
 
-interface ListenerRow {
+interface ListenerRow extends ListenerState {
   ticket_id: string;
-  listener_pid: number | null;
-  listening_since: string | null;
-  last_seen_at: string;
 }
 
 // When the stretch the session is in started, for each of the tickets it has one on.
@@ -121,6 +132,6 @@ function listenerRows(store: Store, ticketIds: string[], sessionId: string): Lis
     .all(sessionId, JSON.stringify(ticketIds));
 }
 
-function continues(row: ListenerRow, now: Date): boolean {
-  return row.listening_since !== null && now.getTime() - Date.parse(row.last_seen_at) < RESTART_WITHIN_MS;
+function continues(state: ListenerState, now: Date): boolean {
+  return state.listening_since !== null && now.getTime() - Date.parse(state.last_seen_at) < RESTART_WITHIN_MS;
 }

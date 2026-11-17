@@ -1,7 +1,7 @@
 import type { TicketSession, TicketStatus } from '../../../src/core/types';
 
 // Whether an agent hears the owner on a ticket.
-// listening: a `docket claim` of a session runs on it, his words reach the agent as they come.
+// listening: a session hears him there (hearsOwner, listeners.ts), his words reach the agent as they come.
 // needs-you: a session is stopped on him, a question or a permission prompt.
 // stalled: a session stopped on an API error, and does nothing until it is told to go on, listening or not.
 // deaf: an agent is or was on it, and nothing he writes reaches one.

@@ -135,6 +135,26 @@ describe('a session listening on a ticket', () => {
     stopListening(store, 's1', process.pid, true);
     expect(listeningSince(store, [first], 's1', at(31))).toBe(at(31).toISOString());
   });
+
+  test('still hears the owner in the middle of a turn, while its monitor starts its claim again', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    claimTicket(store, id, agent('s1'), NO_LIVE);
+    const hears = (status: string) =>
+      getTicketDetail(store, id, liveMap({ sessionId: 's1', status })).sessions[0]?.listening;
+    startListening(store, [id], 's1', process.pid, nowIso());
+    stopListening(store, 's1', process.pid, false);
+    expect(hears('busy')).toBe(true);
+    expect(hears('idle')).toBe(false); // its turn ended without starting it again
+    expect(getTicketDetail(store, id, NO_LIVE).sessions[0]?.listening).toBe(false);
+
+    store.db.query('UPDATE sessions SET last_seen_at = ?').run(new Date(Date.now() - 11 * 60_000).toISOString());
+    expect(hears('busy')).toBe(false);
+
+    startListening(store, [id], 's1', process.pid, nowIso());
+    stopListening(store, 's1', process.pid, true); // nothing left to listen for
+    expect(hears('busy')).toBe(false);
+  });
 });
 
 describe('the server', () => {
