@@ -20,7 +20,7 @@ import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 19;
+const CURRENT_VERSION = 20;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -121,7 +121,7 @@ describe('schema upgrade', () => {
     expect(store.db.query('SELECT reported FROM pull_requests').all()).toEqual([{ reported: '[]' }]);
   });
 
-  test('turns the launch events of a version 5 database into launches the presets count', () => {
+  test('turns the launch events of a version 5 database into the presets launched most', () => {
     const home = tempDir();
     const old = new Database(join(home, 'docket.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v5.sql'), 'utf8'));
@@ -142,10 +142,6 @@ describe('schema upgrade', () => {
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(store.db.query('SELECT model, effort, launched_at FROM agent_launches ORDER BY id').all()).toEqual([
-      { model: 'claude-fable-5-2', effort: 'medium', launched_at: '2026-01-01T10:00:00Z' },
-      { model: 'claude-opus-5-5', effort: 'xhigh', launched_at: '2026-01-01T13:00:00Z' },
-    ]);
     expect(agentPresets(store)).toEqual([
       { model: 'claude-opus-5-5', effort: 'xhigh' },
       { model: 'claude-fable-5-2', effort: 'medium' },
@@ -438,6 +434,33 @@ describe('schema upgrade', () => {
     const request = addEntry(store, 'STOIC-1', { kind: 'request', title: 'A key' }, agent('s1'));
     expect(handleRequest(store, request.id, USER).handled?.by).toBe('user');
     expect(getTicket(store, 'STOIC-1').status).toBe('blocked');
+  });
+
+  test('keeps the three setups a version 19 database launched most as its presets, the one used last on a tie', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v19.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 19');
+    const insert = old.query(`INSERT INTO agent_launches (model, effort, launched_at) VALUES (?, ?, 'x')`);
+    const launches: [string, string, number][] = [
+      ['claude-haiku-5-5', 'max', 30], // only the last 20 launches count: none of these
+      ['claude-fable-5-2', 'high', 6],
+      ['claude-sonnet-5-5', 'low', 4],
+      ['claude-opus-5-5', 'xhigh', 6],
+      ['claude-haiku-5-5', 'low', 4],
+    ];
+    for (const [model, effort, times] of launches) for (let i = 0; i < times; i++) insert.run(model, effort);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(agentPresets(store)).toEqual([
+      { model: 'claude-haiku-5-5', effort: 'low' },
+      { model: 'claude-opus-5-5', effort: 'xhigh' },
+      { model: 'claude-fable-5-2', effort: 'high' },
+    ]);
+    const tables = store.db.query(`SELECT name FROM sqlite_master WHERE name = 'agent_launches'`).all();
+    expect(tables).toEqual([]);
   });
 
   test.each([1, 2, 3] as const)(

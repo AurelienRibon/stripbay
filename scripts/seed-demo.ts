@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { recordLaunch } from '../src/core/agent-presets';
+import { setAgentPresets } from '../src/core/agent-presets';
 import { createApp } from '../src/core/apps';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
@@ -36,12 +36,13 @@ import { writeTranscripts } from './demo/transcripts';
 
 const NO_LIVE: LiveMap = new Map();
 
-// Agents launched from the web UI so far, and how many times: the launcher offers the three used most.
-const DEMO_LAUNCHES: [AgentLaunch, number][] = [
-  [{ model: 'claude-fable-5-2', effort: 'medium' }, 4],
-  [{ model: 'claude-opus-5-5', effort: 'xhigh' }, 3],
-  [{ model: 'claude-fable-5-2', effort: 'high' }, 2],
-  [{ model: 'claude-haiku-5-5', effort: 'low' }, 1],
+// The presets of the launcher: more than a row of three.
+const DEMO_PRESETS: AgentLaunch[] = [
+  { model: 'claude-sonnet-5-5', effort: 'medium' },
+  { model: 'claude-opus-5-5', effort: 'high' },
+  { model: 'claude-opus-5-5', effort: 'xhigh' },
+  { model: 'claude-fable-5-2', effort: 'high' },
+  { model: 'claude-fable-5-2', effort: 'max' },
 ];
 const DEMO_GH = join(import.meta.dir, 'demo/gh.ts');
 const DEMO_CLAUDE = join(import.meta.dir, 'demo/claude.ts');
@@ -66,7 +67,7 @@ for (const action of actions) play(store, action, ids, asset);
 seedJournal(store); // backdated: before the pull requests read now journal anything
 await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
-for (const [launch, times] of DEMO_LAUNCHES) for (let i = 0; i < times; i++) recordLaunch(store, launch);
+setAgentPresets(store, DEMO_PRESETS);
 writeLiveSessions(join(home, 'claude', 'sessions'));
 writeTranscripts(
   store,

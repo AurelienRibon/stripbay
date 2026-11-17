@@ -1,5 +1,5 @@
 import type { BunRequest } from 'bun';
-import { agentPresets } from '../core/agent-presets';
+import { agentPresets, setAgentPresets } from '../core/agent-presets';
 import { ticketActivity } from '../core/agent-steps';
 import { nameBranch } from '../core/branch-name';
 import { ticketConversation } from '../core/conversation';
@@ -13,11 +13,14 @@ import { resumeAgent, sessionsToResumeOnBlockedMerge } from '../core/resume';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type JournalKind, type Ticket } from '../core/types';
 import { guarded, json, type ServerContext } from './http';
-import { parseAgentLaunch } from './input';
+import { parseAgentLaunch, parseAgentPresets } from './input';
 
 export function agentRoutes(ctx: ServerContext) {
   return {
-    '/api/agent-presets': { GET: guarded(ctx, () => json(agentPresets(ctx.store))) },
+    '/api/settings/agent-presets': {
+      GET: guarded(ctx, () => json(agentPresets(ctx.store))),
+      PUT: guarded(ctx, async (req) => json(setAgentPresets(ctx.store, parseAgentPresets(await req.json())))),
+    },
     '/api/tickets/:id/agent': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/agent'>) => {
         const options = parseAgentLaunch(await req.json());

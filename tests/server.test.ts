@@ -334,6 +334,17 @@ describe('HTTP API', () => {
     await api('DELETE', '/api/apps/hand');
   });
 
+  test('keeps the agent presets set in Settings, refusing a model it does not offer', async () => {
+    const path = '/api/settings/agent-presets';
+    const haiku = { model: 'claude-haiku-5-5', effort: 'low' };
+    const fable = { model: 'claude-fable-5-2', effort: 'max' };
+    expect(await api('PUT', path, [fable, haiku])).toEqual([haiku, fable]);
+    expect(await api('GET', path)).toEqual([haiku, fable]);
+    const bad = await fetch(`${base}${path}`, { method: 'PUT', body: JSON.stringify([{ model: 'gpt', effort: 'low' }]) });
+    expect(bad.status).toBe(400);
+    expect(await api('GET', path)).toEqual([haiku, fable]);
+  });
+
   test('launches an agent on a ticket, with the model and the effort asked for', async () => {
     updateApp(store, 'stoic', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'For an agent' });
@@ -348,7 +359,6 @@ describe('HTTP API', () => {
     expect(launched.sessions).toHaveLength(1);
     expect(launched.events.map((event) => event.title)).toContain('Agent launched: Haiku 5.5, low effort');
     expect(launcher.requests.at(-1)).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' });
-    expect(await api('GET', '/api/agent-presets')).toEqual([{ model: 'claude-haiku-5-5', effort: 'low' }]);
     launcher.error = 'Workspace not trusted';
     const failed = await fetch(`${base}${agentPath}`, {
       method: 'POST',
