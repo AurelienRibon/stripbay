@@ -1,19 +1,15 @@
-import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { z } from 'zod';
 import { DocketError } from '../core/errors';
 import type { AgentLauncher, LaunchRequest } from '../core/launch';
 import { agentWorktree } from '../git/worktree';
+import { claudeBinary, claudeEnv } from './binary';
 
 // Starts agents as Claude Code background sessions (`claude --bg`): they run on the owner's Claude login,
 // outlive this server, and `claude attach <id>` or `claude --resume <session id>` joins one while it works.
 // `claude stop <id>` ends one and keeps its conversation, `claude --bg --resume <session id>` continues it
 // under the same id once it is stopped, `claude rm <id>` takes it out of the list of background sessions.
-// Binary: $DOCKET_CLAUDE, else `claude` in PATH, else where its installers put it (a LaunchAgent has a
-// bare PATH).
 
-const KNOWN_PATHS = [join(homedir(), '.local/bin/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'];
 const TIMEOUT_MS = 30_000;
 const LISTED_WITHIN_MS = 5000;
 const LIST_EVERY_MS = 250;
@@ -101,15 +97,13 @@ type Agent = z.infer<typeof Agents>[number];
 
 // Rejects with Claude Code's own message ("Workspace not trusted. Run `claude` in ... once").
 async function claude(args: string[], cwd: string): Promise<string> {
-  const binary = process.env.DOCKET_CLAUDE || Bun.which('claude') || KNOWN_PATHS.find((path) => existsSync(path));
-  if (!binary) throw new DocketError('failed', 'Claude Code (claude) is not installed: Docket launches agents with it');
-  const child = Bun.spawn([binary, ...args], {
+  const child = Bun.spawn([claudeBinary(), ...args], {
     cwd,
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',
     timeout: TIMEOUT_MS,
-    env: launchEnv(),
+    env: claudeEnv(),
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),
@@ -121,13 +115,6 @@ async function claude(args: string[], cwd: string): Promise<string> {
     throw new DocketError('failed', said, `${stdout}\n${stderr}`.trim());
   }
   return stdout;
-}
-
-// Only what Claude Code needs to find the owner's login: an API key in the environment would be billed
-// instead of the plan.
-function launchEnv(): Record<string, string | undefined> {
-  const { HOME, PATH, USER, LANG, CLAUDE_CONFIG_DIR } = process.env;
-  return { HOME, PATH, USER, LANG, CLAUDE_CONFIG_DIR };
 }
 
 function firstLine(text: string): string {

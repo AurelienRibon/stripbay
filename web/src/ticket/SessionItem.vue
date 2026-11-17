@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { Folder, GitBranch, MessageSquareText, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { resumeBlocker, resumeCommand } from '../../../src/core/resume-rules';
+import { resumeCommand } from '../../../src/core/resume-rules';
 import type { TicketDetail, TicketSession } from '../../../src/core/types';
 import AgentDot from '../components/AgentDot.vue';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
-import { terminalFor } from '../composables/terminal';
+import { terminal } from '../composables/terminal';
 import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
@@ -16,25 +16,26 @@ import { sessionPresence } from '../lib/presence';
 import DeleteAgent from './DeleteAgent.vue';
 import OpenTerminal from './OpenTerminal.vue';
 import ResumeAgent from './ResumeAgent.vue';
+import { sessionBlockers } from './session-actions';
 import { sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state,
 // the API error it stopped on if any, whether it hears the owner (the dot, and a line in words) and, while it
 // runs, the model and effort it thinks with. Then where it works, and last its conversation, the command that
-// resumes it, in a terminal in one click or by hand, a way to resume it when it stopped, in the background a way
-// to stop it and, once it stopped, a way to forget it, one action per line. Nothing is cut: a long name or branch
-// wraps.
+// resumes it, in a terminal in one click or by hand, a way to resume it, to stop it and to forget it, one action
+// per line. Every action stays: one that cannot run is greyed out, its tooltip says why. Nothing is cut: a long
+// name or branch wraps.
 const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
 
 const command = computed(() => resumeCommand(props.session));
 const status = computed(() => (props.session.live ? liveStatus(props.session.live) : null));
 const apiError = computed(() => props.session.live?.apiError ?? null);
-const resumable = computed(() => resumeBlocker(props.ticket, props.session) === null);
+const blockers = computed(() => sessionBlockers(props.ticket, props.session, terminal.data.value));
+const resumable = computed(() => blockers.value.resume === null);
 const presence = computed(() => sessionPresence(props.session));
 const setup = computed(() => props.session.live?.setup ?? null);
 const conversation = useOverlay('conversation');
-const terminalApp = computed(() => terminalFor(props.session));
 </script>
 
 <template>
@@ -77,11 +78,11 @@ const terminalApp = computed(() => terminalFor(props.session));
         <MessageSquareText />
         Conversation
       </button>
-      <OpenTerminal v-if="terminalApp" :session="session" :app="terminalApp" />
+      <OpenTerminal :session="session" :app="terminal.data.value?.chosen ?? null" :blocked="blockers.terminal" />
       <CopyButton :text="command" label="Copy resume command" :title="command" />
-      <ResumeAgent v-if="resumable" :session="session" />
-      <span v-if="session.live?.jobId"><StopAgent :session="session" /></span>
-      <span v-if="!session.live"><DeleteAgent :session="session" /></span>
+      <ResumeAgent :session="session" :blocked="blockers.resume" />
+      <span><StopAgent :session="session" :blocked="blockers.stop" /></span>
+      <span><DeleteAgent :session="session" :blocked="blockers.delete" /></span>
     </div>
   </div>
 </template>

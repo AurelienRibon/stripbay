@@ -10,6 +10,7 @@ import { visibleApps } from '../composables/privacy';
 import { voiceReady } from '../composables/voice';
 import AppDot from './AppDot.vue';
 import BrandMark from './BrandMark.vue';
+import ClaudeUsage from './ClaudeUsage.vue';
 import PrivateToggle from './PrivateToggle.vue';
 import SearchBox from './SearchBox.vue';
 import ThemeSwitch from './ThemeSwitch.vue';
@@ -94,12 +95,15 @@ const litApp = computed(() =>
       </RouterLink>
     </nav>
 
-    <UpdateNotice class="notice" />
-    <footer class="foot">
-      <ThemeSwitch />
-      <PrivateToggle />
-      <span v-if="!connected" class="offline" title="Live updates paused, reconnecting">Offline</span>
-    </footer>
+    <div class="bottom">
+      <ClaudeUsage />
+      <UpdateNotice />
+      <footer class="foot">
+        <ThemeSwitch />
+        <PrivateToggle />
+        <span v-if="!connected" class="offline" title="Live updates paused, reconnecting">Offline</span>
+      </footer>
+    </div>
   </aside>
 </template>
 
@@ -271,21 +275,20 @@ const litApp = computed(() =>
   line-height: 1.5;
 }
 
-/* The bottom of the sidebar: the notice when there is one, then the footer. */
-.notice {
+/* The bottom of the sidebar: the Claude usage, the notice when there is one, then the footer. */
+.bottom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
   margin-top: auto;
+  padding-top: var(--s5);
 }
 
 .foot {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  margin-top: auto;
   padding-top: var(--s3);
-}
-
-.notice + .foot {
-  margin-top: 0;
 }
 
 .offline {

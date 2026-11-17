@@ -5,6 +5,7 @@ import type {
   App,
   AppPatch,
   AppWithCounts,
+  ClaudeUsage,
   ConversationEntry,
   JournalPage,
   LiveSession,
@@ -132,6 +133,11 @@ export function fetchJournal(): Promise<JournalPage> {
 // Null when the server does not follow its main branch (a development server).
 export function fetchUpdateStatus(): Promise<UpdateStatus | null> {
   return request('GET', '/api/update');
+}
+
+// Null until the server has read it, and when the Claude login has no plan limits.
+export function fetchUsage(): Promise<ClaudeUsage | null> {
+  return request('GET', '/api/usage');
 }
 
 // The server turns the new ticket into a proper title and description shortly after it is created, and picks

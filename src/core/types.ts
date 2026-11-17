@@ -534,7 +534,7 @@ export interface StatusChange {
 // and closing pull requests. checkouts: the apps' checkouts pulled after a merge. tidy: worktrees and branches
 // removed once their pull request is over. agents: launching, resuming, stopping. cleanup: finished sessions
 // removed from Claude Code. notify: notifications sent. rewrite: new tickets rewritten by a model. backup: the
-// daily snapshot of the database.
+// daily snapshot of the database. usage: reading how much of the owner's Claude plan is used.
 export const JOURNAL_SOURCES = [
   'server',
   'update',
@@ -546,6 +546,7 @@ export const JOURNAL_SOURCES = [
   'notify',
   'rewrite',
   'backup',
+  'usage',
 ] as const;
 export type JournalSource = (typeof JOURNAL_SOURCES)[number];
 
@@ -577,4 +578,18 @@ export interface BackgroundLoop {
 export interface JournalPage {
   entries: JournalEntry[];
   loops: BackgroundLoop[];
+}
+
+// How much of the owner's Claude subscription is used, as Claude Code reports it: the limits of the plan, each
+// over a window of time that resets when it ends.
+export interface ClaudeUsage {
+  plan: string | null; // 'pro', 'max', 'team', 'enterprise'
+  windows: UsageWindow[]; // the 5-hour one when the plan has it, the week, then the weekly limits of single models
+}
+
+export interface UsageWindow {
+  name: string; // "5-hour", "Week", or the model the limit is for ("Fable")
+  usedPercent: number; // 0 to 100
+  startsAt: string | null; // ISO, with resetsAt: null when Claude Code does not say when the window resets
+  resetsAt: string | null;
 }
