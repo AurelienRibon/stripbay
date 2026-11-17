@@ -75,7 +75,7 @@ function onScroll(): void {
             <User />
             Prompt
           </header>
-          <MarkdownView :source="entry.text" :ticket-id="session.ticketId" small />
+          <MarkdownView :source="entry.text" :ticket-id="session.ticketId" typed small />
         </article>
         <article v-else-if="entry.kind === 'reply'" class="reply">
           <ClaudeMark class="mark" />

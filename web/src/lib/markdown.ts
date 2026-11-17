@@ -2,12 +2,12 @@ import DOMPurify from 'dompurify';
 import MarkdownIt, { type StateCore } from 'markdown-it';
 import { injectNonBreakingSpaces } from './format';
 import { refLinks, type RefSources } from './refs';
+import { keepIndents } from './typed-text';
 
-// Markdown written by agents and by the user: raw HTML is not parsed, and the output is sanitised.
-const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
-md.core.ruler.after('inline', 'task-lists', taskLists);
-md.core.ruler.push('ref-links', refLinks);
-md.core.ruler.push('non-breaking-spaces', nonBreakingSpaces);
+// Markdown written by agents and by the user: raw HTML is not parsed, and the output is sanitised. Typed text
+// (a prompt, written in a terminal) also shows each line break and each indent as typed.
+const md = markdownIt({ breaks: false });
+const typedMd = markdownIt({ breaks: true });
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node instanceof HTMLAnchorElement && /^https?:/i.test(node.getAttribute('href') ?? '')) {
@@ -26,8 +26,11 @@ const TASK = /^\[([ xX])\]\s+/;
 
 // Task checkboxes carry their source line in data-task-line; `interactive` leaves them clickable. Ticket ids and
 // pull request numbers found in `refs` link to their page.
-export function renderMarkdown(source: string, options: { interactive?: boolean; refs?: RefSources } = {}): string {
-  const html = md.render(source, options);
+export function renderMarkdown(
+  source: string,
+  options: { interactive?: boolean; typed?: boolean; refs?: RefSources } = {},
+): string {
+  const html = options.typed ? typedMd.render(keepIndents(source), options) : md.render(source, options);
   return DOMPurify.sanitize(html, { ADD_ATTR: ['target'] });
 }
 
@@ -41,6 +44,14 @@ export function toggleTask(source: string, line: number): string {
     (_, lead: string, mark: string) => `${lead}[${mark === ' ' ? 'x' : ' '}]`,
   );
   return lines.join('\n');
+}
+
+function markdownIt(options: { breaks: boolean }) {
+  const instance = new MarkdownIt({ html: false, linkify: true, breaks: options.breaks });
+  instance.core.ruler.after('inline', 'task-lists', taskLists);
+  instance.core.ruler.push('ref-links', refLinks);
+  instance.core.ruler.push('non-breaking-spaces', nonBreakingSpaces);
+  return instance;
 }
 
 // `- [ ] text` list items become a checkbox and a `task` class on the <li>.
