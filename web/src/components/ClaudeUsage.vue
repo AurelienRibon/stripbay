@@ -35,7 +35,6 @@ const gauges = computed(() => usage.data.value?.windows.map((window) => usageGau
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: var(--shadow-md);
 }
 
 .head {
