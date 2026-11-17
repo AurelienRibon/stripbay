@@ -6,6 +6,7 @@ import type { TicketDetail } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
+import { vTooltip } from '../composables/tooltip';
 import { updateTicket } from '../lib/api';
 import { sleep } from '../lib/time';
 
@@ -49,7 +50,7 @@ async function approve(): Promise<void> {
 
 <template>
   <!-- A disabled button shows no tooltip: the wrapper carries it. -->
-  <span class="approve" :title="hint">
+  <span class="approve" v-tooltip="hint">
     <button type="button" class="btn btn-sm btn-approve" :disabled="approving || byHand" @click="approve">
       <component :is="merges ? GitMerge : Check" />
       {{ merges && !short ? 'Approve and merge' : 'Approve' }}

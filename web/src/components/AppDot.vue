@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTooltip } from '../composables/tooltip';
 import WorkingCount from './WorkingCount.vue';
 
 // An app's color. Given how many of its agents are working, it pings while any is and shows how many inside:
@@ -10,7 +11,7 @@ defineProps<{ color: string; size?: number; working?: number }>();
   <span
     :class="['app-dot', { working }]"
     :style="{ '--dot': color, '--size': `${size ?? 8}px` }"
-    :title="working ? `${working} ${working === 1 ? 'agent' : 'agents'} working` : undefined"
+    v-tooltip="working ? `${working} ${working === 1 ? 'agent' : 'agents'} working` : undefined"
     aria-hidden="true"
   >
     <WorkingCount v-if="working !== undefined" :value="working" class="count" />

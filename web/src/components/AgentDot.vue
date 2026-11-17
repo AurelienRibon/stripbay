@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTooltip } from '../composables/tooltip';
 import type { Presence } from '../lib/presence';
 
 // Whether an agent hears the owner, at a glance. It pings green while a session listens, pings amber while one
@@ -16,7 +17,7 @@ const HINTS: Record<Presence | 'neutral', string> = {
 </script>
 
 <template>
-  <span :class="['agent-dot', presence]" :title="HINTS[presence]" />
+  <span :class="['agent-dot', presence]" v-tooltip="HINTS[presence]" />
 </template>
 
 <style scoped>

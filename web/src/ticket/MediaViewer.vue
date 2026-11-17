@@ -2,6 +2,7 @@
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, watch } from 'vue';
 import ModalDialog from '../components/ModalDialog.vue';
+import { vTooltip } from '../composables/tooltip';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
 import type { MediaItem } from './media';
@@ -46,7 +47,14 @@ function onStageClick(event: MouseEvent): void {
       <header class="bar">
         <span class="position num">{{ index + 1 }} / {{ items.length }}</span>
         <span class="name truncate">{{ current.artifact.name }}</span>
-        <a :href="current.artifact.url" target="_blank" rel="noopener" class="tool" title="Open the original">
+        <a
+          :href="current.artifact.url"
+          target="_blank"
+          rel="noopener"
+          class="tool"
+          v-tooltip="'Open the original'"
+          aria-label="Open the original"
+        >
           <ExternalLink />
         </a>
         <button type="button" class="tool" aria-label="Close" @click="emit('close')"><X /></button>

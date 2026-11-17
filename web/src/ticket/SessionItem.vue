@@ -9,6 +9,7 @@ import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
 import { terminal } from '../composables/terminal';
+import { vTooltip } from '../composables/tooltip';
 import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
@@ -41,11 +42,11 @@ const conversation = useOverlay('conversation');
 <template>
   <div :class="['session', { live: session.live }]">
     <div class="who">
-      <p class="name" :title="session.sessionId">{{ sessionLabel(session) }}</p>
+      <p class="name" v-tooltip="session.sessionId">{{ sessionLabel(session) }}</p>
       <p class="state">
         <AgentDot v-if="presence" :presence="presence" />
         <span v-else class="ended" />
-        <span :class="['status', presence]" :title="status?.hint">{{ status?.label ?? 'ended' }}</span>
+        <span :class="['status', presence]" v-tooltip="status?.hint">{{ status?.label ?? 'ended' }}</span>
         <span class="seen">· last seen <RelTime :at="session.lastSeenAt" /></span>
       </p>
       <p v-if="apiError" class="trouble">
@@ -58,28 +59,28 @@ const conversation = useOverlay('conversation');
       <p v-if="session.listening" class="hears">Listening: your comments reach it</p>
       <p v-else-if="session.live" class="hears deaf">Not listening: your comments wait</p>
       <p v-if="setup" class="setup">
-        <span :class="['model', modelTone(setup.model)]" :title="setup.model">
+        <span :class="['model', modelTone(setup.model)]" v-tooltip="setup.model">
           <ClaudeMark />{{ modelName(setup.model) }}
         </span>
         <span v-if="setup.effort">{{ effortLabel(setup.effort) }} effort</span>
       </p>
     </div>
     <div class="where mono">
-      <p v-if="session.branch" class="line" title="Branch"><GitBranch />{{ session.branch }}</p>
-      <p class="line" :title="session.cwd"><Folder />{{ tildePath(session.cwd) }}</p>
+      <p v-if="session.branch" class="line" v-tooltip="'Branch'"><GitBranch />{{ session.branch }}</p>
+      <p class="line" v-tooltip="session.cwd"><Folder />{{ tildePath(session.cwd) }}</p>
     </div>
     <div class="actions">
       <button
         type="button"
         class="btn btn-ghost btn-sm"
-        title="Read what the agent was asked, said and did"
+        v-tooltip="'Read what the agent was asked, said and did'"
         @click="conversation.open(session.sessionId)"
       >
         <MessageSquareText />
         Conversation
       </button>
       <OpenTerminal :session="session" :app="terminal.data.value?.chosen ?? null" :blocked="blockers.terminal" />
-      <CopyButton :text="command" label="Copy resume command" :title="command" />
+      <CopyButton :text="command" label="Copy resume command" :hint="command" />
       <ResumeAgent :session="session" :blocked="blockers.resume" />
       <span><StopAgent :session="session" :blocked="blockers.stop" /></span>
       <span><DeleteAgent :session="session" :blocked="blockers.delete" /></span>

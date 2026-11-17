@@ -7,6 +7,7 @@ import { connected } from '../composables/live';
 import { useNewTicket } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
 import { visibleApps } from '../composables/privacy';
+import { vTooltip } from '../composables/tooltip';
 import { voiceReady } from '../composables/voice';
 import AppDot from './AppDot.vue';
 import BrandMark from './BrandMark.vue';
@@ -53,7 +54,9 @@ const litApp = computed(() =>
       <RouterLink to="/" class="item" exact-active-class="active">
         <LayoutGrid class="item-icon" />
         <span class="item-name">Overview</span>
-        <span v-if="totalNeedsYou" class="attention num" :title="`${totalNeedsYou} need you`">{{ totalNeedsYou }}</span>
+        <span v-if="totalNeedsYou" class="attention num" v-tooltip="`${totalNeedsYou} need you`">{{
+          totalNeedsYou
+        }}</span>
       </RouterLink>
       <RouterLink to="/agents" class="item" active-class="active">
         <Bot class="item-icon" />
@@ -70,7 +73,7 @@ const litApp = computed(() =>
 
       <h2 class="group">
         Apps
-        <button type="button" class="group-add" title="New app" aria-label="New app" @click="newApp.open()">
+        <button type="button" class="group-add" v-tooltip="'New app'" aria-label="New app" @click="newApp.open()">
           <Plus />
         </button>
       </h2>
@@ -86,11 +89,11 @@ const litApp = computed(() =>
         :to="`/a/${app.key}`"
         class="item"
         :class="{ active: app.key === litApp }"
-        :title="app.name"
+        v-tooltip="app.name"
       >
         <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
         <span class="item-name truncate">{{ app.name }}</span>
-        <span v-if="needsYouCount(app)" class="marker" :title="`${needsYouCount(app)} need you`" />
+        <span v-if="needsYouCount(app)" class="marker" v-tooltip="`${needsYouCount(app)} need you`" />
         <span class="count num">{{ openCount(app) || '' }}</span>
       </RouterLink>
     </nav>
@@ -101,7 +104,7 @@ const litApp = computed(() =>
       <footer class="foot">
         <ThemeSwitch />
         <PrivateToggle />
-        <span v-if="!connected" class="offline" title="Live updates paused, reconnecting">Offline</span>
+        <span v-if="!connected" class="offline" v-tooltip="'Live updates paused, reconnecting'">Offline</span>
       </footer>
     </div>
   </aside>

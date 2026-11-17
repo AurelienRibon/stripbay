@@ -2,6 +2,7 @@
 import { CircleAlert, RefreshCw } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useResource } from '../composables/resource';
+import { vTooltip } from '../composables/tooltip';
 import { reloadNow, reloadPending } from '../composables/version';
 import { fetchUpdateStatus } from '../lib/api';
 
@@ -23,7 +24,7 @@ const trouble = computed(() => {
     v-if="reloadPending"
     type="button"
     class="notice reload tone-blue"
-    title="Reload the page to get the new version"
+    v-tooltip="'Reload the page to get the new version'"
     @click="reloadNow"
   >
     <RefreshCw />

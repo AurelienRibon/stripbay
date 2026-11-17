@@ -27,14 +27,8 @@ async function stop(): Promise<void> {
 </script>
 
 <template>
-  <WhyDisabled :reason="blocked">
-    <button
-      type="button"
-      class="btn btn-ghost btn-sm stop"
-      :title="blocked ? undefined : 'Stop this agent'"
-      :disabled="blocked !== null"
-      @click="confirming = true"
-    >
+  <WhyDisabled hint="Stop this agent" :reason="blocked">
+    <button type="button" class="btn btn-ghost btn-sm stop" :disabled="blocked !== null" @click="confirming = true">
       <CircleStop />
       Stop agent
     </button>

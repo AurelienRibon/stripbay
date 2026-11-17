@@ -2,6 +2,7 @@
 import { GitPullRequest } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { PullRequest } from '../../../src/core/types';
+import { vTooltip } from '../composables/tooltip';
 import { mostUrgent, PR_STATE_META, prSentence, prTone } from '../lib/prs';
 
 // The pull requests of a ticket in a few characters: colored by their worst news, detailed on hover.
@@ -21,12 +22,12 @@ const title = computed(() => props.prs.map(prSentence).join('\n'));
     target="_blank"
     rel="noopener noreferrer"
     :class="['pr-badge', 'pr-link', `tone-${tone}`]"
-    :title="title"
+    v-tooltip="title"
   >
     <component :is="icon" />
     <span class="num">#{{ only.number }}</span>
   </a>
-  <span v-else-if="prs.length" :class="['pr-badge', `tone-${tone}`]" :title="title">
+  <span v-else-if="prs.length" :class="['pr-badge', `tone-${tone}`]" v-tooltip="title">
     <component :is="icon" />
     <span class="num">{{ prs.length }} PRs</span>
   </span>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue';
 import type { BackgroundLoop } from '../../../src/core/types';
+import { vTooltip } from '../composables/tooltip';
 import { absoluteTime, secondsAgo } from '../lib/time';
 import { cadence } from './lines';
 
@@ -27,7 +28,7 @@ onBeforeUnmount(() => clearInterval(timer));
         v-if="loop.lastRunAt"
         class="ran num"
         :datetime="loop.lastRunAt"
-        :title="`Last run ${absoluteTime(loop.lastRunAt)}`"
+        v-tooltip="`Last run ${absoluteTime(loop.lastRunAt)}`"
       >
         {{ secondsAgo(Math.max(0, clock - Date.parse(loop.lastRunAt))) }}
       </time>

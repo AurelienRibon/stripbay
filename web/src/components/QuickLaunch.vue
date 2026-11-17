@@ -3,6 +3,7 @@ import { LoaderCircle, Play } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted } from 'vue';
 import type { Ticket } from '../../../src/core/types';
 import { forgetLaunched, isLaunching } from '../composables/launches';
+import { vTooltip } from '../composables/tooltip';
 import AgentLauncher from '../ticket/AgentLauncher.vue';
 import CardPopover from './CardPopover.vue';
 
@@ -27,7 +28,7 @@ onBeforeUnmount(() => forgetLaunched(props.ticket.id));
         aria-haspopup="dialog"
         :aria-expanded="open"
         :disabled="launching"
-        title="Launch an agent on this ticket"
+        v-tooltip="open ? undefined : 'Launch an agent on this ticket'"
         @click="toggle"
       >
         <span class="icons"><Play class="play" /><LoaderCircle class="spinner" /></span>

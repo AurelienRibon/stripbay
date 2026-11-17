@@ -6,6 +6,7 @@ import AppDot from '../components/AppDot.vue';
 import RaisedHand from '../components/RaisedHand.vue';
 import RelTime from '../components/RelTime.vue';
 import { appsByKey } from '../composables/apps';
+import { vTooltip } from '../composables/tooltip';
 import { liveStatus } from '../lib/live-status';
 import { KIND_META } from '../lib/meta';
 import { sessionPresence } from '../lib/presence';
@@ -27,13 +28,13 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
       <span class="id num">{{ ticket.id }}</span>
       <RouterLink :to="`/t/${ticket.id}`" class="title truncate" data-nav>{{ ticket.title }}</RouterLink>
       <RaisedHand v-if="ticket.openRequests" class="hand" />
-      <span v-if="session" :class="['session', { gone: !session.live }]" :title="session.cwd">
+      <span v-if="session" :class="['session', { gone: !session.live }]" v-tooltip="session.cwd">
         <AgentDot v-if="presence" :presence="presence" />
         <span class="session-name truncate">{{ sessionLabel(session) }}</span>
         <span
           v-if="session.live"
           :class="['session-status', { stalled: session.live.apiError }]"
-          :title="liveStatus(session.live).hint"
+          v-tooltip="liveStatus(session.live).hint"
         >
           {{ liveStatus(session.live).label }}
         </span>

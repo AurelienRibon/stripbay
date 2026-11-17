@@ -4,6 +4,7 @@ import type { LiveSession } from '../../../src/core/types';
 import AgentDot from '../components/AgentDot.vue';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
+import { vTooltip } from '../composables/tooltip';
 import { baseName, tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
 import type { Presence } from '../lib/presence';
@@ -27,19 +28,19 @@ function presence(session: LiveSession): Presence | 'neutral' {
 
 <template>
   <ul class="sessions">
-    <li v-for="session in shown" :key="session.sessionId" class="session" :title="session.cwd">
+    <li v-for="session in shown" :key="session.sessionId" class="session" v-tooltip="session.cwd">
       <AgentDot :presence="presence(session)" />
       <span class="text">
         <span class="name truncate">{{ session.name ?? baseName(session.cwd) }}</span>
         <span class="path truncate mono">{{ tildePath(session.cwd) }}</span>
       </span>
       <span class="side">
-        <span :class="['status', { stalled: session.apiError }]" :title="liveStatus(session).hint">
+        <span :class="['status', { stalled: session.apiError }]" v-tooltip="liveStatus(session).hint">
           {{ liveStatus(session).label }}
         </span>
         <RelTime :at="session.updatedAt" />
       </span>
-      <CopyButton :text="TRACK_PROMPT" title="Copy a prompt that makes this session track its work" class="copy" />
+      <CopyButton :text="TRACK_PROMPT" hint="Copy a prompt that makes this session track its work" class="copy" />
     </li>
   </ul>
   <button v-if="sessions.length > COLLAPSED" type="button" class="more" @click="expanded = !expanded">

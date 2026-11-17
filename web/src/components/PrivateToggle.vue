@@ -2,13 +2,14 @@
 import { Eye, EyeOff } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { hidePrivate, setHidePrivate } from '../composables/privacy';
+import { vTooltip } from '../composables/tooltip';
 
 const label = computed(() => (hidePrivate.value ? 'Show private apps' : 'Hide private apps'));
 </script>
 
 <template>
   <div class="segmented">
-    <button type="button" :title="label" :aria-label="label" @click="setHidePrivate(!hidePrivate)">
+    <button type="button" v-tooltip="label" :aria-label="label" @click="setHidePrivate(!hidePrivate)">
       <EyeOff v-if="hidePrivate" />
       <Eye v-else />
     </button>

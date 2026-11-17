@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Paperclip } from 'lucide-vue-next';
 import { ref } from 'vue';
+import { vTooltip } from '../composables/tooltip';
 
 // Opens the file picker. `compact` leaves the icon alone, where room is short.
 defineProps<{ compact?: boolean }>();
@@ -20,7 +21,7 @@ function onPick(): void {
   <button
     type="button"
     :class="['btn btn-ghost btn-sm', { 'btn-icon': compact }]"
-    :title="compact ? 'Attach files' : undefined"
+    v-tooltip="compact ? 'Attach files' : undefined"
     :aria-label="compact ? 'Attach files' : undefined"
     @click="picker?.click()"
   >

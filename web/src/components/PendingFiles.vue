@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Paperclip, X } from 'lucide-vue-next';
 import type { PendingFile } from '../composables/attachments';
+import { vTooltip } from '../composables/tooltip';
 import { formatBytes } from '../lib/format';
 
 // The files about to be sent with a ticket, a description or a comment: cards side by side, each with a
@@ -15,7 +16,7 @@ const emit = defineEmits<{ remove: [item: PendingFile] }>();
       <img v-if="item.preview" :src="item.preview" alt="" class="preview" />
       <span v-else class="preview plain"><Paperclip /></span>
       <span class="meta">
-        <span class="name truncate" :title="item.file.name">{{ item.file.name }}</span>
+        <span class="name truncate" v-tooltip="item.file.name">{{ item.file.name }}</span>
         <span class="size num">{{ formatBytes(item.file.size) }}</span>
         <button
           type="button"

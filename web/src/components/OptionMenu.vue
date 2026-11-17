@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string">
 import { Check } from 'lucide-vue-next';
 import { computed, nextTick, ref } from 'vue';
+import { vTooltip } from '../composables/tooltip';
 import AutoIcon from './AutoIcon.vue';
 
 // A trigger that opens a small menu to pick one value. The menu is a popover, so it sits in the top
@@ -62,7 +63,7 @@ function onKeydown(event: KeyboardEvent): void {
     type="button"
     class="menu-trigger"
     :aria-label="label"
-    :title="label"
+    v-tooltip="open ? undefined : label"
     aria-haspopup="menu"
     :aria-expanded="open"
     @click.stop.prevent="toggle"

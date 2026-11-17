@@ -6,6 +6,7 @@ import { appsByKey, tagColor } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useRetypedTitle } from '../composables/retype';
 import { attempt } from '../composables/toast';
+import { vTooltip } from '../composables/tooltip';
 import { updateTicket } from '../lib/api';
 import { CLOSED } from '../lib/meta';
 import { ticketPresence } from '../lib/presence';
@@ -98,16 +99,16 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
     </span>
 
     <span class="meta">
-      <span v-if="showApp && app" class="app" :title="app.name"
+      <span v-if="showApp && app" class="app" v-tooltip="app.name"
         ><AppDot :color="app.color" :size="7" />{{ app.name }}</span
       >
       <MergeNote :ticket="ticket" :merged="merged" />
       <PrBadge :prs="ticket.prs" />
-      <span v-if="ticket.artifactCount" class="count num" :title="`${ticket.artifactCount} artifacts`">
+      <span v-if="ticket.artifactCount" class="count num" v-tooltip="`${ticket.artifactCount} artifacts`">
         <Paperclip />{{ ticket.artifactCount }}
       </span>
-      <span v-if="ticket.openRequests" class="needs" :title="requestsHint"><RaisedHand />Needs you</span>
-      <span v-if="presence === 'stalled'" class="stalled" :title="apiError?.message">
+      <span v-if="ticket.openRequests" class="needs" v-tooltip="requestsHint"><RaisedHand />Needs you</span>
+      <span v-if="presence === 'stalled'" class="stalled" v-tooltip="apiError?.message">
         <TriangleAlert />Agent stopped on an error
       </span>
       <AgentDot v-if="presence" :presence="presence" />
@@ -117,7 +118,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
     <RelTime :at="ticket.updatedAt" class="time" />
     <span v-if="ticket.status === 'todo' || ticket.status === 'backlog'" ref="quick" class="quick">
       <QuickLaunch v-if="ticket.status === 'todo'" :ticket="ticket" />
-      <button v-else type="button" class="btn btn-sm" title="Move it to Todo" @click="setStatus('todo')">
+      <button v-else type="button" class="btn btn-sm" v-tooltip="'Move it to Todo'" @click="setStatus('todo')">
         <ArrowUp /><span class="label">Todo</span>
       </button>
     </span>

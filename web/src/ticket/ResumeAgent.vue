@@ -24,16 +24,11 @@ async function resume(): Promise<void> {
 </script>
 
 <template>
-  <WhyDisabled :reason="blocked">
-    <button
-      type="button"
-      class="btn btn-ghost btn-sm"
-      :title="
-        blocked ? undefined : 'Wake this agent up in the background: it listens again and carries on where it stopped'
-      "
-      :disabled="blocked !== null || resuming"
-      @click="resume"
-    >
+  <WhyDisabled
+    hint="Wake this agent up in the background: it listens again and carries on where it stopped"
+    :reason="blocked"
+  >
+    <button type="button" class="btn btn-ghost btn-sm" :disabled="blocked !== null || resuming" @click="resume">
       <Play />
       {{ resuming ? 'Resuming…' : 'Resume agent' }}
     </button>

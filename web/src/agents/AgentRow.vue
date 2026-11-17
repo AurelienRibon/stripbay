@@ -10,6 +10,7 @@ import PrBadge from '../components/PrBadge.vue';
 import RelTime from '../components/RelTime.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
+import { vTooltip } from '../composables/tooltip';
 import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { baseName, pathTail } from '../lib/format';
 import { CLOSED, KIND_META, STATUS_META, type Tone } from '../lib/meta';
@@ -58,31 +59,31 @@ function originOf(agent: Agent): Origin | null {
     :class="['agent', standing.activity, { trouble: standing.trouble }, landing && ['landing', `tone-${landing}`]]"
   >
     <div role="cell" class="cell">
-      <p class="activity" :title="standing.hint">
+      <p class="activity" v-tooltip="standing.hint">
         <AgentDot v-if="standing.presence" :presence="standing.presence" />
         <span v-else class="gone" />
         <span>{{ standing.label }}</span>
       </p>
-      <p v-if="standing.detail" class="detail" :title="standing.detail">{{ standing.detail }}</p>
+      <p v-if="standing.detail" class="detail" v-tooltip="standing.detail">{{ standing.detail }}</p>
     </div>
 
     <div role="cell" class="cell">
-      <p class="line name" :title="`Session ${agent.sessionId}`">
-        <AppDot v-if="app" :color="app.color" :size="8" :title="app.name" />
+      <p class="line name" v-tooltip="`Session ${agent.sessionId}`">
+        <AppDot v-if="app" :color="app.color" :size="8" v-tooltip="app.name" />
         <span class="truncate">{{ name }}</span>
       </p>
       <p v-if="setup || origin" class="line sub">
-        <span v-if="setup" :class="['model', modelTone(setup.model)]" :title="setup.model">
+        <span v-if="setup" :class="['model', modelTone(setup.model)]" v-tooltip="setup.model">
           <ClaudeMark />{{ modelName(setup.model) }}
         </span>
         <span v-if="setup?.effort" class="effort">{{ effortLabel(setup.effort) }}</span>
-        <span v-if="origin" class="truncate" :title="origin.hint">{{ origin.label }}</span>
+        <span v-if="origin" class="truncate" v-tooltip="origin.hint">{{ origin.label }}</span>
       </p>
     </div>
 
     <div role="cell" class="cell work">
       <p v-for="ticket in tickets" :key="ticket.id" class="line ticket">
-        <span class="status" :title="STATUS_META[ticket.status].label">
+        <span class="status" v-tooltip="STATUS_META[ticket.status].label">
           <StatusIcon :status="ticket.status" :size="13" />
         </span>
         <span class="id num">{{ ticket.id }}</span>
@@ -90,10 +91,10 @@ function originOf(agent: Agent): Origin | null {
         <PrBadge :prs="ticket.prs" />
       </p>
       <p v-if="!agent.tickets.length" class="line sub none">No ticket</p>
-      <p v-if="others.length" class="line sub" :title="others.map((ticket) => ticket.id).join(', ')">
+      <p v-if="others.length" class="line sub" v-tooltip="others.map((ticket) => ticket.id).join(', ')">
         and {{ others.length }} closed
       </p>
-      <p v-if="entry" class="line sub entry" :title="`Last journal entry, on ${entry.ticketId}`">
+      <p v-if="entry" class="line sub entry" v-tooltip="`Last journal entry, on ${entry.ticketId}`">
         <component :is="KIND_META[entry.kind].icon" :class="['kind', `tone-${KIND_META[entry.kind].tone}`]" />
         <span class="truncate">{{ entry.title }}</span>
         <RelTime :at="entry.createdAt" class="when" />
@@ -101,10 +102,10 @@ function originOf(agent: Agent): Origin | null {
     </div>
 
     <div role="cell" class="cell where">
-      <p v-if="agent.branch" class="line mono" :title="`Branch ${agent.branch}`">
+      <p v-if="agent.branch" class="line mono" v-tooltip="`Branch ${agent.branch}`">
         <GitBranch /><span class="truncate">{{ agent.branch }}</span>
       </p>
-      <p class="line mono" :title="agent.cwd">
+      <p class="line mono" v-tooltip="agent.cwd">
         <Folder /><span class="truncate">{{ pathTail(agent.cwd) }}</span>
       </p>
     </div>
