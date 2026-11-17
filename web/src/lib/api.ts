@@ -18,6 +18,7 @@ import type {
   TerminalApp,
   TerminalPatch,
   TerminalSettings,
+  TicketBrief,
   TicketDetail,
   TicketEvent,
   TicketMove,
@@ -118,6 +119,10 @@ export function updateAgentPresets(presets: AgentLaunch[]): Promise<AgentLaunch[
 
 export function fetchTicket(id: string): Promise<TicketDetail> {
   return request('GET', ticketPath(id));
+}
+
+export function fetchTicketBrief(id: string): Promise<TicketBrief> {
+  return request('GET', `${ticketPath(id)}/brief`);
 }
 
 export function fetchActivity(limit: number): Promise<ActivityItem[]> {

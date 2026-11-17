@@ -1,7 +1,7 @@
 import type { Box, Size } from './popover-spot';
 
-// Where a tooltip sits next to its target: on the side asked for, centred on the target, or on the opposite
-// side when only that one has room. It stays inside the viewport along the target's edge, its caret still on
+// Where a tooltip sits next to its target: on the side asked for, centred on the target, or else on the first
+// side with room, the opposite one first, then those across. With room nowhere, the side asked for. It stays inside the viewport along the target's edge, its caret still on
 // the middle of the target.
 
 export type TooltipSide = 'top' | 'bottom' | 'left' | 'right';
@@ -17,11 +17,15 @@ const GAP = 8; // between the target and the tooltip, the caret in it
 const MARGIN = 8; // from the edges of the viewport
 const CARET_INSET = 8; // keeps the caret off the rounded corners
 
-const OPPOSITE: Record<TooltipSide, TooltipSide> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+const FALLBACKS: Record<TooltipSide, TooltipSide[]> = {
+  top: ['top', 'bottom', 'right', 'left'],
+  bottom: ['bottom', 'top', 'right', 'left'],
+  left: ['left', 'right', 'top', 'bottom'],
+  right: ['right', 'left', 'top', 'bottom'],
+};
 
 export function tooltipSpot(target: Box, tip: Size, viewport: Size, wanted: TooltipSide): TooltipSpot {
-  const side =
-    fits(wanted, target, tip, viewport) || !fits(OPPOSITE[wanted], target, tip, viewport) ? wanted : OPPOSITE[wanted];
+  const side = FALLBACKS[wanted].find((candidate) => fits(candidate, target, tip, viewport)) ?? wanted;
   const middleX = (target.left + target.right) / 2;
   const middleY = (target.top + target.bottom) / 2;
   const centredLeft = clamp(middleX - tip.width / 2, MARGIN, viewport.width - tip.width - MARGIN);
