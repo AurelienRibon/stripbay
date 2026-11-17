@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { VOICE_PROVIDER_NAMES, type VoiceProvider } from '../../../src/core/types';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
-import { saveVoice } from '../composables/voice';
 
-// The API key of one dictation provider: a field to paste it in, or its last characters once set, to replace or
-// remove it. Each change saves at once.
-const props = defineProps<{ provider: VoiceProvider; keyHint: string | null }>();
+// An API key from one provider (`name`): a field to paste it in, or its last characters once set, to replace or
+// remove it. Each change saves at once through `save`, null removing the key; `removal` says what stops without it.
+const props = defineProps<{
+  name: string;
+  keyHint: string | null;
+  removal: string;
+  save: (apiKey: string | null) => Promise<boolean>;
+}>();
 
-const name = computed(() => VOICE_PROVIDER_NAMES[props.provider]);
 const newKey = ref('');
 const replacing = ref(false);
 const removing = ref(false); // asking before the key goes
@@ -18,13 +20,13 @@ const formShown = computed(() => replacing.value || !props.keyHint);
 
 async function saveKey(): Promise<void> {
   if (!newKey.value.trim()) return;
-  if (!(await save(newKey.value))) return;
+  if (!(await persist(newKey.value))) return;
   newKey.value = '';
   replacing.value = false;
 }
 
 async function removeKey(): Promise<void> {
-  if (await save(null)) removing.value = false;
+  if (await persist(null)) removing.value = false;
 }
 
 function cancelReplace(): void {
@@ -32,9 +34,9 @@ function cancelReplace(): void {
   replacing.value = false;
 }
 
-async function save(apiKey: string | null): Promise<boolean> {
+async function persist(apiKey: string | null): Promise<boolean> {
   saving.value = true;
-  const saved = await saveVoice({ apiKeys: { [props.provider]: apiKey } });
+  const saved = await props.save(apiKey);
   saving.value = false;
   return saved;
 }
@@ -69,8 +71,7 @@ async function save(apiKey: string | null): Promise<boolean> {
       @confirm="removeKey"
       @cancel="removing = false"
     >
-      Dictation with the models of {{ name }} stops until a key is set again. {{ name }} shows a key only once: keep a
-      copy to set it back.
+      {{ removal }} {{ name }} shows a key only once: keep a copy to set it back.
     </ConfirmDialog>
   </div>
 </template>

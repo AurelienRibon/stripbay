@@ -18,7 +18,6 @@ const settings = computed(() => terminal.data.value);
 const choices = computed(() =>
   (settings.value?.installed ?? []).map((app) => ({ value: app, name: TERMINAL_APP_NAMES[app], pitch: PITCHES[app] })),
 );
-const button = computed(() => `Open in ${settings.value?.chosen ? TERMINAL_APP_NAMES[settings.value.chosen] : '…'}`);
 const saving = ref(false);
 
 async function choose(chosen: TerminalApp): Promise<void> {
@@ -31,10 +30,7 @@ async function choose(chosen: TerminalApp): Promise<void> {
 <template>
   <SettingsCard title="Terminal">
     <template #icon><SquareTerminal /></template>
-    <template #intro>
-      Talk to an agent in a terminal, in one click. On each agent of a ticket, <strong>{{ button }}</strong> resumes its
-      session there, in its folder: the resume command, without the copy and paste.
-    </template>
+    <template #intro>Resume an agent's session in a terminal, in one click.</template>
 
     <StateMessage v-if="terminal.error.value && !settings" title="Could not load the settings" tone="error">
       {{ terminal.error.value }}
@@ -45,9 +41,7 @@ async function choose(chosen: TerminalApp): Promise<void> {
     </StateMessage>
 
     <SettingsSection v-else title="Opens in">
-      <template #description>
-        Those of this Mac Docket can open. Terminal gets a window: it lets no script open a tab.
-      </template>
+      <template #description>Terminal gets a window: it lets no script open a tab.</template>
       <ChoiceCards :choices="choices" :chosen="settings.chosen" label="Terminal" :saving="saving" @choose="choose" />
     </SettingsSection>
   </SettingsCard>

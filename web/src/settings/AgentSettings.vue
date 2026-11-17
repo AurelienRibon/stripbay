@@ -40,10 +40,7 @@ function sameSetup(a: AgentLaunch, b: AgentLaunch): boolean {
 <template>
   <SettingsCard title="Agents">
     <template #icon><Bot /></template>
-    <template #intro>
-      <strong>Launch agent</strong>, on a ticket, opens a card to set the model and the effort the agent runs on. Its
-      presets set both in one click.
-    </template>
+    <template #intro>Set the model and the effort of a new agent in one click.</template>
 
     <StateMessage v-if="agentPresets.error.value && !presets" title="Could not load the settings" tone="error">
       {{ agentPresets.error.value }}
@@ -51,7 +48,7 @@ function sameSetup(a: AgentLaunch, b: AgentLaunch): boolean {
     <div v-else-if="!presets" class="skeleton block" />
 
     <SettingsSection v-else title="Presets">
-      <template #description> As many as you like: the card shows them three to a row, by model then effort. </template>
+      <template #description>Shown three to a row on the launcher, by model then effort.</template>
       <ul v-if="presets.length" class="presets" aria-label="Presets">
         <li
           v-for="preset in presets"

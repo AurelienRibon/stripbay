@@ -237,8 +237,8 @@ $DOCKET_HOME (default ~/.docket)
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
 ├── server.log                    output of the server started by `docket open`
-└── .env                          optional keys: `ANTHROPIC_API_KEY` for the quick add rewrite, `MISTRAL_API_KEY`,
-                                  `OPENAI_API_KEY` and `TRANSCRIBE_MODEL` for voice dictation (set from Settings)
+└── .env                          the settings, set from the Settings page: `ANTHROPIC_API_KEY` for the quick add
+                                  rewrite, `MISTRAL_API_KEY`, `OPENAI_API_KEY` and `TRANSCRIBE_MODEL` for dictation
 ```
 
 The server writes a backup when it starts, then once a day while it runs (`VACUUM INTO`, consistent even during
@@ -255,7 +255,7 @@ Artifact files are not in the snapshots.
 | Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step |
 | App      | `/a/<key>`  | Tickets of one app by status, quick add, filters                  |
 | Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action   |
-| Settings | `/settings` | Voice dictation: model, Mistral and OpenAI API keys               |
+| Settings | `/settings` | Anthropic API key, terminal, voice dictation model and keys       |
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
@@ -263,9 +263,9 @@ Tickets are created with the quick add bar, on an app's page or in a popup from 
 the sidebar, and `d` or Dictate ticket to open it recording). It takes a few words typed in a hurry: the ticket is
 created at once, then Claude Sonnet turns them into a short title and a description, a moment later and only if the ticket was not edited meanwhile. What
 was typed stays in the timeline. Type and priority start on Auto: the same pass picks them from the text (an idea
-goes to the backlog), unless one was chosen in the bar or changed meanwhile. It needs `ANTHROPIC_API_KEY` in
-`$DOCKET_HOME/.env` (a file rather than an exported variable, which Claude Code would pick up too); without it,
-tickets stay as typed, as features of normal priority. The bar grows with the text: Enter
+goes to the backlog), unless one was chosen in the bar or changed meanwhile. It needs an Anthropic API key, set in
+Settings (Ticket rewrite) and kept in `$DOCKET_HOME/.env`, never read from an exported variable, which Claude Code would pick
+up too. Without it, tickets stay as typed, as features of normal priority, and Settings stands out in the sidebar. The bar grows with the text: Enter
 adds the ticket, Shift+Enter starts a new line (the first line is the title, the rest the description).
 Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the
 description editor and the comments. They are stored with the ticket's other artifacts, and `docket show` gives agents
