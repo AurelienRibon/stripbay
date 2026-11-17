@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { RotateCcw } from 'lucide-vue-next';
 import { now } from '../lib/time';
 import { gaugeTitle, resetTime, type UsageGauge } from '../lib/usage';
 
@@ -52,10 +51,7 @@ function dash(percent: number, circumference: number): string {
     </div>
     <span class="name">{{ gauge.name }}</span>
     <span v-if="gauge.resetsAt" class="reset">
-      <RotateCcw />
-      <span>
-        Resets <b>{{ resetTime(gauge, now) }}</b>
-      </span>
+      Resets <b>{{ resetTime(gauge, now) }}</b>
     </span>
   </div>
 </template>
@@ -80,8 +76,9 @@ function dash(percent: number, circumference: number): string {
 
 .ring {
   position: relative;
-  width: 92px;
-  height: 92px;
+  width: 100%;
+  max-width: 92px;
+  aspect-ratio: 1;
   margin-bottom: 6px;
 }
 
@@ -142,19 +139,10 @@ circle {
 }
 
 .reset {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
   color: var(--ink-3);
-  font-size: var(--text-xs);
+  font-size: 0.6875rem;
   line-height: 1.35;
-}
-
-.reset svg {
-  width: 12px;
-  height: 12px;
-  margin-top: 2px;
-  flex: none;
+  white-space: nowrap;
 }
 
 .reset b {
