@@ -14,6 +14,7 @@ import AppDot from './AppDot.vue';
 import BrandMark from './BrandMark.vue';
 import ClaudeUsage from './ClaudeUsage.vue';
 import PrivateToggle from './PrivateToggle.vue';
+import RaisedHand from './RaisedHand.vue';
 import SearchBox from './SearchBox.vue';
 import ThemeSwitch from './ThemeSwitch.vue';
 import UpdateNotice from './UpdateNotice.vue';
@@ -100,6 +101,11 @@ const litApp = computed(() =>
         <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
         <span class="item-name truncate">{{ app.name }}</span>
         <span v-if="needsYouCount(app)" class="marker" v-tooltip="`${needsYouCount(app)} need you`" />
+        <RaisedHand
+          v-if="app.requests"
+          class="hand"
+          v-tooltip="`${app.requests} ${app.requests === 1 ? 'request' : 'requests'} waiting on you`"
+        />
         <span class="count num">{{ openCount(app) || '' }}</span>
       </RouterLink>
     </nav>
@@ -274,6 +280,12 @@ const litApp = computed(() =>
   height: 6px;
   border-radius: 50%;
   background: var(--amber);
+}
+
+.hand {
+  width: 14px;
+  height: 14px;
+  color: var(--amber);
 }
 
 .attention {
