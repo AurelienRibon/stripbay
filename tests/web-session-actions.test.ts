@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { LiveState, TerminalSettings, TicketSession } from '../src/core/types';
 import { sessionBlockers } from '../web/src/ticket/session-actions';
 
-const OPEN = { status: 'doing' as const, prs: [] };
+const OPEN = { status: 'doing' as const };
 const GHOSTTY: TerminalSettings = { chosen: 'ghostty', installed: ['ghostty'] };
 
 describe('agent card actions', () => {
@@ -38,9 +38,10 @@ describe('agent card actions', () => {
     expect(sessionBlockers(OPEN, session(null), undefined).terminal).toBeNull();
   });
 
-  test('a closed ticket leaves nothing to resume', () => {
-    expect(sessionBlockers({ status: 'done', prs: [] }, session(null), GHOSTTY).resume).toBe(
-      'It has nothing left to do on a closed ticket.',
+  test('an approved ticket may still have work for its session, a dropped one has none', () => {
+    expect(sessionBlockers({ status: 'done' }, session(null), GHOSTTY).resume).toBeNull();
+    expect(sessionBlockers({ status: 'dropped' }, session(null), GHOSTTY).resume).toBe(
+      'It has nothing left to do on a dropped ticket.',
     );
   });
 });

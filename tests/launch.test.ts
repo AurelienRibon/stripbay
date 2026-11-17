@@ -266,23 +266,22 @@ describe('resume', () => {
     expect(launcher.resumed).toEqual([]);
   });
 
-  test('is refused on a closed ticket, for a session that never worked on it or whose folder is gone', async () => {
+  test('is refused on a dropped ticket, for a session that never worked on it or whose folder is gone', async () => {
     const { store, launcher, id, folder } = await launched();
     expect(resumeAgent(store, launcher, id, 's9', () => NO_LIVE)).rejects.toThrow(`No session s9 worked on ${id}`);
     rmSync(folder, { recursive: true });
     expect(resumeAgent(store, launcher, id, 's1', () => NO_LIVE)).rejects.toThrow('worked in is gone');
-    setStatus(store, id, 'done', USER);
-    expect(resumeAgent(store, launcher, id, 's1', () => NO_LIVE)).rejects.toThrow('closed ticket');
+    setStatus(store, id, 'dropped', USER);
+    expect(resumeAgent(store, launcher, id, 's1', () => NO_LIVE)).rejects.toThrow('dropped ticket');
     expect(launcher.resumed).toEqual([]);
   });
 
-  test('continues the session of an approved ticket whose pull request Docket could not merge', async () => {
+  test('continues the session of an approved ticket: a merge to unblock, a word the owner added', async () => {
     const { store, launcher, id } = await launched();
     const pr = 'https://github.com/acme/stoic/pull/7';
     setStatus(store, id, 'review', agent('s1'));
     writeTx(store, () => linkPr(store, id, pr, agent('s1'), nowIso()));
     setStatus(store, id, 'done', USER);
-    expect(resumeAgent(store, launcher, id, 's1', () => NO_LIVE)).rejects.toThrow('closed ticket');
     setMergeBlocker(store, pr, 'conflict');
     const deaf = liveMap({ sessionId: 's1', jobId: 'job1', status: 'idle' });
     await resumeAgent(store, launcher, id, 's1', () => deaf);

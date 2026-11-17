@@ -10,6 +10,8 @@ export type RunningSession = Omit<LiveSession, 'ticketIds'>;
 
 // What Claude Code reports for a session working on a turn.
 export const BUSY = 'busy';
+// And for one that sits there, its turn over.
+export const IDLE = 'idle';
 
 // Running Claude Code sessions by session id.
 export type LiveMap = Map<string, RunningSession>;

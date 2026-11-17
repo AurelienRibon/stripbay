@@ -89,9 +89,16 @@ minute on a ticket: each action is a notification, in the middle of its work too
   agent do it from its session, and the agent closes its request itself (`--close`).
 - It remembers what it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing,
   prints no ticket again and leaves a ticket in review or blocked where it is.
-- It ends once every ticket is closed, or after 30 minutes with nothing happening on tickets that all wait for the
-  owner: each restart is a turn of the agent, so a silent ticket stops costing any. The owner resumes the session
-  when he has something for it. A ticket in `doing` keeps it listening, however long nothing is journaled.
+- It ends after 30 minutes with nothing happening on tickets that all wait for the owner: each restart is a turn
+  of the agent, so a silent ticket stops costing any. The owner resumes the session when he has something for it.
+  A ticket in `doing` keeps it listening, however long nothing is journaled.
+- An approved ticket keeps it listening too, for a while: a ticket may take more steps than its pull request (a
+  deploy, a check that the server starts, a question). What the owner writes on it, with the approval or after,
+  reaches the agent. It judges: something to deliver takes the ticket back to `doing` and comes back for review,
+  a mere answer is a comment that notifies the owner, on a ticket that stays closed. Listening ends once nothing
+  happened on the ticket and the session sat idle for 15 minutes. A session Docket launched is removed from
+  Claude Code after 10 (see below), and its claim with it: it is not woken up to hear that nothing happened. A
+  dropped ticket ends it at once.
 - A session that starts listening again is told where its open pull requests stand: state, CI, conflict, and the
   review threads still to resolve, whole.
 - The process signs its tickets with its pid: the UI shows a session as listening exactly as long as it runs. On
@@ -173,8 +180,8 @@ it starts at login and launchd restarts it if it stops. It keeps `DOCKET_HOME` a
 logs to `$DOCKET_HOME/server.log`. Stop a server started by `docket open` first, install refuses a busy port.
 `docket service status` tells whether it is loaded and answering, `docket service uninstall` removes it.
 
-On macOS the server posts a notification when an agent asks a question, makes a request or hands a ticket over for review, so the tab
-does not have to be watched. A ticket of a private app is named by its id only. `DOCKET_NOTIFY=off` turns it off.
+On macOS the server posts a notification when an agent asks a question, makes a request, hands a ticket over for review or
+answers on a ticket you approved, so the tab does not have to be watched. A ticket of a private app is named by its id only. `DOCKET_NOTIFY=off` turns it off.
 The notifications come from `$DOCKET_HOME/notifier/Docket.app`, a small helper the server compiles from
 `src/notifier/notifier.swift` (Xcode command line tools): they carry the app's name and color, and a click opens the
 ticket. Without the tools they go through Script Editor, and a click opens Script Editor.
@@ -296,7 +303,7 @@ launched by mistake, or gone astray. Its conversation is kept, resuming it takes
 in `doing` goes back to `todo`, its worktree and branch stay for the next launch. A session in a terminal is stopped
 there.
 
-Resume in background, on the card of a session of an open ticket, gets it going again in the background
+Resume in background, on the card of a session of a ticket that is not dropped, gets it going again in the background
 (`claude --bg --resume`): one that ended, or one in the background that sits there and hears nothing or stopped on an
 API error. Its conversation goes on, on a prompt to start its `docket claim` again for all its open tickets and
 carry on where it stopped: what you wrote meanwhile reaches it. One still running is stopped first, Claude Code would

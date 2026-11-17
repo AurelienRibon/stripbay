@@ -6,7 +6,7 @@ import { insertEvent } from './events';
 import type { AgentLauncher } from './launch';
 import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
-import { getPr, hasPendingMerge, ticketPrs } from './prs';
+import { getPr, hasPendingMerge } from './prs';
 import { resumeBlocker } from './resume-rules';
 import { ticketSession, ticketSessions } from './sessions';
 import { getTicket } from './tickets';
@@ -27,7 +27,7 @@ export async function resumeAgent(
   const ticket = getTicket(store, ref);
   const session = ticketSession(store, ticket.id, sessionId, readLive());
   const name = session.live?.name ?? session.name ?? sessionId;
-  const blocker = resumeBlocker({ status: ticket.status, prs: ticketPrs(store, ticket.id) }, session);
+  const blocker = resumeBlocker(ticket, session);
   if (blocker) throw new DocketError('conflict', `The session "${name}" ${blocker}`);
   if (!existsSync(session.cwd)) {
     throw new DocketError('conflict', `The folder the session "${name}" worked in is gone: ${session.cwd}`);

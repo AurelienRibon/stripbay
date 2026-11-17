@@ -5,9 +5,12 @@ import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
 import { launchAgent } from '../src/core/launch';
 import { listJournal } from '../src/core/docket-journal';
-import { finishedSessions, removeFinishedSessions } from '../src/core/launched';
+import { finishedSessions, removeFinishedSessions, REST_MS } from '../src/core/launched';
+import { startListening } from '../src/core/listeners';
 import { linkPr, markMerged } from '../src/core/prs';
 import { createTicket, deleteTicket, setStatus } from '../src/core/tickets';
+import { AFTERWORD_MS } from '../src/cli/listen';
+import { CLEANUP_EVERY_MS } from '../src/server/cleanup';
 import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
 
 const PR = 'https://github.com/acme/stoic/pull/1';
@@ -61,6 +64,15 @@ describe('a session Docket launched', () => {
     }
     expect(finishedSessions(store, idleSince(later - MINUTE), later)).toEqual([]);
     expect(finishedSessions(store, idleSince(later - 11 * MINUTE), later)).toEqual(['s1']);
+  });
+
+  test('goes while its claim still listens on its approved ticket, before that claim ends by itself', async () => {
+    const { store, id } = await launched();
+    setStatus(store, id, 'done', USER);
+    startListening(store, [id], 's1', process.pid, nowIso());
+    const later = inAWhile();
+    expect(finishedSessions(store, idleSince(later - 11 * MINUTE), later)).toEqual(['s1']);
+    expect(AFTERWORD_MS).toBeGreaterThan(REST_MS + CLEANUP_EVERY_MS);
   });
 
   test('stays while another ticket it worked on is open', async () => {
