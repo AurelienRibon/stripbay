@@ -108,7 +108,7 @@ function appOnScreen(): string {
 
 .switch-hint {
   align-self: center;
-  margin-left: auto;
+  margin-left: 2px;
 }
 
 .switch-hint svg {
