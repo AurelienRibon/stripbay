@@ -3,6 +3,7 @@ import type { BranchNamer } from '../core/branch-name';
 import type { Store } from '../core/db';
 import { recordJournal } from '../core/docket-journal';
 import { DocketError, JournaledError, type ErrorKind } from '../core/errors';
+import type { CallExplainer } from '../core/explain';
 import type { AgentLauncher } from '../core/launch';
 import type { LiveMap } from '../core/live';
 import type { PrHost } from '../core/pr-sync';
@@ -22,6 +23,8 @@ export interface ServerContext {
   changes: ChangeHub;
   rewriter: TicketRewriter | null; // null leaves new tickets as written
   rewriting: Set<string>; // ids of the tickets the rewriter is working on, not to start them twice
+  explainer: CallExplainer | null; // null leaves the calls auto mode refused as Docket requested them
+  explaining: Set<number>; // ids of the requests the explainer is working on, not to start them twice
   prs: PrSync | null; // null leaves pull requests as last read, and merges none
   prHost: PrHost | null; // null reads no pull request for the tooltip of its link
   launcher: AgentLauncher | null; // null launches no agent

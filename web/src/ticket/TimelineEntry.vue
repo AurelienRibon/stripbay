@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Check, CheckCheck, LoaderCircle, User } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { isOpenRequest } from '../../../src/core/request-rules';
+import { isOpenRequest, requestHeadline } from '../../../src/core/request-rules';
 import type { Artifact, Author, TicketEvent } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import MarkdownView from '../components/MarkdownView.vue';
@@ -11,6 +11,7 @@ import { entryMarkdown } from '../lib/entry';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
 import ArtifactList from './ArtifactList.vue';
+import DeniedCall from './DeniedCall.vue';
 import { sessionLabel, type Delivery } from './sessions';
 import SystemLine from './SystemLine.vue';
 
@@ -75,8 +76,9 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
         class="comment"
       />
       <template v-else>
-        <h3 class="title">{{ injectNonBreakingSpaces(event.title) }}</h3>
-        <MarkdownView v-if="event.body" :source="event.body" :ticket-id="event.ticketId" small class="body" />
+        <h3 class="title">{{ injectNonBreakingSpaces(requestHeadline(event)) }}</h3>
+        <DeniedCall v-if="event.denied" :request="event" class="body" />
+        <MarkdownView v-else-if="event.body" :source="event.body" :ticket-id="event.ticketId" small class="body" />
       </template>
       <ArtifactList
         v-if="event.artifacts.length"

@@ -5,6 +5,7 @@ import type { Store } from './db';
 import { DocketError } from './errors';
 import { workedOn } from './sessions';
 import { getTicket } from './tickets';
+import { readFromEnd } from './transcript-tail';
 import type { ConversationEntry, ConversationTool } from './types';
 import { isRecord } from './validate';
 
@@ -28,13 +29,23 @@ export function ticketConversation(store: Store, ref: string, sessionId: string)
 export function readConversation(sessionId: string, dir: string = claudeProjectsDir()): ConversationEntry[] {
   const path = transcriptPath(sessionId, dir);
   if (!path) throw new DocketError('not_found', `Claude Code keeps no transcript of the session ${sessionId}`);
-  const entries: ConversationEntry[] = [];
-  const tools = new Map<string, ConversationTool>();
-  for (const line of readFileSync(path, 'utf8').split('\n')) {
-    const record = parseRecord(line);
-    if (record && record.isSidechain !== true) entries.push(...recordEntries(record, tools));
-  }
-  return entries;
+  return entriesOf(readFileSync(path, 'utf8').split('\n'));
+}
+
+// The last entries of the conversation, oldest first, read from the end of the transcript only. None when Claude
+// Code keeps no transcript of the session.
+export function recentConversation(
+  sessionId: string,
+  count: number,
+  dir: string = claudeProjectsDir(),
+): ConversationEntry[] {
+  const path = transcriptPath(sessionId, dir);
+  if (!path) return [];
+  const lastEntries = (lines: string[], last: boolean): ConversationEntry[] | null => {
+    const entries = entriesOf(lines);
+    return entries.length >= count || last ? entries.slice(-count) : null;
+  };
+  return readFromEnd(path, lastEntries) ?? [];
 }
 
 export type JsonRecord = Record<string, unknown>;
@@ -64,6 +75,16 @@ export function parseRecord(line: string): JsonRecord | null {
   } catch {
     return null;
   }
+}
+
+function entriesOf(lines: string[]): ConversationEntry[] {
+  const entries: ConversationEntry[] = [];
+  const tools = new Map<string, ConversationTool>();
+  for (const line of lines) {
+    const record = parseRecord(line);
+    if (record && record.isSidechain !== true) entries.push(...recordEntries(record, tools));
+  }
+  return entries;
 }
 
 function recordEntries(record: JsonRecord, tools: Map<string, ConversationTool>): ConversationEntry[] {

@@ -1,0 +1,174 @@
+-- Opened with: PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;
+-- Timestamps are ISO 8601 UTC strings. Lists (paths, tags) are JSON arrays.
+-- The current schema, for new databases. Existing ones are brought to it by the upgrades in db.ts.
+
+CREATE TABLE IF NOT EXISTS apps (
+  key         TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  prefix      TEXT NOT NULL UNIQUE,
+  color       TEXT NOT NULL,
+  paths       TEXT NOT NULL DEFAULT '[]',
+  next_seq    INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT NOT NULL,
+  private     INTEGER NOT NULL DEFAULT 0, -- 1: left out of the web UI while it hides private apps
+  manual_merge INTEGER NOT NULL DEFAULT 0, -- 1: the owner merges pull requests himself, Docket never does
+  tags        TEXT NOT NULL DEFAULT '[]' -- [{ name, color }]: the only tags its tickets may carry
+);
+
+-- Prefixes an app had before its current one, when tickets carried them: their ids still find the tickets, and
+-- no other app takes them.
+CREATE TABLE IF NOT EXISTS former_prefixes (
+  prefix TEXT PRIMARY KEY,
+  app    TEXT NOT NULL REFERENCES apps(key) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id         TEXT PRIMARY KEY,
+  app        TEXT NOT NULL REFERENCES apps(key),
+  seq        INTEGER NOT NULL,
+  type       TEXT NOT NULL,
+  status     TEXT NOT NULL,
+  priority   TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  tags       TEXT NOT NULL DEFAULT '[]',
+  branch     TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  closed_at  TEXT,
+  claimed_session TEXT,      -- agent session that claimed the ticket, while it is in doing
+  slug       TEXT,           -- English words for its branch name (chart-flicker-on-phones), from the rewrite
+  pending_rewrite TEXT,      -- JSON array of the settings left to the model, until the server rewrote the new ticket
+  pending_agent TEXT,        -- JSON { model, effort } of the agent chosen with the new ticket, until it is launched
+  UNIQUE (app, seq)
+);
+CREATE INDEX IF NOT EXISTS tickets_app_status ON tickets(app, status);
+
+CREATE TABLE IF NOT EXISTS events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_id  TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,
+  author     TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  session_id TEXT,
+  created_at TEXT NOT NULL,
+  handled_at TEXT,           -- of a request: when it stopped calling for the owner, NULL while it does
+  handled_by TEXT            -- who ended it: the owner did it, or the agent no longer needs him
+);
+CREATE INDEX IF NOT EXISTS events_ticket ON events(ticket_id, id);
+
+CREATE TABLE IF NOT EXISTS artifacts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id   INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  ticket_id  TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,
+  name       TEXT NOT NULL,
+  caption    TEXT NOT NULL DEFAULT '',
+  file       TEXT,           -- file name inside <home>/artifacts/<ticket_id>/, NULL for links
+  link       TEXT,           -- external URL, NULL for stored files
+  mime       TEXT,
+  size       INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS artifacts_event ON artifacts(event_id);
+
+-- The tool calls the auto mode of Claude Code refused to the agents Docket launched, each with the request Docket
+-- made of it. One the owner allowed goes through when its session makes it again (denied.ts).
+CREATE TABLE IF NOT EXISTS denied_calls (
+  event_id   INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE, -- the request
+  session_id TEXT NOT NULL,
+  tool       TEXT NOT NULL,   -- Bash, Write, mcp__...
+  action     TEXT NOT NULL,   -- what tells the call apart: the command of Bash, the JSON input of any other tool
+  allowed    INTEGER          -- the owner's verdict: 1 allowed, 0 refused, NULL while he gave none
+);
+CREATE INDEX IF NOT EXISTS denied_calls_session ON denied_calls(session_id, tool);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  ticket_id     TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  session_id    TEXT NOT NULL,
+  cwd           TEXT NOT NULL,
+  branch        TEXT,
+  name          TEXT,
+  first_seen_at TEXT NOT NULL,
+  last_seen_at  TEXT NOT NULL,
+  seen_event    INTEGER NOT NULL DEFAULT 0, -- last event `docket claim` reported to the session
+  listener_pid  INTEGER,                    -- the `docket claim` process of the session listening on the ticket
+  listening_since TEXT,                     -- when the session started listening, kept from one such process to the next
+  PRIMARY KEY (ticket_id, session_id)
+);
+
+-- GitHub pull requests, with their state as the server last read it with gh.
+CREATE TABLE IF NOT EXISTS pull_requests (
+  url           TEXT PRIMARY KEY, -- https://<host>/<owner>/<repo>/pull/<number>
+  title         TEXT NOT NULL DEFAULT '',
+  state         TEXT NOT NULL DEFAULT 'unknown',
+  checks        TEXT NOT NULL DEFAULT 'none',
+  review        TEXT NOT NULL DEFAULT 'none',
+  mergeable     TEXT NOT NULL DEFAULT 'unknown',
+  merge_blocker TEXT,             -- why Docket could not merge it though all its tickets are approved
+  fixing_since  TEXT,             -- when an agent said it is fixing that blocker, cleared with it
+  ci_fixing_since TEXT,           -- when an agent said it is fixing the red CI, cleared once it is not red anymore
+  refreshed_at  TEXT,
+  refresh_error TEXT,             -- why the last read failed
+  created_at    TEXT NOT NULL,
+  reported      TEXT NOT NULL DEFAULT '[]', -- keys of the red CIs, conflicts, reviews and comments already journaled
+  head          TEXT,             -- sha of its last commit
+  head_branch   TEXT,             -- the branch it merges
+  tidied_at     TEXT              -- when Docket removed its worktree and branches, or found it could not
+);
+
+-- The review threads of the pull requests, as the server last read them: `docket resolve t<id>` closes one.
+CREATE TABLE IF NOT EXISTS pr_threads (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  pr_url   TEXT NOT NULL REFERENCES pull_requests(url) ON DELETE CASCADE,
+  node_id  TEXT NOT NULL UNIQUE,  -- GitHub's own id
+  path     TEXT NOT NULL DEFAULT '',
+  line     INTEGER,               -- NULL once the code it was written on changed
+  resolved INTEGER NOT NULL DEFAULT 0,
+  comments TEXT NOT NULL DEFAULT '[]' -- [{ author, bot, body, reviewId }], oldest first
+);
+CREATE INDEX IF NOT EXISTS pr_threads_pr ON pr_threads(pr_url);
+
+-- A ticket may have several pull requests, a pull request may cover several tickets.
+CREATE TABLE IF NOT EXISTS ticket_prs (
+  ticket_id   TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  pr_url      TEXT NOT NULL REFERENCES pull_requests(url) ON DELETE CASCADE,
+  approved_at TEXT,               -- when the owner approved the ticket with this PR linked
+  created_at  TEXT NOT NULL,
+  PRIMARY KEY (ticket_id, pr_url)
+);
+CREATE INDEX IF NOT EXISTS ticket_prs_pr ON ticket_prs(pr_url);
+
+-- The setups one click away on the agent launcher, chosen in Settings.
+CREATE TABLE IF NOT EXISTS agent_presets (
+  model  TEXT NOT NULL,
+  effort TEXT NOT NULL,
+  PRIMARY KEY (model, effort)
+);
+INSERT INTO agent_presets (model, effort)
+  VALUES ('claude-opus-5-5', 'high'), ('claude-opus-5-5', 'xhigh'), ('claude-fable-5-2', 'high');
+
+-- The sessions Docket started itself: the only ones it removes from Claude Code's background sessions, once
+-- their work is over (launched.ts).
+CREATE TABLE IF NOT EXISTS launched_sessions (
+  session_id  TEXT PRIMARY KEY,
+  launched_at TEXT NOT NULL,
+  removed_at  TEXT              -- when Docket removed it from Claude Code, or found it gone
+);
+
+-- Docket's own journal: what the server does in the background and the problems it meets. A problem repeated
+-- with nothing else from its source in between stays one row, counted. Kept 14 days, 5000 rows at most.
+CREATE TABLE IF NOT EXISTS docket_journal (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  source     TEXT NOT NULL,
+  kind       TEXT NOT NULL,   -- action | problem
+  title      TEXT NOT NULL,
+  detail     TEXT NOT NULL DEFAULT '', -- what the tools said
+  ticket_id  TEXT REFERENCES tickets(id) ON DELETE SET NULL,
+  count      INTEGER NOT NULL DEFAULT 1,
+  first_at   TEXT NOT NULL,
+  at         TEXT NOT NULL   -- the last time it happened
+);
+CREATE INDEX IF NOT EXISTS docket_journal_at ON docket_journal(at);

@@ -3,6 +3,7 @@ import { callerSessionId, type Caller } from './context';
 import type { Store } from './db';
 import { DocketError } from './errors';
 import { eventRef } from './event-refs';
+import { parseExplanation } from './explain';
 import type { ActivityItem, Author, DeniedCall, EventKind, TicketEvent } from './types';
 
 export interface EventInput {
@@ -72,7 +73,8 @@ export function listActivity(store: Store, filter: ActivityFilter): ActivityItem
 }
 
 // Each event with the call auto mode refused, when it is the request Docket made of one.
-const EVENT_COLUMNS = 'e.*, d.tool AS denied_tool, d.action AS denied_action, d.allowed AS denied_allowed';
+const EVENT_COLUMNS = `e.*, d.tool AS denied_tool, d.action AS denied_action, d.allowed AS denied_allowed,
+  d.explanation AS denied_explanation, d.explaining AS denied_explaining`;
 const EVENTS = 'events e LEFT JOIN denied_calls d ON d.event_id = e.id';
 const SELECT_EVENTS = `SELECT ${EVENT_COLUMNS} FROM ${EVENTS}`;
 
@@ -90,6 +92,8 @@ interface EventRow {
   denied_tool: string | null;
   denied_action: string | null;
   denied_allowed: number | null; // 0 or 1, null without a verdict
+  denied_explanation: string | null; // JSON
+  denied_explaining: number | null; // 0 or 1
 }
 
 interface ActivityRow extends EventRow {
@@ -126,5 +130,11 @@ function toEvent(row: EventRow, artifacts: TicketEvent['artifacts']): TicketEven
 function deniedCall(row: EventRow): DeniedCall | null {
   if (row.denied_tool === null || row.denied_action === null) return null;
   const allowed = row.denied_allowed === null ? null : row.denied_allowed === 1;
-  return { tool: row.denied_tool, action: row.denied_action, allowed };
+  return {
+    tool: row.denied_tool,
+    action: row.denied_action,
+    allowed,
+    explanation: parseExplanation(row.denied_explanation),
+    explaining: row.denied_explaining === 1,
+  };
 }

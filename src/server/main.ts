@@ -5,6 +5,7 @@ import type { BranchNamer } from '../core/branch-name';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { recordJournal } from '../core/docket-journal';
+import type { CallExplainer } from '../core/explain';
 import type { AgentLauncher } from '../core/launch';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import type { PrHost } from '../core/pr-sync';
@@ -17,6 +18,7 @@ import type { Transcriber } from '../core/voice';
 import { claudeUsageReader } from '../claude/usage';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
+import { claudeExplainer } from '../llm/explainer';
 import { claudeRewriter } from '../llm/rewriter';
 import { voiceTranscriber } from '../llm/transcriber';
 import { macTerminals } from '../terminal/mac';
@@ -27,6 +29,7 @@ import { agentRoutes, launchChosenAgents, resumeOnBlockedMerge } from './agents'
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { CLEANUP_EVERY_MS, cleanUpSessions } from './cleanup';
+import { explainDeniedCalls } from './explain';
 import { feedRoutes } from './feed';
 import { anthropicRoutes } from './anthropic';
 import { journalRoutes, watchJournal } from './journal';
@@ -53,6 +56,7 @@ export interface ServerOptions {
   port: number; // 0 picks a free port
   webDist?: string;
   rewriter?: TicketRewriter | null; // rewrites new tickets, off when absent
+  explainer?: CallExplainer | null; // tells the owner what a call auto mode refused does, off when absent
   prHost?: PrHost | null; // reads and merges pull requests, off when absent
   launcher?: AgentLauncher | null; // starts an agent on a ticket, off when absent
   namer?: BranchNamer | null; // names in English the branch of a ticket without a slug, off when absent
@@ -95,6 +99,8 @@ export function startServer(options: ServerOptions): RunningServer {
     webDist: options.webDist ?? WEB_DIST,
     rewriter: options.rewriter ?? null,
     rewriting: new Set(),
+    explainer: options.explainer ?? null,
+    explaining: new Set(),
     prs: options.prHost
       ? startPrSync(store, options.prHost, changes, {
           onMerged: checkForUpdate,
@@ -144,6 +150,7 @@ export function startServer(options: ServerOptions): RunningServer {
   });
   const stopBackups = scheduleBackups(store, loops.add('Database backup', BACKUP_EVERY_MS));
   const stopRewrites = rewriteNewTickets(ctx);
+  const stopExplanations = explainDeniedCalls(ctx);
   const stopLaunches = launchChosenAgents(ctx);
   const stopListeners = watchListeners(store, changes);
   const notifier = options.notifier ? journaledNotifier(store, options.notifier) : null;
@@ -166,6 +173,7 @@ export function startServer(options: ServerOptions): RunningServer {
     async stop() {
       stopBackups();
       stopRewrites();
+      stopExplanations();
       stopLaunches();
       stopListeners();
       stopStalled();
@@ -215,6 +223,7 @@ if (import.meta.main) {
     store,
     port: docketPort(),
     rewriter: claudeRewriter(store.home),
+    explainer: claudeExplainer(store.home),
     prHost: ghHost(),
     launcher: claudeLauncher(`http://127.0.0.1:${docketPort()}`),
     namer: claudeBranchNamer(store.home),
