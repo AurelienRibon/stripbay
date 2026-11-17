@@ -130,13 +130,14 @@ CREATE TABLE IF NOT EXISTS ticket_prs (
 );
 CREATE INDEX IF NOT EXISTS ticket_prs_pr ON ticket_prs(pr_url);
 
--- Agents started from the web UI, with the setup they ran on: the presets offered are the most used.
-CREATE TABLE IF NOT EXISTS agent_launches (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  model       TEXT NOT NULL,
-  effort      TEXT NOT NULL,
-  launched_at TEXT NOT NULL
+-- The setups one click away on the agent launcher, chosen in Settings.
+CREATE TABLE IF NOT EXISTS agent_presets (
+  model  TEXT NOT NULL,
+  effort TEXT NOT NULL,
+  PRIMARY KEY (model, effort)
 );
+INSERT INTO agent_presets (model, effort)
+  VALUES ('claude-opus-5-5', 'high'), ('claude-opus-5-5', 'xhigh'), ('claude-fable-5-2', 'high');
 
 -- The sessions Docket started itself: the only ones it removes from Claude Code's background sessions, once
 -- their work is over (launched.ts).

@@ -97,6 +97,11 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
   };
 }
 
+export function parseAgentPresets(body: unknown): AgentLaunch[] {
+  if (!Array.isArray(body)) throw new DocketError('invalid', 'Expected a list of presets');
+  return body.map(parseAgentLaunch);
+}
+
 export function parseAnthropicPatch(body: unknown): AnthropicPatch {
   const fields = asFields(body);
   return { anthropicApiKey: fields.anthropicApiKey === null ? null : text(fields, 'anthropicApiKey') };

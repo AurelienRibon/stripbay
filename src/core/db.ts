@@ -10,7 +10,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 19;
+const SCHEMA_VERSION = 20;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -158,6 +158,19 @@ const UPGRADES: Record<number, string[]> = {
     'CREATE INDEX docket_journal_at ON docket_journal(at)',
   ],
   19: ['ALTER TABLE events ADD COLUMN handled_at TEXT', 'ALTER TABLE events ADD COLUMN handled_by TEXT'],
+  20: [
+    `CREATE TABLE agent_presets (
+       model TEXT NOT NULL,
+       effort TEXT NOT NULL,
+       PRIMARY KEY (model, effort)
+     )`,
+    // The presets were the three setups launched most among the last 20 launches, the one used last first on a tie:
+    // they stay, now chosen in Settings, and the launches are no longer counted.
+    `INSERT INTO agent_presets (model, effort)
+       SELECT model, effort FROM (SELECT id, model, effort FROM agent_launches ORDER BY id DESC LIMIT 20)
+       GROUP BY model, effort ORDER BY count(*) DESC, max(id) DESC LIMIT 3`,
+    'DROP TABLE agent_launches',
+  ],
 };
 
 export function openStore(home: string = docketHome()): Store {

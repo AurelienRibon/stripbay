@@ -1,14 +1,15 @@
-import { onMounted, ref, type Ref } from 'vue';
 import type { AgentLaunch } from '../../../src/core/types';
-import { fetchAgentPresets } from '../lib/api';
+import { fetchAgentPresets, updateAgentPresets } from '../lib/api';
+import { useResource } from './resource';
 import { attempt } from './toast';
 
-// The setups the owner launches agents with most, shared by every agent card: one that shows up again (the
-// ticket's agent gone) has them from its first frame, so it unfolds at its full height. Each card asks the
-// server again as it mounts, to follow the launches made since.
-const presets = ref<AgentLaunch[]>([]);
+// The setups one click away on the launcher, shared by every agent card and the Settings page that chooses them: a
+// card that shows up again (the ticket's agent gone) has them from its first frame, so it unfolds at its full height.
+export const agentPresets = useResource(fetchAgentPresets);
 
-export function useAgentPresets(): Readonly<Ref<AgentLaunch[]>> {
-  onMounted(async () => (presets.value = (await attempt(fetchAgentPresets)) ?? presets.value));
-  return presets;
+// Saves them all, then shows them everywhere. False when it failed, a toast says why.
+export async function saveAgentPresets(presets: AgentLaunch[]): Promise<boolean> {
+  const saved = await attempt(() => updateAgentPresets(presets));
+  if (saved) await agentPresets.reload();
+  return saved !== null;
 }

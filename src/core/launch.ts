@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-import { recordLaunch } from './agent-presets';
 import { getApp } from './apps';
 import { branchName } from './branch-name';
 import { claimedSession, claimTicket, runningHolder } from './claim';
@@ -71,7 +70,6 @@ export async function launchAgent(
     const at = nowIso();
     const title = `Agent launched: ${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`;
     insertEvent(store, ticket.id, { kind: 'system', title }, USER, at);
-    recordLaunch(store, options, at);
     recordLaunchedSession(store, sessionId, at);
     clearPendingAgent(store, ticket.id);
     return claimTicket(store, ticket.id, agent, live);

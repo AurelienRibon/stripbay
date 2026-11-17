@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePageTitle } from '../composables/title';
+import AgentSettings from '../settings/AgentSettings.vue';
 import RewriteSettings from '../settings/RewriteSettings.vue';
 import TerminalSettings from '../settings/TerminalSettings.vue';
 import VoiceSettings from '../settings/VoiceSettings.vue';
@@ -14,6 +15,7 @@ usePageTitle(() => 'Settings');
     <TerminalSettings />
     <RewriteSettings />
     <VoiceSettings />
+    <AgentSettings />
   </div>
 </template>
 

@@ -276,7 +276,8 @@ stops it and has the model write it down at the caret. The browser sends the rec
 provider with its key: the keys never reach the page. The names of the apps and their tags go along as vocabulary, so
 they come back spelled right. A recording stops by itself after 5 minutes.
 Launch agent, on a ticket still to do, starts a Claude Code agent on it in the background (`claude --bg`, in auto
-mode), on the model and at the effort set in its card (the last ones used, kept by the browser). The agent runs on
+mode), on the model and at the effort set in its card (the last ones used, kept by the browser), or in one click
+with one of the presets chosen in Settings. The agent runs on
 your Claude login, never on an API key, and outlives the server. The ticket goes to `doing` and shows the session at
 once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
 again. `$DOCKET_CLAUDE` overrides the `claude` binary.

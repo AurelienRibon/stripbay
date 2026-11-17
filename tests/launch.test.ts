@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { agentPresets } from '../src/core/agent-presets';
 import { updateApp } from '../src/core/apps';
 import { branchName, nameBranch, type BranchNamer } from '../src/core/branch-name';
 import { USER } from '../src/core/context';
@@ -43,7 +42,6 @@ describe('launch', () => {
       { kind: 'system', author: 'user', title: 'Agent launched: Opus 5.5, high effort' },
       { kind: 'system', author: 'agent', title: 'Status: todo → doing', sessionId: 's1' },
     ]);
-    expect(agentPresets(store)).toEqual([OPUS]);
   });
 
   test('prompts with the skill as a slash command, where the agent is and the whole ticket', async () => {

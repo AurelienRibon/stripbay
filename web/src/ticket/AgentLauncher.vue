@@ -35,7 +35,7 @@ async function launch(): Promise<void> {
 </script>
 
 <template>
-  <AgentSetup v-model="choice" :input-id="`effort-${ticket.id}`">
+  <AgentSetup v-model="choice">
     <button type="button" class="btn btn-primary launch" :disabled="launching" @click="launch">
       <Play />
       {{ launching ? 'Launching…' : 'Launch agent' }}

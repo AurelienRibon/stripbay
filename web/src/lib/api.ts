@@ -106,9 +106,13 @@ export function deleteAgent(id: string, sessionId: string): Promise<TicketDetail
   return request('DELETE', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}`);
 }
 
-// The setups the owner launches agents with most, for one-click presets.
+// The setups one click away on the launcher, chosen in Settings.
 export function fetchAgentPresets(): Promise<AgentLaunch[]> {
-  return request('GET', '/api/agent-presets');
+  return request('GET', '/api/settings/agent-presets');
+}
+
+export function updateAgentPresets(presets: AgentLaunch[]): Promise<AgentLaunch[]> {
+  return request('PUT', '/api/settings/agent-presets', JSON.stringify(presets));
 }
 
 export function fetchTicket(id: string): Promise<TicketDetail> {

@@ -17,12 +17,22 @@ export const EFFORT_LABELS: Record<AgentEffort, string> = {
   max: 'Max',
 };
 
-// Each model has its hue (a class of tones.css), Fable the one that stands out most from Opus.
-const MODEL_TONES: Record<AgentModel, string> = {
-  'claude-haiku-5-5': 'tone-green',
-  'claude-sonnet-5-5': 'tone-blue',
-  'claude-opus-5-5': 'tone-teal',
-  'claude-fable-5-2': 'tone-violet',
+// The slider heats up with the effort: its track shows these in a row, up to the level chosen.
+export const EFFORT_COLORS: Record<AgentEffort, string> = {
+  low: 'var(--green)',
+  medium: 'var(--teal)',
+  high: 'var(--amber)',
+  xhigh: 'var(--red)',
+  max: 'var(--violet)',
+};
+
+// Each model has its hue (a color of tokens.css, with its class in tones.css), Fable the one that stands out most
+// from Opus.
+const MODEL_HUES: Record<AgentModel, string> = {
+  'claude-haiku-5-5': 'green',
+  'claude-sonnet-5-5': 'blue',
+  'claude-opus-5-5': 'teal',
+  'claude-fable-5-2': 'violet',
 };
 
 // "Opus 5.5" for a model the launcher offers, the API id without its "claude-" for any other.
@@ -33,7 +43,16 @@ export function modelName(model: string): string {
 
 export function modelTone(model: string): string {
   const known = offeredModel(model);
-  return known ? MODEL_TONES[known] : 'tone-neutral';
+  return known ? `tone-${MODEL_HUES[known]}` : 'tone-neutral';
+}
+
+export function modelColor(model: AgentModel): string {
+  return `var(--${MODEL_HUES[model]})`;
+}
+
+// "Opus" for Opus 5.5: the name a model goes by among the others offered.
+export function modelFamily(model: AgentModel): string {
+  return AGENT_MODEL_NAMES[model].split(' ')[0] ?? model;
 }
 
 // A level Claude Code may add later shows as it names it.
@@ -44,8 +63,7 @@ export function effortLabel(effort: string): string {
 
 // Short enough for three in a row: the model family then the effort ("Opus High"), the full name in a tooltip.
 export function setupLabel(setup: AgentLaunch): string {
-  const [family] = AGENT_MODEL_NAMES[setup.model].split(' ');
-  return `${family} ${EFFORT_LABELS[setup.effort]}`;
+  return `${modelFamily(setup.model)} ${EFFORT_LABELS[setup.effort]}`;
 }
 
 function offeredModel(model: string): AgentModel | undefined {
