@@ -10,7 +10,7 @@ import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
 import { terminal } from '../composables/terminal';
 import { vTooltip } from '../composables/tooltip';
-import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
+import { effortColor, effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { liveStatus } from '../lib/live-status';
 import { sessionPresence } from '../lib/presence';
 import DeleteAgent from './DeleteAgent.vue';
@@ -20,9 +20,9 @@ import { sessionBlockers } from './session-actions';
 import { sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
-// A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state,
-// the API error it stopped on if any, whether it hears the owner (the dot, and a line in words) and, while it
-// runs, the model and effort it thinks with. Then its actions, one per line, in three groups by what they change:
+// A Claude Code session that worked on the ticket. First who it is and what it does: its name, while it runs the
+// model and effort it thinks with (each in its own color), its state, the API error it stopped on if any, whether
+// it hears the owner (the dot, and a line in words). Then its actions, one per line, in three groups by what they change:
 // reading or opening its conversation (nothing), driving it in the background (the agent, and the ticket it
 // holds), deleting it. Each tooltip says what happens behind the button; one that cannot run is greyed out, its
 // tooltip says why. A long name wraps. Its branch and folder are left to the ticket's Branch section and the
@@ -46,6 +46,14 @@ const copyHint = computed(
   <div :class="['session', { live: session.live }]">
     <div class="who">
       <p class="name" v-tooltip="session.sessionId">{{ sessionLabel(session) }}</p>
+      <p v-if="setup" class="setup">
+        <span :class="['model', modelTone(setup.model)]" v-tooltip="setup.model">
+          <ClaudeMark />{{ modelName(setup.model) }}
+        </span>
+        <span v-if="setup.effort" class="effort" :style="{ color: effortColor(setup.effort) }">
+          {{ effortLabel(setup.effort) }} effort
+        </span>
+      </p>
       <p class="state">
         <AgentDot v-if="presence" :presence="presence" />
         <span v-else class="ended" />
@@ -61,12 +69,6 @@ const copyHint = computed(
       </p>
       <p v-if="session.listening" class="hears">Listening: your comments reach it</p>
       <p v-else-if="session.live" class="hears deaf">Not listening: your comments wait</p>
-      <p v-if="setup" class="setup">
-        <span :class="['model', modelTone(setup.model)]" v-tooltip="setup.model">
-          <ClaudeMark />{{ modelName(setup.model) }}
-        </span>
-        <span v-if="setup.effort">{{ effortLabel(setup.effort) }} effort</span>
-      </p>
     </div>
     <div class="actions">
       <hr />
@@ -185,19 +187,16 @@ const copyHint = computed(
   color: var(--coral);
 }
 
-.setup {
-  margin-top: 2px;
-}
-
 .model {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 7px 1px 6px;
-  border-radius: var(--radius-sm);
-  background: var(--tone-soft);
   color: var(--tone);
   font-weight: 600;
+}
+
+.effort {
+  font-weight: 500;
 }
 
 .model svg {
