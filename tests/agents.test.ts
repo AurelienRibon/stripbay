@@ -6,7 +6,7 @@ import { USER } from '../src/core/context';
 import { nowIso } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { recordLaunchedSession } from '../src/core/launched';
-import { startListening } from '../src/core/listeners';
+import { startListening, stopListening } from '../src/core/listeners';
 import { linkPr } from '../src/core/prs';
 import { createTicket, setStatus } from '../src/core/tickets';
 import type { ChangeHub } from '../src/server/changes';
@@ -68,6 +68,11 @@ describe('agents', () => {
     expect(found?.lastEntry).toMatchObject({ ticketId: id, kind: 'problem', title: 'It broke' });
     expect(found?.launched).toBe(true);
     expect(found?.tickets).toMatchObject([{ id, listening: true, prs: [{ number: 4 }] }]);
+
+    stopListening(store, 's1', process.pid, false); // its monitor ended the claim in the middle of a turn
+    const hears = (status: string) => listAgents(store, liveMap({ sessionId: 's1', status }))[0]?.tickets[0]?.listening;
+    expect(hears('busy')).toBe(true);
+    expect(hears('idle')).toBe(false);
   });
 
   test('list a running session no ticket knows, under the app of its folder', () => {
