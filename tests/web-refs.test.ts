@@ -53,3 +53,24 @@ describe('pull request numbers in a text', () => {
     expect(refs('PR #52 for DOCK-1', { ticketPrefixes: [], pullsUrl: PULLS })).toEqual(['#52']);
   });
 });
+
+describe('event ids in a text', () => {
+  test('are marked, with no page to link to', () => {
+    expect(splitRefs('Vu en e139, pour DOCK-3.', SOURCES)).toEqual([
+      { text: 'Vu en ' },
+      { text: 'e139', ref: { kind: 'event', id: 139 } },
+      { text: ', pour ' },
+      { text: 'DOCK-3', ref: { kind: 'ticket', href: '/t/DOCK-3' } },
+      { text: '.' },
+    ]);
+  });
+
+  test('stand alone: glued to something, they are part of it', () => {
+    expect(refs('1e10, e2e, ae12, e12a, e-12, e12-fix, E12, #e12, e')).toEqual([]);
+    expect(refs('(e1), e2: e3/e4')).toEqual(['e1', 'e2', 'e3', 'e4']);
+  });
+
+  test('are found whatever the app', () => {
+    expect(refs('e1 and #2', { ticketPrefixes: [], pullsUrl: null })).toEqual(['e1']);
+  });
+});

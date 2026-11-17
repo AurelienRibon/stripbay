@@ -3,13 +3,15 @@ import { computed, h, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { appOfTicketId } from '../composables/apps';
 import { visibleTicketPrefixes } from '../composables/privacy';
-import { loadTicketBrief } from '../composables/ticketBriefs';
-import { hideTooltipFor, showTooltipFor, shownTooltip } from '../composables/tooltip';
+import { eventBriefs, ticketBriefs } from '../composables/briefs';
+import { hideTooltipFor, showTooltipFor, shownTooltip, type TooltipContent } from '../composables/tooltip';
 import { renderMarkdown } from '../lib/markdown';
+import EventTip from './EventTip.vue';
 import TicketTip from './TicketTip.vue';
 
-// Sanitised markdown, ticket ids linked to their page, showing the ticket's title and state on hover. Written on a
-// ticket (`ticketId`), #12 links to the pull request 12 of its app's repository. With `interactive`, task checkboxes
+// Sanitised markdown, ticket ids linked to their page, showing the ticket's title and state on hover. Event ids
+// (e2651) show what the event says on hover. Written on a ticket (`ticketId`), #12 links to the pull request 12 of
+// its app's repository. With `interactive`, task checkboxes
 // emit `toggle-task` with their source line. `typed` text (a prompt) keeps its line breaks and indents.
 const props = defineProps<{
   source: string;
@@ -55,21 +57,33 @@ function followInAppLink(event: MouseEvent, link: HTMLAnchorElement): void {
 }
 
 function onPointerIn(event: Event): void {
-  const link = ticketRefOf(event.target);
-  if (!link) return;
-  if (event.type === 'focusin' && !link.matches(':focus-visible')) return;
-  const id = link.textContent ?? '';
-  loadTicketBrief(id);
-  showTooltipFor(link, () => [h(TicketTip, { id })]);
+  const ref = hoverRefOf(event.target);
+  if (!ref) return;
+  if (event.type === 'focusin' && !ref.matches(':focus-visible')) return;
+  showTooltipFor(ref, refTip(ref));
 }
 
 function onPointerOut(event: FocusEvent | MouseEvent): void {
-  const link = ticketRefOf(event.target);
-  if (link && !(event.relatedTarget instanceof Node && link.contains(event.relatedTarget))) hideTooltipFor(link);
+  const ref = hoverRefOf(event.target);
+  if (ref && !(event.relatedTarget instanceof Node && ref.contains(event.relatedTarget))) hideTooltipFor(ref);
 }
 
-function ticketRefOf(target: EventTarget | null): HTMLAnchorElement | null {
-  return target instanceof Element ? target.closest<HTMLAnchorElement>('a.ticket-ref') : null;
+// A ticket id or an event id: the references that tell more on hover.
+function hoverRefOf(target: EventTarget | null): HTMLElement | null {
+  return target instanceof Element ? target.closest<HTMLElement>('a.ticket-ref, .event-ref') : null;
+}
+
+// What a reference shows, asked of the server as the pointer reaches it.
+function refTip(ref: HTMLElement): TooltipContent {
+  const eventId = ref.dataset.event;
+  if (eventId !== undefined) {
+    const id = Number(eventId);
+    eventBriefs.load(id);
+    return () => [h(EventTip, { id })];
+  }
+  const id = ref.textContent ?? '';
+  ticketBriefs.load(id);
+  return () => [h(TicketTip, { id })];
 }
 
 function hideOwnTooltip(): void {

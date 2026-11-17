@@ -10,6 +10,7 @@ import type { TicketDraft, TicketRewriter } from '../src/core/rewrite';
 import type {
   App,
   AppWithCounts,
+  EventBrief,
   JournalPage,
   TicketBrief,
   TicketDetail,
@@ -87,6 +88,24 @@ describe('HTTP API', () => {
     });
     await api('DELETE', `/api/tickets/${created.id}`);
     expect((await fetch(`${base}/api/tickets/${created.id}/brief`)).status).toBe(404);
+  });
+
+  test('briefs an event for the tooltip of its id', async () => {
+    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'STOIC', title: 'Hovered' });
+    const comment = await api<TicketEvent>('POST', `/api/tickets/${created.id}/events`, {
+      kind: 'comment',
+      title: 'Same card style',
+    });
+    expect(await api<EventBrief>('GET', `/api/events/e${comment.id}/brief`)).toEqual({
+      id: comment.id,
+      ticketId: created.id,
+      kind: 'comment',
+      author: 'user',
+      title: 'Same card style',
+      createdAt: comment.createdAt,
+    });
+    expect((await fetch(`${base}/api/events/99999/brief`)).status).toBe(404);
+    expect((await fetch(`${base}/api/events/nope/brief`)).status).toBe(400);
   });
 
   test('rewrites a new ticket after answering', async () => {

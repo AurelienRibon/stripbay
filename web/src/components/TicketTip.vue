@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ticketBrief } from '../composables/ticketBriefs';
+import { ticketBriefs } from '../composables/briefs';
 import { PRIORITY_META, STATUS_META, TYPE_META } from '../lib/meta';
 import PriorityIcon from './PriorityIcon.vue';
 import StatusIcon from './StatusIcon.vue';
@@ -9,7 +9,7 @@ import TypeIcon from './TypeIcon.vue';
 // The tooltip of a ticket reference: its title, then where it stands. A ticket moved since shows its new id.
 const props = defineProps<{ id: string }>();
 
-const brief = computed(() => ticketBrief(props.id));
+const brief = computed(() => ticketBriefs.get(props.id));
 </script>
 
 <template>
