@@ -280,6 +280,9 @@ export interface TicketEvent {
   denied: DeniedCall | null; // of a request Docket made for the agent: the call auto mode refused it
 }
 
+// What a reference to an event (e2651) shows on hover.
+export type EventBrief = Pick<TicketEvent, 'id' | 'ticketId' | 'kind' | 'author' | 'title' | 'createdAt'>;
+
 // A tool call the auto mode of Claude Code refused to an agent, and what the owner said of it.
 export interface DeniedCall {
   tool: string; // Bash, Write, mcp__...

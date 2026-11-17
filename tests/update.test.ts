@@ -169,8 +169,19 @@ describe('self update', () => {
 describe('pulling a checkout', () => {
   test('fast-forwards a clean main to origin/main', async () => {
     const { checkout, author } = repos();
+    const before = await headOf(checkout);
     const pushed = push(author, { 'src/chart.ts': 'merged' });
-    expect(await pullMain(checkout)).toBeNull();
+    expect(await pullMain(checkout)).toEqual({ state: 'pulled', from: before, to: pushed });
+    expect(await headOf(checkout)).toBe(pushed);
+  });
+
+  test('pulls a checkout once at a time: the pull asked meanwhile finds it done', async () => {
+    const { checkout, author } = repos();
+    const pushed = push(author, { 'src/chart.ts': 'merged' });
+    const said: string[] = [];
+    const pulls = await Promise.all([1, 2, 3].map(() => pullMain(`${checkout}/`, (output) => said.push(output))));
+    expect(pulls.map((pull) => pull.state)).toEqual(['pulled', 'current', 'current']);
+    expect(said).toEqual([]);
     expect(await headOf(checkout)).toBe(pushed);
   });
 
@@ -178,12 +189,12 @@ describe('pulling a checkout', () => {
     const { checkout } = repos();
     git(checkout, 'remote', 'set-url', 'origin', join(tempDir(), 'gone'));
     const said: string[] = [];
-    expect(await pullMain(checkout, (output) => said.push(output))).toBeNull();
+    expect(await pullMain(checkout, (output) => said.push(output))).toEqual({ state: 'current' });
     expect(said).toHaveLength(1);
     expect(said[0]).toContain('gone');
   });
 
-  test('never forces: another branch, uncommitted changes and local commits stay as they are', async () => {
+  test('never forces: another branch, uncommitted changes and local commits are kept as they are', async () => {
     const cases: [string, (checkout: string) => void][] = [
       [
         'the main checkout is on branch feature, not on main',
@@ -197,12 +208,12 @@ describe('pulling a checkout', () => {
       prepare(checkout);
       const before = await headOf(checkout);
       push(author, { 'src/chart.ts': 'merged' });
-      expect(await pullMain(checkout)).toBe(why);
+      expect(await pullMain(checkout)).toEqual({ state: 'kept', why });
       expect(await headOf(checkout)).toBe(before);
     }
     const dirty = repos().checkout;
     writeFileSync(join(dirty, 'README.md'), 'in progress');
-    expect(await pullMain(dirty)).toBeNull(); // nothing to pull: uncommitted work is no reason to complain
+    expect(await pullMain(dirty)).toEqual({ state: 'current' }); // nothing to pull: uncommitted work is no reason to complain
   });
 });
 

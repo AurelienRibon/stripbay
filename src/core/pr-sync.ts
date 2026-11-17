@@ -107,7 +107,7 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
       markMerged(store, pr.url);
       journal(store, pr, mergedTitle(pr.number));
     } else if (docketMayMerge(store, pr.url)) {
-      recordBlocker(store, pr, failure); // unless the approval was withdrawn meanwhile
+      recordBlocker(store, pr, failure, 'problem'); // unless the approval was withdrawn meanwhile
     }
   });
 }
@@ -125,7 +125,7 @@ function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot, logs: Byt
   // A blocker stays until GitHub says otherwise: a merge about to be tried again, or a conflict check
   // still running, must not journal the same reason twice.
   const undecided = verdict.action === 'merge' || (verdict.action === 'wait' && snapshot.mergeable === 'unknown');
-  if (verdict.action === 'blocked') recordBlocker(store, pr, verdict.why);
+  if (verdict.action === 'blocked') recordBlocker(store, pr, verdict.why, 'action');
   else if (!undecided) setMergeBlocker(store, pr.url, null);
   if (snapshot.state === 'merged' && !wasMerged) journal(store, pr, mergedTitle(pr.number));
   return verdict.action === 'merge';
@@ -148,8 +148,10 @@ function journalNews(store: Store, pr: PrRef, snapshot: PrSnapshot, logs: BytesA
   if (fresh.has(ci)) stopCiFixing(store, pr.url);
 }
 
-function recordBlocker(store: Store, pr: PrRef, why: string): void {
-  if (setMergeBlocker(store, pr.url, why)) journal(store, pr, notMergedTitle(pr.number, why), { kind: 'problem' });
+// A state of the pull request that keeps it from merging (a conflict, a red CI) is its normal life, which the
+// agents of its tickets fix: only a merge GitHub refused is a problem.
+function recordBlocker(store: Store, pr: PrRef, why: string, kind: JournalKind): void {
+  if (setMergeBlocker(store, pr.url, why)) journal(store, pr, notMergedTitle(pr.number, why), { kind });
 }
 
 // On every ticket of the pull request: `docket claim` reports it to the agents listening on them. In Docket's

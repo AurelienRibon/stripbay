@@ -1,34 +1,31 @@
+import { resolve } from 'node:path';
 import { CommandError, run } from './run';
 
 // How a checkout follows origin/main: the server's own, and those of the apps whose work Docket merges.
 
+// What a pull did to a checkout. `kept`: the owner's own work keeps it where it is, on purpose (another branch,
+// uncommitted changes, commits of its own). `failed`: git could not do it.
+export type Pull =
+  | { state: 'current' } // on origin/main already, or nothing known of origin/main
+  | { state: 'pulled'; from: string; to: string }
+  | { state: 'kept' | 'failed'; why: string };
+
 const MAIN = 'main';
 const REMOTE_MAIN = `refs/remotes/origin/${MAIN}`;
 
-// Brings a checkout on main to origin/main, by a fast-forward only: it never forces. Returns why it stays
-// where it is (another branch, uncommitted changes, commits of its own, a git error), null when it is on
-// origin/main or has none. Offline, it works with what was last fetched, and tells what the fetch said.
-export async function pullMain(
-  dir: string,
-  onFetchFailed: (output: string) => void = () => {},
-): Promise<string | null> {
-  try {
-    const branch = await git(dir, 'branch', '--show-current'); // empty on a detached HEAD
-    if (branch !== MAIN) {
-      return `the main checkout is on ${branch ? `branch ${branch}` : 'a detached commit'}, not on ${MAIN}`;
-    }
-    await git(dir, 'fetch', '--quiet', 'origin', MAIN).catch((error: unknown) =>
-      onFetchFailed(error instanceof CommandError ? error.output : String(error)),
-    );
-    const remote = await git(dir, 'rev-parse', '--verify', '--quiet', REMOTE_MAIN).catch(() => null);
-    if (remote === null || (await isAncestor(dir, remote, 'HEAD'))) return null;
-    if (await isDirty(dir)) return 'the main checkout has uncommitted changes';
-    if (!(await isAncestor(dir, 'HEAD', remote))) return `${MAIN} has local commits that are not on origin`;
-    await git(dir, 'merge', '--ff-only', '--quiet', remote);
-    return null;
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
+// The pull running on each checkout: two at once fight over git's locks.
+const pulling = new Map<string, Promise<Pull>>();
+
+// Brings a checkout on main to origin/main, by a fast-forward only: it never forces. Offline, it works with what
+// was last fetched, and tells what the fetch said. A pull asked while another runs on the same checkout waits
+// for it, then finds what it left.
+export function pullMain(dir: string, onFetchFailed: (output: string) => void = () => {}): Promise<Pull> {
+  const key = resolve(dir);
+  const queued = (pulling.get(key) ?? Promise.resolve()).then(() => pullNow(dir, onFetchFailed));
+  pulling.set(key, queued);
+  return queued.finally(() => {
+    if (pulling.get(key) === queued) pulling.delete(key);
+  });
 }
 
 export async function headOf(dir: string): Promise<string> {
@@ -57,6 +54,32 @@ export async function selfUpdateRoot(root: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+// Never rejects: a git error is a `failed` pull.
+async function pullNow(dir: string, onFetchFailed: (output: string) => void): Promise<Pull> {
+  try {
+    const branch = await git(dir, 'branch', '--show-current'); // empty on a detached HEAD
+    if (branch !== MAIN) {
+      return kept(`the main checkout is on ${branch ? `branch ${branch}` : 'a detached commit'}, not on ${MAIN}`);
+    }
+    await git(dir, 'fetch', '--quiet', 'origin', MAIN).catch((error: unknown) =>
+      onFetchFailed(error instanceof CommandError ? error.output : String(error)),
+    );
+    const remote = await git(dir, 'rev-parse', '--verify', '--quiet', REMOTE_MAIN).catch(() => null);
+    if (remote === null || (await isAncestor(dir, remote, 'HEAD'))) return { state: 'current' };
+    if (await isDirty(dir)) return kept('the main checkout has uncommitted changes');
+    if (!(await isAncestor(dir, 'HEAD', remote))) return kept(`${MAIN} has local commits that are not on origin`);
+    const from = await headOf(dir);
+    await git(dir, 'merge', '--ff-only', '--quiet', remote);
+    return { state: 'pulled', from, to: remote };
+  } catch (error) {
+    return { state: 'failed', why: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function kept(why: string): Pull {
+  return { state: 'kept', why };
 }
 
 // Tracked files only: an untracked file never stops a fast-forward that does not create it.

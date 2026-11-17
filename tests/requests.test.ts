@@ -44,9 +44,9 @@ describe('requests', () => {
     const request = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket by hand' }, AGENT);
     handleRequest(store, request.id, USER);
 
-    expect(() => handleRequest(store, problem.id, USER)).toThrow(`#${problem.id} is not a request`);
-    expect(() => handleRequest(store, request.id, USER)).toThrow(`Request #${request.id} is handled already`);
-    expect(() => handleRequest(store, 99_999, USER)).toThrow('Event #99999 not found');
+    expect(() => handleRequest(store, problem.id, USER)).toThrow(`e${problem.id} is not a request`);
+    expect(() => handleRequest(store, request.id, USER)).toThrow(`Request e${request.id} is handled already`);
+    expect(() => handleRequest(store, 99_999, USER)).toThrow('Event e99999 not found');
   });
 
   test('end with the ticket when it is dropped, and stay open when it is approved', () => {
@@ -108,21 +108,21 @@ describe('docket request', () => {
     const raised = await runCli(store.home, ['request', id, 'Delete the old bucket by hand'], session);
     const [request] = openRequests(store, id);
     expect(raised.stdout).toBe(
-      `Requested on ${id} (#${request?.id}): the owner is called, the ticket stays yours, carry on.\n` +
-        `Once you no longer need him for it: docket request ${id} --close ${request?.id} "<what unblocked you>"\n`,
+      `Requested on ${id} (e${request?.id}): the owner is called, the ticket stays yours, carry on.\n` +
+        `Once you no longer need him for it: docket request ${id} --close e${request?.id} "<what unblocked you>"\n`,
     );
     expect(getTicket(store, id).status).toBe('doing');
     const shown = (await runCli(store.home, ['show', id])).stdout;
-    expect(shown).toContain(`\nopen request: #${request?.id} Delete the old bucket by hand\n`);
+    expect(shown).toContain(`\nopen request: e${request?.id} Delete the old bucket by hand\n`);
     expect(shown).toContain('request, open (agent) Delete the old bucket');
 
     const wrong = await runCli(store.home, ['request', id, '--close', '99999'], session);
     expect(wrong.stderr).toBe(
-      `docket: 99999 is not an open request of ${id}: #${request?.id} "Delete the old bucket by hand"\n`,
+      `docket: 99999 is not an open request of ${id}: e${request?.id} "Delete the old bucket by hand"\n`,
     );
 
-    const closed = await runCli(store.home, ['request', id, '--close', `#${request?.id}`, 'Allowed, deleted'], session);
-    expect(closed.stdout).toBe(`Request #${request?.id} of ${id} closed\n`);
+    const closed = await runCli(store.home, ['request', id, '--close', `e${request?.id}`, 'Allowed, deleted'], session);
+    expect(closed.stdout).toBe(`Request e${request?.id} of ${id} closed\n`);
     expect(openRequests(store, id)).toEqual([]);
     const after = (await runCli(store.home, ['show', id])).stdout;
     expect(after).toContain('request, handled by agent (agent) Delete');
@@ -156,7 +156,7 @@ describe('docket request', () => {
 
     for (const command of ['ask', 'blocked']) {
       const asked = await runCli(store.home, [command, id, 'Blue or green?'], { sessionId: 's1' });
-      expect(asked.stdout).toMatch(/^Asked on STOIC-1 \(#\d+\), the ticket is blocked until the owner answers\n$/);
+      expect(asked.stdout).toMatch(/^Asked on STOIC-1 \(e\d+\), the ticket is blocked until the owner answers\n$/);
       expect(getTicket(store, id).status).toBe('blocked');
       setStatus(store, id, 'todo', USER);
     }
@@ -205,7 +205,7 @@ describe('an open request', () => {
     ]);
 
     const byUser = await runCli(store.home, ['log', id, 'decision', 'Green']);
-    expect(byUser.stdout).toMatch(/^Logged decision #\d+ on STOIC-1\n$/);
+    expect(byUser.stdout).toMatch(/^Logged decision e\d+ on STOIC-1\n$/);
   }, 30_000);
 
   test('keeps docket done from handing the ticket over, unless forced', async () => {
@@ -217,8 +217,8 @@ describe('an open request', () => {
     const refused = await runCli(store.home, ['done', id, 'Replayed'], session);
     expect(refused.code).toBe(1);
     expect(refused.stderr).toBe(
-      `docket: ${id} still has open request: #${request.id} "Delete the old bucket by hand" ` +
-        `(docket request ${id} --close ${request.id} "<what unblocked you>"). Close what the owner allowed in your ` +
+      `docket: ${id} still has open request: e${request.id} "Delete the old bucket by hand" ` +
+        `(docket request ${id} --close e${request.id} "<what unblocked you>"). Close what the owner allowed in your ` +
         'session or you no longer need, then docket done again. Only he can still do it: --force hands the ticket ' +
         'over with the request open\n',
     );
@@ -234,9 +234,9 @@ describe('an open request', () => {
 });
 
 function reminderLines(ticketId: string, requestId: number, title: string): string[] {
-  const close = `docket request ${ticketId} --close ${requestId} "<what unblocked you>"`;
+  const close = `docket request ${ticketId} --close e${requestId} "<what unblocked you>"`;
   return [
-    `${ticketId} open request #${requestId}: ${title}`,
+    `${ticketId} open request e${requestId}: ${title}`,
     `    → Allowed in your session, or no longer needed: close it before going on, ${close}`,
   ];
 }

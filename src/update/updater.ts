@@ -54,8 +54,8 @@ export function startUpdater(
   // Whoever moved the checkout, this pull or someone else, the new commit is brought into service.
   const update = async (): Promise<void> => {
     served ||= await headOf(root);
-    const blocker = await pullMain(root, (output) => note('problem', 'Could not fetch origin/main', output));
-    if (blocker) return set('blocked', blocker);
+    const pull = await pullMain(root, (output) => note('problem', 'Could not fetch origin/main', output));
+    if ('why' in pull) return set('blocked', pull.why);
     const head = await headOf(root);
     if (head === served) return set('current');
     if (head === failed) return;

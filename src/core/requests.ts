@@ -1,6 +1,7 @@
 import type { Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
+import { eventRef } from './event-refs';
 import { getEvent, insertEvent, listEvents } from './events';
 import { endedTitle, isOpenRequest } from './request-rules';
 import { recordAgent } from './sessions';
@@ -32,12 +33,12 @@ export function handleRequest(
 ): TicketEvent {
   return writeTx(store, () => {
     const request = getEvent(store, eventId);
-    if (request.kind !== 'request') throw new DocketError('invalid', `#${eventId} is not a request`);
-    if (request.handled) throw new DocketError('conflict', `Request #${eventId} is handled already`);
+    if (request.kind !== 'request') throw new DocketError('invalid', `${eventRef(eventId)} is not a request`);
+    if (request.handled) throw new DocketError('conflict', `Request ${eventRef(eventId)} is handled already`);
     if (verdict && !request.denied) {
       throw new DocketError(
         'invalid',
-        `Request #${eventId} is not of a call auto mode refused: nothing to be ${verdict}`,
+        `Request ${eventRef(eventId)} is not of a call auto mode refused: nothing to be ${verdict}`,
       );
     }
     const at = nowIso();

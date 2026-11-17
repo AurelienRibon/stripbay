@@ -20,9 +20,9 @@ import SettingsSection from './SettingsSection.vue';
 // Voice dictation: the model that writes recordings down, the keywords to spell right, and the API key of each
 // provider, kept by the server. Each change saves at once.
 const MODELS: Record<VoiceModel, { name: string; pitch: string }> = {
-  'voxtral-mini-transcribe-3': { name: 'Voxtral Mini', pitch: 'Fast, cheap, good at French' },
-  'voxtral-small-transcribe-3': { name: 'Voxtral Small', pitch: "Mistral's most accurate" },
-  'gpt-transcribe': { name: 'GPT Transcribe', pitch: "OpenAI's current model" },
+  'voxtral-mini-transcribe-3': { name: 'Voxtral Mini', pitch: 'Cheap, good at French' },
+  'voxtral-small-transcribe-3': { name: 'Voxtral Small', pitch: 'Most accurate' },
+  'gpt-transcribe': { name: 'GPT Transcribe', pitch: "OpenAI's latest" },
 };
 
 const CONSOLES: Record<VoiceProvider, { url: string; label: string }> = {

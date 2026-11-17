@@ -7,7 +7,7 @@ import { closePr, syncPrs, type PrHost } from '../core/pr-sync';
 import { docketMayMerge, getPr, prsToClose, prsToWatch, ticketPrs } from '../core/prs';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import type { JournalKind } from '../core/types';
-import { commitsBetween, headOf, pullMain } from '../update/checkout';
+import { commitsBetween, pullMain } from '../update/checkout';
 import type { ChangeHub } from './changes';
 import { guarded, json, type ServerContext } from './http';
 
@@ -143,24 +143,18 @@ function appPaths(store: Store, urls: string[]): Set<string> {
 }
 
 // One after the other: two paths of an app may be the same repository. Each checkout pulled, or left behind
-// with why, is journaled.
+// with why, is journaled: a problem only when git failed, the owner's own work in it is left alone on purpose.
 async function pullCheckouts(store: Store, paths: Set<string>): Promise<void> {
   for (const path of paths) {
     const where = homePath(path);
     const note = (kind: JournalKind, title: string, detail = '') =>
       recordJournal(store, { source: 'checkouts', kind, title, detail });
-    const before = await headOf(path).catch(() => null);
-    const blocker = await pullMain(path, (output) =>
-      note('problem', `Could not fetch origin/main in ${where}`, output),
-    );
-    const after = await headOf(path).catch(() => null);
-    if (blocker) note('problem', `${where} not pulled: ${blocker}`);
-    else if (before && after && after !== before) {
-      note(
-        'action',
-        `Pulled ${where} to ${after.slice(0, 7)}`,
-        await commitsBetween(path, before, after).catch(() => ''),
-      );
+    const pull = await pullMain(path, (output) => note('problem', `Could not fetch origin/main in ${where}`, output));
+    if (pull.state === 'pulled') {
+      const commits = await commitsBetween(path, pull.from, pull.to).catch(() => '');
+      note('action', `Pulled ${where} to ${pull.to.slice(0, 7)}`, commits);
+    } else if (pull.state !== 'current') {
+      note(pull.state === 'failed' ? 'problem' : 'action', `${where} not pulled: ${pull.why}`);
     }
   }
 }

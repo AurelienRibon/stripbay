@@ -10,7 +10,7 @@ import SettingsSection from './SettingsSection.vue';
 
 // The terminal an agent's session opens in, among those of this machine Docket can open. A choice saves at once.
 const PITCHES: Record<TerminalApp, string> = {
-  ghostty: 'A new tab in its front window',
+  ghostty: 'A tab in its front window',
   terminal: 'A new window',
 };
 

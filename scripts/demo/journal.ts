@@ -112,9 +112,8 @@ const NOTES: DemoNote[] = [
   },
   {
     minutesAgo: 40,
-    repeats: 3,
     source: 'checkouts',
-    kind: 'problem',
+    kind: 'action',
     title: `${stoic} not pulled: the main checkout has uncommitted changes`,
   },
   {
