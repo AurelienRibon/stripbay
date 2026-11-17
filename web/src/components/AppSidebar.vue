@@ -3,7 +3,7 @@ import { Bot, LayoutGrid, Mic, Plus, ScrollText, Settings, TriangleAlert } from 
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { appOfTicketId, apps, needsYouCount, openCount } from '../composables/apps';
-import { anthropicKeyMissing } from '../composables/general';
+import { anthropicKeyMissing } from '../composables/anthropic';
 import { connected } from '../composables/live';
 import { useNewTicket } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';

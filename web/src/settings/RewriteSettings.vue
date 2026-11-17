@@ -1,33 +1,36 @@
 <script setup lang="ts">
-import { Settings2, TriangleAlert } from 'lucide-vue-next';
+import { TriangleAlert, WandSparkles } from 'lucide-vue-next';
 import { computed } from 'vue';
 import StateMessage from '../components/StateMessage.vue';
-import { anthropicKeyMissing, general, saveGeneral } from '../composables/general';
+import { anthropic, anthropicKeyMissing, saveAnthropic } from '../composables/anthropic';
 import ApiKeyField from './ApiKeyField.vue';
 import SettingsCard from './SettingsCard.vue';
 import SettingsSection from './SettingsSection.vue';
 
-// What Docket as a whole runs on: the Anthropic key of its own calls to Claude. Without one the key stands out, as
-// the link to Settings does in the sidebar.
-const settings = computed(() => general.data.value);
+// The rewrite of new tickets, with their type and priority, on the owner's Anthropic key. Without a key the field
+// stands out, as the link to Settings does in the sidebar.
+const settings = computed(() => anthropic.data.value);
+const on = computed(() => Boolean(settings.value?.anthropicKeyHint));
 
 function saveKey(apiKey: string | null): Promise<boolean> {
-  return saveGeneral({ anthropicApiKey: apiKey });
+  return saveAnthropic({ anthropicApiKey: apiKey });
 }
 </script>
 
 <template>
-  <SettingsCard title="General">
-    <template #icon><Settings2 /></template>
-    <template #intro>Docket calls Claude itself, on a key apart from your agents.</template>
+  <SettingsCard title="Ticket rewrite and detection" :state="{ label: on ? 'On' : 'Off', on }">
+    <template #icon><WandSparkles /></template>
+    <template #intro>Sonnet turns what you typed into a ticket, with its type and priority.</template>
 
-    <StateMessage v-if="general.error.value && !settings" title="Could not load the settings" tone="error">
-      {{ general.error.value }}
+    <StateMessage v-if="anthropic.error.value && !settings" title="Could not load the settings" tone="error">
+      {{ anthropic.error.value }}
     </StateMessage>
     <div v-else-if="!settings" class="skeleton block" />
 
     <SettingsSection v-else title="Anthropic API key">
-      <template #description>Sonnet rewrites each new ticket from what you typed, Haiku names its branch.</template>
+      <template #description>
+        Haiku names branches with it too. It stays in Docket's <code>.env</code>, out of the browser.
+      </template>
       <div :class="['key', { missing: anthropicKeyMissing }]">
         <p v-if="anthropicKeyMissing" class="nudge"><TriangleAlert />No key yet: new tickets stay as you typed them.</p>
         <div class="row">

@@ -441,13 +441,13 @@ export interface AgentTicket {
 
 export type AgentEntry = Pick<TicketEvent, 'ticketId' | 'kind' | 'title' | 'createdAt'>;
 
-// The settings of Docket as a whole, as the Settings page shows them (GET /api/settings/general).
-export interface GeneralSettings {
+// The Anthropic key of the ticket rewrite, as the Settings page shows it (GET /api/settings/anthropic).
+export interface AnthropicSettings {
   anthropicKeyHint: string | null; // the last characters of the Anthropic key, null without one
 }
 
-// Body of PATCH /api/settings/general: a null key removes it.
-export interface GeneralPatch {
+// Body of PATCH /api/settings/anthropic: a null key removes it.
+export interface AnthropicPatch {
   anthropicApiKey: string | null;
 }
 

@@ -28,7 +28,7 @@ import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { CLEANUP_EVERY_MS, cleanUpSessions } from './cleanup';
 import { feedRoutes } from './feed';
-import { generalRoutes } from './general';
+import { anthropicRoutes } from './anthropic';
 import { journalRoutes, watchJournal } from './journal';
 import { loopBoard } from './loops';
 import { artifactRoutes, serveStatic } from './files';
@@ -128,7 +128,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...prRoutes(ctx),
       ...agentRoutes(ctx),
       ...updateRoutes(ctx),
-      ...generalRoutes(ctx),
+      ...anthropicRoutes(ctx),
       ...voiceRoutes(ctx),
       ...terminalRoutes(ctx),
       ...feedRoutes(ctx),

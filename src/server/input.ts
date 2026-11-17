@@ -13,7 +13,7 @@ import {
   VOICE_PROVIDERS,
   type AgentLaunch,
   type AppPatch,
-  type GeneralPatch,
+  type AnthropicPatch,
   type NewApp,
   type NewTicket,
   type TagEdit,
@@ -97,7 +97,7 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
   };
 }
 
-export function parseGeneralPatch(body: unknown): GeneralPatch {
+export function parseAnthropicPatch(body: unknown): AnthropicPatch {
   const fields = asFields(body);
   return { anthropicApiKey: fields.anthropicApiKey === null ? null : text(fields, 'anthropicApiKey') };
 }
