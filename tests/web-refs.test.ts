@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { splitRefs, type RefSources } from '../web/src/lib/refs';
+import { eventLocation, eventOfHash } from '../web/src/ticket/eventAddress';
 
 const PULLS = 'https://github.com/acme/docket/pull';
 const SOURCES: RefSources = { ticketPrefixes: ['DOCK', 'ST', 'STOIC'], pullsUrl: PULLS };
@@ -55,10 +56,10 @@ describe('pull request numbers in a text', () => {
 });
 
 describe('event ids in a text', () => {
-  test('are marked, with no page to link to', () => {
+  test('link to the address that finds their ticket', () => {
     expect(splitRefs('Vu en e139, pour DOCK-3.', SOURCES)).toEqual([
       { text: 'Vu en ' },
-      { text: 'e139', ref: { kind: 'event', id: 139 } },
+      { text: 'e139', ref: { kind: 'event', href: '/e/139' } },
       { text: ', pour ' },
       { text: 'DOCK-3', ref: { kind: 'ticket', href: '/t/DOCK-3' } },
       { text: '.' },
@@ -72,5 +73,16 @@ describe('event ids in a text', () => {
 
   test('are found whatever the app', () => {
     expect(refs('e1 and #2', { ticketPrefixes: [], pullsUrl: null })).toEqual(['e1']);
+  });
+});
+
+describe('the address of an event', () => {
+  test('is its entry on the page of its ticket', () => {
+    expect(eventLocation({ id: 2838, ticketId: 'DOCK-160' })).toEqual({ path: '/t/DOCK-160', hash: '#e2838' });
+    expect(eventOfHash('#e2838')).toBe(2838);
+  });
+
+  test('is read from nothing else', () => {
+    for (const hash of ['', '#', '#2838', '#e', '#e12a', '#E12', 'e12']) expect(eventOfHash(hash)).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, CheckCheck, LoaderCircle, User } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { eventRef } from '../../../src/core/event-refs';
 import { isOpenRequest } from '../../../src/core/request-rules';
 import type { Artifact, Author, TicketEvent } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
@@ -47,10 +48,10 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
 </script>
 
 <template>
-  <SystemLine v-if="event.kind === 'system'" :id="`e-${event.id}`" :event="event" />
+  <SystemLine v-if="event.kind === 'system'" :id="eventRef(event.id)" :event="event" />
   <li
     v-else
-    :id="`e-${event.id}`"
+    :id="eventRef(event.id)"
     :class="[
       'entry',
       `kind-${event.kind}`,

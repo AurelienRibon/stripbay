@@ -1,7 +1,13 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHistory, type RouteLocationNormalized, type RouteLocationRaw } from 'vue-router';
+import { apps } from './composables/apps';
 import { pageReady } from './composables/pageReady';
+import { hidePrivate, visibleAppOfTicketId } from './composables/privacy';
+import { fetchEventBrief } from './lib/api';
+import { eventLocation, eventOfHash } from './ticket/eventAddress';
+import { revealEvent } from './ticket/revealEvent';
 import AgentsView from './views/AgentsView.vue';
 import AppView from './views/AppView.vue';
+import EventView from './views/EventView.vue';
 import JournalView from './views/JournalView.vue';
 import NotFoundView from './views/NotFoundView.vue';
 import OverviewView from './views/OverviewView.vue';
@@ -18,11 +24,38 @@ export const router = createRouter({
     { path: '/settings', name: 'settings', component: SettingsView },
     { path: '/a/:appKey', name: 'app', component: AppView, props: true },
     { path: '/t/:ticketId', name: 'ticket', component: TicketView, props: true },
+    { path: '/e/:eventId(\\d+)', name: 'event', component: EventView, props: true, beforeEnter: toTicketOfEvent },
     { path: '/:rest(.*)*', name: 'not-found', component: NotFoundView },
   ],
-  // Back to a list, its scroll waits for its rows: the page is too short to scroll into before.
+  // Back to a list, its scroll waits for its rows: the page is too short to scroll into before. An event named in
+  // the address (/t/DOCK-160#e2838) comes into view once its ticket shows, gliding there from the same ticket.
+  // The router asks again on a link to the address already open: the event comes back into view.
   scrollBehavior: async (to, from, saved) => {
-    if (saved) await pageReady();
-    return saved ?? (to.path === from.path ? false : { top: 0 });
+    const samePage = to.path === from.path;
+    const event = eventOfHash(to.hash);
+    if (saved || event !== null) await pageReady();
+    if (saved) return saved;
+    if (event !== null && revealEvent(event, { glide: samePage })) return false;
+    return samePage ? false : { top: 0 };
   },
 });
+
+// /e/2838 is how a text links to an event, whose ticket it does not know: the address of the event on its ticket
+// takes its place. From that very ticket, no history entry is added: Back still leaves the ticket. An event with
+// no ticket to show stays on EventView, which says so.
+async function toTicketOfEvent(
+  to: RouteLocationNormalized,
+  from: RouteLocationNormalized,
+): Promise<RouteLocationRaw | true> {
+  const brief = await fetchEventBrief(Number(to.params.eventId)).catch(() => null);
+  if (!brief || !(await isShown(brief.ticketId))) return true;
+  const location = eventLocation(brief);
+  return { ...location, replace: from.path === location.path };
+}
+
+// Which apps are private is only known once they are loaded.
+async function isShown(ticketId: string): Promise<boolean> {
+  if (!hidePrivate.value) return true;
+  if (apps.loading.value) await apps.reload();
+  return visibleAppOfTicketId(ticketId) !== undefined;
+}
