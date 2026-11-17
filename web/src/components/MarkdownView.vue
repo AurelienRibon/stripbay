@@ -8,9 +8,16 @@ import { hideTooltipFor, showTooltipFor, shownTooltip } from '../composables/too
 import { renderMarkdown } from '../lib/markdown';
 import TicketTip from './TicketTip.vue';
 
-// Sanitised markdown, ticket ids linked to their page. Written on a ticket (`ticketId`), #12 links to the pull
-// request 12 of its app's repository. A ticket id shows the ticket's title and state on hover. With `interactive`, task checkboxes emit `toggle-task` with their source line.
-const props = defineProps<{ source: string; ticketId?: string; interactive?: boolean; small?: boolean }>();
+// Sanitised markdown, ticket ids linked to their page, showing the ticket's title and state on hover. Written on a
+// ticket (`ticketId`), #12 links to the pull request 12 of its app's repository. With `interactive`, task checkboxes
+// emit `toggle-task` with their source line. `typed` text (a prompt) keeps its line breaks and indents.
+const props = defineProps<{
+  source: string;
+  ticketId?: string;
+  interactive?: boolean;
+  typed?: boolean;
+  small?: boolean;
+}>();
 const emit = defineEmits<{ 'toggle-task': [line: number] }>();
 
 const router = useRouter();
@@ -21,6 +28,7 @@ const pullsUrl = computed(() => (props.ticketId && appOfTicketId(props.ticketId)
 const html = computed(() =>
   renderMarkdown(props.source, {
     interactive: props.interactive,
+    typed: props.typed,
     refs: { ticketPrefixes: visibleTicketPrefixes.value, pullsUrl: pullsUrl.value },
   }),
 );

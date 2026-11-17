@@ -6,6 +6,7 @@ import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
 import { springAt } from '../web/src/lib/spring';
 import { tooltipSpot } from '../web/src/lib/tooltip-spot';
+import { keepIndents } from '../web/src/lib/typed-text';
 import type {
   ApiError,
   Author,
@@ -290,5 +291,23 @@ describe('spring', () => {
     const swing = Math.max(...Array.from({ length: 1000 }, (_, i) => springAt(0.24, i / 1000)));
     expect(swing).toBeCloseTo(1.24, 3);
     expect(springAt(0.24, 1)).toBeCloseTo(1, 2);
+  });
+});
+
+describe('typed text', () => {
+  const nbsp = (count: number) => '\u00a0'.repeat(count);
+
+  test('keep the indent of a line indented as code, in non-breaking spaces', () => {
+    const prompt = 'Timeline:\n#12 11-17 15:20 comment (user) Title\n    body line\n      deeper\n\tafter a tab';
+    expect(keepIndents(prompt)).toBe(
+      `Timeline:\n#12 11-17 15:20 comment (user) Title\n${nbsp(4)}body line\n${nbsp(6)}deeper\n${nbsp(4)}after a tab`,
+    );
+  });
+
+  test('leave markdown indents, blank lines and fenced code as typed', () => {
+    const typed = '- item\n  - nested\n   three\n    \n````\n    code\n```\n    still code\n````\n    text';
+    expect(keepIndents(typed)).toBe(
+      '- item\n  - nested\n   three\n    \n````\n    code\n```\n    still code\n````\n' + `${nbsp(4)}text`,
+    );
   });
 });
