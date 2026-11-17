@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { USER } from '../src/core/context';
-import { readConversation, ticketConversation } from '../src/core/conversation';
+import { readConversation, recentConversation, ticketConversation } from '../src/core/conversation';
 import { addEntry } from '../src/core/journal';
 import { createTicket } from '../src/core/tickets';
 import { agent, tempDir, testStore } from './helpers';
@@ -61,6 +61,21 @@ describe('conversation', () => {
     expect(readConversation('s2', dir)).toMatchObject([{ kind: 'reply', text: 'Hi' }]);
     expect(() => readConversation('missing', dir)).toThrow('no transcript');
     expect(() => readConversation('../other-folder/s2', dir)).toThrow('no transcript');
+  });
+
+  test('give their last entries from the end of the transcript alone, however long it is', () => {
+    const replies = Array.from({ length: 400 }, (_, index) =>
+      assistant({ type: 'text', text: `Step ${index} ${'x'.repeat(1000)}` }),
+    );
+    const call = assistant({ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls', description: 'List' } });
+    const dir = transcript('s4', [...replies, call]);
+    const recent = recentConversation('s4', 3, dir);
+    expect(recent.map((entry) => entry.kind)).toEqual(['reply', 'reply', 'tool']);
+    expect(recent[0]).toMatchObject({ text: expect.stringMatching(/^Step 398 /) });
+    expect(recent[2]).toMatchObject({ name: 'Bash', summary: 'List' });
+
+    expect(recentConversation('s4', 1000, dir)).toHaveLength(401);
+    expect(recentConversation('missing', 3, dir)).toEqual([]);
   });
 
   test('only open the sessions that worked on the ticket', () => {

@@ -4,6 +4,7 @@ import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { getTicket } from '../core/tickets';
 import { ghHost } from '../github/gh';
+import { claudeExplainer } from '../llm/explainer';
 import { claudeRewriter } from '../llm/rewriter';
 import { startServer } from '../server/main';
 import { systemNotifier } from '../server/notify';
@@ -25,6 +26,7 @@ export async function serve(args: string[]): Promise<string> {
     store,
     port,
     rewriter: claudeRewriter(store.home),
+    explainer: claudeExplainer(store.home),
     prHost: ghHost(),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     notifier: systemNotifier(store, port),

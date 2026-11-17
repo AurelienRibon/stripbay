@@ -81,7 +81,9 @@ CREATE TABLE IF NOT EXISTS denied_calls (
   session_id TEXT NOT NULL,
   tool       TEXT NOT NULL,   -- Bash, Write, mcp__...
   action     TEXT NOT NULL,   -- what tells the call apart: the command of Bash, the JSON input of any other tool
-  allowed    INTEGER          -- the owner's verdict: 1 allowed, 0 refused, NULL while he gave none
+  allowed    INTEGER,         -- the owner's verdict: 1 allowed, 0 refused, NULL while he gave none
+  explanation TEXT,           -- JSON of what a language model says of the call (explain.ts), NULL without one
+  explaining INTEGER NOT NULL DEFAULT 0 -- 1 while the call waits for that explanation
 );
 CREATE INDEX IF NOT EXISTS denied_calls_session ON denied_calls(session_id, tool);
 

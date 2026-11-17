@@ -9,6 +9,7 @@ import { openStore, type Store } from '../src/core/db';
 import { listJournal, recordJournal } from '../src/core/docket-journal';
 import { isAllowed, requestDenied } from '../src/core/denied';
 import { listEvents } from '../src/core/events';
+import { pendingExplanations } from '../src/core/explain';
 import { addEntry } from '../src/core/journal';
 import { handleRequest } from '../src/core/requests';
 import { ticketPrs } from '../src/core/prs';
@@ -21,7 +22,7 @@ import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 21;
+const CURRENT_VERSION = 22;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -491,6 +492,36 @@ describe('schema upgrade', () => {
     expect(request).toMatchObject({ ticketId: 'STOIC-1', denied: { allowed: null } });
     handleRequest(store, request?.id ?? 0, USER, '', 'allowed');
     expect(isAllowed(store, call)).toBe(true);
+  });
+
+  test('keeps the calls auto mode refused of a version 21 database, none of them explained', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v21.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 21');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at,
+                                  claimed_session)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 's1')`);
+    old.run(`INSERT INTO sessions (ticket_id, session_id, cwd, first_seen_at, last_seen_at)
+             VALUES ('STOIC-1', 's1', '/x', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO events (id, ticket_id, kind, author, title, session_id, created_at)
+             VALUES (7, 'STOIC-1', 'request', 'agent', 'Allow the command: pm2 restart api', 's1',
+                     '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO denied_calls (event_id, session_id, tool, action, allowed)
+             VALUES (7, 's1', 'Bash', 'pm2 restart api', 1)`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(listEvents(store, 'STOIC-1')).toMatchObject([
+      { kind: 'request', denied: { action: 'pm2 restart api', allowed: true, explanation: null, explaining: false } },
+    ]);
+    expect(pendingExplanations(store)).toEqual([]);
+    const request = requestDenied(store, { sessionId: 's1', tool: 'Bash', input: { command: 'pm2 logs' }, reason: '' });
+    expect(pendingExplanations(store)).toMatchObject([{ eventId: request?.id }]);
   });
 
   test.each([1, 2, 3] as const)(

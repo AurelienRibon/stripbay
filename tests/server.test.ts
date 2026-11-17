@@ -5,6 +5,7 @@ import { request } from 'node:http';
 import { updateApp } from '../src/core/apps';
 import type { Store } from '../src/core/db';
 import { listJournal, recordJournal } from '../src/core/docket-journal';
+import type { CallExplainer } from '../src/core/explain';
 import { addEntry } from '../src/core/journal';
 import type { TicketDraft, TicketRewriter } from '../src/core/rewrite';
 import type {
@@ -40,6 +41,7 @@ beforeAll(() => {
     port: 0,
     webDist,
     rewriter: fakeRewriter,
+    explainer: fakeExplainer,
     prHost,
     launcher,
     namer: async () => 'for-an-agent',
@@ -261,10 +263,21 @@ describe('HTTP API', () => {
     const denied = await post('/api/hooks/denied-call', { ...call, reason: '[Remote Shell Writes]' });
     expect(denied.status).toBe(204);
     expect((await post('/api/hooks/denied-call', { hook_event_name: 'PermissionDenied' })).status).toBe(204);
-    const { events } = await api<TicketDetail>('GET', `/api/tickets/${id}`);
+    const { events } = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.denied?.explaining === false);
     const request = events.at(-1);
     expect(request).toMatchObject({ kind: 'request', title: 'Allow the command: pm2 restart api', handled: null });
+    expect(request?.denied?.explanation).toMatchObject({
+      summary: 'Explains Bash for With a refused call',
+      purpose: 'Refused for [Remote Shell Writes]: pm2 restart api',
+    });
     expect(events.filter((event) => event.kind === 'request')).toHaveLength(1);
+
+    const unexplained = { ...call, tool_input: { command: 'boom' } };
+    await post('/api/hooks/denied-call', unexplained);
+    const left = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.denied?.explaining === false);
+    expect(left.events.at(-1)).toMatchObject({ title: 'Allow the command: boom', denied: { explanation: null } });
+    const problems = await api<JournalPage>('GET', '/api/journal?source=explain&problems=1');
+    expect(problems.entries[0]).toMatchObject({ ticketId: id, detail: 'The model is down' });
 
     const comment = { kind: 'comment', title: '' };
     const wrong = await post(`/api/requests/${request?.id}/handle?verdict=maybe`, comment);
@@ -708,6 +721,19 @@ const fakeRewriter: TicketRewriter = async (draft) => {
     priority: 'high',
     slug: 'short-title',
     tags: draft.tags.filter((tag) => draft.text.includes(tag)),
+  };
+};
+
+// Says what it was given to read.
+const fakeExplainer: CallExplainer = async (brief) => {
+  if (brief.request.includes('boom')) throw new Error('The model is down');
+  const reason = /refused it: (.*)/.exec(brief.request)?.[1] ?? '';
+  const command = /```sh\n(.*)\n```/.exec(brief.request)?.[1] ?? '';
+  return {
+    summary: `Explains ${brief.tool} for ${brief.ticket.title}`,
+    purpose: `Refused for ${reason}: ${command}`,
+    risk: '',
+    steps: [],
   };
 };
 
