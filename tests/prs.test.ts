@@ -116,6 +116,7 @@ describe('approving a ticket', () => {
       ['merge blocked', `PR #1 not merged: conflict (${PR_1})`],
     ]);
     expect(blocked.open).toEqual([id]);
+    expect(docketJournal(store)).toEqual([`action prs ${id} PR #1 not merged: conflict`]); // its life, no problem
 
     host.set(PR_1, { mergeable: 'mergeable', head: 'def456' });
     await sync(store, host);
