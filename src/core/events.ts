@@ -78,6 +78,8 @@ interface EventRow {
   body: string;
   session_id: string | null;
   created_at: string;
+  handled_at: string | null;
+  handled_by: Author | null;
 }
 
 interface ActivityRow extends EventRow {
@@ -106,5 +108,6 @@ function toEvent(row: EventRow, artifacts: TicketEvent['artifacts']): TicketEven
     sessionId: row.session_id,
     artifacts,
     createdAt: row.created_at,
+    handled: row.handled_at && row.handled_by ? { at: row.handled_at, by: row.handled_by } : null,
   };
 }

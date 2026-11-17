@@ -56,6 +56,9 @@ const groups = computed(() =>
     (group) => group.tickets.length,
   ),
 );
+const callsByGroup = computed(
+  () => new Map(groups.value.map((group) => [group.key, group.tickets.filter((ticket) => ticket.openRequests).length])),
+);
 const filtering = computed(() => typeFilter.value !== 'all' || textFilter.value.trim() !== '');
 const stuckMerges = computed(
   () =>
@@ -177,6 +180,7 @@ function plural(type: TicketType): string {
               :foldable="!filtering && GROUP_BY_KEY[group.key].collapsible === true"
               :open="open"
               :note="group.key === 'merging' && stuckMerges ? `${stuckMerges} stuck` : undefined"
+              :calls="callsByGroup.get(group.key)"
               @toggle="toggleFold"
             />
           </TransitionGroup>

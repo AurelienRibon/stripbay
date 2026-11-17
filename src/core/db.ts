@@ -10,7 +10,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 18;
+const SCHEMA_VERSION = 19;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -157,6 +157,7 @@ const UPGRADES: Record<number, string[]> = {
      )`,
     'CREATE INDEX docket_journal_at ON docket_journal(at)',
   ],
+  19: ['ALTER TABLE events ADD COLUMN handled_at TEXT', 'ALTER TABLE events ADD COLUMN handled_by TEXT'],
 };
 
 export function openStore(home: string = docketHome()): Store {

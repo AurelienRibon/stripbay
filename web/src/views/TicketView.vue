@@ -29,6 +29,7 @@ import LatestButton from '../ticket/LatestButton.vue';
 import { artifactsOf, isMedia } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
+import RequestBanner from '../ticket/RequestBanner.vue';
 import StatusBanner from '../ticket/StatusBanner.vue';
 import TagEditor from '../ticket/TagEditor.vue';
 import TicketTimeline from '../ticket/TicketTimeline.vue';
@@ -169,6 +170,7 @@ function openArtifact(artifact: Artifact): void {
           </div>
         </header>
 
+        <RequestBanner :ticket="ticket" class="banner" @media="openArtifact" @report="openArtifact" />
         <StatusBanner :ticket="ticket" class="banner" @media="openArtifact" @report="openArtifact" />
 
         <div class="content">

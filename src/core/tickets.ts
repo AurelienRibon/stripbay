@@ -9,6 +9,7 @@ import type { LiveMap } from './live';
 import { openThreads } from './pr-threads';
 import { dropOrphanPrs, MERGE_BLOCKED_SQL, prsByTicket, setPrApproval, ticketPrs } from './prs';
 import { parsePendingAgent } from './pending-agent';
+import { endRequests, openRequestSql } from './requests';
 import { pendingRewriteOf } from './rewrite';
 import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
 import { tagChangeTitle, tagNames } from './tag-rules';
@@ -38,6 +39,7 @@ export interface TicketFilter {
   search?: string;
   openOnly?: boolean; // everything but done and dropped
   mergeBlocked?: boolean; // approved, with a pull request Docket could not merge and no agent is fixing
+  requesting?: boolean; // with a request of its agent still calling for the owner
 }
 
 const CLOSED_STATUSES: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
@@ -121,6 +123,7 @@ export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): 
       `SELECT t.*,
          (SELECT count(*) FROM events e WHERE e.ticket_id = t.id AND e.kind != 'system') AS event_count,
          (SELECT count(*) FROM artifacts a WHERE a.ticket_id = t.id) AS artifact_count,
+         (SELECT count(*) FROM events r WHERE r.ticket_id = t.id AND ${openRequestSql('r')}) AS open_requests,
          last.kind AS last_kind, last.title AS last_title, last.created_at AS last_at
        FROM tickets t
        LEFT JOIN events last ON last.id = (SELECT max(id) FROM events WHERE ticket_id = t.id AND kind != 'system')
@@ -177,9 +180,9 @@ export function deleteTicket(store: Store, ref: string): void {
 }
 
 // Applies the status rules: closedAt follows done/dropped, an agent moving the ticket to doing claims it,
-// leaving doing ends the claim, the owner
-// setting done approves the ticket's pull requests, and every change is journaled. Runs inside the
-// caller's transaction. Does nothing when the status is unchanged.
+// leaving doing ends the claim, the owner setting done approves the ticket's pull requests, dropping the ticket
+// ends its requests, and every change is journaled. Runs inside the caller's transaction. Does nothing when the
+// status is unchanged.
 export function changeStatus(
   store: Store,
   ticket: Ticket,
@@ -197,6 +200,7 @@ export function changeStatus(
   // In an app merged by hand, done is no order to merge: none is kept for the day the app changes mode.
   const approves = status === 'done' && caller.author === 'user' && !getApp(store, ticket.app).manualMerge;
   setPrApproval(store, ticket.id, approves ? at : null);
+  if (status === 'dropped') endRequests(store, ticket.id, caller, at);
   const title = `Status: ${ticket.status} → ${status}`;
   insertEvent(store, ticket.id, { kind: 'system', title, body: note }, caller, at);
 }
@@ -237,6 +241,7 @@ interface TicketRow {
 interface SummaryRow extends TicketRow {
   event_count: number;
   artifact_count: number;
+  open_requests: number;
   last_kind: EventKind | null;
   last_title: string | null;
   last_at: string | null;
@@ -292,6 +297,7 @@ function filterSql(filter: TicketFilter): { where: string; params: SQLQueryBindi
   if (filter.type) add('t.type = ?', filter.type);
   if (filter.tag) add('EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ?)', filter.tag.trim().toLowerCase());
   if (filter.mergeBlocked) add(MERGE_BLOCKED_SQL);
+  if (filter.requesting) add(`EXISTS (SELECT 1 FROM events r WHERE r.ticket_id = t.id AND ${openRequestSql('r')})`);
   return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
 }
 
@@ -335,6 +341,7 @@ function toSummary(row: SummaryRow, sessions: TicketSession[], prs: PullRequest[
     eventCount: row.event_count,
     artifactCount: row.artifact_count,
     lastEvent,
+    openRequests: row.open_requests,
     sessions,
     prs,
     rewriting: row.pending_rewrite !== null,

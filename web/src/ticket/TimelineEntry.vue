@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { CheckCheck, LoaderCircle, User } from 'lucide-vue-next';
+import { Check, CheckCheck, LoaderCircle, User } from 'lucide-vue-next';
 import { computed } from 'vue';
-import type { Artifact, TicketEvent } from '../../../src/core/types';
+import { isOpenRequest } from '../../../src/core/request-rules';
+import type { Artifact, Author, TicketEvent } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
@@ -13,13 +14,16 @@ import { sessionLabel, type Delivery } from './sessions';
 import SystemLine from './SystemLine.vue';
 
 // One journal entry on the timeline spine. Kinds differ by marker, color and weight; the summary is
-// a panel of its own, the user's comments read as messages, system events as one muted line.
+// a panel of its own, the user's comments read as messages, system events as one muted line. A request is
+// framed while it calls for the owner, and says who ended it once it is handled.
 // `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them.
 // The default slot closes the entry's content: the review actions under the summary being reviewed.
 const props = defineProps<{ event: TicketEvent; delivery?: Delivery }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
 const meta = computed(() => KIND_META[props.event.kind]);
+const calling = computed(() => isOpenRequest(props.event));
+const handledBy = computed(() => (props.event.handled ? HANDLERS[props.event.handled.by] : null));
 const byUser = computed(() => props.event.author === 'user');
 const author = computed(() => (byUser.value ? 'You' : 'Agent'));
 // A comment's marker says who wrote it rather than what it is: the owner, or Claude.
@@ -30,12 +34,22 @@ const markerIcon = computed(() => {
 const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.to.map(sessionLabel) ?? []));
 </script>
 
+<script lang="ts">
+// Who ended a request, as the owner reads it. Docket never does.
+const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', docket: 'Docket' };
+</script>
+
 <template>
   <SystemLine v-if="event.kind === 'system'" :id="`e-${event.id}`" :event="event" />
   <li
     v-else
     :id="`e-${event.id}`"
-    :class="['entry', `kind-${event.kind}`, `tone-${meta.tone}`, { 'by-agent': !byUser }]"
+    :class="[
+      'entry',
+      `kind-${event.kind}`,
+      `tone-${handledBy ? 'muted' : meta.tone}`,
+      { 'by-agent': !byUser, calling },
+    ]"
   >
     <span class="marker" aria-hidden="true"><component :is="markerIcon" /></span>
     <div class="content">
@@ -43,6 +57,8 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
         <span class="kind">{{ meta.label }}</span>
         <span class="author">{{ author }}</span>
         <RelTime :at="event.createdAt" class="time" />
+        <span v-if="calling" class="state">Open</span>
+        <span v-else-if="handledBy" class="state handled"><Check />Handled by {{ handledBy }}</span>
       </header>
       <MarkdownView
         v-if="event.kind === 'comment'"
@@ -270,5 +286,38 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
 
 .kind-problem .title {
   color: var(--ink);
+}
+
+.calling .content {
+  max-width: none;
+  margin-top: -2px;
+  padding: 10px var(--frame-inset) 12px;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--amber);
+  color: var(--surface);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.state.handled {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.state svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.6;
 }
 </style>

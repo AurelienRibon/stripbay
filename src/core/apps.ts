@@ -9,6 +9,7 @@ import { insertEvent } from './events';
 import { isListening } from './listeners';
 import { parsePrUrl } from './pr-rules';
 import { MERGE_BLOCKED_SQL } from './prs';
+import { openRequestSql } from './requests';
 import { colorTags, retagApp, tagChangeTitle, tagNames, type Retag } from './tag-rules';
 import {
   APP_COLORS,
@@ -40,6 +41,15 @@ export function listAppsWithCounts(store: Store, working: ReadonlyMap<string, nu
       .all()
       .map((row) => [row.app, row.n]),
   );
+  const requests = new Map(
+    store.db
+      .query<{ app: string; n: number }, []>(
+        `SELECT t.app, count(*) AS n FROM events r JOIN tickets t ON t.id = r.ticket_id
+         WHERE ${openRequestSql('r')} GROUP BY t.app`,
+      )
+      .all()
+      .map((row) => [row.app, row.n]),
+  );
   const tagged = store.db
     .query<{ app: string; tag: string; n: number }, []>(
       'SELECT t.app, j.value AS tag, count(*) AS n FROM tickets t, json_each(t.tags) j GROUP BY t.app, j.value',
@@ -58,6 +68,7 @@ export function listAppsWithCounts(store: Store, working: ReadonlyMap<string, nu
       ...app,
       counts,
       unmerged: unmerged.get(app.key) ?? 0,
+      requests: requests.get(app.key) ?? 0,
       working: working.get(app.key) ?? 0,
       formerPrefixes,
       pullsUrl: pullsUrls.get(app.key) ?? null,

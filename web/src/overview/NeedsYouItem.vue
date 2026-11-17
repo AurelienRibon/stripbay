@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import type { Artifact, TicketDetail, TicketStatus } from '../../../src/core/types';
+import type { Artifact, TicketDetail, TicketEvent } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
 import EntryComposer from '../components/EntryComposer.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import PrBadge from '../components/PrBadge.vue';
+import RaisedHand from '../components/RaisedHand.vue';
 import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
 import StatusIcon from '../components/StatusIcon.vue';
@@ -15,18 +16,25 @@ import type { Tone } from '../lib/meta';
 import { awaitingMerge } from '../lib/prs';
 import ArtifactThumb from '../ticket/ArtifactThumb.vue';
 import MergeStatus from '../ticket/MergeStatus.vue';
+import RequestReply from '../ticket/RequestReply.vue';
+import { callKind, type CallKind } from './calls';
 
 // A ticket waiting on the owner, with what he needs to act without opening it: the agent's question
 // and an answer box, or the summary, its evidence and the review buttons, or the approved pull
-// requests Docket could not merge.
-const props = defineProps<{ ticket: TicketDetail }>();
+// requests Docket could not merge. With `request`, a request of its agent and the way to end it instead,
+// whatever the status of the ticket.
+const props = defineProps<{ ticket: TicketDetail; request?: TicketEvent }>();
 
 const router = useRouter();
 const app = computed(() => appsByKey.value.get(props.ticket.app));
 const unmerged = computed(() => awaitingMerge(props.ticket, app.value));
-const mode = computed(() => MODES[props.ticket.status] ?? MODES.review);
-const pivotKind = computed(() => (props.ticket.status === 'blocked' ? 'question' : 'summary'));
-const pivot = computed(() => props.ticket.events.findLast((event) => event.kind === pivotKind.value) ?? null);
+const kind = computed(() => callKind({ ticket: props.ticket, request: props.request ?? null }));
+const mode = computed(() => MODES[kind.value]);
+const pivot = computed(() => {
+  if (props.request) return props.request;
+  const pivotKind = kind.value === 'question' ? 'question' : 'summary';
+  return props.ticket.events.findLast((event) => event.kind === pivotKind) ?? null;
+});
 
 function openArtifact(artifact: Artifact): void {
   if (artifact.kind === 'link' || artifact.kind === 'file') window.open(artifact.url, '_blank', 'noopener');
@@ -38,31 +46,32 @@ function openArtifact(artifact: Artifact): void {
 </script>
 
 <script lang="ts">
-// Why the ticket is here, by status. A done ticket is here for a pull request that could not be merged.
-const MODES: Partial<Record<TicketStatus, { label: string; tone: Tone }>> & { review: { label: string; tone: Tone } } =
-  {
-    blocked: { label: 'Question', tone: 'amber' },
-    review: { label: 'Ready for review', tone: 'violet' },
-    done: { label: 'Approved, not merged', tone: 'red' },
-  };
+// Why the ticket is here.
+const MODES: Record<CallKind, { label: string; tone: Tone }> = {
+  question: { label: 'Question', tone: 'amber' },
+  request: { label: 'Request', tone: 'amber' },
+  review: { label: 'Ready for review', tone: 'violet' },
+  unmerged: { label: 'Approved, not merged', tone: 'red' },
+};
 </script>
 
 <template>
   <article :class="['item', `tone-${mode.tone}`]">
     <header class="meta">
       <span class="status">
-        <StatusIcon :status="ticket.status" />
+        <RaisedHand v-if="kind === 'request'" class="hand" />
+        <StatusIcon v-else :status="ticket.status" />
         {{ mode.label }}
       </span>
       <span v-if="app" class="app"><AppDot :color="app.color" :size="7" />{{ app.name }}</span>
       <span class="id num">{{ ticket.id }}</span>
-      <PrBadge v-if="ticket.status === 'review'" :prs="ticket.prs" />
-      <RelTime :at="(ticket.status === 'done' ? null : pivot?.createdAt) ?? ticket.updatedAt" class="time" />
+      <PrBadge v-if="kind === 'review'" :prs="ticket.prs" />
+      <RelTime :at="(kind === 'unmerged' ? null : pivot?.createdAt) ?? ticket.updatedAt" class="time" />
     </header>
 
     <RouterLink :to="`/t/${ticket.id}`" class="title" data-nav>{{ injectNonBreakingSpaces(ticket.title) }}</RouterLink>
 
-    <div v-if="ticket.status === 'done'" class="pivot">
+    <div v-if="kind === 'unmerged'" class="pivot">
       <MergeStatus :ticket-id="ticket.id" :prs="unmerged" />
     </div>
     <div v-else-if="pivot" class="pivot">
@@ -79,8 +88,9 @@ const MODES: Partial<Record<TicketStatus, { label: string; tone: Tone }>> & { re
       </div>
     </div>
 
+    <RequestReply v-if="request" :ticket="ticket" :request="request" />
     <EntryComposer
-      v-if="ticket.status === 'blocked'"
+      v-else-if="kind === 'question'"
       :ticket-id="ticket.id"
       submit-label="Answer"
       placeholder="Your answer. The ticket goes back to todo for an agent."
@@ -89,7 +99,7 @@ const MODES: Partial<Record<TicketStatus, { label: string; tone: Tone }>> & { re
       compact
       :rows="2"
     />
-    <ReviewActions v-else-if="ticket.status === 'review'" :ticket="ticket" />
+    <ReviewActions v-else-if="kind === 'review'" :ticket="ticket" />
   </article>
 </template>
 
@@ -119,6 +129,11 @@ const MODES: Partial<Record<TicketStatus, { label: string; tone: Tone }>> & { re
   gap: 6px;
   color: var(--tone);
   font-weight: 600;
+}
+
+.hand {
+  width: 14px;
+  height: 14px;
 }
 
 .app {

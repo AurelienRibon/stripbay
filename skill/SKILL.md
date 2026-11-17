@@ -47,12 +47,17 @@ the claim of step 1 all the same, it prints nothing and listens.
    ticket goes to review. `--pr` (or `--pr-file <path>`) is written like a commit message, in English: Docket
    squash-merges under its title. A branch that already has its PR needs no `--pr`, and neither does a ticket
    with no code changed. Never merge, on GitHub or locally. Only the user sets `done`.
-6. Something only the user can decide: `docket ask <id> "<question>"` (the ticket goes to blocked). Do not guess
-   on product decisions, do not ask what you can find out.
+6. You cannot go on without the user, something only they can decide: `docket blocked <id> "<question>"` (the
+   ticket goes to blocked, you stop). Do not guess on product decisions, do not ask what you can find out.
+7. Only the user can do or allow one thing, and the rest goes on (a command your sandbox refuses, a secret, an
+   access): `docket request <id> "<what you need>" --body "<the exact command or step, and what it unblocks>"`.
+   The ticket stays yours and calls the user: carry on. Never bury such a request in a `problem` entry. Once you
+   no longer need them for it (they allowed it in your session, you found another way):
+   `docket request <id> --close <n> "<what unblocked you>"`.
 
 ## Listening
 
-Your `docket claim` stays open from your first minute on a ticket until it is closed, through `done` and `ask`:
+Your `docket claim` stays open from your first minute on a ticket until it is closed, through `done` and `blocked`:
 ONE claim for all your tickets (another ticket: TaskStop it and start it again with them all). Each notification
 is something the user did, in the middle of your work too, with what to do about it on its `→` lines: do it, the
 claim keeps running. When the monitor expires (30 min), start the same command again without commenting: nothing

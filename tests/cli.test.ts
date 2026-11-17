@@ -152,7 +152,14 @@ describe('CLI', () => {
 
   test('prints the reference', async () => {
     const help = await runCli(tempDir(), ['help']);
-    for (const command of ['next --claim', 'docket log', 'docket ask', 'docket done', 'docket open']) {
+    for (const command of [
+      'next --claim',
+      'docket log',
+      'docket blocked',
+      'docket request',
+      'docket done',
+      'docket open',
+    ]) {
       expect(help.stdout).toContain(command);
     }
     expect((await runCli(tempDir(), ['claim', '--help'])).stdout).toContain('docket claim <id>... [--force]');

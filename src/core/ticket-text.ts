@@ -1,5 +1,6 @@
 import { artifactPath } from './artifacts';
 import { threadLines } from './pr-rules';
+import { isOpenRequest } from './request-rules';
 import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
 
 // A ticket as plain text meant to be read by LLM agents: what `docket show` prints, and what an agent
@@ -12,7 +13,7 @@ export function formatTicketDetail(detail: TicketDetail, home: string, eventLimi
   const total = detail.events.length;
   const shown = eventLimit === 'all' ? detail.events : detail.events.slice(Math.max(0, total - eventLimit));
   const lines = [`${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`];
-  lines.push(fieldsLine(detail), ...prLines(detail), datesLine(detail));
+  lines.push(fieldsLine(detail), ...prLines(detail), ...requestLines(detail), datesLine(detail));
   if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
   if (detail.body.trim()) lines.push('', detail.body.trim());
   // Files given with the ticket sit on its first event: they stay listed when the timeline leaves it out.
@@ -42,6 +43,12 @@ export function prLines(detail: Pick<TicketDetail, 'id' | 'prs' | 'threads'>): s
     const threads = detail.threads.filter((thread) => thread.prUrl === pr.url);
     return [prLine(pr, detail.id, threads.length), ...threads.flatMap(threadLines).map(indent)];
   });
+}
+
+// The requests still calling for the owner, whatever the part of the timeline printed: the agent that made
+// them closes them once it no longer needs him.
+function requestLines(detail: Pick<TicketDetail, 'events'>): string[] {
+  return detail.events.filter(isOpenRequest).map((request) => `open request: #${request.id} ${request.title}`);
 }
 
 // The tags the app allows come along: an agent fixes wrong or missing ones from them.
@@ -83,9 +90,15 @@ function timelineHeader(shown: number, total: number): string {
 }
 
 function eventLines(event: TicketEvent, home: string): string[] {
-  const head = `#${event.id} ${shortDate(event.createdAt)} ${event.kind} (${event.author}) ${event.title}`;
+  const head = `#${event.id} ${shortDate(event.createdAt)} ${kindLabel(event)} (${event.author}) ${event.title}`;
   const body = event.body.trim() ? event.body.trim().split('\n').map(indent) : [];
   return [head, ...body, ...event.artifacts.map((artifact) => indent(artifactLine(artifact, home)))];
+}
+
+// A request says whether it still calls for the owner.
+function kindLabel(event: TicketEvent): string {
+  if (event.kind !== 'request') return event.kind;
+  return event.handled ? `request, handled by ${event.handled.by}` : 'request, open';
 }
 
 // Local time, MM-DD HH:mm.

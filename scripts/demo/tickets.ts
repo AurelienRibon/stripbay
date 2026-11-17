@@ -30,6 +30,7 @@ export type Step =
   | { do: 'claim'; by: string }
   | { do: 'status'; status: TicketStatus; by?: string; note?: string }
   | { do: 'pr'; url: string; by: string }
+  | { do: 'handle'; by?: string; note?: string } // ends the last request still open, the user when `by` is absent
   | {
       do: 'log';
       kind: Exclude<EventKind, 'system'>;
@@ -307,6 +308,15 @@ export const DEMO_TICKETS: DemoTicket[] = [
         kind: 'progress',
         by: 'stoic-android',
         title: "Passage à expo-notifications 0.31, test du parcours d'autorisation en cours",
+      },
+      {
+        do: 'log',
+        kind: 'request',
+        by: 'stoic-android',
+        title: 'Autoriser le build signé pour vérifier le correctif sur un vrai Pixel',
+        body:
+          'Mon mode auto refuse de lancer un build facturé : `eas build --profile preview --platform android`. ' +
+          "Autorise-le dans ma session, ou lance-le toi-même. En attendant, je poursuis les tests sur l'émulateur.",
       },
     ],
   },
@@ -591,6 +601,14 @@ export const DEMO_TICKETS: DemoTicket[] = [
         title: 'The old integer ids stay in a legacy_id column for 3 months',
         body: 'Two partner integrations still send integer ids.',
       },
+      {
+        do: 'log',
+        kind: 'request',
+        by: 'air-uuid',
+        title: 'Read access to the staging database, to time the migration on real volumes',
+        body: 'My sandbox has no route to `staging-db`. The dry run on the anonymised copy goes on meanwhile.',
+      },
+      { do: 'handle', by: 'air-uuid', note: 'Allowed in the session: the migration takes 41 s on staging.' },
     ],
   },
   {

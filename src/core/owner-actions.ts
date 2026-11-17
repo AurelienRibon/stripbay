@@ -5,6 +5,7 @@ import { listEvents } from './events';
 import type { LiveMap } from './live';
 import { parsePrTitle, splitNewsBody } from './pr-rules';
 import { hasPendingMerge } from './prs';
+import { handledRequestTitle } from './request-rules';
 import { seenEventId } from './sessions';
 import { getTicket } from './tickets';
 import {
@@ -75,19 +76,20 @@ export function takeBack(store: Store, actions: OwnerAction[], listener: AgentCa
   return taken;
 }
 
-// The owner's events as actions. A comment directly followed by a status change is one action with it.
+// The owner's events as actions. A comment directly followed by a status change, or by a request he handled, is
+// one action with it.
 function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
   return events.flatMap((event, index): OwnerAction[] => {
     const journaled = docketAction(ticketId, event);
     if (journaled) return [journaled];
+    const previous = events[index - 1];
+    const comment = previous !== undefined && isOwnerWords(previous) ? previous : null;
     const change = ownerStatusChange(event);
-    if (change) {
-      const previous = events[index - 1];
-      const comment = previous !== undefined && isOwnerWords(previous) ? previous : null;
-      return [ownerAction(ticketId, change, comment, event.body.trim())];
-    }
+    if (change) return [ownerAction(ticketId, change, comment, event.body.trim())];
+    const handled = ownerHandled(event);
+    if (handled !== null) return [{ ticketId, kind: 'handled', change: null, comment, note: handled, journaled: null }];
     const next = events[index + 1];
-    const pairedWithNext = next !== undefined && ownerStatusChange(next) !== null;
+    const pairedWithNext = next !== undefined && (ownerStatusChange(next) !== null || ownerHandled(next) !== null);
     return isOwnerWords(event) && !pairedWithNext ? [ownerAction(ticketId, null, event, '')] : [];
   });
 }
@@ -141,6 +143,12 @@ function ownerStatusChange(event: TicketEvent): StatusChange | null {
   const from = TICKET_STATUSES.find((status) => status === match?.[1]);
   const to = TICKET_STATUSES.find((status) => status === match?.[2]);
   return from && to ? { from, to } : null;
+}
+
+// The title of the request the owner handled with this event, null for any other event. An agent that ends its
+// own request has nothing to be told.
+function ownerHandled(event: TicketEvent): string | null {
+  return event.author === 'user' ? handledRequestTitle(event) : null;
 }
 
 // Comments, and any journal entry the owner wrote himself. System events other than status changes

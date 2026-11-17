@@ -35,6 +35,7 @@ export interface TicketQuery {
   statuses?: TicketStatus[];
   search?: string;
   mergeBlocked?: boolean; // approved, with a pull request Docket could not merge and no agent is fixing
+  requesting?: boolean; // with a request of its agent still calling for the owner
 }
 
 export type NewEntry = Pick<TicketEvent, 'kind' | 'title' | 'body'>;
@@ -61,6 +62,7 @@ export function fetchTickets(query: TicketQuery): Promise<TicketSummary[]> {
   if (query.statuses?.length) params.set('status', query.statuses.join(','));
   if (query.search) params.set('q', query.search);
   if (query.mergeBlocked) params.set('merge', 'blocked');
+  if (query.requesting) params.set('requests', 'open');
   return request('GET', `/api/tickets?${params}`);
 }
 
@@ -158,14 +160,14 @@ export function deleteTicket(id: string): Promise<{ ok: boolean }> {
   return request('DELETE', ticketPath(id));
 }
 
-// Always multipart, so the same call carries pasted images or nothing.
 export function addEntry(id: string, entry: NewEntry, files: File[] = []): Promise<TicketEvent> {
-  const form = new FormData();
-  form.set('kind', entry.kind);
-  form.set('title', entry.title);
-  form.set('body', entry.body);
-  for (const file of files) form.append('files', file);
-  return request('POST', `${ticketPath(id)}/events`, form);
+  return request('POST', `${ticketPath(id)}/events`, entryForm(entry, files));
+}
+
+// The owner did what an agent requested, or says why not. `entry`: the comment he leaves with it, null for none.
+export function handleRequest(requestId: number, entry: NewEntry | null, files: File[] = []): Promise<TicketEvent> {
+  const form = entryForm(entry ?? { kind: 'comment', title: '', body: '' }, files);
+  return request('POST', `/api/requests/${requestId}/handle`, form);
 }
 
 export function fetchVoiceSettings(): Promise<VoiceSettings> {
@@ -232,6 +234,16 @@ function ticketBody(input: NewTicket, files: File[]): string | FormData {
   if (!files.length) return JSON.stringify(input);
   const form = new FormData();
   form.set('ticket', JSON.stringify(input));
+  for (const file of files) form.append('files', file);
+  return form;
+}
+
+// Always multipart, so the same call carries pasted images or nothing.
+function entryForm(entry: NewEntry, files: File[]): FormData {
+  const form = new FormData();
+  form.set('kind', entry.kind);
+  form.set('title', entry.title);
+  form.set('body', entry.body);
   for (const file of files) form.append('files', file);
   return form;
 }

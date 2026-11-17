@@ -53,7 +53,9 @@ CREATE TABLE IF NOT EXISTS events (
   title      TEXT NOT NULL,
   body       TEXT NOT NULL DEFAULT '',
   session_id TEXT,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  handled_at TEXT,           -- of a request: when it stopped calling for the owner, NULL while it does
+  handled_by TEXT            -- who ended it: the owner did it, or the agent no longer needs him
 );
 CREATE INDEX IF NOT EXISTS events_ticket ON events(ticket_id, id);
 

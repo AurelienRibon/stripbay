@@ -218,7 +218,8 @@ function running(status: string, apiError: ApiError | null = null): LiveState {
 }
 
 function event(id: number, kind: EventKind, author: Author = 'user'): TicketEvent {
-  return { id, ticketId: 'STOIC-1', kind, author, title: '', body: '', sessionId: null, artifacts: [], createdAt: '' };
+  const blank = { title: '', body: '', sessionId: null, artifacts: [], createdAt: '', handled: null };
+  return { id, ticketId: 'STOIC-1', kind, author, ...blank };
 }
 
 function approvedPr(mergeBlocker: string, fixingSince: string | null): PullRequest {
