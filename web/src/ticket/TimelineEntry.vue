@@ -25,6 +25,12 @@ const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artif
 const meta = computed(() => KIND_META[props.event.kind]);
 const calling = computed(() => isOpenRequest(props.event));
 const handledBy = computed(() => (props.event.handled ? HANDLERS[props.event.handled.by] : null));
+// The owner's verdict on a call auto mode refused, when he gave one.
+const ending = computed(() => {
+  const allowed = props.event.denied?.allowed ?? null;
+  if (allowed === null) return 'Handled';
+  return allowed ? 'Allowed' : 'Refused';
+});
 const byUser = computed(() => props.event.author === 'user');
 const author = computed(() => (byUser.value ? 'You' : 'Agent'));
 // A comment's marker says who wrote it rather than what it is: the owner, or Claude.
@@ -59,7 +65,7 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
         <span class="author">{{ author }}</span>
         <RelTime :at="event.createdAt" class="time" />
         <span v-if="calling" class="state">Open</span>
-        <span v-else-if="handledBy" class="state handled"><Check />Handled by {{ handledBy }}</span>
+        <span v-else-if="handledBy" class="state handled"><Check />{{ ending }} by {{ handledBy }}</span>
       </header>
       <MarkdownView
         v-if="event.kind === 'comment'"

@@ -54,7 +54,8 @@ the claim of step 1 all the same, it prints nothing and listens.
    The ticket stays yours and calls the user: carry on. Never bury such a request in a `problem` entry. Once you
    no longer need them for it (they allowed it in your session, you found another way):
    `docket request <id> --close <n> "<what unblocked you>"`. An approval given in the conversation settles the
-   request: close it before acting on it.
+   request: close it before acting on it. A tool call auto mode refuses you, Docket requests itself when it
+   launched you, and your claim says so: nothing to request then, carry on.
 
 ## Listening
 
@@ -65,6 +66,11 @@ claim keeps running. When the monitor expires (30 min), start the same command a
 is repeated. It ends by itself after 30 minutes with nothing happening while they all wait for the user, or once
 they are all closed and the user had a few minutes to add a word (an approved ticket may have more steps than its
 PR: a deploy, a check, a question): do not start it again then, the user resumes you.
+
+Words of the user that ask for anything (a fix, a deploy, a message to draft, a folder to open, an answer), even
+on a closed ticket: the ticket goes to doing before you start (`docket status <id> doing`, unless Docket did it),
+and `docket done` with a new summary once it is over, so they know without watching. Words that ask nothing
+(thanks, goodbye): the ticket stays as it is.
 
 Docket watches your PRs, tells you through the claim what GitHub says of them (a red CI with its log, a conflict,
 a review with its threads) and removes worktree and branches after the merge: no other watch, no `gh` to follow

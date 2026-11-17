@@ -32,6 +32,7 @@ import { anthropicRoutes } from './anthropic';
 import { journalRoutes, watchJournal } from './journal';
 import { loopBoard } from './loops';
 import { artifactRoutes, serveStatic } from './files';
+import { hookRoutes } from './hooks';
 import { errorResponse, type ServerContext } from './http';
 import { watchListeners } from './listeners';
 import { journaledNotifier, notifyHandovers, systemNotifier, type Notifier } from './notify';
@@ -127,6 +128,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...ticketRoutes(ctx),
       ...prRoutes(ctx),
       ...agentRoutes(ctx),
+      ...hookRoutes(ctx),
       ...updateRoutes(ctx),
       ...anthropicRoutes(ctx),
       ...voiceRoutes(ctx),
@@ -213,7 +215,7 @@ if (import.meta.main) {
     port: docketPort(),
     rewriter: claudeRewriter(store.home),
     prHost: ghHost(),
-    launcher: claudeLauncher(),
+    launcher: claudeLauncher(`http://127.0.0.1:${docketPort()}`),
     namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     notifier: systemNotifier(store, docketPort()),

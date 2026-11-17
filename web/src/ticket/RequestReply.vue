@@ -8,6 +8,7 @@ import { terminalBlocker } from './session-actions';
 
 // How the owner ends a request. He did it, or says why not: Done, with a word for the agent or none. Or he
 // opens the session that made it in a terminal to allow it there, and the agent closes its request itself.
+// A request of a call auto mode refused takes his verdict instead: Allow lets that very call through.
 const props = defineProps<{ ticket: Pick<TicketDetail, 'id' | 'status' | 'sessions'>; request: TicketEvent }>();
 
 const session = computed(
@@ -15,12 +16,18 @@ const session = computed(
 );
 </script>
 
+<script lang="ts">
+const DONE_HINT = 'A word for the agent, if you have one. Done lowers its hand.';
+const VERDICT_HINT = 'A word for the agent, if you have one. Allow lets this very call through, for this agent only.';
+</script>
+
 <template>
   <EntryComposer
     :ticket-id="ticket.id"
     :handles="request.id"
-    submit-label="Done"
-    placeholder="A word for the agent, if you have one. Done lowers its hand."
+    :submit-label="request.denied ? 'Allow' : 'Done'"
+    :refuse-label="request.denied ? 'Refuse' : undefined"
+    :placeholder="request.denied ? VERDICT_HINT : DONE_HINT"
     :rows="2"
     :agent-of="ticket"
   >

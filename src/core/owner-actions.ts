@@ -5,7 +5,7 @@ import { listEvents } from './events';
 import type { LiveMap } from './live';
 import { parsePrTitle, splitNewsBody } from './pr-rules';
 import { hasPendingMerge } from './prs';
-import { handledRequestTitle } from './request-rules';
+import { endedRequest } from './request-rules';
 import { seenEventId } from './sessions';
 import { getTicket } from './tickets';
 import {
@@ -76,7 +76,7 @@ export function takeBack(store: Store, actions: OwnerAction[], listener: AgentCa
   return taken;
 }
 
-// The owner's events as actions. A comment directly followed by a status change, or by a request he handled, is
+// The owner's events as actions. A comment directly followed by a status change, or by a request he ended, is
 // one action with it.
 function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
   return events.flatMap((event, index): OwnerAction[] => {
@@ -86,10 +86,11 @@ function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
     const comment = previous !== undefined && isOwnerWords(previous) ? previous : null;
     const change = ownerStatusChange(event);
     if (change) return [ownerAction(ticketId, change, comment, event.body.trim())];
-    const handled = ownerHandled(event);
-    if (handled !== null) return [{ ticketId, kind: 'handled', change: null, comment, note: handled, journaled: null }];
+    const ended = ownerEnded(event);
+    if (ended) return [{ ticketId, kind: ended.ending, change: null, comment, note: ended.title, journaled: null }];
+    if (event.kind === 'request' && event.denied) return [requested(ticketId, event)];
     const next = events[index + 1];
-    const pairedWithNext = next !== undefined && (ownerStatusChange(next) !== null || ownerHandled(next) !== null);
+    const pairedWithNext = next !== undefined && (ownerStatusChange(next) !== null || ownerEnded(next) !== null);
     return isOwnerWords(event) && !pairedWithNext ? [ownerAction(ticketId, null, event, '')] : [];
   });
 }
@@ -145,10 +146,15 @@ function ownerStatusChange(event: TicketEvent): StatusChange | null {
   return from && to ? { from, to } : null;
 }
 
-// The title of the request the owner handled with this event, null for any other event. An agent that ends its
-// own request has nothing to be told.
-function ownerHandled(event: TicketEvent): string | null {
-  return event.author === 'user' ? handledRequestTitle(event) : null;
+// The request the owner ended with this event, and how. Null for any other event: an agent that ends its own
+// request has nothing to be told.
+function ownerEnded(event: TicketEvent): ReturnType<typeof endedRequest> {
+  return event.author === 'user' ? endedRequest(event) : null;
+}
+
+// The request Docket made for the agent, of a call auto mode refused it: the agent learns the owner is asked.
+function requested(ticketId: string, request: TicketEvent): OwnerAction {
+  return { ticketId, kind: 'requested', change: null, comment: null, note: request.title, journaled: null };
 }
 
 // Comments, and any journal entry the owner wrote himself. System events other than status changes

@@ -1,9 +1,10 @@
 import { homedir } from 'node:os';
 import { z } from 'zod';
 import { DocketError } from '../core/errors';
-import type { AgentLauncher, LaunchRequest } from '../core/launch';
+import type { AgentLauncher } from '../core/launch';
 import { agentWorktree } from '../git/worktree';
 import { claudeBinary, claudeEnv } from './binary';
+import { hookSettings } from './hooks';
 
 // Starts agents as Claude Code background sessions (`claude --bg`): they run on the owner's Claude login,
 // outlive this server, and `claude attach <id>` or `claude --resume <session id>` joins one while it works.
@@ -13,13 +14,10 @@ import { claudeBinary, claudeEnv } from './binary';
 const TIMEOUT_MS = 30_000;
 const LISTED_WITHIN_MS = 5000;
 const LIST_EVERY_MS = 250;
+const AUTO_MODE = ['--permission-mode', 'auto'];
 // Tools of no use to a session nobody sits in front of. Their definitions would be read again at each
 // turn: close to a quarter of the context it starts with. A question goes through `docket blocked`, and Docket
 // notifies the owner itself.
-const AUTO_MODE = ['--permission-mode', 'auto'];
-// A background session wakes up with the options it was started with, and any option given starts a copy of
-// it instead. One that only ran in a terminal has none saved, and goes on in auto mode like a launched one.
-const RESUME_OPTIONS = AUTO_MODE;
 const UNUSED_TOOLS = [
   'AskUserQuestion',
   'ScheduleWakeup',
@@ -29,15 +27,23 @@ const UNUSED_TOOLS = [
   'PushNotification',
 ];
 
-export function claudeLauncher(): AgentLauncher {
+// `serverUrl`: where the hooks of the sessions reach the Docket server, which asks the owner about the calls
+// auto mode refuses them (hooks.ts).
+export function claudeLauncher(serverUrl: string): AgentLauncher {
+  // Auto mode: nobody is there to answer a permission prompt, Claude Code judges each action itself.
+  const unattended = [...AUTO_MODE, '--settings', hookSettings(serverUrl)];
   return {
     worktree: agentWorktree,
     async launch(request) {
-      const jobId = startedJob(await claude(startArgs(request), request.cwd));
+      const options = ['--model', request.model, '--effort', request.effort, ...unattended];
+      const args = ['--bg', ...options, '--disallowedTools', ...UNUSED_TOOLS, '--', request.prompt];
+      const jobId = startedJob(await claude(args, request.cwd));
       return sessionIdOf(jobId, request.cwd);
     },
+    // A background session wakes up with the options it was started with, and any option given starts a copy of
+    // it instead. One that only ran in a terminal has none saved, and goes on unattended like a launched one.
     async resume({ sessionId, cwd, prompt }) {
-      const options = (await isBackground(sessionId, cwd)) ? [] : RESUME_OPTIONS;
+      const options = (await isBackground(sessionId, cwd)) ? [] : unattended;
       const jobId = startedJob(await claude(['--bg', '--resume', sessionId, ...options, '--', prompt], cwd));
       if ((await sessionIdOf(jobId, cwd)) === sessionId) return;
       await claude(['rm', jobId], homedir());
@@ -51,12 +57,6 @@ export function claudeLauncher(): AgentLauncher {
       if (jobId) await claude(['rm', jobId], homedir());
     },
   };
-}
-
-// Auto mode: nobody is there to answer a permission prompt, Claude Code judges each action itself.
-function startArgs(request: LaunchRequest): string[] {
-  const options = ['--model', request.model, '--effort', request.effort, ...AUTO_MODE];
-  return ['--bg', ...options, '--disallowedTools', ...UNUSED_TOOLS, '--', request.prompt];
 }
 
 function startedJob(output: string): string {

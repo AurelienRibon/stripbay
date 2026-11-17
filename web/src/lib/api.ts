@@ -13,6 +13,7 @@ import type {
   LiveSession,
   NewApp,
   NewTicket,
+  RequestVerdict,
   SessionActivity,
   TerminalApp,
   TerminalPatch,
@@ -171,9 +172,15 @@ export function addEntry(id: string, entry: NewEntry, files: File[] = []): Promi
 }
 
 // The owner did what an agent requested, or says why not. `entry`: the comment he leaves with it, null for none.
-export function handleRequest(requestId: number, entry: NewEntry | null, files: File[] = []): Promise<TicketEvent> {
+// `verdict`: what he says of the call auto mode refused, when the request is of one.
+export function handleRequest(
+  requestId: number,
+  entry: NewEntry | null,
+  files: File[] = [],
+  verdict: RequestVerdict | null = null,
+): Promise<TicketEvent> {
   const form = entryForm(entry ?? { kind: 'comment', title: '', body: '' }, files);
-  return request('POST', `/api/requests/${requestId}/handle`, form);
+  return request('POST', `/api/requests/${requestId}/handle${verdict ? `?verdict=${verdict}` : ''}`, form);
 }
 
 export function fetchAnthropicSettings(): Promise<AnthropicSettings> {

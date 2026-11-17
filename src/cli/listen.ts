@@ -205,7 +205,8 @@ export function hintLine(hint: string): string {
 // paths of attached files, indented.
 function actionLines(action: OwnerAction, home: string): string[] {
   if (action.journaled) return journaledLines(action, action.journaled, home);
-  if (action.kind === 'handled') return handledLines(action, home);
+  if (action.kind === 'requested') return [`${action.ticketId} requested for you: ${action.note}`];
+  if (ENDED.has(action.kind)) return endedLines(action, home);
   const head = `${action.ticketId} ${actionLabel(action)}`;
   const { comment } = action;
   const texts = [comment?.body.trim() ?? '', action.note].filter(Boolean).flatMap((text) => text.split('\n'));
@@ -224,11 +225,14 @@ function journaledLines(action: OwnerAction, event: TicketEvent, home: string): 
   return [head, ...[...(text ? text.split('\n') : []), ...artifacts].map(indent)];
 }
 
+// How the owner ends a request: handled, or with his verdict on a call auto mode refused.
+const ENDED: ReadonlySet<OwnerActionKind> = new Set(['handled', 'allowed', 'refused']);
+
 // "STOIC-7 request handled: <its title>", then what the owner wrote about it and the paths of his files, indented.
-function handledLines({ ticketId, comment, note }: OwnerAction, home: string): string[] {
+function endedLines({ ticketId, kind, comment, note }: OwnerAction, home: string): string[] {
   const words = comment ? [comment.title, ...comment.body.trim().split('\n')].filter(Boolean) : [];
   const artifacts = (comment?.artifacts ?? []).map((artifact) => artifactLine(artifact, home));
-  return [`${ticketId} request handled: ${note}`, ...[...words, ...artifacts].map(indent)];
+  return [`${ticketId} request ${kind}: ${note}`, ...[...words, ...artifacts].map(indent)];
 }
 
 function actionLabel({ kind, change }: OwnerAction): string {
@@ -255,12 +259,13 @@ const APPROVED = [
   'Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
   `No such PR: stop its preview. ${TIDIED}: remove your worktree only if it never had a PR.`,
 ];
-// A ticket may take more steps than its pull request: a deploy, a check, a question.
+// Whatever the owner asks on a closed ticket, he learns it is over from the ticket: it goes back to doing, then to
+// review with a new summary. Only words that ask nothing leave it where it is.
 const MORE_TO_DO = [
-  'Something to deliver, that he has to accept (a deploy, a check, a fix): docket status <id> doing takes the ' +
-    'ticket back, do it, docket done hands it over again. Code to change: on a new branch cut from the ' +
-    'up-to-date default branch, docket done opens its PR.',
-  'A question, a remark: docket comment <id> "<answer>" notifies him, the ticket stays closed.',
+  'He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): docket status ' +
+    '<id> doing before you start, do it, then docket done <id> with a new summary, so he knows it is over. ' +
+    'Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+  'He asks for nothing (thanks, goodbye, a fact to note): leave the ticket as it is.',
 ];
 const APPROVED_WITH_WORDS = [
   ...APPROVED,
@@ -301,6 +306,15 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
     'The owner did what you requested, or says why not: take it into account and carry on.',
     'It changes work you already handed over: docket status <id> doing, then docket done again.',
   ],
+  requested: [
+    'Auto mode refused you that call, and Docket asked the owner to allow it: no docket request of your own.',
+    'Carry on with the rest. His verdict comes here: never make the call another way in the meantime.',
+  ],
+  allowed: [
+    'The owner allowed it in Docket: make the very same call again, unchanged.',
+    'A hook of Docket lets it through for your session on this ticket, whatever auto mode said of it before.',
+  ],
+  refused: ['Do not make that call, nor a variant of it. Go on without it, or docket blocked if you cannot.'],
   comment: OWNER_WORDS,
   dropped: [
     'Stop working on it and stop its preview. Docket removes the worktree of its closed PR and keeps the ' +

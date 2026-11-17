@@ -74,6 +74,17 @@ CREATE TABLE IF NOT EXISTS artifacts (
 );
 CREATE INDEX IF NOT EXISTS artifacts_event ON artifacts(event_id);
 
+-- The tool calls the auto mode of Claude Code refused to the agents Docket launched, each with the request Docket
+-- made of it. One the owner allowed goes through when its session makes it again (denied.ts).
+CREATE TABLE IF NOT EXISTS denied_calls (
+  event_id   INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE, -- the request
+  session_id TEXT NOT NULL,
+  tool       TEXT NOT NULL,   -- Bash, Write, mcp__...
+  action     TEXT NOT NULL,   -- what tells the call apart: the command of Bash, the JSON input of any other tool
+  allowed    INTEGER          -- the owner's verdict: 1 allowed, 0 refused, NULL while he gave none
+);
+CREATE INDEX IF NOT EXISTS denied_calls_session ON denied_calls(session_id, tool);
+
 CREATE TABLE IF NOT EXISTS sessions (
   ticket_id     TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
   session_id    TEXT NOT NULL,
