@@ -30,7 +30,7 @@ import { artifactsOf, isMedia } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
 import RequestBanner from '../ticket/RequestBanner.vue';
-import { sessionLabel, sessionToWake } from '../ticket/sessions';
+import { sessionToWake } from '../ticket/sessions';
 import StatusBanner from '../ticket/StatusBanner.vue';
 import TagEditor from '../ticket/TagEditor.vue';
 import TicketTimeline from '../ticket/TicketTimeline.vue';
@@ -203,8 +203,7 @@ function openArtifact(artifact: Artifact): void {
             <p v-if="noAgent" class="no-agent" role="note">
               <TriangleAlert aria-hidden="true" />
               <template v-if="toWake">
-                No agent is listening on this ticket: a comment waits until one claims it, unless it wakes
-                {{ sessionLabel(toWake) }}.
+                No agent is listening on this ticket: a comment waits until one claims it, unless it wakes the agent.
               </template>
               <template v-else>No agent is listening on this ticket: this comment waits until one claims it.</template>
             </p>

@@ -60,7 +60,7 @@ const wakeNote = computed(() => {
   if (!props.agentOf || !answers.value || props.agentOf.sessions.some((session) => session.listening)) return null;
   if (!toWake.value) return 'No agent is listening on this ticket: this waits until one claims it.';
   const waker = props.wakesWith ?? props.submitLabel;
-  return `No agent is listening: ${waker} wakes ${sessionLabel(toWake.value)} up to take it from there.`;
+  return `No agent is listening: ${waker} wakes the agent up to take it from there.`;
 });
 const wakeHint = computed(
   () =>
