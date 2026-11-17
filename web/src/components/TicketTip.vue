@@ -29,23 +29,12 @@ const brief = computed(() => ticketBrief(props.id));
 </template>
 
 <style scoped>
-/* The bubble is ink on canvas, the opposite of the page: the icons take the colors of the opposite theme. */
+/* The bubble is the page's ink: its own colour, faded, rather than inks of the page, which would vanish on it. */
 .ticket-tip {
-  color-scheme: dark;
   display: grid;
   gap: 3px;
   padding: 3px 1px;
   white-space: normal;
-}
-
-:root[data-theme='dark'] .ticket-tip {
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .ticket-tip {
-    color-scheme: light;
-  }
 }
 
 p {
@@ -63,7 +52,7 @@ p {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 10px;
-  color: var(--ink-2);
+  color: color-mix(in srgb, currentColor 72%, transparent);
 }
 
 .fact {
@@ -72,8 +61,16 @@ p {
   gap: 4px;
 }
 
+.fact :deep(.on) {
+  fill: currentColor;
+}
+
+.fact :deep(.off) {
+  fill: color-mix(in srgb, currentColor 30%, transparent);
+}
+
 .moved,
 .faint {
-  color: var(--ink-3);
+  color: color-mix(in srgb, currentColor 60%, transparent);
 }
 </style>
