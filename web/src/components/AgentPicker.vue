@@ -10,7 +10,7 @@ import CardPopover from './CardPopover.vue';
 
 // The agent the server launches on the ticket being added, once a language model has rewritten it. None unless
 // one is picked: the card on the chip starts from the one picked, else from the last setup launched. `picked`: the
-// card closed on a choice, the add bar takes the focus back so Enter adds the ticket.
+// card closed on a choice (a preset clicked is one), the add bar takes the focus back so Enter adds the ticket.
 const agent = defineModel<AgentLaunch | null>({ required: true });
 const emit = defineEmits<{ picked: [] }>();
 
@@ -55,7 +55,7 @@ function clear(close: () => void): void {
       </button>
     </template>
     <template #default="{ close }">
-      <AgentSetup v-model="draft">
+      <AgentSetup v-model="draft" @preset="pick(close)">
         <div class="actions">
           <button type="button" class="btn" @click="clear(close)">No agent</button>
           <button type="button" class="btn btn-primary" @click="pick(close)"><Play />Launch once added</button>

@@ -8,12 +8,19 @@ import AgentSliders from './AgentSliders.vue';
 
 // The card that sets the model and the effort of an agent, with the presets chosen in Settings one click away. What
 // it is for goes below them, in the slot: the launch button of a ticket, the choice made for a new one.
+// `preset`: a preset was clicked, a choice made in one go that the card's owner may act on at once.
 const choice = defineModel<AgentLaunch>({ required: true });
+const emit = defineEmits<{ preset: [] }>();
 
 const presets = computed(() => agentPresets.data.value ?? []);
 
 function isChosen(preset: AgentLaunch): boolean {
   return preset.model === choice.value.model && preset.effort === choice.value.effort;
+}
+
+function choose(preset: AgentLaunch): void {
+  choice.value = { ...preset };
+  emit('preset');
 }
 </script>
 
@@ -29,7 +36,7 @@ function isChosen(preset: AgentLaunch): boolean {
         :class="['preset', { current: isChosen(preset) }]"
         :aria-pressed="isChosen(preset)"
         v-tooltip="`${AGENT_MODEL_NAMES[preset.model]}, ${EFFORT_LABELS[preset.effort]} effort`"
-        @click="choice = { ...preset }"
+        @click="choose(preset)"
       >
         {{ setupLabel(preset) }}
       </button>
