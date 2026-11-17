@@ -16,7 +16,7 @@ import type {
   TicketSession,
 } from '../src/core/types';
 import { ciRepair, mergeProgress, prFacts, prTone, type Fact } from '../web/src/lib/prs';
-import { latestDelivery, workingSession } from '../web/src/ticket/sessions';
+import { latestDelivery, sessionToWake, workingSession } from '../web/src/ticket/sessions';
 import { resumeCommand } from '../src/core/resume-rules';
 
 describe('web helpers', () => {
@@ -62,6 +62,27 @@ describe('the session at work on a ticket', () => {
 
   test('is not one listening while it holds another ticket: its steps are for that one', () => {
     expect(workingSession([{ ...listening, claimedElsewhere: true }])).toBeNull();
+  });
+});
+
+describe('the session a word of the owner wakes up', () => {
+  const live: LiveState = { pid: 1, status: 'idle', name: null, jobId: 'job-1', setup: null, apiError: null };
+  const last = ticketSession('last', 0);
+  const older = ticketSession('older', 0);
+
+  test('is the one that worked on the ticket last, ended or sitting deaf in the background', () => {
+    expect(sessionToWake({ status: 'review', sessions: [last, older] })).toBe(last);
+    expect(sessionToWake({ status: 'done', sessions: [last] })).toBe(last);
+    const deaf = { ...last, live };
+    expect(sessionToWake({ status: 'review', sessions: [deaf] })).toBe(deaf);
+  });
+
+  test('is none when an agent listens already, or when Docket cannot resume the last one', () => {
+    expect(sessionToWake({ status: 'review', sessions: [] })).toBeNull();
+    expect(sessionToWake({ status: 'review', sessions: [last, { ...older, listening: true }] })).toBeNull();
+    expect(sessionToWake({ status: 'dropped', sessions: [last] })).toBeNull();
+    expect(sessionToWake({ status: 'review', sessions: [{ ...last, live: { ...live, jobId: null } }] })).toBeNull();
+    expect(sessionToWake({ status: 'review', sessions: [{ ...last, live: { ...live, status: 'busy' } }] })).toBeNull();
   });
 });
 

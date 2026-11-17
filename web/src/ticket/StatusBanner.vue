@@ -82,6 +82,7 @@ const merge = computed(() => {
         then="todo"
         require-text
         :rows="2"
+        :agent-of="ticket"
         class="composer"
       />
       <ReviewActions v-else :ticket="ticket" :leave="leave" class="actions" />

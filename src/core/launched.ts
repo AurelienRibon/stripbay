@@ -1,7 +1,7 @@
 import { nowIso, type Store } from './db';
 import { failureDetail, recordJournal } from './docket-journal';
 import type { AgentLauncher } from './launch';
-import type { LiveMap, RunningSession } from './live';
+import { IDLE, type LiveMap, type RunningSession } from './live';
 import { hasPendingMerge } from './prs';
 
 // The sessions Docket launched itself or resumed, and the end of their life. Claude Code keeps a background
@@ -76,7 +76,7 @@ function sessionsOfSettledTickets(store: Store, restingSince: string): string[] 
 
 // A session waiting for the owner (a question, a permission prompt) is not at rest.
 export function isAtRest(session: RunningSession | undefined, restingSince: string): boolean {
-  return !session || (session.status === 'idle' && session.updatedAt < restingSince);
+  return !session || (session.status === IDLE && session.updatedAt < restingSince);
 }
 
 function ticketsOf(store: Store, sessionId: string): string[] {

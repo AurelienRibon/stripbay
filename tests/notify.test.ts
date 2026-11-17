@@ -37,6 +37,24 @@ describe('notifications', () => {
     ]);
   });
 
+  test('tell the owner when an agent answers on a ticket he approved, not when it comments on an open one', async () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 'Chart glitch' }, USER);
+    const { hub, notices } = watch(store);
+    addEntry(store, id, { kind: 'comment', title: 'A note for the next session' }, agent('s1'));
+    hub.notify();
+    expect(notices).toEqual([]);
+
+    setStatus(store, id, 'done', USER);
+    await Bun.sleep(5);
+    addEntry(store, id, { kind: 'comment', title: 'Is the server up?' }, USER);
+    addEntry(store, id, { kind: 'comment', title: 'Deployed, it answers on /health' }, agent('s1'));
+    hub.notify();
+    expect(notices.map((notice) => [notice.subtitle, notice.body])).toEqual([
+      [`${id} has an answer`, 'Deployed, it answers on /health'],
+    ]);
+  });
+
   test('show the app, its color, and open the ticket on a click', () => {
     const store = testStore();
     createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO', color: '#0ea5e9' });

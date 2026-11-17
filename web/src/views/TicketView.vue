@@ -30,6 +30,7 @@ import { artifactsOf, isMedia } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
 import RequestBanner from '../ticket/RequestBanner.vue';
+import { sessionToWake } from '../ticket/sessions';
 import StatusBanner from '../ticket/StatusBanner.vue';
 import TagEditor from '../ticket/TagEditor.vue';
 import TicketTimeline from '../ticket/TicketTimeline.vue';
@@ -72,6 +73,8 @@ const report = computed(
 );
 // A comment reaches an agent through a session listening on the ticket: with none, it waits for the next claim.
 const noAgent = computed(() => !ticket.value?.sessions.some((session) => session.listening));
+// Unless it wakes the session that worked on the ticket last, when Docket can resume that one.
+const toWake = computed(() => (ticket.value ? sessionToWake(ticket.value) : null));
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
 const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
@@ -194,11 +197,15 @@ function openArtifact(artifact: Artifact): void {
               :ticket-id="ticket.id"
               submit-label="Comment"
               placeholder="Comment for the agents on this ticket. They read it before resuming."
+              :agent-of="ticket"
               class="composer"
             />
             <p v-if="noAgent" class="no-agent" role="note">
               <TriangleAlert aria-hidden="true" />
-              No agent is listening on this ticket: this comment waits until one claims it.
+              <template v-if="toWake">
+                No agent is listening on this ticket: a comment waits until one claims it, unless it wakes the agent.
+              </template>
+              <template v-else>No agent is listening on this ticket: this comment waits until one claims it.</template>
             </p>
           </section>
         </div>

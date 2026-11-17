@@ -16,9 +16,16 @@ export interface Delivery {
 const PATHS_NAMED = 5;
 
 // Pushes the branch of `cwd` and opens its pull request with the message, or updates the one it has: its
-// description too when a message is given. Nothing to deliver from a folder with no branch of work.
-export async function deliver(cwd: string, message: PrMessage | null, host: PrHost): Promise<Delivery> {
-  const branch = await readWorkBranch(cwd);
+// description too when a message is given. Nothing to deliver from a folder with no branch of work, or whose
+// branch a pull request of the ticket already merged (`merged`, the commits those ended on): the ticket went on
+// after its merge without code, a deploy or a check.
+export async function deliver(
+  cwd: string,
+  message: PrMessage | null,
+  host: PrHost,
+  merged: ReadonlySet<string> = new Set(),
+): Promise<Delivery> {
+  const branch = await readWorkBranch(cwd, merged);
   if ('why' in branch) {
     if (message) throw new DocketError('invalid', `--pr has no pull request to open: ${branch.why}`);
     return { url: null, said: `No pull request: ${branch.why}.` };

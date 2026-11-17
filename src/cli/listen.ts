@@ -2,14 +2,14 @@ import type { AgentCaller } from '../core/context';
 import { dataVersion, type Store } from '../core/db';
 import { lastEventAt } from '../core/events';
 import { listened, startListening, stopListening } from '../core/listeners';
-import { readLiveSessions } from '../core/live';
+import { IDLE, readLiveSessions } from '../core/live';
 import { checkOwnerActions, takeBack, type OwnerCheck } from '../core/owner-actions';
 import { splitNewsBody } from '../core/pr-rules';
 import { noteFixing } from '../core/prs';
 import { markSeen } from '../core/sessions';
 import { artifactLine, indent } from '../core/ticket-text';
 import { getTicket } from '../core/tickets';
-import type { OwnerAction, OwnerActionKind, TicketEvent } from '../core/types';
+import type { OwnerAction, OwnerActionKind, TicketEvent, TicketStatus } from '../core/types';
 
 const POLL_MS = 2000;
 const SETTLE_MS = 1000;
@@ -17,6 +17,13 @@ const ORPHAN_CHECK_MS = 5000;
 // An agent starts its claim again each time its monitor ends it, a turn that reads its whole context again:
 // once all its tickets wait for the owner and nothing happens on them, it stops there.
 const QUIET_MS = 30 * 60_000;
+// An approved ticket may still get a word from the owner (deploy it, check it runs): listening goes on until
+// nothing happened on it, and its session sat idle, for this long. Longer than the rest after which Docket
+// removes a session it launched (REST_MS, launched.ts): that one goes first and its claim with it, rather than
+// the claim ending and waking the agent up for a turn about nothing.
+export const AFTERWORD_MS = 15 * 60_000;
+// A session in the middle of a turn is looked at again this often.
+const BUSY_CHECK_MS = 60_000;
 const ALL_CLOSED = 'Nothing left to listen for: every ticket is closed.';
 
 // What an agent's claim listens with: when the session started listening (`since`), what the owner did before
@@ -31,8 +38,8 @@ export interface Listening {
 // and what Docket journals of their pull requests, as it comes. Each batch is printed at once, so a monitor
 // delivers it as one notification. What was printed is remembered for the session: a claim started again
 // repeats nothing, and the owner sees his words reached it.
-// Ends once every ticket is closed, after half an hour with nothing happening on tickets that all wait for the
-// owner, or at the timeout.
+// Ends once every ticket is closed and the owner had the time to add a word to the approved ones, after half
+// an hour with nothing happening on tickets that all wait for the owner, or at the timeout.
 export async function listen(
   store: Store,
   ticketIds: string[],
@@ -58,10 +65,9 @@ export async function listen(
     if (!ids.length) return;
     check = await settledCheck(store, ids, check.since, sessionId);
     if (check.actions.length) continue;
-    if (!check.open.length) return over(ALL_CLOSED);
-    const quietAt = isWorking(store, ids) ? Infinity : lastActivity(store, ids, since) + QUIET_MS;
-    if (Date.now() >= quietAt) return over(quietLine(ids));
-    const heardMore = await changed(Math.min(deadline, quietAt));
+    const end = check.open.length ? quietEnd(store, ids, since) : afterwordEnd(store, ids, sessionId);
+    if (Date.now() >= end.at) return over(end.lastWords);
+    const heardMore = await changed(Math.min(deadline, end.at));
     if (!heardMore && Date.now() >= deadline) return stopListening(store, sessionId, process.pid, false);
   }
 }
@@ -77,7 +83,7 @@ export function heardSoFar(store: Store, ticketIds: string[], sessionId: string)
 function tell(store: Store, ids: string[], session: AgentCaller, check: OwnerCheck): void {
   if (!check.actions.length) return;
   takeBack(store, check.actions, session, readLiveSessions());
-  say(formatActions(check.actions, store.home));
+  say(formatActions(check.actions, store.home, closedTickets(store, ids)));
   const toRepair = check.actions.filter((action) => REPAIRS.has(action.kind)).map((action) => action.ticketId);
   for (const id of new Set(toRepair)) noteFixing(store, id, session);
   markSeen(store, ids, session.sessionId, check.since);
@@ -107,6 +113,33 @@ function changeWatcher(store: Store): Changed {
     }
     return false;
   };
+}
+
+// When listening ends if nothing more happens, and what it says then.
+interface Ending {
+  at: number;
+  lastWords: string;
+}
+
+// Tickets that wait for the owner: half an hour after the last thing that happened on them.
+function quietEnd(store: Store, ids: string[], since: string): Ending {
+  const at = isWorking(store, ids) ? Infinity : lastActivity(store, ids, since) + QUIET_MS;
+  return { at, lastWords: quietLine(ids) };
+}
+
+// Every ticket is closed: at once when none was approved, else once the approved ones and the session were
+// at rest long enough. A session in the middle of a turn is not at rest.
+function afterwordEnd(store: Store, ids: string[], sessionId: string): Ending {
+  const approved = ids.filter((id) => getTicket(store, id).status === 'done');
+  if (!approved.length) return { at: 0, lastWords: ALL_CLOSED };
+  const running = readLiveSessions().get(sessionId);
+  if (running && running.status !== IDLE) return { at: Date.now() + BUSY_CHECK_MS, lastWords: ALL_CLOSED };
+  const signs = [lastEventAt(store, approved), running?.updatedAt].flatMap((at) => (at ? [Date.parse(at)] : []));
+  return { at: Math.max(0, ...signs) + AFTERWORD_MS, lastWords: ALL_CLOSED };
+}
+
+function closedTickets(store: Store, ids: string[]): Set<string> {
+  return new Set(ids.filter((id) => CLOSED.has(getTicket(store, id).status)));
 }
 
 // A ticket in doing is being worked on, however long nothing is journaled on it.
@@ -145,13 +178,22 @@ function quietLine(ids: string[]): string {
   );
 }
 
-// Each action, and what to do about it after the last one of a batch it applies to.
-function formatActions(actions: OwnerAction[], home: string): string[] {
+// Each action, and what to do about it after the last one of a batch it applies to. `closed`: the tickets
+// that are done or dropped now.
+function formatActions(actions: OwnerAction[], home: string, closed: ReadonlySet<string>): string[] {
   return actions.flatMap((action, index) => {
-    const hint = HINTS[action.kind] ?? [];
-    const saidLater = actions.slice(index + 1).some((next) => HINTS[next.kind] === hint);
+    const hint = hintsOf(action, closed);
+    const saidLater = actions.slice(index + 1).some((next) => hintsOf(next, closed) === hint);
     return saidLater ? actionLines(action, home) : [...actionLines(action, home), ...hint.map(hintLine)];
   });
+}
+
+// The owner's words on a ticket he approved are not the instruction they are on an open one: the agent
+// judges whether they reopen it.
+function hintsOf(action: OwnerAction, closed: ReadonlySet<string>): string[] {
+  if (action.kind === 'approved' && (action.comment || action.note)) return APPROVED_WITH_WORDS;
+  if (action.kind === 'comment' && closed.has(action.ticketId)) return WORDS_ON_CLOSED;
+  return HINTS[action.kind] ?? NO_HINT;
 }
 
 // Told apart from the words of the owner, indented the same way.
@@ -204,18 +246,38 @@ const REPAIRS: ReadonlySet<OwnerActionKind> = new Set(['ci failed', 'merge block
 
 // What an agent does about each kind of action. It is told here, when it happens, rather than in the skill
 // every agent reads again at every turn.
+const CLOSED: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
+const NO_HINT: string[] = [];
+const MERGE_YOURSELF =
+  'Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.';
 const OWNER_WORDS = [
   'The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
-  'A closed ticket stays closed: docket status <id> doing reopens it. Its PR is merged already: a new branch ' +
-    'cut from the up-to-date default branch, docket done opens its PR.',
-  'Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.',
+  MERGE_YOURSELF,
 ];
 const TIDIED = 'Docket removes the worktree and the branches of a merged PR by itself';
+const APPROVED = [
+  'Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
+  `No such PR: stop its preview. ${TIDIED}: remove your worktree only if it never had a PR.`,
+];
+// A ticket may take more steps than its pull request: a deploy, a check, a question.
+const MORE_TO_DO = [
+  'Something to deliver, that he has to accept (a deploy, a check, a fix): docket status <id> doing takes the ' +
+    'ticket back, do it, docket done hands it over again. Code to change: on a new branch cut from the ' +
+    'up-to-date default branch, docket done opens its PR.',
+  'A question, a remark: docket comment <id> "<answer>" notifies him, the ticket stays closed.',
+];
+const APPROVED_WITH_WORDS = [
+  ...APPROVED,
+  'What he wrote with the approval is for you to do next, once that PR is merged.',
+  ...MORE_TO_DO,
+];
+const WORDS_ON_CLOSED = [
+  'The ticket is closed and his words are still for you, once Docket has merged its PR if it has not yet.',
+  ...MORE_TO_DO,
+  MERGE_YOURSELF,
+];
 const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
-  approved: [
-    'Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
-    `No such PR: stop its preview. ${TIDIED}: remove your worktree only if it never had a PR.`,
-  ],
+  approved: APPROVED,
   merged: [
     `Stop its preview. ${TIDIED}: leave them.`,
     "Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",

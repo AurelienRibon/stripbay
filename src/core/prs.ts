@@ -136,6 +136,17 @@ export function hasPendingMerge(store: Store, ticketId: string): boolean {
   return (row?.n ?? 0) > 0;
 }
 
+// The last commit of each pull request of the ticket that is merged, when GitHub was read since it had one.
+export function mergedHeads(store: Store, ticketId: string): Set<string> {
+  const rows = store.db
+    .query<{ head: string }, [string]>(
+      `SELECT p.head FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
+       WHERE l.ticket_id = ? AND p.state = 'merged' AND p.head IS NOT NULL`,
+    )
+    .all(ticketId);
+  return new Set(rows.map((row) => row.head));
+}
+
 // The pull requests of the ticket still open that only dropped tickets cover: nobody needs them anymore.
 export function prsToClose(store: Store, ticketId: string): string[] {
   return store.db

@@ -4,7 +4,7 @@ import { nowIso, openStore, writeTx } from '../core/db';
 import { DocketError } from '../core/errors';
 import { addEntry } from '../core/journal';
 import { readLiveSessions } from '../core/live';
-import { linkPr } from '../core/prs';
+import { linkPr, mergedHeads } from '../core/prs';
 import { handleRequest, openRequests } from '../core/requests';
 import { getTicket } from '../core/tickets';
 import type { EventKind, TicketEvent } from '../core/types';
@@ -64,7 +64,7 @@ export async function done(args: string[]): Promise<string> {
   expectPositionals('done', positionals, 2, 2);
   const id = arg(positionals, 0);
   checkMayWrite(id, values.force ?? false);
-  const delivery = await deliver(process.cwd(), await readPrMessage(values), ghHost());
+  const delivery = await deliver(process.cwd(), await readPrMessage(values), ghHost(), mergedOf(id));
   const event = await writeEntry(id, 'summary', arg(positionals, 1), values, delivery.url);
   const handedOver = `${event.ticketId} handed over for review (#${event.id}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
   return `${handedOver}\n${delivery.said}`;
@@ -129,6 +129,12 @@ function checkMayWrite(id: string, force: boolean): void {
   const store = openStore();
   const live = readLiveSessions();
   checkNotHeld(store, getTicket(store, id).id, readCaller(live), live, force);
+}
+
+// The commits the merged pull requests of the ticket ended on.
+function mergedOf(id: string): Set<string> {
+  const store = openStore();
+  return mergedHeads(store, getTicket(store, id).id);
 }
 
 function artifactNote(event: TicketEvent): string {

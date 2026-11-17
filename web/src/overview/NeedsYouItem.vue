@@ -98,6 +98,7 @@ const MODES: Record<CallKind, { label: string; tone: Tone }> = {
       require-text
       compact
       :rows="2"
+      :agent-of="ticket"
     />
     <ReviewActions v-else-if="kind === 'review'" :ticket="ticket" />
   </article>

@@ -18,8 +18,8 @@ export interface Notice {
 
 export type Notifier = (notice: Notice) => void;
 
-// Notifies the owner when an agent asks a question, makes a request or hands a ticket over for review, so the
-// Docket tab does not have to be watched. Returns how to stop.
+// Notifies the owner when an agent asks a question, makes a request, hands a ticket over for review or answers
+// on one he approved, so the Docket tab does not have to be watched. Returns how to stop.
 export function notifyHandovers(store: Store, changes: ChangeHub, notify: Notifier): () => void {
   let seen = lastEventId(store);
   return changes.subscribe(() => {
@@ -65,6 +65,7 @@ const CALLS: Record<Handover['kind'], string> = {
   question: 'needs your answer',
   request: 'needs you',
   summary: 'is ready for review',
+  answer: 'has an answer',
 };
 
 // A private app's ticket is named by its id only: a notification shows on a shared screen too.

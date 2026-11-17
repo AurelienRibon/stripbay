@@ -1,65 +1,57 @@
 <script setup lang="ts">
 import { Undo2 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed } from 'vue';
 import type { TicketDetail } from '../../../src/core/types';
-import { useDraft } from '../composables/drafts';
+import { vTooltip } from '../composables/tooltip';
+import { sessionToWake } from '../ticket/sessions';
 import ApproveButton from './ApproveButton.vue';
 import CancelButton from './CancelButton.vue';
 import EntryComposer from './EntryComposer.vue';
 
-// Validate an agent's work: Approve closes the ticket, Send back asks for a comment and reopens it, Cancel
-// gives up on it. `leave`: approving or cancelling settles the ticket, and ends the visit of its page.
-// Once sent back, the composer stays until the ticket leaves review and takes these actions away.
+// Validate an agent's work, with a comment or without: what is written leaves with the button clicked. Approve
+// closes the ticket, and its comment tells the agent what to do next (deploy it, check it starts). Send back
+// reopens it and needs one. Cancel gives up on it, and its comment says why. `leave`: approving or cancelling
+// settles the ticket, and ends the visit of its page.
+// A ticket reviewed hours after it was handed over has no agent listening anymore: a comment sent with Approve
+// or Send back wakes the session that worked on it last. Cancel wakes nobody.
 const props = defineProps<{ ticket: TicketDetail; leave?: () => Promise<void> }>();
 
-const SEND_BACK = 'Send back';
+const PLACEHOLDER = 'A comment for the agent, if you have one: it leaves with the button you click.';
 
-// Opens on the composer when a send back was being written; Cancel drops it.
-const draft = useDraft(() => props.ticket.id, SEND_BACK);
-const sendingBack = ref(draft.value !== '');
-
-function cancel(): void {
-  draft.value = '';
-  sendingBack.value = false;
-}
+const toWake = computed(() => sessionToWake(props.ticket));
 </script>
 
 <template>
-  <div class="review-actions">
-    <div v-if="!sendingBack" class="buttons">
-      <CancelButton :ticket="ticket" class="cancel" @cancelled="leave?.()" />
-      <button type="button" class="btn btn-sm" @click="sendingBack = true">
-        <Undo2 />
-        Send back
-      </button>
-      <ApproveButton :ticket="ticket" :leave="leave" />
-    </div>
-    <EntryComposer
-      v-else
-      :ticket-id="ticket.id"
-      :submit-label="SEND_BACK"
-      placeholder="What needs to change? The agent reads this when it picks the ticket up again."
-      then="todo"
-      require-text
-      autofocus
-      :rows="2"
-    >
-      <template #extra>
-        <button type="button" class="btn btn-ghost btn-sm" @click="cancel">Cancel</button>
-      </template>
-    </EntryComposer>
-  </div>
+  <EntryComposer
+    :ticket-id="ticket.id"
+    submit-label="Send back"
+    :placeholder="PLACEHOLDER"
+    then="todo"
+    :rows="2"
+    :agent-of="ticket"
+    wakes-with="a comment sent with Approve or Send back"
+  >
+    <template #actions="{ take, canSend }">
+      <CancelButton :ticket="ticket" :take="take" class="cancel" @cancelled="leave?.()" />
+      <!-- A disabled button shows no tooltip: the wrapper carries it. -->
+      <span class="send-back" v-tooltip="canSend ? undefined : 'Write what needs to change first.'">
+        <button type="submit" class="btn btn-sm" :disabled="!canSend">
+          <Undo2 />
+          Send back
+        </button>
+      </span>
+      <ApproveButton :ticket="ticket" :leave="leave" :take="take" :wakes="toWake" />
+    </template>
+  </EntryComposer>
 </template>
 
 <style scoped>
-.buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--s2);
-}
-
 /* Away from Approve: giving up is never one slip of the mouse away from shipping. */
 .cancel {
   margin-right: auto;
+}
+
+.send-back {
+  display: inline-flex;
 }
 </style>

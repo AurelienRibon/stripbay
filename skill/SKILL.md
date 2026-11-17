@@ -62,8 +62,9 @@ Your `docket claim` stays open from your first minute on a ticket until it is cl
 ONE claim for all your tickets (another ticket: TaskStop it and start it again with them all). Each notification
 is something the user did, in the middle of your work too, with what to do about it on its `→` lines: do it, the
 claim keeps running. When the monitor expires (30 min), start the same command again without commenting: nothing
-is repeated. It ends by itself once every ticket is closed, or after 30 minutes with nothing happening while they
-all wait for the user: do not start it again then, the user resumes you.
+is repeated. It ends by itself after 30 minutes with nothing happening while they all wait for the user, or once
+they are all closed and the user had a few minutes to add a word (an approved ticket may have more steps than its
+PR: a deploy, a check, a question): do not start it again then, the user resumes you.
 
 Docket watches your PRs, tells you through the claim what GitHub says of them (a red CI with its log, a conflict,
 a review with its threads) and removes worktree and branches after the merge: no other watch, no `gh` to follow

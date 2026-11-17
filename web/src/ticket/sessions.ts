@@ -1,4 +1,5 @@
-import type { TicketEvent, TicketSession } from '../../../src/core/types';
+import { resumeBlocker } from '../../../src/core/resume-rules';
+import type { TicketDetail, TicketEvent, TicketSession } from '../../../src/core/types';
 
 // The owner's latest words on the ticket, and the sessions `docket claim` passed them on to. Pending while none
 // has them yet but a claim listening on the ticket is about to pass them on: `to` names those sessions then.
@@ -24,6 +25,14 @@ export function workingSession(sessions: TicketSession[]): TicketSession | null 
     running.find((session) => session.listening && !session.claimedElsewhere) ??
     null
   );
+}
+
+// The session a word of the owner wakes up: the one that worked on the ticket last, when no agent listens on
+// it and Docket can resume that one. Null when his words are heard already, or have nobody to wake.
+export function sessionToWake(ticket: Pick<TicketDetail, 'status' | 'sessions'>): TicketSession | null {
+  const last = ticket.sessions[0];
+  if (!last || ticket.sessions.some((session) => session.listening)) return null;
+  return resumeBlocker(ticket, last) === null ? last : null;
 }
 
 // A session was told every event of the ticket up to its cursor. Null when the latest words reached no session

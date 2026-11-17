@@ -1,5 +1,20 @@
 import type { TicketEvent } from '../../../src/core/types';
-import type { NewEntry } from './api';
+import { addEntry, type NewEntry } from './api';
+
+// The comment being written in a composer, for a button that posts it with what it does. `sent` empties the
+// composer.
+export interface WrittenComment {
+  entry: NewEntry;
+  files: File[];
+  sent: () => void;
+}
+
+// Null when nothing was written: nothing is posted.
+export async function postWritten(ticketId: string, words: WrittenComment | null): Promise<void> {
+  if (!words) return;
+  await addEntry(ticketId, words.entry, words.files);
+  words.sent();
+}
 
 // A journal entry has a one-line title and an optional markdown body. A comment typed in the UI is
 // free markdown: its first line becomes the title, the rest the body, so `docket show` reads well.
