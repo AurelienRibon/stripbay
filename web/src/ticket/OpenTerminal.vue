@@ -2,13 +2,15 @@
 import { SquareTerminal } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { TERMINAL_APP_NAMES, type TerminalApp, type TicketSession } from '../../../src/core/types';
+import WhyDisabled from '../components/WhyDisabled.vue';
 import { attempt } from '../composables/toast';
 import { openTerminal } from '../lib/api';
 
 // Resumes the session in the terminal chosen in Settings, in its folder: the resume command, in one click.
-const props = defineProps<{ session: TicketSession; app: TerminalApp }>();
+// `app` is null until the settings load, or where Docket opens no terminal.
+const props = defineProps<{ session: TicketSession; app: TerminalApp | null; blocked: string | null }>();
 
-const name = computed(() => TERMINAL_APP_NAMES[props.app]);
+const name = computed(() => (props.app ? TERMINAL_APP_NAMES[props.app] : 'a terminal'));
 const opening = ref(false);
 
 async function open(): Promise<void> {
@@ -19,14 +21,16 @@ async function open(): Promise<void> {
 </script>
 
 <template>
-  <button
-    type="button"
-    class="btn btn-ghost btn-sm"
-    :title="`Resume this session in ${name}, in its folder`"
-    :disabled="opening"
-    @click="open"
-  >
-    <SquareTerminal />
-    {{ opening ? `Opening ${name}…` : `Open in ${name}` }}
-  </button>
+  <WhyDisabled :reason="blocked">
+    <button
+      type="button"
+      class="btn btn-ghost btn-sm"
+      :title="blocked ? undefined : `Resume this session in ${name}, in its folder`"
+      :disabled="blocked !== null || opening"
+      @click="open"
+    >
+      <SquareTerminal />
+      {{ opening ? `Opening ${name}…` : `Open in ${name}` }}
+    </button>
+  </WhyDisabled>
 </template>
