@@ -3,7 +3,7 @@ import { apiKeyHint, checkedApiKey, envFileValue, setEnvFileValue } from './conf
 import type { AnthropicPatch, AnthropicSettings } from './types';
 
 // The Anthropic key of Docket's own calls to Claude: Sonnet rewrites new tickets and detects their type and
-// priority, Haiku names their branches. It lives in <home>/.env with the other settings, read at each call, so a
+// priority, and explains the calls auto mode refuses the agents, Haiku names their branches. It lives in <home>/.env with the other settings, read at each call, so a
 // change applies at once.
 
 const ANTHROPIC_KEY = 'ANTHROPIC_API_KEY';

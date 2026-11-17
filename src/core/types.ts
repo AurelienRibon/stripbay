@@ -306,6 +306,21 @@ export interface DeniedCall {
   tool: string; // Bash, Write, mcp__...
   action: string; // what tells the call apart: the command of Bash, the JSON input of any other tool
   allowed: boolean | null; // the owner's verdict, null while he gave none
+  explanation: CallExplanation | null; // what a language model says of the call, null without one
+  explaining: boolean; // the explanation is on its way
+}
+
+// A denied call told to the owner by a language model that read it, so he knows what he allows (explain.ts).
+export interface CallExplanation {
+  summary: string; // what the call does, in one plain sentence
+  purpose: string; // why the agent makes it now, empty when its last messages do not tell
+  risk: string; // what it changes that is hard to undo or reaches outside the machine, empty when nothing
+  steps: CallStep[]; // a call that chains several actions, taken apart; empty for a simple one
+}
+
+export interface CallStep {
+  code: string; // the part of the call, as written
+  does: string;
 }
 
 // What the owner says of a denied call: allowed, its session makes it again and it goes through.
@@ -602,6 +617,7 @@ export const JOURNAL_SOURCES = [
   'cleanup',
   'notify',
   'rewrite',
+  'explain',
   'backup',
   'usage',
 ] as const;

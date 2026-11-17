@@ -1,0 +1,168 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { TicketEvent } from '../../../src/core/types';
+import MarkdownView from '../components/MarkdownView.vue';
+
+// What the request of a call auto mode refused says under its title: what a language model made of the call
+// (why the agent makes it, what it risks, its actions one by one), then the call as Docket requested it, whole.
+// Placeholders hold the place of the explanation while the model reads.
+const props = defineProps<{ request: TicketEvent }>();
+
+const explanation = computed(() => props.request.denied?.explanation ?? null);
+</script>
+
+<template>
+  <div class="denied-call">
+    <div v-if="request.denied?.explaining" class="reading" role="status">
+      <span class="reading-label">A language model is reading the call</span>
+      <span class="skeleton bar" />
+      <span class="skeleton bar short" />
+    </div>
+    <template v-else-if="explanation">
+      <dl v-if="explanation.purpose || explanation.risk" class="facts">
+        <template v-if="explanation.purpose">
+          <dt>Why</dt>
+          <dd>{{ explanation.purpose }}</dd>
+        </template>
+        <template v-if="explanation.risk">
+          <dt class="risk">Risk</dt>
+          <dd>{{ explanation.risk }}</dd>
+        </template>
+      </dl>
+      <ol v-if="explanation.steps.length" class="steps">
+        <li v-for="(step, index) in explanation.steps" :key="index" class="step">
+          <code class="code">{{ step.code }}</code>
+          <span class="does">{{ step.does }}</span>
+        </li>
+      </ol>
+      <p class="source">
+        Explained by a language model from the call and the agent's last messages. What runs is the call below.
+      </p>
+    </template>
+    <MarkdownView v-if="request.body" :source="request.body" :ticket-id="request.ticketId" small class="call" />
+  </div>
+</template>
+
+<style scoped>
+.denied-call {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 12px;
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.facts dt {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.facts dt.risk {
+  color: var(--red);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+/* The call taken apart, each action beside what it does: an annotated listing. */
+.steps {
+  container-type: inline-size;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 5fr) minmax(0, 4fr);
+  gap: 2px 10px;
+  align-items: baseline;
+  padding: 7px 12px;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  counter-increment: step;
+}
+
+.step + .step {
+  border-top: 1px solid var(--line);
+}
+
+.step::before {
+  content: counter(step);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: 0.94em;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.does {
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+@container (max-width: 460px) {
+  .step {
+    grid-template-columns: 1.5em minmax(0, 1fr);
+  }
+
+  .does {
+    grid-column: 2;
+  }
+}
+
+.source {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.reading {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.reading-label {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.bar {
+  width: 68%;
+  height: 0.8em;
+}
+
+.bar.short {
+  width: 42%;
+}
+
+/* A long command wraps, so the whole of it is read without scrolling sideways. */
+.call {
+  max-width: none;
+  color: inherit;
+}
+
+.call :deep(pre) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+</style>

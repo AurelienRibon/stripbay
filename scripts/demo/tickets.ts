@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { AgentLaunch, EventKind, Priority, TicketStatus, TicketType } from '../../src/core/types';
+import type { AgentLaunch, CallExplanation, EventKind, Priority, TicketStatus, TicketType } from '../../src/core/types';
 import type { AssetName } from './assets';
 
 // The demo content: six apps, their agent sessions and 26 tickets told as a sequence of steps.
@@ -31,7 +31,8 @@ export type Step =
   | { do: 'status'; status: TicketStatus; by?: string; note?: string }
   | { do: 'pr'; url: string; by: string }
   | { do: 'handle'; by?: string; note?: string } // ends the last request still open, the user when `by` is absent
-  | { do: 'denied'; by: string; command: string; reason: string } // auto mode refused the session that command
+  // Auto mode refused the session that command, and a language model explained it to the owner.
+  | { do: 'denied'; by: string; command: string; reason: string; explanation: CallExplanation }
   | {
       do: 'log';
       kind: Exclude<EventKind, 'system'>;
@@ -313,8 +314,31 @@ export const DEMO_TICKETS: DemoTicket[] = [
       {
         do: 'denied',
         by: 'stoic-android',
-        command: 'eas build --profile preview --platform android',
+        command:
+          'eas build --profile preview --platform android --non-interactive --no-wait && ' +
+          'eas update --branch preview --message "expo-notifications 0.31" && ' +
+          `curl -fsS -X POST https://hooks.stoic.app/qa -d '{"build":"preview","ticket":"notifications"}'`,
         reason: '[Real-World Transactions]',
+        explanation: {
+          summary: 'Lance un build Android de préversion sur EAS, publie la mise à jour et prévient la QA',
+          purpose:
+            "Vérifier sur un vrai téléphone que le parcours d'autorisation des notifications passe avec expo-notifications 0.31.",
+          risk: 'Consomme un build du quota EAS. La mise à jour part chez tous les testeurs de la branche preview, et le webhook envoie un message à la QA.',
+          steps: [
+            {
+              code: 'eas build --profile preview --platform android --non-interactive --no-wait',
+              does: "Démarre un build Android sur les serveurs d'Expo, sans attendre sa fin",
+            },
+            {
+              code: 'eas update --branch preview --message "expo-notifications 0.31"',
+              does: 'Publie le JavaScript actuel aux testeurs de la branche preview',
+            },
+            {
+              code: `curl -fsS -X POST https://hooks.stoic.app/qa -d '{"build":"preview","ticket":"notifications"}'`,
+              does: 'Appelle le webhook de la QA pour annoncer le build',
+            },
+          ],
+        },
       },
     ],
   },

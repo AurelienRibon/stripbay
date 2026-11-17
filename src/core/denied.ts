@@ -7,7 +7,7 @@ import type { TicketEvent } from './types';
 // A call the auto mode of Claude Code refuses to an agent becomes a request on its ticket, made by Docket for the
 // agent: the owner allows or refuses it there. Allowed, the same call goes through when the session makes it
 // again, while its ticket is open. Docket hears of the calls from the hooks of the sessions it launches
-// (claude/hooks.ts).
+// (claude/hooks.ts). Each request waits for a language model to tell the owner what the call does (explain.ts).
 
 // A tool call of a session, as Claude Code describes it to a hook.
 export interface ToolCall {
@@ -32,7 +32,7 @@ export function requestDenied(store: Store, denial: Denial): TicketEvent | null 
     const entry = { kind: 'request' as const, title: requestTitle(denial, action), body: requestBody(denial, action) };
     const { id } = addEntry(store, worker.ticketId, entry, worker.agent);
     store.db
-      .query('INSERT INTO denied_calls (event_id, session_id, tool, action) VALUES (?, ?, ?, ?)')
+      .query('INSERT INTO denied_calls (event_id, session_id, tool, action, explaining) VALUES (?, ?, ?, ?, 1)')
       .run(id, denial.sessionId, denial.tool, action);
     return getEvent(store, id);
   });

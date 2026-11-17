@@ -16,6 +16,12 @@ export function isOpenRequest(event: TicketEvent): boolean {
   return event.kind === 'request' && event.handled === null;
 }
 
+// What a request asks, as the owner reads it: a call auto mode refused is told in the words of the language model
+// that explained it, once it did. The agent goes by the title.
+export function requestHeadline(event: TicketEvent): string {
+  return event.denied?.explanation?.summary ?? event.title;
+}
+
 // The title of the system event that journals the end of a request.
 export function endedTitle(request: TicketEvent, ending: RequestEnding): string {
   return `${ENDINGS[ending]}${request.title}`;

@@ -94,7 +94,11 @@ minute on a ticket: each action is a notification, in the middle of its work too
   itself, with the exact call and why it was refused: Allow lets that very call through when the agent makes it
   again, for that session while the ticket is open, and Refuse tells it to go on without. Auto mode decides
   everything else as before. Docket hears of the calls through the hooks it gives the sessions it launches, which
-  post them to the server: a session started in a terminal has none.
+  post them to the server: a session started in a terminal has none. A few seconds later the request also says
+  what it allows in plain words: Claude Sonnet reads the call and the last messages of the session (not the results
+  of its tools) and tells what the call does, why the agent makes it, what it risks, and its actions one by one when
+  it chains several. The agent spends no token on it, and the call itself stays shown in full: it is what runs.
+  It needs the Anthropic API key of the ticket rewrite, and without it the request reads as before.
 - It remembers what it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing
   but the open requests, prints no ticket again and leaves a ticket in review or blocked where it is.
 - It ends after 30 minutes with nothing happening on tickets that all wait for the owner: each restart is a turn

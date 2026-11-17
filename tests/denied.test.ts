@@ -3,10 +3,13 @@ import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
 import { isAllowed, requestDenied, type Denial } from '../src/core/denied';
+import { getEvent } from '../src/core/events';
+import { pendingExplanations, setExplanation } from '../src/core/explain';
 import { addEntry } from '../src/core/journal';
 import { checkOwnerActions } from '../src/core/owner-actions';
 import { handleRequest, openRequests } from '../src/core/requests';
 import { createTicket, getTicket, setStatus } from '../src/core/tickets';
+import type { CallExplanation } from '../src/core/types';
 import { agent, NO_LIVE, runCli, testStore } from './helpers';
 
 const RESTART = `ssh ubuntu@box 'pm2 restart api'`;
@@ -88,6 +91,30 @@ describe('a call auto mode refused', () => {
     expect(getTicket(store, id).status).toBe('review');
   });
 
+  test('waits for a model to explain it, and keeps what it said', () => {
+    const store = testStore();
+    const id = claimed(store, 'Deploy the fix');
+    const explained = requestDenied(store, denial(RESTART))?.id ?? 0;
+    const failed = requestDenied(store, denial('pm2 logs'))?.id ?? 0;
+    const empty = requestDenied(store, denial('pm2 list'))?.id ?? 0;
+    expect(getEvent(store, explained).denied).toMatchObject({ explanation: null, explaining: true });
+    expect(pendingExplanations(store)).toMatchObject([
+      { eventId: explained, sessionId: 's1', ticket: { id, title: 'Deploy the fix' }, tool: 'Bash' },
+      { eventId: failed },
+      { eventId: empty },
+    ]);
+    expect(pendingExplanations(store)[0]?.request).toContain(`[Remote Shell Writes]\n\n\`\`\`sh\n${RESTART}`);
+
+    setExplanation(store, explained, EXPLANATION);
+    setExplanation(store, failed, null);
+    setExplanation(store, empty, { ...EXPLANATION, summary: ' ' });
+    expect(getEvent(store, explained).denied).toMatchObject({ explanation: EXPLANATION, explaining: false });
+    expect(getEvent(store, failed).denied).toMatchObject({ explanation: null, explaining: false });
+    expect(getEvent(store, empty).denied).toMatchObject({ explanation: null, explaining: false });
+    expect(pendingExplanations(store)).toEqual([]);
+    expect(getEvent(store, explained).title).toBe(`Allow the command: ${RESTART}`); // what the agent is told
+  });
+
   test('takes a verdict, a request the agent made itself does not', () => {
     const store = testStore();
     const id = claimed(store, 'Deploy the fix');
@@ -124,6 +151,13 @@ describe('a call auto mode refused', () => {
     ]);
   }, 30_000);
 });
+
+const EXPLANATION: CallExplanation = {
+  summary: 'Restarts the API on the box',
+  purpose: 'To put the fix online.',
+  risk: 'The API is down for a few seconds.',
+  steps: [{ code: 'pm2 restart api', does: 'restarts the API process' }],
+};
 
 function claimed(store: Store, title: string): string {
   const { id } = createTicket(store, { app: 'stoic', title }, USER);
