@@ -167,6 +167,80 @@ describe('docket request', () => {
   }, 30_000);
 });
 
+// The owner may allow a request in the agent's session, where Docket does not see it.
+describe('an open request', () => {
+  test('is told again, with how to close it, each time the claim starts', async () => {
+    const store = testStore();
+    const id = claimed(store, 'Replay 2022');
+    const request = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket by hand' }, AGENT);
+    const session = { sessionId: 's1' };
+    const listen = async () => (await runCli(store.home, ['claim', id, '--timeout', '0.02'], session)).stdout;
+
+    const reminder = reminderLines(id, request.id, 'Delete the old bucket by hand');
+    expect(await listen()).toBe(`${reminder.join('\n')}\n`);
+    expect(await listen()).toBe(`${reminder.join('\n')}\n`);
+
+    await runCli(store.home, ['request', id, '--close', String(request.id), 'Allowed, deleted'], session);
+    expect(await listen()).toBe('');
+  }, 30_000);
+
+  test('follows each entry of the agent, the request it just made aside', async () => {
+    const store = testStore();
+    const id = claimed(store, 'Replay 2022');
+    const session = { sessionId: 's1' };
+    const first = await runCli(store.home, ['request', id, 'Delete the old bucket by hand'], session);
+    expect(first.stdout.split('\n')).toHaveLength(3); // what it printed, no reminder of itself
+    const [request] = openRequests(store, id);
+    const reminder = reminderLines(id, request?.id ?? 0, 'Delete the old bucket by hand');
+
+    const logged = await runCli(store.home, ['log', id, 'progress', 'Bucket deleted'], session);
+    expect(logged.stdout.split('\n').slice(1, -1)).toEqual(reminder);
+    const second = await runCli(store.home, ['request', id, 'Rotate the key'], session);
+    expect(second.stdout.split('\n').slice(2, -1)).toEqual(reminder);
+    const [, rotate] = openRequests(store, id);
+    const asked = await runCli(store.home, ['blocked', id, 'Blue or green?'], session);
+    expect(asked.stdout.split('\n').slice(1, -1)).toEqual([
+      ...reminder,
+      ...reminderLines(id, rotate?.id ?? 0, 'Rotate the key'),
+    ]);
+
+    const byUser = await runCli(store.home, ['log', id, 'decision', 'Green']);
+    expect(byUser.stdout).toMatch(/^Logged decision #\d+ on STOIC-1\n$/);
+  }, 30_000);
+
+  test('keeps docket done from handing the ticket over, unless forced', async () => {
+    const store = testStore();
+    const id = claimed(store, 'Replay 2022');
+    const request = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket by hand' }, AGENT);
+    const session = { sessionId: 's1' };
+
+    const refused = await runCli(store.home, ['done', id, 'Replayed'], session);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toBe(
+      `docket: ${id} still has open request: #${request.id} "Delete the old bucket by hand" ` +
+        `(docket request ${id} --close ${request.id} "<what unblocked you>"). Close what the owner allowed in your ` +
+        'session or you no longer need, then docket done again. Only he can still do it: --force hands the ticket ' +
+        'over with the request open\n',
+    );
+    expect(getTicket(store, id).status).toBe('doing');
+
+    const forced = await runCli(store.home, ['done', id, 'Replayed', '--force'], session);
+    expect(forced.code).toBe(0);
+    expect(forced.stdout.split('\n').slice(2, -1)).toEqual(
+      reminderLines(id, request.id, 'Delete the old bucket by hand'),
+    );
+    expect(getTicket(store, id).status).toBe('review');
+  }, 30_000);
+});
+
+function reminderLines(ticketId: string, requestId: number, title: string): string[] {
+  const close = `docket request ${ticketId} --close ${requestId} "<what unblocked you>"`;
+  return [
+    `${ticketId} open request #${requestId}: ${title}`,
+    `    → Allowed in your session, or no longer needed: close it before going on, ${close}`,
+  ];
+}
+
 // A ticket in doing for the agent.
 function claimed(store: Store, title: string): string {
   const { id } = createTicket(store, { app: 'stoic', title }, USER);

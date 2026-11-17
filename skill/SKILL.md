@@ -53,7 +53,8 @@ the claim of step 1 all the same, it prints nothing and listens.
    access): `docket request <id> "<what you need>" --body "<the exact command or step, and what it unblocks>"`.
    The ticket stays yours and calls the user: carry on. Never bury such a request in a `problem` entry. Once you
    no longer need them for it (they allowed it in your session, you found another way):
-   `docket request <id> --close <n> "<what unblocked you>"`.
+   `docket request <id> --close <n> "<what unblocked you>"`. An approval given in the conversation settles the
+   request: close it before acting on it.
 
 ## Listening
 

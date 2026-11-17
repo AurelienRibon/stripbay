@@ -86,9 +86,12 @@ minute on a ticket: each action is a notification, in the middle of its work too
 - An agent that needs the owner for one thing only (a command its sandbox refuses, a secret) and can go on with
   the rest makes a request (`docket request`): the ticket stays where it is and shows a raised hand, in the lists
   and in Needs you. The owner handles it there, with a word or not, and the claim tells the agent. Or he lets the
-  agent do it from its session, and the agent closes its request itself (`--close`).
-- It remembers what it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing,
-  prints no ticket again and leaves a ticket in review or blocked where it is.
+  agent do it from its session, and the agent closes its request itself (`--close`). Docket does not see that
+  approval, so it reminds the agent of its open requests, with the command that closes them, each time its claim
+  starts and after each of its `log`, `blocked`, `request` and `done`. `done` refuses while one is open
+  (`--force` hands the ticket over with it).
+- It remembers what it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing
+  but the open requests, prints no ticket again and leaves a ticket in review or blocked where it is.
 - It ends after 30 minutes with nothing happening on tickets that all wait for the owner: each restart is a turn
   of the agent, so a silent ticket stops costing any. The owner resumes the session when he has something for it.
   A ticket in `doing` keeps it listening, however long nothing is journaled.

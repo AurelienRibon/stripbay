@@ -13,6 +13,7 @@ import { TICKET_TYPES, type PullRequest, type TicketStatus, type TicketType } fr
 import { parseEnum } from '../core/validate';
 import { expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { heardSoFar, hintLine, listen } from './listen';
+import { requestReminders } from './open-requests';
 import { renderTicket } from './show';
 
 // docket claim <id>... [--force] [--timeout <minutes>]
@@ -42,7 +43,9 @@ export async function claim(args: string[]): Promise<string | void> {
   const heard = await heardSoFar(store, known, caller.sessionId);
   const tickets = print(join());
   const standing = missedSome ? prStandings(store, known, live).join('\n') : '';
-  for (const text of [tickets, standing]) if (text) process.stdout.write(`${text}\n`);
+  // Told at each start: the owner may have allowed a request in the session meanwhile, where Docket does not see it.
+  const requests = known.flatMap((id) => requestReminders(store, id)).join('\n');
+  for (const text of [tickets, standing, requests]) if (text) process.stdout.write(`${text}\n`);
   return listen(store, ids, caller, { since, heard, timeoutMs });
 }
 

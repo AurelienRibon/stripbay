@@ -13,6 +13,7 @@ import { arg, ATTACH_OPTIONS, BODY_OPTIONS, expectPositionals, parseCommand, rea
 import { ghHost } from '../github/gh';
 import { deliver, readPrMessage } from './deliver';
 import { uiUrl } from './format';
+import { checkNoOpenRequest, closeCommand, withReminders } from './open-requests';
 
 const LOG_KINDS = ['progress', 'problem', 'solution', 'decision'] as const;
 
@@ -28,7 +29,7 @@ export async function log(args: string[]): Promise<string> {
   expectPositionals('log', positionals, 3, 3);
   const kind = parseEnum(arg(positionals, 1), LOG_KINDS, 'kind');
   const event = await writeEntry(arg(positionals, 0), kind, arg(positionals, 2), values);
-  return `Logged ${kind} #${event.id} on ${event.ticketId}${artifactNote(event)}`;
+  return withReminders(`Logged ${kind} #${event.id} on ${event.ticketId}${artifactNote(event)}`, event);
 }
 
 // docket blocked <id> "<question>" ... [--force]
@@ -36,7 +37,10 @@ export async function blocked(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, HELD_OPTIONS);
   expectPositionals('blocked', positionals, 2, 2);
   const event = await writeEntry(arg(positionals, 0), 'question', arg(positionals, 1), values);
-  return `Asked on ${event.ticketId} (#${event.id}), the ticket is blocked until the owner answers`;
+  return withReminders(
+    `Asked on ${event.ticketId} (#${event.id}), the ticket is blocked until the owner answers`,
+    event,
+  );
 }
 
 // docket request <id> "<what you need>" ... [--force]
@@ -49,11 +53,11 @@ export async function request(args: string[]): Promise<string> {
   }
   expectPositionals('request', positionals, 2, 2);
   const event = await writeEntry(arg(positionals, 0), 'request', arg(positionals, 1), values);
-  const { ticketId, id } = event;
-  return [
-    `Requested on ${ticketId} (#${id}${artifactNote(event)}): the owner is called, the ticket stays yours, carry on.`,
-    `Once you no longer need him for it: docket request ${ticketId} --close ${id} "<what unblocked you>"`,
-  ].join('\n');
+  const requested = [
+    `Requested on ${event.ticketId} (#${event.id}${artifactNote(event)}): the owner is called, the ticket stays yours, carry on.`,
+    `Once you no longer need him for it: ${closeCommand(event)}`,
+  ];
+  return withReminders(requested.join('\n'), event);
 }
 
 // docket done <id> "<summary>" ... [--pr "<title>\n\n<description>" | --pr-file <path|->] [--force]
@@ -63,11 +67,11 @@ export async function done(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, { ...HELD_OPTIONS, ...PR_OPTIONS });
   expectPositionals('done', positionals, 2, 2);
   const id = arg(positionals, 0);
-  checkMayWrite(id, values.force ?? false);
+  checkMayHandOver(id, values.force ?? false);
   const delivery = await deliver(process.cwd(), await readPrMessage(values), ghHost(), mergedOf(id));
   const event = await writeEntry(id, 'summary', arg(positionals, 1), values, delivery.url);
   const handedOver = `${event.ticketId} handed over for review (#${event.id}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
-  return `${handedOver}\n${delivery.said}`;
+  return withReminders(`${handedOver}\n${delivery.said}`, event);
 }
 
 // docket comment <id> "<text>": open to every session, holder or not.
@@ -124,11 +128,15 @@ function closeRequest(id: string, ref: string, note: string, force: boolean): st
   return `Request #${request.id} of ${ticket.id} closed`;
 }
 
-// Fails before anything is pushed for a ticket that does not exist, or that another running session holds.
-function checkMayWrite(id: string, force: boolean): void {
+// Fails before anything is pushed for a ticket that does not exist, that another running session holds, or that
+// an agent hands over with a request still open.
+function checkMayHandOver(id: string, force: boolean): void {
   const store = openStore();
   const live = readLiveSessions();
-  checkNotHeld(store, getTicket(store, id).id, readCaller(live), live, force);
+  const caller = readCaller(live);
+  const ticket = getTicket(store, id);
+  checkNotHeld(store, ticket.id, caller, live, force);
+  if (caller.author === 'agent' && !force) checkNoOpenRequest(store, ticket.id);
 }
 
 // The commits the merged pull requests of the ticket ended on.
