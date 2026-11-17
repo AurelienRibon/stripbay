@@ -27,7 +27,6 @@ const creating = computed(() => createOverlay.value.value !== null);
 const open = computed(() => creating.value || editing.value !== undefined);
 
 const name = ref('');
-const keyInput = ref<string | null>(null);
 const prefixInput = ref<string | null>(null);
 const color = ref('');
 const paths = ref('');
@@ -40,16 +39,23 @@ const error = ref('');
 const nameField = ref<HTMLInputElement>();
 
 // Derived from the name until edited by hand, when creating.
-const key = computed({ get: () => keyInput.value ?? keyOf(name.value), set: (value) => (keyInput.value = value) });
 const prefix = computed({
   get: () => prefixInput.value ?? prefixOf(name.value),
   set: (value) => (prefixInput.value = value),
 });
 
+// The key follows the prefix. An app keeps the key it has while its prefix stays, even one that differs.
+const key = computed(() => {
+  const app = editing.value;
+  const next = plainPrefix(prefix.value);
+  return app && next === app.prefix ? app.key : next.toLowerCase();
+});
+const keyChanges = computed(() => editing.value !== undefined && key.value !== editing.value.key);
+
 // Ticket ids change with the prefix: the user sees which before saving.
 const renamedIds = computed(() => {
   const app = editing.value;
-  const next = prefix.value.trim().toUpperCase();
+  const next = plainPrefix(prefix.value);
   if (!app || !next || next === app.prefix || !hasTickets(app)) return null;
   return { from: app.prefix, to: next };
 });
@@ -83,7 +89,6 @@ watch(
 function reset(): void {
   const app = editing.value;
   name.value = app?.name ?? '';
-  keyInput.value = app?.key ?? null;
   prefixInput.value = app?.prefix ?? null;
   color.value = app?.color ?? APP_COLORS[(apps.data.value?.length ?? 0) % APP_COLORS.length] ?? '';
   paths.value = app?.paths.join('\n') ?? '';
@@ -147,11 +152,9 @@ function hasTickets(app: AppWithCounts): boolean {
 </script>
 
 <script lang="ts">
-function keyOf(name: string): string {
-  return plain(name)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+// What the server keeps of a prefix: "stoic " gives STOIC.
+function plainPrefix(value: string): string {
+  return value.trim().toUpperCase();
 }
 
 // The first word, in capitals: "Stoic mobile" gives STOIC.
@@ -185,22 +188,25 @@ function plain(text: string): string {
         <input ref="nameField" v-model="name" class="field" placeholder="Stoic" />
       </label>
 
-      <div class="ids">
-        <div class="pair">
-          <label class="row">
-            <span class="label">Key</span>
-            <input v-model="key" class="field mono" placeholder="stoic" />
-          </label>
-          <label class="row">
-            <span class="label">Ticket prefix</span>
-            <input v-model="prefix" class="field mono" placeholder="STOIC" />
-          </label>
-        </div>
-        <span v-if="renamedIds" class="hint">
-          Tickets become <code>{{ renamedIds.to }}-1</code>, <code>{{ renamedIds.to }}-2</code>…, their
-          <code>{{ renamedIds.from }}</code> ids keep working.
-        </span>
-      </div>
+      <label class="row">
+        <span class="label">Ticket prefix</span>
+        <input v-model="prefix" class="field mono" placeholder="STOIC" />
+        <template v-if="key">
+          <span v-if="renamedIds" class="hint">
+            Tickets become <code>{{ renamedIds.to }}-1</code>, <code>{{ renamedIds.to }}-2</code>…, their
+            <code>{{ renamedIds.from }}</code> ids keep working.
+          </span>
+          <span v-else class="hint">
+            Tickets are named <code>{{ plainPrefix(prefix) }}-1</code>, <code>{{ plainPrefix(prefix) }}-2</code>…
+          </span>
+          <span class="hint">
+            {{ keyChanges ? 'Its key becomes' : 'Its key is' }} <code>{{ key }}</code>, the app's name in the CLI and in
+            its page address: <code>docket list {{ key }}</code
+            >, <code>/a/{{ key }}</code
+            >.
+          </span>
+        </template>
+      </label>
 
       <div class="row">
         <span class="label">Color</span>
@@ -288,19 +294,7 @@ function plain(text: string): string {
   font-weight: 500;
 }
 
-.pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s3);
-}
-
-.ids {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ids code {
+.hint code {
   color: var(--ink-2);
 }
 

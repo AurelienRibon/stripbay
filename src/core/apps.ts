@@ -117,8 +117,8 @@ export function inferApp(store: Store, cwd: string): App | null {
 }
 
 export function createApp(store: Store, input: NewApp): App {
-  const key = checkKey(input.key);
   const prefix = checkPrefix(input.prefix);
+  const key = checkKey(input.key);
   checkFree(store, key, prefix, null);
   const appCount = store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM apps').get()?.n ?? 0;
   store.db
@@ -149,8 +149,8 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
     if (retag) checkTags(retag.tags, app.tags);
     const next: App = {
       ...app,
-      key: patch.key === undefined ? app.key : checkKey(patch.key),
       prefix: patch.prefix === undefined ? app.prefix : checkPrefix(patch.prefix),
+      key: patch.key === undefined ? app.key : checkKey(patch.key),
       name: patch.name === undefined ? app.name : requireText(patch.name, 'App name'),
       color: patch.color === undefined ? app.color : checkColor(patch.color),
       paths: patch.paths === undefined ? app.paths : patch.paths.map(normalizePath),
