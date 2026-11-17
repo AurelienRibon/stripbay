@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Monitor, Moon, Sun } from 'lucide-vue-next';
 import { setTheme, theme, type ThemeChoice } from '../composables/theme';
+import { vTooltip } from '../composables/tooltip';
 
 const CHOICES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'Follow the system', icon: Monitor },
@@ -15,7 +16,7 @@ const CHOICES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
       v-for="choice in CHOICES"
       :key="choice.value"
       type="button"
-      :title="choice.label"
+      v-tooltip="choice.label"
       :aria-label="choice.label"
       :aria-pressed="theme === choice.value"
       @click="setTheme(choice.value)"

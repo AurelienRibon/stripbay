@@ -2,6 +2,7 @@
 import { Play } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { AGENT_MODEL_NAMES, type AgentLaunch } from '../../../src/core/types';
+import { vTooltip } from '../composables/tooltip';
 import { storeChoice, storedChoice } from '../lib/agent-choice';
 import { EFFORT_LABELS, modelTone, setupLabel } from '../lib/agent-setup';
 import AgentSetup from '../ticket/AgentSetup.vue';
@@ -47,7 +48,7 @@ function clear(close: () => void): void {
         :class="['chip', 'picker', agent ? ['toned', modelTone(agent.model)] : 'none', { shown }]"
         aria-haspopup="dialog"
         :aria-expanded="shown"
-        :title="title"
+        v-tooltip="title"
         @click="open(toggle)"
       >
         <Play />{{ agent ? setupLabel(agent) : 'No agent' }}

@@ -2,6 +2,7 @@
 import { LoaderCircle, Mic, Square } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Dictation } from '../composables/dictation';
+import { vTooltip } from '../composables/tooltip';
 import { voiceReady } from '../composables/voice';
 
 // The microphone of a text field, there once the chosen model has its key in Settings: press to speak, press again to
@@ -27,7 +28,7 @@ const clock = computed(() => {
     v-if="voiceReady || state !== 'idle'"
     type="button"
     :class="['btn btn-ghost btn-sm dictate', state, { 'btn-icon': state !== 'recording' }]"
-    :title="LABELS[state]"
+    v-tooltip="LABELS[state]"
     :aria-label="LABELS[state]"
     :aria-busy="state === 'transcribing'"
     @click="dictation.toggle()"

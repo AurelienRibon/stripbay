@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { visibleAppOfTicketId } from '../composables/privacy';
+import { vTooltip } from '../composables/tooltip';
 import { ciRepair, ticketMergeProgress, type Fact } from '../lib/prs';
 
 // Where the merge of an approved ticket stands, in a few words on its row: merging, waiting for what, an agent
@@ -27,7 +28,7 @@ function nameOtherTicket(ticketId: string): string {
 </script>
 
 <template>
-  <span v-if="progress" :class="['merge-note', `tone-${progress.tone}`]" :title="progress.label">
+  <span v-if="progress" :class="['merge-note', `tone-${progress.tone}`]" v-tooltip="progress.label">
     <Check v-if="merged" />
     <TriangleAlert v-else-if="progress.tone === 'red'" />
     <span v-else-if="progress.tone === 'violet' || progress.working" class="pulse" />

@@ -8,6 +8,7 @@ import { apps } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
 import { hidePrivate, visibleAppsByKey } from '../composables/privacy';
+import { vTooltip } from '../composables/tooltip';
 import { createApp, updateApp } from '../lib/api';
 import AppTagsField from './AppTagsField.vue';
 import ModalDialog from './ModalDialog.vue';
@@ -215,7 +216,7 @@ function plain(text: string): string {
             :style="{ '--swatch': value }"
             @click="color = value"
           />
-          <input v-model="color" type="color" class="custom" aria-label="Custom color" title="Custom color" />
+          <input v-model="color" type="color" class="custom" aria-label="Custom color" v-tooltip="'Custom color'" />
         </div>
       </div>
 

@@ -6,6 +6,7 @@ import type { Artifact, Author, TicketEvent } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
+import { vTooltip } from '../composables/tooltip';
 import { entryMarkdown } from '../lib/entry';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
@@ -80,11 +81,11 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
       />
       <slot />
       <Transition name="receipt">
-        <p v-if="delivery?.pending" class="receipt" title="Its docket claim is passing it on to the agent">
+        <p v-if="delivery?.pending" class="receipt" v-tooltip="'Its docket claim is passing it on to the agent'">
           <LoaderCircle class="spinner" aria-hidden="true" />
           Delivering to <strong>{{ receipt }}</strong>
         </p>
-        <p v-else-if="delivery" class="receipt" title="Its docket claim passed it on: the agent has it">
+        <p v-else-if="delivery" class="receipt" v-tooltip="'Its docket claim passed it on: the agent has it'">
           <CheckCheck aria-hidden="true" />
           Delivered to <strong>{{ receipt }}</strong>
         </p>

@@ -2,6 +2,7 @@
 import { Download, ExternalLink, FileCode2, Link2 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Artifact } from '../../../src/core/types';
+import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname, injectNonBreakingSpaces } from '../lib/format';
 
 // The evidence attached to one journal entry, rendered where it belongs: pictures to look at,
@@ -21,7 +22,7 @@ const others = computed(() =>
   <div class="artifacts">
     <div v-if="images.length" class="images">
       <figure v-for="image in images" :key="image.id" class="image">
-        <button type="button" class="frame" :title="`Open ${image.name}`" @click="emit('media', image)">
+        <button type="button" class="frame" v-tooltip="`Open ${image.name}`" @click="emit('media', image)">
           <img :src="image.url" :alt="image.caption || image.name" loading="lazy" />
         </button>
         <figcaption v-if="image.caption">{{ injectNonBreakingSpaces(image.caption) }}</figcaption>
@@ -47,7 +48,8 @@ const others = computed(() =>
         target="_blank"
         rel="noopener"
         class="btn btn-sm btn-ghost btn-icon"
-        title="Open in a new tab"
+        v-tooltip="'Open in a new tab'"
+        aria-label="Open in a new tab"
       >
         <ExternalLink />
       </a>

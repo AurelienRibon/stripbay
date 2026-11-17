@@ -6,6 +6,7 @@ import AppSidebar from './components/AppSidebar.vue';
 import NewTicketDialog from './components/NewTicketDialog.vue';
 import StateMessage from './components/StateMessage.vue';
 import ToastStack from './components/ToastStack.vue';
+import TooltipLayer from './components/TooltipLayer.vue';
 import { apps } from './composables/apps';
 import { useLeaveTicket } from './composables/leave';
 import { useNewTicket } from './composables/newTicket';
@@ -52,6 +53,7 @@ function currentAppKey(): string | null {
   <NewTicketDialog />
   <AppDialog />
   <ToastStack />
+  <TooltipLayer />
 </template>
 
 <style scoped>

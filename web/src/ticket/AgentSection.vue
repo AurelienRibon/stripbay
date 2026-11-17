@@ -47,7 +47,7 @@ function leave(): Promise<void> {
     <CopyButton
       :text="`Use the docket skill: claim ${ticket.id} and work on it.`"
       label="Copy agent prompt"
-      title="A prompt to paste in a Claude Code session"
+      hint="A prompt to paste in a Claude Code session"
       class="prompt"
     />
     <ConversationPanel :session="conversationSession" @close="conversation.close()" />

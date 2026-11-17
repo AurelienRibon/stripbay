@@ -10,6 +10,7 @@ import {
 } from '../../../src/core/types';
 import OptionMenu from '../components/OptionMenu.vue';
 import { attempt } from '../composables/toast';
+import { vTooltip } from '../composables/tooltip';
 import { EFFORT_LABELS, setupLabel } from '../lib/agent-setup';
 import { fetchAgentPresets } from '../lib/api';
 
@@ -87,7 +88,7 @@ function isChosen(preset: AgentLaunch): boolean {
         type="button"
         :class="['preset', { current: isChosen(preset) }]"
         :aria-pressed="isChosen(preset)"
-        :title="`${AGENT_MODEL_NAMES[preset.model]}, ${EFFORT_LABELS[preset.effort]} effort`"
+        v-tooltip="`${AGENT_MODEL_NAMES[preset.model]}, ${EFFORT_LABELS[preset.effort]} effort`"
         @click="choice = { ...preset }"
       >
         {{ setupLabel(preset) }}

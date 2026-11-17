@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTooltip } from '../composables/tooltip';
 import { now } from '../lib/time';
 import { gaugeTitle, resetTime, type UsageGauge } from '../lib/usage';
 
@@ -16,7 +17,7 @@ function dash(percent: number, circumference: number): string {
 </script>
 
 <template>
-  <div class="limit" :class="`is-${gauge.tone}`" :title="gaugeTitle(gauge)">
+  <div class="limit" :class="`is-${gauge.tone}`" v-tooltip="gaugeTitle(gauge)">
     <div
       class="ring"
       role="meter"

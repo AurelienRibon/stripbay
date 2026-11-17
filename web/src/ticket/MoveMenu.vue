@@ -5,8 +5,8 @@ import { useRouter } from 'vue-router';
 import { isMovable } from '../../../src/core/move-rules';
 import type { TicketDetail } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
-import AppTooltip from '../components/AppTooltip.vue';
 import OptionMenu from '../components/OptionMenu.vue';
+import WhyDisabled from '../components/WhyDisabled.vue';
 import { requestRefresh } from '../composables/live';
 import { visibleApps } from '../composables/privacy';
 import { attempt } from '../composables/toast';
@@ -30,13 +30,12 @@ async function move(app: string): Promise<void> {
 </script>
 
 <template>
-  <!-- A disabled button gets no hover: the tooltip's wrapper does. -->
-  <AppTooltip v-if="blocked" :text="blocked">
+  <WhyDisabled v-if="blocked" hint="Move it to another app, under the next id there" :reason="blocked">
     <button type="button" class="btn btn-ghost btn-sm" disabled>
       <FolderInput />
       Move to another app
     </button>
-  </AppTooltip>
+  </WhyDisabled>
   <OptionMenu v-else :options="options" :model-value="ticket.app" label="Move to another app" @select="move">
     <template #trigger>
       <span class="btn btn-ghost btn-sm">

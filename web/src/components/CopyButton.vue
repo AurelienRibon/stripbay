@@ -2,9 +2,10 @@
 import { Check, Copy } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { copyText } from '../composables/clipboard';
+import { vTooltip } from '../composables/tooltip';
 
 // Copies `text`; the icon turns into a check for a moment to confirm.
-const props = defineProps<{ text: string; label?: string; title?: string }>();
+const props = defineProps<{ text: string; label?: string; hint?: string }>();
 
 const copied = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -21,7 +22,8 @@ async function copy(): Promise<void> {
   <button
     type="button"
     :class="['btn', 'btn-sm', label ? 'btn-ghost copy-label' : 'btn-ghost btn-icon']"
-    :title="title ?? 'Copy'"
+    v-tooltip="hint ?? 'Copy'"
+    :aria-label="label ? undefined : (hint ?? 'Copy')"
     @click="copy"
   >
     <Check v-if="copied" class="done" />

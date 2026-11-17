@@ -28,14 +28,8 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <WhyDisabled :reason="blocked">
-    <button
-      type="button"
-      class="btn btn-ghost btn-sm delete"
-      :title="blocked ? undefined : 'Forget this agent and what it wrote on the ticket'"
-      :disabled="blocked !== null"
-      @click="confirming = true"
-    >
+  <WhyDisabled hint="Forget this agent and what it wrote on the ticket" :reason="blocked">
+    <button type="button" class="btn btn-ghost btn-sm delete" :disabled="blocked !== null" @click="confirming = true">
       <Trash2 />
       Delete agent
     </button>

@@ -23,7 +23,7 @@ const STEPS = [
         <p class="step-title">{{ step.title }}</p>
         <div class="command">
           <code>{{ step.command }}</code>
-          <CopyButton :text="step.command" title="Copy" />
+          <CopyButton :text="step.command" hint="Copy" />
         </div>
       </li>
       <li class="step">

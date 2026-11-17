@@ -5,6 +5,7 @@ import { isUnmerged } from '../../../src/core/pr-rules';
 import type { TicketDetail } from '../../../src/core/types';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
+import { vTooltip } from '../composables/tooltip';
 import { updateTicket } from '../lib/api';
 
 // The owner gives up on the idea: the ticket is dropped (a normal closed ticket, not a failure) and Docket
@@ -33,7 +34,7 @@ async function cancel(): Promise<void> {
 </script>
 
 <template>
-  <button type="button" class="btn btn-sm" :title="hint" :disabled="cancelling" @click="cancel">
+  <button type="button" class="btn btn-sm" v-tooltip="hint" :disabled="cancelling" @click="cancel">
     <component :is="toClose.length ? GitPullRequestClosed : CircleSlash" />
     Cancel and close
   </button>

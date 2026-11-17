@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { FileCode2, FileText, Link2, Play } from 'lucide-vue-next';
 import type { Artifact } from '../../../src/core/types';
+import { vTooltip } from '../composables/tooltip';
 import { hostname } from '../lib/format';
 
 // A fixed-height preview of any artifact, for strips and the overview. Clicking it emits `open`.
@@ -13,7 +14,7 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
     type="button"
     :class="['thumb', `kind-${artifact.kind}`]"
     :style="{ '--h': `${height ?? 72}px` }"
-    :title="artifact.caption || artifact.name"
+    v-tooltip="artifact.caption || artifact.name"
     @click="emit('open', artifact)"
   >
     <img v-if="artifact.kind === 'image'" :src="artifact.url" :alt="artifact.caption || artifact.name" loading="lazy" />

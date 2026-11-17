@@ -21,14 +21,8 @@ async function open(): Promise<void> {
 </script>
 
 <template>
-  <WhyDisabled :reason="blocked">
-    <button
-      type="button"
-      class="btn btn-ghost btn-sm"
-      :title="blocked ? undefined : `Resume this session in ${name}, in its folder`"
-      :disabled="blocked !== null || opening"
-      @click="open"
-    >
+  <WhyDisabled :hint="`Resume this session in ${name}, in its folder`" :reason="blocked">
+    <button type="button" class="btn btn-ghost btn-sm" :disabled="blocked !== null || opening" @click="open">
       <SquareTerminal />
       {{ opening ? `Opening ${name}…` : `Open in ${name}` }}
     </button>

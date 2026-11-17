@@ -18,6 +18,7 @@ import type { TicketSession } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import { useOverlay } from '../composables/overlay';
 import { useResource } from '../composables/resource';
+import { vTooltip } from '../composables/tooltip';
 import { fetchSessionActivity } from '../lib/api';
 import { tickerLines, type TickerIcon } from '../lib/ticker';
 
@@ -69,7 +70,7 @@ const tone = computed(() => lines.value.at(-1)?.tone);
     v-if="lines.length"
     :class="['ticker', tone]"
     tabindex="0"
-    title="Open the conversation of the agent"
+    v-tooltip="'Open the conversation of the agent'"
     @click="openConversation"
     @keydown.enter.self.prevent="openConversation"
     @keydown.space.self.prevent="openConversation"
@@ -84,7 +85,7 @@ const tone = computed(() => lines.value.at(-1)?.tone);
       >
         <span v-if="line.tone === 'working'" class="spinner" />
         <component :is="ICONS[line.icon]" v-else class="icon" />
-        <span class="label truncate" :title="line.label">{{ line.label }}</span>
+        <span class="label truncate" v-tooltip="line.label">{{ line.label }}</span>
         <span class="time">{{ line.time }}</span>
       </li>
     </TransitionGroup>

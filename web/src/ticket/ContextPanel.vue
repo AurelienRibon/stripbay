@@ -8,6 +8,7 @@ import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
+import { vTooltip } from '../composables/tooltip';
 import { deleteTicket } from '../lib/api';
 import { absoluteTime } from '../lib/time';
 import AgentSection from './AgentSection.vue';
@@ -42,8 +43,8 @@ async function remove(): Promise<void> {
       <h2>Branch</h2>
       <p v-if="ticket.branch" class="value">
         <GitBranch class="icon" />
-        <span class="mono truncate" :title="ticket.branch">{{ ticket.branch }}</span>
-        <CopyButton :text="ticket.branch" title="Copy the branch name" />
+        <span class="mono truncate" v-tooltip="ticket.branch">{{ ticket.branch }}</span>
+        <CopyButton :text="ticket.branch" hint="Copy the branch name" />
       </p>
       <p v-else class="none">No branch yet</p>
     </section>
@@ -54,7 +55,7 @@ async function remove(): Promise<void> {
       <h2>Dates</h2>
       <dl class="dates">
         <dt>Created</dt>
-        <dd :title="absoluteTime(ticket.createdAt)">
+        <dd v-tooltip="absoluteTime(ticket.createdAt)">
           <RelTime :at="ticket.createdAt" />
           <span class="by">by {{ ticket.createdBy === 'user' ? 'you' : 'an agent' }}</span>
         </dd>

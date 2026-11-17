@@ -7,6 +7,7 @@ import RelTime from '../components/RelTime.vue';
 import { requestRefresh } from '../composables/live';
 import { visibleAppOfTicketId } from '../composables/privacy';
 import { attempt } from '../composables/toast';
+import { vTooltip } from '../composables/tooltip';
 import { refreshPrs } from '../lib/api';
 import { PR_STATE_META, prFacts } from '../lib/prs';
 
@@ -57,7 +58,7 @@ watch(
         type="button"
         class="btn btn-ghost btn-sm btn-icon refresh"
         :disabled="refreshing"
-        :title="refreshing ? 'Reading GitHub' : 'Read GitHub again'"
+        v-tooltip="refreshing ? 'Reading GitHub' : 'Read GitHub again'"
         aria-label="Refresh the pull requests"
         @click="refresh"
       >
@@ -89,7 +90,9 @@ watch(
         <p v-if="pr.mergeBlocker" :class="['blocker', pr.fixingSince ? 'tone-amber' : 'tone-red']">
           Approved, not merged: {{ pr.mergeBlocker }}{{ pr.fixingSince ? ', an agent is fixing it' : '' }}
         </p>
-        <p v-if="pr.refreshError" class="stale" :title="pr.refreshError">Could not read GitHub, may be out of date</p>
+        <p v-if="pr.refreshError" class="stale" v-tooltip="pr.refreshError">
+          Could not read GitHub, may be out of date
+        </p>
       </div>
     </article>
 

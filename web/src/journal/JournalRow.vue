@@ -4,6 +4,7 @@ import type { JournalEntry } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
 import CopyButton from '../components/CopyButton.vue';
 import { appOfTicketId } from '../composables/apps';
+import { vTooltip } from '../composables/tooltip';
 import { absoluteTime } from '../lib/time';
 import { clockSeconds } from './lines';
 
@@ -16,11 +17,11 @@ defineEmits<{ toggle: [] }>();
 <template>
   <div :id="`journal-${entry.id}`" :class="['row', entry.kind, { open, linked }]">
     <button type="button" class="line" :aria-expanded="open" @click="$emit('toggle')">
-      <time class="time num" :datetime="entry.at" :title="absoluteTime(entry.at)">{{ clockSeconds(entry.at) }}</time>
+      <time class="time num" :datetime="entry.at" v-tooltip="absoluteTime(entry.at)">{{ clockSeconds(entry.at) }}</time>
       <span class="source" :data-source="entry.source">{{ entry.source }}</span>
       <span class="title truncate">
         {{ entry.title }}
-        <span v-if="entry.count > 1" class="count num" :title="`Since ${absoluteTime(entry.firstAt)}`">
+        <span v-if="entry.count > 1" class="count num" v-tooltip="`Since ${absoluteTime(entry.firstAt)}`">
           x{{ entry.count }}
         </span>
       </span>
@@ -40,7 +41,7 @@ defineEmits<{ toggle: [] }>();
       </p>
       <template v-if="entry.detail">
         <pre class="output">{{ entry.detail }}</pre>
-        <CopyButton :text="entry.detail" label="Copy output" title="Copy what the tools said" class="copy" />
+        <CopyButton :text="entry.detail" label="Copy output" hint="Copy what the tools said" class="copy" />
       </template>
       <p v-else class="nothing">Nothing more to say than the title.</p>
     </div>

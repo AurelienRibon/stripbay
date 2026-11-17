@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronRight } from 'lucide-vue-next';
 import type { ConversationTool } from '../../../src/core/types';
+import { vTooltip } from '../composables/tooltip';
 
 // A tool the agent called: one line, unfolding on the start of its input and output. `running` while the
 // session waits for its result.
@@ -12,7 +13,7 @@ defineProps<{ tool: ConversationTool; running: boolean }>();
     <summary>
       <ChevronRight class="chevron" />
       <span class="name mono">{{ tool.name }}</span>
-      <span class="summary truncate" :title="tool.summary">{{ tool.summary }}</span>
+      <span class="summary truncate" v-tooltip="tool.summary">{{ tool.summary }}</span>
       <span v-if="running" class="running">running</span>
     </summary>
     <pre class="mono">{{ tool.input }}</pre>
