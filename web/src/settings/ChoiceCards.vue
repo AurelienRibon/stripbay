@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string">
-// One choice among a few, each a card with its name, who makes it and what sets it apart, three to a row. A click
-// chooses at once; nothing can be chosen while the last choice saves.
+// One choice among a few, each a card with its name and who makes it on one line, what sets it apart on the next,
+// three to a row. The chosen card stands out by its border and background. A click chooses at once; nothing can be
+// chosen while the last choice saves.
 interface Choice {
   value: T;
   name: string;
@@ -24,12 +25,11 @@ defineEmits<{ choose: [value: T] }>();
       :disabled="saving"
       @click="$emit('choose', choice.value)"
     >
-      <span class="dot" />
-      <span class="name">
-        {{ choice.name }}
+      <span class="heading">
+        <span class="name line">{{ choice.name }}</span>
         <span v-if="choice.by" class="by">{{ choice.by }}</span>
       </span>
-      <span class="pitch">{{ choice.pitch }}</span>
+      <span class="pitch line" :title="choice.pitch">{{ choice.pitch }}</span>
     </button>
   </div>
 </template>
@@ -42,12 +42,11 @@ defineEmits<{ choose: [value: T] }>();
 }
 
 .choice {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 2px;
-  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -73,16 +72,20 @@ defineEmits<{ choose: [value: T] }>();
   cursor: progress;
 }
 
-.dot {
-  grid-row: span 2;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 50%;
+.line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.selected .dot {
-  border: 4px solid var(--accent);
+/* One line only: a maker that does not fit wraps out of sight, the name is never cut for it. */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 5px;
+  height: 1lh;
+  overflow: hidden;
 }
 
 .name {
@@ -90,7 +93,6 @@ defineEmits<{ choose: [value: T] }>();
 }
 
 .by {
-  margin-left: 4px;
   color: var(--ink-3);
   font-size: var(--text-xs);
   font-weight: 500;
