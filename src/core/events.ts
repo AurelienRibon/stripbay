@@ -2,7 +2,7 @@ import { artifactsByEvent } from './artifacts';
 import { callerSessionId, type Caller } from './context';
 import type { Store } from './db';
 import { DocketError } from './errors';
-import type { ActivityItem, Author, EventKind, TicketEvent } from './types';
+import type { ActivityItem, Author, DeniedCall, EventKind, TicketEvent } from './types';
 
 export interface EventInput {
   kind: EventKind;
@@ -31,7 +31,7 @@ export function insertEvent(store: Store, ticketId: string, input: EventInput, c
 // Events of a ticket with an id greater than `afterId`, oldest first.
 export function listEvents(store: Store, ticketId: string, afterId = 0): TicketEvent[] {
   const rows = store.db
-    .query<EventRow, [string, number]>('SELECT * FROM events WHERE ticket_id = ? AND id > ? ORDER BY id')
+    .query<EventRow, [string, number]>(`${SELECT_EVENTS} WHERE e.ticket_id = ? AND e.id > ? ORDER BY e.id`)
     .all(ticketId, afterId);
   return withArtifacts(store, rows, toEvent);
 }
@@ -48,7 +48,7 @@ export function lastEventAt(store: Store, ticketIds: string[]): string | null {
 }
 
 export function getEvent(store: Store, eventId: number): TicketEvent {
-  const rows = store.db.query<EventRow, [number]>('SELECT * FROM events WHERE id = ?').all(eventId);
+  const rows = store.db.query<EventRow, [number]>(`${SELECT_EVENTS} WHERE e.id = ?`).all(eventId);
   const [event] = withArtifacts(store, rows, toEvent);
   if (!event) throw new DocketError('not_found', `Event #${eventId} not found`);
   return event;
@@ -58,7 +58,8 @@ export function getEvent(store: Store, eventId: number): TicketEvent {
 export function listActivity(store: Store, filter: ActivityFilter): ActivityItem[] {
   const rows = store.db
     .query<ActivityRow, [string | null, string | null, number]>(
-      `SELECT e.*, t.title AS ticket_title, t.app AS app FROM events e JOIN tickets t ON t.id = e.ticket_id
+      `SELECT ${EVENT_COLUMNS}, t.title AS ticket_title, t.app AS app
+       FROM ${EVENTS} JOIN tickets t ON t.id = e.ticket_id
        WHERE (? IS NULL OR t.app = ?) ORDER BY e.id DESC LIMIT ?`,
     )
     .all(filter.app ?? null, filter.app ?? null, filter.limit);
@@ -68,6 +69,11 @@ export function listActivity(store: Store, filter: ActivityFilter): ActivityItem
     app: row.app,
   }));
 }
+
+// Each event with the call auto mode refused, when it is the request Docket made of one.
+const EVENT_COLUMNS = 'e.*, d.tool AS denied_tool, d.action AS denied_action, d.allowed AS denied_allowed';
+const EVENTS = 'events e LEFT JOIN denied_calls d ON d.event_id = e.id';
+const SELECT_EVENTS = `SELECT ${EVENT_COLUMNS} FROM ${EVENTS}`;
 
 interface EventRow {
   id: number;
@@ -80,6 +86,9 @@ interface EventRow {
   created_at: string;
   handled_at: string | null;
   handled_by: Author | null;
+  denied_tool: string | null;
+  denied_action: string | null;
+  denied_allowed: number | null; // 0 or 1, null without a verdict
 }
 
 interface ActivityRow extends EventRow {
@@ -109,5 +118,12 @@ function toEvent(row: EventRow, artifacts: TicketEvent['artifacts']): TicketEven
     artifacts,
     createdAt: row.created_at,
     handled: row.handled_at && row.handled_by ? { at: row.handled_at, by: row.handled_by } : null,
+    denied: deniedCall(row),
   };
+}
+
+function deniedCall(row: EventRow): DeniedCall | null {
+  if (row.denied_tool === null || row.denied_action === null) return null;
+  const allowed = row.denied_allowed === null ? null : row.denied_allowed === 1;
+  return { tool: row.denied_tool, action: row.denied_action, allowed };
 }

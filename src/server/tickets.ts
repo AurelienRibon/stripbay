@@ -17,7 +17,7 @@ import {
   updateTicket,
   type TicketFilter,
 } from '../core/tickets';
-import { TICKET_STATUSES, TICKET_TYPES, type TicketEvent } from '../core/types';
+import { REQUEST_VERDICTS, TICKET_STATUSES, TICKET_TYPES, type RequestVerdict, type TicketEvent } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { guarded, json, type ServerContext } from './http';
 import { parseNewEntry, parseNewTicketRequest, parseTicketMove, parseTicketPatch } from './input';
@@ -67,23 +67,26 @@ export function ticketRoutes(ctx: ServerContext) {
       ),
     },
     // The owner did what an agent requested, or says why not. The body is the comment he leaves with it, as for
-    // an entry, its title empty when he has nothing to say.
+    // an entry, its title empty when he has nothing to say. ?verdict=allowed|refused: what he says of the call
+    // auto mode refused, when the request is of one.
     '/api/requests/:id/handle': {
-      POST: guarded(ctx, async (req: BunRequest<'/api/requests/:id/handle'>) =>
-        json(handleAsOwner(store, Number(req.params.id), await parseNewEntry(req))),
-      ),
+      POST: guarded(ctx, async (req: BunRequest<'/api/requests/:id/handle'>) => {
+        const verdict = new URL(req.url).searchParams.get('verdict');
+        const parsed = verdict === null ? null : parseEnum(verdict, REQUEST_VERDICTS, 'verdict');
+        return json(handleAsOwner(store, Number(req.params.id), await parseNewEntry(req), parsed));
+      }),
     },
   };
 }
 
 // The owner's words are a comment written just before the request is handled, in one write: the claim of the
 // agent tells it both at once.
-function handleAsOwner(store: Store, requestId: number, words: NewEntry): TicketEvent {
+function handleAsOwner(store: Store, requestId: number, words: NewEntry, verdict: RequestVerdict | null): TicketEvent {
   return writeTx(store, () => {
     const request = getEvent(store, requestId);
     const said = words.title.trim() !== '' || (words.attachments ?? []).length > 0;
     if (said && isOpenRequest(request)) addEntry(store, request.ticketId, { ...words, kind: 'comment' }, USER);
-    return handleRequest(store, requestId, USER);
+    return handleRequest(store, requestId, USER, '', verdict);
   });
 }
 

@@ -274,7 +274,19 @@ export interface TicketEvent {
   artifacts: Artifact[];
   createdAt: string;
   handled: RequestEnd | null; // of a request: how it ended, null while it calls for the owner
+  denied: DeniedCall | null; // of a request Docket made for the agent: the call auto mode refused it
 }
+
+// A tool call the auto mode of Claude Code refused to an agent, and what the owner said of it.
+export interface DeniedCall {
+  tool: string; // Bash, Write, mcp__...
+  action: string; // what tells the call apart: the command of Bash, the JSON input of any other tool
+  allowed: boolean | null; // the owner's verdict, null while he gave none
+}
+
+// What the owner says of a denied call: allowed, its session makes it again and it goes through.
+export const REQUEST_VERDICTS = ['allowed', 'refused'] as const;
+export type RequestVerdict = (typeof REQUEST_VERDICTS)[number];
 
 // The end of a request: the owner did what it asked or said why not, or the agent no longer needs him.
 export interface RequestEnd {
@@ -514,11 +526,22 @@ export interface UpdateStatus {
 // approved: review → done, left out when it says nothing and Docket has a pull request to merge for it.
 // sent back: review → todo. answered: blocked → todo with a comment.
 // handled: the owner ended a request of the agent, with or without words.
+// requested: Docket made a request for the agent, of a call auto mode refused it.
+// allowed / refused: the owner's verdict on such a call.
 // dropped: any → dropped. status: any other status change. comment: the owner's words alone.
 // merged / merge blocked: what Docket did with a pull request of an approved ticket.
 // ci failed / conflict / feedback: what Docket read on GitHub about a pull request of the ticket.
 export type OwnerActionKind =
-  'approved' | 'sent back' | 'answered' | 'handled' | 'dropped' | 'status' | 'comment' | PrEventKind;
+  | 'approved'
+  | 'sent back'
+  | 'answered'
+  | 'handled'
+  | 'requested'
+  | RequestVerdict
+  | 'dropped'
+  | 'status'
+  | 'comment'
+  | PrEventKind;
 
 // What Docket journals about a pull request, on its tickets.
 export type PrEventKind = 'merged' | 'merge blocked' | 'ci failed' | 'conflict' | 'feedback';

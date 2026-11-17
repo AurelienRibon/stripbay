@@ -210,6 +210,42 @@ describe('HTTP API', () => {
     await api('DELETE', '/api/apps/there');
   });
 
+  test('asks the owner about the call auto mode refused a session, and lets it through once he allowed it', async () => {
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With a refused call' });
+    addEntry(store, id, { kind: 'progress', title: 'Started' }, agent('hooked'));
+    const call = { session_id: 'hooked', tool_name: 'Bash', tool_input: { command: 'pm2 restart api' } };
+    const post = (path: string, body: object) =>
+      fetch(`${base}${path}`, { method: 'POST', body: JSON.stringify(body) });
+
+    expect((await post('/api/hooks/before-call', call)).status).toBe(204);
+    const denied = await post('/api/hooks/denied-call', { ...call, reason: '[Remote Shell Writes]' });
+    expect(denied.status).toBe(204);
+    expect((await post('/api/hooks/denied-call', { hook_event_name: 'PermissionDenied' })).status).toBe(204);
+    const { events } = await api<TicketDetail>('GET', `/api/tickets/${id}`);
+    const request = events.at(-1);
+    expect(request).toMatchObject({ kind: 'request', title: 'Allow the command: pm2 restart api', handled: null });
+    expect(events.filter((event) => event.kind === 'request')).toHaveLength(1);
+
+    const comment = { kind: 'comment', title: '' };
+    const wrong = await post(`/api/requests/${request?.id}/handle?verdict=maybe`, comment);
+    expect(wrong.status).toBe(400);
+    const handled = await api<TicketEvent>('POST', `/api/requests/${request?.id}/handle?verdict=allowed`, comment);
+    expect(handled).toMatchObject({ handled: { by: 'user' }, denied: { allowed: true } });
+    const after = await api<TicketDetail>('GET', `/api/tickets/${id}`);
+    expect(after.events.at(-1)).toMatchObject({
+      kind: 'system',
+      title: 'Request allowed: Allow the command: pm2 restart api',
+    });
+
+    const allowed = await post('/api/hooks/before-call', call);
+    expect(await allowed.json()).toMatchObject({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' },
+    });
+    const other = { ...call, tool_input: { command: 'pm2 delete api' } };
+    expect((await post('/api/hooks/before-call', other)).status).toBe(204);
+    await api('DELETE', `/api/tickets/${id}`);
+  });
+
   test('handles the request of an agent, with the comment the owner leaves or none', async () => {
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With requests' });
     const worded = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket' }, agent('s1'));

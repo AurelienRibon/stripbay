@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import type { TicketStatus } from '../../../src/core/types';
+import type { RequestVerdict, TicketStatus } from '../../../src/core/types';
 import { useAttachments } from '../composables/attachments';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
@@ -14,13 +14,15 @@ import PendingFiles from './PendingFiles.vue';
 
 // Writes a user comment (markdown, pasted or dropped files), then optionally moves the ticket to
 // `then`: answering a question or sending work back both reopen it as todo for an agent.
-// With `handles`, it ends a request of the agent instead, with the comment or with nothing written.
+// With `handles`, it ends a request of the agent instead, with the comment or with nothing written. With
+// `refuseLabel` too, the request is of a call auto mode refused: sending allows it, a second button refuses.
 const props = defineProps<{
   ticketId: string;
   submitLabel: string;
   placeholder: string;
   then?: TicketStatus;
   handles?: number; // id of the request sending handles
+  refuseLabel?: string;
   requireText?: boolean;
   autofocus?: boolean;
   rows?: number;
@@ -50,13 +52,13 @@ onMounted(() => {
   if (props.autofocus) field.value?.focus();
 });
 
-async function send(): Promise<void> {
+async function send(verdict: RequestVerdict | null = props.refuseLabel ? 'allowed' : null): Promise<void> {
   if (!canSend.value) return;
   sending.value = true;
   const attached = files.value;
   const comment = written.value ? commentEntry(text.value, attached) : null;
   const posted = await attempt(async () => {
-    if (props.handles !== undefined) await handleRequest(props.handles, comment, attached);
+    if (props.handles !== undefined) await handleRequest(props.handles, comment, attached, verdict);
     else if (comment) await addEntry(props.ticketId, comment, attached);
     if (props.then) await updateTicket(props.ticketId, { status: props.then });
     return true;
@@ -78,7 +80,7 @@ function onFocusOut(event: FocusEvent): void {
   <form
     ref="form"
     :class="['composer', { dragging, collapsed: !expanded }]"
-    @submit.prevent="send"
+    @submit.prevent="send()"
     @focusin="focused = true"
     @focusout="onFocusOut"
     @dragover.prevent="dragging = true"
@@ -93,8 +95,8 @@ function onFocusOut(event: FocusEvent): void {
       :placeholder="placeholder"
       :aria-label="placeholder"
       @paste="attachments.onPaste"
-      @keydown.meta.enter.prevent="send"
-      @keydown.ctrl.enter.prevent="send"
+      @keydown.meta.enter.prevent="send()"
+      @keydown.ctrl.enter.prevent="send()"
     />
 
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
@@ -104,6 +106,9 @@ function onFocusOut(event: FocusEvent): void {
       <DictateButton :dictation="dictation" />
       <span class="hint">Markdown. Paste or drop images.</span>
       <slot name="extra" />
+      <button v-if="refuseLabel" type="button" class="btn btn-sm" :disabled="!canSend" @click="send('refused')">
+        {{ refuseLabel }}
+      </button>
       <button type="submit" class="btn btn-sm btn-primary" :disabled="!canSend">
         {{ submitLabel }}
         <kbd class="on-primary">⌘↵</kbd>

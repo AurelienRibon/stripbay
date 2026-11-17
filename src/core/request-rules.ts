@@ -1,8 +1,15 @@
-import type { TicketEvent } from './types';
+import type { RequestVerdict, TicketEvent } from './types';
 
 // What tells a request and its end apart in a timeline, for the core, the CLI and the UI alike.
 
-const HANDLED = 'Request handled: ';
+// How a request ended: handled, or with the owner's verdict on a call auto mode refused.
+export type RequestEnding = 'handled' | RequestVerdict;
+
+const ENDINGS: Record<RequestEnding, string> = {
+  handled: 'Request handled: ',
+  allowed: 'Request allowed: ',
+  refused: 'Request refused: ',
+};
 
 // A request still calling for the owner.
 export function isOpenRequest(event: TicketEvent): boolean {
@@ -10,11 +17,16 @@ export function isOpenRequest(event: TicketEvent): boolean {
 }
 
 // The title of the system event that journals the end of a request.
-export function handledTitle(request: TicketEvent): string {
-  return `${HANDLED}${request.title}`;
+export function endedTitle(request: TicketEvent, ending: RequestEnding): string {
+  return `${ENDINGS[ending]}${request.title}`;
 }
 
-// The title of the request an event says was handled, null for any other event.
-export function handledRequestTitle(event: TicketEvent): string | null {
-  return event.kind === 'system' && event.title.startsWith(HANDLED) ? event.title.slice(HANDLED.length) : null;
+// The request an event says ended, and how. Null for any other event.
+export function endedRequest(event: TicketEvent): { title: string; ending: RequestEnding } | null {
+  if (event.kind !== 'system') return null;
+  for (const ending of ['handled', 'allowed', 'refused'] as const) {
+    const prefix = ENDINGS[ending];
+    if (event.title.startsWith(prefix)) return { title: event.title.slice(prefix.length), ending };
+  }
+  return null;
 }

@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { chmodSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { hookSettings } from '../src/claude/hooks';
 import { claudeLauncher } from '../src/claude/launcher';
 import type { LaunchRequest } from '../src/core/launch';
 import { tempDir } from './helpers';
 
 const SESSION = 'ab12cd34-0000-4000-8000-000000000000';
+const SERVER = 'http://127.0.0.1:7878';
 const AGENTS = [{ sessionId: 'an-interactive-session' }, { id: 'ab12cd34', sessionId: SESSION }];
 
 const previous = { claude: process.env.DOCKET_CLAUDE, key: process.env.ANTHROPIC_API_KEY };
@@ -45,69 +47,74 @@ describe('claude', () => {
   test('starts a background session in the folder and returns its session id', async () => {
     const dir = fakeClaude('backgrounded · ab12cd34 · stoic-1\n  claude attach ab12cd34    open in this terminal\n');
     const asked = request();
-    expect(await claudeLauncher().launch(asked)).toBe(SESSION);
+    expect(await claudeLauncher(SERVER).launch(asked)).toBe(SESSION);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
-      '--bg --model claude-sonnet-5-5 --effort low --permission-mode auto --disallowedTools AskUserQuestion ' +
-        'ScheduleWakeup Workflow ReportFindings SendFeedback PushNotification -- Work on STOIC-1\nagents --json\n',
+      `--bg --model claude-sonnet-5-5 --effort low --permission-mode auto --settings ${hookSettings(SERVER)} ` +
+        '--disallowedTools AskUserQuestion ScheduleWakeup Workflow ReportFindings SendFeedback PushNotification ' +
+        '-- Work on STOIC-1\nagents --json\n',
     );
     expect(readFileSync(join(dir, 'cwd'), 'utf8').split('\n')[0]).toBe(asked.cwd);
   });
 
   test('removes a background session by its job id, and leaves one no longer listed', async () => {
     const dir = fakeClaude('removed ab12cd34\n');
-    await claudeLauncher().remove(SESSION);
-    await claudeLauncher().remove('gone-session');
+    await claudeLauncher(SERVER).remove(SESSION);
+    await claudeLauncher(SERVER).remove('gone-session');
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('agents --json --all\nrm ab12cd34\nagents --json --all\n');
   });
 
   test('fails with why Claude Code removes no session', async () => {
     fakeClaude('Not removing ab12cd34: its worktree has unpushed commits', 1);
-    expect(claudeLauncher().remove(SESSION)).rejects.toThrow('its worktree has unpushed commits');
+    expect(claudeLauncher(SERVER).remove(SESSION)).rejects.toThrow('its worktree has unpushed commits');
   });
 
   test('keeps an API key of the server away from Claude Code', async () => {
     process.env.ANTHROPIC_API_KEY = 'sk-test';
     const dir = fakeClaude('backgrounded · ab12cd34 · stoic-1\n');
-    await claudeLauncher().launch(request());
+    await claudeLauncher(SERVER).launch(request());
     expect(readFileSync(join(dir, 'env'), 'utf8')).toBe('key=\nkey=\n');
   });
 
   test('stops a background session by its job id', async () => {
     const dir = fakeClaude('stopped ab12cd34\n');
-    await claudeLauncher().stop('ab12cd34');
+    await claudeLauncher(SERVER).stop('ab12cd34');
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('stop ab12cd34\n');
     fakeClaude("No job matching 'ab12cd34'. Run 'claude agents' to list running sessions.", 1);
-    expect(claudeLauncher().stop('ab12cd34')).rejects.toThrow("No job matching 'ab12cd34'");
+    expect(claudeLauncher(SERVER).stop('ab12cd34')).rejects.toThrow("No job matching 'ab12cd34'");
   });
 
   test('wakes a background session up without any option, under the id it has', async () => {
     const dir = fakeClaude('note: woke session ab12cd34 with its saved options\nbackgrounded · ab12cd34 · stoic-1\n');
     const cwd = realpathSync(tempDir());
-    await claudeLauncher().resume({ sessionId: SESSION, cwd, prompt: 'Listen again' });
+    await claudeLauncher(SERVER).resume({ sessionId: SESSION, cwd, prompt: 'Listen again' });
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
       `agents --json --all\n--bg --resume ${SESSION} -- Listen again\nagents --json\n`,
     );
     expect(readFileSync(join(dir, 'cwd'), 'utf8').split('\n')[1]).toBe(cwd);
   });
 
-  test('resumes in auto mode a session that only ran in a terminal, and removes a copy Claude Code started', async () => {
+  test('resumes in auto mode, with its hooks, a session that only ran in a terminal, and removes a copy Claude Code started', async () => {
     const dir = fakeClaude('note: this started a copy as ab12cd34\nbackgrounded · ab12cd34\n');
     const request = { sessionId: 'an-interactive-session', cwd: realpathSync(tempDir()), prompt: 'Listen again' };
-    expect(claudeLauncher().resume(request)).rejects.toThrow('started a copy of the session');
+    expect(claudeLauncher(SERVER).resume(request)).rejects.toThrow('started a copy of the session');
     await Bun.sleep(200);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
-      'agents --json --all\n--bg --resume an-interactive-session --permission-mode auto -- Listen again\n' +
-        'agents --json\nrm ab12cd34\n',
+      'agents --json --all\n--bg --resume an-interactive-session --permission-mode auto ' +
+        `--settings ${hookSettings(SERVER)} -- Listen again\nagents --json\nrm ab12cd34\n`,
     );
   });
 
   test('fails with what Claude Code says, or that it is missing', async () => {
     fakeClaude('Workspace not trusted. Run `claude` in /tmp/app once and accept the trust prompt, then retry.', 1);
-    expect(claudeLauncher().launch(request())).rejects.toThrow('Workspace not trusted. Run `claude` in /tmp/app once');
+    expect(claudeLauncher(SERVER).launch(request())).rejects.toThrow(
+      'Workspace not trusted. Run `claude` in /tmp/app once',
+    );
     fakeClaude('Nothing to see here');
-    expect(claudeLauncher().launch(request())).rejects.toThrow('started no background session: Nothing to see here');
+    expect(claudeLauncher(SERVER).launch(request())).rejects.toThrow(
+      'started no background session: Nothing to see here',
+    );
     process.env.DOCKET_CLAUDE = join(tempDir(), 'missing-claude');
-    expect(claudeLauncher().launch(request())).rejects.toThrow();
+    expect(claudeLauncher(SERVER).launch(request())).rejects.toThrow();
   });
 });
 
