@@ -8,6 +8,8 @@ import RelTime from '../components/RelTime.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import TagChip from '../components/TagChip.vue';
 import { appOfTicketId, tagColor } from '../composables/apps';
+import { prTipOf } from '../composables/prTip';
+import { vTooltip } from '../composables/tooltip';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { STATUS_META } from '../lib/meta';
 import ClampedNote from './ClampedNote.vue';
@@ -22,6 +24,7 @@ const app = computed(() => appOfTicketId(props.event.ticketId));
 const who = computed(() => ({ user: 'by you', agent: 'by an agent', docket: '' })[props.event.author]);
 // What Docket journals of a pull request opens with its link: the title takes it, the words written there follow.
 const news = computed(() => splitNewsBody(props.event.body));
+const prTip = computed(() => prTipOf(news.value.url));
 </script>
 
 <script lang="ts">
@@ -62,9 +65,15 @@ function isStatus(value: string): value is TicketStatus {
         <span class="by">{{ who }}</span>
       </template>
       <template v-else>
-        <a v-if="news.url" :href="news.url" target="_blank" rel="noopener noreferrer" class="linked">{{
-          event.title
-        }}</a>
+        <a
+          v-if="news.url"
+          v-tooltip="prTip"
+          :href="news.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="linked"
+          >{{ event.title }}</a
+        >
         <template v-else>{{ shortIds(event.title) }}</template>
         <span v-if="who" class="by">{{ who }}</span>
       </template>

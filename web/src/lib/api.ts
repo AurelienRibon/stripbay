@@ -14,6 +14,7 @@ import type {
   LiveSession,
   NewApp,
   NewTicket,
+  PrBrief,
   RequestVerdict,
   SessionActivity,
   TerminalApp,
@@ -128,6 +129,11 @@ export function fetchTicketBrief(id: string): Promise<TicketBrief> {
 
 export function fetchEventBrief(id: number): Promise<EventBrief> {
   return request('GET', `/api/events/${id}/brief`);
+}
+
+// Read from GitHub as it is asked: it takes a moment.
+export function fetchPrBrief(url: string): Promise<PrBrief> {
+  return request('GET', `/api/prs/brief?url=${encodeURIComponent(url)}`);
 }
 
 export function fetchActivity(limit: number): Promise<ActivityItem[]> {

@@ -2,11 +2,12 @@
 import { Download, ExternalLink, FileCode2, Link2 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Artifact } from '../../../src/core/types';
+import { prTipOf } from '../composables/prTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname, injectNonBreakingSpaces } from '../lib/format';
 
 // The evidence attached to one journal entry, rendered where it belongs: pictures to look at,
-// videos to play, reports to open, files to download, links to follow.
+// videos to play, reports to open, files to download, links to follow (a pull request tells more on hover).
 const props = defineProps<{ artifacts: Artifact[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
@@ -63,6 +64,7 @@ const others = computed(() =>
           :rel="item.kind === 'link' ? 'noopener noreferrer' : undefined"
           :download="item.kind === 'file' ? item.name : undefined"
           class="other"
+          v-tooltip="item.kind === 'link' ? prTipOf(item.url) : undefined"
         >
           <Link2 v-if="item.kind === 'link'" />
           <Download v-else />
