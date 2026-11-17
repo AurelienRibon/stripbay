@@ -20,8 +20,12 @@ export interface NoWorkBranch {
 }
 
 // The branch the folder is on, when a pull request can be opened from it: a branch of its own, with commits
-// the default branch of origin does not have.
-export async function readWorkBranch(cwd: string): Promise<WorkBranch | NoWorkBranch> {
+// the default branch of origin does not have. `merged`: the commits pull requests already merged ended on. A
+// branch still on one of them was squashed into the default branch, and has nothing more to deliver.
+export async function readWorkBranch(
+  cwd: string,
+  merged: ReadonlySet<string> = new Set(),
+): Promise<WorkBranch | NoWorkBranch> {
   const root = await git(cwd, 'rev-parse', '--show-toplevel').catch(() => null);
   if (!root) return { why: 'this folder is in no git repository' };
   const name = await git(root, 'branch', '--show-current');
@@ -32,7 +36,9 @@ export async function readWorkBranch(cwd: string): Promise<WorkBranch | NoWorkBr
   if (!base) return { why: 'origin has no default branch' };
   if (base === `origin/${name}`) return { why: `the checkout is on the default branch ${name}` };
   const ahead = Number(await git(root, 'rev-list', '--count', `${base}..HEAD`));
-  return ahead > 0 ? { root, name, remote } : { why: `the branch ${name} has no commit of its own` };
+  if (ahead === 0) return { why: `the branch ${name} has no commit of its own` };
+  const head = await git(root, 'rev-parse', 'HEAD');
+  return merged.has(head) ? { why: `the branch ${name} is merged already` } : { root, name, remote };
 }
 
 // Paths with changes that are in no commit: modified, staged, or new and not ignored.
