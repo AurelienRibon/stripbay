@@ -65,6 +65,11 @@ is repeated. It ends by itself after 30 minutes with nothing happening while the
 they are all closed and the user had a few minutes to add a word (an approved ticket may have more steps than its
 PR: a deploy, a check, a question): do not start it again then, the user resumes you.
 
+Words of the user that ask for anything (a fix, a deploy, a message to draft, a folder to open, an answer), even
+on a closed ticket: the ticket goes to doing before you start (`docket status <id> doing`, unless Docket did it),
+and `docket done` with a new summary once it is over, so they know without watching. Words that ask nothing
+(thanks, goodbye): the ticket stays as it is.
+
 Docket watches your PRs, tells you through the claim what GitHub says of them (a red CI with its log, a conflict,
 a review with its threads) and removes worktree and branches after the merge: no other watch, no `gh` to follow
 a PR, no PushNotification.
