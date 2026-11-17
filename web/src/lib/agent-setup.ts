@@ -61,12 +61,6 @@ export function effortLabel(effort: string): string {
   return known ? EFFORT_LABELS[known] : effort;
 }
 
-// The effort's hue on the slider, ink for a level Claude Code may add later.
-export function effortColor(effort: string): string {
-  const known = AGENT_EFFORTS.find((level) => level === effort);
-  return known ? EFFORT_COLORS[known] : 'var(--ink-3)';
-}
-
 // Short enough for three in a row: the model family then the effort ("Opus High"), the full name in a tooltip.
 export function setupLabel(setup: AgentLaunch): string {
   return `${modelFamily(setup.model)} ${EFFORT_LABELS[setup.effort]}`;

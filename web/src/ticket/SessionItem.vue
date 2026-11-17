@@ -4,13 +4,12 @@ import { computed } from 'vue';
 import { resumeCommand } from '../../../src/core/resume-rules';
 import type { TicketDetail, TicketSession } from '../../../src/core/types';
 import AgentDot from '../components/AgentDot.vue';
-import ClaudeMark from '../components/ClaudeMark.vue';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
 import { terminal } from '../composables/terminal';
 import { vTooltip } from '../composables/tooltip';
-import { effortColor, effortLabel, modelName, modelTone } from '../lib/agent-setup';
+import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { liveStatus } from '../lib/live-status';
 import { sessionPresence } from '../lib/presence';
 import DeleteAgent from './DeleteAgent.vue';
@@ -21,7 +20,7 @@ import { sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, while it runs the
-// model and effort it thinks with (each in its own color), its state, the API error it stopped on if any, whether
+// model (in its color) and effort it thinks with, its state, the API error it stopped on if any, whether
 // it hears the owner (the dot, and a line in words). Then its actions, one per line, in three groups by what they change:
 // reading or opening its conversation (nothing), driving it in the background (the agent, and the ticket it
 // holds), deleting it. Each tooltip says what happens behind the button; one that cannot run is greyed out, its
@@ -47,12 +46,8 @@ const copyHint = computed(
     <div class="who">
       <p class="name" v-tooltip="session.sessionId">{{ sessionLabel(session) }}</p>
       <p v-if="setup" class="setup">
-        <span :class="['model', modelTone(setup.model)]" v-tooltip="setup.model">
-          <ClaudeMark />{{ modelName(setup.model) }}
-        </span>
-        <span v-if="setup.effort" class="effort" :style="{ color: effortColor(setup.effort) }">
-          {{ effortLabel(setup.effort) }} effort
-        </span>
+        <span :class="['model', modelTone(setup.model)]" v-tooltip="setup.model">{{ modelName(setup.model) }}</span>
+        <span v-if="setup.effort">{{ effortLabel(setup.effort) }} effort</span>
       </p>
       <p class="state">
         <AgentDot v-if="presence" :presence="presence" />
@@ -188,21 +183,8 @@ const copyHint = computed(
 }
 
 .model {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   color: var(--tone);
   font-weight: 600;
-}
-
-.effort {
-  font-weight: 500;
-}
-
-.model svg {
-  flex: none;
-  width: 10px;
-  height: 10px;
 }
 
 .actions {
