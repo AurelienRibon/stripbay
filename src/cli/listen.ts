@@ -247,7 +247,10 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
     'Auto mode refused you that call, and Docket asked the owner to allow it: no docket request of your own.',
     'Carry on with the rest. His verdict comes here: never make the call another way in the meantime.',
   ],
-  allowed: ['Make the very same call again, unchanged: it goes through now, for your session on this ticket.'],
+  allowed: [
+    'The owner allowed it in Docket: make the very same call again, unchanged.',
+    'A hook of Docket lets it through for your session on this ticket, whatever auto mode said of it before.',
+  ],
   refused: ['Do not make that call, nor a variant of it. Go on without it, or docket blocked if you cannot.'],
   comment: OWNER_WORDS,
   dropped: [

@@ -87,6 +87,11 @@ minute on a ticket: each action is a notification, in the middle of its work too
   the rest makes a request (`docket request`): the ticket stays where it is and shows a raised hand, in the lists
   and in Needs you. The owner handles it there, with a word or not, and the claim tells the agent. Or he lets the
   agent do it from its session, and the agent closes its request itself (`--close`).
+- A tool call that the auto mode of Claude Code refuses to an agent Docket launched becomes such a request by
+  itself, with the exact call and why it was refused: Allow lets that very call through when the agent makes it
+  again, for that session while the ticket is open, and Refuse tells it to go on without. Auto mode decides
+  everything else as before. Docket hears of the calls through the hooks it gives the sessions it launches, which
+  post them to the server: a session started in a terminal has none.
 - It remembers what it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing,
   prints no ticket again and leaves a ticket in review or blocked where it is.
 - It ends once every ticket is closed, or after 30 minutes with nothing happening on tickets that all wait for the
