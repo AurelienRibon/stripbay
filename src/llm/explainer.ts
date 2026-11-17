@@ -43,11 +43,12 @@ Return four fields:
 the API on the production box after pulling the latest code". The effect, not the syntax: name the machine, \
 service, repository or data it touches. No final period.
 - purpose: why the agent makes this call now, in one sentence, taken from its last messages: what it is trying \
-to get done for the ticket. Empty when the messages do not tell: never guess.
-- risk: what the owner should know before saying yes, in one or two short sentences: what the call changes that \
-is hard to undo, or that reaches beyond the agent's working folder (another machine, production, a shared \
-service, money, messages sent to people, credentials, deleted data, elevated rights). Say what could concretely \
-go wrong with this call. Empty when it only reads, or changes nothing that matters.
+to get done for the ticket. Empty when the messages do not tell: never guess, never write that you cannot tell.
+- risk: what the owner should know before saying yes, in two short sentences at most, the worst first: what the \
+call changes that is hard to undo, or that reaches beyond the agent's working folder (another machine, \
+production, a shared service, money, messages sent to people, credentials, deleted data, elevated rights). Say \
+what could concretely go wrong with this call, from what it shows: no supposition about what happened before \
+it. Empty when it only reads, or changes nothing that matters.
 - steps: when the call chains several actions (commands joined by && or ; or pipes, an inline script, a command \
 run on another machine through ssh or a wrapper script), each action in order: "code" is that part of the call \
 exactly as written, "does" is what it does in a few plain words. Eight at most, trivial ones grouped. Empty when \
@@ -68,7 +69,7 @@ Write in the language of the ticket title, for someone who knows their project b
 shell: no flag names in summary, purpose and risk.`;
 
 function describe(brief: CallBrief): string {
-  const recent = brief.recent.flatMap(messageLine).join('\n') || '(none could be read)';
+  const recent = brief.recent.flatMap(messageLine).join('\n') || '(none)';
   return `Ticket the agent works on: ${brief.ticket.id} ${brief.ticket.title}
 Tool called: ${brief.tool}
 
