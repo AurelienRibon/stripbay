@@ -37,6 +37,17 @@ function pick(key: string): void {
   quickAdd.value?.focus();
 }
 
+// Tab and Shift+Tab step through the apps from anywhere in the dialog, the text field included.
+function onTab(event: KeyboardEvent): void {
+  const apps = visibleApps.value;
+  if (apps.length < 2 || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  const step = event.shiftKey ? -1 : 1;
+  const index = apps.findIndex((candidate) => candidate.key === app.value);
+  const next = apps[(index + step + apps.length) % apps.length];
+  if (next) pick(next.key);
+}
+
 function onCreated(ticket: TicketDetail): void {
   chosenApp.value = null;
   overlay.close();
@@ -54,11 +65,11 @@ function appOnScreen(): string {
 
 <template>
   <ModalDialog :open="open" label="New ticket" keep @close="overlay.close()">
-    <div class="new">
+    <div class="new" @keydown.tab="onTab">
       <p v-if="!visibleApps.length" class="notice">
         Register an app first: <code>docket app add &lt;key&gt; --name &lt;Name&gt; --prefix &lt;P&gt;</code>
       </p>
-      <div class="apps" role="radiogroup" aria-label="App">
+      <div class="apps" role="radiogroup" aria-label="App" aria-keyshortcuts="Tab Shift+Tab">
         <button
           v-for="candidate in visibleApps"
           :key="candidate.key"
@@ -71,6 +82,7 @@ function appOnScreen(): string {
           <AppDot :color="candidate.color" />
           {{ candidate.name }}
         </button>
+        <span v-if="visibleApps.length > 1" class="switch-hint" aria-hidden="true"><kbd>Tab</kbd> switch app</span>
       </div>
       <QuickAdd v-if="app" ref="quickAdd" :app-key="app" stacked @created="onCreated" />
     </div>
@@ -89,6 +101,15 @@ function appOnScreen(): string {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.switch-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
 }
 
 .app {
