@@ -18,7 +18,7 @@ function saveKey(apiKey: string | null): Promise<boolean> {
 </script>
 
 <template>
-  <SettingsCard title="Ticket rewrite and detection" :state="{ label: on ? 'On' : 'Off', on }">
+  <SettingsCard title="Ticket rewrite" :state="{ label: on ? 'On' : 'Off', on }">
     <template #icon><WandSparkles /></template>
     <template #intro>Sonnet turns what you typed into a ticket, with its type and priority.</template>
 
