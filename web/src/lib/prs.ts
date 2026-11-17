@@ -26,14 +26,18 @@ export const PR_STATE_META: Record<PrState, Fact & { icon: LucideIcon }> = {
   unknown: { label: 'Not read yet', tone: 'muted', icon: GitPullRequest },
 };
 
+type PrStanding = Pick<PullRequest, 'state' | 'checks' | 'review' | 'mergeable'> &
+  Partial<Pick<PullRequest, 'ciFixingSince'>>;
+
 // Most urgent first: what a single indicator shows for several pull requests.
 const URGENCY: Tone[] = ['red', 'amber', 'green', 'muted', 'violet'];
 
 const RECHECKING: Fact = { label: 'Checking for conflicts', tone: 'amber', working: true };
 const FIXING_CI: Fact = { label: 'Fixing CI', tone: 'amber', working: true };
 
-// CI, reviews and conflicts of a pull request still to merge. Nothing once it is merged or closed.
-export function prFacts(pr: PullRequest): Fact[] {
+// CI, reviews and conflicts of a pull request still to merge. Nothing once it is merged or closed. A brief read
+// from GitHub (PrBrief) has them too, without what Docket knows of an agent fixing its CI.
+export function prFacts(pr: PrStanding): Fact[] {
   if (pr.state !== 'open' && pr.state !== 'draft') return [];
   const facts: Fact[] = [];
   if (pr.checks === 'passing') facts.push({ label: 'CI passing', tone: 'green' });

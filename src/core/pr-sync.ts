@@ -33,7 +33,7 @@ import {
   stopCiFixing,
   type PrSnapshot,
 } from './prs';
-import type { JournalKind, PrCheck } from './types';
+import type { JournalKind, PrBrief, PrCheck } from './types';
 
 // A repository on the host: github.com, acme/stoic.
 export type RepoRef = Pick<PrRef, 'host' | 'repo'>;
@@ -47,6 +47,8 @@ export interface PrHost {
   // Gives the pull request another title and description.
   edit(pr: PrRef, message: PrMessage): Promise<void>;
   view(pr: PrRef): Promise<PrSnapshot>;
+  // A quick read of what its link shows on hover.
+  brief(pr: PrRef): Promise<PrBrief>;
   // Squashed into one commit named after the pull request, remote branch deleted. Refused by the host when
   // the head of `read` is not the last commit anymore.
   merge(pr: PrRef, read: PrSnapshot): Promise<void>;
@@ -77,7 +79,7 @@ export async function closePr(store: Store, host: PrHost, url: string): Promise<
   const pr = parsePrUrl(url);
   const known = getPr(store, url);
   if (!pr || !known || !isUnmerged(known)) return;
-  const failure = await host.close(pr).then(() => null, reason);
+  const failure = await host.close(pr).then(() => null, hostFailure);
   writeTx(store, () => {
     if (failure === null) markClosed(store, pr.url);
     if (failure === null) journal(store, pr, closedTitle(pr.number));
@@ -92,16 +94,16 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
   try {
     snapshot = await host.view(pr);
   } catch (error) {
-    saveRefreshError(store, url, reason(error));
+    saveRefreshError(store, url, hostFailure(error));
     const ticketId = getPr(store, url)?.links[0]?.ticketId;
-    const title = `PR #${pr.number} not read: ${reason(error)}`;
+    const title = `PR #${pr.number} not read: ${hostFailure(error)}`;
     recordJournal(store, { source: 'prs', kind: 'problem', title, detail: failureDetail(error), ticketId });
     return;
   }
   const logs = await failedLogs(store, host, pr, snapshot);
   const ready = writeTx(store, () => recordSnapshot(store, pr, snapshot, logs));
   if (!ready) return;
-  const failure = await host.merge(pr, snapshot).then(() => null, reason);
+  const failure = await host.merge(pr, snapshot).then(() => null, hostFailure);
   writeTx(store, () => {
     if (failure === null) {
       markMerged(store, pr.url);
@@ -197,7 +199,8 @@ function logFile(check: PrCheck, head: string, log: string): BytesAttachment {
   };
 }
 
-function reason(error: unknown): string {
+// Why a call to the host failed, in the one line it rejects with.
+export function hostFailure(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
   return text.trim().split('\n')[0] ?? '';
 }

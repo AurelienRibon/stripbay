@@ -12,6 +12,7 @@ import type {
   AppWithCounts,
   EventBrief,
   JournalPage,
+  PrBrief,
   TicketBrief,
   TicketDetail,
   TicketEvent,
@@ -106,6 +107,20 @@ describe('HTTP API', () => {
     });
     expect((await fetch(`${base}/api/events/99999/brief`)).status).toBe(404);
     expect((await fetch(`${base}/api/events/nope/brief`)).status).toBe(400);
+  });
+
+  test('briefs any pull request for the tooltip of its link, from GitHub', async () => {
+    const url = 'https://github.com/acme/stoic/pull/77';
+    prHost.set(url, { title: 'Not linked to any ticket', state: 'draft', checks: 'failing' });
+    const brief = await api<PrBrief>('GET', `/api/prs/brief?url=${encodeURIComponent(`${url}/files`)}`);
+    expect(brief).toMatchObject({ url, repo: 'acme/stoic', number: 77, title: 'Not linked to any ticket' });
+    expect(brief).toMatchObject({ state: 'draft', checks: 'failing', author: 'octocat' });
+
+    const missing = await fetch(`${base}/api/prs/brief?url=${encodeURIComponent(`${url}0`)}`);
+    expect(missing.status).toBe(502);
+    expect(await missing.json()).toEqual({ error: `no pull requests found for ${url}0` });
+    expect((await fetch(`${base}/api/prs/brief?url=nope`)).status).toBe(400);
+    expect((await fetch(`${base}/api/prs/brief`)).status).toBe(400);
   });
 
   test('rewrites a new ticket after answering', async () => {

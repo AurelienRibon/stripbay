@@ -81,6 +81,9 @@ export const OPEN_PR: PrSnapshot = {
   threads: [],
 };
 
+// What the brief of a pull request adds to its snapshot.
+const BRIEF = { author: 'octocat', createdAt: '2026-01-01T10:00:00.000Z', closedAt: null, additions: 12, deletions: 3 };
+
 export function fakePrHost(): FakePrHost {
   const prs = new Map<string, PrSnapshot>();
   const host: FakePrHost = {
@@ -113,6 +116,10 @@ export function fakePrHost(): FakePrHost {
       const snapshot = prs.get(pr.url);
       if (!snapshot) throw new Error(`no pull requests found for ${pr.url}\nsecond line`);
       return snapshot;
+    },
+    async brief(pr) {
+      const { title, state, checks, review, mergeable } = await host.view(pr);
+      return { ...BRIEF, url: pr.url, repo: pr.repo, number: pr.number, title, state, checks, review, mergeable };
     },
     async merge(pr, read) {
       if (host.mergeError) throw new Error(host.mergeError);

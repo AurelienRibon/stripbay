@@ -2,11 +2,12 @@ import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
 import type { Store } from '../core/db';
 import { failureDetail, homePath, recordJournal } from '../core/docket-journal';
+import { DocketError } from '../core/errors';
 import { isUnsettled } from '../core/pr-rules';
-import { closePr, syncPrs, type PrHost } from '../core/pr-sync';
-import { docketMayMerge, getPr, prsToClose, prsToWatch, ticketPrs } from '../core/prs';
+import { closePr, hostFailure, syncPrs, type PrHost } from '../core/pr-sync';
+import { docketMayMerge, getPr, prsToClose, prsToWatch, requirePrRef, ticketPrs } from '../core/prs';
 import { getTicket, getTicketDetail } from '../core/tickets';
-import type { JournalKind } from '../core/types';
+import type { JournalKind, PrBrief } from '../core/types';
 import { commitsBetween, pullMain } from '../update/checkout';
 import type { ChangeHub } from './changes';
 import { guarded, json, type ServerContext } from './http';
@@ -47,6 +48,10 @@ export function prRoutes(ctx: ServerContext) {
         await ctx.prs?.refreshTicket(ticket.id);
         return json(getTicketDetail(ctx.store, ticket.id, ctx.live()));
       }),
+    },
+    // Any pull request, read from GitHub as the pointer reaches its link: ?url=<its URL>.
+    '/api/prs/brief': {
+      GET: guarded(ctx, async (req) => json(await readBrief(ctx.prHost, new URL(req.url).searchParams.get('url')))),
     },
   };
 }
@@ -112,6 +117,15 @@ export function startPrSync(
     },
     stop: () => timers.forEach(clearInterval),
   };
+}
+
+// GitHub's answer, else its reason for giving none, for the tooltip to show.
+async function readBrief(host: PrHost | null, url: string | null): Promise<PrBrief> {
+  if (!host) throw new DocketError('failed', 'This server reads no pull request');
+  const pr = requirePrRef(url ?? '');
+  return host.brief(pr).catch((error: unknown) => {
+    throw new DocketError('failed', hostFailure(error));
+  });
 }
 
 // Tells whether a pull request is unsettled with something new shown of it in the last `forMs`. One whose last

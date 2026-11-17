@@ -199,6 +199,7 @@ export type TicketBrief = Pick<Ticket, 'id' | 'type' | 'status' | 'priority' | '
 // unknown: not read from GitHub yet.
 export const PR_STATES = ['unknown', 'open', 'draft', 'merged', 'closed'] as const;
 export type PrState = (typeof PR_STATES)[number];
+export type PrReadState = Exclude<PrState, 'unknown'>; // what GitHub says it is
 
 export type PrChecks = 'none' | 'pending' | 'passing' | 'failing'; // none: the PR has no CI
 export type PrReview = 'none' | 'approved' | 'changes_requested' | 'review_required';
@@ -219,6 +220,23 @@ export interface PullRequest {
   ciFixingSince: string | null; // when an agent said it is fixing the red CI, null again once it is not red anymore
   refreshedAt: string | null;
   refreshError: string | null; // why the last read failed: the state above may be out of date
+}
+
+// Any pull request, linked to a ticket or not, as GitHub describes it right now: what its link shows on hover.
+export interface PrBrief {
+  url: string;
+  repo: string; // <owner>/<repo>
+  number: number;
+  title: string;
+  state: PrReadState;
+  checks: PrChecks;
+  review: PrReview;
+  mergeable: PrMergeable;
+  author: string;
+  createdAt: string;
+  closedAt: string | null; // when it was merged or closed
+  additions: number;
+  deletions: number;
 }
 
 // A check that failed on the last commit of a pull request.
