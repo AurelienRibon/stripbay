@@ -296,7 +296,7 @@ launched by mistake, or gone astray. Its conversation is kept, resuming it takes
 in `doing` goes back to `todo`, its worktree and branch stay for the next launch. A session in a terminal is stopped
 there.
 
-Resume agent, on the card of a session of an open ticket, gets it going again in the background
+Resume in background, on the card of a session of an open ticket, gets it going again in the background
 (`claude --bg --resume`): one that ended, or one in the background that sits there and hears nothing or stopped on an
 API error. Its conversation goes on, on a prompt to start its `docket claim` again for all its open tickets and
 carry on where it stopped: what you wrote meanwhile reaches it. One still running is stopped first, Claude Code would

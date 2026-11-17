@@ -6,7 +6,8 @@ import WhyDisabled from '../components/WhyDisabled.vue';
 import { attempt } from '../composables/toast';
 import { openTerminal } from '../lib/api';
 
-// Resumes the session in the terminal chosen in Settings, in its folder: the resume command, in one click.
+// Opens the session's conversation in the terminal chosen in Settings, in its folder: the resume command, in one
+// click. Unlike Resume in background, it tells the agent nothing: the conversation waits for the owner.
 // `app` is null until the settings load, or where Docket opens no terminal.
 const props = defineProps<{ session: TicketSession; app: TerminalApp | null; blocked: string | null }>();
 
@@ -21,7 +22,10 @@ async function open(): Promise<void> {
 </script>
 
 <template>
-  <WhyDisabled :hint="`Resume this session in ${name}, in its folder`" :reason="blocked">
+  <WhyDisabled
+    :hint="`Opens this conversation in ${name}, in its folder. It waits for you there: the agent and the ticket stay as they are.`"
+    :reason="blocked"
+  >
     <button type="button" class="btn btn-ghost btn-sm" :disabled="blocked !== null || opening" @click="open">
       <SquareTerminal />
       {{ opening ? `Opening ${name}…` : `Open in ${name}` }}
