@@ -61,17 +61,14 @@
   text-decoration-color: currentColor;
 }
 
-/* An event id has no page to link to: dotted, it tells more on hover. */
-.prose .event-ref {
+/* An event id is quieter than a ticket id: in the colour of the text around it. */
+.prose a.event-ref {
+  color: inherit;
   white-space: nowrap;
-  text-decoration: underline dotted;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
   text-decoration-color: var(--ink-4);
-  cursor: default;
 }
 
-.prose .event-ref:hover {
+.prose a.event-ref:hover {
   text-decoration-color: currentColor;
 }
 

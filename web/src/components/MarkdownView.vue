@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { parseEventRef } from '../../../src/core/event-refs';
 import { parsePrUrl } from '../../../src/core/pr-rules';
 import { appOfTicketId } from '../composables/apps';
 import { visibleTicketPrefixes } from '../composables/privacy';
@@ -12,9 +13,10 @@ import PrTip from './PrTip.vue';
 import TicketTip from './TicketTip.vue';
 
 // Sanitised markdown, ticket ids linked to their page, showing the ticket's title and state on hover. Event ids
-// (e2651) show what the event says on hover. Written on a ticket (`ticketId`), #12 links to the pull request 12 of
-// its app's repository. Any link to a pull request shows what GitHub says of it on hover. With `interactive`, task
-// checkboxes emit `toggle-task` with their source line. `typed` text (a prompt) keeps its line breaks and indents.
+// (e2651) link to their place on their ticket, and show what the event says on hover. Written on a ticket
+// (`ticketId`), #12 links to the pull request 12 of its app's repository. Any link to a pull request shows what
+// GitHub says of it on hover. With `interactive`, task checkboxes emit `toggle-task` with their source line.
+// `typed` text (a prompt) keeps its line breaks and indents.
 const props = defineProps<{
   source: string;
   ticketId?: string;
@@ -49,7 +51,8 @@ function onClick(event: MouseEvent): void {
   else if (target instanceof HTMLInputElement) toggleTask(event, target);
 }
 
-// A link inside the app (a ticket id) navigates without reloading the page. A modified click opens it as usual.
+// A link inside the app (a ticket id, an event id) navigates without reloading the page. A modified click opens it
+// as usual.
 function followInAppLink(event: MouseEvent, link: HTMLAnchorElement): void {
   const href = link.getAttribute('href') ?? '';
   const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
@@ -73,7 +76,7 @@ function onPointerOut(event: FocusEvent | MouseEvent): void {
 // A ticket id, an event id or a link to a pull request: the references that tell more on hover.
 function hoverRefOf(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
-  const ref = target.closest<HTMLElement>('a.ticket-ref, .event-ref');
+  const ref = target.closest<HTMLElement>('a.ticket-ref, a.event-ref');
   if (ref) return ref;
   const link = target.closest('a');
   return link && prUrlOf(link) ? link : null;
@@ -81,18 +84,17 @@ function hoverRefOf(target: EventTarget | null): HTMLElement | null {
 
 // What a reference shows, asked of the server as the pointer reaches it.
 function refTip(ref: HTMLElement): TooltipContent {
-  const eventId = ref.dataset.event;
-  if (eventId !== undefined) {
-    const id = Number(eventId);
-    eventBriefs.load(id);
-    return () => [h(EventTip, { id })];
+  const id = ref.textContent ?? '';
+  const eventId = ref.matches('.event-ref') ? parseEventRef(id) : null;
+  if (eventId !== null) {
+    eventBriefs.load(eventId);
+    return () => [h(EventTip, { id: eventId })];
   }
   const prUrl = ref instanceof HTMLAnchorElement ? prUrlOf(ref) : null;
   if (prUrl) {
     prBriefs.load(prUrl);
     return () => [h(PrTip, { url: prUrl })];
   }
-  const id = ref.textContent ?? '';
   ticketBriefs.load(id);
   return () => [h(TicketTip, { id })];
 }

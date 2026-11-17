@@ -13,15 +13,18 @@ export interface RefSources {
   pullsUrl: string | null; // "https://github.com/<owner>/<repo>/pull": #12 links to its pull request 12
 }
 
-// A ticket or a pull request links to its page. An event (e2651) has none: it only tells more on hover.
-export type Ref = { kind: 'ticket' | 'pr'; href: string } | { kind: 'event'; id: number };
+// A ticket or a pull request links to its page, an event (e2651) to its place on the page of its ticket.
+export interface Ref {
+  kind: 'ticket' | 'pr' | 'event';
+  href: string;
+}
 
 export interface TextPiece {
   text: string;
   ref?: Ref;
 }
 
-// markdown-it core rule: ticket ids and pull request numbers in prose link to their page, event ids are marked.
+// markdown-it core rule: ticket ids, pull request numbers and event ids in prose link to their page.
 // Only known prefixes count, so UTF-8 or SHA-256 stay text, and code or a link keeps what was typed.
 export function refLinks(state: StateCore): void {
   const sources = state.env.refs;
@@ -54,7 +57,7 @@ function refPattern(sources: RefSources): RegExp {
 
 function refOf(text: string, sources: RefSources): Ref {
   if (text.startsWith('#')) return { kind: 'pr', href: `${sources.pullsUrl}/${text.slice(1)}` };
-  if (text.startsWith('e')) return { kind: 'event', id: Number(text.slice(1)) };
+  if (text.startsWith('e')) return { kind: 'event', href: `/e/${text.slice(1)}` }; // its ticket is not known here
   return { kind: 'ticket', href: `/t/${text}` };
 }
 
@@ -74,23 +77,10 @@ function pieceTokens(state: StateCore, piece: TextPiece): Token[] {
   const text = new state.Token('text', '', 0);
   text.content = piece.text;
   if (!piece.ref) return [text];
-  if (piece.ref.kind === 'event')
-    return [eventOpen(state, piece.ref.id), text, new state.Token('event_close', 'span', -1)];
   const open = new state.Token('link_open', 'a', 1);
   open.attrs = [
     ['href', piece.ref.href],
     ['class', `${piece.ref.kind}-ref`],
   ];
   return [open, text, new state.Token('link_close', 'a', -1)];
-}
-
-// Focusable, for the keyboard to reach its tooltip too.
-function eventOpen(state: StateCore, id: number): Token {
-  const open = new state.Token('event_open', 'span', 1);
-  open.attrs = [
-    ['class', 'event-ref'],
-    ['data-event', String(id)],
-    ['tabindex', '0'],
-  ];
-  return open;
 }

@@ -30,6 +30,7 @@ import { artifactsOf, isMedia } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
 import RequestBanner from '../ticket/RequestBanner.vue';
+import { TICKET_HEADER_ID } from '../ticket/revealEvent';
 import { sessionToWake } from '../ticket/sessions';
 import StatusBanner from '../ticket/StatusBanner.vue';
 import TagEditor from '../ticket/TagEditor.vue';
@@ -147,7 +148,7 @@ function openArtifact(artifact: Artifact): void {
       </div>
 
       <div class="main">
-        <header class="header">
+        <header :id="TICKET_HEADER_ID" class="header">
           <nav class="crumbs" aria-label="Breadcrumb">
             <button type="button" class="btn btn-sm back" aria-keyshortcuts="Escape Backspace" @click="leave">
               <ArrowLeft />
