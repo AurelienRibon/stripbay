@@ -7,11 +7,13 @@ import { useReturnToList } from '../composables/leave';
 import { useOverlay } from '../composables/overlay';
 import AgentLauncher from './AgentLauncher.vue';
 import ConversationPanel from './ConversationPanel.vue';
+import { foldAway, unfold } from './fold';
 import SessionItem from './SessionItem.vue';
 
 // Everything about the agents of the ticket, in one place: the launcher while an agent can start, the
 // sessions that worked on it (latest first) with their conversation, and a prompt to start one by hand.
-// A launched session takes the launcher's slot and lights up, so the eye follows the swap.
+// The launcher folds away as an agent takes the ticket (a launched session takes its slot and lights up, so
+// the eye follows the swap), and unfolds back when the agent is gone.
 const props = defineProps<{ ticket: TicketDetail }>();
 
 const conversation = useOverlay('conversation');
@@ -39,10 +41,14 @@ function leave(): Promise<void> {
       Agent
       <span v-if="ticket.sessions.length > 1" class="num count">{{ ticket.sessions.length }} sessions</span>
     </h2>
-    <TransitionGroup name="arrive" tag="div" class="cards">
-      <AgentLauncher v-if="launchable" key="launcher" :ticket="ticket" :leave="leave" />
-      <SessionItem v-for="session in ticket.sessions" :key="session.sessionId" :session="session" :ticket="ticket" />
-    </TransitionGroup>
+    <div class="cards">
+      <Transition :css="false" @enter="unfold" @leave="foldAway">
+        <AgentLauncher v-if="launchable" :ticket="ticket" :leave="leave" />
+      </Transition>
+      <TransitionGroup name="arrive">
+        <SessionItem v-for="session in ticket.sessions" :key="session.sessionId" :session="session" :ticket="ticket" />
+      </TransitionGroup>
+    </div>
     <p v-if="!launchable && !ticket.sessions.length" class="none">No agent session has worked on it</p>
     <CopyButton
       :text="`Use the docket skill: claim ${ticket.id} and work on it.`"
@@ -103,7 +109,7 @@ h2 {
   background: var(--surface-2);
 }
 
-/* Only cards that come in after the first render: a session the launcher just started, or a new one. */
+/* Only sessions that come in after the first render: the one the launcher just started, or a new one. */
 .arrive-enter-active {
   animation: arrive 2.6s var(--ease-out);
 }

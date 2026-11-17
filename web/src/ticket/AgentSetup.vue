@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown } from 'lucide-vue-next';
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import {
   AGENT_EFFORTS,
   AGENT_MODEL_NAMES,
@@ -9,19 +9,16 @@ import {
   type AgentLaunch,
 } from '../../../src/core/types';
 import OptionMenu from '../components/OptionMenu.vue';
-import { attempt } from '../composables/toast';
+import { useAgentPresets } from '../composables/agentPresets';
 import { vTooltip } from '../composables/tooltip';
 import { EFFORT_LABELS, setupLabel } from '../lib/agent-setup';
-import { fetchAgentPresets } from '../lib/api';
 
 // The card that sets the model and the effort of an agent, with the setups launched most one click away. What
 // it is for goes below them, in the slot: the launch button of a ticket, the choice made for a new one.
 const choice = defineModel<AgentLaunch>({ required: true });
 defineProps<{ inputId: string }>(); // of the effort slider, unique on the page
 
-const presets = ref<AgentLaunch[]>([]);
-
-onMounted(async () => (presets.value = (await attempt(fetchAgentPresets)) ?? []));
+const presets = useAgentPresets();
 
 // The slider moves over the efforts by their rank.
 const level = computed({
