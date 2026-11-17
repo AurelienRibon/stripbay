@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Folder, GitBranch, MessageSquareText, TriangleAlert } from 'lucide-vue-next';
+import { Folder, MessageSquareText, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { resumeCommand } from '../../../src/core/resume-rules';
 import type { TicketDetail, TicketSession } from '../../../src/core/types';
@@ -17,16 +17,18 @@ import { sessionPresence } from '../lib/presence';
 import DeleteAgent from './DeleteAgent.vue';
 import OpenTerminal from './OpenTerminal.vue';
 import ResumeAgent from './ResumeAgent.vue';
+import SessionBranch from './SessionBranch.vue';
 import { sessionBlockers } from './session-actions';
 import { sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state,
 // the API error it stopped on if any, whether it hears the owner (the dot, and a line in words) and, while it
-// runs, the model and effort it thinks with. Then where it works, and last its actions, one per line, in three
-// groups by what they change: reading or opening its conversation (nothing), driving it in the background (the
-// agent, and the ticket it holds), deleting it. Each tooltip says what happens behind the button; one that cannot
-// run is greyed out, its tooltip says why. Nothing is cut: a long name or branch wraps.
+// runs, the model and effort it thinks with. Then where it works: its branch on one line (a click copies it), its
+// folder. Last its actions, one per line, in three groups by what they change: reading or opening its
+// conversation (nothing), driving it in the background (the agent, and the ticket it holds), deleting it. Each
+// tooltip says what happens behind the button; one that cannot run is greyed out, its tooltip says why. A long
+// name or folder wraps.
 const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
 
 const command = computed(() => resumeCommand(props.session));
@@ -69,7 +71,7 @@ const copyHint = computed(
       </p>
     </div>
     <div class="where mono">
-      <p v-if="session.branch" class="line" v-tooltip="'Branch'"><GitBranch />{{ session.branch }}</p>
+      <SessionBranch v-if="session.branch" :branch="session.branch" />
       <p class="line" v-tooltip="session.cwd"><Folder />{{ tildePath(session.cwd) }}</p>
     </div>
     <div class="actions">
