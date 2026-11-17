@@ -315,9 +315,11 @@ start a copy of it otherwise. A background session wakes up with the model, effo
 that only ran in a terminal goes on in auto mode. Not offered for a session in the middle of a turn, nor for one
 running in a terminal: tell it there.
 
-Under the timeline of a ticket no agent listens on, Comment & wake agent posts your comment and resumes the session
-that worked on it last, in one click: on an approved ticket too, days later. A plain Comment waits for the next
-claim.
+What you write to an agent reaches it even when none listens on the ticket anymore, one reviewed the next
+morning for instance: the session that worked on it last is resumed with it, and a note under the field says so.
+An answer to a question, a send back, a comment sent with Approve and a request handled wake it by themselves.
+Under the timeline, a comment may as well be a note that waits: Comment & wake agent sits next to Comment, on an
+approved ticket too, days later. Cancel and close wakes nobody.
 
 The agent starts with all it needs, so its first turn is already work:
 

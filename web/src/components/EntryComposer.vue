@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import type { TicketStatus } from '../../../src/core/types';
+import type { TicketDetail, TicketStatus } from '../../../src/core/types';
 import { useAttachments } from '../composables/attachments';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
+import { vTooltip } from '../composables/tooltip';
+import { wakeAgent } from '../composables/wake';
 import { addEntry, handleRequest, updateTicket } from '../lib/api';
 import { commentEntry, type WrittenComment } from '../lib/entry';
+import { sessionLabel, sessionToWake } from '../ticket/sessions';
 import AttachButton from './AttachButton.vue';
 import DictateButton from './DictateButton.vue';
 import PendingFiles from './PendingFiles.vue';
@@ -15,14 +18,19 @@ import PendingFiles from './PendingFiles.vue';
 // Writes a user comment (markdown, pasted or dropped files), then optionally moves the ticket to
 // `then`: answering a question or sending work back both reopen it as todo for an agent.
 // With `handles`, it ends a request of the agent instead, with the comment or with nothing written.
-// The `actions` slot replaces the hint and the send button by buttons of the caller, the `extra` one adds some
-// before it: both get `take`, the comment being written, to post with what they do.
+// The `actions` slot replaces the hint and the send button by buttons of the caller, which get `take`, the
+// comment being written, to post with what they do. The `extra` one adds some before the send button.
+// With `agentOf`, what is sent reaches the agent of the ticket even when none listens on it anymore: an answer,
+// a send back or a request handled wakes the session that worked on it last, and a note says so. A plain
+// comment gets a second button for that, it may as well be a note that waits.
 const props = defineProps<{
   ticketId: string;
   submitLabel: string;
   placeholder: string;
   then?: TicketStatus;
   handles?: number; // id of the request sending handles
+  agentOf?: Pick<TicketDetail, 'status' | 'sessions'>; // the ticket, to wake its agent when none listens
+  wakesWith?: string; // what wakes it, as the note says it: the send button by default
   requireText?: boolean;
   autofocus?: boolean;
   rows?: number;
@@ -45,6 +53,21 @@ const expanded = computed(
     !props.compact || focused.value || text.value !== '' || files.value.length > 0 || dictation.state.value !== 'idle',
 );
 
+// Words the agent waits for, or that hand the ticket back to it: not a comment that may be a mere note.
+const answers = computed(() => props.then !== undefined || props.handles !== undefined);
+const toWake = computed(() => (props.agentOf ? sessionToWake(props.agentOf) : null));
+const wakeNote = computed(() => {
+  if (!props.agentOf || !answers.value || props.agentOf.sessions.some((session) => session.listening)) return null;
+  if (!toWake.value) return 'No agent is listening on this ticket: this waits until one claims it.';
+  const waker = props.wakesWith ?? props.submitLabel;
+  return `No agent is listening: ${waker} wakes ${sessionLabel(toWake.value)} up to take it from there.`;
+});
+const wakeHint = computed(
+  () =>
+    `Sends it, then restarts ${toWake.value ? sessionLabel(toWake.value) : 'the agent'} in the background to ` +
+    'read it. It takes a few seconds, and the agent reads its whole conversation again.',
+);
+
 const written = computed(() => text.value.trim() !== '' || (!props.requireText && files.value.length > 0));
 const canSend = computed(() => !sending.value && (written.value || props.handles !== undefined));
 
@@ -52,8 +75,10 @@ onMounted(() => {
   if (props.autofocus) field.value?.focus();
 });
 
-async function send(): Promise<void> {
+// `wake`: the session to wake is read before sending, the ticket changes under it.
+async function send(wake = answers.value): Promise<void> {
   if (!canSend.value) return;
+  const session = wake ? toWake.value : null;
   sending.value = true;
   const attached = files.value;
   const comment = written.value ? commentEntry(text.value, attached) : null;
@@ -68,6 +93,7 @@ async function send(): Promise<void> {
   empty();
   requestRefresh();
   emit('done');
+  if (session) void wakeAgent(session);
 }
 
 // Null when nothing is written.
@@ -91,7 +117,7 @@ function onFocusOut(event: FocusEvent): void {
   <form
     ref="form"
     :class="['composer', { dragging, collapsed: !expanded }]"
-    @submit.prevent="send"
+    @submit.prevent="send()"
     @focusin="focused = true"
     @focusout="onFocusOut"
     @dragover.prevent="dragging = true"
@@ -106,8 +132,8 @@ function onFocusOut(event: FocusEvent): void {
       :placeholder="placeholder"
       :aria-label="placeholder"
       @paste="attachments.onPaste"
-      @keydown.meta.enter.prevent="send"
-      @keydown.ctrl.enter.prevent="send"
+      @keydown.meta.enter.prevent="send()"
+      @keydown.ctrl.enter.prevent="send()"
     />
 
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
@@ -117,13 +143,20 @@ function onFocusOut(event: FocusEvent): void {
       <DictateButton :dictation="dictation" />
       <slot name="actions" :take="take" :can-send="canSend">
         <span class="hint">Markdown. Paste or drop images.</span>
-        <slot name="extra" :take="take" :can-send="canSend" />
+        <slot name="extra" />
+        <!-- A disabled button shows no tooltip: the wrapper carries it. -->
+        <span v-if="toWake && !answers" class="wake" v-tooltip="wakeHint">
+          <button type="button" class="btn btn-sm" :disabled="!canSend" @click="send(true)">
+            {{ submitLabel }} &amp; wake agent
+          </button>
+        </span>
         <button type="submit" class="btn btn-sm btn-primary" :disabled="!canSend">
           {{ submitLabel }}
           <kbd class="on-primary">⌘↵</kbd>
         </button>
       </slot>
     </div>
+    <p v-if="wakeNote" v-show="expanded" class="wake-note">{{ wakeNote }}</p>
   </form>
 </template>
 
@@ -188,6 +221,16 @@ function onFocusOut(event: FocusEvent): void {
 
 .hint {
   flex: 1;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.wake {
+  display: inline-flex;
+}
+
+.wake-note {
+  padding: 0 10px 8px;
   color: var(--ink-3);
   font-size: var(--text-xs);
 }
