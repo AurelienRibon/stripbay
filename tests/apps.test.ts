@@ -39,6 +39,8 @@ describe('apps', () => {
     expect(() => createApp(store, { key: 'other', name: 'x', prefix: 'stoic' })).toThrow('already uses');
     expect(() => createApp(store, { key: 'b@d', name: 'x', prefix: 'B' })).toThrow('Invalid app key');
     expect(() => createApp(store, { key: 'ok', name: 'x', prefix: '1X' })).toThrow('Invalid prefix');
+    // The web UI derives the key from the prefix: a bad prefix is reported as such.
+    expect(() => createApp(store, { key: 'st oic', name: 'x', prefix: 'ST OIC' })).toThrow('Invalid prefix');
     expect(() => createApp(store, { key: 'ok', name: 'x', prefix: 'OK', color: 'red' })).toThrow('Invalid color');
   });
 
