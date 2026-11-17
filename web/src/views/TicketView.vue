@@ -78,6 +78,8 @@ const toWake = computed(() => (ticket.value ? sessionToWake(ticket.value) : null
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
 const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
+// A comment just posted is followed: the page glides down to it and goes Live for the replies.
+const latest = ref<InstanceType<typeof LatestControl>>();
 
 async function retry(): Promise<void> {
   retrying.value = true;
@@ -161,7 +163,7 @@ function openArtifact(artifact: Artifact): void {
             </RouterLink>
             <span class="sep">/</span>
             <CopyableId :id="ticket.id" />
-            <LatestControl class="to-end" />
+            <LatestControl ref="latest" class="to-end" />
           </nav>
           <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
           <div class="fields">
@@ -199,6 +201,7 @@ function openArtifact(artifact: Artifact): void {
               placeholder="Comment for the agents on this ticket. They read it before resuming."
               :agent-of="ticket"
               class="composer"
+              @done="latest?.goToEnd()"
             />
             <p v-if="noAgent" class="no-agent" role="note">
               <TriangleAlert aria-hidden="true" />

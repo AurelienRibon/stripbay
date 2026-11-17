@@ -16,17 +16,18 @@ export function useFollowEnd() {
   const following = ref(false);
   const resized = new ResizeObserver(onResize);
   let lastY = 0;
+  let gliding = false; // on its way down from goToEnd, until it reaches the end or the owner scrolls up
 
   function onScroll(): void {
     const left = distanceToEnd();
-    if (left <= BOTTOM_WITHIN_PX) following.value = true;
-    else if (window.scrollY < lastY) following.value = false;
+    if (left <= BOTTOM_WITHIN_PX) [following.value, gliding] = [true, false];
+    else if (window.scrollY < lastY) [following.value, gliding] = [false, false];
     lastY = window.scrollY;
     near.value = left < NEAR_WITHIN_PX;
   }
 
   function onResize(): void {
-    if (following.value) window.scrollTo(0, endY());
+    if (following.value) window.scrollTo({ top: endY(), behavior: gliding ? glide() : 'auto' });
     else if (distanceToEnd() <= BOTTOM_WITHIN_PX) following.value = true; // shrunk to fit, with no scroll to tell
     near.value = distanceToEnd() < NEAR_WITHIN_PX;
   }
@@ -34,8 +35,8 @@ export function useFollowEnd() {
   // Down to the end, and following from there.
   function goToEnd(): void {
     following.value = true;
-    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    window.scrollTo({ top: endY(), behavior });
+    gliding = distanceToEnd() > BOTTOM_WITHIN_PX;
+    window.scrollTo({ top: endY(), behavior: glide() });
   }
 
   onMounted(() => {
@@ -50,6 +51,11 @@ export function useFollowEnd() {
     resized.disconnect();
   });
   return { near: readonly(near), following: readonly(following), goToEnd };
+}
+
+// What grows the page on the way down moves the glide's target instead of cutting it short.
+function glide(): ScrollBehavior {
+  return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
 
 function endY(): number {

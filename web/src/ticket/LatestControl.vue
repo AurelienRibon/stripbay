@@ -7,6 +7,7 @@ import { useFollowEnd } from './follow';
 // and the comment box (⌘↓ does the same natively, the button teaches it, as Back teaches Esc). At the very end,
 // Live says the page follows what comes in, until the owner scrolls up.
 const { near, following, goToEnd } = useFollowEnd();
+defineExpose({ goToEnd });
 </script>
 
 <template>
