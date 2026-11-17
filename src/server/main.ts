@@ -12,7 +12,9 @@ import { prsToWatch } from '../core/prs';
 import type { TicketRewriter } from '../core/rewrite';
 import type { TerminalHost } from '../core/terminal';
 import type { UpdateStatus } from '../core/types';
+import type { UsageReader } from '../core/usage';
 import type { Transcriber } from '../core/voice';
+import { claudeUsageReader } from '../claude/usage';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
 import { claudeRewriter } from '../llm/rewriter';
@@ -41,6 +43,7 @@ import { TIDY_EVERY_MS, tidyFinishedWork } from './tidy';
 import { terminalRoutes } from './terminal';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
+import { USAGE_EVERY_MS, usageRoutes, usageState, watchUsage } from './usage';
 import { voiceRoutes } from './voice';
 
 export interface ServerOptions {
@@ -55,6 +58,7 @@ export interface ServerOptions {
   notifier?: Notifier | null; // tells the owner when an agent hands a ticket over or stops on an error, off when absent
   transcriber?: Transcriber | null; // turns voice dictation into text, off when absent
   terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
+  usage?: UsageReader | null; // reads how much of the owner's Claude plan is used, off when absent
 }
 
 export interface RunningServer {
@@ -103,6 +107,14 @@ export function startServer(options: ServerOptions): RunningServer {
     updater,
     transcriber: options.transcriber ?? null,
     terminals: options.terminals ?? null,
+    usage: options.usage
+      ? watchUsage(
+          store,
+          options.usage,
+          changes,
+          loops.add('Claude usage', USAGE_EVERY_MS, () => usageState(ctx.usage?.latest() ?? null)),
+        )
+      : null,
     loops,
   };
   const server = Bun.serve({
@@ -119,6 +131,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...terminalRoutes(ctx),
       ...feedRoutes(ctx),
       ...journalRoutes(ctx),
+      ...usageRoutes(ctx),
       ...artifactRoutes(ctx),
     },
     fetch: (req, srv) => serveStatic(ctx, req, srv),
@@ -158,6 +171,7 @@ export function startServer(options: ServerOptions): RunningServer {
       stopJournal();
       updater?.stop();
       ctx.prs?.stop();
+      ctx.usage?.stop();
       ctx.changes.stop();
       await server.stop(true);
     },
@@ -203,6 +217,7 @@ if (import.meta.main) {
     notifier: systemNotifier(store, docketPort()),
     transcriber: voiceTranscriber(store.home),
     terminals: macTerminals(),
+    usage: claudeUsageReader(),
   });
   console.log(`Docket listening on ${server.url}`);
 }

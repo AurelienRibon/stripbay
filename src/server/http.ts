@@ -12,6 +12,7 @@ import type { ChangeHub } from './changes';
 import type { LoopBoard } from './loops';
 import type { Updater } from '../update/updater';
 import type { PrSync } from './prs';
+import type { UsageWatch } from './usage';
 
 export interface ServerContext {
   store: Store;
@@ -28,6 +29,7 @@ export interface ServerContext {
   updater: Updater | null; // null leaves the server on the code it started with
   transcriber: Transcriber | null; // null turns no dictation into text
   terminals: TerminalHost | null; // null opens no terminal
+  usage: UsageWatch | null; // null reads no usage of the owner's Claude plan
   loops: LoopBoard; // the work the server repeats on its own, and when it last ran
   webDist: string;
 }

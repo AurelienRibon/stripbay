@@ -7,7 +7,8 @@ import { hasPendingMerge } from '../../src/core/prs';
 import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 
 // The Claude Code of the demo: answers `claude --bg ...`, `claude --bg --resume <session id> ...`,
-// `claude agents --json`, `claude stop <id>` and `claude rm <id>` without starting any agent. A launched
+// `claude agents --json`, `claude stop <id>`, `claude rm <id>` and the usage request of `claude -p` without
+// starting any agent. A launched
 // session is a file in $CLAUDE_CONFIG_DIR/sessions, so the demo shows it as running, and does nothing;
 // stopping or removing it deletes the file. Its transcript holds one answer, on the model and at the effort
 // it was launched with. A resumed session gets its file back, the prompt and an answer in its transcript,
@@ -30,6 +31,7 @@ else if (args[0] === '--bg') start();
 else if (args[0] === 'agents' && args[1] === '--json') console.log(JSON.stringify(agents()));
 else if (args[0] === 'stop' && args[1]) stop(args[1]);
 else if (args[0] === 'rm' && args[1]) remove(args[1]);
+else if (args[0] === '-p') usage();
 else fail(`unknown command "${args.join(' ')}"`);
 
 function start(): void {
@@ -97,6 +99,20 @@ function remove(id: string): void {
   writeFileSync(agentsFile, JSON.stringify(agents().filter((agent) => agent.id !== id)));
   rmSync(join(sessions, `agent-${id}.json`), { force: true });
   console.log(`removed ${id}`);
+}
+
+// A Max plan late in its week, without a 5-hour limit: the week goes faster than the clock, Fable does not.
+function usage(): void {
+  const hour = 3600_000;
+  const inHours = (hours: number) => new Date(Date.now() + hours * hour).toISOString();
+  const week = inHours(70);
+  const rate_limits = {
+    five_hour: null,
+    seven_day: { utilization: 64, resets_at: week },
+    model_scoped: [{ display_name: 'Fable', utilization: 41, resets_at: week }],
+  };
+  const response = { subtype: 'success', request_id: 'usage', response: { subscription_type: 'max', rate_limits } };
+  console.log(JSON.stringify({ type: 'control_response', response }));
 }
 
 // The value of `--model` or `--effort`, as the launcher passes them. Only the demo reads them back.
