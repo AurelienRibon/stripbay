@@ -1,8 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import type { BetaImageBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { z } from 'zod';
 import { anthropicApiKey } from '../core/config';
-import type { TicketDraft, TicketRewrite, TicketRewriter } from '../core/rewrite';
+import type { DraftImage, TicketDraft, TicketRewrite, TicketRewriter } from '../core/rewrite';
 import { PRIORITIES, TICKET_TYPES } from '../core/types';
 
 const MODEL = 'claude-sonnet-5-5';
@@ -22,7 +23,7 @@ async function rewrite(client: Anthropic, draft: TicketDraft): Promise<TicketRew
     model: MODEL,
     max_tokens: 4000,
     system: SYSTEM,
-    messages: [{ role: 'user', content: describe(draft) }],
+    messages: [{ role: 'user', content: [...draft.images.map(imageBlock), { type: 'text', text: describe(draft) }] }],
     output_config: { effort: 'low', format: betaZodOutputFormat(Rewrite) },
     // A ticket about security or model work can be declined by the safety classifiers: the API then
     // retries it on the previous Sonnet by itself.
@@ -65,13 +66,20 @@ branch the work is done on, so it says what changes: chart-flicker-on-phones.
 none. A tag goes only when the line names its subject or leaves no doubt about it. You know little of the \
 app: a missing tag costs nothing, a wrong one misleads, so in doubt return none. Without a list, an empty one.
 
-The body is a faithful rewording, never an expansion. Everything in it comes from the line: the agent takes \
-each sentence as an instruction from the author, so a requirement, step, cause, check or piece of advice the \
-author did not write would send it the wrong way. A doubt of the author stays a doubt. The app context is \
-only there to help you understand the line: do not repeat it.
+Images the author pasted with the line come before it: a screenshot of an error, of a screen, of a message. \
+They are part of what the author says, often the main part: "fix this" over an error means fix that error. \
+Read them, and write into the title and the body what they show that the line relies on, as the author would \
+have typed it: an error message word for word, the file, line or code it names, the screen and what is wrong \
+on it. Only what is plainly visible, nothing you deduce from it. The images stay on the ticket: leave out what \
+does not help understand it.
 
-When the title already says everything the line says, return an empty body. This is the usual case for a \
-short line.
+The body is a faithful rewording, never an expansion. Everything in it comes from the line and its images: the \
+agent takes each sentence as an instruction from the author, so a requirement, step, cause, check or piece of \
+advice the author did not write or show would send it the wrong way. A doubt of the author stays a doubt. The \
+app context is only there to help you understand the line: do not repeat it.
+
+When the title already says everything the line and its images say, return an empty body. This is the usual \
+case for a short line.
 
 Ticket ids are the prefix of an app, a hyphen and a number: STOIC-12. The line is often dictated, and speech \
 recognition does not write them: it drops the hyphen, spells the prefix as a word in any case ("stoic 12"), \
@@ -91,4 +99,9 @@ function describe(draft: TicketDraft): string {
   const prefixes = draft.apps.map((app) => `${app.prefix} (${app.name})`).join(', ');
   const ids = prefixes ? `Ticket id prefixes, by app: ${prefixes}\n` : '';
   return `App: ${draft.app.name}\n${type}${tags}${ids}${line}:\n${draft.text}`;
+}
+
+function imageBlock(image: DraftImage): BetaImageBlockParam {
+  const data = Buffer.from(image.data).toString('base64');
+  return { type: 'image', source: { type: 'base64', media_type: image.type, data } };
 }

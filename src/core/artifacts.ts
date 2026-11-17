@@ -66,6 +66,13 @@ export function artifactsByEvent(store: Store, eventIds: number[]): Map<number, 
   return byEvent;
 }
 
+export function ticketArtifacts(store: Store, ticketId: string): Artifact[] {
+  return store.db
+    .query<ArtifactRow, [string]>('SELECT * FROM artifacts WHERE ticket_id = ? ORDER BY id')
+    .all(ticketId)
+    .map(toArtifact);
+}
+
 export function removeTicketArtifacts(store: Store, ticketId: string): void {
   rmSync(ticketArtifactsDir(store.home, ticketId), { recursive: true, force: true });
 }

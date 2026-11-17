@@ -1,6 +1,13 @@
 import { getApp, listApps } from '../core/apps';
 import { failureDetail, recordJournal } from '../core/docket-journal';
-import { applyRewrite, finishRewrite, pendingRewrites, typedText, type PendingRewrite } from '../core/rewrite';
+import {
+  applyRewrite,
+  draftImages,
+  finishRewrite,
+  pendingRewrites,
+  typedText,
+  type PendingRewrite,
+} from '../core/rewrite';
 import type { JournalKind } from '../core/types';
 import type { ServerContext } from './http';
 
@@ -27,7 +34,10 @@ function rewriteInBackground(ctx: ServerContext, { ticket, auto }: PendingRewrit
   const note = (kind: JournalKind, title: string, detail = '') =>
     recordJournal(ctx.store, { source: 'rewrite', kind, title, detail, ticketId: ticket.id });
   ctx.rewriting.add(ticket.id);
-  Promise.resolve(ctx.rewriter?.({ ...draft, app: { name }, tags: offered, apps }) ?? null)
+  Promise.resolve()
+    .then(() =>
+      ctx.rewriter?.({ ...draft, app: { name }, tags: offered, apps, images: draftImages(ctx.store, ticket.id) }),
+    )
     .then((rewrite) => {
       if (!rewrite) return;
       applyRewrite(ctx.store, ticket, rewrite, auto);
