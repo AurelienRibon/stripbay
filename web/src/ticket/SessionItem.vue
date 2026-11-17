@@ -75,6 +75,7 @@ const copyHint = computed(
       <p class="line" v-tooltip="session.cwd"><Folder />{{ tildePath(session.cwd) }}</p>
     </div>
     <div class="actions">
+      <hr />
       <button
         type="button"
         class="btn btn-ghost btn-sm"
