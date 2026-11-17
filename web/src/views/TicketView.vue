@@ -25,7 +25,7 @@ import ContextPanel from '../ticket/ContextPanel.vue';
 import CopyableId from '../ticket/CopyableId.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
 import InlineTitle from '../ticket/InlineTitle.vue';
-import LatestButton from '../ticket/LatestButton.vue';
+import LatestControl from '../ticket/LatestControl.vue';
 import { artifactsOf, isMedia } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
@@ -158,7 +158,7 @@ function openArtifact(artifact: Artifact): void {
             </RouterLink>
             <span class="sep">/</span>
             <CopyableId :id="ticket.id" />
-            <LatestButton class="to-end" />
+            <LatestControl class="to-end" />
           </nav>
           <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
           <div class="fields">
