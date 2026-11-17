@@ -151,6 +151,58 @@ describe('gh', () => {
     });
   });
 
+  test('briefs a pull request for the tooltip of its link, with a few fields only', async () => {
+    const view = {
+      title: 'Fix the chart',
+      state: 'MERGED',
+      isDraft: false,
+      mergeable: 'UNKNOWN',
+      reviewDecision: 'APPROVED',
+      createdAt: '2026-01-01T10:00:00Z',
+      mergedAt: '2026-01-02T10:00:00Z',
+      closedAt: '2026-01-02T10:00:00Z',
+      additions: 120,
+      deletions: 34,
+      author: { login: 'ada' },
+      commits: { nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS' } } }] },
+    };
+    const gh = fakeGh({ data: { repository: { pullRequest: view } } });
+    expect(await ghHost().brief(PR)).toEqual({
+      url: PR.url,
+      repo: 'acme/stoic',
+      number: 7,
+      title: 'Fix the chart',
+      state: 'merged',
+      checks: 'passing',
+      review: 'approved',
+      mergeable: 'unknown',
+      author: 'ada',
+      createdAt: '2026-01-01T10:00:00Z',
+      closedAt: '2026-01-02T10:00:00Z',
+      additions: 120,
+      deletions: 34,
+    });
+    expect(gh.calls()[0]).toStartWith('api graphql --hostname github.com -f owner=acme -f name=stoic -F number=7');
+    expect(gh.calls()[0]).not.toContain('reviewThreads');
+  });
+
+  test.each<[PrChecks, string | null]>([
+    ['none', null],
+    ['pending', 'EXPECTED'],
+    ['failing', 'ERROR'],
+  ])('briefs the checks as %s', async (expected, state) => {
+    const view = {
+      ...VIEW,
+      createdAt: '2026-01-01T10:00:00Z',
+      additions: 1,
+      deletions: 0,
+      author: null,
+      commits: { nodes: [{ commit: { statusCheckRollup: state ? { state } : null } }] },
+    };
+    fakeGh({ data: { repository: { pullRequest: view } } });
+    expect(await ghHost().brief(PR)).toMatchObject({ checks: expected, author: 'ghost', closedAt: null });
+  });
+
   test('squashes under the title of the pull request, at the commit it read, away from any checkout', async () => {
     const gh = fakeGh('');
     await ghHost().merge(PR, { ...OPEN_PR, title: 'Fix the chart', head: 'abc123' });

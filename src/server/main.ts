@@ -102,6 +102,7 @@ export function startServer(options: ServerOptions): RunningServer {
           onRun: loops.add('Pull requests', SYNC_EVERY_MS, () => watchedState(store)),
         })
       : null,
+    prHost: options.prHost ?? null,
     launcher: options.launcher ?? null,
     launching: new Set(),
     namer: options.namer ?? null,

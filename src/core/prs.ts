@@ -11,6 +11,7 @@ import type {
   PrFeedback,
   PrLink,
   PrMergeable,
+  PrReadState,
   PrReview,
   PrState,
   PrThread,
@@ -23,7 +24,7 @@ import type {
 // What GitHub says of a pull request.
 export interface PrSnapshot {
   title: string;
-  state: PrState;
+  state: PrReadState;
   checks: PrChecks;
   review: PrReview;
   mergeable: PrMergeable;

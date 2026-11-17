@@ -5,7 +5,17 @@ import { parsePrUrl, type PrMessage, type PrRef } from '../core/pr-rules';
 import type { PrSnapshot } from '../core/prs';
 import type { PrHost, RepoRef } from '../core/pr-sync';
 import { endOfFailedLog, jobIdOf } from './job-log';
-import type { PrCheck, PrChecks, PrFeedback, PrMergeable, PrReview, PrState, PrThread, PrVerdict } from '../core/types';
+import type {
+  PrBrief,
+  PrCheck,
+  PrChecks,
+  PrFeedback,
+  PrMergeable,
+  PrReadState,
+  PrReview,
+  PrThread,
+  PrVerdict,
+} from '../core/types';
 
 // Reads, merges and closes pull requests with the GitHub CLI, which carries the owner's GitHub login.
 // Binary: $DOCKET_GH, else `gh` in PATH, else where Homebrew puts it (a LaunchAgent has a bare PATH).
@@ -27,6 +37,17 @@ const VIEW_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
         ... on CheckRun { name status conclusion detailsUrl startedAt }
         ... on StatusContext { context state targetUrl createdAt }
       } } } } } }
+    }
+  }
+}`;
+
+// What the link of a pull request shows on hover: a few fields, quick to answer.
+const BRIEF_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      title state isDraft mergeable reviewDecision createdAt mergedAt closedAt additions deletions
+      author { login }
+      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
     }
   }
 }`;
@@ -57,10 +78,10 @@ export function ghHost(): PrHost {
       await gh(['pr', 'edit', String(pr.number), ...repoOf(pr), ...messageOf(message)]);
     },
     async view(pr) {
-      const [owner = '', name = ''] = pr.repo.split('/');
-      const variables = ['-f', `owner=${owner}`, '-f', `name=${name}`, '-F', `number=${pr.number}`];
-      const output = await gh(['api', 'graphql', '--hostname', pr.host, ...variables, '-f', `query=${VIEW_QUERY}`]);
-      return toSnapshot(Reply.parse(JSON.parse(output)).data.repository.pullRequest);
+      return toSnapshot(Reply.parse(await readPr(pr, VIEW_QUERY)).data.repository.pullRequest);
+    },
+    async brief(pr) {
+      return toBrief(pr, BriefReply.parse(await readPr(pr, BRIEF_QUERY)).data.repository.pullRequest);
     },
     // One commit on the default branch, titled like GitHub titles a squash: the pull request's title and
     // number. With --repo, gh leaves local branches alone: only the remote one is deleted.
@@ -145,6 +166,20 @@ const View = z.object({
 
 const Reply = z.object({ data: z.object({ repository: z.object({ pullRequest: View }) }) });
 
+const BriefView = View.pick({ title: true, state: true, isDraft: true, mergeable: true, reviewDecision: true }).extend({
+  createdAt: z.string(),
+  mergedAt: z.string().nullish(),
+  closedAt: z.string().nullish(),
+  additions: z.number(),
+  deletions: z.number(),
+  author: Author,
+  commits: z.object({
+    nodes: z.array(z.object({ commit: z.object({ statusCheckRollup: z.object({ state: z.string() }).nullish() }) })),
+  }),
+});
+
+const BriefReply = z.object({ data: z.object({ repository: z.object({ pullRequest: BriefView }) }) });
+
 type Outcome = 'passing' | 'pending' | 'failing';
 
 const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
@@ -181,7 +216,27 @@ function toSnapshot(view: z.infer<typeof View>): PrSnapshot {
   };
 }
 
-function stateOf(view: z.infer<typeof View>): PrState {
+// GitHub sums up the checks of the last commit in one state, which reads like that of a commit status.
+function toBrief(pr: PrRef, view: z.infer<typeof BriefView>): PrBrief {
+  const rollup = view.commits.nodes[0]?.commit.statusCheckRollup?.state;
+  return {
+    url: pr.url,
+    repo: pr.repo,
+    number: pr.number,
+    title: view.title,
+    state: stateOf(view),
+    checks: rollup ? outcomeOf({ state: rollup }) : 'none',
+    review: REVIEWS[view.reviewDecision ?? ''] ?? 'none',
+    mergeable: MERGEABLE[view.mergeable] ?? 'unknown',
+    author: view.author?.login ?? GHOST,
+    createdAt: view.createdAt,
+    closedAt: view.mergedAt ?? view.closedAt ?? null,
+    additions: view.additions,
+    deletions: view.deletions,
+  };
+}
+
+function stateOf(view: Pick<z.infer<typeof View>, 'state' | 'isDraft'>): PrReadState {
   if (view.state === 'MERGED') return 'merged';
   if (view.state === 'CLOSED') return 'closed';
   return view.isDraft ? 'draft' : 'open';
@@ -252,6 +307,13 @@ function toThread(thread: z.infer<typeof Thread>): PrThread {
       reviewId: comment.pullRequestReview?.id ?? null,
     })),
   };
+}
+
+// Runs a read of the pull request: the query gets its owner, name and number.
+async function readPr(pr: PrRef, query: string): Promise<unknown> {
+  const [owner = '', name = ''] = pr.repo.split('/');
+  const variables = ['-f', `owner=${owner}`, '-f', `name=${name}`, '-F', `number=${pr.number}`];
+  return JSON.parse(await gh(['api', 'graphql', '--hostname', pr.host, ...variables, '-f', `query=${query}`]));
 }
 
 async function mutate(pr: PrRef, query: string, variables: Record<string, string>): Promise<void> {

@@ -1,12 +1,14 @@
 #!/usr/bin/env bun
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { PrSnapshot } from '../../src/core/prs';
-import type { PrThread } from '../../src/core/types';
+import type { PrChecks, PrThread } from '../../src/core/types';
 import { demoPrsFile, NEW_PR } from './prs';
 
 // The GitHub CLI of the demo: answers what Docket asks gh (src/github/gh.ts) from $DOCKET_HOME/demo-prs.json, so
 // Docket opens, reads, answers, merges and closes the demo pull requests without GitHub. Serve the demo with
 // DOCKET_GH pointing here. Edit the JSON file to play GitHub: a CI turning green, a conflict fixed, a new review.
+
+const BRIEF_DELAY_MS = 1200;
 
 const args = Bun.argv.slice(2);
 const file = demoPrsFile(process.env.DOCKET_HOME ?? '');
@@ -26,6 +28,7 @@ function graphql(): void {
   const query = field('query');
   if (query.includes('addPullRequestReviewThreadReply')) reply();
   else if (query.includes('resolveReviewThread')) resolve();
+  else if (query.includes('additions')) void brief();
   else view();
 }
 
@@ -36,6 +39,15 @@ function view(): void {
   const pr = prs[`https://${host}/${field('owner')}/${field('name')}/pull/${number}`];
   if (!pr) fail(`Could not resolve to a PullRequest with the number of ${number}.`);
   console.log(JSON.stringify({ data: { repository: { pullRequest: ghView(pr) } } }));
+}
+
+// The same, with the brief's query. GitHub takes a moment to answer it: the demo too, so the tooltip shows it waits.
+async function brief(): Promise<void> {
+  const url = `https://${option('--hostname')}/${field('owner')}/${field('name')}/pull/${field('number')}`;
+  const pr = prs[url];
+  await Bun.sleep(BRIEF_DELAY_MS);
+  if (!pr) fail(`Could not resolve to a PullRequest with the number of ${field('number')}.`);
+  console.log(JSON.stringify({ data: { repository: { pullRequest: ghBrief(pr) } } }));
 }
 
 // gh api graphql --hostname <host> -f thread=<id> -f body=<text> -f query=mutation...
@@ -154,6 +166,33 @@ function ghView(pr: PrSnapshot): object {
     reviewThreads: { nodes: pr.threads.map(ghThread) },
     commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: checkRuns(pr) } } } }] },
   };
+}
+
+// What GitHub answers to the brief's read: made-up dates and sizes, the demo snapshot has none.
+function ghBrief(pr: PrSnapshot): object {
+  const view = ghView(pr);
+  const closedAt = pr.state === 'merged' || pr.state === 'closed' ? hoursAgo(3) : null;
+  return {
+    ...view,
+    createdAt: hoursAgo(50),
+    mergedAt: pr.state === 'merged' ? closedAt : null,
+    closedAt,
+    additions: pr.title.length * 7,
+    deletions: pr.title.length * 2,
+    author: { login: 'octocat' },
+    commits: { nodes: [{ commit: { statusCheckRollup: ROLLUPS[pr.checks] } }] },
+  };
+}
+
+const ROLLUPS: Record<PrChecks, { state: string } | null> = {
+  none: null,
+  passing: { state: 'SUCCESS' },
+  pending: { state: 'PENDING' },
+  failing: { state: 'FAILURE' },
+};
+
+function hoursAgo(hours: number): string {
+  return new Date(Date.now() - hours * 3_600_000).toISOString();
 }
 
 function ghThread(thread: PrThread): object {
