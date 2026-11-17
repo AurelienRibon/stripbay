@@ -1,34 +1,31 @@
 <script setup lang="ts">
-import { Folder, MessageSquareText, TriangleAlert } from 'lucide-vue-next';
+import { MessageSquareText, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { resumeCommand } from '../../../src/core/resume-rules';
 import type { TicketDetail, TicketSession } from '../../../src/core/types';
 import AgentDot from '../components/AgentDot.vue';
-import ClaudeMark from '../components/ClaudeMark.vue';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
 import { terminal } from '../composables/terminal';
 import { vTooltip } from '../composables/tooltip';
 import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
-import { tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
 import { sessionPresence } from '../lib/presence';
 import DeleteAgent from './DeleteAgent.vue';
 import OpenTerminal from './OpenTerminal.vue';
 import ResumeAgent from './ResumeAgent.vue';
-import SessionBranch from './SessionBranch.vue';
 import { sessionBlockers } from './session-actions';
 import { sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
-// A Claude Code session that worked on the ticket. First who it is and what it does: its name, its state,
-// the API error it stopped on if any, whether it hears the owner (the dot, and a line in words) and, while it
-// runs, the model and effort it thinks with. Then where it works: its branch on one line (a click copies it), its
-// folder. Last its actions, one per line, in three groups by what they change: reading or opening its
-// conversation (nothing), driving it in the background (the agent, and the ticket it holds), deleting it. Each
-// tooltip says what happens behind the button; one that cannot run is greyed out, its tooltip says why. A long
-// name or folder wraps.
+// A Claude Code session that worked on the ticket. First who it is and what it does: its name, while it runs the
+// model (in its color) and effort it thinks with, its state, the API error it stopped on if any, whether
+// it hears the owner (the dot, and a line in words). Then its actions, one per line, in three groups by what they change:
+// reading or opening its conversation (nothing), driving it in the background (the agent, and the ticket it
+// holds), deleting it. Each tooltip says what happens behind the button; one that cannot run is greyed out, its
+// tooltip says why. A long name wraps. Its branch and folder are left to the ticket's Branch section and the
+// conversation's header.
 const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
 
 const command = computed(() => resumeCommand(props.session));
@@ -48,6 +45,10 @@ const copyHint = computed(
   <div :class="['session', { live: session.live }]">
     <div class="who">
       <p class="name" v-tooltip="session.sessionId">{{ sessionLabel(session) }}</p>
+      <p v-if="setup" class="setup">
+        <span :class="['model', modelTone(setup.model)]" v-tooltip="setup.model">{{ modelName(setup.model) }}</span>
+        <span v-if="setup.effort">{{ effortLabel(setup.effort) }} effort</span>
+      </p>
       <p class="state">
         <AgentDot v-if="presence" :presence="presence" />
         <span v-else class="ended" />
@@ -63,16 +64,6 @@ const copyHint = computed(
       </p>
       <p v-if="session.listening" class="hears">Listening: your comments reach it</p>
       <p v-else-if="session.live" class="hears deaf">Not listening: your comments wait</p>
-      <p v-if="setup" class="setup">
-        <span :class="['model', modelTone(setup.model)]" v-tooltip="setup.model">
-          <ClaudeMark />{{ modelName(setup.model) }}
-        </span>
-        <span v-if="setup.effort">{{ effortLabel(setup.effort) }} effort</span>
-      </p>
-    </div>
-    <div class="where mono">
-      <SessionBranch v-if="session.branch" :branch="session.branch" />
-      <p class="line" v-tooltip="session.cwd"><Folder />{{ tildePath(session.cwd) }}</p>
     </div>
     <div class="actions">
       <hr />
@@ -107,8 +98,7 @@ const copyHint = computed(
   background: var(--surface);
 }
 
-.who,
-.where {
+.who {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -192,46 +182,9 @@ const copyHint = computed(
   color: var(--coral);
 }
 
-.setup {
-  margin-top: 2px;
-}
-
 .model {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 7px 1px 6px;
-  border-radius: var(--radius-sm);
-  background: var(--tone-soft);
   color: var(--tone);
   font-weight: 600;
-}
-
-.model svg {
-  flex: none;
-  width: 10px;
-  height: 10px;
-}
-
-.where {
-  color: var(--ink-3);
-  font-size: 11.5px;
-}
-
-.line {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.line svg {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  margin-top: 2px;
-  color: var(--ink-4);
 }
 
 .actions {
