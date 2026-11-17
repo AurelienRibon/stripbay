@@ -3,6 +3,7 @@ import { Bot, LayoutGrid, Mic, Plus, ScrollText, Settings } from 'lucide-vue-nex
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { appOfTicketId, apps, needsYouCount, openCount } from '../composables/apps';
+import { anthropicKeyMissing } from '../composables/general';
 import { connected } from '../composables/live';
 import { useNewTicket } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
@@ -66,9 +67,14 @@ const litApp = computed(() =>
         <ScrollText class="item-icon" />
         <span class="item-name">Journal</span>
       </RouterLink>
-      <RouterLink to="/settings" class="item" active-class="active">
+      <RouterLink to="/settings" :class="['item', { calling: anthropicKeyMissing }]" active-class="active">
         <Settings class="item-icon" />
         <span class="item-name">Settings</span>
+        <span
+          v-if="anthropicKeyMissing"
+          class="marker"
+          v-tooltip="'Add an Anthropic key: Sonnet rewrites new tickets'"
+        />
       </RouterLink>
 
       <h2 class="group">
@@ -242,6 +248,11 @@ const litApp = computed(() =>
 .item-icon {
   width: 16px;
   height: 16px;
+}
+
+/* Settings while a key Docket needs is missing. */
+.item.calling .item-icon {
+  color: var(--amber);
 }
 
 .item-name {

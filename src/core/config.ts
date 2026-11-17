@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { DocketError } from './errors';
 
 export const DEFAULT_PORT = 7878;
 
@@ -23,12 +24,6 @@ export function claudeProjectsDir(): string {
   return join(claudeConfigDir(), 'projects');
 }
 
-// The key of the quick add rewrite, from ANTHROPIC_API_KEY or else from <home>/.env: exporting the
-// variable in a shell would also switch Claude Code to that key.
-export function anthropicApiKey(home: string): string | null {
-  return process.env.ANTHROPIC_API_KEY || envFileValue(join(home, '.env'), 'ANTHROPIC_API_KEY');
-}
-
 // The value of `NAME=value` in a .env file, without its quotes. Null when the file or the line is missing.
 export function envFileValue(path: string, name: string): string | null {
   if (!existsSync(path)) return null;
@@ -49,6 +44,20 @@ export function setEnvFileValue(path: string, name: string, value: string | null
   writeFileSync(path, kept.length ? `${kept.join('\n')}\n` : '', { mode: 0o600 });
 }
 
+// The last characters of an API key kept in .env, all the browser sees of it. Null without a key.
+export function apiKeyHint(key: string | null): string | null {
+  return key?.slice(-HINT_LENGTH) ?? null;
+}
+
+// An API key goes in the .env file as it is: one word, nothing a quote or a comment could break.
+export function checkedApiKey(key: string, service: string): string {
+  const trimmed = key.trim();
+  if (!/^[\w.-]+$/.test(trimmed))
+    throw new DocketError('invalid', `This does not look like an API key from ${service}`);
+  return trimmed;
+}
+
+const HINT_LENGTH = 4;
 const ENV_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
 
 function envLineName(line: string): string | undefined {

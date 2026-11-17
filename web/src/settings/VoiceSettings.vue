@@ -54,10 +54,7 @@ async function chooseModel(model: VoiceModel): Promise<void> {
 <template>
   <SettingsCard title="Voice dictation" :state="{ label: voiceReady ? 'On' : 'Off', on: voiceReady }">
     <template #icon><Mic /></template>
-    <template #intro>
-      Speak instead of typing. A microphone shows in the quick add bar, the new ticket popup, comments and descriptions:
-      press it, talk, press it again, and the model below writes down what you said.
-    </template>
+    <template #intro>Speak instead of typing: a microphone shows wherever you write.</template>
 
     <StateMessage v-if="voice.error.value && !settings" title="Could not load the settings" tone="error">
       {{ voice.error.value }}
@@ -66,9 +63,7 @@ async function chooseModel(model: VoiceModel): Promise<void> {
 
     <template v-else>
       <SettingsSection title="Model">
-        <template #description>
-          The one that writes down what you say. All cost less than half a cent per minute of speech.
-        </template>
+        <template #description>The one that writes down what you say, under half a cent a minute.</template>
         <ChoiceCards
           :choices="modelChoices"
           :chosen="settings.model"
@@ -83,22 +78,23 @@ async function chooseModel(model: VoiceModel): Promise<void> {
       </SettingsSection>
 
       <SettingsSection title="Keywords">
-        <template #description>
-          The words you say often that a dictionary does not know: names, products, jargon. They go along with each
-          dictation, with the names of your apps and their tags, so they come back spelled right.
-        </template>
+        <template #description>Names and jargon no dictionary knows, to come back spelled right.</template>
         <KeywordsField :keywords="settings.keywords" />
       </SettingsSection>
 
       <SettingsSection title="API keys">
         <template #description>
-          Only the key of the chosen model is used. Keys stay on this machine, in Docket's <code>.env</code> file: the
-          browser never sees them.
+          Only the chosen model's key is used. Keys stay in Docket's <code>.env</code>, out of the browser.
         </template>
         <div class="keys">
           <template v-for="provider in VOICE_PROVIDERS" :key="provider">
             <span :class="['provider', { needed: missing === provider }]">{{ VOICE_PROVIDER_NAMES[provider] }}</span>
-            <ApiKeyField :provider="provider" :key-hint="settings.keyHints[provider]" />
+            <ApiKeyField
+              :name="VOICE_PROVIDER_NAMES[provider]"
+              :key-hint="settings.keyHints[provider]"
+              :removal="`Dictation with the models of ${VOICE_PROVIDER_NAMES[provider]} stops until a key is set again.`"
+              :save="(apiKey: string | null) => saveVoice({ apiKeys: { [provider]: apiKey } })"
+            />
             <a class="console" :href="CONSOLES[provider].url" target="_blank" rel="noreferrer">
               {{ CONSOLES[provider].label }}
             </a>

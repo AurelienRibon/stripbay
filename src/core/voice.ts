@@ -1,6 +1,5 @@
 import { join } from 'node:path';
-import { envFileValue, setEnvFileValue } from './config';
-import { DocketError } from './errors';
+import { apiKeyHint, checkedApiKey, envFileValue, setEnvFileValue } from './config';
 import {
   VOICE_MODELS,
   VOICE_PROVIDER_NAMES,
@@ -29,12 +28,11 @@ const MISTRAL_MODEL = 'MISTRAL_TRANSCRIBE_MODEL';
 // The owner's keywords, on one line: `TRANSCRIBE_KEYWORDS=Docket, Voxtral, Claude Code`.
 const KEYWORDS = 'TRANSCRIBE_KEYWORDS';
 const KEYWORD_SEPARATORS = /[,;\r\n]/;
-const HINT_LENGTH = 4;
 
 export function voiceSettings(home: string): VoiceSettings {
   return {
     model: voiceModel(home),
-    keyHints: { mistral: keyHint(home, 'mistral'), openai: keyHint(home, 'openai') },
+    keyHints: { mistral: apiKeyHint(voiceApiKey(home, 'mistral')), openai: apiKeyHint(voiceApiKey(home, 'openai')) },
     keywords: voiceKeywords(home),
   };
 }
@@ -43,7 +41,11 @@ export function updateVoiceSettings(home: string, patch: VoicePatch): VoiceSetti
   for (const provider of VOICE_PROVIDERS) {
     const apiKey = patch.apiKeys?.[provider];
     if (apiKey === undefined) continue;
-    setEnvFileValue(envFile(home), KEYS[provider], apiKey === null ? null : checkedKey(apiKey, provider));
+    setEnvFileValue(
+      envFile(home),
+      KEYS[provider],
+      apiKey === null ? null : checkedApiKey(apiKey, VOICE_PROVIDER_NAMES[provider]),
+    );
   }
   if (patch.model !== undefined) {
     setEnvFileValue(envFile(home), MODEL, patch.model);
@@ -69,19 +71,6 @@ export function voiceModel(home: string): VoiceModel {
 // The terms the owner wants spelled right, in the order they were added.
 export function voiceKeywords(home: string): string[] {
   return keywordList([envFileValue(envFile(home), KEYWORDS) ?? '']);
-}
-
-function keyHint(home: string, provider: VoiceProvider): string | null {
-  return voiceApiKey(home, provider)?.slice(-HINT_LENGTH) ?? null;
-}
-
-// The key goes in the .env file as it is: one word, nothing a quote or a comment could break.
-function checkedKey(key: string, provider: VoiceProvider): string {
-  const trimmed = key.trim();
-  if (!/^[\w.-]+$/.test(trimmed)) {
-    throw new DocketError('invalid', `This does not look like an API key from ${VOICE_PROVIDER_NAMES[provider]}`);
-  }
-  return trimmed;
 }
 
 // Every term once whatever its case, trimmed, split where a comma, a semicolon or a line break separates two: a

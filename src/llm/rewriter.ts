@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import type { BetaImageBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { z } from 'zod';
-import { anthropicApiKey } from '../core/config';
+import { anthropicApiKey } from '../core/general';
 import type { DraftImage, TicketDraft, TicketRewrite, TicketRewriter } from '../core/rewrite';
 import { PRIORITIES, TICKET_TYPES } from '../core/types';
 

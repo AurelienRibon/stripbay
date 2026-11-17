@@ -7,6 +7,8 @@ import type {
   AppWithCounts,
   ClaudeUsage,
   ConversationEntry,
+  GeneralPatch,
+  GeneralSettings,
   JournalPage,
   LiveSession,
   NewApp,
@@ -168,6 +170,14 @@ export function addEntry(id: string, entry: NewEntry, files: File[] = []): Promi
 export function handleRequest(requestId: number, entry: NewEntry | null, files: File[] = []): Promise<TicketEvent> {
   const form = entryForm(entry ?? { kind: 'comment', title: '', body: '' }, files);
   return request('POST', `/api/requests/${requestId}/handle`, form);
+}
+
+export function fetchGeneralSettings(): Promise<GeneralSettings> {
+  return request('GET', '/api/settings/general');
+}
+
+export function updateGeneralSettings(patch: GeneralPatch): Promise<GeneralSettings> {
+  return request('PATCH', '/api/settings/general', JSON.stringify(patch));
 }
 
 export function fetchVoiceSettings(): Promise<VoiceSettings> {

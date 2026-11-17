@@ -441,6 +441,16 @@ export interface AgentTicket {
 
 export type AgentEntry = Pick<TicketEvent, 'ticketId' | 'kind' | 'title' | 'createdAt'>;
 
+// The settings of Docket as a whole, as the Settings page shows them (GET /api/settings/general).
+export interface GeneralSettings {
+  anthropicKeyHint: string | null; // the last characters of the Anthropic key, null without one
+}
+
+// Body of PATCH /api/settings/general: a null key removes it.
+export interface GeneralPatch {
+  anthropicApiKey: string | null;
+}
+
 // The services that turn dictation into text, each on an API key of its own.
 export const VOICE_PROVIDERS = ['mistral', 'openai'] as const;
 export type VoiceProvider = (typeof VOICE_PROVIDERS)[number];
