@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { TerminalSquare } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import { isOpenRequest } from '../../../src/core/request-rules';
 import type { Artifact, TicketDetail, TicketSession } from '../../../src/core/types';
 import ReviewActions from '../components/ReviewActions.vue';
 import { useLeaveTicket } from '../composables/leave';
 import AgentTicker from './AgentTicker.vue';
+import RequestReply from './RequestReply.vue';
 import { latestDelivery, sessionLabel, workingSession } from './sessions';
 import TimelineEntry from './TimelineEntry.vue';
 
 // The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
 // that arrive live are briefly highlighted, and the owner's latest words say which sessions they reached.
 // A ticket in review carries its review actions under its latest summary too, where the owner ends reading it.
+// A request still calling for the owner carries the way to end it, as in the banner at the top of the ticket.
 // While an agent is at work on the ticket, in doing or not, a ticker at the bottom says what it does now.
 const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
@@ -79,6 +82,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
         @report="emit('report', $event)"
       >
         <ReviewActions v-if="row.event.id === reviewedSummaryId" :ticket="ticket" :leave="leave" class="actions" />
+        <RequestReply v-else-if="isOpenRequest(row.event)" :ticket="ticket" :request="row.event" class="reply" />
       </TimelineEntry>
     </template>
     <AgentTicker v-if="working" :key="working.sessionId" :session="working" :message-at="lastMessageAt" />
@@ -148,6 +152,10 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
 
 .actions {
   margin-top: var(--s4);
+}
+
+.reply {
+  margin-top: var(--s3);
 }
 
 .fresh :deep(.content) {

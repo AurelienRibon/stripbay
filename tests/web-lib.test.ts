@@ -200,10 +200,34 @@ describe('tooltip spot', () => {
     expect(tooltipSpot(target, tip, viewport, 'right')).toEqual({ side: 'right', top: 398, left: 558, caret: 12 });
   });
 
-  test('flips to the opposite side when only that one has room', () => {
+  test('flips to the opposite side when it has room', () => {
     const high = { top: 10, bottom: 30, left: 450, right: 550 };
     expect(tooltipSpot(high, tip, viewport, 'top')).toMatchObject({ side: 'bottom' });
-    expect(tooltipSpot(high, tip, { width: 1000, height: 40 }, 'top')).toMatchObject({ side: 'top' });
+    const edge = { top: 400, bottom: 420, left: 900, right: 990 };
+    expect(tooltipSpot(edge, tip, viewport, 'right')).toMatchObject({ side: 'left' });
+  });
+
+  test('goes across when neither the side asked for nor its opposite has room', () => {
+    const flat = { width: 1000, height: 40 };
+    expect(tooltipSpot({ top: 10, bottom: 30, left: 450, right: 550 }, tip, flat, 'top')).toMatchObject({
+      side: 'right',
+      left: 558,
+    });
+    expect(tooltipSpot({ top: 10, bottom: 30, left: 850, right: 950 }, tip, flat, 'top')).toMatchObject({
+      side: 'left',
+      left: 742,
+    });
+    const tall = { width: 120, height: 800 };
+    expect(tooltipSpot({ top: 400, bottom: 420, left: 10, right: 110 }, tip, tall, 'left')).toMatchObject({
+      side: 'top',
+    });
+  });
+
+  test('keeps the side asked for when no side has room', () => {
+    const tiny = { width: 120, height: 40 };
+    expect(tooltipSpot({ top: 10, bottom: 30, left: 10, right: 110 }, tip, tiny, 'bottom')).toMatchObject({
+      side: 'bottom',
+    });
   });
 
   test('stays inside the viewport along the target, its caret on the target, off the corners', () => {

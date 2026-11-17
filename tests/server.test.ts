@@ -7,7 +7,15 @@ import type { Store } from '../src/core/db';
 import { listJournal, recordJournal } from '../src/core/docket-journal';
 import { addEntry } from '../src/core/journal';
 import type { TicketDraft, TicketRewriter } from '../src/core/rewrite';
-import type { App, AppWithCounts, JournalPage, TicketDetail, TicketEvent, TicketSummary } from '../src/core/types';
+import type {
+  App,
+  AppWithCounts,
+  JournalPage,
+  TicketBrief,
+  TicketDetail,
+  TicketEvent,
+  TicketSummary,
+} from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
 import { headOf } from '../src/update/checkout';
 import { agent, fakeLauncher, fakePrHost, runCli, tempDir, testStore } from './helpers';
@@ -66,6 +74,19 @@ describe('HTTP API', () => {
     const gone = await fetch(`${base}/api/tickets/STOIC-1`);
     expect(gone.status).toBe(404);
     expect(await gone.json()).toEqual({ error: 'Ticket STOIC-1 not found' });
+  });
+
+  test('briefs a ticket for the tooltip of its id', async () => {
+    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'STOIC', title: 'Hovered', type: 'bug' });
+    expect(await api<TicketBrief>('GET', `/api/tickets/${created.id.toLowerCase()}/brief`)).toEqual({
+      id: created.id,
+      type: 'bug',
+      status: 'todo',
+      priority: 'normal',
+      title: 'Hovered',
+    });
+    await api('DELETE', `/api/tickets/${created.id}`);
+    expect((await fetch(`${base}/api/tickets/${created.id}/brief`)).status).toBe(404);
   });
 
   test('rewrites a new ticket after answering', async () => {

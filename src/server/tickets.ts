@@ -12,12 +12,20 @@ import { handleRequest } from '../core/requests';
 import {
   createTicket,
   deleteTicket,
+  getTicket,
   getTicketDetail,
   listTickets,
   updateTicket,
   type TicketFilter,
 } from '../core/tickets';
-import { REQUEST_VERDICTS, TICKET_STATUSES, TICKET_TYPES, type RequestVerdict, type TicketEvent } from '../core/types';
+import {
+  REQUEST_VERDICTS,
+  TICKET_STATUSES,
+  TICKET_TYPES,
+  type RequestVerdict,
+  type TicketBrief,
+  type TicketEvent,
+} from '../core/types';
 import { parseEnum } from '../core/validate';
 import { guarded, json, type ServerContext } from './http';
 import { parseNewEntry, parseNewTicketRequest, parseTicketMove, parseTicketPatch } from './input';
@@ -54,6 +62,9 @@ export function ticketRoutes(ctx: ServerContext) {
       }),
     },
     // A ticket created in the wrong app goes to the right one, under a new id: the UI follows it there.
+    '/api/tickets/:id/brief': {
+      GET: guarded(ctx, (req: BunRequest<'/api/tickets/:id/brief'>) => json(ticketBrief(store, req.params.id))),
+    },
     '/api/tickets/:id/move': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/move'>) => {
         const { app } = parseTicketMove(await req.json());
@@ -122,4 +133,9 @@ function ticketFilter(ctx: ServerContext, url: URL): TicketFilter {
     mergeBlocked: param('merge') === 'blocked',
     requesting: param('requests') === 'open',
   };
+}
+
+function ticketBrief(store: Store, ref: string): TicketBrief {
+  const { id, type, status, priority, title } = getTicket(store, ref);
+  return { id, type, status, priority, title };
 }
