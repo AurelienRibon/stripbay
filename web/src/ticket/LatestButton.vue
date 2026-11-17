@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import { ArrowDownToLine } from 'lucide-vue-next';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { scrollToPageEnd } from './page-end';
 
 // Takes the owner down to where the ticket ends: its latest entries and the comment box. It fades away once
 // there. ⌘↓ does the same natively, the button teaches it, as Back teaches Esc.
 const atEnd = useAtPageEnd();
-
-function goToEnd(): void {
-  const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-  window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
-}
 
 // Within this distance of the end of the page, the comment box shows: nothing left to go down to.
 const END_WITHIN_PX = 160;
@@ -44,7 +40,7 @@ function useAtPageEnd() {
     type="button"
     :class="['btn btn-sm btn-ghost latest', { away: atEnd }]"
     aria-keyshortcuts="Meta+ArrowDown"
-    @click="goToEnd"
+    @click="scrollToPageEnd"
   >
     <ArrowDownToLine />
     Latest
