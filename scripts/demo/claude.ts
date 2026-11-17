@@ -9,8 +9,8 @@ import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 // `claude agents --json`, `claude stop <id>`, `claude rm <id>` and the usage request of `claude -p` without
 // starting any agent. A launched
 // session is a file in $CLAUDE_CONFIG_DIR/sessions, so the demo shows it as running, and does nothing;
-// stopping or removing it deletes the file. Its transcript holds one answer, on the model and at the effort
-// it was launched with. A resumed session gets its file back, the prompt and an answer in its transcript,
+// stopping or removing it deletes the file. Its transcript holds its prompt and one answer, on the model and at
+// the effort it was launched with. A resumed session gets its file back, the prompt and an answer in its transcript,
 // and listens on its open tickets as a real one does once its `docket claim` runs again. Serve the demo with
 // DOCKET_CLAUDE pointing here: the real one would start a real agent, whose `docket` is the owner's.
 
@@ -41,7 +41,7 @@ function start(): void {
   const session = { pid: 1, sessionId, cwd: process.cwd(), name: `demo agent ${id}`, status: 'busy', jobId: id };
   writeFileSync(join(sessions, `agent-${id}.json`), JSON.stringify({ ...session, updatedAt: Date.now() }));
   const setup = { model: option('--model'), effort: option('--effort') };
-  writeLaunchTranscript(join(config, 'projects'), sessionId, session.cwd, setup);
+  writeLaunchTranscript(join(config, 'projects'), sessionId, session.cwd, setup, promptArg());
   writeFileSync(agentsFile, JSON.stringify([...agents(), { id, sessionId }]));
   console.log(`backgrounded · ${id} · demo agent`);
 }
@@ -54,7 +54,7 @@ function resume(sessionId: string): void {
   mkdirSync(sessions, { recursive: true });
   const session = { pid: 1, sessionId, cwd: process.cwd(), status: 'busy', jobId: id };
   writeFileSync(join(sessions, `agent-${id}.json`), JSON.stringify({ ...session, updatedAt: Date.now() }));
-  appendResumeTranscript(join(config, 'projects'), sessionId, session.cwd, args[args.indexOf('--') + 1] ?? '');
+  appendResumeTranscript(join(config, 'projects'), sessionId, session.cwd, promptArg());
   if (!agents().some((agent) => agent.id === id))
     writeFileSync(agentsFile, JSON.stringify([...agents(), { id, sessionId }]));
   listenAgain(sessionId);
@@ -111,6 +111,11 @@ function usage(): void {
   };
   const response = { subtype: 'success', request_id: 'usage', response: { subscription_type: 'max', rate_limits } };
   console.log(JSON.stringify({ type: 'control_response', response }));
+}
+
+// The prompt comes last, after `--`.
+function promptArg(): string {
+  return args[args.indexOf('--') + 1] ?? '';
 }
 
 // The value of `--model` or `--effort`, as the launcher passes them. Only the demo reads them back.
