@@ -66,7 +66,7 @@ describe('CLI guidance for agents', () => {
     await runCli(home, ['add', 'loto', 'No code']);
     const done = await runCli(home, ['done', 'LOTO-1', 'Shipped', '--body', '-'], { stdin: '- tested' });
     expect(done.stdout).toMatch(
-      /^LOTO-1 handed over for review \(#\d+\) \S+\nNo pull request: this folder is in no git repository\.\n$/,
+      /^LOTO-1 handed over for review \(e\d+\) \S+\nNo pull request: this folder is in no git repository\.\n$/,
     );
     const detail: TicketDetail = JSON.parse((await runCli(home, ['show', 'LOTO-1', '--json'])).stdout);
     expect(detail).toMatchObject({ status: 'review', prs: [] });

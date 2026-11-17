@@ -1,4 +1,5 @@
 import { artifactPath } from './artifacts';
+import { eventRef } from './event-refs';
 import { threadLines } from './pr-rules';
 import { isOpenRequest } from './request-rules';
 import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
@@ -48,7 +49,7 @@ export function prLines(detail: Pick<TicketDetail, 'id' | 'prs' | 'threads'>): s
 // The requests still calling for the owner, whatever the part of the timeline printed: the agent that made
 // them closes them once it no longer needs him.
 function requestLines(detail: Pick<TicketDetail, 'events'>): string[] {
-  return detail.events.filter(isOpenRequest).map((request) => `open request: #${request.id} ${request.title}`);
+  return detail.events.filter(isOpenRequest).map((request) => `open request: ${eventRef(request.id)} ${request.title}`);
 }
 
 // The tags the app allows come along: an agent fixes wrong or missing ones from them.
@@ -90,7 +91,7 @@ function timelineHeader(shown: number, total: number): string {
 }
 
 function eventLines(event: TicketEvent, home: string): string[] {
-  const head = `#${event.id} ${shortDate(event.createdAt)} ${kindLabel(event)} (${event.author}) ${event.title}`;
+  const head = `${eventRef(event.id)} ${shortDate(event.createdAt)} ${kindLabel(event)} (${event.author}) ${event.title}`;
   const body = event.body.trim() ? event.body.trim().split('\n').map(indent) : [];
   return [head, ...body, ...event.artifacts.map((artifact) => indent(artifactLine(artifact, home)))];
 }

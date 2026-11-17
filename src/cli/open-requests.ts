@@ -1,5 +1,6 @@
 import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
+import { eventRef } from '../core/event-refs';
 import { openRequests } from '../core/requests';
 import type { TicketEvent } from '../core/types';
 import { hintLine } from './listen';
@@ -8,13 +9,13 @@ import { hintLine } from './listen';
 // then goes to what he allowed. So the requests still open are told again whenever the agent gets back to the
 // ticket (its claim starts, it journals a step), each with the command that closes it, and `done` waits for them.
 
-// "STOIC-24 open request #2458: <title>", then the command that closes it. `except`: a request just made, whose
+// "STOIC-24 open request e2458: <title>", then the command that closes it. `except`: a request just made, whose
 // command was printed with it.
 export function requestReminders(store: Store, ticketId: string, except: number | null = null): string[] {
   return openRequests(store, ticketId)
     .filter((request) => request.id !== except)
     .flatMap((request) => [
-      `${ticketId} open request #${request.id}: ${request.title}`,
+      `${ticketId} open request ${eventRef(request.id)}: ${request.title}`,
       hintLine(`Allowed in your session, or no longer needed: close it before going on, ${closeCommand(request)}`),
     ]);
 }
@@ -29,7 +30,9 @@ export function withReminders(said: string, entry: TicketEvent): string {
 export function checkNoOpenRequest(store: Store, ticketId: string): void {
   const open = openRequests(store, ticketId);
   if (!open.length) return;
-  const listed = open.map((request) => `#${request.id} "${request.title}" (${closeCommand(request)})`).join(', ');
+  const listed = open
+    .map((request) => `${eventRef(request.id)} "${request.title}" (${closeCommand(request)})`)
+    .join(', ');
   const requests = open.length === 1 ? 'request' : 'requests';
   throw new DocketError(
     'conflict',
@@ -39,5 +42,5 @@ export function checkNoOpenRequest(store: Store, ticketId: string): void {
 }
 
 export function closeCommand(request: Pick<TicketEvent, 'ticketId' | 'id'>): string {
-  return `docket request ${request.ticketId} --close ${request.id} "<what unblocked you>"`;
+  return `docket request ${request.ticketId} --close ${eventRef(request.id)} "<what unblocked you>"`;
 }

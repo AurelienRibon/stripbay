@@ -2,6 +2,7 @@ import { checkNotHeld } from '../core/claim';
 import { readCaller } from '../core/context';
 import { nowIso, openStore, writeTx } from '../core/db';
 import { DocketError } from '../core/errors';
+import { eventRef, parseEventRef } from '../core/event-refs';
 import { addEntry } from '../core/journal';
 import { readLiveSessions } from '../core/live';
 import { linkPr, mergedHeads } from '../core/prs';
@@ -29,7 +30,7 @@ export async function log(args: string[]): Promise<string> {
   expectPositionals('log', positionals, 3, 3);
   const kind = parseEnum(arg(positionals, 1), LOG_KINDS, 'kind');
   const event = await writeEntry(arg(positionals, 0), kind, arg(positionals, 2), values);
-  return withReminders(`Logged ${kind} #${event.id} on ${event.ticketId}${artifactNote(event)}`, event);
+  return withReminders(`Logged ${kind} ${eventRef(event.id)} on ${event.ticketId}${artifactNote(event)}`, event);
 }
 
 // docket blocked <id> "<question>" ... [--force]
@@ -38,7 +39,7 @@ export async function blocked(args: string[]): Promise<string> {
   expectPositionals('blocked', positionals, 2, 2);
   const event = await writeEntry(arg(positionals, 0), 'question', arg(positionals, 1), values);
   return withReminders(
-    `Asked on ${event.ticketId} (#${event.id}), the ticket is blocked until the owner answers`,
+    `Asked on ${event.ticketId} (${eventRef(event.id)}), the ticket is blocked until the owner answers`,
     event,
   );
 }
@@ -54,7 +55,7 @@ export async function request(args: string[]): Promise<string> {
   expectPositionals('request', positionals, 2, 2);
   const event = await writeEntry(arg(positionals, 0), 'request', arg(positionals, 1), values);
   const requested = [
-    `Requested on ${event.ticketId} (#${event.id}${artifactNote(event)}): the owner is called, the ticket stays yours, carry on.`,
+    `Requested on ${event.ticketId} (${eventRef(event.id)}${artifactNote(event)}): the owner is called, the ticket stays yours, carry on.`,
     `Once you no longer need him for it: ${closeCommand(event)}`,
   ];
   return withReminders(requested.join('\n'), event);
@@ -70,7 +71,7 @@ export async function done(args: string[]): Promise<string> {
   checkMayHandOver(id, values.force ?? false);
   const delivery = await deliver(process.cwd(), await readPrMessage(values), ghHost(), mergedOf(id));
   const event = await writeEntry(id, 'summary', arg(positionals, 1), values, delivery.url);
-  const handedOver = `${event.ticketId} handed over for review (#${event.id}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
+  const handedOver = `${event.ticketId} handed over for review (${eventRef(event.id)}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
   return withReminders(`${handedOver}\n${delivery.said}`, event);
 }
 
@@ -79,7 +80,7 @@ export async function comment(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, ENTRY_OPTIONS);
   expectPositionals('comment', positionals, 2, 2);
   const event = await writeEntry(arg(positionals, 0), 'comment', arg(positionals, 1), values);
-  return `Commented on ${event.ticketId} (#${event.id})`;
+  return `Commented on ${event.ticketId} (${eventRef(event.id)})`;
 }
 
 interface EntryFlags {
@@ -119,13 +120,13 @@ function closeRequest(id: string, ref: string, note: string, force: boolean): st
   const ticket = getTicket(store, id);
   checkNotHeld(store, ticket.id, caller, live, force);
   const open = openRequests(store, ticket.id);
-  const request = open.find((event) => String(event.id) === ref.replace(/^#/, ''));
+  const request = open.find((event) => event.id === parseEventRef(ref));
   if (!request) {
-    const listed = open.map((event) => `#${event.id} "${event.title}"`).join(', ');
+    const listed = open.map((event) => `${eventRef(event.id)} "${event.title}"`).join(', ');
     throw new DocketError('invalid', `${ref} is not an open request of ${ticket.id}: ${listed || 'it has none'}`);
   }
   handleRequest(store, request.id, caller, note);
-  return `Request #${request.id} of ${ticket.id} closed`;
+  return `Request ${eventRef(request.id)} of ${ticket.id} closed`;
 }
 
 // Fails before anything is pushed for a ticket that does not exist, that another running session holds, or that
