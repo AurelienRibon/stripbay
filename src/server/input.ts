@@ -13,6 +13,7 @@ import {
   VOICE_PROVIDERS,
   type AgentLaunch,
   type AppPatch,
+  type AnthropicPatch,
   type NewApp,
   type NewTicket,
   type TagEdit,
@@ -94,6 +95,11 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
     model: parseEnum(text(fields, 'model'), AGENT_MODELS, 'model'),
     effort: parseEnum(text(fields, 'effort'), AGENT_EFFORTS, 'effort'),
   };
+}
+
+export function parseAnthropicPatch(body: unknown): AnthropicPatch {
+  const fields = asFields(body);
+  return { anthropicApiKey: fields.anthropicApiKey === null ? null : text(fields, 'anthropicApiKey') };
 }
 
 export function parseVoicePatch(body: unknown): VoicePatch {

@@ -38,6 +38,7 @@ const titleId = useId();
 
 .head {
   display: flex;
+  align-items: center;
   gap: var(--s4);
 }
 
@@ -66,9 +67,8 @@ const titleId = useId();
 
 .intro p {
   max-width: 60ch;
-  margin-top: 4px;
   color: var(--ink-2);
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .state {

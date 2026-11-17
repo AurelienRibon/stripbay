@@ -7,6 +7,8 @@ import type {
   AppWithCounts,
   ClaudeUsage,
   ConversationEntry,
+  AnthropicPatch,
+  AnthropicSettings,
   JournalPage,
   LiveSession,
   NewApp,
@@ -168,6 +170,14 @@ export function addEntry(id: string, entry: NewEntry, files: File[] = []): Promi
 export function handleRequest(requestId: number, entry: NewEntry | null, files: File[] = []): Promise<TicketEvent> {
   const form = entryForm(entry ?? { kind: 'comment', title: '', body: '' }, files);
   return request('POST', `/api/requests/${requestId}/handle`, form);
+}
+
+export function fetchAnthropicSettings(): Promise<AnthropicSettings> {
+  return request('GET', '/api/settings/anthropic');
+}
+
+export function updateAnthropicSettings(patch: AnthropicPatch): Promise<AnthropicSettings> {
+  return request('PATCH', '/api/settings/anthropic', JSON.stringify(patch));
 }
 
 export function fetchVoiceSettings(): Promise<VoiceSettings> {

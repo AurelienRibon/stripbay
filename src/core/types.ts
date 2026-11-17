@@ -441,6 +441,16 @@ export interface AgentTicket {
 
 export type AgentEntry = Pick<TicketEvent, 'ticketId' | 'kind' | 'title' | 'createdAt'>;
 
+// The Anthropic key of the ticket rewrite, as the Settings page shows it (GET /api/settings/anthropic).
+export interface AnthropicSettings {
+  anthropicKeyHint: string | null; // the last characters of the Anthropic key, null without one
+}
+
+// Body of PATCH /api/settings/anthropic: a null key removes it.
+export interface AnthropicPatch {
+  anthropicApiKey: string | null;
+}
+
 // The services that turn dictation into text, each on an API key of its own.
 export const VOICE_PROVIDERS = ['mistral', 'openai'] as const;
 export type VoiceProvider = (typeof VOICE_PROVIDERS)[number];

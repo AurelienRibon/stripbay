@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import type { BranchNamer } from '../core/branch-name';
-import { anthropicApiKey } from '../core/config';
+import { anthropicApiKey } from '../core/anthropic';
 import type { Ticket } from '../core/types';
 
 const MODEL = 'claude-haiku-5-5';
