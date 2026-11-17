@@ -276,8 +276,9 @@ describe('HTTP API', () => {
     await post('/api/hooks/denied-call', unexplained);
     const left = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.denied?.explaining === false);
     expect(left.events.at(-1)).toMatchObject({ title: 'Allow the command: boom', denied: { explanation: null } });
-    const problems = await api<JournalPage>('GET', '/api/journal?source=explain&problems=1');
-    expect(problems.entries[0]).toMatchObject({ ticketId: id, detail: 'The model is down' });
+    const journal = await api<JournalPage>('GET', '/api/journal');
+    const problem = journal.entries.find((entry) => entry.source === 'explain' && entry.kind === 'problem');
+    expect(problem).toMatchObject({ ticketId: id, detail: 'The model is down' });
 
     const comment = { kind: 'comment', title: '' };
     const wrong = await post(`/api/requests/${request?.id}/handle?verdict=maybe`, comment);

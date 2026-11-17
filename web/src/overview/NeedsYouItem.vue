@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
+import { requestHeadline } from '../../../src/core/request-rules';
 import type { Artifact, TicketDetail, TicketEvent } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
 import EntryComposer from '../components/EntryComposer.vue';
@@ -15,6 +16,7 @@ import { injectNonBreakingSpaces } from '../lib/format';
 import type { Tone } from '../lib/meta';
 import { awaitingMerge } from '../lib/prs';
 import ArtifactThumb from '../ticket/ArtifactThumb.vue';
+import DeniedCall from '../ticket/DeniedCall.vue';
 import MergeStatus from '../ticket/MergeStatus.vue';
 import RequestReply from '../ticket/RequestReply.vue';
 import { callKind, type CallKind } from './calls';
@@ -75,8 +77,9 @@ const MODES: Record<CallKind, { label: string; tone: Tone }> = {
       <MergeStatus :ticket-id="ticket.id" :prs="unmerged" />
     </div>
     <div v-else-if="pivot" class="pivot">
-      <p class="pivot-title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
-      <MarkdownView v-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small class="pivot-body" />
+      <p class="pivot-title">{{ injectNonBreakingSpaces(requestHeadline(pivot)) }}</p>
+      <DeniedCall v-if="pivot.denied" :request="pivot" />
+      <MarkdownView v-else-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small class="pivot-body" />
       <div v-if="pivot.artifacts.length" class="thumbs">
         <ArtifactThumb
           v-for="artifact in pivot.artifacts"

@@ -117,7 +117,8 @@ defineEmits<{ toggle: [] }>();
 .source[data-source='agents'] {
   color: var(--claude);
 }
-.source[data-source='rewrite'] {
+.source[data-source='rewrite'],
+.source[data-source='explain'] {
   color: var(--violet);
 }
 .source[data-source='notify'] {

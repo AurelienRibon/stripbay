@@ -12,6 +12,7 @@ import type { LiveMap } from '../src/core/live';
 import { syncPrs } from '../src/core/pr-sync';
 import { linkPr } from '../src/core/prs';
 import { requestDenied } from '../src/core/denied';
+import { setExplanation } from '../src/core/explain';
 import { handleRequest, openRequests } from '../src/core/requests';
 import { finishRewrite } from '../src/core/rewrite';
 import { createTicket, setStatus } from '../src/core/tickets';
@@ -129,7 +130,13 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
 // The request Docket makes when auto mode refuses a command to the session, on the ticket it holds.
 function requestDeniedCommand(store: Store, step: Extract<Step, { do: 'denied' }>): void {
   const { sessionId } = agent(step.by);
-  requestDenied(store, { sessionId, tool: 'Bash', input: { command: step.command }, reason: step.reason });
+  const request = requestDenied(store, {
+    sessionId,
+    tool: 'Bash',
+    input: { command: step.command },
+    reason: step.reason,
+  });
+  if (request) setExplanation(store, request.id, step.explanation);
 }
 
 function handleLastRequest(store: Store, id: string, step: Extract<Step, { do: 'handle' }>): void {
