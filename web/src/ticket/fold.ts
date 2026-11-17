@@ -1,24 +1,46 @@
-// Transition hook for a block that leaves the top of the page: it fades, then closes its gap (margin included),
-// so what is below glides up rather than jumps. Out of sight or with reduced motion, it goes at once.
+// Transition hooks for a block that leaves or comes back near the top of the page. Leaving, it fades then closes
+// its room (margin and the parent's gap included), so what is below glides up rather than jumps; coming back, it
+// opens its room then fades in. Out of sight or with reduced motion, it goes or comes at once.
 
 const FADE_MS = 180;
 const FOLD_MS = 340;
 const FOLD_EASE = 'cubic-bezier(0.45, 0, 0.2, 1)';
+const FADED: Keyframe = { opacity: 0, transform: 'scale(0.985)' };
+const SHOWN: Keyframe = { opacity: 1, transform: 'none' };
+const FADE_AT = FADE_MS / (FADE_MS + FOLD_MS);
 
 export function foldAway(el: Element, done: () => void): void {
-  if (!(el instanceof HTMLElement) || still() || !inSight(el.getBoundingClientRect())) return done();
+  if (!(el instanceof HTMLElement) || !animated(el)) return done();
   const open = openBox(el);
-  const faded = { opacity: 0, transform: 'scale(0.985)' };
   el.style.overflow = 'hidden'; // the content would spill out of the closing box
-  const animation = el.animate(
-    [
-      { ...open, opacity: 1, transform: 'none', easing: 'ease-out' },
-      { ...open, ...faded, offset: FADE_MS / (FADE_MS + FOLD_MS), easing: FOLD_EASE },
-      { ...closedBox(), ...faded },
-    ],
-    { duration: FADE_MS + FOLD_MS },
-  );
+  run(el, done, [
+    { ...open, ...SHOWN, easing: 'ease-out' },
+    { ...open, ...FADED, offset: FADE_AT, easing: FOLD_EASE },
+    { ...closedBox(el), ...FADED },
+  ]);
+}
+
+export function unfold(el: Element, done: () => void): void {
+  if (!(el instanceof HTMLElement) || !animated(el)) return done();
+  const open = openBox(el);
+  el.style.overflow = 'hidden';
+  run(el, () => {
+    el.style.overflow = '';
+    done();
+  }, [
+    { ...closedBox(el), ...FADED, easing: FOLD_EASE },
+    { ...open, ...FADED, offset: 1 - FADE_AT, easing: 'ease-out' },
+    { ...open, ...SHOWN },
+  ]);
+}
+
+function run(el: HTMLElement, done: () => void, keyframes: Keyframe[]): void {
+  const animation = el.animate(keyframes, { duration: FADE_MS + FOLD_MS });
   void animation.finished.catch(() => undefined).then(done);
+}
+
+function animated(el: HTMLElement): boolean {
+  return !still() && inSight(el.getBoundingClientRect());
 }
 
 // Everything that takes vertical room, as it is now: `height` covers padding and border (border-box).
@@ -34,15 +56,20 @@ function openBox(el: HTMLElement): Keyframe {
   };
 }
 
-function closedBox(): Keyframe {
+// A negative margin as deep as the parent's gap takes that gap back too.
+function closedBox(el: HTMLElement): Keyframe {
   return {
     height: '0px',
     paddingTop: '0px',
     paddingBottom: '0px',
     borderTopWidth: '0px',
     borderBottomWidth: '0px',
-    marginBottom: '0px',
+    marginBottom: `${-parentGap(el)}px`,
   };
+}
+
+function parentGap(el: HTMLElement): number {
+  return el.parentElement ? parseFloat(getComputedStyle(el.parentElement).rowGap) || 0 : 0;
 }
 
 function inSight(box: DOMRect): boolean {
