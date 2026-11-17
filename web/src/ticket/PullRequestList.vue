@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RefreshCw } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
-import { isUnmerged } from '../../../src/core/pr-rules';
+import { isRecheckingConflict, isUnmerged } from '../../../src/core/pr-rules';
 import type { PullRequest, TicketDetail } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
 import { requestRefresh } from '../composables/live';
@@ -87,7 +87,8 @@ watch(
             }}
           </template>
         </p>
-        <p v-if="pr.mergeBlocker" :class="['blocker', pr.fixingSince ? 'tone-amber' : 'tone-red']">
+        <p v-if="isRecheckingConflict(pr)" class="blocker tone-amber">Approved, GitHub is checking for conflicts</p>
+        <p v-else-if="pr.mergeBlocker" :class="['blocker', pr.fixingSince ? 'tone-amber' : 'tone-red']">
           Approved, not merged: {{ pr.mergeBlocker }}{{ pr.fixingSince ? ', an agent is fixing it' : '' }}
         </p>
         <p v-if="pr.refreshError" class="stale" v-tooltip="pr.refreshError">

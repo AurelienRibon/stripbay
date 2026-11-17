@@ -170,7 +170,7 @@ describe('docket claim, listening', () => {
     expect((await runCli(store.home, ['claim', silent], { sessionId: 's1' })).stdout).toBe(
       [
         `${silent} approved, PR #7 not merged: conflict (${PR})`,
-        '    → Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within a minute.',
+        '    → Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within seconds.',
         '    → A conflict: merge the default branch in. Only the user can lift it: docket comment it once, keep waiting.',
         `${silent} approved, PR #7 merged (${PR})`,
         '    → Stop its preview. Docket removes the worktree and the branches of a merged PR by itself: leave them.',

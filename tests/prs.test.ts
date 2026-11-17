@@ -13,6 +13,8 @@ import { linkPr, prsToClose, prsToWatch, ticketPrs } from '../src/core/prs';
 import { createTicket, deleteTicket, getTicketDetail, listTickets, setStatus } from '../src/core/tickets';
 import type { PrFeedback, PrThread, PrThreadComment, PrVerdict } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/owner-actions';
+import { watchChanges } from '../src/server/changes';
+import { startPrSync, type PrSync } from '../src/server/prs';
 import { agent, fakeGh, fakePrHost, NO_LIVE, runCli, testStore, type CliResult, type FakePrHost } from './helpers';
 
 const AGENT = agent('s1');
@@ -597,6 +599,75 @@ describe('reading GitHub', () => {
     expect(store.db.query('SELECT url FROM pull_requests').all()).toEqual([{ url: PR_2 }]);
   });
 });
+
+describe('the pace of the sync', () => {
+  test('a conflict resolved and pushed is gone, and the pull request merged, without waiting for the minute', async () => {
+    const { store, host } = setup(PR_1);
+    host.set(PR_1, { mergeable: 'conflicting' });
+    const id = inReview(store, 'Chart', PR_1);
+    setStatus(store, id, 'done', USER);
+    const prs = startSync(store, host);
+    await until(() => ticketPrs(store, id)[0]?.mergeBlocker === 'conflict');
+    host.set(PR_1, { mergeable: 'unknown', head: 'def456' });
+    await until(() => ticketPrs(store, id)[0]?.mergeable === 'unknown');
+    host.set(PR_1, { mergeable: 'mergeable' });
+    await until(() => host.merges.length > 0);
+    prs.stop();
+    expect(ticketPrs(store, id)[0]).toMatchObject({ state: 'merged', mergeBlocker: null });
+  });
+
+  test('a settled pull request waits for the minute', async () => {
+    const { store, host } = setup(PR_1);
+    inReview(store, 'Chart', PR_1);
+    const reads = countReads(host);
+    const prs = startSync(store, host);
+    await Bun.sleep(10 * QUICK_MS);
+    prs.stop();
+    expect(reads()).toBe(1);
+  });
+
+  test('a conflict nobody resolves goes back to the minute', async () => {
+    const { store, host } = setup(PR_1);
+    host.set(PR_1, { mergeable: 'conflicting' });
+    inReview(store, 'Chart', PR_1);
+    const reads = countReads(host);
+    const prs = startSync(store, host);
+    await Bun.sleep(2 * QUICK_FOR_MS);
+    const whileNew = reads();
+    await Bun.sleep(10 * QUICK_MS);
+    prs.stop();
+    expect(whileNew).toBeGreaterThan(1);
+    expect(reads()).toBe(whileNew);
+  });
+});
+
+const QUICK_MS = 10;
+const QUICK_FOR_MS = 150;
+
+// The server's sync, its minute never over within a test: only the quick pace reads again.
+function startSync(store: Store, host: FakePrHost): PrSync {
+  const pace = { everyMs: 60_000, unsettledEveryMs: QUICK_MS, unsettledForMs: QUICK_FOR_MS };
+  const changes = watchChanges(store.db);
+  changes.stop();
+  return startPrSync(store, host, changes, {}, pace);
+}
+
+function countReads(host: FakePrHost): () => number {
+  let reads = 0;
+  const view = host.view;
+  host.view = (pr) => {
+    reads += 1;
+    return view(pr);
+  };
+  return () => reads;
+}
+
+async function until(reached: () => boolean): Promise<void> {
+  for (let waited = 0; !reached(); waited += 5) {
+    if (waited > 2000) throw new Error('not reached in time');
+    await Bun.sleep(5);
+  }
+}
 
 // What the server does when the owner drops the ticket from the UI.
 async function drop(store: Store, host: FakePrHost, id: string): Promise<void> {

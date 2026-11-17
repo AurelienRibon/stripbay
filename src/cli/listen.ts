@@ -284,7 +284,7 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
     "Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
   ],
   'merge blocked': [
-    'Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within a minute.',
+    'Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within seconds.',
     'A conflict: merge the default branch in. Only the user can lift it: docket comment it once, keep waiting.',
   ],
   'ci failed': [

@@ -49,8 +49,9 @@ export interface PrRead {
 export type MergeVerdict =
   { action: 'merge' } | { action: 'wait'; why: string } | { action: 'blocked'; why: string } | { action: 'none' };
 
-// Why a red CI keeps Docket from merging a pull request.
+// Why a red CI, or a conflict, keeps Docket from merging a pull request.
 export const CI_FAILED = 'CI failed';
+export const CONFLICT = 'conflict';
 
 // Accepts what a browser shows (".../pull/12/files?diff=split"), null when it is not a pull request URL.
 // One pull request has one URL, however it was typed: https, lowercase, no "www.".
@@ -76,7 +77,7 @@ export function mergeVerdict(pr: Pick<PullRequest, 'state' | 'checks' | 'mergeab
   if (pr.state === 'merged' || pr.state === 'closed') return { action: 'none' };
   if (pr.state === 'unknown') return { action: 'wait', why: 'not read from GitHub yet' };
   if (pr.state === 'draft') return { action: 'blocked', why: 'draft' };
-  if (pr.mergeable === 'conflicting') return { action: 'blocked', why: 'conflict' };
+  if (pr.mergeable === 'conflicting') return { action: 'blocked', why: CONFLICT };
   if (pr.checks === 'failing') return { action: 'blocked', why: CI_FAILED };
   if (pr.review === 'changes_requested') return { action: 'blocked', why: 'changes requested' };
   if (pr.checks === 'pending') return { action: 'wait', why: 'CI is running' };
@@ -87,6 +88,17 @@ export function mergeVerdict(pr: Pick<PullRequest, 'state' | 'checks' | 'mergeab
 // Still to be merged, by Docket or by hand.
 export function isUnmerged(pr: { state: PrState }): boolean {
   return pr.state !== 'merged' && pr.state !== 'closed';
+}
+
+// About to change: GitHub has not said whether it conflicts, a conflict is to be resolved, or Docket waits to
+// merge it (`mayMerge`).
+export function isUnsettled(pr: Pick<PullRequest, 'state' | 'mergeable'>, mayMerge: boolean): boolean {
+  return isUnmerged(pr) && (mayMerge || pr.mergeable !== 'mergeable');
+}
+
+// The conflict that kept Docket from merging it may be gone: GitHub is checking again, after a push.
+export function isRecheckingConflict(pr: Pick<PullRequest, 'mergeBlocker' | 'mergeable'>): boolean {
+  return pr.mergeBlocker === CONFLICT && pr.mergeable === 'unknown';
 }
 
 // Still to be merged, with a red CI on its last commit.
