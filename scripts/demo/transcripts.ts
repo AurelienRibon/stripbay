@@ -71,11 +71,18 @@ export function writeTranscripts(
   }
 }
 
-// An agent the demo claude launched: one answer, on the model and at the effort it was launched with.
-export function writeLaunchTranscript(projectsDir: string, sessionId: string, cwd: string, setup: AgentSetup): void {
+// An agent the demo claude launched: its prompt, and one answer on the model and at the effort it was launched with.
+export function writeLaunchTranscript(
+  projectsDir: string,
+  sessionId: string,
+  cwd: string,
+  setup: AgentSetup,
+  text: string,
+): void {
   const path = transcriptPath(projectsDir, sessionId, cwd);
+  const records = [prompt(Date.now(), text), answeredWith(reply(Date.now(), 'On it.'), setup)];
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(answeredWith(reply(Date.now(), 'On it.'), setup))}\n`);
+  writeFileSync(path, `${records.map((record) => JSON.stringify(record)).join('\n')}\n`);
 }
 
 // What the demo claude adds to the conversation of a session it resumes: the prompt, and an answer on the
