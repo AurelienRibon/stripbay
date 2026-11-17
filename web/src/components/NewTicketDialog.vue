@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowRightToLine } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import type { TicketDetail } from '../../../src/core/types';
 import { takeDictateOnOpen } from '../composables/newTicket';
@@ -82,7 +83,9 @@ function appOnScreen(): string {
           <AppDot :color="candidate.color" />
           {{ candidate.name }}
         </button>
-        <span v-if="visibleApps.length > 1" class="switch-hint" aria-hidden="true"><kbd>Tab</kbd> switch app</span>
+        <kbd v-if="visibleApps.length > 1" class="switch-hint" title="Tab switches the app" aria-hidden="true">
+          <ArrowRightToLine />
+        </kbd>
       </div>
       <QuickAdd v-if="app" ref="quickAdd" :app-key="app" stacked @created="onCreated" />
     </div>
@@ -104,12 +107,13 @@ function appOnScreen(): string {
 }
 
 .switch-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  align-self: center;
   margin-left: auto;
-  color: var(--ink-3);
-  font-size: var(--text-xs);
+}
+
+.switch-hint svg {
+  width: 12px;
+  height: 12px;
 }
 
 .app {
