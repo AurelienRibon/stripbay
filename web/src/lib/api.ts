@@ -7,6 +7,7 @@ import type {
   AppWithCounts,
   ClaudeUsage,
   ConversationEntry,
+  EventBrief,
   AnthropicPatch,
   AnthropicSettings,
   JournalPage,
@@ -123,6 +124,10 @@ export function fetchTicket(id: string): Promise<TicketDetail> {
 
 export function fetchTicketBrief(id: string): Promise<TicketBrief> {
   return request('GET', `${ticketPath(id)}/brief`);
+}
+
+export function fetchEventBrief(id: number): Promise<EventBrief> {
+  return request('GET', `/api/events/${id}/brief`);
 }
 
 export function fetchActivity(limit: number): Promise<ActivityItem[]> {

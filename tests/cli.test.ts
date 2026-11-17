@@ -24,7 +24,7 @@ describe('CLI', () => {
 
     writeFileSync(join(repo, 'src', 'shot.png'), 'png');
     const logged = await run(['log', 'stoic-1', 'progress', 'Reproduced', '--attach', 'shot.png::before'], 'session-1');
-    expect(logged.stdout).toMatch(/^Logged progress #\d+ on STOIC-1, 1 artifact\n$/);
+    expect(logged.stdout).toMatch(/^Logged progress e\d+ on STOIC-1, 1 artifact\n$/);
 
     const list = await run(['list']);
     expect(list.stdout).toBe(
@@ -42,7 +42,7 @@ describe('CLI', () => {
 
     const done = await run(['done', 'STOIC-1', 'Fixed', '--body', '- debounced\n- tested'], 'session-1');
     expect(done.stdout).toMatch(
-      /^STOIC-1 handed over for review \(#\d+\) http:\/\/localhost:7878\/t\/STOIC-1\nNo pull request: /,
+      /^STOIC-1 handed over for review \(e\d+\) http:\/\/localhost:7878\/t\/STOIC-1\nNo pull request: /,
     );
 
     const detail: TicketDetail = JSON.parse((await run(['show', 'STOIC-1', '--json'])).stdout);

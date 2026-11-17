@@ -43,7 +43,7 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket claim <id>... [--force]`                                 | Take the tickets, then listen to the owner on them    |
 | `docket log <id> <kind> "<title>" [--attach f::caption]...`      | Journal a step: progress, problem, solution, decision |
 | `docket blocked <id> "<question>"`                               | Ask the owner, the ticket goes to blocked             |
-| `docket request <id> "<need>"`, `--close <n> ["<note>"]`         | Call the owner for one thing, the work goes on        |
+| `docket request <id> "<need>"`, `--close <e123> ["<note>"]`      | Call the owner for one thing, the work goes on        |
 | `docket done <id> "<summary>" [--pr "<title>\n\n<description>"]` | Push, open the PR, the ticket goes to review          |
 | `docket resolve <thread>... ["<reply>"]`                         | Answer review threads of a PR and resolve them        |
 | `docket pr <url> <id>... [--remove]`                             | Link a pull request opened outside `docket done`      |

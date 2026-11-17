@@ -4,6 +4,7 @@ import { USER } from '../core/context';
 import { writeTx, type Store } from '../core/db';
 import { failureDetail, recordJournal } from '../core/docket-journal';
 import { DocketError } from '../core/errors';
+import { parseEventRef } from '../core/event-refs';
 import { getEvent } from '../core/events';
 import { addEntry, type NewEntry } from '../core/journal';
 import { moveTicket } from '../core/move';
@@ -22,6 +23,7 @@ import {
   REQUEST_VERDICTS,
   TICKET_STATUSES,
   TICKET_TYPES,
+  type EventBrief,
   type RequestVerdict,
   type TicketBrief,
   type TicketEvent,
@@ -61,10 +63,13 @@ export function ticketRoutes(ctx: ServerContext) {
         return json({ ok: true });
       }),
     },
-    // A ticket created in the wrong app goes to the right one, under a new id: the UI follows it there.
     '/api/tickets/:id/brief': {
       GET: guarded(ctx, (req: BunRequest<'/api/tickets/:id/brief'>) => json(ticketBrief(store, req.params.id))),
     },
+    '/api/events/:id/brief': {
+      GET: guarded(ctx, (req: BunRequest<'/api/events/:id/brief'>) => json(eventBrief(store, req.params.id))),
+    },
+    // A ticket created in the wrong app goes to the right one, under a new id: the UI follows it there.
     '/api/tickets/:id/move': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/move'>) => {
         const { app } = parseTicketMove(await req.json());
@@ -138,4 +143,11 @@ function ticketFilter(ctx: ServerContext, url: URL): TicketFilter {
 function ticketBrief(store: Store, ref: string): TicketBrief {
   const { id, type, status, priority, title } = getTicket(store, ref);
   return { id, type, status, priority, title };
+}
+
+function eventBrief(store: Store, ref: string): EventBrief {
+  const eventId = parseEventRef(ref);
+  if (eventId === null) throw new DocketError('invalid', `${ref} is not an event id`);
+  const { id, ticketId, kind, author, title, createdAt } = getEvent(store, eventId);
+  return { id, ticketId, kind, author, title, createdAt };
 }

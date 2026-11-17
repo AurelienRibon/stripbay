@@ -2,6 +2,7 @@ import { artifactsByEvent } from './artifacts';
 import { callerSessionId, type Caller } from './context';
 import type { Store } from './db';
 import { DocketError } from './errors';
+import { eventRef } from './event-refs';
 import type { ActivityItem, Author, DeniedCall, EventKind, TicketEvent } from './types';
 
 export interface EventInput {
@@ -50,7 +51,7 @@ export function lastEventAt(store: Store, ticketIds: string[]): string | null {
 export function getEvent(store: Store, eventId: number): TicketEvent {
   const rows = store.db.query<EventRow, [number]>(`${SELECT_EVENTS} WHERE e.id = ?`).all(eventId);
   const [event] = withArtifacts(store, rows, toEvent);
-  if (!event) throw new DocketError('not_found', `Event #${eventId} not found`);
+  if (!event) throw new DocketError('not_found', `Event ${eventRef(eventId)} not found`);
   return event;
 }
 
