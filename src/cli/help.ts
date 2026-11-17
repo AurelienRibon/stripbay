@@ -128,6 +128,8 @@ const ENTRIES: HelpEntry[] = [
       'Then it stays open. Owner actions: comment, send back, answer, approve, drop, any status change, a request',
       'of yours he handled. A',
       'ticket he hands back with words (comment, send back, answer) moves to doing for you at once.',
+      'A tool call auto mode refused you, when Docket launched your session: the request Docket made of it for',
+      'you is reported, then the verdict of the owner. Allowed, the very same call goes through.',
       'While Docket has a pull request of an approved ticket to merge, the approval is not reported alone:',
       'one line tells it with the merge ("STOIC-12 approved, PR #214 merged"), or with why the merge is blocked',
       '("STOIC-12 approved, PR #214 not merged: conflict"), to fix on the branch and push. An approval the',
@@ -189,6 +191,8 @@ const ENTRIES: HelpEntry[] = [
       'The owner handles it from the UI (your docket claim tells you, with what he says), or lets you do it from',
       'your session: then close it yourself with --close and its number, as docket request printed it.',
       'Example: docket request STOIC-12 --close 2041 "Allowed in the session, the bucket is deleted"',
+      'Not for a tool call auto mode refused a session Docket launched: Docket requests it itself, and docket',
+      'claim says so.',
     ],
   },
   {

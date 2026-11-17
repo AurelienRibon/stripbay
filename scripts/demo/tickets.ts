@@ -31,6 +31,7 @@ export type Step =
   | { do: 'status'; status: TicketStatus; by?: string; note?: string }
   | { do: 'pr'; url: string; by: string }
   | { do: 'handle'; by?: string; note?: string } // ends the last request still open, the user when `by` is absent
+  | { do: 'denied'; by: string; command: string; reason: string } // auto mode refused the session that command
   | {
       do: 'log';
       kind: Exclude<EventKind, 'system'>;
@@ -310,13 +311,10 @@ export const DEMO_TICKETS: DemoTicket[] = [
         title: "Passage à expo-notifications 0.31, test du parcours d'autorisation en cours",
       },
       {
-        do: 'log',
-        kind: 'request',
+        do: 'denied',
         by: 'stoic-android',
-        title: 'Autoriser le build signé pour vérifier le correctif sur un vrai Pixel',
-        body:
-          'Mon mode auto refuse de lancer un build facturé : `eas build --profile preview --platform android`. ' +
-          "Autorise-le dans ma session, ou lance-le toi-même. En attendant, je poursuis les tests sur l'émulateur.",
+        command: 'eas build --profile preview --platform android',
+        reason: '[Real-World Transactions]',
       },
     ],
   },

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import type { TicketDetail, TicketStatus } from '../../../src/core/types';
+import type { RequestVerdict, TicketDetail, TicketStatus } from '../../../src/core/types';
 import { useAttachments } from '../composables/attachments';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
@@ -17,7 +17,8 @@ import PendingFiles from './PendingFiles.vue';
 
 // Writes a user comment (markdown, pasted or dropped files), then optionally moves the ticket to
 // `then`: answering a question or sending work back both reopen it as todo for an agent.
-// With `handles`, it ends a request of the agent instead, with the comment or with nothing written.
+// With `handles`, it ends a request of the agent instead, with the comment or with nothing written. With
+// `refuseLabel` too, the request is of a call auto mode refused: sending allows it, a second button refuses.
 // The `actions` slot replaces the hint and the send button by buttons of the caller, which get `take`, the
 // comment being written, to post with what they do. The `extra` one adds some before the send button.
 // With `agentOf`, what is sent reaches the agent of the ticket even when none listens on it anymore: an answer,
@@ -29,6 +30,7 @@ const props = defineProps<{
   placeholder: string;
   then?: TicketStatus;
   handles?: number; // id of the request sending handles
+  refuseLabel?: string;
   agentOf?: Pick<TicketDetail, 'status' | 'sessions'>; // the ticket, to wake its agent when none listens
   wakesWith?: string; // what wakes it, as the note says it: the send button by default
   requireText?: boolean;
@@ -75,15 +77,19 @@ onMounted(() => {
   if (props.autofocus) field.value?.focus();
 });
 
-// `wake`: the session to wake is read before sending, the ticket changes under it.
-async function send(wake = answers.value): Promise<void> {
+// `wake`: the session to wake is read before sending, the ticket changes under it. `verdict`: on the call auto
+// mode refused, when the request is of one.
+async function send(
+  wake = answers.value,
+  verdict: RequestVerdict | null = props.refuseLabel ? 'allowed' : null,
+): Promise<void> {
   if (!canSend.value) return;
   const session = wake ? toWake.value : null;
   sending.value = true;
   const attached = files.value;
   const comment = written.value ? commentEntry(text.value, attached) : null;
   const posted = await attempt(async () => {
-    if (props.handles !== undefined) await handleRequest(props.handles, comment, attached);
+    if (props.handles !== undefined) await handleRequest(props.handles, comment, attached, verdict);
     else if (comment) await addEntry(props.ticketId, comment, attached);
     if (props.then) await updateTicket(props.ticketId, { status: props.then });
     return true;
@@ -150,6 +156,15 @@ function onFocusOut(event: FocusEvent): void {
             {{ submitLabel }} &amp; wake agent
           </button>
         </span>
+        <button
+          v-if="refuseLabel"
+          type="button"
+          class="btn btn-sm"
+          :disabled="!canSend"
+          @click="send(undefined, 'refused')"
+        >
+          {{ refuseLabel }}
+        </button>
         <button type="submit" class="btn btn-sm btn-primary" :disabled="!canSend">
           {{ submitLabel }}
           <kbd class="on-primary">⌘↵</kbd>

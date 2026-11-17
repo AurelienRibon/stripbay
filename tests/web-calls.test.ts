@@ -61,5 +61,5 @@ function ticket(id: string, status: TicketStatus, updatedAt: string, events: Tic
 
 function event(id: number, kind: EventKind, createdAt: string, handled: RequestEnd | null = null): TicketEvent {
   const blank = { ticketId: 'STOIC-1', author: 'agent' as const, title: '', body: '', sessionId: null, artifacts: [] };
-  return { ...blank, id, kind, createdAt, handled };
+  return { ...blank, id, kind, createdAt, handled, denied: null };
 }

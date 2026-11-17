@@ -10,7 +10,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 20;
+const SCHEMA_VERSION = 21;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -170,6 +170,16 @@ const UPGRADES: Record<number, string[]> = {
        SELECT model, effort FROM (SELECT id, model, effort FROM agent_launches ORDER BY id DESC LIMIT 20)
        GROUP BY model, effort ORDER BY count(*) DESC, max(id) DESC LIMIT 3`,
     'DROP TABLE agent_launches',
+  ],
+  21: [
+    `CREATE TABLE denied_calls (
+       event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+       session_id TEXT NOT NULL,
+       tool TEXT NOT NULL,
+       action TEXT NOT NULL,
+       allowed INTEGER
+     )`,
+    'CREATE INDEX denied_calls_session ON denied_calls(session_id, tool)',
   ],
 };
 
