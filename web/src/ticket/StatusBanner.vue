@@ -13,19 +13,16 @@ import { awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
 import { foldAway } from './fold';
 import MergeStatus from './MergeStatus.vue';
-import { scrollToPageEnd } from './page-end';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
 // or see why an approved pull request is not merged yet. Renders nothing otherwise.
 // The question or summary reads here as in the timeline: title, body and artifacts.
 // Approving or cancelling ends the visit: back to the list the owner came from, for the next ticket. Approval
 // waits until the list is on screen, for the owner to see the ticket move.
-// Answering or sending back keeps the owner on the ticket: the banner folds away, then the page goes down to
-// what follows. A banner that goes for any other reason folds away too, without moving the page.
+// Answering or sending back keeps the owner on the ticket: the banner folds away rather than vanishing.
 const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 const leave = useLeaveTicket();
-let followUp = false;
 
 const blocked = computed(() => props.ticket.status === 'blocked');
 const pivot = computed(
@@ -39,15 +36,10 @@ const merge = computed(() => {
   if (blockers.value.length) return { label: 'Approved, an agent is fixing the merge', tone: 'tone-amber' };
   return { label: 'Approved, merge in progress', tone: 'tone-violet' };
 });
-
-function onGone(): void {
-  if (followUp) scrollToPageEnd();
-  followUp = false;
-}
 </script>
 
 <template>
-  <Transition :css="false" mode="out-in" @leave="foldAway" @after-leave="onGone">
+  <Transition :css="false" mode="out-in" @leave="foldAway">
     <section v-if="merging.length" :class="['banner', merge.tone]">
       <header class="head">
         <StatusIcon :status="ticket.status" />
@@ -91,9 +83,8 @@ function onGone(): void {
         require-text
         :rows="2"
         class="composer"
-        @done="followUp = true"
       />
-      <ReviewActions v-else :ticket="ticket" :leave="leave" class="actions" @sent-back="followUp = true" />
+      <ReviewActions v-else :ticket="ticket" :leave="leave" class="actions" />
     </section>
   </Transition>
 </template>

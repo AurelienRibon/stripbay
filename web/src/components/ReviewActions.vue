@@ -11,7 +11,6 @@ import EntryComposer from './EntryComposer.vue';
 // gives up on it. `leave`: approving or cancelling settles the ticket, and ends the visit of its page.
 // Once sent back, the composer stays until the ticket leaves review and takes these actions away.
 const props = defineProps<{ ticket: TicketDetail; leave?: () => Promise<void> }>();
-const emit = defineEmits<{ sentBack: [] }>();
 
 const SEND_BACK = 'Send back';
 
@@ -44,7 +43,6 @@ function cancel(): void {
       require-text
       autofocus
       :rows="2"
-      @done="emit('sentBack')"
     >
       <template #extra>
         <button type="button" class="btn btn-ghost btn-sm" @click="cancel">Cancel</button>
