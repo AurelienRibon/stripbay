@@ -1,22 +1,28 @@
 <script setup lang="ts">
+import { User } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { eventRef } from '../../../src/core/event-refs';
 import type { Author } from '../../../src/core/types';
 import { eventBriefs } from '../composables/briefs';
 import { hidePrivate, visibleAppOfTicketId } from '../composables/privacy';
 import { KIND_META } from '../lib/meta';
-import { clockTime, shortDate } from '../lib/time';
+import { now, relativeTime } from '../lib/time';
+import ClaudeMark from './ClaudeMark.vue';
 
-// The tooltip of an event reference: what the event says, then what it is, on which ticket, who wrote it and when.
-// An event of a hidden private app shows none of it.
+// The tooltip of an event reference, laid out as the event is in its timeline (TimelineEntry): its marker, what it
+// is, who wrote it and when, then what it says. Its ticket closes the first line. An event of a hidden private app
+// shows none of it.
 const props = defineProps<{ id: number }>();
 
 const brief = computed(() => eventBriefs.get(props.id));
 const hidden = computed(() => !!brief.value && hidePrivate.value && !visibleAppOfTicketId(brief.value.ticketId));
 const kind = computed(() => (brief.value ? KIND_META[brief.value.kind] : null));
-const written = computed(() => {
-  if (!brief.value) return '';
-  return `${AUTHORS[brief.value.author]}, ${shortDate(brief.value.createdAt)} ${clockTime(brief.value.createdAt)}`;
+// A comment's marker says who wrote it rather than what it is, and so does its first line.
+const comment = computed(() => brief.value?.kind === 'comment');
+const byUser = computed(() => brief.value?.author === 'user');
+const markerIcon = computed(() => {
+  if (!comment.value) return kind.value?.icon;
+  return byUser.value ? User : ClaudeMark;
 });
 </script>
 
@@ -25,28 +31,28 @@ const AUTHORS: Record<Author, string> = { user: 'You', agent: 'Agent', docket: '
 </script>
 
 <template>
-  <div class="event-tip">
+  <div :class="['event-tip', kind && `tone-${kind.tone}`]">
     <p v-if="hidden" class="faint">{{ eventRef(id) }}, of a hidden app</p>
-    <template v-else-if="brief && kind">
-      <p class="title">
-        <span class="clamped">{{ brief.title }}</span>
+    <div v-else-if="brief && kind" :class="['entry', { comment, 'by-agent': !byUser }]">
+      <span class="marker" aria-hidden="true"><component :is="markerIcon" /></span>
+      <p class="head">
+        <span class="kind">{{ kind.label }}</span>
+        <span class="author">{{ AUTHORS[brief.author] }}</span>
+        <span class="num">{{ relativeTime(brief.createdAt, now) }}</span>
+        <span class="ticket">{{ brief.ticketId }}</span>
       </p>
-      <p class="facts">
-        <span class="fact"><component :is="kind.icon" :size="12" />{{ kind.label }}</span>
-        <span>{{ brief.ticketId }}</span>
-        <span>{{ written }}</span>
-      </p>
-    </template>
+      <p class="title">{{ brief.title }}</p>
+    </div>
     <p v-else-if="brief === null" class="faint">No event {{ eventRef(id) }}</p>
     <p v-else class="faint">{{ eventRef(id) }}…</p>
   </div>
 </template>
 
 <style scoped>
-/* Same bubble as a ticket's (TicketTip): the page's ink, faded, rather than inks of the page. */
+/* The bubble is the page's ink, where the tones of the page fade: each is pulled toward the bubble's own text
+   colour until it reads. Its texts are that colour, faded. */
 .event-tip {
-  display: grid;
-  gap: 3px;
+  --read: color-mix(in srgb, var(--tone) 55%, var(--canvas));
   padding: 3px 1px;
   white-space: normal;
 }
@@ -55,35 +61,84 @@ p {
   margin: 0;
 }
 
-.title {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  line-height: 1.35;
-  text-wrap: pretty;
-  padding-bottom: 5px;
-  margin-bottom: 2px;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+.entry {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 2px 9px;
+  padding: 2px 0;
+}
+
+.marker {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--read) 20%, transparent);
+  color: var(--read);
+}
+
+.marker svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.2;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 7px;
+  padding-top: 2px;
+  color: color-mix(in srgb, currentColor 62%, transparent);
+}
+
+.kind {
+  color: var(--read);
+  font-weight: 600;
+}
+
+.ticket {
+  margin-left: auto;
+  padding-left: 6px;
 }
 
 /* A comment typed as one long line stays a tooltip. */
-.clamped {
+.title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  color: color-mix(in srgb, currentColor 72%, transparent);
+.comment .kind {
+  display: none;
 }
 
-.fact {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+/* Its words are prose, not a title. */
+.comment .title {
+  font-weight: 500;
+}
+
+.comment .author {
+  color: var(--canvas);
+  font-weight: 600;
+}
+
+.comment .marker {
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+.comment.by-agent .marker {
+  --read: color-mix(in srgb, var(--claude) 55%, var(--canvas));
+  background: color-mix(in srgb, var(--read) 20%, transparent);
+  color: var(--read);
 }
 
 .faint {
