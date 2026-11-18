@@ -20,10 +20,6 @@ const title = computed(() => {
   const priorityName = priority.value ? `${PRIORITY_META[priority.value].label} priority` : 'priority picked by Docket';
   return `${typeName}, ${priorityName}`;
 });
-const priorityLevel = computed({
-  get: () => priority.value ?? AUTO,
-  set: (level: Priority | typeof AUTO) => (priority.value = level === AUTO ? null : level),
-});
 </script>
 
 <template>
@@ -48,33 +44,40 @@ const priorityLevel = computed({
       <div class="type-field">
         <div class="row">
           <span class="name">Type</span>
-          <span class="value">{{ type ? TYPE_META[type].label : 'Auto' }}</span>
+          <span v-if="type" class="value">{{ TYPE_META[type].label }}</span>
+          <button type="button" class="auto" :aria-pressed="!type" v-tooltip="AUTO_TIP" @click="type = null">
+            <AutoIcon />Auto
+          </button>
         </div>
         <div class="types" role="radiogroup" aria-label="Type">
           <button
-            v-for="option in TYPE_OPTIONS"
-            :key="option ?? AUTO"
+            v-for="option in TYPES"
+            :key="option"
             type="button"
             role="radio"
             :class="['type', { current: option === type }]"
             :aria-checked="option === type"
-            v-tooltip="option ? TYPE_META[option].label : 'Auto: Docket picks it from the text'"
+            v-tooltip="TYPE_META[option].label"
             @click="type = option"
           >
-            <TypeIcon v-if="option" :type="option" />
-            <AutoIcon v-else />
+            <TypeIcon :type="option" />
           </button>
         </div>
       </div>
-      <LevelSlider v-model="priorityLevel" label="Priority" :levels="PRIORITY_LEVELS" />
+      <LevelSlider v-model="priority" label="Priority" :levels="PRIORITY_LEVELS">
+        <template #aside>
+          <button type="button" class="auto" :aria-pressed="!priority" v-tooltip="AUTO_TIP" @click="priority = null">
+            <AutoIcon />Auto
+          </button>
+        </template>
+        <template #stop="{ level }"><PriorityIcon :priority="level.value" /></template>
+      </LevelSlider>
     </section>
   </CardPopover>
 </template>
 
 <script lang="ts">
-const AUTO = 'auto';
-
-const TYPE_OPTIONS: (TicketType | null)[] = [null, ...TYPES];
+const AUTO_TIP = 'Left to Docket, which picks it from the text';
 
 const PRIORITY_COLORS: Record<Priority, string> = {
   low: 'var(--ink-3)',
@@ -83,15 +86,12 @@ const PRIORITY_COLORS: Record<Priority, string> = {
   urgent: 'var(--red)',
 };
 
-// Least pressing first, as the slider heats up; Auto before them all.
-const PRIORITY_LEVELS: Level<Priority | typeof AUTO>[] = [
-  { value: AUTO, name: 'Auto', color: 'var(--ink-3)' },
-  ...PRIORITIES.toReversed().map((value) => ({
-    value,
-    name: PRIORITY_META[value].label,
-    color: PRIORITY_COLORS[value],
-  })),
-];
+// Least pressing first, as the slider heats up.
+const PRIORITY_LEVELS: Level<Priority>[] = PRIORITIES.toReversed().map((value) => ({
+  value,
+  name: PRIORITY_META[value].label,
+  color: PRIORITY_COLORS[value],
+}));
 </script>
 
 <style scoped>
@@ -118,11 +118,12 @@ const PRIORITY_LEVELS: Level<Priority | typeof AUTO>[] = [
 .row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--s2);
   min-height: 26px;
 }
 
 .name {
+  margin-right: auto;
   color: var(--ink-3);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -135,7 +136,7 @@ const PRIORITY_LEVELS: Level<Priority | typeof AUTO>[] = [
 
 .types {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -159,5 +160,34 @@ const PRIORITY_LEVELS: Level<Priority | typeof AUTO>[] = [
 .type.current {
   border-color: var(--line-strong);
   background: var(--surface-2);
+}
+
+/* Off to the side of the field: pressed while Docket picks the value, a click hands it back to Docket. */
+.auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px 0 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+
+.auto:hover {
+  color: var(--ink);
+}
+
+.auto[aria-pressed='true'] {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink);
 }
 </style>
