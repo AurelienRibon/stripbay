@@ -50,7 +50,7 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
   const title = requireText(input.title, 'Title');
   checkAttachments(attachments);
   const type = input.type ?? 'feature';
-  const status = input.status ?? (type === 'idea' ? 'backlog' : 'todo');
+  const status = newStatus(input, type);
   return writeTx(store, () => {
     const at = nowIso();
     const seq = allocateSeq(store, app.key);
@@ -83,6 +83,12 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
     storeAttachments(store, id, created, attachments, at);
     return getTicket(store, id);
   });
+}
+
+// An idea waits in the backlog, unless an agent starts on it right away: that ticket is to do.
+function newStatus(input: NewTicket, type: TicketType): TicketStatus {
+  if (input.agent) return 'todo';
+  return input.status ?? (type === 'idea' ? 'backlog' : 'todo');
 }
 
 // Ticket ids are case-insensitive on input: "stoic-12" finds STOIC-12. The id a ticket had under a former

@@ -132,6 +132,15 @@ describe('quick add rewrite', () => {
     applyRewrite(store, started, idea, AUTO);
     expect(getTicket(store, started.id)).toMatchObject({ type: 'idea', status: 'doing' });
   });
+
+  test('keeps a ticket found to be an idea to do when an agent starts on it once rewritten', () => {
+    const store = testStore();
+    const idea = { ...REWRITE, type: 'idea' } satisfies TicketRewrite;
+    const launched = { model: 'claude-opus-5-5', effort: 'high' } as const;
+    const typed = createTicket(store, { app: 'stoic', title: 'try a widget', agent: launched }, USER);
+    applyRewrite(store, typed, idea, AUTO);
+    expect(getTicket(store, typed.id)).toMatchObject({ type: 'idea', status: 'todo' });
+  });
 });
 
 describe('pending rewrites', () => {
