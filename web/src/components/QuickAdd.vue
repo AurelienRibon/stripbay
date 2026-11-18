@@ -4,10 +4,9 @@ import { computed, ref } from 'vue';
 import type { AgentLaunch, Priority, TicketDetail, TicketType } from '../../../src/core/types';
 import AgentPicker from './AgentPicker.vue';
 import AttachButton from './AttachButton.vue';
+import ClassifyPicker from './ClassifyPicker.vue';
 import DictateButton from './DictateButton.vue';
 import PendingFiles from './PendingFiles.vue';
-import PriorityMenu from './PriorityMenu.vue';
-import TypeMenu from './TypeMenu.vue';
 import { useAttachments } from '../composables/attachments';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
@@ -111,8 +110,7 @@ function onEnter(event: KeyboardEvent): void {
     <div ref="controls" class="controls">
       <DictateButton :dictation="dictation" />
       <AttachButton compact @pick="attachments.add" />
-      <TypeMenu :type="type" labelled auto @select="type = $event" @auto="type = null" />
-      <PriorityMenu :priority="priority" labelled auto @select="priority = $event" @auto="priority = null" />
+      <ClassifyPicker v-model:type="type" v-model:priority="priority" />
       <AgentPicker v-model="agent" @picked="focus" />
       <button
         type="submit"

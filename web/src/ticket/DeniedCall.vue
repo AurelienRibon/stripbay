@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronRight } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import type { TicketEvent } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
 import { useHeightMorph } from '../composables/morph';
@@ -19,12 +19,29 @@ const explanation = computed(() => props.request.denied?.explanation ?? null);
 const unfolded = ref(false);
 const whole = computed(() => !props.folded || unfolded.value);
 
+// A long call shows its first lines only, so the reply field stays in sight: the owner unfolds the rest at will.
+const callBox = ref<HTMLElement>();
+const expanded = ref(false);
+const long = ref(false);
+
+function measure(): void {
+  const code = callBox.value?.querySelector('pre');
+  if (code && !expanded.value) long.value = code.scrollHeight > code.clientHeight + 1;
+}
+
+const observer = new ResizeObserver(measure);
+watch(callBox, (box, previous) => {
+  if (previous) observer.unobserve(previous);
+  if (box) observer.observe(box);
+});
+onScopeDispose(() => observer.disconnect());
+
 useHeightMorph(told, explaining);
 useHeightMorph(read, whole);
 </script>
 
 <template>
-  <div :class="['denied-call', { folded }]">
+  <div :class="['denied-call', { brief: folded }]">
     <div ref="read" class="read">
       <div ref="told" class="told">
         <div v-if="explaining" class="reading" role="status">
@@ -59,13 +76,17 @@ useHeightMorph(read, whole);
           </div>
         </Transition>
       </div>
-      <MarkdownView
-        v-if="whole && request.body"
-        :source="request.body"
-        :ticket-id="request.ticketId"
-        small
-        class="call"
-      />
+      <div v-if="whole && request.body" ref="callBox" :class="['call-box', { cut: long && !expanded }]">
+        <MarkdownView
+          :source="request.body"
+          :ticket-id="request.ticketId"
+          small
+          :class="['call', { folded: !expanded }]"
+        />
+        <button v-if="long" type="button" class="expand" :aria-expanded="expanded" @click="expanded = !expanded">
+          {{ expanded ? 'see less' : 'see more' }}
+        </button>
+      </div>
     </div>
     <button v-if="folded" type="button" class="toggle" :aria-expanded="unfolded" @click="unfolded = !unfolded">
       <ChevronRight :class="['chevron', { open: unfolded }]" aria-hidden="true" />
@@ -85,7 +106,7 @@ useHeightMorph(read, whole);
 /* The gap under what is told stays inside its room, so the room glides with it. */
 .reading,
 .explanation,
-.folded .call {
+.brief .call-box {
   margin-bottom: 10px;
 }
 
@@ -245,7 +266,44 @@ useHeightMorph(read, whole);
 }
 
 .call :deep(pre) {
+  margin-bottom: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Folded, a call is cut clean after four lines, its fifth holding the link to the rest. */
+.call-box {
+  position: relative;
+}
+
+.call.folded :deep(pre) {
+  max-height: calc(5lh + 26px);
+  overflow: hidden;
+}
+
+.expand {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.cut .expand {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  left: 1px;
+  padding: 0 14px 12px;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.expand:hover {
+  text-decoration: underline;
 }
 </style>

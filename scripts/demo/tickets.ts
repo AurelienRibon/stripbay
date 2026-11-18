@@ -353,10 +353,28 @@ export const DEMO_TICKETS: DemoTicket[] = [
       {
         do: 'denied',
         by: 'stoic-android',
-        command:
-          'eas build --profile preview --platform android --non-interactive --no-wait && ' +
-          'eas update --branch preview --message "expo-notifications 0.31" && ' +
-          `curl -fsS -X POST https://hooks.stoic.app/qa -d '{"build":"preview","ticket":"notifications"}'`,
+        command: [
+          'set -euo pipefail',
+          'eas build --profile preview --platform android \\',
+          '  --non-interactive \\',
+          '  --no-wait',
+          'eas update --branch preview \\',
+          '  --message "expo-notifications 0.31"',
+          "cat > qa.json <<'EOF'",
+          '{',
+          '  "build": "preview",',
+          '  "ticket": "notifications",',
+          '  "checks": [',
+          '    "permission prompt on first launch",',
+          '    "permission denied, then granted in settings",',
+          '    "notification received app closed"',
+          '  ]',
+          '}',
+          'EOF',
+          'curl -fsS -X POST https://hooks.stoic.app/qa \\',
+          '  -H "content-type: application/json" \\',
+          '  -d @qa.json',
+        ].join('\n'),
         reason: '[Real-World Transactions]',
         explanation: {
           summary: 'Lance un build Android de préversion sur EAS, publie la mise à jour et prévient la QA',
@@ -373,7 +391,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
               does: 'Publie le JavaScript actuel aux testeurs de la branche preview',
             },
             {
-              code: `curl -fsS -X POST https://hooks.stoic.app/qa -d '{"build":"preview","ticket":"notifications"}'`,
+              code: 'curl -fsS -X POST https://hooks.stoic.app/qa -d @qa.json',
               does: 'Appelle le webhook de la QA pour annoncer le build',
             },
           ],
