@@ -1,7 +1,7 @@
 import type { AgentCaller } from './context';
 import type { Store } from './db';
 import type { LiveMap } from './live';
-import { takeBack, type OwnerCheck } from './owner-actions';
+import { isFollowUp, takeBack, type OwnerCheck } from './owner-actions';
 import { splitNewsBody } from './pr-rules';
 import { noteFixing } from './prs';
 import { markSeen } from './sessions';
@@ -39,8 +39,9 @@ function formatActions(actions: OwnerAction[], home: string, closed: ReadonlySet
 }
 
 // The owner's words on a ticket he approved are not the instruction they are on an open one: the agent
-// judges whether they reopen it.
+// judges whether they reopen it. Unless he sent the ticket back to doing with them: they are work to follow up.
 function hintsOf(action: OwnerAction, closed: ReadonlySet<string>): string[] {
+  if (isFollowUp(action)) return FOLLOW_UP;
   if (action.kind === 'approved' && (action.comment || action.note)) return APPROVED_WITH_WORDS;
   if (action.kind === 'comment' && closed.has(action.ticketId)) return WORDS_ON_CLOSED;
   return HINTS[action.kind] ?? NO_HINT;
@@ -116,6 +117,12 @@ const MORE_TO_DO = [
     '<id> doing before you start, do it, then docket done <id> with a new summary, so he knows it is over. ' +
     'Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
   'He asks for nothing (thanks, goodbye, a fact to note): leave the ticket as it is.',
+];
+const FOLLOW_UP = [
+  'Accepted, and what he wrote is your next step: the ticket is yours again, in doing. A PR that Docket has to ' +
+    'merge comes next, merged or not: wait for it before you act on his words.',
+  'Then do it, and docket done <id> with a new summary: the ticket goes back to review, he knows it is over. ' +
+    'Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
 ];
 const APPROVED_WITH_WORDS = [
   ...APPROVED,

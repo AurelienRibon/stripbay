@@ -12,6 +12,7 @@ import { parsePendingAgent } from './pending-agent';
 import { endRequests, openRequestSql } from './requests';
 import { pendingRewriteOf } from './rewrite';
 import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
+import { statusChangeTitle } from './status-rules';
 import { tagChangeTitle, tagNames } from './tag-rules';
 import {
   PRIORITIES,
@@ -171,7 +172,10 @@ export function updateTicket(store: Store, ref: string, patch: TicketPatch, call
     if (!sameTags(ticket.tags, next.tags)) {
       insertEvent(store, ticket.id, { kind: 'system', title: tagChangeTitle(ticket.tags, next.tags) }, caller, at);
     }
-    if (patch.status) changeStatus(store, ticket, patch.status, caller, at);
+    if (patch.approve && patch.status !== 'doing') {
+      throw new DocketError('invalid', 'approve goes with status doing: done approves by itself');
+    }
+    if (patch.status) changeStatus(store, ticket, patch.status, caller, at, { approve: patch.approve });
     return getTicket(store, ticket.id);
   });
 }
@@ -181,7 +185,7 @@ export function setStatus(store: Store, ref: string, status: TicketStatus, calle
     const at = nowIso();
     const ticket = getTicket(store, ref);
     recordAgent(store, ticket.id, caller, at); // before the status change, which ends the claim
-    changeStatus(store, ticket, status, caller, at, note);
+    changeStatus(store, ticket, status, caller, at, { note });
     return getTicket(store, ticket.id);
   });
 }
@@ -196,16 +200,16 @@ export function deleteTicket(store: Store, ref: string): void {
 }
 
 // Applies the status rules: closedAt follows done/dropped, an agent moving the ticket to doing claims it,
-// leaving doing ends the claim, the owner setting done approves the ticket's pull requests, dropping the ticket
-// ends its requests, and every change is journaled. Runs inside the caller's transaction. Does nothing when the
-// status is unchanged.
+// leaving doing ends the claim, the owner's changes decide on the approval of the ticket's pull requests,
+// dropping the ticket ends its requests, and every change is journaled. Runs inside the caller's transaction.
+// Does nothing when the status is unchanged.
 export function changeStatus(
   store: Store,
   ticket: Ticket,
   status: TicketStatus,
   caller: Caller,
   at: string,
-  note = '',
+  { note = '', approve = false }: StatusExtras = {},
 ): void {
   if (ticket.status === status) return;
   const closedAt = CLOSED_STATUSES.has(status) ? (ticket.closedAt ?? at) : null;
@@ -213,12 +217,18 @@ export function changeStatus(
   store.db
     .query('UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ? WHERE id = ?')
     .run(status, closedAt, claimedBy, ticket.id);
-  // In an app merged by hand, done is no order to merge: none is kept for the day the app changes mode.
-  const approves = status === 'done' && caller.author === 'user' && !getApp(store, ticket.app).manualMerge;
-  setPrApproval(store, ticket.id, approves ? at : null);
+  const approves = status === 'done' || approve;
+  if (caller.author === 'user') decideApproval(store, ticket, approves, at);
   if (status === 'dropped') endRequests(store, ticket.id, caller, at);
-  const title = `Status: ${ticket.status} → ${status}`;
+  const title = statusChangeTitle(ticket.status, status, approve && caller.author === 'user');
   insertEvent(store, ticket.id, { kind: 'system', title, body: note }, caller, at);
+}
+
+// `note`: why, from `docket status --note`. `approve`, to doing: the owner approves the work, and its agent
+// follows up on his comment.
+export interface StatusExtras {
+  note?: string;
+  approve?: boolean;
 }
 
 // SQL expression ranking a priority column, most urgent first. Built from PRIORITIES so the order lives in one place.
@@ -362,4 +372,13 @@ function toSummary(row: SummaryRow, sessions: TicketSession[], prs: PullRequest[
     prs,
     rewriting: row.pending_rewrite !== null,
   };
+}
+
+// The owner approves the pull requests linked to the ticket by setting it done, or by sending it back to its agent
+// to follow up, and withdraws them by any other status change. An agent's changes leave his approval as it is: an
+// agent following up on an approved ticket does not stop its merge. In an app merged by hand, nothing is approved:
+// no order to merge is kept for the day the app changes mode.
+function decideApproval(store: Store, ticket: Ticket, approves: boolean, at: string): void {
+  const approved = approves && !getApp(store, ticket.app).manualMerge;
+  setPrApproval(store, ticket.id, approved ? at : null);
 }

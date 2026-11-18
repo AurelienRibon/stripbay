@@ -1,4 +1,4 @@
-import { claimTicket } from './claim';
+import { claimedSession, claimTicket } from './claim';
 import type { AgentCaller } from './context';
 import type { Store } from './db';
 import { listEvents } from './events';
@@ -7,15 +7,9 @@ import { parsePrTitle, splitNewsBody } from './pr-rules';
 import { hasPendingMerge } from './prs';
 import { endedRequest } from './request-rules';
 import { seenEventId } from './sessions';
+import { parseStatusChange } from './status-rules';
 import { getTicket } from './tickets';
-import {
-  TICKET_STATUSES,
-  type OwnerAction,
-  type OwnerActionKind,
-  type StatusChange,
-  type TicketEvent,
-  type TicketStatus,
-} from './types';
+import type { OwnerAction, OwnerActionKind, StatusChange, TicketEvent, TicketStatus } from './types';
 
 // One look at the tickets a session listens on.
 export interface OwnerCheck {
@@ -65,15 +59,26 @@ export function checkOwnerActions(
 
 // The owner's words on a ticket that is not closed are work for the session listening on it: the ticket goes
 // to doing for that session at once, so the owner sees them taken, and a ticket in review is not approved
-// while it changes. Returns the tickets taken.
+// while it changes. So are his words with an approval he sent to doing himself, for nobody yet. Returns the
+// tickets taken.
 export function takeBack(store: Store, actions: OwnerAction[], listener: AgentCaller, live: LiveMap): string[] {
-  const worded = new Set(actions.filter((action) => WORDS.has(action.kind)).map((action) => action.ticketId));
+  const worded = new Set(actions.filter(isWorkForAgent).map((action) => action.ticketId));
   const taken = [...worded].filter((id) => {
     const { status } = getTicket(store, id);
-    return status !== 'doing' && !CLOSED.has(status);
+    if (status === 'doing') return claimedSession(store, id) === null;
+    return !CLOSED.has(status);
   });
   for (const id of taken) claimTicket(store, id, listener, live);
   return taken;
+}
+
+function isWorkForAgent(action: OwnerAction): boolean {
+  return WORDS.has(action.kind) || isFollowUp(action);
+}
+
+// The owner approved the work and sent the ticket back to its agent, to follow up on what he wrote.
+export function isFollowUp(action: OwnerAction): boolean {
+  return action.kind === 'approved' && action.change?.to === 'doing';
 }
 
 // The owner's events as actions. A comment directly followed by a status change, or by a request he ended, is
@@ -131,19 +136,15 @@ function docketAction(ticketId: string, event: TicketEvent): OwnerAction | null 
 function actionKind(change: StatusChange | null, withWords: boolean): OwnerActionKind {
   if (!change) return 'comment';
   if (change.to === 'dropped') return 'dropped';
-  if (change.from === 'review' && change.to === 'done') return 'approved';
+  if (change.approved || (change.from === 'review' && change.to === 'done')) return 'approved';
   if (change.from === 'review' && change.to === 'todo') return 'sent back';
   if (change.from === 'blocked' && change.to === 'todo' && withWords) return 'answered';
   return 'status';
 }
 
-// changeStatus (tickets.ts) journals a status change as the system event "Status: <from> → <to>".
+// changeStatus (tickets.ts) journals a status change as a system event (status-rules.ts).
 function ownerStatusChange(event: TicketEvent): StatusChange | null {
-  if (event.author !== 'user' || event.kind !== 'system') return null;
-  const match = /^Status: (\w+) → (\w+)$/.exec(event.title);
-  const from = TICKET_STATUSES.find((status) => status === match?.[1]);
-  const to = TICKET_STATUSES.find((status) => status === match?.[2]);
-  return from && to ? { from, to } : null;
+  return event.author === 'user' && event.kind === 'system' ? parseStatusChange(event.title) : null;
 }
 
 // The request the owner ended with this event, and how. Null for any other event: an agent that ends its own

@@ -80,6 +80,7 @@ export function parseTicketPatch(body: unknown): TicketPatch {
     type: optEnum(fields, 'type', TICKET_TYPES),
     priority: optEnum(fields, 'priority', PRIORITIES),
     status: optEnum(fields, 'status', TICKET_STATUSES),
+    approve: optBoolean(fields, 'approve'),
     tags: optList(fields, 'tags'),
     branch: optNullableText(fields, 'branch'),
   };

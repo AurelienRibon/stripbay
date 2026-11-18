@@ -83,6 +83,10 @@ minute on a ticket: each action is a notification, in the middle of its work too
 
 - A ticket the owner hands back with words (a comment, a send back, an answer) moves to `doing` for the listening
   session at once: he sees them taken, and a ticket in review is not approved while it changes.
+- Approve with a comment becomes Merge & follow up: the owner approves the work (Docket merges its pull requests)
+  and the ticket goes to `doing` for its agent, which follows up on his words once the merge is through, then
+  hands it back for review. His approval stands while the agent moves the ticket: only his own status changes
+  withdraw it.
 - An agent that needs the owner for one thing only (a command its sandbox refuses, a secret) and can go on with
   the rest makes a request (`docket request`): the ticket stays where it is and shows a raised hand, in the lists
   and in Needs you. The owner handles it there, with a word or not, and the claim tells the agent. Or he lets the
