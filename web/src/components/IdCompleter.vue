@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { ArrowDown, ArrowUp, CornerDownLeft } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useIdCompletion } from '../composables/idCompletion';
+import { SHOWN_OPTIONS, useIdCompletion } from '../composables/idCompletion';
 import { dropSpot } from '../lib/id-completion';
 import { CLOSED } from '../lib/meta';
 import { characterBox } from '../lib/text-field';
@@ -8,18 +9,15 @@ import AppDot from './AppDot.vue';
 import StatusIcon from './StatusIcon.vue';
 import TicketFacts from './TicketFacts.vue';
 
-// The completions of the ticket id being typed in any text field, mounted once: the prefixes of the apps that
-// start as typed, then the tickets of the app, newest first, with a bubble beside them that says what the one
-// walked to is. It opens under what is typed, in the top layer (a manual popover), and never takes the focus
+// The completions of the ticket id being typed in any text field, mounted once. First the prefixes of the apps
+// that start as typed, a short list. Then one panel for the tickets of the app: on the left a few of them at a
+// time, newest first, on the right what the one walked to is, always at the same place, and under both the keys
+// that drive it. It opens under what is typed, in the top layer (a manual popover), and never takes the focus
 // from the field.
 const props = defineProps<{ appKey: string | null }>(); // the app the page is about
 
-const BUBBLE_GAP = 6; // between the list and the bubble, as in the styles
-
 const { typing, options, active, pick, close } = useIdCompletion(() => props.appKey);
 const panel = ref<HTMLDivElement>();
-const list = ref<HTMLDivElement>();
-const bubble = ref<HTMLDivElement>();
 
 const walkedTo = computed(() => options.value[active.value]?.ticket);
 
@@ -51,9 +49,7 @@ function sync(): void {
   }
   if (!open) element.showPopover();
   place();
-  const walked = element.querySelector('[aria-selected="true"]');
-  walked?.scrollIntoView({ block: 'nearest' });
-  if (walked) levelBubble(walked);
+  element.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 
 function place(): void {
@@ -62,27 +58,12 @@ function place(): void {
   if (!element || !current || !element.matches(':popover-open')) return;
   const spot = dropSpot(
     characterBox(current.field, current.step.start),
-    { width: element.offsetWidth + bubbleRoom(), height: element.offsetHeight },
+    { width: element.offsetWidth, height: element.offsetHeight },
     { width: window.innerWidth, height: window.innerHeight },
   );
   element.dataset.side = spot.side;
   element.style.top = `${spot.top}px`;
   element.style.left = `${spot.left}px`;
-}
-
-// The bubble stands level with the option it tells about, within the height of the list. Taller than the list,
-// it grows away from the line being typed.
-function levelBubble(walked: Element): void {
-  if (!bubble.value || !list.value) return;
-  const span = list.value.getBoundingClientRect();
-  const level = Math.min(walked.getBoundingClientRect().top, span.bottom - bubble.value.offsetHeight);
-  const top = panel.value?.dataset.side === 'above' ? level : Math.max(span.top, level);
-  bubble.value.style.translate = `0 ${top - span.top}px`;
-}
-
-// The bubble hangs beside the list, out of its box: the panel is as wide as both.
-function bubbleRoom(): number {
-  return bubble.value ? BUBBLE_GAP + bubble.value.offsetWidth : 0;
 }
 
 // The page or the field scrolls: the panel follows what is typed. Its own list scrolling moves nothing.
@@ -103,8 +84,14 @@ function isInside(target: EventTarget | null): boolean {
 <template>
   <Teleport :to="host">
     <!-- The press that picks an option leaves the focus, and the caret, in the field. -->
-    <div ref="panel" popover="manual" class="completer" @mousedown.prevent>
-      <div ref="list" class="options" role="listbox" aria-label="Ticket ids">
+    <div
+      ref="panel"
+      popover="manual"
+      :class="['completer', { detailed: walkedTo }]"
+      :style="{ '--rows': SHOWN_OPTIONS }"
+      @mousedown.prevent
+    >
+      <div class="options" role="listbox" aria-label="Ticket ids">
         <button
           v-for="(option, index) in options"
           :key="option.text"
@@ -122,26 +109,47 @@ function isInside(target: EventTarget | null): boolean {
           <span v-if="!option.ticket" class="name">{{ option.app.name }}</span>
         </button>
       </div>
-      <div v-if="walkedTo" ref="bubble" class="bubble"><TicketFacts :brief="walkedTo" /></div>
+      <template v-if="walkedTo">
+        <TicketFacts :brief="walkedTo" class="about" />
+        <p class="keys" aria-hidden="true">
+          <span class="key">
+            <kbd><ArrowUp /></kbd><kbd><ArrowDown /></kbd>navigate
+          </span>
+          <span class="key">
+            <kbd><CornerDownLeft /></kbd>insert
+          </span>
+          <span class="key"><kbd>esc</kbd>dismiss</span>
+        </p>
+      </template>
     </div>
   </Teleport>
 </template>
 
 <style scoped>
-/* Two cards side by side, nothing around them. */
 .completer {
+  --row: 28px;
+  --list: calc(var(--rows) * var(--row) + 8px); /* its rows and its padding */
   position: fixed;
   inset: auto;
   margin: 0;
   padding: 0;
-  border: 0;
-  background: none;
-  overflow: visible;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
   transition: opacity 120ms var(--ease-out);
 }
 
 .completer:popover-open {
-  display: flex;
+  display: grid;
+}
+
+/* The tickets: the list and what the ticket walked to is, side by side, over the keys. Its size never changes,
+   so what it says of a ticket stays where the eyes are. */
+.completer.detailed {
+  grid-template: 'options about' var(--list) 'keys keys' auto / auto 272px;
 }
 
 @starting-style {
@@ -151,15 +159,19 @@ function isInside(target: EventTarget | null): boolean {
 }
 
 .options {
-  flex: none;
+  grid-area: options;
   min-width: 132px;
-  max-height: 236px;
+  max-height: var(--list);
   overflow-y: auto;
   padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
+}
+
+.completer:not(.detailed) .options {
+  grid-area: auto;
+}
+
+.detailed .options {
+  border-right: 1px solid var(--line);
 }
 
 .option {
@@ -167,7 +179,7 @@ function isInside(target: EventTarget | null): boolean {
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 28px;
+  height: var(--row);
   padding: 0 10px 0 8px;
   border: 0;
   border-radius: var(--radius-sm);
@@ -192,21 +204,50 @@ function isInside(target: EventTarget | null): boolean {
   color: var(--ink-3);
 }
 
-/* The same bubble as a tooltip's: the page's ink. Out of the flow, it never makes the panel taller than its list. */
-.bubble {
-  position: absolute;
-  top: 0;
-  left: 100%;
-  margin-left: 6px;
-  width: max-content;
-  max-width: 280px;
-  padding: 7px 9px;
-  border-radius: var(--radius-sm);
-  background: var(--ink);
-  color: var(--canvas);
+.about {
+  grid-area: about;
+  align-content: start;
+  min-width: 0;
+  padding: 9px 12px;
   font-size: var(--text-xs);
-  font-weight: 500;
   line-height: 1.4;
-  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+/* A long title stops after three lines: where the ticket stands, under it, is always in sight. */
+.about :deep(.title) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.keys {
+  grid-area: keys;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--canvas);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.key kbd:last-of-type {
+  margin-right: 3px;
+}
+
+.key svg {
+  width: 11px;
+  height: 11px;
 }
 </style>

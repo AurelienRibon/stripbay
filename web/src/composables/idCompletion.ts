@@ -40,8 +40,14 @@ export interface IdCompletion {
   close: () => void;
 }
 
-const PAGE = 8; // the options the list shows at once
-const STEPS: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1, PageDown: PAGE, PageUp: -PAGE };
+export const SHOWN_OPTIONS = 4; // at once, the list scrolls through the others: a page of it
+
+const STEPS: Partial<Record<string, number>> = {
+  ArrowDown: 1,
+  ArrowUp: -1,
+  PageDown: SHOWN_OPTIONS,
+  PageUp: -SHOWN_OPTIONS,
+};
 const PICKS = ['Enter', 'Tab'];
 const LEAVES = ['ArrowLeft', 'ArrowRight', 'Home', 'End']; // they move the caret away
 
