@@ -31,6 +31,15 @@ function answer(model: string, effort: string | null, fields: object = {}): obje
   return { type: 'assistant', isSidechain: false, effort, message: { model, role: 'assistant' }, ...fields };
 }
 
+// An answer with the tokens it was sent, as the API counted them.
+function sent(model: string, usage: object): object {
+  return answer(model, 'high', { message: { model, role: 'assistant', usage: { output_tokens: 700, ...usage } } });
+}
+
+function compaction(metadata: object): object {
+  return { type: 'system', subtype: 'compact_boundary', content: 'Conversation compacted', compactMetadata: metadata };
+}
+
 // What Claude Code writes when the API fails a turn for good, as an answer of its own.
 function apiError(text: string, fields: object = {}): object {
   return {
@@ -90,6 +99,7 @@ describe('live sessions', () => {
       name: 'stoic - glitch',
       jobId: 'job1',
       setup: null,
+      context: null,
       apiError: null,
     });
     expect(sessions.find((session) => session.sessionId === 's2')?.live).toBeNull();
@@ -130,6 +140,36 @@ describe('live sessions', () => {
     const live = readLive(dir);
     expect(live.get('s1')?.setup).toEqual({ model: 'claude-haiku-5-5', effort: null });
     expect(live.get('s2')?.setup).toBeNull();
+  });
+
+  test('count the context of a session as its last answer was sent, the cache included', () => {
+    const dir = tempDir();
+    sessionFile(dir, process.pid, { sessionId: 's1' });
+    sessionFile(dir, process.ppid, { sessionId: 's2' });
+    transcript(dir, '/x', 's1', [
+      sent('claude-opus-5-5', { input_tokens: 9, cache_read_input_tokens: 9_000 }),
+      sent('claude-opus-5-5', { input_tokens: 3, cache_creation_input_tokens: 2_000, cache_read_input_tokens: 48_000 }),
+      { ...sent('claude-haiku-5-5', { input_tokens: 90_000 }), isSidechain: true },
+      sent('<synthetic>', { input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }),
+      { type: 'user', message: { role: 'user', content: 'mentions "compact_boundary" and "assistant"' } },
+    ]);
+    transcript(dir, '/x', 's2', [answer('claude-opus-5-5', 'high')]);
+    const live = readLive(dir);
+    expect(live.get('s1')?.context).toBe(50_003);
+    expect(live.get('s2')?.context).toBeNull();
+  });
+
+  test('take the size a compaction left, unknown until the next answer when it does not tell', () => {
+    const dir = tempDir();
+    sessionFile(dir, process.pid, { sessionId: 's1' });
+    sessionFile(dir, process.ppid, { sessionId: 's2' });
+    const before = sent('claude-opus-5-5', { input_tokens: 5, cache_read_input_tokens: 400_000 });
+    const summary = { type: 'user', isCompactSummary: true, message: { role: 'user', content: 'Summary' } };
+    transcript(dir, '/x', 's1', [before, compaction({ preTokens: 400_005, postTokens: 26_586 }), summary]);
+    transcript(dir, '/x', 's2', [before, compaction({ preTokens: 400_005 }), summary]);
+    const live = readLive(dir);
+    expect(live.get('s1')?.context).toBe(26_586);
+    expect(live.get('s2')?.context).toBeNull();
   });
 
   test('tell the API error the last turn of a session ended on', () => {

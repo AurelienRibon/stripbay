@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readContextSize } from './agent-context';
 import { readAgentSetup } from './agent-setup';
 import { readApiError } from './api-error';
 import { claudeProjectsDir, claudeSessionsDir } from './config';
@@ -17,7 +18,7 @@ export const IDLE = 'idle';
 export type LiveMap = Map<string, RunningSession>;
 
 // What the session file tells of a session, the rest comes from its transcript.
-type FiledSession = Omit<RunningSession, 'setup' | 'apiError'>;
+type FiledSession = Omit<RunningSession, 'setup' | 'context' | 'apiError'>;
 
 // A session file, with the start time of its process as Claude Code recorded it (`ps -o lstart` in UTC).
 interface SessionFile {
@@ -26,7 +27,7 @@ interface SessionFile {
 }
 
 // Reads Claude Code's live session files (`<pid>.json`), and from the transcript of each running session its
-// model and effort, and the API error it stopped on if any. The format is internal to Claude Code, so this is best-effort: anything
+// model and effort, the size of its context, and the API error it stopped on if any. The format is internal to Claude Code, so this is best-effort: anything
 // unreadable or unexpected is skipped, never an error. A file left by a session that died, whose pid now
 // belongs to another process, is told apart by the process start time.
 export function readLiveSessions(
@@ -55,7 +56,12 @@ export function isAlive(pid: number): boolean {
 
 function withTranscript(session: FiledSession, projectsDir: string): RunningSession {
   const { sessionId, cwd } = session;
-  return { ...session, setup: readAgentSetup(projectsDir, sessionId, cwd), apiError: stoppedOn(session, projectsDir) };
+  return {
+    ...session,
+    setup: readAgentSetup(projectsDir, sessionId, cwd),
+    context: readContextSize(projectsDir, sessionId, cwd),
+    apiError: stoppedOn(session, projectsDir),
+  };
 }
 
 // A session working on a turn is past the error its last one ended on.

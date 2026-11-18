@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Folder, GitBranch } from 'lucide-vue-next';
+import { Folder, GitBranch, Layers } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Agent } from '../../../src/core/types';
 import { MS } from '../app/glide';
@@ -11,13 +11,14 @@ import RelTime from '../components/RelTime.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
 import { vTooltip } from '../composables/tooltip';
-import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
-import { baseName, pathTail } from '../lib/format';
+import { contextColor, contextHint, effortLabel, modelName, modelTone } from '../lib/agent-setup';
+import { baseName, formatTokens, pathTail } from '../lib/format';
 import { CLOSED, KIND_META, STATUS_META, type Tone } from '../lib/meta';
 import type { Standing } from './standing';
 
-// An agent on one table row, two lines a cell: what it does and whether it hears the owner, who it is and what
-// it thinks with, its tickets and the last step it journaled, where it works, when it last gave a sign of life.
+// An agent on one table row, two lines a cell: what it does and whether it hears the owner, who it is, what it
+// thinks with and the size of its context, its tickets and the last step it journaled, where it works, when it
+// last gave a sign of life.
 // `landing`: it just changed group, or just came: the color it wears for a moment.
 const props = defineProps<{ agent: Agent; standing: Standing; landing?: Tone }>();
 
@@ -29,6 +30,7 @@ const TICKETS_SHOWN = 3;
 const app = computed(() => (props.agent.app ? appsByKey.value.get(props.agent.app) : undefined));
 const name = computed(() => props.agent.name ?? (baseName(props.agent.cwd) || props.agent.sessionId.slice(0, 8)));
 const setup = computed(() => props.agent.live?.setup ?? null);
+const context = computed(() => props.agent.live?.context ?? null);
 const origin = computed(() => originOf(props.agent));
 // The open tickets are its work; with none left, the last one it closed tells what it was there for.
 const tickets = computed(() => {
@@ -77,6 +79,14 @@ function originOf(agent: Agent): Origin | null {
           <ClaudeMark />{{ modelName(setup.model) }}
         </span>
         <span v-if="setup?.effort" class="effort">{{ effortLabel(setup.effort) }}</span>
+        <span
+          v-if="context !== null"
+          class="context num"
+          :style="{ color: contextColor(context) }"
+          v-tooltip="contextHint(context)"
+        >
+          <Layers />{{ formatTokens(context) }}
+        </span>
         <span v-if="origin" class="truncate" v-tooltip="origin.hint">{{ origin.label }}</span>
       </p>
     </div>
@@ -276,6 +286,20 @@ p + p {
 .effort {
   flex: none;
   color: var(--ink-2);
+}
+
+/* The icon instead of the word, which the card spells out: the cell is narrow, and its origin needs the room. */
+.context {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  font-weight: 500;
+}
+
+.context svg {
+  width: 11px;
+  height: 11px;
 }
 
 .status {

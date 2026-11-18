@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { readContextSize } from '../../src/core/agent-context';
 import { readAgentSetup } from '../../src/core/agent-setup';
 import { transcriptPath } from '../../src/core/transcript-tail';
 import type { Store } from '../../src/core/db';
@@ -13,6 +14,10 @@ import { isRecord } from '../../src/core/validate';
 const MINUTE = 60_000;
 // Docket reads only that a record opens a turn, not which one.
 const TURN = { promptIndex: 1, turnIndex: 1 };
+// The context of a session before a word of its own (system prompt, tools, CLAUDE.md), and about what each record
+// of its conversation adds to it.
+const FIRST_CONTEXT = 18_000;
+const RECORD_TOKENS = 1_500;
 
 interface SessionRow {
   session_id: string;
@@ -35,15 +40,20 @@ interface EventRow {
 
 type JsonRecord = Record<string, unknown>;
 
+// What a running demo session answers with, and the tokens its context held before the steps its transcript
+// tells: a session that worked long before them, else a fresh one.
+export interface DemoSetup extends AgentSetup {
+  context?: number;
+}
+
 // `busy`: the sessions working on a turn right now, whose last tool has no result yet. `woken`: those working
-// on a turn a notification just opened, after a rest. `setups`: the model and effort each running session
-// answers with. `stoppedOn`: the API error the last turn of a session ended on.
+// on a turn a notification just opened, after a rest. `setups`: what each running session answers with. `stoppedOn`: the API error the last turn of a session ended on.
 export function writeTranscripts(
   store: Store,
   projectsDir: string,
   busy: Set<string>,
   woken: Set<string>,
-  setups: Map<string, AgentSetup>,
+  setups: Map<string, DemoSetup>,
   stoppedOn: Map<string, string>,
 ): void {
   const sessions = store.db
@@ -58,7 +68,9 @@ export function writeTranscripts(
     const setup = setups.get(id);
     const records = closeTurns(
       [
-        ...transcript(store, session, busy.has(id), woken.has(id)).map((record) => answeredWith(record, setup)),
+        ...transcript(store, session, busy.has(id), woken.has(id)).map((record, index) =>
+          answeredWith(record, setup, (setup?.context ?? FIRST_CONTEXT) + index * RECORD_TOKENS),
+        ),
         ...outage(session, stoppedOn.get(id)),
       ],
       busy.has(id) || woken.has(id),
@@ -80,7 +92,7 @@ export function writeLaunchTranscript(
   text: string,
 ): void {
   const path = transcriptPath(projectsDir, sessionId, cwd);
-  const records = [prompt(Date.now(), text), answeredWith(reply(Date.now(), 'On it.'), setup)];
+  const records = [prompt(Date.now(), text), answeredWith(reply(Date.now(), 'On it.'), setup, FIRST_CONTEXT)];
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${records.map((record) => JSON.stringify(record)).join('\n')}\n`);
 }
@@ -89,9 +101,10 @@ export function writeLaunchTranscript(
 // model and at the effort of its last one.
 export function appendResumeTranscript(projectsDir: string, sessionId: string, cwd: string, text: string): void {
   const setup = readAgentSetup(projectsDir, sessionId, cwd) ?? undefined;
+  const context = (readContextSize(projectsDir, sessionId, cwd) ?? FIRST_CONTEXT) + 2 * RECORD_TOKENS;
   const records = [
     prompt(Date.now(), text),
-    answeredWith(reply(Date.now(), 'De retour : je relance mon écoute.'), setup),
+    answeredWith(reply(Date.now(), 'De retour : je relance mon écoute.'), setup, context),
   ];
   const lines = records.map((record) => JSON.stringify({ sessionId, cwd, ...record }));
   appendFileSync(transcriptPath(projectsDir, sessionId, cwd), `${lines.join('\n')}\n`);
@@ -260,10 +273,12 @@ function tool(at: number, name: string, input: JsonRecord, output: string | null
   return [call, { type: 'user', timestamp: iso(at + 2_000), message: { role: 'user', content: [result] } }];
 }
 
-// Claude Code records on each answer the model and effort it was made with.
-function answeredWith(record: JsonRecord, setup: AgentSetup | undefined): JsonRecord {
+// Claude Code records on each answer the model and effort it was made with, and the tokens it was sent, most
+// of them read from the cache.
+function answeredWith(record: JsonRecord, setup: AgentSetup | undefined, context: number): JsonRecord {
   if (!setup || record.type !== 'assistant' || !isRecord(record.message)) return record;
-  return { ...record, effort: setup.effort, message: { ...record.message, model: setup.model } };
+  const usage = { input_tokens: 3, cache_read_input_tokens: context - 3, output_tokens: 400 };
+  return { ...record, effort: setup.effort, message: { ...record.message, model: setup.model, usage } };
 }
 
 function iso(at: number): string {

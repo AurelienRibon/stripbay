@@ -95,7 +95,7 @@ describe('path tail', () => {
 function agent(status: string | null, tickets: AgentTicket[], error: string | null = null): Agent {
   const apiError = error === null ? null : { message: error, at: '2026-01-01T00:00:00.000Z' };
   const live: LiveState | null =
-    status === null ? null : { pid: 1, status, name: null, jobId: null, setup: null, apiError };
+    status === null ? null : { pid: 1, status, name: null, jobId: null, setup: null, context: null, apiError };
   return {
     sessionId: 's1',
     name: null,

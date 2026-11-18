@@ -320,6 +320,11 @@ The agent at work is the running session that holds the ticket in `doing`, else 
 woken up to fix a blocked merge, a red CI or a review, it works without taking the ticket back. A session that holds
 another ticket in `doing` works there, and shows there only.
 
+The card of a running session, and its row on the Agents page, show the size of its context next to its model and
+effort: the tokens its last answer was sent (cache included, as Claude Code's status line counts them), or what a
+compaction after it left. Read from the end of its transcript too, it costs no API call. A count only, no share of a
+window: the transcript does not tell whether the session runs on 200k tokens or 1M.
+
 Stop, on the card of a session running in the background, ends it (`claude stop`, after a confirmation): an agent
 launched by mistake, or gone astray. Its conversation is kept, resuming it takes it up again. A ticket it held
 in `doing` goes back to `todo`, its worktree and branch stay for the next launch. A session in a terminal is stopped

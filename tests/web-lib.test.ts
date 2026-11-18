@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
+import { contextColor, contextHint, contextLabel, effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
 import { liveStatus } from '../web/src/lib/live-status';
 import { popoverSpot } from '../web/src/lib/popover-spot';
@@ -71,7 +71,15 @@ describe('the session at work on a ticket', () => {
 });
 
 describe('the session a word of the owner wakes up', () => {
-  const live: LiveState = { pid: 1, status: 'idle', name: null, jobId: 'job-1', setup: null, apiError: null };
+  const live: LiveState = {
+    pid: 1,
+    status: 'idle',
+    name: null,
+    jobId: 'job-1',
+    setup: null,
+    context: null,
+    apiError: null,
+  };
   const last = ticketSession('last', 0);
   const older = ticketSession('older', 0);
 
@@ -174,6 +182,22 @@ describe('agent setup', () => {
     expect(modelTone('claude-opus-4-7')).toBe('tone-neutral');
     expect(effortLabel('xhigh')).toBe('X-High');
     expect(effortLabel('ultra')).toBe('ultra');
+  });
+
+  test('round the context to a glance, the exact count in its tooltip', () => {
+    expect(contextLabel(850)).toBe('850 context');
+    expect(contextLabel(51_513)).toBe('52k context');
+    expect(contextLabel(999_499)).toBe('999k context');
+    expect(contextLabel(999_500)).toBe('1.0M context');
+    expect(contextHint(102_733)).toBe('102,733 tokens in its context, as of its last answer');
+  });
+
+  test('color the context by 100k tokens, the last color for 900k and beyond', () => {
+    expect(contextColor(65_000)).toBe('var(--context-0)');
+    expect(contextColor(100_000)).toBe('var(--context-1)');
+    expect(contextColor(499_999)).toBe('var(--context-4)');
+    expect(contextColor(965_000)).toBe('var(--context-9)');
+    expect(contextColor(1_400_000)).toBe('var(--context-9)');
   });
 });
 
@@ -281,7 +305,7 @@ function ticketSession(sessionId: string, seenEventId: number): TicketSession {
 }
 
 function running(status: string, apiError: ApiError | null = null): LiveState {
-  return { pid: 1, status, name: null, jobId: null, setup: null, apiError };
+  return { pid: 1, status, name: null, jobId: null, setup: null, context: null, apiError };
 }
 
 function event(id: number, kind: EventKind, author: Author = 'user'): TicketEvent {

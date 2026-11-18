@@ -9,7 +9,7 @@ import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
 import { terminal } from '../composables/terminal';
 import { vTooltip } from '../composables/tooltip';
-import { effortLabel, modelName, modelTone } from '../lib/agent-setup';
+import { contextColor, contextHint, contextLabel, effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { liveStatus } from '../lib/live-status';
 import { sessionPresence } from '../lib/presence';
 import DeleteAgent from './DeleteAgent.vue';
@@ -20,10 +20,10 @@ import { sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, while it runs the
-// model (in its color) and effort it thinks with, its state, the API error it stopped on if any, whether
-// it hears the owner (the dot, and a line in words). Then its actions, one per line, in three groups by what they change:
-// reading or opening its conversation (nothing), driving it in the background (the agent, and the ticket it
-// holds), deleting it. Each tooltip says what happens behind the button; one that cannot run is greyed out, its
+// model (in its color) and effort it thinks with and the size of its context, its state, the API error it stopped
+// on if any, whether it hears the owner (the dot, and a line in words). Then its actions, one per line, in three
+// groups by what they change: reading or opening its conversation (nothing), driving it in the background (the
+// agent, and the ticket it holds), deleting it. Each tooltip says what happens behind the button; one that cannot run is greyed out, its
 // tooltip says why. A long name wraps. Its branch and folder are left to the ticket's Branch section and the
 // conversation's header.
 const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
@@ -35,6 +35,7 @@ const blockers = computed(() => sessionBlockers(props.ticket, props.session, ter
 const resumable = computed(() => blockers.value.resume === null);
 const presence = computed(() => sessionPresence(props.session));
 const setup = computed(() => props.session.live?.setup ?? null);
+const context = computed(() => props.session.live?.context ?? null);
 const conversation = useOverlay('conversation');
 const copyHint = computed(
   () => `Paste it in any terminal: it opens this conversation there, nothing else changes.\n${command.value}`,
@@ -48,6 +49,12 @@ const copyHint = computed(
       <p v-if="setup" class="setup">
         <span :class="['model', modelTone(setup.model)]" v-tooltip="setup.model">{{ modelName(setup.model) }}</span>
         <span v-if="setup.effort">{{ effortLabel(setup.effort) }} effort</span>
+        <template v-if="context !== null">
+          <span>·</span>
+          <span class="context num" :style="{ color: contextColor(context) }" v-tooltip="contextHint(context)">
+            {{ contextLabel(context) }}
+          </span>
+        </template>
       </p>
       <p class="state">
         <AgentDot v-if="presence" :presence="presence" />
@@ -185,6 +192,10 @@ const copyHint = computed(
 .model {
   color: var(--tone);
   font-weight: 600;
+}
+
+.context {
+  font-weight: 500;
 }
 
 .actions {
