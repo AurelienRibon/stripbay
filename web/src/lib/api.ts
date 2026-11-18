@@ -127,6 +127,11 @@ export function fetchTicketBrief(id: string): Promise<TicketBrief> {
   return request('GET', `${ticketPath(id)}/brief`);
 }
 
+// Every ticket of the app, newest first.
+export function fetchAppBriefs(key: string): Promise<TicketBrief[]> {
+  return request('GET', `/api/apps/${encodeURIComponent(key)}/briefs`);
+}
+
 export function fetchEventBrief(id: number): Promise<EventBrief> {
   return request('GET', `/api/events/${id}/brief`);
 }

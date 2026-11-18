@@ -21,6 +21,7 @@ import {
   type NewTicket,
   type Priority,
   type Ticket,
+  type TicketBrief,
   type TicketDetail,
   type PullRequest,
   type TicketPatch,
@@ -142,6 +143,15 @@ export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): 
   const sessions = sessionsByTicket(store, ticketIds, live);
   const prs = prsByTicket(store, ticketIds);
   return rows.map((row) => toSummary(row, sessions.get(row.id) ?? [], prs.get(row.id) ?? []));
+}
+
+// Every ticket of an app as a reference to it shows it, newest first: what completes an id being typed.
+export function listTicketBriefs(store: Store, appRef: string): TicketBrief[] {
+  return store.db
+    .query<TicketBrief, [string]>(
+      'SELECT id, type, status, priority, title FROM tickets WHERE app = ? ORDER BY seq DESC',
+    )
+    .all(getApp(store, appRef).key);
 }
 
 export function updateTicket(store: Store, ref: string, patch: TicketPatch, caller: Caller): Ticket {

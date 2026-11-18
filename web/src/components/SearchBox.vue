@@ -120,6 +120,7 @@ function rank(tickets: TicketSummary[], text: string): TicketSummary[] {
       autocomplete="off"
       spellcheck="false"
       aria-label="Search tickets by id, title or description"
+      data-no-ticket-ids
       @focus="focused = true"
       @blur="focused = false"
       @keydown="onKeydown"
