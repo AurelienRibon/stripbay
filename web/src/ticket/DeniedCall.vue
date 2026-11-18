@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { ChevronRight } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 import type { TicketEvent } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
+import { foldAway, unfold } from './fold';
 
 // What the request of a call auto mode refused says under its title: what a language model made of the call
 // (why the agent makes it, what it risks, its actions one by one), then the call as Docket requested it, whole.
-// Placeholders hold the place of the explanation while the model reads.
-const props = defineProps<{ request: TicketEvent }>();
+// Placeholders hold the place of the explanation while the model reads. `folded` keeps only the why and the risk,
+// the call behind a button: a request already handled needs no more to be read again.
+const props = defineProps<{ request: TicketEvent; folded?: boolean }>();
 
-const explanation = computed(() => props.request.denied?.explanation ?? null);
+const explanation = computed(() =>
+  props.request.denied?.explaining ? null : (props.request.denied?.explanation ?? null),
+);
+const unfolded = ref(false);
+const shown = computed(() => !props.folded || unfolded.value);
 </script>
 
 <template>
@@ -18,36 +25,75 @@ const explanation = computed(() => props.request.denied?.explanation ?? null);
       <span class="skeleton bar" />
       <span class="skeleton bar short" />
     </div>
-    <template v-else-if="explanation">
-      <dl v-if="explanation.purpose || explanation.risk" class="facts">
-        <template v-if="explanation.purpose">
-          <dt>Why</dt>
-          <dd>{{ explanation.purpose }}</dd>
+    <dl v-else-if="explanation && (explanation.purpose || explanation.risk)" class="facts">
+      <template v-if="explanation.purpose">
+        <dt>Why</dt>
+        <dd>{{ explanation.purpose }}</dd>
+      </template>
+      <template v-if="explanation.risk">
+        <dt class="risk">Risk</dt>
+        <dd>{{ explanation.risk }}</dd>
+      </template>
+    </dl>
+    <button v-if="folded" type="button" class="toggle" :aria-expanded="unfolded" @click="unfolded = !unfolded">
+      <ChevronRight :class="['chevron', { open: unfolded }]" aria-hidden="true" />
+      {{ unfolded ? 'Hide the call' : 'Show the call' }}
+    </button>
+    <Transition :css="false" @enter="unfold" @leave="foldAway">
+      <div v-if="shown" class="details">
+        <template v-if="explanation">
+          <ol v-if="explanation.steps.length" class="steps">
+            <li v-for="(step, index) in explanation.steps" :key="index" class="step">
+              <code class="code">{{ step.code }}</code>
+              <span class="does">{{ step.does }}</span>
+            </li>
+          </ol>
+          <p class="source">
+            Explained by a language model from the call and the agent's last messages. What runs is the call below.
+          </p>
         </template>
-        <template v-if="explanation.risk">
-          <dt class="risk">Risk</dt>
-          <dd>{{ explanation.risk }}</dd>
-        </template>
-      </dl>
-      <ol v-if="explanation.steps.length" class="steps">
-        <li v-for="(step, index) in explanation.steps" :key="index" class="step">
-          <code class="code">{{ step.code }}</code>
-          <span class="does">{{ step.does }}</span>
-        </li>
-      </ol>
-      <p class="source">
-        Explained by a language model from the call and the agent's last messages. What runs is the call below.
-      </p>
-    </template>
-    <MarkdownView v-if="request.body" :source="request.body" :ticket-id="request.ticketId" small class="call" />
+        <MarkdownView v-if="request.body" :source="request.body" :ticket-id="request.ticketId" small class="call" />
+      </div>
+    </Transition>
   </div>
 </template>
 
 <style scoped>
-.denied-call {
+.denied-call,
+.details {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  color: var(--ink-2);
+}
+
+.chevron {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.4;
+  transition: transform 120ms var(--ease-out);
+}
+
+.chevron.open {
+  transform: rotate(90deg);
 }
 
 .facts {

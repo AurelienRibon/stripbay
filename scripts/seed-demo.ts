@@ -142,7 +142,7 @@ function requestDeniedCommand(store: Store, step: Extract<Step, { do: 'denied' }
 function handleLastRequest(store: Store, id: string, step: Extract<Step, { do: 'handle' }>): void {
   const request = openRequests(store, id).at(-1);
   if (!request) throw new Error(`${id} has no open request to handle`);
-  handleRequest(store, request.id, caller(step.by), step.note);
+  handleRequest(store, request.id, caller(step.by), step.note, step.verdict);
 }
 
 // Reads every demo pull request once through the demo gh, as the server does every minute: the approved

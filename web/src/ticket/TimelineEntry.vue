@@ -78,7 +78,7 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
       />
       <template v-else>
         <h3 class="title">{{ injectNonBreakingSpaces(requestHeadline(event)) }}</h3>
-        <DeniedCall v-if="event.denied" :request="event" class="body" />
+        <DeniedCall v-if="event.denied" :request="event" :folded="event.handled !== null" class="body" />
         <MarkdownView v-else-if="event.body" :source="event.body" :ticket-id="event.ticketId" small class="body" />
       </template>
       <ArtifactList
