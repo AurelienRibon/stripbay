@@ -1,53 +1,70 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { TicketEvent } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
+import { useHeightMorph } from '../composables/morph';
 
 // What the request of a call auto mode refused says under its title: what a language model made of the call
 // (why the agent makes it, what it risks, its actions one by one), then the call as Docket requested it, whole.
-// Placeholders hold the place of the explanation while the model reads.
+// Placeholders hold the place of the explanation while the model reads. When it lands, the block glides to its
+// new height and the explanation fades in: the call below slides down rather than jumps.
 const props = defineProps<{ request: TicketEvent }>();
 
+const root = ref<HTMLElement>();
+const explaining = computed(() => props.request.denied?.explaining ?? false);
 const explanation = computed(() => props.request.denied?.explanation ?? null);
+
+useHeightMorph(root, explaining);
 </script>
 
 <template>
-  <div class="denied-call">
-    <div v-if="request.denied?.explaining" class="reading" role="status">
+  <div ref="root" class="denied-call">
+    <div v-if="explaining" class="reading" role="status">
       <span class="reading-label">A language model is reading the call</span>
       <span class="skeleton bar" />
       <span class="skeleton bar short" />
     </div>
-    <template v-else-if="explanation">
-      <dl v-if="explanation.purpose || explanation.risk" class="facts">
-        <template v-if="explanation.purpose">
-          <dt>Why</dt>
-          <dd>{{ explanation.purpose }}</dd>
-        </template>
-        <template v-if="explanation.risk">
-          <dt class="risk">Risk</dt>
-          <dd>{{ explanation.risk }}</dd>
-        </template>
-      </dl>
-      <ol v-if="explanation.steps.length" class="steps">
-        <li v-for="(step, index) in explanation.steps" :key="index" class="step">
-          <code class="code">{{ step.code }}</code>
-          <span class="does">{{ step.does }}</span>
-        </li>
-      </ol>
-      <p class="source">
-        Explained by a language model from the call and the agent's last messages. What runs is the call below.
-      </p>
-    </template>
+    <Transition name="explained">
+      <div v-if="!explaining && explanation" class="explanation">
+        <dl v-if="explanation.purpose || explanation.risk" class="facts">
+          <template v-if="explanation.purpose">
+            <dt>Why</dt>
+            <dd>{{ explanation.purpose }}</dd>
+          </template>
+          <template v-if="explanation.risk">
+            <dt class="risk">Risk</dt>
+            <dd>{{ explanation.risk }}</dd>
+          </template>
+        </dl>
+        <ol v-if="explanation.steps.length" class="steps">
+          <li v-for="(step, index) in explanation.steps" :key="index" class="step">
+            <code class="code">{{ step.code }}</code>
+            <span class="does">{{ step.does }}</span>
+          </li>
+        </ol>
+        <p class="source">
+          Explained by a language model from the call and the agent's last messages. What runs is the call below.
+        </p>
+      </div>
+    </Transition>
     <MarkdownView v-if="request.body" :source="request.body" :ticket-id="request.ticketId" small class="call" />
   </div>
 </template>
 
 <style scoped>
-.denied-call {
+.denied-call,
+.explanation {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.explained-enter-active {
+  transition: opacity 360ms var(--ease-out) 80ms;
+}
+
+.explained-enter-from {
+  opacity: 0;
 }
 
 .facts {
