@@ -3,67 +3,104 @@ import { ChevronRight } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { TicketEvent } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
-import { foldAway, unfold } from './fold';
+import { useHeightMorph } from '../composables/morph';
 
 // What the request of a call auto mode refused says under its title: what a language model made of the call
 // (why the agent makes it, what it risks, its actions one by one), then the call as Docket requested it, whole.
-// Placeholders hold the place of the explanation while the model reads. `folded` keeps only the why and the risk,
-// the call behind a button: a request already handled needs no more to be read again.
+// Placeholders hold the place of the explanation while the model reads. When it lands, their room glides to the
+// height of the explanation, which fades in: the call below slides down rather than jumps. `folded` keeps only the
+// why and the risk, the rest behind a button: a request already handled needs no more to be read again.
 const props = defineProps<{ request: TicketEvent; folded?: boolean }>();
 
-const explanation = computed(() =>
-  props.request.denied?.explaining ? null : (props.request.denied?.explanation ?? null),
-);
+const read = ref<HTMLElement>();
+const told = ref<HTMLElement>();
+const explaining = computed(() => props.request.denied?.explaining ?? false);
+const explanation = computed(() => props.request.denied?.explanation ?? null);
 const unfolded = ref(false);
-const shown = computed(() => !props.folded || unfolded.value);
+const whole = computed(() => !props.folded || unfolded.value);
+
+useHeightMorph(told, explaining);
+useHeightMorph(read, whole);
 </script>
 
 <template>
-  <div class="denied-call">
-    <div v-if="request.denied?.explaining" class="reading" role="status">
-      <span class="reading-label">A language model is reading the call</span>
-      <span class="skeleton bar" />
-      <span class="skeleton bar short" />
+  <div :class="['denied-call', { folded }]">
+    <div ref="read" class="read">
+      <div ref="told" class="told">
+        <div v-if="explaining" class="reading" role="status">
+          <span class="reading-label">A language model is reading the call</span>
+          <span class="skeleton bar" />
+          <span class="skeleton bar short" />
+        </div>
+        <!-- It fades in, and leaves at once: the room glides to a height measured without it. -->
+        <Transition name="explained" @leave="(_, done) => done()">
+          <div v-if="!explaining && explanation" class="explanation">
+            <dl v-if="explanation.purpose || explanation.risk" class="facts">
+              <template v-if="explanation.purpose">
+                <dt>Why</dt>
+                <dd>{{ explanation.purpose }}</dd>
+              </template>
+              <template v-if="explanation.risk">
+                <dt class="risk">Risk</dt>
+                <dd>{{ explanation.risk }}</dd>
+              </template>
+            </dl>
+            <template v-if="whole">
+              <ol v-if="explanation.steps.length" class="steps">
+                <li v-for="(step, index) in explanation.steps" :key="index" class="step">
+                  <code class="code">{{ step.code }}</code>
+                  <span class="does">{{ step.does }}</span>
+                </li>
+              </ol>
+              <p class="source">
+                Explained by a language model from the call and the agent's last messages. What runs is the call below.
+              </p>
+            </template>
+          </div>
+        </Transition>
+      </div>
+      <MarkdownView
+        v-if="whole && request.body"
+        :source="request.body"
+        :ticket-id="request.ticketId"
+        small
+        class="call"
+      />
     </div>
-    <dl v-else-if="explanation && (explanation.purpose || explanation.risk)" class="facts">
-      <template v-if="explanation.purpose">
-        <dt>Why</dt>
-        <dd>{{ explanation.purpose }}</dd>
-      </template>
-      <template v-if="explanation.risk">
-        <dt class="risk">Risk</dt>
-        <dd>{{ explanation.risk }}</dd>
-      </template>
-    </dl>
     <button v-if="folded" type="button" class="toggle" :aria-expanded="unfolded" @click="unfolded = !unfolded">
       <ChevronRight :class="['chevron', { open: unfolded }]" aria-hidden="true" />
       {{ unfolded ? 'Hide the call' : 'Show the call' }}
     </button>
-    <Transition :css="false" @enter="unfold" @leave="foldAway">
-      <div v-if="shown" class="details">
-        <template v-if="explanation">
-          <ol v-if="explanation.steps.length" class="steps">
-            <li v-for="(step, index) in explanation.steps" :key="index" class="step">
-              <code class="code">{{ step.code }}</code>
-              <span class="does">{{ step.does }}</span>
-            </li>
-          </ol>
-          <p class="source">
-            Explained by a language model from the call and the agent's last messages. What runs is the call below.
-          </p>
-        </template>
-        <MarkdownView v-if="request.body" :source="request.body" :ticket-id="request.ticketId" small class="call" />
-      </div>
-    </Transition>
   </div>
 </template>
 
 <style scoped>
 .denied-call,
-.details {
+.read,
+.told {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The gap under what is told stays inside its room, so the room glides with it. */
+.reading,
+.explanation,
+.folded .call {
+  margin-bottom: 10px;
+}
+
+.explanation {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.explained-enter-active {
+  transition: opacity 360ms var(--ease-out) 80ms;
+}
+
+.explained-enter-from {
+  opacity: 0;
 }
 
 .toggle {

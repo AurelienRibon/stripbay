@@ -2,17 +2,17 @@
 import { Check, CheckCheck, LoaderCircle, User } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { eventRef } from '../../../src/core/event-refs';
-import { isOpenRequest, requestHeadline } from '../../../src/core/request-rules';
+import { isOpenRequest } from '../../../src/core/request-rules';
 import type { Artifact, Author, TicketEvent } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
 import { vTooltip } from '../composables/tooltip';
 import { entryMarkdown } from '../lib/entry';
-import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
 import ArtifactList from './ArtifactList.vue';
 import DeniedCall from './DeniedCall.vue';
+import RequestHeadline from './RequestHeadline.vue';
 import { sessionLabel, type Delivery } from './sessions';
 import SystemLine from './SystemLine.vue';
 
@@ -77,7 +77,7 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
         class="comment"
       />
       <template v-else>
-        <h3 class="title">{{ injectNonBreakingSpaces(requestHeadline(event)) }}</h3>
+        <h3 class="title"><RequestHeadline :request="event" /></h3>
         <DeniedCall v-if="event.denied" :request="event" :folded="event.handled !== null" class="body" />
         <MarkdownView v-else-if="event.body" :source="event.body" :ticket-id="event.ticketId" small class="body" />
       </template>

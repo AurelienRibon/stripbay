@@ -5,12 +5,13 @@ const ERASE = { msPerLetter: 10, maxMs: 300 };
 const PAUSE_MS = 120;
 const TYPE = { msPerLetter: 24, maxMs: 700 };
 // A row shows about this many letters (TicketRow.vue): what it cuts off is neither erased nor typed.
-const SHOWN = 90;
+const ROW_LETTERS = 90;
 
-// The letters on screen `elapsed` ms into the rename, null once it is over and the new title shows whole.
-export function retyping(from: string, to: string): (elapsed: number) => string | null {
-  const erased = shownLetters(from);
-  const typed = shownLetters(to);
+// The letters on screen `elapsed` ms into the rename, null once it is over and the new title shows whole. Only the
+// first `shown` letters of each title play, a line that wraps shows them all.
+export function retyping(from: string, to: string, shown = ROW_LETTERS): (elapsed: number) => string | null {
+  const erased = shownLetters(from, shown);
+  const typed = shownLetters(to, shown);
   const eraseMs = phaseMs(erased.length, ERASE);
   const typeStart = eraseMs + PAUSE_MS;
   const typeMs = phaseMs(typed.length, TYPE);
@@ -23,8 +24,8 @@ export function retyping(from: string, to: string): (elapsed: number) => string 
 }
 
 // Letters, not UTF-16 units: an emoji never shows half drawn.
-function shownLetters(title: string): string[] {
-  return Array.from(title).slice(0, SHOWN);
+function shownLetters(title: string, shown: number): string[] {
+  return Array.from(title).slice(0, shown);
 }
 
 function phaseMs(letters: number, pace: { msPerLetter: number; maxMs: number }): number {
