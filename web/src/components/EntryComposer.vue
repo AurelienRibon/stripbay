@@ -10,6 +10,7 @@ import { vTooltip } from '../composables/tooltip';
 import { wakeAgent } from '../composables/wake';
 import { addEntry, handleRequest, updateTicket } from '../lib/api';
 import { commentEntry, type WrittenComment } from '../lib/entry';
+import { CLOSED } from '../lib/meta';
 import { sessionLabel, sessionToWake } from '../ticket/sessions';
 import AttachButton from './AttachButton.vue';
 import DictateButton from './DictateButton.vue';
@@ -23,7 +24,8 @@ import PendingFiles from './PendingFiles.vue';
 // comment being written, to post with what they do. The `extra` one adds some before the send button.
 // With `agentOf`, what is sent reaches the agent of the ticket even when none listens on it anymore: an answer,
 // a send back or a request handled wakes the session that worked on it last, and a note says so. A plain
-// comment gets a second button for that, it may as well be a note that waits.
+// comment gets a second button for that, it may as well be a note that waits. On a closed ticket, that button
+// also takes it back to doing, like Approve & follow up, and is blue like it.
 const props = defineProps<{
   ticketId: string;
   submitLabel: string;
@@ -58,6 +60,7 @@ const expanded = computed(
 // Words the agent waits for, or that hand the ticket back to it: not a comment that may be a mere note.
 const answers = computed(() => props.then !== undefined || props.handles !== undefined);
 const toWake = computed(() => (props.agentOf ? sessionToWake(props.agentOf) : null));
+const reopens = computed(() => props.agentOf !== undefined && CLOSED.has(props.agentOf.status));
 const wakeNote = computed(() => {
   if (!props.agentOf || !answers.value || props.agentOf.sessions.some((session) => session.listening)) return null;
   if (!toWake.value) return 'No agent is listening on this ticket: this waits until one claims it.';
@@ -66,7 +69,8 @@ const wakeNote = computed(() => {
 });
 const wakeHint = computed(
   () =>
-    `Sends it, then restarts ${toWake.value ? sessionLabel(toWake.value) : 'the agent'} in the background to ` +
+    `Sends it${reopens.value ? ', moves the ticket back to Doing' : ''}, then restarts ` +
+    `${toWake.value ? sessionLabel(toWake.value) : 'the agent'} in the background to ` +
     'read it. It takes a few seconds, and the agent reads its whole conversation again.',
 );
 
@@ -77,21 +81,22 @@ onMounted(() => {
   if (props.autofocus) field.value?.focus();
 });
 
-// `wake`: the session to wake is read before sending, the ticket changes under it. `verdict`: on the call auto
-// mode refused, when the request is of one.
+// `wake`: the session to wake, and whether the ticket goes back to doing, are read before sending: the ticket
+// changes under them. `verdict`: on the call auto mode refused, when the request is of one.
 async function send(
   wake = answers.value,
   verdict: RequestVerdict | null = props.refuseLabel ? 'allowed' : null,
 ): Promise<void> {
   if (!canSend.value) return;
   const session = wake ? toWake.value : null;
+  const then = props.then ?? (session && reopens.value ? 'doing' : undefined);
   sending.value = true;
   const attached = files.value;
   const comment = written.value ? commentEntry(text.value, attached) : null;
   const posted = await attempt(async () => {
     if (props.handles !== undefined) await handleRequest(props.handles, comment, attached, verdict);
     else if (comment) await addEntry(props.ticketId, comment, attached);
-    if (props.then) await updateTicket(props.ticketId, { status: props.then });
+    if (then) await updateTicket(props.ticketId, { status: then });
     return true;
   });
   sending.value = false;
@@ -152,7 +157,12 @@ function onFocusOut(event: FocusEvent): void {
         <slot name="extra" />
         <!-- A disabled button shows no tooltip: the wrapper carries it. -->
         <span v-if="toWake && !answers" class="wake" v-tooltip="wakeHint">
-          <button type="button" class="btn btn-sm" :disabled="!canSend" @click="send(true)">
+          <button
+            type="button"
+            :class="['btn', 'btn-sm', { 'btn-follow-up': reopens }]"
+            :disabled="!canSend"
+            @click="send(true)"
+          >
             {{ submitLabel }} &amp; wake agent
           </button>
         </span>
