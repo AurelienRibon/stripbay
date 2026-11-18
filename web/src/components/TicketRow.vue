@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUp, LoaderCircle, Paperclip, TriangleAlert } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, LoaderCircle, Paperclip, TriangleAlert } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
 import { appsByKey, tagColor } from '../composables/apps';
@@ -25,8 +25,8 @@ import TagChip from './TagChip.vue';
 import TypeIcon from './TypeIcon.vue';
 
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
-// priority change in place, a ticket in review is approved from here, an agent is launched on one to do and one
-// in the backlog is moved to Todo. An agent stopped on an API error says so in words, in red: the owner has to
+// priority change in place, a ticket in review is approved from here, an agent is launched on one to do or it goes back
+// to the backlog, and one in the backlog is moved to Todo. An agent stopped on an API error says so in words, in red: the owner has to
 // step in. So does one that made a request and works on, a raised hand in amber.
 // A spinner before the title says a language model is rewriting it, then a caret retypes it. `merged`: its
 // merge just finished, it says so a moment before it leaves for Closed.
@@ -117,7 +117,12 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 
     <RelTime :at="ticket.updatedAt" class="time" />
     <span v-if="ticket.status === 'todo' || ticket.status === 'backlog'" ref="quick" class="quick">
-      <QuickLaunch v-if="ticket.status === 'todo'" :ticket="ticket" />
+      <template v-if="ticket.status === 'todo'">
+        <button type="button" class="btn btn-sm" v-tooltip="'Move it back to Backlog'" @click="setStatus('backlog')">
+          <ArrowDown /><span class="label">Backlog</span>
+        </button>
+        <QuickLaunch :ticket="ticket" />
+      </template>
       <button v-else type="button" class="btn btn-sm" v-tooltip="'Move it to Todo'" @click="setStatus('todo')">
         <ArrowUp /><span class="label">Todo</span>
       </button>
@@ -290,14 +295,15 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
   transition: opacity 120ms var(--ease-out);
 }
 
-/* The quick action shows while the row is pointed at: launch an agent on a ticket to do, move one of the backlog
-   to Todo. It sits at the end of the title column, over the time when the title leaves no room there. */
+/* The quick action shows while the row is pointed at: launch an agent on a ticket to do or send it back to the
+   backlog, move one of the backlog to Todo. It sits at the end of the title column, over the time when the title leaves no room there. */
 .quick {
   position: absolute;
   inset: 0 12px 0 auto;
   z-index: 1;
   display: flex;
   align-items: center;
+  gap: 6px;
   opacity: 0;
   transition: opacity 120ms var(--ease-out);
 }
