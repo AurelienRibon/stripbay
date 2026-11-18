@@ -159,12 +159,14 @@ export interface NewTicket {
 }
 
 // Body of PATCH /api/tickets/:id. Absent fields are left unchanged, null clears the branch.
+// `approve`, with status doing: the owner approves the work and its agent follows up on his comment.
 export interface TicketPatch {
   title?: string;
   body?: string;
   type?: TicketType;
   priority?: Priority;
   status?: TicketStatus;
+  approve?: boolean;
   tags?: string[];
   branch?: string | null;
 }
@@ -562,8 +564,9 @@ export interface UpdateStatus {
   checkedAt: string | null;
 }
 
-// approved: review → done, left out when it says nothing and Docket has a pull request to merge for it.
-// sent back: review → todo. answered: blocked → todo with a comment.
+// approved: review → done, left out when it says nothing and Docket has a pull request to merge for it, or
+// review → doing with the owner's words for the agent to follow up on.
+// sent back: review → todo, or → doing with a comment. answered: blocked → todo with a comment.
 // handled: the owner ended a request of the agent, with or without words.
 // requested: Docket made a request for the agent, of a call auto mode refused it.
 // allowed / refused: the owner's verdict on such a call.
@@ -599,6 +602,8 @@ export interface OwnerAction {
 export interface StatusChange {
   from: TicketStatus;
   to: TicketStatus;
+  // The owner approved the work with it, to doing: its agent follows up on his comment. Done says it by itself.
+  approved: boolean;
 }
 
 // Docket's own journal: what it does in the background, and the problems it meets on the way.

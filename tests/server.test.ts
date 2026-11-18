@@ -404,6 +404,14 @@ describe('HTTP API', () => {
     await api('PATCH', `/api/tickets/${second.id}`, { status: 'done' });
     const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
     expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
+
+    const followed = 'https://github.com/acme/stoic/pull/35';
+    prHost.set(followed, {});
+    const third = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Merged to follow up' });
+    await handOver(third.id, followed, 's1');
+    await api('PATCH', `/api/tickets/${third.id}`, { status: 'doing', approve: true });
+    const following = await waitForTicket(third.id, (ticket) => ticket.prs[0]?.state === 'merged');
+    expect(following.status).toBe('doing');
   }, 30_000);
 
   test('serves the journal, the latest first, with the loops running in the background', async () => {

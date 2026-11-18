@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp, listAppsWithCounts, updateApp } from '../src/core/apps';
-import { claimTicket } from '../src/core/claim';
+import { claimedSession, claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
 import { listJournal } from '../src/core/docket-journal';
@@ -10,7 +10,15 @@ import { addEntry } from '../src/core/journal';
 import { mergeVerdict, parsePrUrl } from '../src/core/pr-rules';
 import { closePr, syncPrs } from '../src/core/pr-sync';
 import { linkPr, prsToClose, prsToWatch, ticketPrs } from '../src/core/prs';
-import { createTicket, deleteTicket, getTicketDetail, listTickets, setStatus } from '../src/core/tickets';
+import {
+  createTicket,
+  deleteTicket,
+  getTicket,
+  getTicketDetail,
+  listTickets,
+  setStatus,
+  updateTicket,
+} from '../src/core/tickets';
 import type { PrFeedback, PrThread, PrThreadComment, PrVerdict } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/owner-actions';
 import { watchChanges } from '../src/server/changes';
@@ -250,6 +258,36 @@ describe('approving a ticket', () => {
     await sync(store, host, [PR_1, PR_2]);
     expect(host.merges).toEqual([]);
     expect(checkOwnerActions(store, [late], null).open).toEqual([]);
+  });
+
+  test('approving it to follow up merges its pull request while its agent moves the ticket, until the owner reopens', async () => {
+    const { store, host } = setup(PR_1, PR_2);
+    host.set(PR_1, { state: 'draft' });
+    const id = inReview(store, 'Chart', PR_1);
+    updateTicket(store, id, { status: 'doing', approve: true }, USER);
+    expect(getTicket(store, id)).toMatchObject({ status: 'doing', closedAt: null });
+    expect(claimedSession(store, id)).toBeNull();
+    expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)?.title).toBe('Status: review → doing, approved');
+
+    claimTicket(store, id, AGENT, NO_LIVE);
+    addEntry(store, id, { kind: 'summary', title: 'Deployed' }, AGENT);
+    expect(ticketPrs(store, id)[0]?.links).toEqual([{ ticketId: id, approved: true }]);
+    host.set(PR_1, { state: 'open' });
+    await sync(store, host);
+    expect(host.merges).toEqual([PR_1]);
+
+    const other = inReview(store, 'Legend', PR_2);
+    updateTicket(store, other, { status: 'doing', approve: true }, USER);
+    setStatus(store, other, 'todo', USER);
+    await sync(store, host);
+    expect(host.merges).toEqual([PR_1]);
+  });
+
+  test('approve goes with doing only', () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart', PR_1);
+    expect(() => updateTicket(store, id, { status: 'done', approve: true }, USER)).toThrow('approve goes with');
+    expect(getTicket(store, id).status).toBe('review');
   });
 
   test('reopening the ticket withdraws the approval and clears what was flagged', async () => {

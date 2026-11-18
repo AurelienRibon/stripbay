@@ -27,6 +27,11 @@ describe('what needs the owner', () => {
     ]);
   });
 
+  test('a ticket its agent follows up on waits on the owner for its stuck merge, not for a review', () => {
+    const followed = ticket('STOIC-1', 'doing', '2026-01-01T10:00:00Z', []);
+    expect(callKind({ ticket: followed, request: null })).toBe('unmerged');
+  });
+
   test('leaves out a ticket that waits for nothing: its requests are handled', () => {
     const handled = event(1, 'request', '2026-01-01T08:00:00Z', { at: '2026-01-01T09:00:00Z', by: 'user' });
     expect(callsOf([ticket('STOIC-1', 'doing', '2026-01-01T10:00:00Z', [handled])], new Set())).toEqual([]);

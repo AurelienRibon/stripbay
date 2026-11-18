@@ -64,6 +64,17 @@
   background: color-mix(in srgb, var(--green) 88%, var(--ink));
 }
 
+/* Approves, and the work goes on: the ticket is not closed. */
+.btn-follow-up {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: light-dark(#fff, #10162b);
+}
+
+.btn-follow-up:hover {
+  background: color-mix(in srgb, var(--blue) 88%, var(--ink));
+}
+
 .btn-ghost {
   border-color: transparent;
   background: transparent;

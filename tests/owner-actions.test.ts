@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Attachment } from '../src/core/artifacts';
-import { claimTicket } from '../src/core/claim';
+import { claimedSession, claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
@@ -217,6 +217,35 @@ describe('docket claim, listening', () => {
       MERGE_YOURSELF,
     ]);
     expect(getTicket(store, closed).status).toBe('done');
+  }, 30_000);
+
+  test('an approval with words to follow up is work for the session listening: told, and the ticket taken', async () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    addEntry(store, id, { kind: 'comment', title: 'Deploy it' }, USER);
+    updateTicket(store, id, { status: 'doing', approve: true }, USER);
+    expect(claimedSession(store, id)).toBeNull();
+
+    expect((await listenBriefly(store, [id])).stdout.split('\n').slice(0, -1)).toEqual([
+      `${id} approved (review → doing): Deploy it`,
+      '    → Accepted, and what he wrote is your next step: the ticket is yours again, in doing. A PR that Docket has to merge comes next, merged or not: wait for it before you act on his words.',
+      '    → Then do it, and docket done <id> with a new summary: the ticket goes back to review, he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+    ]);
+    expect(getTicket(store, id).status).toBe('doing');
+    expect(claimedSession(store, id)).toBe('s1');
+  }, 30_000);
+
+  test('a send back straight to doing is work for the session listening, a bare move to doing is a status change', async () => {
+    const store = testStore();
+    const sentBack = inReview(store, 'Chart');
+    const moved = inReview(store, 'Legend');
+    commentThenStatus(store, sentBack, 'Keep the old icon', 'doing');
+    setStatus(store, moved, 'doing', USER);
+
+    expect(withoutHints((await listenBriefly(store, [sentBack, moved])).stdout)).toBe(
+      `${sentBack} sent back (review → doing): Keep the old icon\n${moved} status: review → doing\n`,
+    );
+    expect(claimedSession(store, sentBack)).toBe('s1');
   }, 30_000);
 
   test('keeps listening on an approved ticket for a while, not on a dropped one', async () => {

@@ -2,8 +2,9 @@
 import { ArrowRight } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { splitNewsBody } from '../../../src/core/pr-rules';
+import { parseStatusChange } from '../../../src/core/status-rules';
 import { parseTagChange } from '../../../src/core/tag-rules';
-import type { TicketEvent, TicketStatus } from '../../../src/core/types';
+import type { TicketEvent } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import TagChip from '../components/TagChip.vue';
@@ -28,20 +29,9 @@ const prTip = computed(() => prTipOf(news.value.url));
 </script>
 
 <script lang="ts">
-// Docket writes status changes as "Status: <from> → <to>".
-function parseStatusChange(title: string): { from: TicketStatus; to: TicketStatus } | null {
-  const match = /^Status: (\w+) → (\w+)$/.exec(title);
-  const [, from = '', to = ''] = match ?? [];
-  return isStatus(from) && isStatus(to) ? { from, to } : null;
-}
-
 // Session ids are UUIDs: their first block is enough to tell them apart.
 function shortIds(text: string): string {
   return text.replace(/\b([0-9a-f]{8})(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/g, '$1');
-}
-
-function isStatus(value: string): value is TicketStatus {
-  return Object.hasOwn(STATUS_META, value);
 }
 </script>
 
@@ -53,6 +43,9 @@ function isStatus(value: string): value is TicketStatus {
         <span class="status"><StatusIcon :status="change.from" :size="12" />{{ STATUS_META[change.from].label }}</span>
         <ArrowRight class="arrow" />
         <span class="status"><StatusIcon :status="change.to" :size="12" />{{ STATUS_META[change.to].label }}</span>
+        <span v-if="change.approved" class="approved" v-tooltip="'Approved, and sent back to its agent to follow up'"
+          >approved</span
+        >
         <span class="by">{{ who }}</span>
       </template>
       <template v-else-if="tagChange">
@@ -137,6 +130,11 @@ function isStatus(value: string): value is TicketStatus {
 .arrow {
   width: 12px;
   height: 12px;
+}
+
+.approved {
+  color: var(--blue);
+  font-weight: 500;
 }
 
 .none {
