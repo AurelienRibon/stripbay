@@ -11,14 +11,15 @@ import TicketFacts from './TicketFacts.vue';
 
 // The completions of the ticket id being typed in any text field, mounted once. First the prefixes of the apps
 // that start as typed, a short list. Then one panel for the tickets of the app: on the left a few of them at a
-// time, newest first, on the right what the one walked to is, always at the same place, and under both the keys
-// that drive it. It opens under what is typed, in the top layer (a manual popover), and never takes the focus
+// time, newest first, redrawn as the arrows walk past them, on the right what the one walked to is, always at
+// the same place, and under both the keys that drive it and how far in the list it is. It opens under what is typed, in the top layer (a manual popover), and never takes the focus
 // from the field.
 const props = defineProps<{ appKey: string | null }>(); // the app the page is about
 
-const { typing, options, active, pick, close } = useIdCompletion(() => props.appKey);
+const { typing, options, active, first, pick, close } = useIdCompletion(() => props.appKey);
 const panel = ref<HTMLDivElement>();
 
+const shown = computed(() => options.value.slice(first.value, first.value + SHOWN_OPTIONS));
 const walkedTo = computed(() => options.value[active.value]?.ticket);
 
 // A modal dialog leaves the rest of the page inert: completing a field of a dialog, the panel is inside it.
@@ -29,12 +30,12 @@ const host = computed<HTMLElement>(
 watch([typing, options, active], sync, { flush: 'post' });
 
 onMounted(() => {
-  window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  window.addEventListener('scroll', place, { capture: true, passive: true });
   window.addEventListener('resize', place);
   document.addEventListener('pointerdown', onPointerDown, true);
 });
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onScroll, { capture: true });
+  window.removeEventListener('scroll', place, { capture: true });
   window.removeEventListener('resize', place);
   document.removeEventListener('pointerdown', onPointerDown, true);
 });
@@ -49,9 +50,9 @@ function sync(): void {
   }
   if (!open) element.showPopover();
   place();
-  element.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 
+// Under what is typed, and again when the page or the field scrolls.
 function place(): void {
   const element = panel.value;
   const current = typing.value;
@@ -64,11 +65,6 @@ function place(): void {
   element.dataset.side = spot.side;
   element.style.top = `${spot.top}px`;
   element.style.left = `${spot.left}px`;
-}
-
-// The page or the field scrolls: the panel follows what is typed. Its own list scrolling moves nothing.
-function onScroll(event: Event): void {
-  if (!isInside(event.target)) place();
 }
 
 // A click in the field moves the caret away from what was being completed.
@@ -93,14 +89,17 @@ function isInside(target: EventTarget | null): boolean {
     >
       <div class="options" role="listbox" aria-label="Ticket ids">
         <button
-          v-for="(option, index) in options"
+          v-for="(option, index) in shown"
           :key="option.text"
           type="button"
           role="option"
           tabindex="-1"
-          :aria-selected="index === active"
-          :class="['option', { active: index === active, closed: option.ticket && CLOSED.has(option.ticket.status) }]"
-          @mousemove="active = index"
+          :aria-selected="first + index === active"
+          :class="[
+            'option',
+            { active: first + index === active, closed: option.ticket && CLOSED.has(option.ticket.status) },
+          ]"
+          @mousemove="active = first + index"
           @click="pick(option)"
         >
           <StatusIcon v-if="option.ticket" :status="option.ticket.status" />
@@ -119,6 +118,7 @@ function isInside(target: EventTarget | null): boolean {
             <kbd><CornerDownLeft /></kbd>insert
           </span>
           <span class="key"><kbd>esc</kbd>dismiss</span>
+          <span class="place num">{{ active + 1 }} / {{ options.length }}</span>
         </p>
       </template>
     </div>
@@ -161,8 +161,6 @@ function isInside(target: EventTarget | null): boolean {
 .options {
   grid-area: options;
   min-width: 132px;
-  max-height: var(--list);
-  overflow-y: auto;
   padding: 4px;
 }
 
@@ -242,8 +240,17 @@ function isInside(target: EventTarget | null): boolean {
   gap: 3px;
 }
 
+/* Quieter than a key of the page: flat. */
+.key kbd {
+  border-bottom-width: 1px;
+}
+
 .key kbd:last-of-type {
   margin-right: 3px;
+}
+
+.place {
+  margin-left: auto;
 }
 
 .key svg {

@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { ticketBriefs } from '../composables/briefs';
 import TicketFacts from './TicketFacts.vue';
 
-// The tooltip of a ticket reference: its title, then where it stands. A ticket moved since shows its new id.
+// The tooltip of a ticket reference: where it stands, then its title. A ticket moved since shows its new id.
 const props = defineProps<{ id: string }>();
 
 const brief = computed(() => ticketBriefs.get(props.id));

@@ -9,7 +9,7 @@ import {
   type ShallowRef,
 } from 'vue';
 import type { AppWithCounts, TicketBrief } from '../../../src/core/types';
-import { appsStarting, idStepAt, ticketsNumbered, type IdStep } from '../lib/id-completion';
+import { appsStarting, idStepAt, ticketsNumbered, windowStart, type IdStep } from '../lib/id-completion';
 import { caretOf, textFieldOf, writeText, type TextField } from '../lib/text-field';
 import { appBriefs } from './briefs';
 import { visibleApps } from './privacy';
@@ -36,11 +36,12 @@ export interface IdCompletion {
   typing: ShallowRef<IdTyping | null>; // what is being completed, null when nothing is
   options: ComputedRef<IdOption[]>;
   active: Ref<number>; // the option the arrows walked to
+  first: ComputedRef<number>; // the option at the top of the list, which shows SHOWN_OPTIONS of them
   pick: (option: IdOption) => void;
   close: () => void;
 }
 
-export const SHOWN_OPTIONS = 4; // at once, the list scrolls through the others: a page of it
+export const SHOWN_OPTIONS = 4; // at once, the list follows the arrows through the others: a page of it
 
 const STEPS: Partial<Record<string, number>> = {
   ArrowDown: 1,
@@ -56,6 +57,7 @@ export function useIdCompletion(appOnScreen: () => string | null): IdCompletion 
   const typing = shallowRef<IdTyping | null>(null);
   const active = ref(0);
   const options = computed(() => (typing.value ? optionsOf(typing.value.step, appOnScreen()) : []));
+  const first = computed<number>((previous) => windowStart(previous ?? 0, active.value, SHOWN_OPTIONS));
   let writing = false; // what a pick writes is not typed
 
   function read(field: TextField): void {
@@ -125,7 +127,7 @@ export function useIdCompletion(appOnScreen: () => string | null): IdCompletion 
     document.removeEventListener('focusout', onFocusOut, true);
   });
 
-  return { typing, options, active, pick, close };
+  return { typing, options, active, first, pick, close };
 }
 
 function optionsOf(step: IdStep, appOnScreen: string | null): IdOption[] {

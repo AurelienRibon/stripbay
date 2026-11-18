@@ -50,6 +50,12 @@ export function ticketsNumbered(digits: string, briefs: readonly TicketBrief[]):
   return numbered.sort((a, b) => Number(numberOf(b.id) === digits) - Number(numberOf(a.id) === digits));
 }
 
+// The first option of a list that shows a few at a time and follows the one walked to: it moves only when that
+// one would leave the list.
+export function windowStart(start: number, active: number, size: number): number {
+  return Math.min(Math.max(start, active - size + 1), active);
+}
+
 export interface DropSpot {
   side: 'below' | 'above';
   top: number;

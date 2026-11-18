@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { TicketBrief } from '../src/core/types';
-import { appsStarting, dropSpot, idStepAt, ticketsNumbered } from '../web/src/lib/id-completion';
+import { appsStarting, dropSpot, idStepAt, ticketsNumbered, windowStart } from '../web/src/lib/id-completion';
 
 const PREFIXES = ['DOCK', 'ST', 'STOIC'];
 
@@ -65,6 +65,18 @@ describe('what completes it', () => {
     expect(ids('17')).toEqual(['DOCK-17', 'DOCK-171', 'DOCK-170']); // typed in full: Enter keeps it
     expect(ids('170')).toEqual(['DOCK-170']);
     expect(ids('9')).toEqual([]);
+  });
+});
+
+describe('the few options shown at a time', () => {
+  test('follow the one walked to, and move only when it would leave them', () => {
+    expect(windowStart(0, 0, 4)).toBe(0);
+    expect(windowStart(0, 3, 4)).toBe(0);
+    expect(windowStart(0, 4, 4)).toBe(1);
+    expect(windowStart(1, 2, 4)).toBe(1);
+    expect(windowStart(1, 0, 4)).toBe(0);
+    expect(windowStart(0, 119, 4)).toBe(116); // round to the oldest
+    expect(windowStart(116, 0, 4)).toBe(0);
   });
 });
 

@@ -5,18 +5,19 @@ import PriorityIcon from './PriorityIcon.vue';
 import StatusIcon from './StatusIcon.vue';
 import TypeIcon from './TypeIcon.vue';
 
-// What a bubble says of a ticket: its title, then where it stands.
+// What a bubble says of a ticket: where it stands, then its title. The first line is always the same height, so
+// the title starts at the same place for every ticket.
 defineProps<{ brief: TicketBrief }>();
 </script>
 
 <template>
   <div class="ticket-facts">
-    <p class="title">{{ brief.title }}</p>
     <p class="facts">
       <span class="fact"><StatusIcon :status="brief.status" :size="12" />{{ STATUS_META[brief.status].label }}</span>
       <span class="fact"><TypeIcon :type="brief.type" />{{ TYPE_META[brief.type].label }}</span>
       <span class="fact"><PriorityIcon :priority="brief.priority" />{{ PRIORITY_META[brief.priority].label }}</span>
     </p>
+    <p class="title">{{ brief.title }}</p>
   </div>
 </template>
 
@@ -42,9 +43,9 @@ p {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 10px;
-  margin-top: 2px;
-  padding-top: 5px;
-  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  margin-bottom: 2px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   color: color-mix(in srgb, currentColor 72%, transparent);
 }
 
