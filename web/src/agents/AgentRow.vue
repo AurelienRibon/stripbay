@@ -11,7 +11,7 @@ import RelTime from '../components/RelTime.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
 import { vTooltip } from '../composables/tooltip';
-import { contextHint, effortLabel, modelName, modelTone } from '../lib/agent-setup';
+import { contextColor, contextHint, effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { baseName, formatTokens, pathTail } from '../lib/format';
 import { CLOSED, KIND_META, STATUS_META, type Tone } from '../lib/meta';
 import type { Standing } from './standing';
@@ -79,7 +79,12 @@ function originOf(agent: Agent): Origin | null {
           <ClaudeMark />{{ modelName(setup.model) }}
         </span>
         <span v-if="setup?.effort" class="effort">{{ effortLabel(setup.effort) }}</span>
-        <span v-if="context !== null" class="context num" v-tooltip="contextHint(context)">
+        <span
+          v-if="context !== null"
+          class="context num"
+          :style="{ color: contextColor(context) }"
+          v-tooltip="contextHint(context)"
+        >
           <Layers />{{ formatTokens(context) }}
         </span>
         <span v-if="origin" class="truncate" v-tooltip="origin.hint">{{ origin.label }}</span>
@@ -289,13 +294,12 @@ p + p {
   flex: none;
   align-items: center;
   gap: 3px;
-  color: var(--ink-2);
+  font-weight: 500;
 }
 
 .context svg {
   width: 11px;
   height: 11px;
-  color: var(--ink-3);
 }
 
 .status {

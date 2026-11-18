@@ -71,6 +71,19 @@
   --claude: light-dark(#c8613f, #e08a6c);
   --claude-soft: light-dark(#fbeee8, #2e1f1a);
 
+  /* The context of an agent, a color per 100k tokens: far apart from green to red up to 500k, where most agents
+     stop, then closer from crimson to indigo up to 1M, the most a model holds. In oklch, for one lightness. */
+  --context-0: light-dark(oklch(0.55 0.15 150), oklch(0.8 0.14 150));
+  --context-1: light-dark(oklch(0.55 0.15 118), oklch(0.8 0.14 118));
+  --context-2: light-dark(oklch(0.55 0.15 82), oklch(0.8 0.14 82));
+  --context-3: light-dark(oklch(0.55 0.15 52), oklch(0.8 0.14 52));
+  --context-4: light-dark(oklch(0.55 0.15 28), oklch(0.8 0.14 28));
+  --context-5: light-dark(oklch(0.55 0.15 5), oklch(0.8 0.14 5));
+  --context-6: light-dark(oklch(0.55 0.15 345), oklch(0.8 0.14 345));
+  --context-7: light-dark(oklch(0.55 0.15 325), oklch(0.8 0.14 325));
+  --context-8: light-dark(oklch(0.55 0.15 302), oklch(0.8 0.14 302));
+  --context-9: light-dark(oklch(0.55 0.15 280), oklch(0.8 0.14 280));
+
   --shadow-color: light-dark(rgb(18 24 26 / 0.07), rgb(0 0 0 / 0.38));
   --shadow-strong: light-dark(rgb(18 24 26 / 0.16), rgb(0 0 0 / 0.55));
   --shadow-sm: 0 1px 2px var(--shadow-color);

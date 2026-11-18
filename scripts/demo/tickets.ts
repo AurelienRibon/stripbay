@@ -30,6 +30,7 @@ export interface DemoSession {
   live?: 'busy' | 'waiting' | 'shell' | 'idle'; // running right now, as Claude Code reports it
   listening?: true; // its `docket claim` runs: it hears the owner on its open tickets
   setup?: AgentLaunch; // the model and effort a running session thinks with
+  context?: number; // the tokens its context held before the steps its transcript tells, when it worked long
   stoppedOn?: string; // the API error its last turn ended on: it sits there until it is resumed
   woken?: true; // busy since a notification woke it up a moment ago, after a rest: nothing done yet
 }
@@ -115,6 +116,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     branch: 'fix/mood-chart-flicker',
     live: 'shell',
     setup: { model: 'claude-opus-5-5', effort: 'xhigh' },
+    context: 210_000,
     listening: true,
   },
   'stoic-export': { name: 'stoic-pdf-export', app: 'stoic', branch: 'feat/pdf-export' },
@@ -124,6 +126,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     branch: 'fix/android-15-crash-expo-notifications',
     live: 'busy',
     setup: { model: 'claude-fable-5-2', effort: 'high' },
+    context: 330_000,
     listening: true,
   },
   'stoic-sdk': { name: 'stoic-sdk-54', app: 'stoic', branch: 'chore/expo-sdk-54' },
@@ -133,6 +136,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     branch: 'fix/widget-daily-quote',
     live: 'idle',
     setup: { model: 'claude-fable-5-2', effort: 'high' },
+    context: 590_000,
     stoppedOn: 'Please run /login · API Error: 403 Attention Required! | Cloudflare',
   },
   'air-energy-1': { name: 'air-energy', app: 'airbuilding', branch: 'feat/energy-dashboard' },
@@ -144,6 +148,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     branch: 'chore/tenant-uuids',
     live: 'idle',
     setup: { model: 'claude-sonnet-5-5', effort: 'medium' },
+    context: 120_000,
   },
   'air-dates': { name: 'air-dates', app: 'airbuilding', branch: 'fix/lease-dates' },
   'loto-stats': {
@@ -162,6 +167,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     branch: 'fix/shipping-quote',
     live: 'waiting',
     setup: { model: 'claude-opus-5-5', effort: 'max' },
+    context: 420_000,
   },
   'art-deps': { name: 'artizap-deps', app: 'artizap', branch: 'chore/laravel-12' },
   scout: { name: 'idea-scout', app: 'docket', branch: null },

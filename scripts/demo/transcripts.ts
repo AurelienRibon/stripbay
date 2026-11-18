@@ -40,15 +40,20 @@ interface EventRow {
 
 type JsonRecord = Record<string, unknown>;
 
+// What a running demo session answers with, and the tokens its context held before the steps its transcript
+// tells: a session that worked long before them, else a fresh one.
+export interface DemoSetup extends AgentSetup {
+  context?: number;
+}
+
 // `busy`: the sessions working on a turn right now, whose last tool has no result yet. `woken`: those working
-// on a turn a notification just opened, after a rest. `setups`: the model and effort each running session
-// answers with. `stoppedOn`: the API error the last turn of a session ended on.
+// on a turn a notification just opened, after a rest. `setups`: what each running session answers with. `stoppedOn`: the API error the last turn of a session ended on.
 export function writeTranscripts(
   store: Store,
   projectsDir: string,
   busy: Set<string>,
   woken: Set<string>,
-  setups: Map<string, AgentSetup>,
+  setups: Map<string, DemoSetup>,
   stoppedOn: Map<string, string>,
 ): void {
   const sessions = store.db
@@ -64,7 +69,7 @@ export function writeTranscripts(
     const records = closeTurns(
       [
         ...transcript(store, session, busy.has(id), woken.has(id)).map((record, index) =>
-          answeredWith(record, setup, FIRST_CONTEXT + index * RECORD_TOKENS),
+          answeredWith(record, setup, (setup?.context ?? FIRST_CONTEXT) + index * RECORD_TOKENS),
         ),
         ...outage(session, stoppedOn.get(id)),
       ],

@@ -16,7 +16,7 @@ import { setExplanation } from '../src/core/explain';
 import { handleRequest, openRequests } from '../src/core/requests';
 import { finishRewrite } from '../src/core/rewrite';
 import { createTicket, setStatus } from '../src/core/tickets';
-import type { AgentLaunch, AgentSetup } from '../src/core/types';
+import type { AgentLaunch } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { makeAssets, type AssetName } from './demo/assets';
 import { seedJournal } from './demo/journal';
@@ -30,7 +30,7 @@ import {
   type DemoTicket,
   type Step,
 } from './demo/tickets';
-import { writeTranscripts } from './demo/transcripts';
+import { writeTranscripts, type DemoSetup } from './demo/transcripts';
 
 // Wipes $DOCKET_HOME and fills it with demo data to develop and screenshot the web UI:
 //   DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts
@@ -231,10 +231,12 @@ function wokenSessions(): Set<string> {
   return new Set(Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.woken ? [sessionId(key)] : [])));
 }
 
-// The model and effort of the running sessions, told by their transcripts.
-function sessionSetups(): Map<string, AgentSetup> {
+// The model, effort and past context of the running sessions, told by their transcripts.
+function sessionSetups(): Map<string, DemoSetup> {
   return new Map(
-    Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.setup ? [[sessionId(key), session.setup]] : [])),
+    Object.entries(DEMO_SESSIONS).flatMap(([key, { setup, context }]) =>
+      setup ? [[sessionId(key), { ...setup, context }]] : [],
+    ),
   );
 }
 

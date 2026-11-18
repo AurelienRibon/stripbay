@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { contextHint, contextLabel, effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
+import { contextColor, contextHint, contextLabel, effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
 import { liveStatus } from '../web/src/lib/live-status';
 import { popoverSpot } from '../web/src/lib/popover-spot';
@@ -190,6 +190,14 @@ describe('agent setup', () => {
     expect(contextLabel(999_499)).toBe('999k context');
     expect(contextLabel(999_500)).toBe('1.0M context');
     expect(contextHint(102_733)).toBe('102,733 tokens in its context, as of its last answer');
+  });
+
+  test('color the context by 100k tokens, the last color for 900k and beyond', () => {
+    expect(contextColor(65_000)).toBe('var(--context-0)');
+    expect(contextColor(100_000)).toBe('var(--context-1)');
+    expect(contextColor(499_999)).toBe('var(--context-4)');
+    expect(contextColor(965_000)).toBe('var(--context-9)');
+    expect(contextColor(1_400_000)).toBe('var(--context-9)');
   });
 });
 

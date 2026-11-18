@@ -9,7 +9,7 @@ import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
 import { terminal } from '../composables/terminal';
 import { vTooltip } from '../composables/tooltip';
-import { contextHint, contextLabel, effortLabel, modelName, modelTone } from '../lib/agent-setup';
+import { contextColor, contextHint, contextLabel, effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { liveStatus } from '../lib/live-status';
 import { sessionPresence } from '../lib/presence';
 import DeleteAgent from './DeleteAgent.vue';
@@ -49,7 +49,12 @@ const copyHint = computed(
       <p v-if="setup" class="setup">
         <span :class="['model', modelTone(setup.model)]" v-tooltip="setup.model">{{ modelName(setup.model) }}</span>
         <span v-if="setup.effort">{{ effortLabel(setup.effort) }} effort</span>
-        <span v-if="context !== null" class="num" v-tooltip="contextHint(context)">· {{ contextLabel(context) }}</span>
+        <template v-if="context !== null">
+          <span>·</span>
+          <span class="context num" :style="{ color: contextColor(context) }" v-tooltip="contextHint(context)">
+            {{ contextLabel(context) }}
+          </span>
+        </template>
       </p>
       <p class="state">
         <AgentDot v-if="presence" :presence="presence" />
@@ -187,6 +192,10 @@ const copyHint = computed(
 .model {
   color: var(--tone);
   font-weight: 600;
+}
+
+.context {
+  font-weight: 500;
 }
 
 .actions {
