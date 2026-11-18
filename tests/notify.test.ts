@@ -31,7 +31,7 @@ describe('notifications', () => {
     hub.notify();
     hub.notify();
     expect(notices.map((notice) => [notice.subtitle, notice.body])).toEqual([
-      [`${id} needs you`, 'Allow the deploy command'],
+      [`${id} has a request`, 'Allow the deploy command'],
       [`${id} needs your answer`, 'Dark mode too?'],
       [`${id} is ready for review`, 'Fixed the glitch'],
     ]);
