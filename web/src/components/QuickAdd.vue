@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CornerDownLeft } from 'lucide-vue-next';
+import { ArrowRight, CornerDownLeft } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { AgentLaunch, Priority, TicketDetail, TicketType } from '../../../src/core/types';
 import AgentPicker from './AgentPicker.vue';
@@ -118,8 +118,8 @@ function onEnter(event: KeyboardEvent): void {
         class="btn btn-sm btn-primary"
         :disabled="!text.trim() || saving || dictation.state.value !== 'idle'"
       >
-        Add
-        <CornerDownLeft />
+        <template v-if="agent">Start <ArrowRight /></template>
+        <template v-else>Add <CornerDownLeft /></template>
       </button>
     </div>
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
