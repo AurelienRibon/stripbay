@@ -23,6 +23,15 @@ describe('retyping a title', () => {
     expect(frame(1200)).toBeNull();
   });
 
+  test('a line that wraps plays whole, as fast', () => {
+    const [from, to] = ['word '.repeat(150), 'long '.repeat(40)];
+    const frame = retyping(from, to, Infinity);
+    expect(frame(0)).toBe(from);
+    expect(to.startsWith(frame(1100) ?? '')).toBe(true);
+    expect(frame(1100)?.length).toBeGreaterThan(190);
+    expect(frame(1200)).toBeNull();
+  });
+
   test('never shows half an emoji', () => {
     expect(retyping('🚀🚀🚀', 'ok')(15)).toBe('🚀🚀');
   });
