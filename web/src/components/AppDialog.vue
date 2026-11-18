@@ -175,7 +175,7 @@ function plain(text: string): string {
 
 <template>
   <ModalDialog :open="open" :label="editing ? `Edit ${editing.name}` : 'New app'" size="small" @close="close">
-    <form class="form" @submit.prevent="submit">
+    <form class="form" data-no-ticket-ids @submit.prevent="submit">
       <header class="head">
         <h2>{{ editing ? `Edit ${editing.name}` : 'New app' }}</h2>
         <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="Close" @click="close">

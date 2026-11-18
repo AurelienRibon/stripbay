@@ -2,10 +2,12 @@ import type { BunRequest } from 'bun';
 import pkg from '../../package.json';
 import { workingByApp } from '../core/agents';
 import { createApp, deleteApp, listAppsWithCounts, updateApp } from '../core/apps';
+import { listTicketBriefs } from '../core/tickets';
 import { guarded, json, type ServerContext } from './http';
 import { parseAppPatch, parseNewApp } from './input';
 
 type AppRequest = BunRequest<'/api/apps/:key'>;
+type BriefsRequest = BunRequest<'/api/apps/:key/briefs'>;
 
 export function appRoutes(ctx: ServerContext) {
   return {
@@ -22,6 +24,9 @@ export function appRoutes(ctx: ServerContext) {
         deleteApp(ctx.store, req.params.key);
         return json({ ok: true });
       }),
+    },
+    '/api/apps/:key/briefs': {
+      GET: guarded(ctx, (req: BriefsRequest) => json(listTicketBriefs(ctx.store, req.params.key))),
     },
   };
 }

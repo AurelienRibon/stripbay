@@ -93,6 +93,21 @@ describe('HTTP API', () => {
     expect((await fetch(`${base}/api/tickets/${created.id}/brief`)).status).toBe(404);
   });
 
+  test('briefs the tickets of an app, newest first, to complete an id being typed', async () => {
+    await api('POST', '/api/apps', { key: 'ids', name: 'Ids', prefix: 'IDS' });
+    await api('POST', '/api/tickets', { app: 'ids', title: 'Older', type: 'chore', priority: 'low' });
+    await api('POST', '/api/tickets', { app: 'ids', title: 'Newer', type: 'bug', priority: 'high' });
+    await api('PATCH', '/api/tickets/IDS-1', { status: 'done' });
+    expect(await api<TicketBrief[]>('GET', '/api/apps/ids/briefs')).toEqual([
+      { id: 'IDS-2', type: 'bug', status: 'todo', priority: 'high', title: 'Newer' },
+      { id: 'IDS-1', type: 'chore', status: 'done', priority: 'low', title: 'Older' },
+    ]);
+    expect((await fetch(`${base}/api/apps/nope/briefs`)).status).toBe(404);
+    await api('DELETE', '/api/tickets/IDS-1');
+    await api('DELETE', '/api/tickets/IDS-2');
+    await api('DELETE', '/api/apps/ids');
+  });
+
   test('briefs an event for the tooltip of its id', async () => {
     const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'STOIC', title: 'Hovered' });
     const comment = await api<TicketEvent>('POST', `/api/tickets/${created.id}/events`, {

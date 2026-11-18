@@ -1,7 +1,7 @@
 import { shallowReactive, watch } from 'vue';
 import type { EventBrief, PrBrief, TicketBrief } from '../../../src/core/types';
 import { ApiError } from '../lib/api-error';
-import { fetchEventBrief, fetchPrBrief, fetchTicketBrief } from '../lib/api';
+import { fetchAppBriefs, fetchEventBrief, fetchPrBrief, fetchTicketBrief } from '../lib/api';
 import { revision } from './live';
 
 // What a reference shows on hover, by what was written: fetched on the first hover, again on the next one after
@@ -11,6 +11,8 @@ export const ticketBriefs = briefCache<string, TicketBrief>(fetchTicketBrief);
 export const eventBriefs = briefCache<number, EventBrief>(fetchEventBrief);
 // By URL. GitHub changes them too: read again on a hover a minute later.
 export const prBriefs = briefCache<string, PrBrief>(fetchPrBrief, { maxAgeMs: 60_000 });
+// By app key, its tickets, newest first: what completes an id being typed, read again as the next one is typed.
+export const appBriefs = briefCache<string, TicketBrief[]>(fetchAppBriefs);
 
 interface BriefCache<K, B> {
   get(key: K): B | null | undefined; // null: nothing by that reference. Undefined: not answered yet.

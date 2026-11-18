@@ -43,6 +43,7 @@ async function save(keywords: string[]): Promise<boolean> {
         class="field"
         placeholder="A name, a product, some jargon"
         aria-label="New keywords"
+        data-no-ticket-ids
         spellcheck="false"
       />
       <button type="submit" class="btn" :disabled="!draft.trim() || saving"><Plus />Add</button>

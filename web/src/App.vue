@@ -3,6 +3,7 @@ import { watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppDialog from './components/AppDialog.vue';
 import AppSidebar from './components/AppSidebar.vue';
+import IdCompleter from './components/IdCompleter.vue';
 import NewTicketDialog from './components/NewTicketDialog.vue';
 import StateMessage from './components/StateMessage.vue';
 import ToastStack from './components/ToastStack.vue';
@@ -54,6 +55,7 @@ function currentAppKey(): string | null {
   <AppDialog />
   <ToastStack />
   <TooltipLayer />
+  <IdCompleter :app-key="currentAppKey()" />
 </template>
 
 <style scoped>
