@@ -16,7 +16,7 @@ export type CallKind = (typeof CALL_KINDS)[number];
 export function callKind({ ticket, request }: Call): CallKind {
   if (request) return 'request';
   if (ticket.status === 'blocked') return 'question';
-  return ticket.status === 'done' ? 'unmerged' : 'review';
+  return ticket.status === 'review' ? 'review' : 'unmerged';
 }
 
 // The calls of the tickets given, sorted, the most recent first in each kind. `waiting` holds the ids of the

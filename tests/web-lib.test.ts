@@ -9,14 +9,18 @@ import { tooltipSpot } from '../web/src/lib/tooltip-spot';
 import { keepIndents } from '../web/src/lib/typed-text';
 import type {
   ApiError,
+  App,
   Author,
   EventKind,
   LiveState,
   PullRequest,
   TicketEvent,
   TicketSession,
+  TicketStatus,
+  TicketSummary,
 } from '../src/core/types';
-import { ciRepair, mergeProgress, prFacts, prTone, type Fact } from '../web/src/lib/prs';
+import { groupOf } from '../web/src/app/groups';
+import { ciRepair, mergeProgress, prFacts, prTone, ticketMergeProgress, type Fact } from '../web/src/lib/prs';
 import { latestDelivery, sessionToWake, workingSession } from '../web/src/ticket/sessions';
 import { resumeCommand } from '../src/core/resume-rules';
 
@@ -95,6 +99,16 @@ describe('merge progress', () => {
     expect(mergeProgress(resolving, [])).toEqual({ label: 'Resolving conflict', tone: 'amber', working: true });
     expect(mergeProgress(approvedPr('CI failed', '2026-01-01T10:00:00Z'), []).label).toBe('Fixing CI');
     expect(mergeProgress(approvedPr('draft', '2026-01-01T10:00:00Z'), []).label).toBe('Fixing: draft');
+  });
+
+  test('a ticket its agent follows up on stays in Doing, its row telling the merge; in review the owner acts first', () => {
+    const approved = { ...approvedPr('', null), mergeBlocker: null };
+    const at = (status: TicketStatus) => ({ ...summaryOf('STOIC-1', status), prs: [approved] });
+    expect(groupOf(at('done'), STOIC)).toBe('merging');
+    expect(groupOf(at('doing'), STOIC)).toBe('doing');
+    expect(ticketMergeProgress(at('doing'), STOIC)).toEqual({ label: 'Merging', tone: 'violet' });
+    expect(ticketMergeProgress(at('review'), STOIC)).toBeNull();
+    expect(ticketMergeProgress(at('doing'), { ...STOIC, manualMerge: true })).toBeNull();
   });
 
   test('a conflict GitHub checks again after a push is not shown as still there', () => {
@@ -273,6 +287,46 @@ function running(status: string, apiError: ApiError | null = null): LiveState {
 function event(id: number, kind: EventKind, author: Author = 'user'): TicketEvent {
   const blank = { title: '', body: '', sessionId: null, artifacts: [], createdAt: '', handled: null, denied: null };
   return { id, ticketId: 'STOIC-1', kind, author, ...blank };
+}
+
+const STOIC: App = {
+  key: 'stoic',
+  name: 'Stoic',
+  prefix: 'STOIC',
+  color: '#0284c7',
+  paths: [],
+  private: false,
+  manualMerge: false,
+  tags: [],
+  createdAt: '2026-01-01T10:00:00Z',
+};
+
+function summaryOf(id: string, status: TicketStatus): TicketSummary {
+  return {
+    id,
+    app: 'stoic',
+    seq: 1,
+    type: 'feature',
+    status,
+    priority: 'normal',
+    title: id,
+    body: '',
+    tags: [],
+    branch: null,
+    slug: null,
+    pendingAgent: null,
+    createdBy: 'user',
+    createdAt: '2026-01-01T10:00:00Z',
+    updatedAt: '2026-01-01T10:00:00Z',
+    closedAt: null,
+    eventCount: 0,
+    artifactCount: 0,
+    lastEvent: null,
+    openRequests: 0,
+    sessions: [],
+    prs: [],
+    rewriting: false,
+  };
 }
 
 function approvedPr(mergeBlocker: string, fixingSince: string | null): PullRequest {

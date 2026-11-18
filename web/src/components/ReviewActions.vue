@@ -9,7 +9,8 @@ import CancelButton from './CancelButton.vue';
 import EntryComposer from './EntryComposer.vue';
 
 // Validate an agent's work, with a comment or without: what is written leaves with the button clicked. Approve
-// closes the ticket, and its comment tells the agent what to do next (deploy it, check it starts). Send back
+// closes the ticket. With a comment it turns to Merge & follow up: the work is approved, and the agent does what
+// the comment says next (deploy it, check it starts), the ticket in doing until it hands it back. Send back
 // reopens it and needs one. Cancel gives up on it, and its comment says why. `leave`: approving or cancelling
 // settles the ticket, and ends the visit of its page.
 // A ticket reviewed hours after it was handed over has no agent listening anymore: a comment sent with Approve
@@ -40,7 +41,7 @@ const toWake = computed(() => sessionToWake(props.ticket));
           Send back
         </button>
       </span>
-      <ApproveButton :ticket="ticket" :leave="leave" :take="take" :wakes="toWake" />
+      <ApproveButton :ticket="ticket" :leave="leave" :take="take" :wakes="toWake" :follow-up="canSend" />
     </template>
   </EntryComposer>
 </template>

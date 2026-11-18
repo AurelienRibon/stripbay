@@ -41,9 +41,11 @@ const GROUP_OF_STATUS: Record<TicketStatus, GroupKey> = {
   dropped: 'closed',
 };
 
-// An approved ticket is not finished while Docket still has one of its pull requests to merge.
+// An approved ticket is not finished while Docket still has one of its pull requests to merge. One its agent
+// follows up on stays in Doing, its row telling the merge.
 export function groupOf(ticket: TicketSummary, app: App | undefined): GroupKey {
-  return awaitingMerge(ticket, app).length ? 'merging' : GROUP_OF_STATUS[ticket.status];
+  const merging = ticket.status === 'done' && awaitingMerge(ticket, app).length > 0;
+  return merging ? 'merging' : GROUP_OF_STATUS[ticket.status];
 }
 
 // The API sorts by priority, the most recent first; groups keep that order, by status first when a group has several.

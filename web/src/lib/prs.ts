@@ -7,7 +7,7 @@ import {
   isUnmerged,
   mergeVerdict,
 } from '../../../src/core/pr-rules';
-import type { App, PrState, PullRequest, TicketDetail } from '../../../src/core/types';
+import type { App, PrState, PullRequest, TicketDetail, TicketStatus } from '../../../src/core/types';
 import type { Tone } from './meta';
 
 // How pull requests read on screen: labels and tones of their state, CI, reviews and merge.
@@ -25,6 +25,9 @@ export const PR_STATE_META: Record<PrState, Fact & { icon: LucideIcon }> = {
   closed: { label: 'Closed', tone: 'muted', icon: GitPullRequestClosed }, // a choice, not a failure
   unknown: { label: 'Not read yet', tone: 'muted', icon: GitPullRequest },
 };
+
+// Where an approved ticket shows where its merge stands. In review or blocked, the owner has to act first.
+const MERGE_SHOWN: ReadonlySet<TicketStatus> = new Set(['done', 'doing']);
 
 type PrStanding = Pick<PullRequest, 'state' | 'checks' | 'review' | 'mergeable'> &
   Partial<Pick<PullRequest, 'ciFixingSince'>>;
@@ -74,12 +77,13 @@ export function blockerNote(pr: PullRequest): Fact {
   return { label: `Not merged: ${pr.mergeBlocker}`, tone: 'red' };
 }
 
-// Pull requests the owner approved with the ticket and that Docket has not merged yet.
+// Pull requests the owner approved with the ticket and that Docket has not merged yet: the ticket is closed, or
+// back in doing for its agent to follow up.
 export function awaitingMerge(
   ticket: Pick<TicketDetail, 'id' | 'status' | 'prs'>,
   app: App | undefined,
 ): PullRequest[] {
-  if (ticket.status !== 'done' || !app || app.manualMerge) return [];
+  if (!MERGE_SHOWN.has(ticket.status) || !app || app.manualMerge) return [];
   return ticket.prs.filter((pr) => isUnmerged(pr) && isApproved(pr, ticket.id));
 }
 
