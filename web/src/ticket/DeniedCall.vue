@@ -225,13 +225,13 @@ useHeightMorph(told, explaining);
   overflow-wrap: anywhere;
 }
 
-/* Folded, a call is cut clean after ten lines, its eleventh holding the link to the rest. */
+/* Folded, a call is cut clean after four lines, its fifth holding the link to the rest. */
 .call-box {
   position: relative;
 }
 
 .call.folded :deep(pre) {
-  max-height: calc(11lh + 26px);
+  max-height: calc(5lh + 26px);
   overflow: hidden;
 }
 
