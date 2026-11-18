@@ -6,8 +6,10 @@ import {
   type AgentLaunch,
   type AgentModel,
 } from '../../../src/core/types';
+import { formatTokens } from './format';
 
-// How the UI names a model and an effort, the same on the launcher and on the card of a running agent.
+// How the UI names a model and an effort, the same on the launcher and on the card of a running agent, and the
+// size of the context of a running one.
 
 export const EFFORT_LABELS: Record<AgentEffort, string> = {
   low: 'Low',
@@ -59,6 +61,15 @@ export function modelFamily(model: AgentModel): string {
 export function effortLabel(effort: string): string {
   const known = AGENT_EFFORTS.find((level) => level === effort);
   return known ? EFFORT_LABELS[known] : effort;
+}
+
+// "52k context", the exact count in its tooltip. No share of a window: the transcript does not tell its size.
+export function contextLabel(tokens: number): string {
+  return `${formatTokens(tokens)} context`;
+}
+
+export function contextHint(tokens: number): string {
+  return `${tokens.toLocaleString('en-US')} tokens in its context, as of its last answer`;
 }
 
 // Short enough for three in a row: the model family then the effort ("Opus High"), the full name in a tooltip.

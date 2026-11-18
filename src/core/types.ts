@@ -371,6 +371,7 @@ export interface LiveState {
   name: string | null;
   jobId: string | null; // a background session's id for `claude stop`, null for one in a terminal
   setup: AgentSetup | null; // null when its transcript does not tell
+  context: number | null; // the tokens its context holds, null when its transcript does not tell
   apiError: ApiError | null; // what its last turn stopped on, null while it works or when that turn ended well
 }
 
@@ -462,6 +463,7 @@ export interface LiveSession {
   status: string;
   jobId: string | null; // as on LiveState
   setup: AgentSetup | null; // as on LiveState
+  context: number | null; // as on LiveState
   apiError: ApiError | null; // as on LiveState
   updatedAt: string;
   ticketIds: string[];

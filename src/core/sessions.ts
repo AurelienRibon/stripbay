@@ -146,6 +146,6 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
 }
 
 function liveState(running: RunningSession): LiveState {
-  const { pid, status, name, jobId, setup, apiError } = running;
-  return { pid, status, name, jobId, setup, apiError };
+  const { pid, status, name, jobId, setup, context, apiError } = running;
+  return { pid, status, name, jobId, setup, context, apiError };
 }

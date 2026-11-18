@@ -64,5 +64,5 @@ function session(state: LiveState | null, listening = false): TicketSession {
 }
 
 function live(status: string, jobId: string | null): LiveState {
-  return { pid: 1, status, name: null, jobId, setup: null, apiError: null };
+  return { pid: 1, status, name: null, jobId, setup: null, context: null, apiError: null };
 }
