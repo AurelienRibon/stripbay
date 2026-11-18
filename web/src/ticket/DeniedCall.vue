@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import type { TicketEvent } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
 import { useHeightMorph } from '../composables/morph';
@@ -13,6 +13,23 @@ const props = defineProps<{ request: TicketEvent }>();
 const told = ref<HTMLElement>();
 const explaining = computed(() => props.request.denied?.explaining ?? false);
 const explanation = computed(() => props.request.denied?.explanation ?? null);
+
+// A long call shows its first lines only, so the reply field stays in sight: the owner unfolds the rest at will.
+const callBox = ref<HTMLElement>();
+const expanded = ref(false);
+const long = ref(false);
+
+function measure(): void {
+  const code = callBox.value?.querySelector('pre');
+  if (code && !expanded.value) long.value = code.scrollHeight > code.clientHeight + 1;
+}
+
+const observer = new ResizeObserver(measure);
+watch(callBox, (box, previous) => {
+  if (previous) observer.unobserve(previous);
+  if (box) observer.observe(box);
+});
+onScopeDispose(() => observer.disconnect());
 
 useHeightMorph(told, explaining);
 </script>
@@ -50,7 +67,17 @@ useHeightMorph(told, explaining);
         </div>
       </Transition>
     </div>
-    <MarkdownView v-if="request.body" :source="request.body" :ticket-id="request.ticketId" small class="call" />
+    <div v-if="request.body" ref="callBox" :class="['call-box', { cut: long && !expanded }]">
+      <MarkdownView
+        :source="request.body"
+        :ticket-id="request.ticketId"
+        small
+        :class="['call', { folded: !expanded }]"
+      />
+      <button v-if="long" type="button" class="expand" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? 'see less' : 'see more' }}
+      </button>
+    </div>
   </div>
 </template>
 
@@ -193,7 +220,44 @@ useHeightMorph(told, explaining);
 }
 
 .call :deep(pre) {
+  margin-bottom: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Folded, a call is cut clean after four lines, its fifth holding the link to the rest. */
+.call-box {
+  position: relative;
+}
+
+.call.folded :deep(pre) {
+  max-height: calc(5lh + 26px);
+  overflow: hidden;
+}
+
+.expand {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.cut .expand {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  left: 1px;
+  padding: 0 14px 12px;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.expand:hover {
+  text-decoration: underline;
 }
 </style>
