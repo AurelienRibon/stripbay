@@ -13,6 +13,7 @@ import QuickAdd from './QuickAdd.vue';
 // The quick add bar in a popup, from anywhere: opened with `?new=1` or `?new=<appKey>` (the C shortcut,
 // the sidebar button), recording right away when opened to dictate (D). Adding the ticket closes it, and its toast
 // opens it. What was typed survives Esc or a stray click, and so does what was said: closing it stops the recording.
+// Text and files stay put when the app changes: the usual slip is noticing the wrong app once all is typed and pasted.
 const overlay = useOverlay('new');
 const open = computed(() => overlay.value.value !== null);
 const chosenApp = ref<string | null>(null);
@@ -87,7 +88,7 @@ function appOnScreen(): string {
           <ArrowRightToLine />
         </kbd>
       </div>
-      <QuickAdd v-if="app" ref="quickAdd" :app-key="app" stacked @created="onCreated" />
+      <QuickAdd v-if="app" ref="quickAdd" :app-key="app" draft-scope="new-ticket" stacked @created="onCreated" />
     </div>
   </ModalDialog>
 </template>
