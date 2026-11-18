@@ -16,8 +16,9 @@ import { visibleApps } from './privacy';
 
 // Completes the ticket id being typed, in any text field of the page: it listens on the document, so a field has
 // nothing to do for it, and `data-no-ticket-ids` on a field or around it keeps it out (a field that holds no prose).
-// While options show, the arrows walk them, Enter or Tab writes the one walked to, Esc puts them away: the keys
-// are taken before the field hears them, whatever it does with them otherwise.
+// While options show, the arrows walk them (Page Up and Page Down by a page of a long list), Enter or Tab writes
+// the one walked to, Esc puts them away: the keys are taken before the field hears them, whatever it does with
+// them otherwise.
 
 // One way to complete what is typed.
 export interface IdOption {
@@ -39,9 +40,10 @@ export interface IdCompletion {
   close: () => void;
 }
 
-const STEPS: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
+const PAGE = 8; // the options the list shows at once
+const STEPS: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1, PageDown: PAGE, PageUp: -PAGE };
 const PICKS = ['Enter', 'Tab'];
-const LEAVES = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']; // they move the caret away
+const LEAVES = ['ArrowLeft', 'ArrowRight', 'Home', 'End']; // they move the caret away
 
 // `appOnScreen`: the key of the app the page is about, whose prefix comes first.
 export function useIdCompletion(appOnScreen: () => string | null): IdCompletion {
@@ -73,9 +75,11 @@ export function useIdCompletion(appOnScreen: () => string | null): IdCompletion 
     else read(current.field);
   }
 
+  // One step past an end goes round to the other one, a page stops there.
   function move(step: number): void {
     const count = options.value.length;
-    active.value = (active.value + step + count) % count;
+    const next = active.value + step;
+    active.value = Math.abs(step) === 1 ? (next + count) % count : Math.min(Math.max(next, 0), count - 1);
   }
 
   // Only what is typed completes: the text a dictation puts in the field is not.
