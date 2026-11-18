@@ -83,11 +83,9 @@ export function useIdCompletion(appOnScreen: () => string | null): IdCompletion 
     else read(current.field);
   }
 
-  // One step past an end goes round to the other one, a page stops there.
+  // Both ends stop the walk: a held arrow runs to the top or the bottom of the list and stays there.
   function move(step: number): void {
-    const count = options.value.length;
-    const next = active.value + step;
-    active.value = Math.abs(step) === 1 ? (next + count) % count : Math.min(Math.max(next, 0), count - 1);
+    active.value = Math.min(Math.max(active.value + step, 0), options.value.length - 1);
   }
 
   // Only what is typed completes: the text a dictation puts in the field is not.
