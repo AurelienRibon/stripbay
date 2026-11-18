@@ -25,7 +25,8 @@ useHeightMorph(told, explaining);
         <span class="skeleton bar" />
         <span class="skeleton bar short" />
       </div>
-      <Transition name="explained">
+      <!-- It fades in, and leaves at once: the room glides to a height measured without it. -->
+      <Transition name="explained" @leave="(_, done) => done()">
         <div v-if="!explaining && explanation" class="explanation">
           <dl v-if="explanation.purpose || explanation.risk" class="facts">
             <template v-if="explanation.purpose">
