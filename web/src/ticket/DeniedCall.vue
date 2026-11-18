@@ -75,7 +75,7 @@ useHeightMorph(told, explaining);
         :class="['call', { folded: !expanded }]"
       />
       <button v-if="long" type="button" class="expand" :aria-expanded="expanded" @click="expanded = !expanded">
-        {{ expanded ? 'see less' : '…see more' }}
+        {{ expanded ? 'see less' : 'see more' }}
       </button>
     </div>
   </div>
