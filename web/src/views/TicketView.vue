@@ -26,7 +26,7 @@ import CopyableId from '../ticket/CopyableId.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
 import InlineTitle from '../ticket/InlineTitle.vue';
 import LatestControl from '../ticket/LatestControl.vue';
-import { artifactsOf, isMedia } from '../ticket/media';
+import { artifactsOf, isMedia, viewerItem } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
 import RequestBanner from '../ticket/RequestBanner.vue';
@@ -68,7 +68,7 @@ usePageTitle(() => (ticket.value ? `${ticket.value.id} ${ticket.value.title}` : 
 const mediaOverlay = useOverlay('media');
 const reportOverlay = useOverlay('report');
 const artifacts = computed(() => artifactsOf(ticket.value?.events ?? []));
-const media = computed(() => artifacts.value.filter((item) => isMedia(item.artifact)));
+const media = computed(() => artifacts.value.filter((item) => isMedia(item.artifact)).map(viewerItem));
 const report = computed(
   () => artifacts.value.find((item) => String(item.artifact.id) === reportOverlay.value.value)?.artifact ?? null,
 );

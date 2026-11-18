@@ -4,14 +4,14 @@ import { computed, onBeforeUnmount, watch } from 'vue';
 import ModalDialog from '../components/ModalDialog.vue';
 import { vTooltip } from '../composables/tooltip';
 import { injectNonBreakingSpaces } from '../lib/format';
-import { KIND_META } from '../lib/meta';
-import type { MediaItem } from './media';
+import type { ViewerItem } from './media';
 
-// Lightbox over every image and video of the ticket, in timeline order. Arrows move, Esc closes.
-const props = defineProps<{ items: MediaItem[]; currentId: string | null }>();
+// Lightbox over images and videos: those of the ticket in timeline order, or the files about to be sent.
+// Arrows move, Esc closes.
+const props = defineProps<{ items: ViewerItem[]; currentId: string | null }>();
 const emit = defineEmits<{ close: []; show: [id: string] }>();
 
-const index = computed(() => props.items.findIndex((item) => String(item.artifact.id) === props.currentId));
+const index = computed(() => props.items.findIndex((item) => item.id === props.currentId));
 const current = computed(() => props.items[index.value] ?? null);
 const open = computed(() => current.value !== null);
 
@@ -28,7 +28,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 function move(step: number): void {
   const count = props.items.length;
   const next = props.items[(index.value + step + count) % count];
-  if (next) emit('show', String(next.artifact.id));
+  if (next) emit('show', next.id);
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -42,13 +42,13 @@ function onStageClick(event: MouseEvent): void {
 </script>
 
 <template>
-  <ModalDialog :open="open" label="Artifact viewer" size="full" @close="emit('close')">
+  <ModalDialog :open="open" label="Media viewer" size="full" @close="emit('close')">
     <div v-if="current" class="viewer">
       <header class="bar">
         <span class="position num">{{ index + 1 }} / {{ items.length }}</span>
-        <span class="name truncate">{{ current.artifact.name }}</span>
+        <span class="name truncate">{{ current.name }}</span>
         <a
-          :href="current.artifact.url"
+          :href="current.url"
           target="_blank"
           rel="noopener"
           class="tool"
@@ -64,30 +64,16 @@ function onStageClick(event: MouseEvent): void {
         <button v-if="items.length > 1" type="button" class="nav prev" aria-label="Previous" @click="move(-1)">
           <ChevronLeft />
         </button>
-        <video
-          v-if="current.artifact.kind === 'video'"
-          :key="current.artifact.id"
-          :src="current.artifact.url"
-          controls
-          autoplay
-          playsinline
-          class="media"
-        />
-        <img
-          v-else
-          :key="current.artifact.id"
-          :src="current.artifact.url"
-          :alt="current.artifact.caption || current.artifact.name"
-          class="media"
-        />
+        <video v-if="current.video" :key="current.id" :src="current.url" controls autoplay playsinline class="media" />
+        <img v-else :key="current.id" :src="current.url" :alt="current.caption || current.name" class="media" />
         <button v-if="items.length > 1" type="button" class="nav next" aria-label="Next" @click="move(1)">
           <ChevronRight />
         </button>
       </div>
 
       <footer class="caption">
-        <p v-if="current.artifact.caption" class="text">{{ injectNonBreakingSpaces(current.artifact.caption) }}</p>
-        <p class="step truncate">{{ KIND_META[current.event.kind].label }}: {{ current.event.title }}</p>
+        <p v-if="current.caption" class="text">{{ injectNonBreakingSpaces(current.caption) }}</p>
+        <p v-if="current.step" class="step truncate">{{ current.step }}</p>
       </footer>
     </div>
   </ModalDialog>
