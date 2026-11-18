@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import type { TicketEvent } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
 
@@ -9,6 +9,23 @@ import MarkdownView from '../components/MarkdownView.vue';
 const props = defineProps<{ request: TicketEvent }>();
 
 const explanation = computed(() => props.request.denied?.explanation ?? null);
+
+// A long call shows its first lines only, so the reply field stays in sight: the owner unfolds the rest at will.
+const callBox = ref<HTMLElement>();
+const expanded = ref(false);
+const long = ref(false);
+
+function measure(): void {
+  const code = callBox.value?.querySelector('pre');
+  if (code && !expanded.value) long.value = code.scrollHeight > code.clientHeight + 1;
+}
+
+const observer = new ResizeObserver(measure);
+watch(callBox, (box, previous) => {
+  if (previous) observer.unobserve(previous);
+  if (box) observer.observe(box);
+});
+onScopeDispose(() => observer.disconnect());
 </script>
 
 <template>
@@ -39,7 +56,17 @@ const explanation = computed(() => props.request.denied?.explanation ?? null);
         Explained by a language model from the call and the agent's last messages. What runs is the call below.
       </p>
     </template>
-    <MarkdownView v-if="request.body" :source="request.body" :ticket-id="request.ticketId" small class="call" />
+    <div v-if="request.body" ref="callBox" :class="['call-box', { clamped: long && !expanded }]">
+      <MarkdownView
+        :source="request.body"
+        :ticket-id="request.ticketId"
+        small
+        :class="['call', { folded: !expanded }]"
+      />
+      <button v-if="long" type="button" class="expand" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? 'Show less' : 'Show the whole call' }}
+      </button>
+    </div>
   </div>
 </template>
 
@@ -164,5 +191,30 @@ const explanation = computed(() => props.request.denied?.explanation ?? null);
 .call :deep(pre) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Folded, a call shows about ten lines, fading out at the bottom when there is more. */
+.call.folded :deep(pre) {
+  max-height: 15em;
+  overflow: hidden;
+}
+
+.clamped .call :deep(pre) {
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+
+.expand {
+  margin-top: 4px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.expand:hover {
+  color: var(--ink);
 }
 </style>
