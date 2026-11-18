@@ -21,13 +21,14 @@ import { splitTitle } from '../lib/entry';
 // pasted or dropped screenshots. Type and priority start on auto (null): the server picks them from the
 // text while it rewrites the ticket. A choice sticks between adds, except the agent to launch once it is rewritten:
 // each ticket starts with none. The field is never disabled, so it
-// keeps the focus and the next ticket can be typed right away. The text survives a reload, per app.
+// keeps the focus and the next ticket can be typed right away. The text survives a reload, per app, or per
+// `draftScope` when it is given: the new ticket popup keeps one text whatever the app picked.
 // The controls stand beside a text of one line, and below a longer one, which then takes the whole width.
 // Where the bar is narrow (`stacked`), they are always below: the first line belongs to the text.
-const props = defineProps<{ appKey: string; stacked?: boolean }>();
+const props = defineProps<{ appKey: string; stacked?: boolean; draftScope?: string }>();
 const emit = defineEmits<{ created: [ticket: TicketDetail] }>();
 
-const text = useDraft(() => props.appKey, 'quick-add');
+const text = useDraft(() => props.draftScope ?? props.appKey, 'quick-add');
 const type = ref<TicketType | null>(null);
 const priority = ref<Priority | null>(null);
 const agent = ref<AgentLaunch | null>(null);
