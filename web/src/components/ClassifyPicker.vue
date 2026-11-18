@@ -45,7 +45,7 @@ const priorityLevel = computed({
     </template>
 
     <section class="card">
-      <div class="field">
+      <div class="type-field">
         <div class="row">
           <span class="name">Type</span>
           <span class="value">{{ type ? TYPE_META[type].label : 'Auto' }}</span>
@@ -109,7 +109,7 @@ const PRIORITY_LEVELS: Level<Priority | typeof AUTO>[] = [
   background: var(--surface);
 }
 
-.field {
+.type-field {
   display: flex;
   flex-direction: column;
   gap: 2px;
