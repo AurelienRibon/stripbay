@@ -3,28 +3,48 @@ import { computed, useId } from 'vue';
 
 // A choice among a few levels, lightest first, all in sight: a slider whose track heats up with the level, the name
 // of each level under the place the thumb takes for it (a click there sets it), the level chosen above, in its color.
-const props = defineProps<{ label: string; levels: Level<T>[] }>();
-const chosen = defineModel<T>({ required: true });
+// With no level chosen (null) it stays grey, until a touch picks one. `aside` sits beside the level, `stop` replaces
+// the name under the track.
+const props = defineProps<{ label: string; levels: Level<T>[]; modelValue: T | null }>();
+const emit = defineEmits<{ 'update:modelValue': [value: T] }>();
+defineSlots<{ aside?(): unknown; stop?(props: { level: Level<T> }): unknown }>();
 
 const inputId = useId();
 const last = computed(() => props.levels.length - 1);
+const unset = computed(() => props.modelValue === null);
 const rank = computed({
-  get: () => props.levels.findIndex((level) => level.value === chosen.value),
-  set: (at: number) => (chosen.value = props.levels[at]?.value ?? chosen.value),
+  get: () =>
+    Math.max(
+      0,
+      props.levels.findIndex((level) => level.value === props.modelValue),
+    ),
+  set: (at: number) => choose(props.levels[at]),
 });
-const current = computed(() => props.levels[rank.value]);
+const current = computed(() => (unset.value ? undefined : props.levels[rank.value]));
 const heat = computed(() => ({
   '--ratio': rank.value / last.value,
-  '--heat': current.value?.color,
-  '--ramp': `linear-gradient(to right, ${props.levels.map((level) => level.color).join(', ')})`,
+  '--heat': current.value?.color ?? 'var(--line-strong)',
+  '--ramp': unset.value
+    ? 'var(--surface-2)'
+    : `linear-gradient(to right, ${props.levels.map((level) => level.color).join(', ')})`,
 }));
+
+function choose(level: Level<T> | undefined): void {
+  if (level && level.value !== props.modelValue) emit('update:modelValue', level.value);
+}
+
+// A press on the grey thumb chooses the level it rests on: the range input says nothing when its value stays.
+function onPress(): void {
+  if (unset.value) choose(props.levels[rank.value]);
+}
 </script>
 
 <template>
-  <div class="level-slider" :style="heat">
+  <div :class="['level-slider', { unset }]" :style="heat">
     <div class="row">
       <label class="name" :for="inputId">{{ label }}</label>
       <span class="level">{{ current?.title ?? current?.name }}</span>
+      <slot name="aside" />
     </div>
     <input
       :id="inputId"
@@ -34,7 +54,8 @@ const heat = computed(() => ({
       min="0"
       :max="last"
       step="1"
-      :aria-valuetext="current?.title ?? current?.name"
+      :aria-valuetext="current?.title ?? current?.name ?? 'None'"
+      @pointerdown="onPress"
     />
     <div class="stops">
       <button
@@ -42,11 +63,12 @@ const heat = computed(() => ({
         :key="level.value"
         type="button"
         tabindex="-1"
-        :class="['stop', { current: level.value === chosen }]"
+        :class="['stop', { current: level.value === modelValue }]"
         :style="{ '--at': at / last }"
-        @click="chosen = level.value"
+        :aria-label="level.name"
+        @click="choose(level)"
       >
-        {{ level.name }}
+        <slot name="stop" :level="level">{{ level.name }}</slot>
       </button>
     </div>
   </div>
@@ -72,12 +94,12 @@ export interface Level<T> {
 .row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--s2);
   min-height: 26px;
 }
 
 .name {
+  margin-right: auto;
   color: var(--ink-3);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -177,6 +199,10 @@ export interface Level<T> {
 
 .stop:last-child {
   transform: translateX(calc(-100% + var(--thumb) / 2));
+}
+
+.unset .stop {
+  opacity: 0.6;
 }
 
 .stop:hover {
