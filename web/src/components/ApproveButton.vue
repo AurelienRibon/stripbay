@@ -80,7 +80,7 @@ function lookOf(merges: boolean, followUp: boolean, short: boolean): Look {
   if (followUp)
     return { label: `${merges ? 'Merge' : 'Approve'} & follow up`, icon: CornerDownRight, tone: 'btn-follow-up' };
   return {
-    label: merges && !short ? 'Approve and merge' : 'Approve',
+    label: merges && !short ? 'Approve & merge' : 'Approve',
     icon: merges ? GitMerge : Check,
     tone: 'btn-approve',
   };

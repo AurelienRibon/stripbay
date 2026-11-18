@@ -235,6 +235,19 @@ describe('docket claim, listening', () => {
     expect(claimedSession(store, id)).toBe('s1');
   }, 30_000);
 
+  test('a send back straight to doing is work for the session listening, a bare move to doing is a status change', async () => {
+    const store = testStore();
+    const sentBack = inReview(store, 'Chart');
+    const moved = inReview(store, 'Legend');
+    commentThenStatus(store, sentBack, 'Keep the old icon', 'doing');
+    setStatus(store, moved, 'doing', USER);
+
+    expect(withoutHints((await listenBriefly(store, [sentBack, moved])).stdout)).toBe(
+      `${sentBack} sent back (review → doing): Keep the old icon\n${moved} status: review → doing\n`,
+    );
+    expect(claimedSession(store, sentBack)).toBe('s1');
+  }, 30_000);
+
   test('keeps listening on an approved ticket for a while, not on a dropped one', async () => {
     const store = testStore();
     const id = inReview(store, 'Chart');

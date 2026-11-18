@@ -52,7 +52,7 @@ export function hintLine(hint: string): string {
   return indent(`→ ${hint}`);
 }
 
-// "STOIC-7 sent back (review → todo): <comment title>", then the comment body, the note and the
+// "STOIC-7 sent back (review → doing): <comment title>", then the comment body, the note and the
 // paths of attached files, indented.
 function actionLines(action: OwnerAction, home: string): string[] {
   if (action.journaled) return journaledLines(action, action.journaled, home);

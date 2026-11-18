@@ -146,7 +146,7 @@ const ENTRIES: HelpEntry[] = [
       'Example: docket claim STOIC-12 STOIC-14',
       '  STOIC-12 approved (review → done)',
       '      → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
-      '  STOIC-14 sent back (review → todo): Keep the old icon',
+      '  STOIC-14 sent back (review → doing): Keep the old icon',
       '      → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
       'It remembers what it printed to your session: when the monitor ends it, start the same command again,',
       'nothing is repeated but the open requests. It ends by itself after 30 minutes with nothing happening on',

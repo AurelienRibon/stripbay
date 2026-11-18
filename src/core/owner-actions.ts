@@ -137,7 +137,7 @@ function actionKind(change: StatusChange | null, withWords: boolean): OwnerActio
   if (!change) return 'comment';
   if (change.to === 'dropped') return 'dropped';
   if (change.approved || (change.from === 'review' && change.to === 'done')) return 'approved';
-  if (change.from === 'review' && change.to === 'todo') return 'sent back';
+  if (change.from === 'review' && (change.to === 'todo' || (change.to === 'doing' && withWords))) return 'sent back';
   if (change.from === 'blocked' && change.to === 'todo' && withWords) return 'answered';
   return 'status';
 }

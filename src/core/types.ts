@@ -566,7 +566,7 @@ export interface UpdateStatus {
 
 // approved: review → done, left out when it says nothing and Docket has a pull request to merge for it, or
 // review → doing with the owner's words for the agent to follow up on.
-// sent back: review → todo. answered: blocked → todo with a comment.
+// sent back: review → todo, or → doing with a comment. answered: blocked → todo with a comment.
 // handled: the owner ended a request of the agent, with or without words.
 // requested: Docket made a request for the agent, of a call auto mode refused it.
 // allowed / refused: the owner's verdict on such a call.
