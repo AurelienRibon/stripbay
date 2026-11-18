@@ -67,7 +67,7 @@ useHeightMorph(told, explaining);
         </div>
       </Transition>
     </div>
-    <div v-if="request.body" ref="callBox" :class="['call-box', { clamped: long && !expanded }]">
+    <div v-if="request.body" ref="callBox" :class="['call-box', { cut: long && !expanded }]">
       <MarkdownView
         :source="request.body"
         :ticket-id="request.ticketId"
@@ -75,7 +75,7 @@ useHeightMorph(told, explaining);
         :class="['call', { folded: !expanded }]"
       />
       <button v-if="long" type="button" class="expand" :aria-expanded="expanded" @click="expanded = !expanded">
-        {{ expanded ? 'Show less' : 'Show the whole call' }}
+        {{ expanded ? 'see less' : '…see more' }}
       </button>
     </div>
   </div>
@@ -220,32 +220,44 @@ useHeightMorph(told, explaining);
 }
 
 .call :deep(pre) {
+  margin-bottom: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-/* Folded, a call shows about ten lines, fading out at the bottom when there is more. */
+/* Folded, a call is cut clean after ten lines, its eleventh holding the link to the rest. */
+.call-box {
+  position: relative;
+}
+
 .call.folded :deep(pre) {
-  max-height: 15em;
+  max-height: calc(11lh + 26px);
   overflow: hidden;
 }
 
-.clamped .call :deep(pre) {
-  mask-image: linear-gradient(to bottom, #000 70%, transparent);
-}
-
 .expand {
-  margin-top: 4px;
-  padding: 2px 0;
+  padding: 0;
   border: none;
   background: none;
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-  font-weight: 500;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.55;
   cursor: pointer;
 }
 
+.cut .expand {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  left: 1px;
+  padding: 0 14px 12px;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--surface-2);
+  text-align: left;
+}
+
 .expand:hover {
-  color: var(--ink);
+  text-decoration: underline;
 }
 </style>
