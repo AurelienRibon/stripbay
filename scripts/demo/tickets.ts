@@ -1,6 +1,14 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { AgentLaunch, CallExplanation, EventKind, Priority, TicketStatus, TicketType } from '../../src/core/types';
+import type {
+  AgentLaunch,
+  CallExplanation,
+  EventKind,
+  Priority,
+  RequestVerdict,
+  TicketStatus,
+  TicketType,
+} from '../../src/core/types';
 import type { AssetName } from './assets';
 
 // The demo content: six apps, their agent sessions and 26 tickets told as a sequence of steps.
@@ -30,7 +38,8 @@ export type Step =
   | { do: 'claim'; by: string }
   | { do: 'status'; status: TicketStatus; by?: string; note?: string }
   | { do: 'pr'; url: string; by: string }
-  | { do: 'handle'; by?: string; note?: string } // ends the last request still open, the user when `by` is absent
+  // Ends the last request still open, the user when `by` is absent, with his verdict when it is of a denied call.
+  | { do: 'handle'; by?: string; note?: string; verdict?: RequestVerdict }
   // Auto mode refused the session that command, and a language model explained it to the owner.
   | { do: 'denied'; by: string; command: string; reason: string; explanation: CallExplanation }
   | {
@@ -299,6 +308,36 @@ export const DEMO_TICKETS: DemoTicket[] = [
         by: 'stoic-android',
         title: 'Crash reproduit sur un émulateur Pixel 8 sous Android 15',
       },
+      {
+        do: 'denied',
+        by: 'stoic-android',
+        command:
+          'TOKEN=$(gcloud auth print-access-token) && ' +
+          'curl -fsS -H "Authorization: Bearer $TOKEN" "https://firebasecrashlytics.googleapis.com/v1beta1/projects/stoic-prod/apps/android/issues?filter=os_version:15" | ' +
+          "jq '.issues[:20]' > /tmp/crashes-android-15.json",
+        reason: '[Production Reads]',
+        explanation: {
+          summary: 'Récupère les 20 premiers crashs Android 15 de Crashlytics, en production',
+          purpose:
+            "Lire les traces complètes des crashs Android 15, pour confirmer qu'ils viennent tous d'expo-notifications.",
+          risk: "Utilise le compte Google du poste pour lire les données de production de Crashlytics. Rien n'y est modifié.",
+          steps: [
+            {
+              code: 'TOKEN=$(gcloud auth print-access-token)',
+              does: 'Demande un jeton au compte Google connecté sur le poste',
+            },
+            {
+              code: 'curl -fsS -H "Authorization: Bearer $TOKEN" "https://firebasecrashlytics.googleapis.com/v1beta1/projects/stoic-prod/apps/android/issues?filter=os_version:15"',
+              does: "Lit les crashs d'Android 15 du projet de production",
+            },
+            {
+              code: "jq '.issues[:20]' > /tmp/crashes-android-15.json",
+              does: 'Garde les 20 premiers dans un fichier temporaire',
+            },
+          ],
+        },
+      },
+      { do: 'handle', verdict: 'allowed' },
       {
         do: 'log',
         kind: 'problem',
