@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { isOpenRequest, requestHeadline } from '../../../src/core/request-rules';
+import { isOpenRequest } from '../../../src/core/request-rules';
 import type { Artifact, TicketDetail } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
 import RaisedHand from '../components/RaisedHand.vue';
 import RelTime from '../components/RelTime.vue';
-import { injectNonBreakingSpaces } from '../lib/format';
 import ArtifactList from './ArtifactList.vue';
 import DeniedCall from './DeniedCall.vue';
 import { foldAway } from './fold';
+import RequestHeadline from './RequestHeadline.vue';
 import RequestReply from './RequestReply.vue';
 
 // The requests of the agent still calling for the owner, at the top of the ticket whatever its status: each
@@ -30,7 +30,7 @@ const requests = computed(() => props.ticket.events.filter(isOpenRequest));
           <span class="still">and goes on with the rest</span>
           <RelTime :at="request.createdAt" class="time" />
         </header>
-        <a :href="`#e-${request.id}`" class="title">{{ injectNonBreakingSpaces(requestHeadline(request)) }}</a>
+        <a :href="`#e-${request.id}`" class="title"><RequestHeadline :request="request" /></a>
         <DeniedCall v-if="request.denied" :request="request" />
         <MarkdownView v-else-if="request.body" :source="request.body" :ticket-id="ticket.id" small class="body" />
         <ArtifactList
