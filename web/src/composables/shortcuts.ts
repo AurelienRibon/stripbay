@@ -13,13 +13,17 @@ const BACK_KEYS = ['Escape', 'Backspace', 'Delete'];
 
 // Single-key shortcuts: c, d, /, j, k, Esc, Delete and the "g o" chord. They never fire while typing, and
 // Esc is left to an open dialog or menu, which closes itself. Delete (the Mac's ⌫, or ⌦) goes back like Esc.
+// Esc in a text field leaves it, unless a dictation or a completion running in it took the key first.
 export function useShortcuts(actions: ShortcutActions): void {
   let chordAt = 0;
 
   function onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (BACK_KEYS.includes(event.key)) {
-      if (!overlayOpen() && !isTyping(event.target)) actions.back();
+      const target = event.target;
+      if (overlayOpen()) return;
+      if (!isTyping(target)) actions.back();
+      else if (event.key === 'Escape') run(event, () => target.blur());
       return;
     }
     if (isTyping(event.target) || overlayOpen()) return;
@@ -54,7 +58,7 @@ function moveFocus(step: number): void {
   target?.scrollIntoView({ block: 'nearest' });
 }
 
-function isTyping(target: EventTarget | null): boolean {
+function isTyping(target: EventTarget | null): target is HTMLElement {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
