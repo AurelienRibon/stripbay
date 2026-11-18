@@ -149,7 +149,7 @@ function reword(store: Store, typed: Ticket, rewrite: TicketRewrite, at: string)
 function classify(store: Store, typed: Ticket, rewrite: TicketRewrite, auto: AutoFields, at: string): boolean {
   const typeSet = auto.type && setIfUntouched(store, typed, 'type', rewrite.type);
   const prioritySet = auto.priority && setIfUntouched(store, typed, 'priority', rewrite.priority);
-  if (typeSet && rewrite.type === 'idea') shelveIdea(store, typed.id, at);
+  if (typeSet && rewrite.type === 'idea' && !typed.pendingAgent) shelveIdea(store, typed.id, at);
   return typeSet || prioritySet;
 }
 
@@ -175,7 +175,7 @@ function tag(store: Store, typed: Ticket, tags: string[], at: string): boolean {
   return true;
 }
 
-// An idea waits in the backlog, as when a ticket is created as one.
+// An idea waits in the backlog, as when a ticket is created as one. Not one an agent is about to start on.
 function shelveIdea(store: Store, id: string, at: string): void {
   const ticket = getTicket(store, id);
   if (ticket.status === 'todo') changeStatus(store, ticket, 'backlog', DOCKET, at);
