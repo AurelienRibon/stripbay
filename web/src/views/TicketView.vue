@@ -20,6 +20,7 @@ import { usePageTitle } from '../composables/title';
 import { attempt } from '../composables/toast';
 import { addEntry, fetchTicket, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
+import { provideAgentTicker } from '../ticket/agentTicker';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
 import ContextPanel from '../ticket/ContextPanel.vue';
 import CopyableId from '../ticket/CopyableId.vue';
@@ -81,6 +82,11 @@ const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
 // A comment just posted is followed: the page glides down to it and goes Live for the replies.
 const latest = ref<InstanceType<typeof LatestControl>>();
+// What the agent at work does now, at the bottom of the timeline and in its card, which takes the owner down there.
+provideAgentTicker(
+  () => ticket.value,
+  () => latest.value?.goToEnd(),
+);
 
 async function retry(): Promise<void> {
   retrying.value = true;

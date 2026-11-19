@@ -5,9 +5,10 @@ import { isOpenRequest } from '../../../src/core/request-rules';
 import type { Artifact, TicketDetail, TicketSession } from '../../../src/core/types';
 import ReviewActions from '../components/ReviewActions.vue';
 import { useLeaveTicket } from '../composables/leave';
+import { useAgentTicker } from './agentTicker';
 import AgentTicker from './AgentTicker.vue';
 import RequestReply from './RequestReply.vue';
-import { latestDelivery, sessionLabel, workingSession } from './sessions';
+import { latestDelivery, sessionLabel } from './sessions';
 import TimelineEntry from './TimelineEntry.vue';
 
 // The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
@@ -37,8 +38,7 @@ const reviewedSummaryId = computed(() => {
   return props.ticket.events.findLast((event) => event.kind === 'summary')?.id ?? null;
 });
 
-const working = computed(() => workingSession(props.ticket.sessions));
-const lastMessageAt = computed(() => props.ticket.events.at(-1)?.createdAt ?? props.ticket.createdAt);
+const { session: working } = useAgentTicker();
 
 const rows = computed(() => {
   const { events, sessions } = props.ticket;
@@ -85,7 +85,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
         <RequestReply v-else-if="isOpenRequest(row.event)" :ticket="ticket" :request="row.event" class="reply" />
       </TimelineEntry>
     </template>
-    <AgentTicker v-if="working" :key="working.sessionId" :session="working" :message-at="lastMessageAt" />
+    <AgentTicker v-if="working" :key="working.sessionId" />
   </ol>
 </template>
 
