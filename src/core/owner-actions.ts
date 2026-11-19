@@ -23,6 +23,8 @@ export interface OwnerCheck {
 
 const CLOSED: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 const AWAITING_OWNER: ReadonlySet<TicketStatus> = new Set(['review', 'blocked']);
+// Words with a move to doing from there hand the work back to its agent: a send back.
+const REOPENED_FROM: ReadonlySet<TicketStatus> = new Set(['review', 'done']);
 const WORDS: ReadonlySet<OwnerActionKind> = new Set(['sent back', 'answered', 'comment']);
 
 // What the owner did on the tickets after the cursor, and what Docket journaled of their pull requests.
@@ -137,7 +139,8 @@ function actionKind(change: StatusChange | null, withWords: boolean): OwnerActio
   if (!change) return 'comment';
   if (change.to === 'dropped') return 'dropped';
   if (change.approved || (change.from === 'review' && change.to === 'done')) return 'approved';
-  if (change.from === 'review' && (change.to === 'todo' || (change.to === 'doing' && withWords))) return 'sent back';
+  if (change.from === 'review' && change.to === 'todo') return 'sent back';
+  if (REOPENED_FROM.has(change.from) && change.to === 'doing' && withWords) return 'sent back';
   if (change.from === 'blocked' && change.to === 'todo' && withWords) return 'answered';
   return 'status';
 }

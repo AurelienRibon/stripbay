@@ -248,6 +248,20 @@ describe('docket claim, listening', () => {
     expect(claimedSession(store, sentBack)).toBe('s1');
   }, 30_000);
 
+  test('words with a move of a closed ticket to doing are a send back, work for the session listening', async () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    updateTicket(store, id, { status: 'done' }, USER);
+    commentThenStatus(store, id, 'Also the legend', 'doing');
+
+    const check = checkOwnerActions(store, [id], lastEventId(store) - 2);
+    expect(check.actions).toMatchObject([{ kind: 'sent back', change: { from: 'done', to: 'doing' } }]);
+    expect(withoutHints((await listenBriefly(store, [id])).stdout)).toContain(
+      `${id} sent back (done → doing): Also the legend\n`,
+    );
+    expect(claimedSession(store, id)).toBe('s1');
+  }, 30_000);
+
   test('keeps listening on an approved ticket for a while, not on a dropped one', async () => {
     const store = testStore();
     const id = inReview(store, 'Chart');
