@@ -320,10 +320,13 @@ describe('docket claim, listening', () => {
     expect(withoutHints((await listenBriefly(store, [id])).stdout)).toBe(`${id} approved (review → done)\n`);
     sessionFile({ status: 'idle', updatedAt: Date.now() });
     expect((await listenBriefly(store, [id])).stdout).toBe('');
-    sessionFile({ status: 'idle', updatedAt: Date.now() - 3_600_000 });
-    expect((await runCli(store.home, ['claim', id], { sessionId: 's1' })).stdout).toBe(
-      'Nothing left to listen for: every ticket is closed.\n',
-    );
+    // A session whose claim runs has a background command: its turn is over all the same.
+    for (const status of ['idle', 'shell']) {
+      sessionFile({ status, updatedAt: Date.now() - 3_600_000 });
+      expect((await runCli(store.home, ['claim', id], { sessionId: 's1' })).stdout).toBe(
+        'Nothing left to listen for: every ticket is closed.\n',
+      );
+    }
   }, 30_000);
 
   test('end to end: tells each action as it comes, takes back a ticket handed back, ends when all are long closed', async () => {

@@ -11,11 +11,17 @@ export type RunningSession = Omit<LiveSession, 'ticketIds'>;
 
 // What Claude Code reports for a session working on a turn.
 export const BUSY = 'busy';
-// And for one that sits there, its turn over.
-export const IDLE = 'idle';
+// And for one that sits there, its turn over: with nothing running, or with a background command still running,
+// its claim to begin with.
+const SITTING: ReadonlySet<string> = new Set(['idle', 'shell']);
 
 // Running Claude Code sessions by session id.
 export type LiveMap = Map<string, RunningSession>;
+
+// Whether the turn of the session is over, and it waits for nobody: a session that listens on its tickets sits there.
+export function isSitting(session: Pick<RunningSession, 'status'>): boolean {
+  return SITTING.has(session.status);
+}
 
 // What the session file tells of a session, the rest comes from its transcript.
 type FiledSession = Omit<RunningSession, 'setup' | 'context' | 'apiError'>;
