@@ -103,8 +103,8 @@ const ENTRIES: HelpEntry[] = [
     usage: ['docket show <id> [--events <N>|all]'],
     about: 'Print a ticket with the last 10 entries of its timeline and artifact paths.',
     notes: [
-      'The timeline leaves out its bookkeeping (a ticket created, an agent launched, a status an agent changed, a',
-      'pull request linked) and the text a ticket was rewritten from. --events all prints every event, whole.',
+      'The timeline holds what people wrote, not the events Docket records (status and tag changes, the text a',
+      'ticket was rewritten from, pull requests, sessions). --events all prints every event.',
     ],
   },
   {

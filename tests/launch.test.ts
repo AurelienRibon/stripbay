@@ -59,7 +59,10 @@ describe('launch', () => {
     expect([blank, header]).toEqual(['', `${id} [feature · normal · doing] Fix the chart`]);
     expect(ticket[0]).toBe(`app: stoic · branch: ${id.toLowerCase()}-fix-the-chart · tags: - (app tags: ui, charts)`);
     expect(ticket).toContain('It glitches on phones.');
-    expect(ticket.slice(-2)).toEqual(['Timeline:', expect.stringMatching(/comment \(user\) Keep the old colors$/)]);
+    expect(ticket.slice(-2)).toEqual([
+      `Timeline (every event, status and tag changes too: docket show ${id} --events all):`,
+      expect.stringMatching(/comment \(user\) Keep the old colors$/),
+    ]);
   });
 
   test('starts in the folder of the app when it is in no git repository', async () => {
