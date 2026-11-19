@@ -92,11 +92,12 @@ function viewerItemOf(item: PendingFile): ViewerItem[] {
   box-shadow: var(--shadow-md);
 }
 
-/* As wide as the image at this height, within bounds: a wide capture is cropped, not shrunk. */
+/* As wide as the image at this height, within bounds: a wide capture is cropped, not shrunk. Wide enough for
+   a whole "screenshot12.png" too, the name to point an agent at. */
 .preview {
   display: block;
   width: auto;
-  min-width: 150px;
+  min-width: 200px;
   max-width: 280px;
   height: 104px;
   object-fit: cover;
@@ -106,7 +107,7 @@ function viewerItemOf(item: PendingFile): ViewerItem[] {
 .plain {
   display: grid;
   place-items: center;
-  width: 150px;
+  width: 200px;
   color: var(--ink-3);
 }
 
