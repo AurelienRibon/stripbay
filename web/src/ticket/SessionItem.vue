@@ -12,6 +12,8 @@ import { vTooltip } from '../composables/tooltip';
 import { contextColor, contextHint, contextLabel, effortLabel, modelName, modelTone } from '../lib/agent-setup';
 import { liveStatus } from '../lib/live-status';
 import { sessionPresence } from '../lib/presence';
+import { useAgentTicker } from './agentTicker';
+import CardTicker from './CardTicker.vue';
 import DeleteAgent from './DeleteAgent.vue';
 import OpenTerminal from './OpenTerminal.vue';
 import ResumeAgent from './ResumeAgent.vue';
@@ -25,7 +27,7 @@ import StopAgent from './StopAgent.vue';
 // groups by what they change: reading or opening its conversation (nothing), driving it in the background (the
 // agent, and the ticket it holds), deleting it. Each tooltip says what happens behind the button; one that cannot run is greyed out, its
 // tooltip says why. A long name wraps. Its branch and folder are left to the ticket's Branch section and the
-// conversation's header.
+// conversation's header. The session at work on the ticket shows what it does now, as at the bottom of the timeline.
 const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
 
 const command = computed(() => resumeCommand(props.session));
@@ -37,6 +39,8 @@ const presence = computed(() => sessionPresence(props.session));
 const setup = computed(() => props.session.live?.setup ?? null);
 const context = computed(() => props.session.live?.context ?? null);
 const conversation = useOverlay('conversation');
+const ticker = useAgentTicker();
+const atWork = computed(() => ticker.session.value?.sessionId === props.session.sessionId);
 const copyHint = computed(
   () => `Paste it in any terminal: it opens this conversation there, nothing else changes.\n${command.value}`,
 );
@@ -72,6 +76,7 @@ const copyHint = computed(
       <p v-if="session.listening" class="hears">Listening: your comments reach it</p>
       <p v-else-if="session.live" class="hears deaf">Not listening: your comments wait</p>
     </div>
+    <CardTicker v-if="atWork" />
     <div class="actions">
       <hr />
       <button
