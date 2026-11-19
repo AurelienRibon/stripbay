@@ -1,6 +1,8 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { nameScreenshots } from '../lib/screenshots';
 
 // Files waiting to be sent with what is being written: pasted, dropped or picked. Images get a preview.
+// Pasted images are numbered after the screenshots of the ticket, named by `taken`.
 export interface PendingFile {
   id: number;
   file: File;
@@ -9,12 +11,12 @@ export interface PendingFile {
 
 let nextId = 0;
 
-export function useAttachments() {
+export function useAttachments(taken: () => readonly string[] = () => []) {
   const pending = ref<PendingFile[]>([]);
   const dragging = ref(false);
   const files = computed(() => pending.value.map((item) => item.file));
 
-  function add(list: FileList | null | undefined): void {
+  function add(list: Iterable<File> | null | undefined): void {
     const added = [...(list ?? [])].map((file) => ({
       id: nextId++,
       file,
@@ -38,7 +40,7 @@ export function useAttachments() {
     const pasted = event.clipboardData?.files;
     if (!pasted?.length) return;
     event.preventDefault();
-    add(pasted);
+    add(nameScreenshots([...pasted], [...taken(), ...files.value.map((file) => file.name)]));
   }
 
   function onDrop(event: DragEvent): void {

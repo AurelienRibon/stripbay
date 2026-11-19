@@ -11,10 +11,12 @@ import { toggleTask } from '../lib/markdown';
 
 // The ticket body: rendered markdown with clickable task boxes, or a markdown editor. The draft is
 // local, so a live refresh never overwrites what is being typed, and it stays open until saved. Files
-// pasted or dropped in the editor (screenshots) are attached to the ticket when it is saved.
+// pasted or dropped in the editor (screenshots) are attached to the ticket when it is saved, pasted images
+// numbered after the screenshots it has (`taken`, the names of its files).
 const props = defineProps<{
   ticketId: string;
   body: string;
+  taken: readonly string[];
   save: (body: string) => Promise<boolean>;
   attach: (files: File[]) => Promise<boolean>;
 }>();
@@ -24,7 +26,7 @@ const saving = ref(false);
 const preview = ref(false);
 const draft = ref('');
 const field = ref<HTMLTextAreaElement>();
-const attachments = useAttachments();
+const attachments = useAttachments(() => props.taken);
 const { pending, files, dragging } = attachments;
 const dictation = useDictation(field);
 
