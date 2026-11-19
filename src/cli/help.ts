@@ -101,7 +101,11 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'show',
     usage: ['docket show <id> [--events <N>|all]'],
-    about: 'Print a ticket with its last 10 timeline events and artifact paths.',
+    about: 'Print a ticket with the last 10 entries of its timeline and artifact paths.',
+    notes: [
+      'The timeline leaves out its bookkeeping (a ticket created, an agent launched, a status an agent changed, a',
+      'pull request linked) and the text a ticket was rewritten from. --events all prints every event, whole.',
+    ],
   },
   {
     command: 'next',
@@ -119,8 +123,9 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'Run it under a monitor (Claude Code: the Monitor tool), each print is a notification. One claim for all',
       'your tickets: to add one, stop it and start it again with them all.',
-      'A ticket new to your session moves to doing and is printed with its timeline (a line cut short by the',
-      'monitor: docket show <id>). One you already work on is not printed again, and stays where it is when it',
+      'A ticket new to your session moves to doing and is printed as docket show prints it. A long text comes',
+      'in several notifications, each saying that another follows: nothing is cut, long lines are only folded.',
+      'One you already work on is not printed again, and stays where it is when it',
       'waits for the owner (review, blocked) or is closed. When you start listening on it again, where its open',
       'pull requests stand is printed: state, CI, conflict, and the review threads still to resolve, whole.',
       'At each start, the requests still open on the tickets you work on are printed, with the command that',

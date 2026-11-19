@@ -27,7 +27,7 @@ Launched by Docket, your prompt holds the ticket, already yours, and says whethe
 the claim of step 1 all the same, it prints nothing and listens.
 
 1. Take it and listen: run `docket claim <id>` with the Monitor tool, `timeout_ms: 1800000`, before anything
-   else. It prints the ticket and its timeline (a line cut short: `docket show <id>`), then stays open: see
+   else. It prints the ticket and the last entries of its timeline, whole, then stays open: see
    Listening. `docket next <app> [-t bug] --claim` picks and prints the first ready one, to claim next. "All the
    bug tickets": loop on `next -t bug --claim`, each ticket finished before the next; when nothing is ready,
    relay what `next` says is blocked or in review. A ticket held by another live session is not yours (the claim
