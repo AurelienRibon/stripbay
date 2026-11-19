@@ -56,9 +56,10 @@ describe('launch', () => {
       `/docket Work on ${id} (Fix the chart). It is already claimed for you. ` +
         'You are in its worktree, on its branch: work here, do not make another one.',
     );
-    expect([blank, header]).toEqual(['', `${id} [feature · normal · todo] Fix the chart`]);
+    expect([blank, header]).toEqual(['', `${id} [feature · normal · doing] Fix the chart`]);
+    expect(ticket[0]).toBe(`app: stoic · branch: ${id.toLowerCase()}-fix-the-chart · tags: - (app tags: ui, charts)`);
     expect(ticket).toContain('It glitches on phones.');
-    expect(ticket.at(-1)).toEndWith('comment (user) Keep the old colors');
+    expect(ticket.slice(-2)).toEqual(['Timeline:', expect.stringMatching(/comment \(user\) Keep the old colors$/)]);
   });
 
   test('starts in the folder of the app when it is in no git repository', async () => {

@@ -62,7 +62,10 @@ export async function launchAgent(
   const folder = appFolder(store, ticket);
   const worktree = await launcher.worktree(folder, ticket.id.toLowerCase(), branchName(ticket));
   const cwd = worktree?.cwd ?? folder;
-  const prompt = agentPrompt(getTicketDetail(store, ticket.id, readLive()), worktree !== null, store.home);
+  const detail = getTicketDetail(store, ticket.id, readLive());
+  // As the agent finds the ticket: claimed, on the branch of its worktree.
+  const claimed = { ...detail, status: 'doing' as const, branch: worktree?.branch ?? detail.branch };
+  const prompt = agentPrompt(claimed, worktree !== null, store.home);
   const sessionId = await launcher.launch({ ...options, cwd, prompt });
   const agent: AgentCaller = { author: 'agent', sessionId, cwd: folder, branch: worktree?.branch ?? null, name: null };
   const live = readLive();

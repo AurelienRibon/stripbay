@@ -5,7 +5,7 @@ import { isFollowUp, takeBack, type OwnerCheck } from './owner-actions';
 import { splitNewsBody } from './pr-rules';
 import { noteFixing } from './prs';
 import { markSeen } from './sessions';
-import { artifactLine, indent } from './ticket-text';
+import { artifactLine, hintLine, indent } from './ticket-text';
 import { getTicket } from './tickets';
 import type { OwnerAction, OwnerActionKind, TicketEvent, TicketStatus } from './types';
 
@@ -45,11 +45,6 @@ function hintsOf(action: OwnerAction, closed: ReadonlySet<string>): string[] {
   if (action.kind === 'approved' && (action.comment || action.note)) return APPROVED_WITH_WORDS;
   if (action.kind === 'comment' && closed.has(action.ticketId)) return WORDS_ON_CLOSED;
   return HINTS[action.kind] ?? NO_HINT;
-}
-
-// Told apart from the words of the owner, indented the same way.
-export function hintLine(hint: string): string {
-  return indent(`→ ${hint}`);
 }
 
 // "STOIC-7 sent back (review → doing): <comment title>", then the comment body, the note and the

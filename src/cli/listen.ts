@@ -6,6 +6,7 @@ import { IDLE, readLiveSessions } from '../core/live';
 import { checkOwnerActions, type OwnerCheck } from '../core/owner-actions';
 import { markTold, newsLines } from '../core/owner-news';
 import { getTicket } from '../core/tickets';
+import { tellMonitor } from './monitor-output';
 
 const POLL_MS = 2000;
 const SETTLE_MS = 1000;
@@ -54,9 +55,9 @@ export async function listen(
   let ids = ticketIds;
   let check = heard;
   for (;;) {
-    tell(store, ids, session, check);
+    await tell(store, ids, session, check);
     const { kept, takenOver } = listened(store, ids, sessionId, process.pid);
-    if (takenOver.length) say([takenOverLine(takenOver)]);
+    if (takenOver.length) await tellMonitor(takenOverLine(takenOver));
     ids = kept;
     if (!ids.length) return;
     check = await settledCheck(store, ids, check.since, sessionId);
@@ -74,9 +75,9 @@ export function heardSoFar(store: Store, ticketIds: string[], sessionId: string)
   return settledCheck(store, ticketIds, null, sessionId);
 }
 
-function tell(store: Store, ids: string[], session: AgentCaller, check: OwnerCheck): void {
+async function tell(store: Store, ids: string[], session: AgentCaller, check: OwnerCheck): Promise<void> {
   if (!check.actions.length) return;
-  say(newsLines(store, ids, check.actions));
+  await tellMonitor(newsLines(store, ids, check.actions).join('\n'));
   markTold(store, ids, session, check, readLiveSessions());
 }
 
@@ -148,10 +149,6 @@ function leaveWhenInterrupted(stop: () => void): void {
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, leave);
   const parent = process.ppid;
   setInterval(() => process.ppid !== parent && leave(), ORPHAN_CHECK_MS).unref();
-}
-
-function say(lines: string[]): void {
-  process.stdout.write(`${lines.join('\n')}\n`);
 }
 
 function takenOverLine(ids: string[]): string {
