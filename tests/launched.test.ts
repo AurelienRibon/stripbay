@@ -71,7 +71,13 @@ describe('a session Docket launched', () => {
     setStatus(store, id, 'done', USER);
     startListening(store, [id], 's1', process.pid, nowIso());
     const later = inAWhile();
-    expect(finishedSessions(store, idleSince(later - 11 * MINUTE), later)).toEqual(['s1']);
+    // What Claude Code reports for a session whose claim runs: its turn over, a background command still running.
+    const listening = liveMap({
+      sessionId: 's1',
+      status: 'shell',
+      updatedAt: new Date(later - 11 * MINUTE).toISOString(),
+    });
+    expect(finishedSessions(store, listening, later)).toEqual(['s1']);
     expect(AFTERWORD_MS).toBeGreaterThan(REST_MS + CLEANUP_EVERY_MS);
   });
 

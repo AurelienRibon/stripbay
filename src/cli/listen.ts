@@ -2,7 +2,7 @@ import type { AgentCaller } from '../core/context';
 import { dataVersion, type Store } from '../core/db';
 import { lastEventAt } from '../core/events';
 import { listened, startListening, stopListening } from '../core/listeners';
-import { IDLE, readLiveSessions } from '../core/live';
+import { isSitting, readLiveSessions } from '../core/live';
 import { checkOwnerActions, type OwnerCheck } from '../core/owner-actions';
 import { markTold, newsLines } from '../core/owner-news';
 import { getTicket } from '../core/tickets';
@@ -139,7 +139,7 @@ function afterwordEnd(store: Store, ids: string[], sessionId: string): Ending {
   const approved = ids.filter((id) => getTicket(store, id).status === 'done');
   if (!approved.length) return { at: 0, calmAt: 0, lastWords: ALL_CLOSED };
   const running = readLiveSessions().get(sessionId);
-  if (running && running.status !== IDLE) {
+  if (running && !isSitting(running)) {
     return { at: Date.now() + BUSY_CHECK_MS, calmAt: Infinity, lastWords: ALL_CLOSED };
   }
   const signs = [lastEventAt(store, approved), running?.updatedAt].flatMap((at) => (at ? [Date.parse(at)] : []));
