@@ -103,11 +103,13 @@ minute on a ticket: each action is a notification, in the middle of its work too
   of its tools) and tells what the call does, why the agent makes it, what it risks, and its actions one by one when
   it chains several. The agent spends no token on it, and the call itself stays shown in full: it is what runs.
   It needs the Anthropic API key of the ticket rewrite, and without it the request reads as before.
-- It remembers what it printed to the session, so starting it again (a monitor lasts 30 minutes) repeats nothing
-  but the open requests, prints no ticket again and leaves a ticket in review or blocked where it is.
-- It ends after 30 minutes with nothing happening on tickets that all wait for the owner: each restart is a turn
-  of the agent, so a silent ticket stops costing any. The owner resumes the session when he has something for it.
-  A ticket in `doing` keeps it listening, however long nothing is journaled.
+- It remembers what it printed to the session, so starting it again repeats nothing but the open requests, prints
+  no ticket again and leaves a ticket in review or blocked where it is.
+- A monitor lasts 30 minutes and delivers nothing of what its command prints as it is killed: the claim ends by
+  itself after 29, and says whether to start it again. Each restart is a turn of the agent, so a silent ticket
+  stops costing any: once its tickets all wait for the owner and nothing happened on them for 10 minutes, the
+  claim ends for good instead (after 30 minutes when its time is not up). The owner resumes the session when he
+  has something for it. A ticket in `doing` keeps it listening, however long nothing is journaled.
 - An approved ticket keeps it listening too, for a while: a ticket may take more steps than its pull request (a
   deploy, a check that the server starts, a question). What the owner writes on it, with the approval or after,
   reaches the agent. It judges: something to deliver takes the ticket back to `doing` and comes back for review,

@@ -2,26 +2,32 @@ import { artifactPath } from './artifacts';
 import { eventRef } from './event-refs';
 import { isRecheckingConflict, threadLines } from './pr-rules';
 import { isOpenRequest } from './request-rules';
+import { isBookkeeping, isRewrite } from './timeline-rules';
 import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
 
 // A ticket as plain text meant to be read by LLM agents: what `docket show` prints, and what an agent
 // launched by the server gets in its prompt.
 
-// The events `claim` and `show` print by default: the end of the timeline.
+// The entries `claim` and `show` print by default: the end of the timeline.
 export const DEFAULT_EVENTS = 10;
 
+// `eventLimit`: the last entries of the timeline, without its bookkeeping and the text the ticket was rewritten
+// from. 'all': every event, whole.
 export function formatTicketDetail(detail: TicketDetail, home: string, eventLimit: number | 'all'): string {
-  const total = detail.events.length;
-  const shown = eventLimit === 'all' ? detail.events : detail.events.slice(Math.max(0, total - eventLimit));
+  const whole = eventLimit === 'all';
+  const told = whole ? detail.events : detail.events.filter((event) => !isBookkeeping(event));
+  const shown = whole ? told : told.slice(Math.max(0, told.length - eventLimit));
   const lines = [`${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`];
   lines.push(fieldsLine(detail), ...prLines(detail), ...requestLines(detail), datesLine(detail));
   if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
   if (detail.body.trim()) lines.push('', detail.body.trim());
   // Files given with the ticket sit on its first event: they stay listed when the timeline leaves it out.
-  const given = shown.length < total ? (detail.events[0]?.artifacts ?? []) : [];
+  const [first] = detail.events;
+  const given = first && !shown.includes(first) ? first.artifacts : [];
   if (given.length) lines.push('', ...given.map((artifact) => artifactLine(artifact, home)));
-  lines.push('', timelineHeader(shown.length, total));
-  for (const event of shown) lines.push(...eventLines(event, home));
+  if (!shown.length && !told.length) return lines.join('\n');
+  lines.push('', timelineHeader(detail.id, shown.length, told.length));
+  for (const event of shown) lines.push(...(whole ? eventLines(event, home) : toldLines(event, home)));
   return lines.join('\n');
 }
 
@@ -36,6 +42,11 @@ export function artifactLine(artifact: Artifact, home: string): string {
 
 export function indent(line: string): string {
   return `    ${line}`;
+}
+
+// What to do about the lines above, told apart from what people wrote, indented the same way.
+export function hintLine(hint: string): string {
+  return indent(`→ ${hint}`);
 }
 
 // Where the pull requests of the ticket stand, each followed by its review threads still to resolve, whole.
@@ -87,14 +98,27 @@ function sessionLabel(session: TicketSession): string {
   return `${name ? `"${name}" ` : ''}${session.sessionId.slice(0, 8)} (${state})`;
 }
 
-function timelineHeader(shown: number, total: number): string {
-  return shown < total ? `Timeline (last ${shown} of ${total}, use --events all):` : 'Timeline:';
+function timelineHeader(id: string, shown: number, told: number): string {
+  return shown < told ? `Timeline (last ${shown} of ${told} entries, ${showAll(id)} prints every event):` : 'Timeline:';
+}
+
+// The text a ticket was rewritten from says the same as the ticket, in more words: left where it is.
+function toldLines(event: TicketEvent, home: string): string[] {
+  if (!isRewrite(event)) return eventLines(event, home);
+  return [eventHead(event), hintLine(`The text as written, if the ticket is unclear: ${showAll(event.ticketId)}`)];
 }
 
 function eventLines(event: TicketEvent, home: string): string[] {
-  const head = `${eventRef(event.id)} ${shortDate(event.createdAt)} ${kindLabel(event)} (${event.author}) ${event.title}`;
   const body = event.body.trim() ? event.body.trim().split('\n').map(indent) : [];
-  return [head, ...body, ...event.artifacts.map((artifact) => indent(artifactLine(artifact, home)))];
+  return [eventHead(event), ...body, ...event.artifacts.map((artifact) => indent(artifactLine(artifact, home)))];
+}
+
+function eventHead(event: TicketEvent): string {
+  return `${eventRef(event.id)} ${shortDate(event.createdAt)} ${kindLabel(event)} (${event.author}) ${event.title}`;
+}
+
+function showAll(id: string): string {
+  return `docket show ${id} --events all`;
 }
 
 // A request says whether it still calls for the owner.

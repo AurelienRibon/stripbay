@@ -1,3 +1,4 @@
+import { getApp } from './apps';
 import type { AgentCaller } from './context';
 import type { Store } from './db';
 import type { LiveMap } from './live';
@@ -5,14 +6,14 @@ import { isFollowUp, takeBack, type OwnerCheck } from './owner-actions';
 import { splitNewsBody } from './pr-rules';
 import { noteFixing } from './prs';
 import { markSeen } from './sessions';
-import { artifactLine, indent } from './ticket-text';
+import { artifactLine, hintLine, indent } from './ticket-text';
 import { getTicket } from './tickets';
 import type { OwnerAction, OwnerActionKind, TicketEvent, TicketStatus } from './types';
 
 // What a session is told of the owner's actions on its tickets, with what to do about each: by its claim as
 // they come, or in the prompt of Docket resuming it.
 export function newsLines(store: Store, ids: string[], actions: OwnerAction[]): string[] {
-  return formatActions(actions, store.home, closedTickets(store, ids));
+  return formatActions(actions, store.home, { closed: closedTickets(store, ids), byHand: mergedByHand(store, ids) });
 }
 
 // The session was told: a claim started again repeats none of it. The owner's words on a ticket are work for
@@ -24,32 +25,37 @@ export function markTold(store: Store, ids: string[], session: AgentCaller, chec
   markSeen(store, ids, session.sessionId, check.since);
 }
 
+// What the hints of an action depend on, among the tickets listened on.
+interface Told {
+  closed: ReadonlySet<string>; // done or dropped now
+  byHand: ReadonlySet<string>; // of an app whose pull requests the owner merges himself, or has his agents merge
+}
+
 function closedTickets(store: Store, ids: string[]): Set<string> {
   return new Set(ids.filter((id) => CLOSED.has(getTicket(store, id).status)));
 }
 
-// Each action, and what to do about it after the last one of a batch it applies to. `closed`: the tickets
-// that are done or dropped now.
-function formatActions(actions: OwnerAction[], home: string, closed: ReadonlySet<string>): string[] {
+function mergedByHand(store: Store, ids: string[]): Set<string> {
+  return new Set(ids.filter((id) => getApp(store, getTicket(store, id).app).manualMerge));
+}
+
+// Each action, and what to do about it after the last one of a batch it applies to.
+function formatActions(actions: OwnerAction[], home: string, told: Told): string[] {
   return actions.flatMap((action, index) => {
-    const hint = hintsOf(action, closed);
-    const saidLater = actions.slice(index + 1).some((next) => hintsOf(next, closed) === hint);
+    const hint = hintsOf(action, told);
+    const saidLater = actions.slice(index + 1).some((next) => hintsOf(next, told) === hint);
     return saidLater ? actionLines(action, home) : [...actionLines(action, home), ...hint.map(hintLine)];
   });
 }
 
 // The owner's words on a ticket he approved are not the instruction they are on an open one: the agent
 // judges whether they reopen it. Unless he sent the ticket back to doing with them: they are work to follow up.
-function hintsOf(action: OwnerAction, closed: ReadonlySet<string>): string[] {
+// Where Docket merges the pull requests, his words never ask the agent to.
+function hintsOf(action: OwnerAction, { closed, byHand }: Told): string[] {
   if (isFollowUp(action)) return FOLLOW_UP;
   if (action.kind === 'approved' && (action.comment || action.note)) return APPROVED_WITH_WORDS;
-  if (action.kind === 'comment' && closed.has(action.ticketId)) return WORDS_ON_CLOSED;
-  return HINTS[action.kind] ?? NO_HINT;
-}
-
-// Told apart from the words of the owner, indented the same way.
-export function hintLine(hint: string): string {
-  return indent(`→ ${hint}`);
+  const hints = action.kind === 'comment' && closed.has(action.ticketId) ? WORDS_ON_CLOSED : HINTS[action.kind];
+  return (byHand.has(action.ticketId) ? MERGING.get(hints) : hints) ?? hints ?? NO_HINT;
 }
 
 // "STOIC-7 sent back (review → doing): <comment title>", then the comment body, the note and the
@@ -101,10 +107,7 @@ const CLOSED: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 const NO_HINT: string[] = [];
 const MERGE_YOURSELF =
   'Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.';
-const OWNER_WORDS = [
-  'The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
-  MERGE_YOURSELF,
-];
+const OWNER_WORDS = ['The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.'];
 const TIDIED = 'Docket removes the worktree and the branches of a merged PR by itself';
 const APPROVED = [
   'Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
@@ -132,8 +135,12 @@ const APPROVED_WITH_WORDS = [
 const WORDS_ON_CLOSED = [
   'The ticket is closed and his words are still for you, once Docket has merged its PR if it has not yet.',
   ...MORE_TO_DO,
-  MERGE_YOURSELF,
 ];
+// The hints of the owner's words, in an app whose pull requests are merged by hand.
+const MERGING: ReadonlyMap<string[] | undefined, string[]> = new Map([
+  [OWNER_WORDS, [...OWNER_WORDS, MERGE_YOURSELF]],
+  [WORDS_ON_CLOSED, [...WORDS_ON_CLOSED, MERGE_YOURSELF]],
+]);
 const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
   approved: APPROVED,
   merged: [

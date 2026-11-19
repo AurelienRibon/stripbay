@@ -7,13 +7,13 @@ import { listeningSince, listensOn } from '../core/listeners';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import { isCiRed } from '../core/pr-rules';
 import { hasWorkedOn } from '../core/sessions';
-import { DEFAULT_EVENTS, indent, prLines } from '../core/ticket-text';
+import { DEFAULT_EVENTS, hintLine, indent, prLines } from '../core/ticket-text';
 import { getTicket, getTicketDetail, listTickets } from '../core/tickets';
 import { TICKET_TYPES, type PullRequest, type TicketStatus, type TicketType } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { expectPositionals, JSON_OPTION, parseCommand } from './args';
-import { hintLine } from '../core/owner-news';
 import { heardSoFar, listen } from './listen';
+import { tellMonitor } from './monitor-output';
 import { requestReminders } from './open-requests';
 import { renderTicket } from './show';
 
@@ -27,7 +27,7 @@ export async function claim(args: string[]): Promise<string | void> {
     ...JSON_OPTION,
   });
   expectPositionals('claim', positionals, 1, Infinity);
-  const timeoutMs = values.timeout === undefined ? Infinity : parseMinutes(values.timeout) * 60_000;
+  const timeoutMs = values.timeout === undefined ? null : parseMinutes(values.timeout) * 60_000;
   const store = openStore();
   const live = readLiveSessions();
   const caller = readCaller(live);
@@ -46,7 +46,8 @@ export async function claim(args: string[]): Promise<string | void> {
   const standing = missedSome ? prStandings(store, known, live).join('\n') : '';
   // Told at each start: the owner may have allowed a request in the session meanwhile, where Docket does not see it.
   const requests = known.flatMap((id) => requestReminders(store, id)).join('\n');
-  for (const text of [tickets, standing, requests]) if (text) process.stdout.write(`${text}\n`);
+  const said = [tickets, standing, requests].filter(Boolean).join('\n');
+  if (said) await tellMonitor(said);
   return listen(store, ids, caller, { since, heard, timeoutMs });
 }
 
