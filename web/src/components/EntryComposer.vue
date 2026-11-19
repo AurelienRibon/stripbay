@@ -10,7 +10,6 @@ import { vTooltip } from '../composables/tooltip';
 import { wakeAgent } from '../composables/wake';
 import { addEntry, handleRequest, updateTicket } from '../lib/api';
 import { commentEntry, type WrittenComment } from '../lib/entry';
-import { CLOSED } from '../lib/meta';
 import { sessionLabel, sessionToWake } from '../ticket/sessions';
 import AttachButton from './AttachButton.vue';
 import DictateButton from './DictateButton.vue';
@@ -24,8 +23,9 @@ import PendingFiles from './PendingFiles.vue';
 // comment being written, to post with what they do. The `extra` one adds some before the send button.
 // With `agentOf`, what is sent reaches the agent of the ticket even when none listens on it anymore: an answer,
 // a send back or a request handled wakes the session that worked on it last, and a note says so. A plain
-// comment gets a second button for that, it may as well be a note that waits. On a closed ticket, that button
-// also takes it back to doing, like Approve & follow up, and is blue like it.
+// comment gets a second button for that, it may as well be a note that waits. On a ticket in review or closed,
+// that button also takes it back to doing, like Approve & follow up, and is blue like it: the agent woken there
+// works on it again.
 const props = defineProps<{
   ticketId: string;
   submitLabel: string;
@@ -41,6 +41,8 @@ const props = defineProps<{
   compact?: boolean; // one line until focused, for lists of composers
 }>();
 const emit = defineEmits<{ done: [] }>();
+
+const REOPENABLE: ReadonlySet<TicketStatus> = new Set(['review', 'done', 'dropped']);
 
 const text = useDraft(() => props.ticketId, [props.submitLabel, props.handles].filter(Boolean).join(' '));
 const attachments = useAttachments();
@@ -60,7 +62,7 @@ const expanded = computed(
 // Words the agent waits for, or that hand the ticket back to it: not a comment that may be a mere note.
 const answers = computed(() => props.then !== undefined || props.handles !== undefined);
 const toWake = computed(() => (props.agentOf ? sessionToWake(props.agentOf) : null));
-const reopens = computed(() => props.agentOf !== undefined && CLOSED.has(props.agentOf.status));
+const reopens = computed(() => props.agentOf !== undefined && REOPENABLE.has(props.agentOf.status));
 const wakeNote = computed(() => {
   if (!props.agentOf || !answers.value || props.agentOf.sessions.some((session) => session.listening)) return null;
   if (!toWake.value) return 'No agent is listening on this ticket: this waits until one claims it.';
