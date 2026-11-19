@@ -6,7 +6,6 @@ import { DOCKET, USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent } from './events';
 import { tagChangeTitle, tagNames } from './tag-rules';
-import { REWRITTEN_TYPED, REWRITTEN_WRITTEN } from './timeline-rules';
 import { changeStatus, getTicket } from './tickets';
 import type { App, Author, NewTicket, Priority, Ticket, TicketType } from './types';
 import { parseStringList } from './validate';
@@ -182,4 +181,7 @@ function shelveIdea(store: Store, id: string, at: string): void {
   if (ticket.status === 'todo') changeStatus(store, ticket, 'backlog', DOCKET, at);
 }
 
+// The UI appends "by you" to the first.
+const REWRITTEN_TYPED = 'Rewritten by a language model from the line typed';
+const REWRITTEN_WRITTEN = 'Rewritten by a language model from the text the agent wrote';
 const PICKED = 'Picked by a language model from the ticket as written';

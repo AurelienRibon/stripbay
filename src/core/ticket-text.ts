@@ -2,7 +2,6 @@ import { artifactPath } from './artifacts';
 import { eventRef } from './event-refs';
 import { isRecheckingConflict, threadLines } from './pr-rules';
 import { isOpenRequest } from './request-rules';
-import { isBookkeeping, isRewrite } from './timeline-rules';
 import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
 
 // A ticket as plain text meant to be read by LLM agents: what `docket show` prints, and what an agent
@@ -11,11 +10,11 @@ import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } 
 // The entries `claim` and `show` print by default: the end of the timeline.
 export const DEFAULT_EVENTS = 10;
 
-// `eventLimit`: the last entries of the timeline, without its bookkeeping and the text the ticket was rewritten
-// from. 'all': every event, whole.
+// `eventLimit`: the last entries people wrote, without the events Docket records (status and tag changes, the
+// text the ticket was rewritten from, its pull requests and sessions): noise to an agent. 'all': every event.
 export function formatTicketDetail(detail: TicketDetail, home: string, eventLimit: number | 'all'): string {
   const whole = eventLimit === 'all';
-  const told = whole ? detail.events : detail.events.filter((event) => !isBookkeeping(event));
+  const told = whole ? detail.events : detail.events.filter((event) => event.kind !== 'system');
   const shown = whole ? told : told.slice(Math.max(0, told.length - eventLimit));
   const lines = [`${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`];
   lines.push(fieldsLine(detail), ...prLines(detail), ...requestLines(detail), datesLine(detail));
@@ -25,9 +24,8 @@ export function formatTicketDetail(detail: TicketDetail, home: string, eventLimi
   const [first] = detail.events;
   const given = first && !shown.includes(first) ? first.artifacts : [];
   if (given.length) lines.push('', ...given.map((artifact) => artifactLine(artifact, home)));
-  if (!shown.length && !told.length) return lines.join('\n');
-  lines.push('', timelineHeader(detail.id, shown.length, told.length));
-  for (const event of shown) lines.push(...(whole ? eventLines(event, home) : toldLines(event, home)));
+  lines.push('', whole ? 'Timeline:' : timelineHeader(detail.id, shown.length, told.length));
+  for (const event of shown) lines.push(...eventLines(event, home));
   return lines.join('\n');
 }
 
@@ -98,14 +96,11 @@ function sessionLabel(session: TicketSession): string {
   return `${name ? `"${name}" ` : ''}${session.sessionId.slice(0, 8)} (${state})`;
 }
 
+// Says what the events left out are, so that an agent knows it misses nothing it needs.
 function timelineHeader(id: string, shown: number, told: number): string {
-  return shown < told ? `Timeline (last ${shown} of ${told} entries, ${showAll(id)} prints every event):` : 'Timeline:';
-}
-
-// The text a ticket was rewritten from says the same as the ticket, in more words: left where it is.
-function toldLines(event: TicketEvent, home: string): string[] {
-  if (!isRewrite(event)) return eventLines(event, home);
-  return [eventHead(event), hintLine(`The text as written, if the ticket is unclear: ${showAll(event.ticketId)}`)];
+  if (!told) return 'Timeline: none';
+  const cut = shown < told ? `last ${shown} of ${told} entries; ` : '';
+  return `Timeline (${cut}every event, status and tag changes too: docket show ${id} --events all):`;
 }
 
 function eventLines(event: TicketEvent, home: string): string[] {
@@ -115,10 +110,6 @@ function eventLines(event: TicketEvent, home: string): string[] {
 
 function eventHead(event: TicketEvent): string {
   return `${eventRef(event.id)} ${shortDate(event.createdAt)} ${kindLabel(event)} (${event.author}) ${event.title}`;
-}
-
-function showAll(id: string): string {
-  return `docket show ${id} --events all`;
 }
 
 // A request says whether it still calls for the owner.
