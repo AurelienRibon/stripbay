@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { listen, LIFE_MS } from '../src/cli/listen';
+import { updateApp } from '../src/core/apps';
 import type { Attachment } from '../src/core/artifacts';
 import { claimedSession, claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
@@ -202,7 +204,6 @@ describe('docket claim, listening', () => {
       `${sentBack} sent back (review → todo): Keep the old icon`,
       `${commented} comment: Also the font`,
       '    → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
-      MERGE_YOURSELF,
       `${dropped} dropped`,
       '    → Stop working on it and stop its preview. Docket removes the worktree of its closed PR and keeps the branch: remove your worktree only if it never had a PR.',
       `${withWords} approved (review → done): Deploy it too`,
@@ -214,9 +215,20 @@ describe('docket claim, listening', () => {
       `${closed} comment: Is the server up?`,
       '    → The ticket is closed and his words are still for you, once Docket has merged its PR if it has not yet.',
       ...MORE_TO_DO,
-      MERGE_YOURSELF,
     ]);
     expect(getTicket(store, closed).status).toBe('done');
+  }, 30_000);
+
+  test('says how to merge a pull request with the words of the owner, in an app merged by hand only', async () => {
+    const store = testStore();
+    updateApp(store, 'stoic', { manualMerge: true });
+    const commented = inReview(store, 'A');
+    const closed = inReview(store, 'B');
+    addEntry(store, commented, { kind: 'comment', title: 'Merge it yourself' }, USER);
+    setStatus(store, closed, 'done', USER);
+    addEntry(store, closed, { kind: 'comment', title: 'Merge it now' }, USER);
+    const { stdout } = await listenBriefly(store, [commented, closed]);
+    expect(stdout.split('\n').filter((line) => line === MERGE_YOURSELF)).toHaveLength(2);
   }, 30_000);
 
   test('an approval with words to follow up is work for the session listening: told, and the ticket taken', async () => {
@@ -413,23 +425,41 @@ describe('docket claim, listening', () => {
   test('stops after half an hour with nothing happening, counted over the claims started again in a row', async () => {
     const store = testStore();
     const id = inReview(store, 'Chart');
-    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-    const stretch = (since: string | null, lastSeenAt: string) =>
-      store.db.query('UPDATE sessions SET listening_since = ?, last_seen_at = ?').run(since, lastSeenAt);
     store.db.query('UPDATE events SET created_at = ?').run(hoursAgo(3));
 
-    stretch(hoursAgo(3), nowIso()); // interrupted a moment ago: the same stretch goes on
-    expect((await runCli(store.home, ['claim', id], { sessionId: 's1' })).stdout).toBe(
-      `Nothing happened on ${id} for 30 minutes: listening stops here. ` +
-        'Do not start docket claim again until you have work to do on a ticket: the owner resumes you from it.\n',
-    );
+    stretch(store, hoursAgo(3), nowIso()); // interrupted a moment ago: the same stretch goes on
+    expect((await runCli(store.home, ['claim', id], { sessionId: 's1' })).stdout).toBe(`${quiet(id)}\n`);
     expect(store.db.query('SELECT listening_since FROM sessions').get()).toEqual({ listening_since: null });
 
-    stretch(hoursAgo(3), hoursAgo(1)); // interrupted long ago: a new stretch
-    expect((await listenBriefly(store, [id])).stdout).toBe('');
-    stretch(hoursAgo(0.25), nowIso());
+    stretch(store, hoursAgo(3), hoursAgo(1)); // interrupted long ago: a new stretch
     expect((await listenBriefly(store, [id])).stdout).toBe('');
   }, 30_000);
+
+  test('stops for good when its time is up after ten minutes with nothing happening', async () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart');
+    store.db.query('UPDATE events SET created_at = ?').run(hoursAgo(3));
+
+    stretch(store, hoursAgo(0.1), nowIso());
+    expect((await listenBriefly(store, [id])).stdout).toBe('');
+    expect(store.db.query('SELECT listening_since FROM sessions').get()).not.toEqual({ listening_since: null });
+
+    stretch(store, hoursAgo(0.25), nowIso());
+    expect((await listenBriefly(store, [id])).stdout).toBe(`${quiet(id)}\n`);
+    expect(store.db.query('SELECT listening_since FROM sessions').get()).toEqual({ listening_since: null });
+  }, 30_000);
+
+  test('says to start it again when its own time is up with work going on, and nothing with a timeout', async () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 'Chart' }, USER);
+    claimTicket(store, id, AGENT, NO_LIVE);
+    const listening = { since: nowIso(), heard: checkOwnerActions(store, [id], null, 's1') };
+    expect(await listen(store, [id], AGENT, { ...listening, timeoutMs: null }, 50)).toBe(
+      `Not over: start docket claim ${id} again with the Monitor tool, without commenting. Nothing is repeated.`,
+    );
+    expect(await listen(store, [id], AGENT, { ...listening, timeoutMs: 50 })).toBeUndefined();
+    expect(LIFE_MS).toBeLessThan(30 * 60_000);
+  });
 
   test('keeps listening on a ticket in doing, however long nothing is journaled on it', async () => {
     const store = testStore();
@@ -448,6 +478,22 @@ describe('docket claim, listening', () => {
     );
   }, 30_000);
 });
+
+function hoursAgo(hours: number): string {
+  return new Date(Date.now() - hours * 3_600_000).toISOString();
+}
+
+// The stretch of listening every session is in: since when, and when its claim was last seen.
+function stretch(store: Store, since: string | null, lastSeenAt: string): void {
+  store.db.query('UPDATE sessions SET listening_since = ?, last_seen_at = ?').run(since, lastSeenAt);
+}
+
+function quiet(id: string): string {
+  return (
+    `Nothing happens on ${id}, waiting for the owner: listening stops here. ` +
+    'Do not start docket claim again until you have work to do on a ticket: the owner resumes you from it.'
+  );
+}
 
 // A claim of the session that listens for about a second.
 function listenBriefly(store: Store, ids: string[], sessionId = 's1'): Promise<CliResult> {

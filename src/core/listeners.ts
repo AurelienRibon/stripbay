@@ -5,8 +5,8 @@ import { BUSY, isAlive, type RunningSession } from './live';
 // listens on them. The process signs each ticket with its pid, so listening lasts exactly as long as it runs,
 // however it ends.
 
-// A session that stopped listening a moment ago goes on with the same stretch: a monitor ends its command
-// after 30 minutes, and the agent starts it again.
+// A session that stopped listening a moment ago goes on with the same stretch: its claim ends after 29 minutes,
+// before its monitor does, and the agent starts it again.
 const RESTART_WITHIN_MS = 10 * 60_000;
 
 // Tickets a listening process still has, and those another session took from it.

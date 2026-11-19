@@ -27,7 +27,7 @@ export async function claim(args: string[]): Promise<string | void> {
     ...JSON_OPTION,
   });
   expectPositionals('claim', positionals, 1, Infinity);
-  const timeoutMs = values.timeout === undefined ? Infinity : parseMinutes(values.timeout) * 60_000;
+  const timeoutMs = values.timeout === undefined ? null : parseMinutes(values.timeout) * 60_000;
   const store = openStore();
   const live = readLiveSessions();
   const caller = readCaller(live);

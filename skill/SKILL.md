@@ -62,10 +62,11 @@ the claim of step 1 all the same, it prints nothing and listens.
 Your `docket claim` stays open from your first minute on a ticket until it is closed, through `done` and `blocked`:
 ONE claim for all your tickets (another ticket: TaskStop it and start it again with them all). Each notification
 is something the user did, in the middle of your work too, with what to do about it on its `→` lines: do it, the
-claim keeps running. When the monitor expires (30 min), start the same command again without commenting: nothing
-is repeated. It ends by itself after 30 minutes with nothing happening while they all wait for the user, or once
-they are all closed and the user had a few minutes to add a word (an approved ticket may have more steps than its
-PR: a deploy, a check, a question): do not start it again then, the user resumes you.
+claim keeps running. It ends by itself after 29 minutes, before its monitor does, and its last line says what
+comes next. "Not over", or a monitor that expired: start the same command again without commenting, nothing is
+repeated. Any other last line means listening is over: they all wait for the user and nothing happened for 10
+minutes, or they are all closed and the user had a few minutes to add a word (an approved ticket may have more
+steps than its PR: a deploy, a check, a question). Do not start it again then, the user resumes you.
 
 Words of the user that ask for anything (a fix, a deploy, a message to draft, a folder to open, an answer), even
 on a closed ticket: the ticket goes to doing before you start (`docket status <id> doing`, unless Docket did it),
