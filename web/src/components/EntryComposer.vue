@@ -26,7 +26,7 @@ import PendingFiles from './PendingFiles.vue';
 // a send back or a request handled wakes the session that worked on it last, and a note says so. A plain
 // comment gets a second button for that, it may as well be a note that waits. On a ticket in review or closed,
 // that button also takes it back to doing, like Approve & follow up, and is blue like it: the agent woken there
-// works on it again. Images pasted are numbered after the screenshots of that ticket.
+// works on it again. Images pasted are numbered after the images of that ticket.
 const props = defineProps<{
   ticketId: string;
   submitLabel: string;

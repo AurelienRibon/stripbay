@@ -12,7 +12,7 @@ import { toggleTask } from '../lib/markdown';
 // The ticket body: rendered markdown with clickable task boxes, or a markdown editor. The draft is
 // local, so a live refresh never overwrites what is being typed, and it stays open until saved. Files
 // pasted or dropped in the editor (screenshots) are attached to the ticket when it is saved, pasted images
-// numbered after the screenshots it has (`taken`, the names of its files).
+// numbered after the images it has (`taken`, the names of its files).
 const props = defineProps<{
   ticketId: string;
   body: string;
