@@ -554,6 +554,14 @@ describe('what GitHub says of a pull request', () => {
     );
     expect((await listen(store, id)).stdout).toBe('');
   }, 30_000);
+
+  test('says nothing of a pull request with nothing to repair when the agent starts listening again', async () => {
+    const { store, host } = setup(PR_1);
+    const id = inReview(store, 'Chart', PR_1);
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]?.state).toBe('open');
+    expect((await listen(store, id)).stdout).toBe('');
+  }, 30_000);
 });
 
 describe('docket resolve', () => {

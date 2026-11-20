@@ -117,8 +117,8 @@ minute on a ticket: each action is a notification, in the middle of its work too
   happened on the ticket and the session sat idle for 15 minutes. A session Docket launched is removed from
   Claude Code after 10 (see below), and its claim with it: it is not woken up to hear that nothing happened. A
   dropped ticket ends it at once.
-- A session that starts listening again is told where its open pull requests stand: state, CI, conflict, and the
-  review threads still to resolve, whole.
+- A session that starts listening again is told where its open pull requests stand when one needs it (a red CI, a
+  conflict, review threads to resolve, whole). One that waits for nothing from it does not wake it up.
 - The process signs its tickets with its pid: the UI shows a session as listening exactly as long as it runs. On
   a ticket, a green dot that pings says an agent hears you, a coral one that an agent is or was there and hears
   nothing, an amber ping that one is stopped on you (a question, a permission prompt), a red ping that one is
