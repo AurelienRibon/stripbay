@@ -259,6 +259,7 @@ function onFocusOut(event: FocusEvent): void {
 
 .wake-note {
   padding: 0 10px 8px;
+  text-align: right;
   color: var(--ink-3);
   font-size: var(--text-xs);
 }
