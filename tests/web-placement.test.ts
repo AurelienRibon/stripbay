@@ -7,9 +7,9 @@ function spot(group: GroupKey, extra: Partial<Spot> = {}): Spot {
 }
 
 describe('list placement diff', () => {
-  test('a ticket approved moves from Needs you to Merging, then merges into Closed', () => {
-    const approved = diffPlacements(new Map([['A-1', spot('needs')]]), new Map([['A-1', spot('merging')]]));
-    expect(approved.moves).toEqual([{ id: 'A-1', from: spot('needs'), to: spot('merging') }]);
+  test('a ticket approved moves from In review to Merging, then merges into Closed', () => {
+    const approved = diffPlacements(new Map([['A-1', spot('review')]]), new Map([['A-1', spot('merging')]]));
+    expect(approved.moves).toEqual([{ id: 'A-1', from: spot('review'), to: spot('merging') }]);
     const [merged] = diffPlacements(new Map([['A-1', spot('merging')]]), new Map([['A-1', spot('closed')]])).moves;
     expect(merged && isMerge(merged)).toBe(true);
   });

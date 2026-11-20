@@ -19,7 +19,7 @@ import type {
   TicketStatus,
   TicketSummary,
 } from '../src/core/types';
-import { groupOf } from '../web/src/app/groups';
+import { GROUPS, groupOf } from '../web/src/app/groups';
 import { ciRepair, mergeProgress, prFacts, prTone, ticketMergeProgress, type Fact } from '../web/src/lib/prs';
 import { latestDelivery, sessionToWake, workingSession } from '../web/src/ticket/sessions';
 import { resumeCommand } from '../src/core/resume-rules';
@@ -117,6 +117,12 @@ describe('merge progress', () => {
     expect(ticketMergeProgress(at('doing'), STOIC)).toEqual({ label: 'Merging', tone: 'violet' });
     expect(ticketMergeProgress(at('review'), STOIC)).toBeNull();
     expect(ticketMergeProgress(at('doing'), { ...STOIC, manualMerge: true })).toBeNull();
+  });
+
+  test('work to review and work blocked on the owner sit in groups of their own, review first', () => {
+    expect(groupOf(summaryOf('STOIC-1', 'review'), STOIC)).toBe('review');
+    expect(groupOf(summaryOf('STOIC-1', 'blocked'), STOIC)).toBe('blocked');
+    expect(GROUPS.map((group) => group.key).slice(0, 2)).toEqual(['review', 'blocked']);
   });
 
   test('a conflict GitHub checks again after a push is not shown as still there', () => {

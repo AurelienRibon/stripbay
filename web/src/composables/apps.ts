@@ -28,8 +28,12 @@ export function ticketCount(app: AppWithCounts): number {
   return Object.values(app.counts).reduce((total, count) => total + count, 0);
 }
 
-// Questions, requests, work to review, and approved tickets whose pull request could not be merged, nobody
-// fixing it.
+// Work stuck on the owner, plus finished work to review.
 export function needsYouCount(app: AppWithCounts): number {
-  return app.counts.blocked + app.requests + app.counts.review + app.unmerged;
+  return stuckCount(app) + app.counts.review;
+}
+
+// Questions, requests, and approved tickets whose pull request could not be merged, nobody fixing it.
+export function stuckCount(app: AppWithCounts): number {
+  return app.counts.blocked + app.requests + app.unmerged;
 }

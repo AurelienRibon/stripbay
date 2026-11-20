@@ -2,7 +2,7 @@
 import { Bot, LayoutGrid, Mic, Plus, ScrollText, Settings, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { appOfTicketId, apps, needsYouCount, openCount } from '../composables/apps';
+import { appOfTicketId, apps, needsYouCount, openCount, stuckCount } from '../composables/apps';
 import { anthropicKeyMissing } from '../composables/anthropic';
 import { connected } from '../composables/live';
 import { useNewTicket } from '../composables/newTicket';
@@ -100,7 +100,8 @@ const litApp = computed(() =>
       >
         <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
         <span class="item-name truncate">{{ app.name }}</span>
-        <span v-if="needsYouCount(app)" class="marker" v-tooltip="`${needsYouCount(app)} need you`" />
+        <span v-if="stuckCount(app)" class="marker" v-tooltip="`${stuckCount(app)} need you`" />
+        <span v-if="app.counts.review" class="marker finished" v-tooltip="`${app.counts.review} finished, to review`" />
         <RaisedHand
           v-if="app.requests"
           class="hand"
@@ -280,6 +281,10 @@ const litApp = computed(() =>
   height: 6px;
   border-radius: 50%;
   background: var(--amber);
+}
+
+.marker.finished {
+  background: var(--violet);
 }
 
 .hand {
