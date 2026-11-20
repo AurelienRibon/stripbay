@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Download, ExternalLink, FileCode2, Link2 } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 import type { Artifact } from '../../../src/core/types';
 import { prTipOf } from '../composables/prTip';
 import { vTooltip } from '../composables/tooltip';
@@ -17,14 +17,32 @@ const reports = computed(() => props.artifacts.filter((artifact) => artifact.kin
 const others = computed(() =>
   props.artifacts.filter((artifact) => artifact.kind === 'file' || artifact.kind === 'link'),
 );
+
+// A caption spans at most 1.75 times the width of its picture, known once it loads: thin screenshots sit close.
+const imageWidths = reactive(new Map<number, number>());
+
+function measure(image: Artifact, event: Event): void {
+  imageWidths.set(image.id, (event.target as HTMLImageElement).width);
+}
+
+function widthStyle(image: Artifact): Record<string, string> | undefined {
+  const width = imageWidths.get(image.id);
+  return width ? { '--image-width': `${width}px` } : undefined;
+}
 </script>
 
 <template>
   <div class="artifacts">
     <div v-if="images.length" class="images">
-      <figure v-for="image in images" :key="image.id" class="image">
-        <button type="button" class="frame" v-tooltip="`Open ${image.name}`" @click="emit('media', image)">
-          <img :src="image.url" :alt="image.caption || image.name" loading="lazy" />
+      <figure
+        v-for="image in images"
+        :key="image.id"
+        class="image"
+        :style="widthStyle(image)"
+        v-tooltip="image.caption || `Open ${image.name}`"
+      >
+        <button type="button" class="frame" @click="emit('media', image)">
+          <img :src="image.url" :alt="image.caption || image.name" loading="lazy" @load="measure(image, $event)" />
         </button>
         <figcaption v-if="image.caption">{{ injectNonBreakingSpaces(image.caption) }}</figcaption>
       </figure>
@@ -104,6 +122,14 @@ figcaption {
 
 .image {
   max-width: 320px;
+}
+
+.image figcaption {
+  display: -webkit-box;
+  max-width: calc(var(--image-width, 180px) * 1.75);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .frame {
