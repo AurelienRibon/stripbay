@@ -75,14 +75,15 @@ const STANDING_HINT =
   'docket resolve <thread>... "<reply>". docket show <id> has the timeline.';
 
 // Where the pull requests still to merge stand now, on tickets the session knows: it starts listening again,
-// and what GitHub said meanwhile is in there. A ticket new to it is printed whole, with them.
+// and what GitHub said meanwhile is in there. Only those with something to repair: a pull request that waits
+// for nothing from the agent would wake it up for nothing. A ticket new to it is printed whole, with them.
 function prStandings(store: Store, ids: string[], live: LiveMap): string[] {
   return ids.flatMap((id) => {
     const detail = getTicketDetail(store, id, live);
     const open = { id, prs: detail.prs.filter(isRead), threads: detail.threads };
-    if (!open.prs.length) return [];
     const toRepair = open.threads.length > 0 || open.prs.some(needsRepair);
-    return [`${id} pull requests now:`, ...prLines(open).map(indent), ...(toRepair ? [hintLine(STANDING_HINT)] : [])];
+    if (!open.prs.length || !toRepair) return [];
+    return [`${id} pull requests now:`, ...prLines(open).map(indent), hintLine(STANDING_HINT)];
   });
 }
 
