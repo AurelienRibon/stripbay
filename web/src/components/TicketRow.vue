@@ -281,7 +281,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
   font-weight: 600;
 }
 
-.needs svg,
+.needs .raised-hand,
 .stalled svg {
   flex: none;
   width: 13px;
