@@ -12,7 +12,7 @@ import StatusGroup from '../app/StatusGroup.vue';
 import AppDot from '../components/AppDot.vue';
 import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
-import { apps, needsYouCount, openCount, ticketCount } from '../composables/apps';
+import { apps, openCount, stuckCount, ticketCount } from '../composables/apps';
 import { useOverlay } from '../composables/overlay';
 import { holdPage } from '../composables/pageReady';
 import { visibleAppsByKey } from '../composables/privacy';
@@ -121,7 +121,8 @@ function plural(type: TicketType): string {
         </div>
         <div v-if="app" class="summary num">
           <span>{{ openCount(app) }} open</span>
-          <span v-if="needsYouCount(app)" class="attention">{{ needsYouCount(app) }} need you</span>
+          <span v-if="app.counts.review" class="to-review">{{ app.counts.review }} in review</span>
+          <span v-if="stuckCount(app)" class="attention">{{ stuckCount(app) }} need you</span>
           <button type="button" class="btn btn-ghost btn-sm" @click="editApp.open(app.key)">
             <Pencil />
             Edit app
@@ -226,6 +227,10 @@ h1 {
   gap: 14px;
   color: var(--ink-3);
   font-weight: 500;
+}
+
+.to-review {
+  color: var(--violet);
 }
 
 .attention {

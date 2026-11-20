@@ -2,10 +2,10 @@ import type { App, TicketStatus, TicketSummary } from '../../../src/core/types';
 import { STATUSES, type Tone } from '../lib/meta';
 import { awaitingMerge, ticketMergeProgress } from '../lib/prs';
 
-// The sections of an app's ticket list: what needs the owner first, then the approved work Docket is still
-// merging, closed work folded at the bottom.
+// The sections of an app's ticket list: what needs the owner first (work to review, then work stuck on him),
+// then the approved work Docket is still merging, closed work folded at the bottom.
 
-export type GroupKey = 'needs' | 'merging' | 'doing' | 'todo' | 'backlog' | 'closed';
+export type GroupKey = 'review' | 'blocked' | 'merging' | 'doing' | 'todo' | 'backlog' | 'closed';
 
 // merging: approved tickets whose pull requests Docket has not merged yet.
 export type GroupIcon = TicketStatus | 'merging';
@@ -21,7 +21,8 @@ export interface Group {
 
 // Keyed by the union, so the compiler checks that every group has an entry. Key order is the display order.
 export const GROUP_BY_KEY: Record<GroupKey, Group> = {
-  needs: { key: 'needs', label: 'Needs you', icon: 'blocked', tone: 'amber' },
+  review: { key: 'review', label: 'In review', icon: 'review', tone: 'violet' },
+  blocked: { key: 'blocked', label: 'Blocked', icon: 'blocked', tone: 'amber' },
   merging: { key: 'merging', label: 'Merging', icon: 'merging', tone: 'violet', closing: true },
   doing: { key: 'doing', label: 'Doing', icon: 'doing', tone: 'green' },
   todo: { key: 'todo', label: 'Todo', icon: 'todo', tone: 'blue' },
@@ -32,8 +33,8 @@ export const GROUP_BY_KEY: Record<GroupKey, Group> = {
 export const GROUPS: Group[] = Object.values(GROUP_BY_KEY);
 
 const GROUP_OF_STATUS: Record<TicketStatus, GroupKey> = {
-  blocked: 'needs',
-  review: 'needs',
+  review: 'review',
+  blocked: 'blocked',
   doing: 'doing',
   todo: 'todo',
   backlog: 'backlog',
