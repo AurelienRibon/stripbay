@@ -9,7 +9,10 @@ import { terminalBlocker } from './session-actions';
 // How the owner ends a request. He did it, or says why not: Done, with a word for the agent or none. Or he
 // opens the session that made it in a terminal to allow it there, and the agent closes its request itself.
 // A request of a call auto mode refused takes his verdict instead: Allow lets that very call through.
-const props = defineProps<{ ticket: Pick<TicketDetail, 'id' | 'status' | 'sessions'>; request: TicketEvent }>();
+const props = defineProps<{
+  ticket: Pick<TicketDetail, 'id' | 'status' | 'sessions' | 'events'>;
+  request: TicketEvent;
+}>();
 
 const session = computed(
   () => props.ticket.sessions.find((candidate) => candidate.sessionId === props.request.sessionId) ?? null,

@@ -10,6 +10,7 @@ import { vTooltip } from '../composables/tooltip';
 import { wakeAgent } from '../composables/wake';
 import { addEntry, handleRequest, updateTicket } from '../lib/api';
 import { commentEntry, type WrittenComment } from '../lib/entry';
+import { artifactNames } from '../ticket/media';
 import { sessionLabel, sessionToWake } from '../ticket/sessions';
 import AttachButton from './AttachButton.vue';
 import DictateButton from './DictateButton.vue';
@@ -25,7 +26,7 @@ import PendingFiles from './PendingFiles.vue';
 // a send back or a request handled wakes the session that worked on it last, and a note says so. A plain
 // comment gets a second button for that, it may as well be a note that waits. On a ticket in review or closed,
 // that button also takes it back to doing, like Approve & follow up, and is blue like it: the agent woken there
-// works on it again.
+// works on it again. Images pasted are numbered after the images of that ticket.
 const props = defineProps<{
   ticketId: string;
   submitLabel: string;
@@ -33,7 +34,7 @@ const props = defineProps<{
   then?: TicketStatus;
   handles?: number; // id of the request sending handles
   refuseLabel?: string;
-  agentOf?: Pick<TicketDetail, 'status' | 'sessions'>; // the ticket, to wake its agent when none listens
+  agentOf?: Pick<TicketDetail, 'status' | 'sessions' | 'events'>; // the ticket, to wake its agent when none listens
   wakesWith?: string; // what wakes it, as the note says it: the send button by default
   requireText?: boolean;
   autofocus?: boolean;
@@ -45,7 +46,7 @@ const emit = defineEmits<{ done: [] }>();
 const REOPENABLE: ReadonlySet<TicketStatus> = new Set(['review', 'done', 'dropped']);
 
 const text = useDraft(() => props.ticketId, [props.submitLabel, props.handles].filter(Boolean).join(' '));
-const attachments = useAttachments();
+const attachments = useAttachments(() => artifactNames(props.agentOf?.events ?? []));
 const { pending, files, dragging } = attachments;
 const sending = ref(false);
 const focused = ref(false);

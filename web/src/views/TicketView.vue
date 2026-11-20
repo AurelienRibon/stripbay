@@ -190,6 +190,7 @@ function openArtifact(artifact: Artifact): void {
           <DescriptionBlock
             :ticket-id="ticket.id"
             :body="ticket.body"
+            :taken="artifacts.map((item) => item.artifact.name)"
             :save="(body) => save({ body })"
             :attach="attach"
           />
