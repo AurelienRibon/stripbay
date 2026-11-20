@@ -154,7 +154,7 @@ function beatClass(name: string, beat: Beat | null): string[] {
   font-weight: 600;
 }
 
-.calls svg {
+.calls .raised-hand {
   width: 12px;
   height: 12px;
 }
