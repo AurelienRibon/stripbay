@@ -100,6 +100,7 @@ const litApp = computed(() =>
       >
         <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
         <span class="item-name truncate">{{ app.name }}</span>
+        <span v-if="app.counts.doing" class="marker doing" v-tooltip="`${app.counts.doing} in progress`" />
         <span v-if="stuckCount(app)" class="marker" v-tooltip="`${stuckCount(app)} need you`" />
         <span v-if="app.counts.review" class="marker finished" v-tooltip="`${app.counts.review} finished, to review`" />
         <RaisedHand
@@ -281,6 +282,10 @@ const litApp = computed(() =>
   height: 6px;
   border-radius: 50%;
   background: var(--amber);
+}
+
+.marker.doing {
+  background: var(--green);
 }
 
 .marker.finished {
