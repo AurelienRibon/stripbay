@@ -156,7 +156,10 @@ function staying(box: HTMLElement): number {
   margin-inline: calc((100% - var(--lines-width, 100%)) / 2);
   translate: 0 calc(var(--give) / -2);
   padding: 8px 14px 8px 12px;
+  /* A toast that opens no page is a button: none of its default look. */
+  border: 0;
   border-radius: 16px;
+  background: transparent;
   color: var(--island-ink-2);
   font-size: var(--text-md);
   line-height: 20px;
