@@ -72,13 +72,13 @@ async function approve(): Promise<void> {
 interface Look {
   label: string;
   icon: LucideIcon;
-  tone: 'btn-approve' | 'btn-follow-up';
+  tone: 'btn-approve' | 'btn-agent';
 }
 
 // Approve closes the ticket, in green. Following up keeps it open for its agent, in another hue.
 function lookOf(merges: boolean, followUp: boolean, short: boolean): Look {
   if (followUp)
-    return { label: `${merges ? 'Merge' : 'Approve'} & follow up`, icon: CornerDownRight, tone: 'btn-follow-up' };
+    return { label: `${merges ? 'Merge' : 'Approve'} & follow up`, icon: CornerDownRight, tone: 'btn-agent' };
   return {
     label: merges && !short ? 'Approve & merge' : 'Approve',
     icon: merges ? GitMerge : Check,

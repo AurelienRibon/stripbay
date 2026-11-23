@@ -25,8 +25,8 @@ import PendingFiles from './PendingFiles.vue';
 // With `agentOf`, what is sent reaches the agent of the ticket even when none listens on it anymore: an answer,
 // a send back or a request handled wakes the session that worked on it last, and a note says so. A plain
 // comment gets a second button for that, it may as well be a note that waits. On a ticket in review or closed,
-// that button also takes it back to doing, like Approve & follow up, and is blue like it: the agent woken there
-// works on it again. Images pasted are numbered after the images of that ticket.
+// that button also takes it back to doing, like Approve & follow up. Images pasted are numbered after the images
+// of that ticket.
 const props = defineProps<{
   ticketId: string;
   submitLabel: string;
@@ -160,12 +160,7 @@ function onFocusOut(event: FocusEvent): void {
         <slot name="extra" />
         <!-- A disabled button shows no tooltip: the wrapper carries it. -->
         <span v-if="toWake && !answers" class="wake" v-tooltip="wakeHint">
-          <button
-            type="button"
-            :class="['btn', 'btn-sm', { 'btn-follow-up': reopens }]"
-            :disabled="!canSend"
-            @click="send(true)"
-          >
+          <button type="button" class="btn btn-sm btn-agent" :disabled="!canSend" @click="send(true)">
             {{ submitLabel }} &amp; wake agent
           </button>
         </span>
