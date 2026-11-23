@@ -5,7 +5,14 @@ import type { BytesAttachment } from '../src/core/artifacts';
 import { envFileValue } from '../src/core/config';
 import { USER } from '../src/core/context';
 import { listEvents } from '../src/core/events';
-import { applyRewrite, draftImages, finishRewrite, pendingRewrites, type TicketRewrite } from '../src/core/rewrite';
+import {
+  applyRewrite,
+  draftImages,
+  finishRewrite,
+  ownerTitles,
+  pendingRewrites,
+  type TicketRewrite,
+} from '../src/core/rewrite';
 import { createTicket, deleteTicket, getTicket, updateTicket } from '../src/core/tickets';
 import { agent, tempDir, testStore } from './helpers';
 
@@ -17,8 +24,8 @@ const REWRITE: TicketRewrite = {
   slug: ' Chart switch_Glitch ',
   tags: [],
 };
-const AUTO = { type: true, priority: true };
-const CHOSEN = { type: false, priority: false };
+const AUTO = { title: false, type: true, priority: true };
+const CHOSEN = { title: false, type: false, priority: false };
 
 describe('quick add rewrite', () => {
   test('replaces the typed line and keeps it in the timeline, with words for the branch', () => {
@@ -31,6 +38,20 @@ describe('quick add rewrite', () => {
       slug: 'chart-switch-glitch',
     });
     expect(listEvents(store, typed.id).at(-1)).toMatchObject({ kind: 'system', author: 'user', body: typed.title });
+  });
+
+  test('writes a ticket pasted without a word from its images, with no typed line in the timeline', () => {
+    const store = testStore();
+    const pasted = createTicket(store, { app: 'stoic', title: '' }, USER, [screenshot('img1.png')]);
+    const [pending] = pendingRewrites(store);
+    expect(pending?.auto).toEqual({ title: true, type: true, priority: true });
+    expect(applyRewrite(store, pasted, REWRITE, pending?.auto ?? AUTO)).toBe(true);
+    expect(getTicket(store, pasted.id).title).toBe('Chart switch glitches on phones');
+    expect(listEvents(store, pasted.id).at(-1)).toMatchObject({
+      author: 'user',
+      title: 'Written by a language model from the images attached',
+      body: '',
+    });
   });
 
   test('leaves a ticket that changed or went away meanwhile', () => {
@@ -69,7 +90,7 @@ describe('quick add rewrite', () => {
     expect(getTicket(store, chosen.id)).toMatchObject({ type: 'chore', priority: 'low' });
 
     const half = createTicket(store, { app: 'stoic', title: 'export to csv', type: 'chore' }, USER);
-    applyRewrite(store, half, REWRITE, { type: false, priority: true });
+    applyRewrite(store, half, REWRITE, { ...CHOSEN, priority: true });
     expect(getTicket(store, half.id)).toMatchObject({ type: 'chore', priority: 'high' });
   });
 
@@ -156,6 +177,15 @@ describe('pending rewrites', () => {
     expect(pendingRewrites(store).map((pending) => pending.ticket.id)).toEqual([written.id]);
   });
 
+  test('give the latest titles of the owner, once rewritten, for the language of a ticket typed without words', () => {
+    const store = testStore();
+    const titles = ['Corriger le graphique', 'Exporter en csv', 'Ajouter un mode sombre'];
+    for (const title of titles) finishRewrite(store, createTicket(store, { app: 'stoic', title }, USER).id);
+    createTicket(store, { app: 'stoic', title: 'Written by an agent' }, agent('s1'));
+    createTicket(store, { app: 'stoic', title: 'still waiting for its rewrite' }, USER);
+    expect(ownerTitles(store)).toEqual(titles.toReversed());
+  });
+
   test('keep the text an agent wrote in the timeline, rewritten by Docket', () => {
     const store = testStore();
     const written = createTicket(store, { app: 'stoic', title: 'Export', body: 'As csv' }, agent('s1'));
@@ -171,17 +201,11 @@ describe('pending rewrites', () => {
 describe('draft images', () => {
   test('are the images of the ticket a model reads, small enough for its API', () => {
     const store = testStore();
-    const image = (name: string, size: number): BytesAttachment => ({
-      type: 'bytes',
-      name,
-      data: new Uint8Array(size),
-      caption: '',
-    });
     const attached = [
-      image('error.png', 9),
-      image('logo.svg', 9),
-      image('photo.jpg', 4_000_000),
-      image('notes.txt', 9),
+      screenshot('error.png', 9),
+      screenshot('logo.svg', 9),
+      screenshot('photo.jpg', 4_000_000),
+      screenshot('notes.txt', 9),
     ];
     const ticket = createTicket(store, { app: 'stoic', title: 'fix this' }, USER, attached);
     expect(draftImages(store, ticket.id)).toEqual([{ type: 'image/png', data: new Uint8Array(9) }]);
@@ -199,3 +223,7 @@ describe('.env file', () => {
     expect(envFileValue(join(tempDir(), '.env'), 'OTHER')).toBeNull();
   });
 });
+
+function screenshot(name: string, size = 9): BytesAttachment {
+  return { type: 'bytes', name, data: new Uint8Array(size), caption: '' };
+}
