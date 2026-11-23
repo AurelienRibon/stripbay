@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { opensInTab } from '../src/core/artifact-rules';
 import { artifactKind, artifactPath } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
@@ -146,6 +147,45 @@ describe('journal', () => {
     expect(getTicket(store, id)).toMatchObject({ status: 'review', branch: 'fix/y' });
     const sessions = getTicketDetail(store, id, NO_LIVE).sessions;
     expect(sessions.find((session) => session.sessionId === 's1')).toMatchObject({ branch: 'fix/y', cwd: '/tmp' });
+  });
+
+  test('a stored file takes its type from its content: any text is plain text, a binary keeps its own', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const text = (body: string) => new TextEncoder().encode(body);
+    const files = [
+      { name: 'run.py', data: text('print("été")\n') },
+      { name: 'notes.md', data: text('# Notes') },
+      { name: 'cut.jsonl', data: Buffer.from(`${'a'.repeat(8191)}é`) }, // the é straddles the 8 KB read
+      { name: 'dump.py', data: new Uint8Array([112, 0, 1]) },
+      { name: 'sources.tgz', data: new Uint8Array([0x1f, 0x8b, 8, 0]) },
+      { name: 'plan.pdf', data: text('%PDF-1.7') },
+    ];
+    const attachments = files.map(({ name, data }) => ({ type: 'bytes' as const, name, data, caption: '' }));
+    const event = addEntry(store, id, { kind: 'progress', title: 'Files', attachments }, USER);
+    expect(event.artifacts.map((artifact) => artifact.mime)).toEqual([
+      'text/plain;charset=utf-8',
+      'text/plain;charset=utf-8',
+      'text/plain;charset=utf-8',
+      'application/octet-stream',
+      'application/octet-stream',
+      'application/pdf',
+    ]);
+    expect(event.artifacts.map((artifact) => opensInTab(artifact.mime))).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  test('a browser tab shows text, JSON, PDFs and media, not archives', () => {
+    const shown = ['text/plain;charset=utf-8', 'application/json;charset=utf-8', 'application/pdf', 'audio/mpeg'];
+    expect(shown.map(opensInTab)).toEqual([true, true, true, true]);
+    const downloaded = ['application/gzip', 'application/octet-stream', 'text/csv', 'application/jsonl', null];
+    expect(downloaded.map(opensInTab)).toEqual([false, false, false, false, false]);
   });
 
   test('artifact kinds come from the extension', () => {

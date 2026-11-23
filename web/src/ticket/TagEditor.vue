@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Plus, X } from 'lucide-vue-next';
+import { Pencil, Plus, X } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { App } from '../../../src/core/types';
 import OptionMenu from '../components/OptionMenu.vue';
@@ -8,7 +8,7 @@ import { tagColor } from '../composables/apps';
 import { useOverlay } from '../composables/overlay';
 
 // The ticket's tags as removable chips, and a menu to add one of the other tags of its app: the app settings
-// are the only place tags are made. An app without tags offers to set them up there.
+// are the only place tags are made, the menu ends on a way there. An app without tags offers to set them up there.
 const props = defineProps<{ tags: string[]; app: App }>();
 const emit = defineEmits<{ save: [tags: string[]] }>();
 
@@ -33,17 +33,24 @@ function remove(tag: string): void {
   <TagChip v-for="tag in tags" :key="tag" :name="tag" :color="tagColor(app, tag)" class="removable">
     <button type="button" :aria-label="`Remove the tag ${tag}`" @click="remove(tag)"><X /></button>
   </TagChip>
-  <OptionMenu v-if="others.length" :options="others" :model-value="null" label="Add a tag" @select="add">
+  <OptionMenu
+    v-if="app.tags.length"
+    :options="others"
+    :model-value="null"
+    label="Add a tag"
+    action="Edit tags"
+    @select="add"
+    @action="appSettings.open(app.key)"
+  >
     <template #trigger>
       <span class="add"><Plus />Tag</span>
     </template>
     <template #option="{ value }">
       <span class="swatch" :style="{ background: tagColor(app, value) }" />
     </template>
+    <template #action-icon><Pencil /></template>
   </OptionMenu>
-  <button v-else-if="!app.tags.length" type="button" class="add" @click="appSettings.open(app.key)">
-    <Plus />Set up tags
-  </button>
+  <button v-else type="button" class="add" @click="appSettings.open(app.key)"><Plus />Set up tags</button>
 </template>
 
 <style scoped>
