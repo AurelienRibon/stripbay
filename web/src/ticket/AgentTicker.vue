@@ -2,12 +2,17 @@
 import { computed } from 'vue';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import { useOverlay } from '../composables/overlay';
+import { terminal } from '../composables/terminal';
 import { vTooltip } from '../composables/tooltip';
 import { useAgentTicker } from './agentTicker';
+import OpenTerminal from './OpenTerminal.vue';
+import { terminalBlocker } from './session-actions';
 import TickerLines from './TickerLines.vue';
 
 // What the agent at work on the ticket does now, at the bottom of the timeline: the step it runs, under the three
 // before it fading out, since the last message above. A click anywhere on it opens the conversation of the agent.
+// Stopped on a prompt of its terminal, it says so right above the comment box, which it does not hear until the
+// prompt is answered, with the button that opens its terminal when Docket can.
 const { session, lines } = useAgentTicker();
 
 const conversation = useOverlay('conversation');
@@ -15,12 +20,14 @@ const openConversation = () => {
   if (session.value) conversation.open(session.value.sessionId);
 };
 const tone = computed(() => lines.value.at(-1)?.tone);
+const asking = computed(() => (tone.value === 'waiting' ? session.value : null));
+const terminalBlocked = computed(() => (asking.value ? terminalBlocker(asking.value, terminal.data.value) : null));
 </script>
 
 <template>
   <li
     v-if="lines.length"
-    :class="['ticker', tone]"
+    :class="['ticker', tone, { asks: asking }]"
     tabindex="0"
     v-tooltip="'Open the conversation of the agent'"
     @click="openConversation"
@@ -30,23 +37,45 @@ const tone = computed(() => lines.value.at(-1)?.tone);
     <span class="mark" aria-hidden="true"><ClaudeMark /></span>
     <TickerLines :lines="lines" />
   </li>
+  <li v-if="asking" class="answer-row">
+    <div class="callout">
+      <p>It asks you in its terminal, and hears no comment until you answer there.</p>
+      <OpenTerminal
+        v-if="terminalBlocked === null"
+        :session="asking"
+        :app="terminal.data.value?.chosen ?? null"
+        :blocked="null"
+        answer
+      />
+    </div>
+  </li>
 </template>
 
 <style scoped>
-.ticker {
+.ticker,
+.answer-row {
   position: relative;
   display: grid;
   grid-template-columns: 26px minmax(0, 1fr);
   gap: 14px;
   padding-bottom: var(--s4);
+}
+
+.ticker {
   cursor: pointer;
+}
+
+/* The callout under it reads as part of its last line. */
+.ticker.asks {
+  padding-bottom: 6px;
 }
 
 .ticker:focus-visible {
   border-radius: var(--radius-sm);
 }
 
-.ticker::before {
+.ticker::before,
+.answer-row::before {
   content: '';
   position: absolute;
   top: 0;
@@ -79,6 +108,21 @@ const tone = computed(() => lines.value.at(-1)?.tone);
 
 .idle .mark {
   color: var(--ink-4);
+}
+
+.callout {
+  grid-column: 2;
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 
 @keyframes breathe {
