@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { z } from 'zod';
 import { DocketError } from '../core/errors';
 import type { AgentLauncher } from '../core/launch';
+import { isAlive } from '../core/live';
 import { agentWorktree } from '../git/worktree';
 import { claudeBinary, claudeEnv } from './binary';
 import { hookSettings } from './hooks';
@@ -9,11 +10,14 @@ import { hookSettings } from './hooks';
 // Starts agents as Claude Code background sessions (`claude --bg`): they run on the owner's Claude login,
 // outlive this server, and `claude attach <id>` or `claude --resume <session id>` joins one while it works.
 // `claude stop <id>` ends one and keeps its conversation, `claude --bg --resume <session id>` continues it
-// under the same id once it is stopped, `claude rm <id>` takes it out of the list of background sessions.
+// under the same id once its process has exited, `claude rm <id>` takes it out of the list of background sessions.
 
 const TIMEOUT_MS = 30_000;
 const LISTED_WITHIN_MS = 5000;
 const LIST_EVERY_MS = 250;
+// A stopped session takes a second or two to exit, more with a long conversation.
+const ENDS_WITHIN_MS = 10_000;
+const ALIVE_EVERY_MS = 100;
 const AUTO_MODE = ['--permission-mode', 'auto'];
 // Tools of no use to a session nobody sits in front of. Their definitions would be read again at each
 // turn: close to a quarter of the context it starts with. A question goes through `docket blocked`, and Docket
@@ -49,8 +53,11 @@ export function claudeLauncher(serverUrl: string): AgentLauncher {
       await claude(['rm', jobId], homedir());
       throw new DocketError('failed', 'Claude Code started a copy of the session instead of resuming it: removed');
     },
-    async stop(jobId) {
+    // `claude stop` answers while the process still runs, and resumed before it is gone, the session would start
+    // a copy of itself.
+    async stop(jobId, pid) {
       await claude(['stop', jobId], homedir());
+      await exited(jobId, pid);
     },
     async remove(sessionId) {
       const jobId = (await listAgents(['--all'], homedir())).find((agent) => agent.sessionId === sessionId)?.id;
@@ -65,6 +72,16 @@ function startedJob(output: string): string {
     throw new DocketError('failed', `Claude Code started no background session: ${firstLine(output)}`, output);
   }
   return jobId;
+}
+
+async function exited(jobId: string, pid: number): Promise<void> {
+  const deadline = Date.now() + ENDS_WITHIN_MS;
+  while (isAlive(pid)) {
+    if (Date.now() > deadline) {
+      throw new DocketError('failed', `Claude Code stopped the session ${jobId}, but its process ${pid} still runs`);
+    }
+    await Bun.sleep(ALIVE_EVERY_MS);
+  }
 }
 
 // Whether Claude Code has the session among its background ones, running or over.

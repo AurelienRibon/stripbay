@@ -22,8 +22,8 @@ export interface AgentLauncher {
   worktree(folder: string, id: string, name: string): Promise<Worktree | null>;
   // Starts a session in `cwd` on the prompt, and resolves to its session id.
   launch(request: LaunchRequest): Promise<string>;
-  // Stops a running background session, by its job id. Its conversation is kept.
-  stop(jobId: string): Promise<void>;
+  // Stops a running background session, by its job id, once its process `pid` is gone. Its conversation is kept.
+  stop(jobId: string, pid: number): Promise<void>;
   // Continues a session that is not running, in the background and on the prompt, under the id it has.
   resume(request: ResumeRequest): Promise<void>;
   // Takes a session out of Claude Code's background sessions, stopping it if it still runs. Its conversation
@@ -96,7 +96,7 @@ export async function stopAgent(
   if (!session.live.jobId) {
     throw new DocketError('invalid', `The session "${name}" runs in a terminal, not in the background: stop it there`);
   }
-  await launcher.stop(session.live.jobId);
+  await launcher.stop(session.live.jobId, session.live.pid);
   return writeTx(store, () => {
     const at = nowIso();
     insertEvent(store, ticket.id, { kind: 'system', title: `Agent stopped: ${name}` }, USER, at);
