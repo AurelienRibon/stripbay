@@ -44,6 +44,12 @@ export function checkAttachments(attachments: Attachment[]): void {
   }
 }
 
+// The name the artifact of an attachment takes.
+export function attachmentName(attachment: Attachment): string {
+  if (attachment.type === 'link') return attachment.label || attachment.url;
+  return attachment.type === 'file' ? basename(attachment.path) : attachment.name;
+}
+
 // Copies the files into <home>/artifacts/<ticketId>/ and records them. Must run inside the event's
 // transaction; written files are removed again if recording fails.
 export function storeAttachments(
@@ -154,7 +160,7 @@ function toArtifact(row: ArtifactRow): Artifact {
 function linkValues(link: LinkAttachment): ArtifactValues {
   return {
     kind: 'link',
-    name: link.label || link.url,
+    name: attachmentName(link),
     caption: '',
     file: null,
     link: link.url,
@@ -169,7 +175,7 @@ function writeFile(
   eventId: number,
   attachment: FileAttachment | BytesAttachment,
 ): StoredFile {
-  const name = attachment.type === 'file' ? basename(attachment.path) : attachment.name;
+  const name = attachmentName(attachment);
   const dir = ticketArtifactsDir(home, ticketId);
   mkdirSync(dir, { recursive: true });
   const file = freeName(dir, `${eventId}-${sanitize(name)}`);

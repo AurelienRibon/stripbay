@@ -4,6 +4,7 @@ import {
   applyRewrite,
   draftImages,
   finishRewrite,
+  ownerTitles,
   pendingRewrites,
   typedText,
   type PendingRewrite,
@@ -28,7 +29,12 @@ export function rewriteNewTickets(ctx: ServerContext): () => void {
 // leaves the ticket as written. Both are journaled. Without a rewriter, the ticket stays as written.
 function rewriteInBackground(ctx: ServerContext, { ticket, auto }: PendingRewrite): void {
   const { name, tags } = getApp(ctx.store, ticket.app);
-  const draft = { text: typedText(ticket), type: auto.type ? null : ticket.type, author: ticket.createdBy };
+  const draft = {
+    text: auto.title ? '' : typedText(ticket), // the title stands in for the files, it was not typed
+    ownerTitles: auto.title ? ownerTitles(ctx.store) : [],
+    type: auto.type ? null : ticket.type,
+    author: ticket.createdBy,
+  };
   const offered = ticket.tags.length ? [] : tags.map((tag) => tag.name); // the tags chosen stay
   const apps = listApps(ctx.store).map((app) => ({ name: app.name, prefix: app.prefix }));
   const note = (kind: JournalKind, title: string, detail = '') =>

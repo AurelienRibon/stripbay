@@ -4,7 +4,7 @@ import { artifactPath, ticketArtifacts } from './artifacts';
 import { slugify } from './branch-name';
 import { DOCKET, USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { insertEvent } from './events';
+import { insertEvent, type EventInput } from './events';
 import { tagChangeTitle, tagNames } from './tag-rules';
 import { changeStatus, getTicket } from './tickets';
 import type { App, Author, NewTicket, Priority, Ticket, TicketType } from './types';
@@ -13,13 +13,14 @@ import { parseStringList } from './validate';
 // A new ticket, to turn into a proper one: most often a few words typed in a hurry in the quick add bar,
 // sometimes a ticket an agent wrote with `docket add`.
 export interface TicketDraft {
-  text: string;
+  text: string; // empty when the author pasted images alone, the ticket is what they show
   type: TicketType | null; // null when its creator left it on auto
   author: Author; // who wrote the text
   app: Pick<App, 'name'>;
   tags: string[]; // the app's tags the model may pick, none when its creator already chose some
   apps: Pick<App, 'name' | 'prefix'>[]; // every app, whose ticket ids the text may cite, dictated without their hyphen
   images: DraftImage[]; // pasted with the text, often what it is about: "fix this" over a screenshot of an error
+  ownerTitles: string[]; // without text, the owner's latest titles: the language to write the ticket in
 }
 
 // An image of the ticket, in a format the model reads.
@@ -42,6 +43,7 @@ export interface TicketRewrite {
 
 // The settings the creator left on auto: the model picks them, the others keep the creator's choice.
 export interface AutoFields {
+  title: boolean; // nothing typed, only files: the model writes the ticket from its images
   type: boolean;
   priority: boolean;
 }
@@ -58,12 +60,18 @@ export type TicketRewriter = (draft: TicketDraft) => Promise<TicketRewrite | nul
 const MAX_TITLE_LENGTH = 120;
 const MAX_IMAGES = 20; // beyond, the API refuses large images
 const MAX_IMAGE_BYTES = 3_750_000; // the API takes 5 MB per image, counted in base64
-const AUTO_FIELDS = ['type', 'priority'] as const;
+const AUTO_FIELDS = ['title', 'type', 'priority'] as const;
+const OWNER_TITLES = 5;
 
 // Every new ticket waits for its rewrite, whoever created it and however: the server rewrites what waits
 // (server/rewrite.ts). Stored as the settings left on auto.
-export function pendingRewriteOf(input: Pick<NewTicket, 'type' | 'priority'>): string {
-  return JSON.stringify(AUTO_FIELDS.filter((field) => input[field] === undefined));
+export function pendingRewriteOf(input: Pick<NewTicket, 'title' | 'type' | 'priority'>): string {
+  const auto: AutoFields = {
+    title: !input.title.trim(),
+    type: input.type === undefined,
+    priority: input.priority === undefined,
+  };
+  return JSON.stringify(AUTO_FIELDS.filter((field) => auto[field]));
 }
 
 // The tickets waiting for their rewrite, oldest first.
@@ -77,7 +85,7 @@ export function pendingRewrites(store: Store): PendingRewrite[] {
     const auto = parseStringList(row.pending_rewrite);
     return {
       ticket: getTicket(store, row.id),
-      auto: { type: auto.includes('type'), priority: auto.includes('priority') },
+      auto: { title: auto.includes('title'), type: auto.includes('type'), priority: auto.includes('priority') },
     };
   });
 }
@@ -94,6 +102,17 @@ export function draftImages(store: Store, ticketId: string): DraftImage[] {
     .slice(0, MAX_IMAGES);
 }
 
+// The titles of the owner's latest tickets, rewritten: they are in the language the owner writes in.
+export function ownerTitles(store: Store): string[] {
+  return store.db
+    .query<{ title: string }, [number]>(
+      `SELECT title FROM tickets WHERE created_by = 'user' AND pending_rewrite IS NULL
+       ORDER BY created_at DESC, seq DESC LIMIT ?`,
+    )
+    .all(OWNER_TITLES)
+    .map((row) => row.title);
+}
+
 // The rewrite is over, applied or not: a failure leaves the ticket as written.
 export function finishRewrite(store: Store, id: string): void {
   store.db.query('UPDATE tickets SET pending_rewrite = NULL WHERE id = ?').run(id);
@@ -106,7 +125,7 @@ export function applyRewrite(store: Store, typed: Ticket, rewrite: TicketRewrite
   return writeTx(store, () => {
     const at = nowIso();
     keepSlug(store, typed, rewrite.slug);
-    const reworded = reword(store, typed, rewrite, at);
+    const reworded = reword(store, typed, rewrite, auto, at);
     const classified = classify(store, typed, rewrite, auto, at);
     const tagged = tag(store, typed, rewrite.tags, at);
     return reworded || classified || tagged;
@@ -127,7 +146,7 @@ function keepSlug(store: Store, typed: Ticket, slug: string): void {
 }
 
 // The text as written stays in the timeline.
-function reword(store: Store, typed: Ticket, rewrite: TicketRewrite, at: string): boolean {
+function reword(store: Store, typed: Ticket, rewrite: TicketRewrite, auto: AutoFields, at: string): boolean {
   const title = rewrite.title.trim();
   const body = rewrite.body.trim();
   if (!title || title.length > MAX_TITLE_LENGTH) return false;
@@ -136,14 +155,14 @@ function reword(store: Store, typed: Ticket, rewrite: TicketRewrite, at: string)
     .query('UPDATE tickets SET title = ?, body = ? WHERE id = ? AND title = ? AND body = ?')
     .run(title, body, typed.id, typed.title, typed.body);
   if (!changes) return false;
-  const byOwner = typed.createdBy === 'user';
-  const event = {
-    kind: 'system',
-    title: byOwner ? REWRITTEN_TYPED : REWRITTEN_WRITTEN,
-    body: typedText(typed),
-  } as const;
-  insertEvent(store, typed.id, event, byOwner ? USER : DOCKET, at);
+  insertEvent(store, typed.id, rewordedEvent(typed, auto), typed.createdBy === 'user' ? USER : DOCKET, at);
   return true;
+}
+
+function rewordedEvent(typed: Ticket, auto: AutoFields): EventInput {
+  if (auto.title) return { kind: 'system', title: WRITTEN_FROM_IMAGES };
+  const title = typed.createdBy === 'user' ? REWRITTEN_TYPED : REWRITTEN_WRITTEN;
+  return { kind: 'system', title, body: typedText(typed) };
 }
 
 function classify(store: Store, typed: Ticket, rewrite: TicketRewrite, auto: AutoFields, at: string): boolean {
@@ -181,7 +200,8 @@ function shelveIdea(store: Store, id: string, at: string): void {
   if (ticket.status === 'todo') changeStatus(store, ticket, 'backlog', DOCKET, at);
 }
 
-// The UI appends "by you" to the first.
+// The UI appends "by you" to the first two.
+const WRITTEN_FROM_IMAGES = 'Written by a language model from the images attached';
 const REWRITTEN_TYPED = 'Rewritten by a language model from the line typed';
 const REWRITTEN_WRITTEN = 'Rewritten by a language model from the text the agent wrote';
 const PICKED = 'Picked by a language model from the ticket as written';
