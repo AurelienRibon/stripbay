@@ -7,6 +7,7 @@ import AttachButton from './AttachButton.vue';
 import ClassifyPicker from './ClassifyPicker.vue';
 import DictateButton from './DictateButton.vue';
 import PendingFiles from './PendingFiles.vue';
+import SteadyLabel from './SteadyLabel.vue';
 import { useAttachments } from '../composables/attachments';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
@@ -116,8 +117,9 @@ function onEnter(event: KeyboardEvent): void {
       <ClassifyPicker v-model:type="type" v-model:priority="priority" />
       <AgentPicker v-model="agent" @picked="focus" />
       <button type="submit" class="btn btn-sm btn-primary" :disabled="!ready">
-        <template v-if="agent">Start <ArrowRight /></template>
-        <template v-else>Add <CornerDownLeft /></template>
+        <SteadyLabel :label="agent ? 'Start' : 'Add'" :labels="['Add', 'Start']" />
+        <ArrowRight v-if="agent" />
+        <CornerDownLeft v-else />
       </button>
     </div>
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />

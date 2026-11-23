@@ -1,18 +1,25 @@
 <script setup lang="ts">
 import { Play } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
-import { AGENT_MODEL_NAMES, type AgentLaunch } from '../../../src/core/types';
+import { AGENT_EFFORTS, AGENT_MODEL_NAMES, AGENT_MODELS, type AgentLaunch } from '../../../src/core/types';
 import { vTooltip } from '../composables/tooltip';
 import { storeChoice, storedChoice } from '../lib/agent-choice';
 import { EFFORT_LABELS, modelTone, setupLabel } from '../lib/agent-setup';
 import AgentSetup from '../ticket/AgentSetup.vue';
 import CardPopover from './CardPopover.vue';
+import SteadyLabel from './SteadyLabel.vue';
 
 // The agent the server launches on the ticket being added, once a language model has rewritten it. None unless
 // one is picked: the card on the chip starts from the one picked, else from the last setup launched. `picked`: the
 // card closed on a choice (a preset clicked is one), the add bar takes the focus back so Enter adds the ticket.
 const agent = defineModel<AgentLaunch | null>({ required: true });
 const emit = defineEmits<{ picked: [] }>();
+
+// Every label the chip can show, so picking an agent does not resize it.
+const CHIP_LABELS = [
+  'No agent',
+  ...AGENT_MODELS.flatMap((model) => AGENT_EFFORTS.map((effort) => setupLabel({ model, effort }))),
+];
 
 const draft = ref(storedChoice());
 const title = computed(() =>
@@ -51,7 +58,7 @@ function clear(close: () => void): void {
         v-tooltip="title"
         @click="open(toggle)"
       >
-        <Play />{{ agent ? setupLabel(agent) : 'No agent' }}
+        <SteadyLabel :label="agent ? setupLabel(agent) : 'No agent'" :labels="CHIP_LABELS"><Play /></SteadyLabel>
       </button>
     </template>
     <template #default="{ close }">

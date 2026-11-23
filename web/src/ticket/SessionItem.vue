@@ -29,7 +29,8 @@ import StopAgent from './StopAgent.vue';
 // driving it in the background (the agent, and the ticket it holds), deleting it. Each tooltip says what happens
 // behind the button; one that cannot run is greyed out, its tooltip says why. A long name wraps. Its branch and
 // folder are left to the ticket's Branch section and the conversation's header. The session at work on the ticket
-// shows what it does now, as at the bottom of the timeline.
+// shows what it does now, as at the bottom of the timeline. Stopped on a prompt of its terminal, it hears nothing
+// until it is answered there: the button that opens its terminal moves up under its state, to stand out.
 const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
 
 const command = computed(() => resumeCommand(props.session));
@@ -38,6 +39,8 @@ const apiError = computed(() => props.session.live?.apiError ?? null);
 const blockers = computed(() => sessionBlockers(props.ticket, props.session, terminal.data.value));
 const resumable = computed(() => blockers.value.resume === null);
 const presence = computed(() => sessionPresence(props.session));
+const asking = computed(() => presence.value === 'needs-you');
+const answerHere = computed(() => asking.value && blockers.value.terminal === null);
 const setup = computed(() => props.session.live?.setup ?? null);
 const context = computed(() => props.session.live?.context ?? null);
 const conversation = useOverlay('conversation');
@@ -78,10 +81,18 @@ const copyHint = computed(
           <RetryAgent :session="session" :api-error="apiError" :blocked="blockers.retry" />
         </div>
       </div>
-      <p v-if="session.listening" class="hears">Listening: your comments reach it</p>
+      <p v-if="asking" class="hears asking">It asks you in its terminal: comments wait</p>
+      <p v-else-if="session.listening" class="hears">Listening: your comments reach it</p>
       <p v-else-if="session.live" class="hears deaf">Not listening: your comments wait</p>
     </div>
     <CardTicker v-if="atWork" />
+    <OpenTerminal
+      v-if="answerHere"
+      :session="session"
+      :app="terminal.data.value?.chosen ?? null"
+      :blocked="null"
+      answer
+    />
     <div class="actions">
       <hr />
       <button
@@ -93,7 +104,12 @@ const copyHint = computed(
         <MessageSquareText />
         See conversation
       </button>
-      <OpenTerminal :session="session" :app="terminal.data.value?.chosen ?? null" :blocked="blockers.terminal" />
+      <OpenTerminal
+        v-if="!answerHere"
+        :session="session"
+        :app="terminal.data.value?.chosen ?? null"
+        :blocked="blockers.terminal"
+      />
       <CopyButton :text="command" label="Copy terminal command" :hint="copyHint" />
       <hr />
       <ResumeAgent :session="session" :blocked="blockers.resume" />
@@ -204,6 +220,10 @@ const copyHint = computed(
 
 .hears.deaf {
   color: var(--coral);
+}
+
+.hears.asking {
+  color: var(--amber);
 }
 
 .model {
