@@ -1,5 +1,18 @@
-import { constants, copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, extname, join } from 'node:path';
+import { opensInTab, PLAIN_TEXT } from './artifact-rules';
 import type { Store } from './db';
 import { DocketError } from './errors';
 import type { Artifact, ArtifactKind } from './types';
@@ -10,6 +23,8 @@ export type Attachment = FileAttachment | BytesAttachment | LinkAttachment;
 export type FileAttachment = { type: 'file'; path: string; caption: string };
 export type BytesAttachment = { type: 'bytes'; name: string; data: Uint8Array; caption: string };
 export type LinkAttachment = { type: 'link'; url: string; label: string };
+
+const TEXT_SNIFF_BYTES = 8192;
 
 const KIND_BY_EXTENSION: ReadonlyMap<string, ArtifactKind> = new Map([
   ...['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'].map((ext) => [ext, 'image'] as const),
@@ -96,6 +111,13 @@ export function artifactKind(fileName: string): ArtifactKind {
   return KIND_BY_EXTENSION.get(extname(fileName).slice(1).toLowerCase()) ?? 'file';
 }
 
+// The type a stored file is served with: the one of its extension when a browser tab shows it, plain text
+// for any other text (code, Markdown, CSV, JSONL...) so that it shows too, whatever its extension.
+export function artifactMime(path: string): string {
+  const type = Bun.file(path).type;
+  return opensInTab(type) || !isUtf8Text(path) ? type : PLAIN_TEXT;
+}
+
 interface ArtifactRow {
   id: number;
   event_id: number;
@@ -156,7 +178,7 @@ function writeFile(
   else writeFileSync(path, attachment.data);
   const { size } = statSync(path);
   const kind = artifactKind(name);
-  return { kind, name, caption: attachment.caption, file, link: null, mime: Bun.file(path).type, size, path };
+  return { kind, name, caption: attachment.caption, file, link: null, mime: artifactMime(path), size, path };
 }
 
 function insertArtifact(store: Store, ticketId: string, eventId: number, values: ArtifactValues, at: string): void {
@@ -195,6 +217,22 @@ function freeName(dir: string, wanted: string): string {
   let candidate = wanted;
   for (let n = 2; existsSync(join(dir, candidate)); n++) candidate = `${stem}-${n}${ext}`;
   return candidate;
+}
+
+// Text when its first bytes are valid UTF-8 without NUL, the way git tells text from binary.
+function isUtf8Text(path: string): boolean {
+  const head = new Uint8Array(TEXT_SNIFF_BYTES);
+  const fd = openSync(path, 'r');
+  try {
+    const bytes = head.subarray(0, readSync(fd, head));
+    if (bytes.includes(0)) return false;
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: true }); // a character cut at the end is fine
+    return true;
+  } catch {
+    return false;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function isFile(path: string): boolean {

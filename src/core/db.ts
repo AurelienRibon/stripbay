@@ -10,7 +10,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 22;
+const SCHEMA_VERSION = 23;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -19,6 +19,14 @@ const LEGACY_PR_URL = `pr_url GLOB 'https://*/*/*/pull/[0-9]*' AND pr_url NOT GL
 
 // The tag colors by index, as a table: (column1 index, column2 color).
 const TAG_PALETTE = `(VALUES ${TAG_COLORS.map((color, index) => `(${index}, '${color}')`).join(', ')})`;
+
+// Files stored with the type of their extension, which browsers download, while they hold text.
+const TEXT_NAMES = [
+  ...['md', 'markdown', 'csv', 'tsv', 'py', 'jsonl', 'ndjson', 'yaml', 'yml', 'toml', 'sh', 'sql', 'diff', 'patch'],
+  ...['ts', 'tsx', 'js', 'mjs', 'vue', 'css', 'scss', 'go', 'rb', 'rs', 'java', 'c', 'h', 'xml', 'cfg', 'env', 'lock'],
+]
+  .map((ext) => `name LIKE '%.${ext}'`)
+  .join(' OR ');
 
 // Upgrades from the previous version, by version number. Version 1 is the first released schema.
 const UPGRADES: Record<number, string[]> = {
@@ -185,6 +193,8 @@ const UPGRADES: Record<number, string[]> = {
     'ALTER TABLE denied_calls ADD COLUMN explanation TEXT',
     'ALTER TABLE denied_calls ADD COLUMN explaining INTEGER NOT NULL DEFAULT 0',
   ],
+  // New files take their type from their content (artifactMime): stored text files open in a tab as plain text.
+  23: [`UPDATE artifacts SET mime = 'text/plain;charset=utf-8' WHERE kind = 'file' AND (${TEXT_NAMES})`],
 };
 
 export function openStore(home: string = docketHome()): Store {
