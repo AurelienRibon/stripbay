@@ -1,4 +1,4 @@
-import type { TicketSession, TicketStatus } from './types';
+import type { LiveState, TicketSession, TicketStatus } from './types';
 
 // Rules about resuming a session that need no database: shared by the server and the web UI.
 
@@ -21,7 +21,7 @@ export function resumeBlocker(
   const { live } = session;
   if (!live) return null;
   if (!live.jobId) return 'runs in a terminal, not in the background: tell it there';
-  if (MID_TURN.has(live.status)) return 'is in the middle of a turn';
+  if (isMidTurn(live)) return 'is in the middle of a turn';
   if (session.listening && !live.apiError) return 'is listening already';
   return null;
 }
@@ -29,6 +29,10 @@ export function resumeBlocker(
 // The command that resumes the session by hand, from its folder. It joins one still running in the background.
 export function resumeCommand(session: Pick<TicketSession, 'cwd' | 'sessionId'>): string {
   return `cd ${shellQuote(session.cwd)} && claude --resume ${shellQuote(session.sessionId)}`;
+}
+
+export function isMidTurn(live: Pick<LiveState, 'status'>): boolean {
+  return MID_TURN.has(live.status);
 }
 
 // A session running in a terminal is in front of its owner already: a second terminal would run a copy of it.
