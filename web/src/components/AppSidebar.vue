@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bot, LayoutGrid, Mic, Plus, ScrollText, Settings, TriangleAlert } from 'lucide-vue-next';
+import { Bot, LayoutGrid, Mic, Pencil, Plus, ScrollText, Settings, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { appOfTicketId, apps, needsYouCount, openCount, stuckCount } from '../composables/apps';
@@ -22,6 +22,7 @@ import UpdateNotice from './UpdateNotice.vue';
 const route = useRoute();
 const newTicket = useNewTicket();
 const newApp = useOverlay('new-app');
+const editApp = useOverlay('edit-app');
 
 const totalNeedsYou = computed(() => visibleApps.value.reduce((sum, app) => sum + needsYouCount(app), 0));
 const currentApp = computed(() => (route.name === 'app' ? String(route.params.appKey) : null));
@@ -90,26 +91,34 @@ const litApp = computed(() =>
         </div>
       </template>
       <p v-else-if="apps.data.value && !visibleApps.length" class="hint">No apps yet.</p>
-      <RouterLink
-        v-for="app in visibleApps"
-        :key="app.key"
-        :to="`/a/${app.key}`"
-        class="item"
-        :class="{ active: app.key === litApp }"
-        v-tooltip="app.name"
-      >
-        <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
-        <span class="item-name truncate">{{ app.name }}</span>
-        <span v-if="app.counts.doing" class="marker doing" v-tooltip="`${app.counts.doing} in progress`" />
-        <span v-if="stuckCount(app)" class="marker" v-tooltip="`${stuckCount(app)} need you`" />
-        <span v-if="app.counts.review" class="marker finished" v-tooltip="`${app.counts.review} finished, to review`" />
-        <RaisedHand
-          v-if="app.requests"
-          class="hand"
-          v-tooltip="`${app.requests} ${app.requests === 1 ? 'request' : 'requests'} waiting on you`"
-        />
-        <span class="count num">{{ openCount(app) || '' }}</span>
-      </RouterLink>
+      <div v-for="app in visibleApps" :key="app.key" class="app-row">
+        <RouterLink :to="`/a/${app.key}`" class="item" :class="{ active: app.key === litApp }" v-tooltip="app.name">
+          <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
+          <span class="item-name truncate">{{ app.name }}</span>
+          <span v-if="app.counts.doing" class="marker doing" v-tooltip="`${app.counts.doing} in progress`" />
+          <span v-if="stuckCount(app)" class="marker" v-tooltip="`${stuckCount(app)} need you`" />
+          <span
+            v-if="app.counts.review"
+            class="marker finished"
+            v-tooltip="`${app.counts.review} finished, to review`"
+          />
+          <RaisedHand
+            v-if="app.requests"
+            class="hand"
+            v-tooltip="`${app.requests} ${app.requests === 1 ? 'request' : 'requests'} waiting on you`"
+          />
+          <span class="count num">{{ openCount(app) || '' }}</span>
+        </RouterLink>
+        <button
+          type="button"
+          class="app-edit"
+          v-tooltip="'Edit app'"
+          :aria-label="`Edit ${app.name}`"
+          @click="editApp.open(app.key)"
+        >
+          <Pencil />
+        </button>
+      </div>
     </nav>
 
     <div class="bottom">
@@ -242,7 +251,8 @@ const litApp = computed(() =>
   transition: background-color 150ms var(--ease-out);
 }
 
-.item:hover {
+.item:hover,
+.app-row:hover > .item:not(.active) {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--ink);
 }
@@ -273,8 +283,56 @@ const litApp = computed(() =>
 }
 
 .count {
+  min-width: 20px;
   color: var(--ink-3);
   font-size: var(--text-sm);
+  text-align: right;
+  transition: opacity 120ms var(--ease-out);
+}
+
+/* An app of the list: its link, and its Edit app button, shown in place of the count while the row is
+   hovered or the button focused. */
+.app-row {
+  position: relative;
+}
+
+.app-edit {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  opacity: 0;
+  translate: 0 -50%;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.app-row:hover .app-edit,
+.app-edit:focus-visible {
+  opacity: 1;
+}
+
+.app-row:hover .count,
+.app-row:has(.app-edit:focus-visible) .count {
+  opacity: 0;
+}
+
+.app-edit:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+
+.app-edit svg {
+  width: 14px;
+  height: 14px;
 }
 
 .marker {
