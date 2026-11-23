@@ -201,10 +201,9 @@ describe('stop', () => {
     expect(getTicketDetail(store, id, NO_LIVE).status).toBe('doing');
   });
 
-  test('before the ticket is deleted, stops its background sessions and takes them out of Claude Code', async () => {
+  test('before the ticket is deleted, takes its background sessions out of Claude Code', async () => {
     const { store, launcher, id, live } = await launched();
     await removeAgents(store, launcher, id, live);
-    expect(launcher.stopped).toEqual(['job1']);
     expect(launcher.removed).toEqual(['s1']);
   });
 
@@ -212,7 +211,6 @@ describe('stop', () => {
     const { store, launcher, id } = await launched();
     await removeAgents(store, launcher, id, liveMap({ sessionId: 's1', name: 'stoic - chart' }));
     await removeAgents(store, launcher, id, NO_LIVE);
-    expect(launcher.stopped).toEqual([]);
     expect(launcher.removed).toEqual([]);
   });
 });

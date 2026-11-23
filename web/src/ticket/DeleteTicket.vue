@@ -38,8 +38,7 @@ async function remove(): Promise<void> {
 
 // Who stops, what is kept of them, and the other ticket one of them leaves.
 function agentsNote(sessions: TicketSession[]): string {
-  const kept =
-    sessions.length > 1 ? 'their conversations and worktrees are kept' : 'its conversation and worktree are kept';
+  const kept = sessions.length > 1 ? 'their conversations are kept' : 'its conversation is kept';
   const elsewhere = sessions
     .filter((session) => session.claimedElsewhere)
     .map((session) => ` ${sessionLabel(session)} holds another ticket too, and stops there as well.`);

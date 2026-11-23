@@ -106,15 +106,13 @@ export async function stopAgent(
   });
 }
 
-// Stops the sessions at work on the ticket in the background and takes them out of Claude Code's list, before the
+// Takes the sessions at work on the ticket in the background out of Claude Code, which stops them, before the
 // ticket is deleted: nothing would be left to drive them from. Their conversation is kept. One in a terminal is
 // left to the owner, who sits in front of it.
 export async function removeAgents(store: Store, launcher: AgentLauncher, ref: string, live: LiveMap): Promise<void> {
   const ticket = getTicket(store, ref);
   for (const session of ticketSessions(store, ticket.id, live)) {
-    if (!session.live?.jobId) continue;
-    await launcher.stop(session.live.jobId, session.live.pid);
-    await launcher.remove(session.sessionId);
+    if (session.live?.jobId) await launcher.remove(session.sessionId);
   }
 }
 
