@@ -10,7 +10,6 @@ import { addEntry } from '../src/core/journal';
 import type { TicketDraft, TicketRewriter } from '../src/core/rewrite';
 import type {
   App,
-  App,
   AppWithCounts,
   EventBrief,
   JournalPage,
