@@ -146,9 +146,12 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     name: 'air-uuid-migration',
     app: 'airbuilding',
     branch: 'chore/tenant-uuids',
-    live: 'idle',
+    live: 'shell',
     setup: { model: 'claude-sonnet-5-5', effort: 'medium' },
     context: 120_000,
+    listening: true,
+    stoppedOn:
+      'API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it persists, check https://status.claude.com.',
   },
   'air-dates': { name: 'air-dates', app: 'airbuilding', branch: 'fix/lease-dates' },
   'loto-stats': {
