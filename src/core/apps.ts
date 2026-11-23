@@ -123,8 +123,9 @@ export function createApp(store: Store, input: NewApp): App {
   const appCount = store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM apps').get()?.n ?? 0;
   store.db
     .query(
-      `INSERT INTO apps (key, name, prefix, color, paths, private, manual_merge, tags, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO apps (key, name, prefix, color, paths, private, manual_merge, tags, agent_instructions,
+         agent_permissions, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       key,
@@ -135,6 +136,8 @@ export function createApp(store: Store, input: NewApp): App {
       input.private ? 1 : 0,
       input.manualMerge ? 1 : 0,
       JSON.stringify(checkTags(colorTags(tagNames(input.tags ?? []), []), [])),
+      (input.agentInstructions ?? '').trim(),
+      JSON.stringify(permissionRules(input.agentPermissions ?? [])),
       nowIso(),
     );
   return getApp(store, key);
@@ -157,12 +160,15 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
       private: patch.private ?? app.private,
       manualMerge: patch.manualMerge ?? app.manualMerge,
       tags: retag?.tags ?? app.tags,
+      agentInstructions: patch.agentInstructions?.trim() ?? app.agentInstructions,
+      agentPermissions:
+        patch.agentPermissions === undefined ? app.agentPermissions : permissionRules(patch.agentPermissions),
     };
     const seqs = renameApp(store, app, next);
     store.db
       .query(
         `UPDATE apps SET key = ?, prefix = ?, name = ?, color = ?, paths = ?, private = ?,
-           manual_merge = ?, tags = ? WHERE key = ?`,
+           manual_merge = ?, tags = ?, agent_instructions = ?, agent_permissions = ? WHERE key = ?`,
       )
       .run(
         next.key,
@@ -173,6 +179,8 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
         next.private ? 1 : 0,
         next.manualMerge ? 1 : 0,
         JSON.stringify(next.tags),
+        next.agentInstructions,
+        JSON.stringify(next.agentPermissions),
         app.key,
       );
     if (retag) retagTickets(store, next.key, retag);
@@ -283,6 +291,8 @@ interface AppRow {
   private: number;
   manual_merge: number;
   tags: string;
+  agent_instructions: string;
+  agent_permissions: string;
   next_seq: number;
   created_at: string;
 }
@@ -297,6 +307,8 @@ function toApp(row: AppRow): App {
     private: row.private === 1,
     manualMerge: row.manual_merge === 1,
     tags: parseAppTags(row.tags),
+    agentInstructions: row.agent_instructions,
+    agentPermissions: parseStringList(row.agent_permissions),
     createdAt: row.created_at,
   };
 }
@@ -359,6 +371,12 @@ function checkTags(tags: AppTag[], current: AppTag[]): AppTag[] {
 }
 
 const TAG_NAME = /^[\p{Ll}\p{N}][\p{Ll}\p{N}._-]{0,23}$/u;
+
+// One rule per entry, each on a single line: blank ones and repeats go.
+function permissionRules(rules: string[]): string[] {
+  const lines = rules.flatMap((rule) => rule.split('\n')).map((line) => line.trim());
+  return [...new Set(lines.filter(Boolean))];
+}
 
 function checkColor(value: string): string {
   const color = value.trim().toLowerCase();

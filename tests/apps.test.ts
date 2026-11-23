@@ -137,6 +137,24 @@ describe('apps', () => {
     ]);
   });
 
+  test('keep what the owner tells their agents, and what he allows them one rule per line', () => {
+    const store = openStore(tempDir());
+    const app = createApp(store, { key: 'air', name: 'Air', prefix: 'AB', agentPermissions: [' Deploy staging '] });
+    expect(app).toMatchObject({ agentInstructions: '', agentPermissions: ['Deploy staging'] });
+    const rules = ['Deploy staging\n\n  Restart pm2 on the test server', 'Deploy staging', '  '];
+    const edited = updateApp(store, 'air', { agentInstructions: '  Use bun.\n', agentPermissions: rules });
+    expect(edited).toMatchObject({
+      agentInstructions: 'Use bun.',
+      agentPermissions: ['Deploy staging', 'Restart pm2 on the test server'],
+    });
+    expect(updateApp(store, 'air', { name: 'Air 2' })).toMatchObject({ agentInstructions: 'Use bun.' });
+    const { id } = createTicket(store, { app: 'air', title: 't' }, USER);
+    expect(getTicketDetail(store, id, NO_LIVE)).toMatchObject({
+      agentInstructions: 'Use bun.',
+      agentPermissions: ['Deploy staging', 'Restart pm2 on the test server'],
+    });
+  });
+
   test('count tickets per status', () => {
     const store = testStore();
     createTicket(store, { app: 'stoic', title: 'a' }, USER);

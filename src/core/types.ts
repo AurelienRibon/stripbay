@@ -74,6 +74,8 @@ export interface App {
   private: boolean; // left out of the web UI while it hides private apps (screenshots)
   manualMerge: boolean; // the owner merges pull requests on GitHub himself: Docket never merges them
   tags: AppTag[]; // the only tags its tickets may carry
+  agentInstructions: string; // what the owner tells every agent on its tickets, printed with each ticket
+  agentPermissions: string[]; // what agents may do without asking: auto mode rules of the sessions Docket launches
   createdAt: string;
 }
 
@@ -106,6 +108,8 @@ export interface NewApp {
   private?: boolean;
   manualMerge?: boolean;
   tags?: string[];
+  agentInstructions?: string;
+  agentPermissions?: string[];
 }
 
 // Body of PATCH /api/apps/:key. A new prefix renames the app's tickets, their former ids still find them.
@@ -118,6 +122,8 @@ export interface AppPatch {
   private?: boolean;
   manualMerge?: boolean;
   tags?: TagEdit[]; // the whole list: a tag still there keeps its color, a tag gone leaves the tickets
+  agentInstructions?: string;
+  agentPermissions?: string[];
 }
 
 // A tag of the list an app is given. `from`: the name it had, when it is renamed: it keeps its color, and its
@@ -189,6 +195,8 @@ export interface TicketSummary extends Ticket {
 
 export interface TicketDetail extends Ticket {
   appTags: string[]; // the tags its app allows
+  agentInstructions: string; // of its app
+  agentPermissions: string[]; // of its app
   events: TicketEvent[]; // oldest first
   sessions: TicketSession[];
   prs: PullRequest[]; // oldest link first

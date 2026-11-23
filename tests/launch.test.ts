@@ -65,6 +65,25 @@ describe('launch', () => {
     ]);
   });
 
+  test('gives the agent what the owner set for the agents of the app: instructions to read, permissions for auto mode', async () => {
+    const { store } = storeWithFolder();
+    const launcher = fakeLauncher();
+    const instructions = 'Run bun run check before each commit.\n\nNever touch the billing tables.';
+    updateApp(store, 'stoic', { agentInstructions: instructions, agentPermissions: ['Deploy staging'] });
+    const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart', body: 'It glitches on phones.' }, USER);
+    await launchAgent(store, launcher, id, OPUS, () => NO_LIVE);
+    expect(launcher.requests).toMatchObject([{ permissions: ['Deploy staging'] }]);
+    const prompt = launcher.requests[0]?.prompt ?? '';
+    expect(prompt).toContain(
+      'It glitches on phones.\n\n' +
+        'Instructions of the owner for every stoic ticket:\n' +
+        '    Run bun run check before each commit.\n    \n    Never touch the billing tables.\n\n' +
+        'Allowed on every stoic ticket, without asking:\n' +
+        '    - Deploy staging\n\n' +
+        'Timeline',
+    );
+  });
+
   test('starts in the folder of the app when it is in no git repository', async () => {
     const { store, folder } = storeWithFolder();
     const launcher = fakeLauncher();
@@ -234,6 +253,7 @@ describe('resume', () => {
           `/docket Docket resumed you on ${id}, ${other.id}: you had stopped listening, or your last turn was cut ` +
           `short. Run \`docket claim ${id} ${other.id}\` with the Monitor tool again, then carry on where you ` +
           'stopped, or keep listening if nothing was left to do.',
+        permissions: [],
       },
     ]);
     expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)).toMatchObject({

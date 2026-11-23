@@ -57,6 +57,8 @@ function ticket(id: string, status: TicketStatus, updatedAt: string, events: Tic
     updatedAt,
     closedAt: null,
     appTags: [],
+    agentInstructions: '',
+    agentPermissions: [],
     events,
     sessions: [],
     prs: [],

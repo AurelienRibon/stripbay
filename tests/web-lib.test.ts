@@ -328,6 +328,8 @@ const STOIC: App = {
   private: false,
   manualMerge: false,
   tags: [],
+  agentInstructions: '',
+  agentPermissions: [],
   createdAt: '2026-01-01T10:00:00Z',
 };
 

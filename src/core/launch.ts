@@ -39,12 +39,14 @@ export interface Worktree {
 export interface LaunchRequest extends AgentLaunch {
   cwd: string;
   prompt: string;
+  permissions: string[]; // what the owner allows the agents of the app: auto mode lets it through
 }
 
 export interface ResumeRequest {
   sessionId: string;
   cwd: string;
   prompt: string;
+  permissions: string[]; // for a session that starts unattended there: one already unattended keeps its own
 }
 
 // Starts an agent on the ticket, in a worktree of its own when the folder of its app is in a git repository,
@@ -66,7 +68,7 @@ export async function launchAgent(
   // As the agent finds the ticket: claimed, on the branch of its worktree.
   const claimed = { ...detail, status: 'doing' as const, branch: worktree?.branch ?? detail.branch };
   const prompt = agentPrompt(claimed, worktree !== null, store.home);
-  const sessionId = await launcher.launch({ ...options, cwd, prompt });
+  const sessionId = await launcher.launch({ ...options, cwd, prompt, permissions: detail.agentPermissions });
   const agent: AgentCaller = { author: 'agent', sessionId, cwd: folder, branch: worktree?.branch ?? null, name: null };
   const live = readLive();
   return writeTx(store, () => {

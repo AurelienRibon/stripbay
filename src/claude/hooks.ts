@@ -11,10 +11,16 @@ export const DENIED_CALL_PATH = '/api/hooks/denied-call';
 
 const TIMEOUT_S = 5;
 
-// The value of `--settings` for a session whose hooks reach the Docket server at `serverUrl`.
-export function hookSettings(serverUrl: string): string {
-  const post = (path: string) => [{ hooks: [{ type: 'http', url: `${serverUrl}${path}`, timeout: TIMEOUT_S }] }];
-  return JSON.stringify({ hooks: { PreToolUse: post(BEFORE_CALL_PATH), PermissionDenied: post(DENIED_CALL_PATH) } });
+// The hooks of a session, as settings of Claude Code: they reach the Docket server at `serverUrl`.
+export function hookSettings(serverUrl: string): { hooks: Record<string, HookGroup[]> } {
+  const post = (path: string): HookGroup[] => [
+    { hooks: [{ type: 'http', url: `${serverUrl}${path}`, timeout: TIMEOUT_S }] },
+  ];
+  return { hooks: { PreToolUse: post(BEFORE_CALL_PATH), PermissionDenied: post(DENIED_CALL_PATH) } };
+}
+
+interface HookGroup {
+  hooks: { type: 'http'; url: string; timeout: number }[];
 }
 
 // The answer to a PreToolUse hook that lets the call run, without auto mode judging it.

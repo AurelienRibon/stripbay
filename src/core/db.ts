@@ -10,7 +10,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 22;
+const SCHEMA_VERSION = 23;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -184,6 +184,10 @@ const UPGRADES: Record<number, string[]> = {
   22: [
     'ALTER TABLE denied_calls ADD COLUMN explanation TEXT',
     'ALTER TABLE denied_calls ADD COLUMN explaining INTEGER NOT NULL DEFAULT 0',
+  ],
+  23: [
+    `ALTER TABLE apps ADD COLUMN agent_instructions TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE apps ADD COLUMN agent_permissions TEXT NOT NULL DEFAULT '[]'`,
   ],
 };
 

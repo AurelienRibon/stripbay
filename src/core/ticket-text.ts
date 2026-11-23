@@ -24,6 +24,7 @@ export function formatTicketDetail(detail: TicketDetail, home: string, eventLimi
   const [first] = detail.events;
   const given = first && !shown.includes(first) ? first.artifacts : [];
   if (given.length) lines.push('', ...given.map((artifact) => artifactLine(artifact, home)));
+  lines.push(...appRuleLines(detail));
   lines.push('', whole ? 'Timeline:' : timelineHeader(detail.id, shown.length, told.length));
   for (const event of shown) lines.push(...eventLines(event, home));
   return lines.join('\n');
@@ -59,6 +60,22 @@ export function prLines(detail: Pick<TicketDetail, 'id' | 'prs' | 'threads'>): s
 // them closes them once it no longer needs him.
 function requestLines(detail: Pick<TicketDetail, 'events'>): string[] {
   return detail.events.filter(isOpenRequest).map((request) => `open request: ${eventRef(request.id)} ${request.title}`);
+}
+
+// What the owner set on the app for every agent on its tickets: whoever reads the ticket, launched by Docket or
+// told in a terminal to take it, learns them with it.
+function appRuleLines(detail: Pick<TicketDetail, 'app' | 'agentInstructions' | 'agentPermissions'>): string[] {
+  const lines: string[] = [];
+  const instructions = detail.agentInstructions.trim();
+  if (instructions) {
+    lines.push('', `Instructions of the owner for every ${detail.app} ticket:`);
+    lines.push(...instructions.split('\n').map(indent));
+  }
+  if (detail.agentPermissions.length) {
+    lines.push('', `Allowed on every ${detail.app} ticket, without asking:`);
+    lines.push(...detail.agentPermissions.map((rule) => indent(`- ${rule}`)));
+  }
+  return lines;
 }
 
 // The tags the app allows come along: an agent fixes wrong or missing ones from them.

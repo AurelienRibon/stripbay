@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { getApp } from './apps';
 import { USER, type AgentCaller, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
@@ -40,7 +41,8 @@ export async function resumeAgent(
   // The owner is done when the session is resumed: no comment waits for the status change of a send back.
   const heard = checkOwnerActions(store, ids, null, sessionId);
   const prompt = resumePrompt(ids, newsLines(store, ids, heard.actions));
-  await launcher.resume({ sessionId, cwd: session.cwd, prompt });
+  const { agentPermissions } = getApp(store, ticket.app);
+  await launcher.resume({ sessionId, cwd: session.cwd, prompt, permissions: agentPermissions });
   writeTx(store, () => {
     const at = nowIso();
     insertEvent(store, ticket.id, { kind: 'system', title: `Agent resumed: ${name}` }, caller, at);

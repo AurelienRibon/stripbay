@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { chmodSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hookSettings } from '../src/claude/hooks';
+import { sessionSettings } from '../src/claude/session-settings';
 import { claudeLauncher } from '../src/claude/launcher';
 import { isAlive } from '../src/core/live';
 import type { LaunchRequest } from '../src/core/launch';
@@ -40,8 +40,9 @@ exit ${code}
   return dir;
 }
 
-function request(): LaunchRequest {
-  return { cwd: realpathSync(tempDir()), prompt: 'Work on STOIC-1', model: 'claude-sonnet-5-5', effort: 'low' };
+function request(permissions: string[] = []): LaunchRequest {
+  const cwd = realpathSync(tempDir());
+  return { cwd, prompt: 'Work on STOIC-1', model: 'claude-sonnet-5-5', effort: 'low', permissions };
 }
 
 describe('claude', () => {
@@ -50,11 +51,26 @@ describe('claude', () => {
     const asked = request();
     expect(await claudeLauncher(SERVER).launch(asked)).toBe(SESSION);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
-      `--bg --model claude-sonnet-5-5 --effort low --permission-mode auto --settings ${hookSettings(SERVER)} ` +
+      `--bg --model claude-sonnet-5-5 --effort low --permission-mode auto --settings ${sessionSettings(SERVER, [])} ` +
         '--disallowedTools AskUserQuestion ScheduleWakeup Workflow ReportFindings SendFeedback PushNotification ' +
         '-- Work on STOIC-1\nagents --json\n',
     );
     expect(readFileSync(join(dir, 'cwd'), 'utf8').split('\n')[0]).toBe(asked.cwd);
+  });
+
+  test('gives auto mode the permissions of the app as rules of its own, after its default ones', async () => {
+    const dir = fakeClaude('backgrounded · ab12cd34 · stoic-1\n');
+    await claudeLauncher(SERVER).launch(request(['Deploy staging with bun run deploy:staging']));
+    const args = readFileSync(join(dir, 'args'), 'utf8');
+    const settings: unknown = JSON.parse(args.slice(args.indexOf('{'), args.indexOf(' --disallowedTools')));
+    expect(settings).toEqual({
+      hooks: {
+        PreToolUse: [{ hooks: [{ type: 'http', url: `${SERVER}/api/hooks/before-call`, timeout: 5 }] }],
+        PermissionDenied: [{ hooks: [{ type: 'http', url: `${SERVER}/api/hooks/denied-call`, timeout: 5 }] }],
+      },
+      autoMode: { allow: ['$defaults', 'Deploy staging with bun run deploy:staging'] },
+    });
+    expect(JSON.parse(sessionSettings(SERVER, []))).not.toHaveProperty('autoMode');
   });
 
   test('removes a background session by its job id, and leaves one no longer listed', async () => {
@@ -91,7 +107,7 @@ describe('claude', () => {
   test('wakes a background session up without any option, under the id it has', async () => {
     const dir = fakeClaude('note: woke session ab12cd34 with its saved options\nbackgrounded · ab12cd34 · stoic-1\n');
     const cwd = realpathSync(tempDir());
-    await claudeLauncher(SERVER).resume({ sessionId: SESSION, cwd, prompt: 'Listen again' });
+    await claudeLauncher(SERVER).resume({ sessionId: SESSION, cwd, prompt: 'Listen again', permissions: ['Deploy'] });
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
       `agents --json --all\n--bg --resume ${SESSION} -- Listen again\nagents --json\n`,
     );
@@ -100,12 +116,13 @@ describe('claude', () => {
 
   test('resumes in auto mode, with its hooks, a session that only ran in a terminal, and removes a copy Claude Code started', async () => {
     const dir = fakeClaude('note: this started a copy as ab12cd34\nbackgrounded · ab12cd34\n');
-    const request = { sessionId: 'an-interactive-session', cwd: realpathSync(tempDir()), prompt: 'Listen again' };
+    const cwd = realpathSync(tempDir());
+    const request = { sessionId: 'an-interactive-session', cwd, prompt: 'Listen again', permissions: ['Deploy'] };
     expect(claudeLauncher(SERVER).resume(request)).rejects.toThrow('started a copy of the session');
     await Bun.sleep(200);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
       'agents --json --all\n--bg --resume an-interactive-session --permission-mode auto ' +
-        `--settings ${hookSettings(SERVER)} -- Listen again\nagents --json\nrm ab12cd34\n`,
+        `--settings ${sessionSettings(SERVER, ['Deploy'])} -- Listen again\nagents --json\nrm ab12cd34\n`,
     );
   });
 
