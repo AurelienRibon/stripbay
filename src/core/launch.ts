@@ -10,7 +10,7 @@ import { isLaunchable } from './launch-rules';
 import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
 import { clearPendingAgent } from './pending-agent';
-import { ticketSession } from './sessions';
+import { ticketSession, ticketSessions } from './sessions';
 import { DEFAULT_EVENTS, formatTicketDetail } from './ticket-text';
 import { changeStatus, getTicket, getTicketDetail } from './tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket, type TicketDetail } from './types';
@@ -104,6 +104,16 @@ export async function stopAgent(
       changeStatus(store, getTicket(store, ticket.id), 'todo', USER, at);
     return getTicket(store, ticket.id);
   });
+}
+
+// Takes the sessions at work on the ticket in the background out of Claude Code, which stops them, before the
+// ticket is deleted: nothing would be left to drive them from. Their conversation is kept. One in a terminal is
+// left to the owner, who sits in front of it.
+export async function removeAgents(store: Store, launcher: AgentLauncher, ref: string, live: LiveMap): Promise<void> {
+  const ticket = getTicket(store, ref);
+  for (const session of ticketSessions(store, ticket.id, live)) {
+    if (session.live?.jobId) await launcher.remove(session.sessionId);
+  }
 }
 
 // Everything the agent needs to start working at its first turn. A slash command: Claude Code loads the

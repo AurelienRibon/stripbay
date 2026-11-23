@@ -6,7 +6,7 @@ import { branchName, nameBranch, type BranchNamer } from '../src/core/branch-nam
 import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
-import { launchAgent, stopAgent } from '../src/core/launch';
+import { launchAgent, removeAgents, stopAgent } from '../src/core/launch';
 import { startListening } from '../src/core/listeners';
 import type { LiveMap } from '../src/core/live';
 import { dueAgents, failPendingAgent } from '../src/core/pending-agent';
@@ -199,6 +199,19 @@ describe('stop', () => {
     launcher.error = "No job matching 'job1'";
     expect(stopAgent(store, launcher, id, 's1', () => live)).rejects.toThrow("No job matching 'job1'");
     expect(getTicketDetail(store, id, NO_LIVE).status).toBe('doing');
+  });
+
+  test('before the ticket is deleted, takes its background sessions out of Claude Code', async () => {
+    const { store, launcher, id, live } = await launched();
+    await removeAgents(store, launcher, id, live);
+    expect(launcher.removed).toEqual(['s1']);
+  });
+
+  test('before the ticket is deleted, leaves a session in a terminal or one that ended', async () => {
+    const { store, launcher, id } = await launched();
+    await removeAgents(store, launcher, id, liveMap({ sessionId: 's1', name: 'stoic - chart' }));
+    await removeAgents(store, launcher, id, NO_LIVE);
+    expect(launcher.removed).toEqual([]);
   });
 });
 

@@ -6,7 +6,7 @@ import { ticketConversation } from '../core/conversation';
 import { deleteAgent } from '../core/delete-agent';
 import { failureDetail, recordJournal } from '../core/docket-journal';
 import { DocketError, JournaledError } from '../core/errors';
-import { launchAgent, stopAgent } from '../core/launch';
+import { launchAgent, removeAgents, stopAgent } from '../core/launch';
 import { DOCKET, USER, type Caller } from '../core/context';
 import { dueAgents, failPendingAgent } from '../core/pending-agent';
 import { resumeAgent, sessionsToResumeOnBlockedMerge } from '../core/resume';
@@ -66,6 +66,16 @@ export function agentRoutes(ctx: ServerContext) {
       }),
     },
   };
+}
+
+// The owner deletes the ticket with its agents: those in the background are stopped and leave Claude Code's list
+// first. One that resists keeps the ticket.
+export async function removeTicketAgents(ctx: ServerContext, ref: string): Promise<void> {
+  const launcher = ctx.launcher;
+  if (!launcher) throw new DocketError('invalid', 'This server stops no agent');
+  const { id } = getTicket(ctx.store, ref);
+  const work = { done: `Agents of ${id} stopped and removed`, failed: `Agents of ${id} not stopped, ticket kept` };
+  await journaled(ctx, id, work, () => removeAgents(ctx.store, launcher, id, ctx.readLive()));
 }
 
 // The agent chosen with a new ticket starts once the ticket is rewritten, at start for the tickets rewritten while

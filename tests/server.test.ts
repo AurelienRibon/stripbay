@@ -581,6 +581,29 @@ describe('HTTP API', () => {
     }
   });
 
+  test('deletes a ticket with its background agent, removed first, or keeps both when it resists', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Not wanted after all' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    const previous = process.env.CLAUDE_CONFIG_DIR;
+    process.env.CLAUDE_CONFIG_DIR = runningSession({ pid: process.pid, sessionId, jobId: 'job-unwanted' });
+    try {
+      launcher.error = 'Claude Code is not answering';
+      expect((await fetch(`${base}/api/tickets/${id}?agents=remove`, { method: 'DELETE' })).status).toBe(502);
+      expect(journalOf(id)[0]?.title).toBe(`Agents of ${id} not stopped, ticket kept`);
+      expect((await fetch(`${base}/api/tickets/${id}`)).status).toBe(200);
+      launcher.error = null;
+      expect(await api('DELETE', `/api/tickets/${id}?agents=remove`)).toEqual({ ok: true });
+      expect(launcher.removed.at(-1)).toBe(sessionId);
+      expect((await fetch(`${base}/api/tickets/${id}`)).status).toBe(404);
+    } finally {
+      launcher.error = null;
+      if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = previous;
+    }
+  });
+
   test('deletes the agent of a ticket once it stopped, which can then move', async () => {
     updateApp(store, 'stoic', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'In the wrong app' });

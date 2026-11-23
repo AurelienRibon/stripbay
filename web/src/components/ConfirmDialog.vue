@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import ModalDialog from './ModalDialog.vue';
 
-// Asks before an action that is hard to take back. The confirm button names the action.
+// Asks before an action that is hard to take back. The confirm button names the action, the options slot holds
+// choices that go with it.
 defineProps<{ open: boolean; title: string; confirmLabel: string; busy?: boolean }>();
 const emit = defineEmits<{ confirm: []; cancel: [] }>();
 </script>
@@ -11,6 +12,7 @@ const emit = defineEmits<{ confirm: []; cancel: [] }>();
     <div class="confirm">
       <h2>{{ title }}</h2>
       <p><slot /></p>
+      <slot name="options" />
       <footer>
         <button type="button" class="btn btn-ghost" @click="emit('cancel')">Cancel</button>
         <button type="button" class="btn btn-primary btn-danger" :disabled="busy" @click="emit('confirm')">
