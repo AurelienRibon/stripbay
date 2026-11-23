@@ -5,12 +5,14 @@ import { vTooltip } from '../composables/tooltip';
 
 // A trigger that opens a small menu to pick one value. The menu is a popover, so it sits in the top
 // layer (never clipped by a scrolling container) and closes on Esc or an outside click by itself.
+// An `action` adds one last item, under a line, that does something else than picking a value.
 const props = defineProps<{
   options: { value: T; label: string }[];
   modelValue: T | null;
   label: string;
+  action?: string;
 }>();
-const emit = defineEmits<{ select: [value: T] }>();
+const emit = defineEmits<{ select: [value: T]; action: [] }>();
 
 const trigger = ref<HTMLButtonElement>();
 const menu = ref<HTMLDivElement>();
@@ -36,6 +38,11 @@ function choose(value: T): void {
   menu.value?.hidePopover();
   trigger.value?.focus();
   if (value !== props.modelValue) emit('select', value);
+}
+
+function act(): void {
+  menu.value?.hidePopover();
+  emit('action');
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -75,6 +82,13 @@ function onKeydown(event: KeyboardEvent): void {
       <span class="menu-label">{{ option.label }}</span>
       <Check v-if="option.value === modelValue" class="menu-check" />
     </button>
+    <template v-if="action">
+      <div v-if="options.length" class="menu-separator" role="separator" />
+      <button type="button" role="menuitem" class="menu-item menu-action" @click="act">
+        <span class="menu-icon"><slot name="action-icon" /></span>
+        <span class="menu-label">{{ action }}</span>
+      </button>
+    </template>
   </div>
 </template>
 
@@ -165,6 +179,26 @@ function place(menu: HTMLElement, trigger: HTMLElement): void {
 
 .menu-label {
   flex: 1;
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 4px -4px;
+  background: var(--line);
+}
+
+.menu-action {
+  color: var(--ink-3);
+}
+
+.menu-action:hover,
+.menu-action:focus-visible {
+  color: var(--ink);
+}
+
+.menu-action .menu-icon :deep(svg) {
+  width: 14px;
+  height: 14px;
 }
 
 .menu-check {
