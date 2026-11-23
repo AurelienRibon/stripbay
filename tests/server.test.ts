@@ -917,7 +917,7 @@ async function readUntil(stream: ReadableStream<Uint8Array>, marker: string | Re
 // An agent links the pull request it works in to the ticket, then hands the ticket over.
 async function handOver(id: string, url: string, sessionId: string | undefined): Promise<void> {
   await runCli(store.home, ['pr', url, id], { sessionId });
-  await runCli(store.home, ['done', id, 'Shipped'], { sessionId });
+  await runCli(store.home, ['review', id, 'Shipped'], { sessionId });
 }
 
 // What Docket's journal says of a ticket, the latest first.

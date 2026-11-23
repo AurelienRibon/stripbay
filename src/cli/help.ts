@@ -23,12 +23,12 @@ Agent workflow
   docket request STOIC-12 "Delete the old bucket by hand" --body "My sandbox refuses: s5cmd rm 's3://tmp/old/*'"
                                     only the owner can do or allow one thing, and the rest goes on: he is
                                     called, the ticket stays yours
-  docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --pr "Debounce the chart switch"
+  docket review STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --pr "Debounce the chart switch"
                                     from your worktree: pushes the branch, opens its pull request, final
                                     summary; ticket goes to review, the owner closes it
   docket resolve t41 t42 "Moved the export out, in 4f2a9c1."
                                     answers review threads of the pull request and resolves them
-Pull requests are Docket's: docket done opens yours, docket claim tells you what GitHub says of it (a red CI
+Pull requests are Docket's: docket review opens yours, docket claim tells you what GitHub says of it (a red CI
 with the end of its log, a conflict, a review with its threads, whole), with what to do about it. When the
 owner approves a ticket, Docket merges its PRs (or the owner does, in an app set to manual merge), then removes
 their worktree and branches. Never merge one yourself. A PR it cannot merge (conflict, red CI, draft, changes
@@ -153,7 +153,7 @@ const ENTRIES: HelpEntry[] = [
       '  STOIC-12 approved (review → done)',
       '      → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
       '  STOIC-14 sent back (review → doing): Keep the old icon',
-      '      → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
+      '      → The text is an instruction, and the ticket is yours again, in doing: do it, docket review again.',
       'It ends by itself after 29 minutes, before its monitor does (30 minutes at most), and its last line says',
       'what comes next. "Not over": start the same command again, it remembers what it printed to your session',
       'and repeats nothing but the open requests. The same after a monitor ended it. Any other last line: the',
@@ -172,7 +172,7 @@ const ENTRIES: HelpEntry[] = [
     about: 'Journal a major step, with its evidence.',
     notes: [
       'Example: docket log STOIC-12 problem "Safari ignores the resize event" --attach safari.mov',
-      'log, blocked, request, done and status are refused on a ticket another running session holds:',
+      'log, blocked, request, review and status are refused on a ticket another running session holds:',
       'comment instead. --force only if the user asked you to take that ticket over.',
     ],
   },
@@ -202,17 +202,17 @@ const ENTRIES: HelpEntry[] = [
       'The owner handles it from the UI (your docket claim tells you, with what he says), or lets you do it from',
       'your session: then close it yourself with --close and its id, as docket request printed it, before',
       'you act on it. Until then, it is printed again when your docket claim starts and after your log, blocked,',
-      'request and done, and docket done refuses (--force hands the ticket over with it still open).',
+      'request and review, and docket review refuses (--keep-requests-open hands the ticket over with it open).',
       'Example: docket request STOIC-12 --close e2041 "Allowed in the session, the bucket is deleted"',
       'Not for a tool call auto mode refused a session Docket launched: Docket requests it itself, and docket',
       'claim says so.',
     ],
   },
   {
-    command: 'done',
+    command: 'review',
     usage: [
-      'docket done <id> "<one-line summary>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
-      '           [--pr "<title>\\n\\n<description>" | --pr-file <path|->] [--force]',
+      'docket review <id> "<one-line summary>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
+      '           [--pr "<title>\\n\\n<description>" | --pr-file <path|->] [--keep-requests-open] [--force]',
     ],
     about: 'Deliver the work and hand the ticket over with a final summary. It moves to review; the owner sets done.',
     notes: [
@@ -220,11 +220,11 @@ const ENTRIES: HelpEntry[] = [
       'then links it to the ticket. --pr is the pull request, written like a commit message, in English: the',
       'title on the first line (Docket squash-merges under it), then its description.',
       'A branch that already has its pull request is only pushed: --pr is not needed, and given again it',
-      'replaces the title and the description. One pull request for several tickets: docket done each of them',
+      'replaces the title and the description. One pull request for several tickets: docket review each of them',
       'from the same branch.',
       'Refused while changes are uncommitted: commit them, or remove what is not part of the work.',
       'Refused while a request of the ticket is open: close it if the owner allowed it in your session or you no',
-      'longer need it. --force hands the ticket over with it, when only the owner can still do it.',
+      'longer need it. --keep-requests-open hands the ticket over with it, when only the owner can still do it.',
       'No pull request, and none needed, from a folder with no branch of work: outside a repository, on the',
       'default branch, or on a branch with no commit of its own. The second line of the output says which.',
     ],
@@ -232,7 +232,7 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'pr',
     usage: ['docket pr <url> <id>... [--remove] [--force]'],
-    about: 'Link a GitHub pull request that docket done did not open to the tickets it covers.',
+    about: 'Link a GitHub pull request that docket review did not open to the tickets it covers.',
     notes: [
       'A ticket may have several pull requests (a follow-up after a send back), a pull request several tickets.',
       'docket show lists them with their state, CI, reviews, conflicts and the review threads still to resolve,',
@@ -348,7 +348,7 @@ const ENTRIES: HelpEntry[] = [
 const OUTRO = 'Data: $DOCKET_HOME (default ~/.docket). Web UI: http://localhost:7878/t/<id>.';
 
 // Commands that changed name, still called by sessions that read the skill before.
-const FORMER_NAMES: Record<string, string> = { ask: 'blocked' };
+const FORMER_NAMES: Record<string, string> = { ask: 'blocked', done: 'review' };
 
 export function helpText(command?: string): string {
   if (!command) return [INTRO, '', 'Commands', ...ENTRIES.flatMap(summaryLines), '', OUTRO].join('\n');

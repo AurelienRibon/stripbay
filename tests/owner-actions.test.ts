@@ -203,7 +203,7 @@ describe('docket claim, listening', () => {
       `${approved} approved (review → done)`,
       `${sentBack} sent back (review → todo): Keep the old icon`,
       `${commented} comment: Also the font`,
-      '    → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
+      '    → The text is an instruction, and the ticket is yours again, in doing: do it, docket review again.',
       `${dropped} dropped`,
       '    → Stop working on it and stop its preview. Docket removes the worktree of its closed PR and keeps the branch: remove your worktree only if it never had a PR.',
       `${withWords} approved (review → done): Deploy it too`,
@@ -241,7 +241,7 @@ describe('docket claim, listening', () => {
     expect((await listenBriefly(store, [id])).stdout.split('\n').slice(0, -1)).toEqual([
       `${id} approved (review → doing): Deploy it`,
       '    → Accepted, and what he wrote is your next step: the ticket is yours again, in doing. A PR that Docket has to merge comes next, merged or not: wait for it before you act on his words.',
-      '    → Then do it, and docket done <id> with a new summary: the ticket goes back to review, he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+      '    → Then do it, and docket review <id> with a new summary: the ticket goes back to review, he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket review opens its PR.',
     ]);
     expect(getTicket(store, id).status).toBe('doing');
     expect(claimedSession(store, id)).toBe('s1');
@@ -549,7 +549,7 @@ const APPROVED = [
   '    → No such PR: stop its preview. Docket removes the worktree and the branches of a merged PR by itself: remove your worktree only if it never had a PR.',
 ];
 const MORE_TO_DO = [
-  '    → He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): docket status <id> doing before you start, do it, then docket done <id> with a new summary, so he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+  '    → He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): docket status <id> doing before you start, do it, then docket review <id> with a new summary, so he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket review opens its PR.',
   '    → He asks for nothing (thanks, goodbye, a fact to note): leave the ticket as it is.',
 ];
 

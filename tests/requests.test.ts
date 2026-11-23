@@ -145,7 +145,7 @@ describe('docket request', () => {
       '    Deleted',
       '    0.83 TB freed.',
       '    → The owner did what you requested, or says why not: take it into account and carry on.',
-      '    → It changes work you already handed over: docket status <id> doing, then docket done again.',
+      '    → It changes work you already handed over: docket status <id> doing, then docket review again.',
     ]);
     expect(getTicket(store, id).status).toBe('doing');
   }, 30_000);
@@ -164,6 +164,17 @@ describe('docket request', () => {
     expect(help.stdout).toStartWith('  docket blocked <id> "<question>"');
     const detail: TicketDetail = JSON.parse((await runCli(store.home, ['show', id, '--json'])).stdout);
     expect(detail.events.filter((event) => event.kind === 'question')).toHaveLength(2);
+  }, 30_000);
+
+  test('docket done still hands the ticket over, under its new name docket review', async () => {
+    const store = testStore();
+    const id = claimed(store, 'Replay 2022');
+
+    const done = await runCli(store.home, ['done', id, 'Replayed'], { sessionId: 's1' });
+    expect(done.stdout).toStartWith(`${id} handed over for review`);
+    expect(getTicket(store, id).status).toBe('review');
+    const help = await runCli(store.home, ['help', 'done']);
+    expect(help.stdout).toStartWith('  docket review <id> "<one-line summary>"');
   }, 30_000);
 });
 
@@ -208,25 +219,26 @@ describe('an open request', () => {
     expect(byUser.stdout).toMatch(/^Logged decision e\d+ on STOIC-1\n$/);
   }, 30_000);
 
-  test('keeps docket done from handing the ticket over, unless forced', async () => {
+  test('keeps docket review from handing the ticket over, unless the agent keeps it open', async () => {
     const store = testStore();
     const id = claimed(store, 'Replay 2022');
     const request = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket by hand' }, AGENT);
     const session = { sessionId: 's1' };
-
-    const refused = await runCli(store.home, ['done', id, 'Replayed'], session);
-    expect(refused.code).toBe(1);
-    expect(refused.stderr).toBe(
+    const refusal =
       `docket: ${id} still has open request: e${request.id} "Delete the old bucket by hand" ` +
-        `(docket request ${id} --close e${request.id} "<what unblocked you>"). Close what the owner allowed in your ` +
-        'session or you no longer need, then docket done again. Only he can still do it: --force hands the ticket ' +
-        'over with the request open\n',
-    );
+      `(docket request ${id} --close e${request.id} "<what unblocked you>"). Close what the owner allowed in your ` +
+      'session or you no longer need, then docket review again. Only he can still do it: --keep-requests-open hands ' +
+      'the ticket over with the request open\n';
+
+    for (const force of [[], ['--force']]) {
+      const refused = await runCli(store.home, ['review', id, 'Replayed', ...force], session);
+      expect(refused).toMatchObject({ code: 1, stderr: refusal });
+    }
     expect(getTicket(store, id).status).toBe('doing');
 
-    const forced = await runCli(store.home, ['done', id, 'Replayed', '--force'], session);
-    expect(forced.code).toBe(0);
-    expect(forced.stdout.split('\n').slice(2, -1)).toEqual(
+    const kept = await runCli(store.home, ['review', id, 'Replayed', '--keep-requests-open'], session);
+    expect(kept.code).toBe(0);
+    expect(kept.stdout.split('\n').slice(2, -1)).toEqual(
       reminderLines(id, request.id, 'Delete the old bucket by hand'),
     );
     expect(getTicket(store, id).status).toBe('review');

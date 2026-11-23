@@ -5,9 +5,9 @@ user-invocable: true
 argument-hint: '[ticket id, app, or what to add]'
 ---
 
-`docket` is in PATH. Plain text output (`--json` only to parse it), `docket help [command]` is the full reference.
-Ticket ids look like `STOIC-12`. `[app]` can be omitted inside the app's repo, `docket apps` lists them. The user
-reads tickets in a web UI, you never need it.
+`docket` is in PATH. Plain text output (`--json` only to parse it), short: read it whole, never through `tail`.
+`docket help [command]` is the full reference. Ticket ids look like `STOIC-12`. `[app]` can be omitted inside the
+app's repo, `docket apps` lists them. The user reads tickets in a web UI, you never need it.
 
 ## Adding tickets
 
@@ -43,7 +43,7 @@ the claim of step 1 all the same, it prints nothing and listens.
    from inside it: each call records your branch and session on the ticket.
 4. Journal the major steps as they happen:
    `docket log <id> progress|problem|solution|decision "<title>" [--body "<md>"] [--attach <file>::<caption>]`
-5. Finish with `docket done <id> "<one-line result>" --body "<md>" [--attach ...] --pr "<title>\n\n<description>"`,
+5. Finish with `docket review <id> "<one-line result>" --body "<md>" [--attach ...] --pr "<title>\n\n<description>"`,
    run from your worktree with everything committed: Docket pushes the branch, opens its pull request, and the
    ticket goes to review. `--pr` (or `--pr-file <path>`) is written like a commit message, in English: Docket
    squash-merges under its title. A branch that already has its PR needs no `--pr`, and neither does a ticket
@@ -60,7 +60,7 @@ the claim of step 1 all the same, it prints nothing and listens.
 
 ## Listening
 
-Your `docket claim` stays open from your first minute on a ticket until it is closed, through `done` and `blocked`:
+Your `docket claim` stays open from your first minute on a ticket until it is closed, through `review` and `blocked`:
 ONE claim for all your tickets (another ticket: TaskStop it and start it again with them all). Each notification
 is something the user did, in the middle of your work too, with what to do about it on its `→` lines: do it, the
 claim keeps running. It ends by itself after 29 minutes, before its monitor does, and its last line says what
@@ -71,7 +71,7 @@ steps than its PR: a deploy, a check, a question). Do not start it again then, t
 
 Words of the user that ask for anything (a fix, a deploy, a message to draft, a folder to open, an answer), even
 on a closed ticket: the ticket goes to doing before you start (`docket status <id> doing`, unless Docket did it),
-and `docket done` with a new summary once it is over, so they know without watching. Words that ask nothing
+and `docket review` with a new summary once it is over, so they know without watching. Words that ask nothing
 (thanks, goodbye): the ticket stays as it is.
 
 Docket watches your PRs, tells you through the claim what GitHub says of them (a red CI with its log, a conflict,
@@ -87,7 +87,7 @@ The user judges the work from the timeline in one minute, without opening the co
   commands, commits or the ticket restated.
 - Titles are short sentences with the fact in them ("Glitch comes from the tab transition replaying on resize"),
   not labels ("Investigation"). The body is optional: numbers, the why, no code dumps.
-- The summary (`done`) says what changed for the user, how it was verified, what is left or risky.
+- The summary (`review`) says what changed for the user, how it was verified, what is left or risky.
 - An event of a timeline is written as Docket prints it, `e2651`, never `#2651`: `#` is a pull request number,
   on GitHub and in the UI, and would link to the wrong thing.
 

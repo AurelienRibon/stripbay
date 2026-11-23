@@ -107,7 +107,9 @@ const CLOSED: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 const NO_HINT: string[] = [];
 const MERGE_YOURSELF =
   'Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.';
-const OWNER_WORDS = ['The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.'];
+const OWNER_WORDS = [
+  'The text is an instruction, and the ticket is yours again, in doing: do it, docket review again.',
+];
 const TIDIED = 'Docket removes the worktree and the branches of a merged PR by itself';
 const APPROVED = [
   'Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
@@ -117,15 +119,15 @@ const APPROVED = [
 // review with a new summary. Only words that ask nothing leave it where it is.
 const MORE_TO_DO = [
   'He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): docket status ' +
-    '<id> doing before you start, do it, then docket done <id> with a new summary, so he knows it is over. ' +
-    'Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+    '<id> doing before you start, do it, then docket review <id> with a new summary, so he knows it is over. ' +
+    'Code to change: on a new branch cut from the up-to-date default branch, docket review opens its PR.',
   'He asks for nothing (thanks, goodbye, a fact to note): leave the ticket as it is.',
 ];
 const FOLLOW_UP = [
   'Accepted, and what he wrote is your next step: the ticket is yours again, in doing. A PR that Docket has to ' +
     'merge comes next, merged or not: wait for it before you act on his words.',
-  'Then do it, and docket done <id> with a new summary: the ticket goes back to review, he knows it is over. ' +
-    'Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+  'Then do it, and docket review <id> with a new summary: the ticket goes back to review, he knows it is over. ' +
+    'Code to change: on a new branch cut from the up-to-date default branch, docket review opens its PR.',
 ];
 const APPROVED_WITH_WORDS = [
   ...APPROVED,
@@ -168,7 +170,7 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
   answered: OWNER_WORDS,
   handled: [
     'The owner did what you requested, or says why not: take it into account and carry on.',
-    'It changes work you already handed over: docket status <id> doing, then docket done again.',
+    'It changes work you already handed over: docket status <id> doing, then docket review again.',
   ],
   requested: [
     'Auto mode refused you that call, and Docket asked the owner to allow it: no docket request of your own.',

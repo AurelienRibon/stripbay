@@ -29,32 +29,32 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 
 `docket help` is the full reference (written for agents), `docket help <command>` shows one entry.
 
-| Command                                                          | What it does                                          |
-| ---------------------------------------------------------------- | ----------------------------------------------------- |
-| `docket apps`                                                    | List apps with open ticket counts                     |
-| `docket app add <key> --name <n> --prefix <P> [--path <dir>]...` | Register an app (paths infer the app from the cwd)    |
-| `docket app edit <key> [--name] [--color] [--path]...`           | Edit an app (`--path` replaces the list)              |
-| `docket app edit <key> --manual-merge\|--auto-merge`             | Who merges the app's pull requests: you, or Docket    |
-| `docket app edit <key> [--key <k>] [--prefix <P>]`               | Rename an app, its tickets take the new prefix        |
-| `docket add [app] "<title>" [-t type] [-p priority] [--body]`    | Create a ticket                                       |
-| `docket list [app] [-t] [-s a,b] [--tag] [--search] [--all]`     | List tickets, open ones by default                    |
-| `docket show <id> [--events N\|all]`                             | Ticket, timeline and artifact paths                   |
-| `docket next [app] [-t type] [--claim]`                          | First todo ticket by priority, optionally claimed     |
-| `docket claim <id>... [--force]`                                 | Take the tickets, then listen to the owner on them    |
-| `docket log <id> <kind> "<title>" [--attach f::caption]...`      | Journal a step: progress, problem, solution, decision |
-| `docket blocked <id> "<question>"`                               | Ask the owner, the ticket goes to blocked             |
-| `docket request <id> "<need>"`, `--close <e123> ["<note>"]`      | Call the owner for one thing, the work goes on        |
-| `docket done <id> "<summary>" [--pr "<title>\n\n<description>"]` | Push, open the PR, the ticket goes to review          |
-| `docket resolve <thread>... ["<reply>"]`                         | Answer review threads of a PR and resolve them        |
-| `docket pr <url> <id>... [--remove]`                             | Link a pull request opened outside `docket done`      |
-| `docket status <id> <status> [--note]`                           | Set the status                                        |
-| `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields                                           |
-| `docket comment <id> "<text>"`                                   | Comment on the timeline                               |
-| `docket rm <id> --yes`                                           | Delete a ticket and its artifacts                     |
-| `docket serve [--port n]`                                        | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
-| `docket open [<id>\|<app>]`                                      | Open the UI, starting the server in the background    |
-| `docket shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser         |
-| `docket service install\|uninstall\|status [--label <l>]`        | Keep the server running with launchd (macOS, opt-in)  |
+| Command                                                            | What it does                                          |
+| ------------------------------------------------------------------ | ----------------------------------------------------- |
+| `docket apps`                                                      | List apps with open ticket counts                     |
+| `docket app add <key> --name <n> --prefix <P> [--path <dir>]...`   | Register an app (paths infer the app from the cwd)    |
+| `docket app edit <key> [--name] [--color] [--path]...`             | Edit an app (`--path` replaces the list)              |
+| `docket app edit <key> --manual-merge\|--auto-merge`               | Who merges the app's pull requests: you, or Docket    |
+| `docket app edit <key> [--key <k>] [--prefix <P>]`                 | Rename an app, its tickets take the new prefix        |
+| `docket add [app] "<title>" [-t type] [-p priority] [--body]`      | Create a ticket                                       |
+| `docket list [app] [-t] [-s a,b] [--tag] [--search] [--all]`       | List tickets, open ones by default                    |
+| `docket show <id> [--events N\|all]`                               | Ticket, timeline and artifact paths                   |
+| `docket next [app] [-t type] [--claim]`                            | First todo ticket by priority, optionally claimed     |
+| `docket claim <id>... [--force]`                                   | Take the tickets, then listen to the owner on them    |
+| `docket log <id> <kind> "<title>" [--attach f::caption]...`        | Journal a step: progress, problem, solution, decision |
+| `docket blocked <id> "<question>"`                                 | Ask the owner, the ticket goes to blocked             |
+| `docket request <id> "<need>"`, `--close <e123> ["<note>"]`        | Call the owner for one thing, the work goes on        |
+| `docket review <id> "<summary>" [--pr "<title>\n\n<description>"]` | Push, open the PR, the ticket goes to review          |
+| `docket resolve <thread>... ["<reply>"]`                           | Answer review threads of a PR and resolve them        |
+| `docket pr <url> <id>... [--remove]`                               | Link a pull request opened outside `docket review`    |
+| `docket status <id> <status> [--note]`                             | Set the status                                        |
+| `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`         | Edit fields                                           |
+| `docket comment <id> "<text>"`                                     | Comment on the timeline                               |
+| `docket rm <id> --yes`                                             | Delete a ticket and its artifacts                     |
+| `docket serve [--port n]`                                          | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
+| `docket open [<id>\|<app>]`                                        | Open the UI, starting the server in the background    |
+| `docket shot <url> <out.png> [--size WxH] [--full] [--dark]`       | Screenshot a web page with a headless browser         |
+| `docket service install\|uninstall\|status [--label <l>]`          | Keep the server running with launchd (macOS, opt-in)  |
 
 `docket shot` uses `$DOCKET_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
 (`bunx playwright install chromium-headless-shell`), else Chrome, Chromium, Brave or Edge from `/Applications`. Full
@@ -62,7 +62,7 @@ browser builds can hang in headless mode on some macOS versions: the headless sh
 that hangs is killed after 20 seconds.
 
 A ticket belongs to the session that claimed it, while it is in `doing` and that session runs, or while that
-session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `done` and
+session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `review` and
 `status` are refused (`--force` overrides, for when the user asks for a takeover). The user is never refused. A value starting with `-` goes last, after the options and `--`:
 `docket add loto -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
@@ -92,8 +92,8 @@ minute on a ticket: each action is a notification, in the middle of its work too
   and in Needs you. The owner handles it there, with a word or not, and the claim tells the agent. Or he lets the
   agent do it from its session, and the agent closes its request itself (`--close`). Docket does not see that
   approval, so it reminds the agent of its open requests, with the command that closes them, each time its claim
-  starts and after each of its `log`, `blocked`, `request` and `done`. `done` refuses while one is open
-  (`--force` hands the ticket over with it).
+  starts and after each of its `log`, `blocked`, `request` and `review`. `review` refuses while one is open
+  (`--keep-requests-open` hands the ticket over with it).
 - A tool call that the auto mode of Claude Code refuses to an agent Docket launched becomes such a request by
   itself, with the exact call and why it was refused: Allow lets that very call through when the agent makes it
   again, for that session while the ticket is open, and Refuse tells it to go on without. Auto mode decides
@@ -135,12 +135,12 @@ A pull request belongs to Docket from its first to its last minute. The agent ke
 
 | The agent                              | Docket                                                                  |
 | -------------------------------------- | ----------------------------------------------------------------------- |
-| `docket done --pr "<message>"`         | pushes the branch, opens the PR (never a draft), links it to the ticket |
+| `docket review --pr "<message>"`       | pushes the branch, opens the PR (never a draft), links it to the ticket |
 | `docket claim`                         | says where the PRs stand, then what GitHub says of them as it comes     |
 | `docket resolve <thread>... "<reply>"` | answers the review threads (signed "Claude here 👋") and resolves them  |
 
 A ticket has as many pull requests as it takes (a follow-up after a send back), and a pull request may cover
-several tickets: `docket done` handles the pull request of the branch it is run from, opening it or pushing to it.
+several tickets: `docket review` handles the pull request of the branch it is run from, opening it or pushing to it.
 `docket pr <url> <id>...` links one opened elsewhere. The server reads their state, CI, reviews, threads and conflicts
 with the [GitHub CLI](https://cli.github.com) (`gh`, logged in), when a ticket is opened, every minute for open
 tickets, and on the refresh button. One about to change (a conflict to resolve, GitHub still checking for one, an
@@ -152,10 +152,10 @@ with the base branch, a review with the threads it wrote in, a comment. What age
 "Claude here") is left out. An agent told of a red CI or of a merge that is blocked shows as fixing it.
 
 ```
- agent: docket done --pr "<message>" ──> review ──> you: Approve ──> done
-          push, PR opened and linked                    │
-                                                        │
-                    Docket merges each open PR ◄────────┘   squashed under the PR's title, branch deleted
+ agent: docket review --pr "<message>" ──> review ──> you: Approve ──> done
+          push, PR opened and linked                      │
+                                                          │
+                    Docket merges each open PR ◄──────────┘ squashed under the PR's title, branch deleted
                       ├─ CI still running      waits, merges when it is green
                       ├─ conflict, red CI,     never forced: shown on the ticket and in Needs you,
                       │  draft, changes        reported by docket claim, merged once fixed and pushed

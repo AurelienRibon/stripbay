@@ -40,8 +40,8 @@ describe('CLI', () => {
     expect(shown).toContain('progress (agent) Reproduced');
     expect(shown).toContain(`artifact: shot.png (image) "before" → ${join(home, 'artifacts', 'STOIC-1')}/`);
 
-    const done = await run(['done', 'STOIC-1', 'Fixed', '--body', '- debounced\n- tested'], 'session-1');
-    expect(done.stdout).toMatch(
+    const reviewed = await run(['review', 'STOIC-1', 'Fixed', '--body', '- debounced\n- tested'], 'session-1');
+    expect(reviewed.stdout).toMatch(
       /^STOIC-1 handed over for review \(e\d+\) http:\/\/localhost:7878\/t\/STOIC-1\nNo pull request: /,
     );
 
@@ -157,7 +157,7 @@ describe('CLI', () => {
       'docket log',
       'docket blocked',
       'docket request',
-      'docket done',
+      'docket review',
       'docket open',
     ]) {
       expect(help.stdout).toContain(command);

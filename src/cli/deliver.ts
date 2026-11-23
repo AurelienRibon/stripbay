@@ -4,7 +4,7 @@ import { parsePrMessage, parsePrUrl, type PrMessage } from '../core/pr-rules';
 import type { PrHost } from '../core/pr-sync';
 import { pushBranch, readWorkBranch, uncommittedPaths } from '../git/branch';
 
-// What `docket done` does with the work before it hands the ticket over: the branch the agent stands on is
+// What `docket review` does with the work before it hands the ticket over: the branch the agent stands on is
 // pushed, and gets its pull request.
 
 // What became of the work: the pull request to link to the ticket, or why there is none.
@@ -57,7 +57,10 @@ export async function readPrMessage(values: { pr?: string; 'pr-file'?: string })
   const message = parsePrMessage(text);
   if (!message) throw new DocketError('invalid', 'The pull request needs a title: the first line of --pr');
   if (parsePrUrl(message.title)) {
-    throw new DocketError('invalid', '--pr takes the title and description of the pull request, docket done opens it');
+    throw new DocketError(
+      'invalid',
+      '--pr takes the title and description of the pull request, docket review opens it',
+    );
   }
   return message;
 }
@@ -77,7 +80,7 @@ function refuseUncommitted(root: string, paths: string[]): void {
   throw new DocketError(
     'invalid',
     `Uncommitted changes in ${root}: ${named}${more}. Commit them, or remove what is not part of the work, ` +
-      'then docket done again',
+      'then docket review again',
   );
 }
 

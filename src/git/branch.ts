@@ -1,7 +1,7 @@
 import { DocketError } from '../core/errors';
 import { CommandError, run } from '../update/run';
 
-// The branch an agent works on, as `docket done` needs it to open its pull request.
+// The branch an agent works on, as `docket review` needs it to open its pull request.
 
 export interface WorkBranch {
   root: string; // the checkout it is checked out in

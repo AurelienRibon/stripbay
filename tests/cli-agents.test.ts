@@ -50,7 +50,7 @@ describe('CLI guidance for agents', () => {
     for (const args of [
       ['log', 'LOTO-1', 'progress', 'Mine now'],
       ['ask', 'LOTO-1', 'Really?'],
-      ['done', 'LOTO-1', 'Finished'],
+      ['review', 'LOTO-1', 'Finished'],
       ['status', 'LOTO-1', 'review'],
     ]) {
       expect(await runCli(home, args, { sessionId: 'other' })).toMatchObject({ code: 1, stderr: held });
@@ -58,14 +58,14 @@ describe('CLI guidance for agents', () => {
     expect((await runCli(home, ['comment', 'LOTO-1', 'FYI'], { sessionId: 'other' })).code).toBe(0);
     expect((await runCli(home, ['log', 'LOTO-1', 'progress', 'Still mine'], { sessionId: 'holder' })).code).toBe(0);
     expect((await runCli(home, ['log', 'LOTO-1', 'progress', 'Owner note'])).code).toBe(0);
-    expect((await runCli(home, ['done', 'LOTO-1', 'Taken over', '--force'], { sessionId: 'other' })).code).toBe(0);
+    expect((await runCli(home, ['review', 'LOTO-1', 'Taken over', '--force'], { sessionId: 'other' })).code).toBe(0);
   }, 30_000);
 
-  test('done --body - reads stdin and says there is no pull request, edit names the fields as flags', async () => {
+  test('review --body - reads stdin and says there is no pull request, edit names the fields as flags', async () => {
     const home = await lotoHome();
     await runCli(home, ['add', 'loto', 'No code']);
-    const done = await runCli(home, ['done', 'LOTO-1', 'Shipped', '--body', '-'], { stdin: '- tested' });
-    expect(done.stdout).toMatch(
+    const reviewed = await runCli(home, ['review', 'LOTO-1', 'Shipped', '--body', '-'], { stdin: '- tested' });
+    expect(reviewed.stdout).toMatch(
       /^LOTO-1 handed over for review \(e\d+\) \S+\nNo pull request: this folder is in no git repository\.\n$/,
     );
     const detail: TicketDetail = JSON.parse((await runCli(home, ['show', 'LOTO-1', '--json'])).stdout);

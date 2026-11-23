@@ -26,7 +26,7 @@ function workshop(): { home: string; checkout: string; origin: string } {
 }
 
 async function done(home: string, cwd: string, id: string, ...options: string[]): Promise<CliResult> {
-  return runCli(home, ['done', id, 'Fixed', ...options], { cwd, sessionId: 's1', env: { DOCKET_GH: DEMO_GH } });
+  return runCli(home, ['review', id, 'Fixed', ...options], { cwd, sessionId: 's1', env: { DOCKET_GH: DEMO_GH } });
 }
 
 async function ticket(home: string, title: string): Promise<TicketDetail> {
@@ -42,7 +42,7 @@ function demoPrs(home: string): Record<string, PrSnapshot> {
   return JSON.parse(readFileSync(demoPrsFile(home), 'utf8'));
 }
 
-describe('docket done', () => {
+describe('docket review', () => {
   test('pushes the branch and opens its pull request, then pushes to it and links it to the next ticket', async () => {
     const { home, checkout, origin } = workshop();
     await runCli(home, ['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC', '--path', checkout]);
@@ -111,7 +111,7 @@ describe('docket done', () => {
     const told = await done(home, checkout, id, '--pr', MESSAGE);
     expect(told.stderr).toBe('docket: --pr has no pull request to open: the checkout is on the default branch main\n');
     const url = await done(home, checkout, id, '--pr', `${GITHUB}/pull/7`);
-    expect(url.stderr).toContain('--pr takes the title and description of the pull request, docket done opens it');
+    expect(url.stderr).toContain('--pr takes the title and description of the pull request, docket review opens it');
 
     git(checkout, 'checkout', '--quiet', '-b', 'stoic-1-thinking');
     const empty = await done(home, checkout, id);
