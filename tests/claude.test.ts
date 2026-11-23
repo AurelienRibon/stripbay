@@ -3,6 +3,7 @@ import { chmodSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hookSettings } from '../src/claude/hooks';
 import { claudeLauncher } from '../src/claude/launcher';
+import { isAlive } from '../src/core/live';
 import type { LaunchRequest } from '../src/core/launch';
 import { tempDir } from './helpers';
 
@@ -75,12 +76,16 @@ describe('claude', () => {
     expect(readFileSync(join(dir, 'env'), 'utf8')).toBe('key=\nkey=\n');
   });
 
-  test('stops a background session by its job id', async () => {
+  test('stops a background session by its job id, once its process has exited', async () => {
     const dir = fakeClaude('stopped ab12cd34\n');
-    await claudeLauncher(SERVER).stop('ab12cd34');
+    // Claude Code answers before the process of the session exits.
+    const session = Bun.spawn(['sleep', '30']);
+    setTimeout(() => session.kill(), 300);
+    await claudeLauncher(SERVER).stop('ab12cd34', session.pid);
+    expect(isAlive(session.pid)).toBe(false);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('stop ab12cd34\n');
     fakeClaude("No job matching 'ab12cd34'. Run 'claude agents' to list running sessions.", 1);
-    expect(claudeLauncher(SERVER).stop('ab12cd34')).rejects.toThrow("No job matching 'ab12cd34'");
+    expect(claudeLauncher(SERVER).stop('ab12cd34', session.pid)).rejects.toThrow("No job matching 'ab12cd34'");
   });
 
   test('wakes a background session up without any option, under the id it has', async () => {

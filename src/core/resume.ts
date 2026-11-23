@@ -35,7 +35,7 @@ export async function resumeAgent(
   if (!existsSync(session.cwd)) {
     throw new DocketError('conflict', `The folder the session "${name}" worked in is gone: ${session.cwd}`);
   }
-  if (session.live?.jobId) await launcher.stop(session.live.jobId);
+  if (session.live?.jobId) await launcher.stop(session.live.jobId, session.live.pid);
   const ids = openTickets(store, sessionId, ticket.id);
   // The owner is done when the session is resumed: no comment waits for the status change of a send back.
   const heard = checkOwnerActions(store, ids, null, sessionId);
