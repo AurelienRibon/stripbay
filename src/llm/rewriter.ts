@@ -10,11 +10,13 @@ const MODEL = 'claude-sonnet-5-5';
 const TIMEOUT_MS = 30_000;
 
 // Rewrites new tickets with Claude Sonnet, which also tells their type and priority. The key is read at each call, so it can be added or changed
-// while the server runs; without one, tickets stay as typed.
+// while the server runs; without one, tickets stay as typed. So does a ticket with nothing to read: files alone, none
+// of them an image the model reads.
 export function claudeRewriter(home: string): TicketRewriter {
   return async (draft) => {
     const apiKey = anthropicApiKey(home);
-    return apiKey ? rewrite(new Anthropic({ apiKey, timeout: TIMEOUT_MS }), draft) : null;
+    const readable = draft.text || draft.images.length;
+    return apiKey && readable ? rewrite(new Anthropic({ apiKey, timeout: TIMEOUT_MS }), draft) : null;
   };
 }
 
@@ -73,6 +75,11 @@ have typed it: an error message word for word, the file, line or code it names, 
 on it. Only what is plainly visible, nothing you deduce from it. The images stay on the ticket: leave out what \
 does not help understand it.
 
+Sometimes the author pasted images without typing a word: they are the whole ticket. Say what they plainly show \
+as the author would have, the problem or the change in the title, the rest in the body. When they do not tell \
+what is wanted, a screen and nothing wrong on it, the title names what they show, and the body stays empty: do \
+not guess a request.
+
 The body is a faithful rewording, never an expansion. Everything in it comes from the line and its images: the \
 agent takes each sentence as an instruction from the author, so a requirement, step, cause, check or piece of \
 advice the author did not write or show would send it the wrong way. A doubt of the author stays a doubt. The \
@@ -89,16 +96,27 @@ reads as one, write the id in its exact form, prefix in capitals: STORM-12. Mind
 counts, measures, dates or versions something stays as written ("iOS 18", "3 tickets", "page 4"), and so does \
 a word that is not close to a prefix. In doubt, keep the words as typed.
 
-Write the title and the body in the language of the typed line. Write the slug in English, always: when the \
-line is in another language, translate it, never copy its words.`;
+Write the title and the body in the language of the typed line. Without a line, in the language of the titles \
+of the author's latest tickets that come with the images, else of the text in the images. Write the slug in \
+English, always: when the line is in another language, translate it, never copy its words.`;
 
 function describe(draft: TicketDraft): string {
   const type = draft.type ? `Ticket type, chosen by the author: ${draft.type}\n` : '';
-  const line = draft.author === 'user' ? 'Typed line' : 'Line written by a coding agent';
   const tags = draft.tags.length ? `Tags to pick from: ${draft.tags.join(', ')}\n` : '';
   const prefixes = draft.apps.map((app) => `${app.prefix} (${app.name})`).join(', ');
   const ids = prefixes ? `Ticket id prefixes, by app: ${prefixes}\n` : '';
-  return `App: ${draft.app.name}\n${type}${tags}${ids}${line}:\n${draft.text}`;
+  return `App: ${draft.app.name}\n${type}${tags}${ids}${written(draft)}`;
+}
+
+// The line, or the language to write in when the author typed nothing.
+function written(draft: TicketDraft): string {
+  if (draft.text) {
+    const line = draft.author === 'user' ? 'Typed line' : 'Line written by a coding agent';
+    return `${line}:\n${draft.text}`;
+  }
+  const titles = draft.ownerTitles.map((title) => `- ${title}`).join('\n');
+  const language = titles ? `\nTitles of the author's latest tickets, for the language:\n${titles}` : '';
+  return `No line typed, only the images.${language}`;
 }
 
 function imageBlock(image: DraftImage): BetaImageBlockParam {

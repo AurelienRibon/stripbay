@@ -7,6 +7,7 @@ import AttachButton from './AttachButton.vue';
 import ClassifyPicker from './ClassifyPicker.vue';
 import DictateButton from './DictateButton.vue';
 import PendingFiles from './PendingFiles.vue';
+import SteadyLabel from './SteadyLabel.vue';
 import { useAttachments } from '../composables/attachments';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
@@ -18,9 +19,9 @@ import { splitTitle } from '../lib/entry';
 
 // A few words, type, priority, Enter: the fastest way to note a ticket. The field grows with what is
 // typed (Shift+Enter starts a new line: the first line is the title, the rest the description) and takes
-// pasted or dropped screenshots. Type and priority start on auto (null): the server picks them from the
-// text while it rewrites the ticket. A choice sticks between adds, except the agent to launch once it is rewritten:
-// each ticket starts with none. The field is never disabled, so it
+// pasted or dropped screenshots, enough on their own: the rewrite reads them. Type and priority start on auto
+// (null): the server picks them from the text while it rewrites the ticket. A choice sticks between adds, except
+// the agent to launch once it is rewritten: each ticket starts with none. The field is never disabled, so it
 // keeps the focus and the next ticket can be typed right away. The text survives a reload, per app, or per
 // `draftScope` when it is given: the new ticket popup keeps one text whatever the app picked.
 // The controls stand beside a text of one line, and below a longer one, which then takes the whole width.
@@ -40,10 +41,12 @@ const stacked = computed(() => props.stacked || outgrown.value);
 const dictation = useDictation(field);
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;
+const written = computed(() => text.value.trim() !== '' || pending.value.length > 0);
+const ready = computed(() => written.value && !saving.value && dictation.state.value === 'idle');
 
 async function add(): Promise<void> {
   const submitted = text.value;
-  if (!submitted.trim() || saving.value || dictation.state.value !== 'idle') return;
+  if (!ready.value) return;
   saving.value = true;
   const sent = pending.value;
   const ticket = await attempt(() =>
@@ -113,13 +116,10 @@ function onEnter(event: KeyboardEvent): void {
       <AttachButton compact @pick="attachments.add" />
       <ClassifyPicker v-model:type="type" v-model:priority="priority" />
       <AgentPicker v-model="agent" @picked="focus" />
-      <button
-        type="submit"
-        class="btn btn-sm btn-primary"
-        :disabled="!text.trim() || saving || dictation.state.value !== 'idle'"
-      >
-        <template v-if="agent">Start <ArrowRight /></template>
-        <template v-else>Add <CornerDownLeft /></template>
+      <button type="submit" class="btn btn-sm btn-primary" :disabled="!ready">
+        <SteadyLabel :label="agent ? 'Start' : 'Add'" :labels="['Add', 'Start']" />
+        <ArrowRight v-if="agent" />
+        <CornerDownLeft v-else />
       </button>
     </div>
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />

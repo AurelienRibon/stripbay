@@ -1,6 +1,12 @@
 import type { SQLQueryBindings } from 'bun:sqlite';
 import { getApp } from './apps';
-import { checkAttachments, removeTicketArtifacts, storeAttachments, type Attachment } from './artifacts';
+import {
+  attachmentName,
+  checkAttachments,
+  removeTicketArtifacts,
+  storeAttachments,
+  type Attachment,
+} from './artifacts';
 import { callerSessionId, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
@@ -46,10 +52,11 @@ export interface TicketFilter {
 
 const CLOSED_STATUSES: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 
-// `attachments` (screenshots pasted with the ticket) are kept on its "Created" event.
+// `attachments` (screenshots pasted with the ticket) are kept on its "Created" event. With them, the title may be
+// left empty: the rewrite writes it from what they show.
 export function createTicket(store: Store, input: NewTicket, caller: Caller, attachments: Attachment[] = []): Ticket {
   const app = getApp(store, input.app);
-  const title = requireText(input.title, 'Title');
+  const title = newTitle(input.title, attachments);
   checkAttachments(attachments);
   const type = input.type ?? 'feature';
   const status = newStatus(input, type);
@@ -85,6 +92,13 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
     storeAttachments(store, id, created, attachments, at);
     return getTicket(store, id);
   });
+}
+
+// A ticket pasted without a word is named after its files until the rewrite titles it, or for good without one.
+function newTitle(typed: string, attachments: Attachment[]): string {
+  const [first] = attachments;
+  if (typed.trim() || !first) return requireText(typed, 'Title');
+  return attachments.length === 1 ? `Attached ${attachmentName(first)}` : `Attached ${attachments.length} files`;
 }
 
 // An idea waits in the backlog, unless an agent starts on it right away: that ticket is to do.

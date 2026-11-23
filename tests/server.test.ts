@@ -258,6 +258,17 @@ describe('HTTP API', () => {
     expect(rewritten.body).toBe('About STORM: fix this, over image/png "the error"');
   });
 
+  test('makes a ticket of a screenshot pasted without a word, written from the image alone', async () => {
+    const form = new FormData();
+    form.set('ticket', JSON.stringify({ app: 'storm', title: '' }));
+    form.append('files', new File(['the error'], 'img1.png', { type: 'image/png' }));
+    const response = await fetch(`${base}/api/tickets`, { method: 'POST', body: form });
+    const created: TicketDetail = JSON.parse(await response.text());
+    expect(created.title).toBe('Attached img1.png');
+    const rewritten = await waitForTicket(created.id, (ticket) => ticket.title !== created.title);
+    expect(rewritten.body).toBe('About STORM: , over image/png "the error"');
+  });
+
   test('deletes an app only when it has no tickets', async () => {
     await api('POST', '/api/apps', { key: 'tmp', name: 'Tmp', prefix: 'TMP' });
     await api('POST', '/api/tickets', { app: 'tmp', title: 'Keeps the app alive' });

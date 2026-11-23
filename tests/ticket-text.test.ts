@@ -101,7 +101,7 @@ describe('ticket text', () => {
   test('leaves out the rewrite of a ticket and the tags it picked, printed only with every event', () => {
     const store = testStore();
     const typed = createTicket(store, { app: 'storm', title: 'chart glitches when switching tabs on phone' }, USER);
-    applyRewrite(store, typed, REWRITE, { type: false, priority: false });
+    applyRewrite(store, typed, REWRITE, { title: false, type: false, priority: false });
     expect(timelineOf(store, typed.id)).toEqual(['Timeline: none']);
     expect(said(timelineOf(store, typed.id, 'all')).slice(-4)).toEqual([
       'system (user) Rewritten by a language model from the line typed',

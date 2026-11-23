@@ -38,6 +38,14 @@ describe('tickets', () => {
     expect(() => createTicket(store, { app: 'storm', title: ' ' }, USER)).toThrow('Title must not be empty');
   });
 
+  test('pasted as files alone, are named after them until the rewrite titles them', () => {
+    const store = testStore();
+    const png = (name: string) => ({ type: 'bytes', name, data: new Uint8Array(1), caption: '' }) as const;
+    expect(createTicket(store, { app: 'storm', title: ' ' }, USER, [png('img1.png')]).title).toBe('Attached img1.png');
+    const two = [png('img1.png'), { type: 'link', url: 'https://x.dev', label: '' } as const];
+    expect(createTicket(store, { app: 'storm', title: '' }, USER, two).title).toBe('Attached 2 files');
+  });
+
   test('journal their creation and every status change, and track closedAt', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
