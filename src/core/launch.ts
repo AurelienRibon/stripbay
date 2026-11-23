@@ -39,7 +39,7 @@ export interface Worktree {
 export interface LaunchRequest extends AgentLaunch {
   cwd: string;
   prompt: string;
-  permissions: string[]; // what the owner allows the agents of the app: auto mode lets it through
+  permissions: string[]; // what the owner allows the agents of the app: auto mode lets them through
 }
 
 export interface ResumeRequest {
