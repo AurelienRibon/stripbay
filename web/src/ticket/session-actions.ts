@@ -1,4 +1,4 @@
-import { resumeBlocker, runsInTerminal, type ResumedTicket } from '../../../src/core/resume-rules';
+import { isMidTurn, resumeBlocker, runsInTerminal, type ResumedTicket } from '../../../src/core/resume-rules';
 import type { TerminalSettings, TicketSession } from '../../../src/core/types';
 
 // Why an action of an agent's card is unavailable, as its tooltip says it, or null when it is available. The
@@ -6,6 +6,7 @@ import type { TerminalSettings, TicketSession } from '../../../src/core/types';
 export interface SessionBlockers {
   terminal: string | null;
   resume: string | null;
+  retry: string | null;
   stop: string | null;
   delete: string | null;
 }
@@ -19,6 +20,7 @@ export function sessionBlockers(
   return {
     terminal: terminalBlocker(session, terminal),
     resume: resume && `It ${resume}.`,
+    retry: retryBlocker(session),
     stop: stopBlocker(session),
     delete: deleteBlocker(session),
   };
@@ -28,6 +30,13 @@ export function sessionBlockers(
 export function terminalBlocker(session: TicketSession, terminal: TerminalSettings | undefined): string | null {
   if (runsInTerminal(session)) return 'It runs in a terminal already: go on there.';
   if (terminal?.chosen === null) return 'Docket can open no terminal on this machine.';
+  return null;
+}
+
+// Told to retry by a comment: only a session whose claim runs on the ticket hears it.
+function retryBlocker(session: TicketSession): string | null {
+  if (!session.listening) return 'It is not listening: resume it instead.';
+  if (session.live && isMidTurn(session.live)) return 'It is in the middle of a turn.';
   return null;
 }
 

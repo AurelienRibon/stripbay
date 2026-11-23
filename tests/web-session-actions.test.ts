@@ -10,6 +10,7 @@ describe('agent card actions', () => {
     expect(sessionBlockers(OPEN, session(null), GHOSTTY)).toEqual({
       terminal: null,
       resume: null,
+      retry: 'It is not listening: resume it instead.',
       stop: 'It is not running anymore.',
       delete: null,
     });
@@ -19,9 +20,17 @@ describe('agent card actions', () => {
     expect(sessionBlockers(OPEN, session(live('busy', 'job-1'), true), GHOSTTY)).toEqual({
       terminal: null,
       resume: 'It is in the middle of a turn.',
+      retry: 'It is in the middle of a turn.',
       stop: null,
       delete: 'It is still running: stop it first.',
     });
+  });
+
+  test('a session stopped on an error is told to retry only while it listens', () => {
+    const stalled = { ...live('shell', 'job-1'), apiError: { message: 'API Error: 529 Overloaded', at: 'now' } };
+    expect(sessionBlockers(OPEN, session(stalled, true), GHOSTTY).retry).toBeNull();
+    expect(sessionBlockers(OPEN, session(stalled), GHOSTTY).retry).toBe('It is not listening: resume it instead.');
+    expect(sessionBlockers(OPEN, session({ ...stalled, jobId: null }, true), GHOSTTY).retry).toBeNull();
   });
 
   test('a session in a terminal is driven from there', () => {

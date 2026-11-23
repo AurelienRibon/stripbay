@@ -17,17 +17,19 @@ import CardTicker from './CardTicker.vue';
 import DeleteAgent from './DeleteAgent.vue';
 import OpenTerminal from './OpenTerminal.vue';
 import ResumeAgent from './ResumeAgent.vue';
+import RetryAgent from './RetryAgent.vue';
 import { sessionBlockers } from './session-actions';
 import { sessionLabel } from './sessions';
 import StopAgent from './StopAgent.vue';
 
 // A Claude Code session that worked on the ticket. First who it is and what it does: its name, while it runs the
 // model (in its color) and effort it thinks with and the size of its context, its state, the API error it stopped
-// on if any, whether it hears the owner (the dot, and a line in words). Then its actions, one per line, in three
-// groups by what they change: reading or opening its conversation (nothing), driving it in the background (the
-// agent, and the ticket it holds), deleting it. Each tooltip says what happens behind the button; one that cannot run is greyed out, its
-// tooltip says why. A long name wraps. Its branch and folder are left to the ticket's Branch section and the
-// conversation's header. The session at work on the ticket shows what it does now, as at the bottom of the timeline.
+// on if any (and a button to tell it to retry), whether it hears the owner (the dot, and a line in words). Then its
+// actions, one per line, in three groups by what they change: reading or opening its conversation (nothing),
+// driving it in the background (the agent, and the ticket it holds), deleting it. Each tooltip says what happens
+// behind the button; one that cannot run is greyed out, its tooltip says why. A long name wraps. Its branch and
+// folder are left to the ticket's Branch section and the conversation's header. The session at work on the ticket
+// shows what it does now, as at the bottom of the timeline.
 const props = defineProps<{ session: TicketSession; ticket: TicketDetail }>();
 
 const command = computed(() => resumeCommand(props.session));
@@ -66,13 +68,16 @@ const copyHint = computed(
         <span :class="['status', presence]" v-tooltip="status?.hint">{{ status?.label ?? 'ended' }}</span>
         <span class="seen">· last seen <RelTime :at="session.lastSeenAt" /></span>
       </p>
-      <p v-if="apiError" class="trouble">
+      <div v-if="apiError" class="trouble">
         <TriangleAlert />
-        <span>
-          <span class="error">{{ apiError.message }}</span>
-          {{ resumable ? 'It does nothing until it is resumed.' : 'It does nothing until it is told to go on.' }}
-        </span>
-      </p>
+        <div class="said">
+          <p>
+            <span class="error">{{ apiError.message }}</span>
+            {{ resumable ? 'It does nothing until it is resumed.' : 'It does nothing until it is told to go on.' }}
+          </p>
+          <RetryAgent :session="session" :api-error="apiError" :blocked="blockers.retry" />
+        </div>
+      </div>
       <p v-if="session.listening" class="hears">Listening: your comments reach it</p>
       <p v-else-if="session.live" class="hears deaf">Not listening: your comments wait</p>
     </div>
@@ -176,6 +181,13 @@ const copyHint = computed(
   height: 12px;
   margin-top: 2px;
   color: var(--red);
+}
+
+.trouble .said {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .trouble .error {
