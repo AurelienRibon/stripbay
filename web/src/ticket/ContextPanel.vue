@@ -1,37 +1,18 @@
 <script setup lang="ts">
-import { GitBranch, Trash2 } from 'lucide-vue-next';
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { GitBranch } from 'lucide-vue-next';
 import type { TicketDetail } from '../../../src/core/types';
-import ConfirmDialog from '../components/ConfirmDialog.vue';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
-import { requestRefresh } from '../composables/live';
-import { attempt } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
-import { deleteTicket } from '../lib/api';
 import { absoluteTime } from '../lib/time';
 import AgentSection from './AgentSection.vue';
+import DeleteTicket from './DeleteTicket.vue';
 import MoveMenu from './MoveMenu.vue';
 import PullRequestList from './PullRequestList.vue';
 
 // Who works on it (the agent, started from here, and its sessions), where the work lives (branch, pull
 // requests), when, and the ticket's own actions.
-const props = defineProps<{ ticket: TicketDetail }>();
-
-const router = useRouter();
-const confirming = ref(false);
-const deleting = ref(false);
-
-async function remove(): Promise<void> {
-  deleting.value = true;
-  const done = await attempt(() => deleteTicket(props.ticket.id));
-  deleting.value = false;
-  if (!done) return;
-  confirming.value = false;
-  requestRefresh();
-  await router.push(`/a/${props.ticket.app}`);
-}
+defineProps<{ ticket: TicketDetail }>();
 </script>
 
 <template>
@@ -70,22 +51,8 @@ async function remove(): Promise<void> {
 
     <div class="actions">
       <MoveMenu :ticket="ticket" />
-      <button type="button" class="btn btn-ghost btn-sm btn-danger" @click="confirming = true">
-        <Trash2 />
-        Delete ticket
-      </button>
+      <DeleteTicket :ticket="ticket" />
     </div>
-
-    <ConfirmDialog
-      :open="confirming"
-      :title="`Delete ${ticket.id}?`"
-      confirm-label="Delete ticket"
-      :busy="deleting"
-      @confirm="remove"
-      @cancel="confirming = false"
-    >
-      Its timeline and artifact files are deleted too. This cannot be undone.
-    </ConfirmDialog>
   </aside>
 </template>
 

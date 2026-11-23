@@ -29,6 +29,7 @@ import {
   type TicketEvent,
 } from '../core/types';
 import { parseEnum } from '../core/validate';
+import { removeTicketAgents } from './agents';
 import { guarded, json, type ServerContext } from './http';
 import { parseNewEntry, parseNewTicketRequest, parseTicketMove, parseTicketPatch } from './input';
 
@@ -58,7 +59,9 @@ export function ticketRoutes(ctx: ServerContext) {
         if (patch.status === 'dropped') closeInBackground(ctx, ticket.id);
         return json(getTicketDetail(store, ticket.id, ctx.live()));
       }),
-      DELETE: guarded(ctx, (req: TicketRequest) => {
+      // ?agents=remove: its agents in the background are stopped and removed first.
+      DELETE: guarded(ctx, async (req: TicketRequest) => {
+        if (new URL(req.url).searchParams.get('agents') === 'remove') await removeTicketAgents(ctx, req.params.id);
         deleteTicket(store, req.params.id);
         return json({ ok: true });
       }),
