@@ -137,22 +137,13 @@ describe('apps', () => {
     ]);
   });
 
-  test('keep the instructions for their agents, and what agents may do without asking, one rule per line', () => {
+  test('keep the instructions for their agents, which come with their tickets', () => {
     const store = openStore(tempDir());
-    const app = createApp(store, { key: 'air', name: 'Air', prefix: 'AB', agentPermissions: [' Deploy staging '] });
-    expect(app).toMatchObject({ agentInstructions: '', agentPermissions: ['Deploy staging'] });
-    const rules = ['Deploy staging\n\n  Restart pm2 on the test server', 'Deploy staging', '  '];
-    const edited = updateApp(store, 'air', { agentInstructions: '  Use bun.\n', agentPermissions: rules });
-    expect(edited).toMatchObject({
-      agentInstructions: 'Use bun.',
-      agentPermissions: ['Deploy staging', 'Restart pm2 on the test server'],
-    });
-    expect(updateApp(store, 'air', { name: 'Air 2' })).toMatchObject({ agentInstructions: 'Use bun.' });
+    expect(createApp(store, { key: 'air', name: 'Air', prefix: 'AB' }).agentInstructions).toBe('');
+    expect(updateApp(store, 'air', { agentInstructions: '  Use bun.\n' }).agentInstructions).toBe('Use bun.');
+    expect(updateApp(store, 'air', { name: 'Air 2' }).agentInstructions).toBe('Use bun.');
     const { id } = createTicket(store, { app: 'air', title: 't' }, USER);
-    expect(getTicketDetail(store, id, NO_LIVE)).toMatchObject({
-      agentInstructions: 'Use bun.',
-      agentPermissions: ['Deploy staging', 'Restart pm2 on the test server'],
-    });
+    expect(getTicketDetail(store, id, NO_LIVE).agentInstructions).toBe('Use bun.');
   });
 
   test('count tickets per status', () => {

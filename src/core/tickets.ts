@@ -117,7 +117,6 @@ export function getTicketDetail(store: Store, ref: string, live: LiveMap): Ticke
     ...ticket,
     appTags: app.tags.map((tag) => tag.name),
     agentInstructions: app.agentInstructions,
-    agentPermissions: app.agentPermissions,
     events: listEvents(store, ticket.id),
     sessions: ticketSessions(store, ticket.id, live),
     prs: ticketPrs(store, ticket.id),

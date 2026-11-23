@@ -41,8 +41,8 @@ export async function resumeAgent(
   // The owner is done when the session is resumed: no comment waits for the status change of a send back.
   const heard = checkOwnerActions(store, ids, null, sessionId);
   const prompt = resumePrompt(ids, newsLines(store, ids, heard.actions));
-  const { agentPermissions } = getApp(store, ticket.app);
-  await launcher.resume({ sessionId, cwd: session.cwd, prompt, permissions: agentPermissions });
+  const { agentInstructions } = getApp(store, ticket.app);
+  await launcher.resume({ sessionId, cwd: session.cwd, prompt, instructions: agentInstructions });
   writeTx(store, () => {
     const at = nowIso();
     insertEvent(store, ticket.id, { kind: 'system', title: `Agent resumed: ${name}` }, caller, at);

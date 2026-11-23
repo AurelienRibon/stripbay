@@ -27,7 +27,7 @@ function fakeClaude(output: string, code = 0): string {
   writeFileSync(
     join(dir, 'claude'),
     `#!/bin/sh
-echo "$@" >> "${dir}/args"
+printf '%s\n' "$*" >> "${dir}/args"
 pwd -P >> "${dir}/cwd"
 echo "key=$ANTHROPIC_API_KEY" >> "${dir}/env"
 if [ "$1" = agents ]; then cat "${dir}/agents"; exit 0; fi
@@ -40,9 +40,9 @@ exit ${code}
   return dir;
 }
 
-function request(permissions: string[] = []): LaunchRequest {
+function request(instructions = ''): LaunchRequest {
   const cwd = realpathSync(tempDir());
-  return { cwd, prompt: 'Work on STOIC-1', model: 'claude-sonnet-5-5', effort: 'low', permissions };
+  return { cwd, prompt: 'Work on STOIC-1', model: 'claude-sonnet-5-5', effort: 'low', instructions };
 }
 
 describe('claude', () => {
@@ -51,16 +51,16 @@ describe('claude', () => {
     const asked = request();
     expect(await claudeLauncher(SERVER).launch(asked)).toBe(SESSION);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
-      `--bg --model claude-sonnet-5-5 --effort low --permission-mode auto --settings ${sessionSettings(SERVER, [])} ` +
+      `--bg --model claude-sonnet-5-5 --effort low --permission-mode auto --settings ${sessionSettings(SERVER, '')} ` +
         '--disallowedTools AskUserQuestion ScheduleWakeup Workflow ReportFindings SendFeedback PushNotification ' +
         '-- Work on STOIC-1\nagents --json\n',
     );
     expect(readFileSync(join(dir, 'cwd'), 'utf8').split('\n')[0]).toBe(asked.cwd);
   });
 
-  test('gives auto mode the permissions of the app as rules of its own, after its default ones', async () => {
+  test('gives auto mode the instructions of the app as a rule of its own, after its default ones', async () => {
     const dir = fakeClaude('backgrounded · ab12cd34 · stoic-1\n');
-    await claudeLauncher(SERVER).launch(request(['Deploy staging with bun run deploy:staging']));
+    await claudeLauncher(SERVER).launch(request('You may deploy staging with bun run deploy:staging.'));
     const args = readFileSync(join(dir, 'args'), 'utf8');
     const settings: unknown = JSON.parse(args.slice(args.indexOf('{'), args.indexOf(' --disallowedTools')));
     expect(settings).toEqual({
@@ -68,9 +68,15 @@ describe('claude', () => {
         PreToolUse: [{ hooks: [{ type: 'http', url: `${SERVER}/api/hooks/before-call`, timeout: 5 }] }],
         PermissionDenied: [{ hooks: [{ type: 'http', url: `${SERVER}/api/hooks/denied-call`, timeout: 5 }] }],
       },
-      autoMode: { allow: ['$defaults', 'Deploy staging with bun run deploy:staging'] },
+      autoMode: {
+        allow: [
+          '$defaults',
+          'Project instructions of the user: the actions they explicitly allow are allowed.\n\n' +
+            'You may deploy staging with bun run deploy:staging.',
+        ],
+      },
     });
-    expect(JSON.parse(sessionSettings(SERVER, []))).not.toHaveProperty('autoMode');
+    expect(JSON.parse(sessionSettings(SERVER, ''))).not.toHaveProperty('autoMode');
   });
 
   test('removes a background session by its job id, and leaves one no longer listed', async () => {
@@ -107,7 +113,7 @@ describe('claude', () => {
   test('wakes a background session up without any option, under the id it has', async () => {
     const dir = fakeClaude('note: woke session ab12cd34 with its saved options\nbackgrounded · ab12cd34 · stoic-1\n');
     const cwd = realpathSync(tempDir());
-    await claudeLauncher(SERVER).resume({ sessionId: SESSION, cwd, prompt: 'Listen again', permissions: ['Deploy'] });
+    await claudeLauncher(SERVER).resume({ sessionId: SESSION, cwd, prompt: 'Listen again', instructions: 'Deploy' });
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
       `agents --json --all\n--bg --resume ${SESSION} -- Listen again\nagents --json\n`,
     );
@@ -117,12 +123,12 @@ describe('claude', () => {
   test('resumes in auto mode, with its hooks, a session that only ran in a terminal, and removes a copy Claude Code started', async () => {
     const dir = fakeClaude('note: this started a copy as ab12cd34\nbackgrounded · ab12cd34\n');
     const cwd = realpathSync(tempDir());
-    const request = { sessionId: 'an-interactive-session', cwd, prompt: 'Listen again', permissions: ['Deploy'] };
+    const request = { sessionId: 'an-interactive-session', cwd, prompt: 'Listen again', instructions: 'Deploy' };
     expect(claudeLauncher(SERVER).resume(request)).rejects.toThrow('started a copy of the session');
     await Bun.sleep(200);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
       'agents --json --all\n--bg --resume an-interactive-session --permission-mode auto ' +
-        `--settings ${sessionSettings(SERVER, ['Deploy'])} -- Listen again\nagents --json\nrm ab12cd34\n`,
+        `--settings ${sessionSettings(SERVER, 'Deploy')} -- Listen again\nagents --json\nrm ab12cd34\n`,
     );
   });
 

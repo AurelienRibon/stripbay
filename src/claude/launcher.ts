@@ -35,21 +35,21 @@ const UNUSED_TOOLS = [
 // auto mode refuses them (hooks.ts).
 export function claudeLauncher(serverUrl: string): AgentLauncher {
   // Auto mode: nobody is there to answer a permission prompt, Claude Code judges each action itself, allowing
-  // what the owner allowed the agents of the app.
-  const unattended = (permissions: string[]) => [...AUTO_MODE, '--settings', sessionSettings(serverUrl, permissions)];
+  // what the instructions of the app allow.
+  const unattended = (instructions: string) => [...AUTO_MODE, '--settings', sessionSettings(serverUrl, instructions)];
   return {
     worktree: agentWorktree,
     async launch(request) {
-      const options = ['--model', request.model, '--effort', request.effort, ...unattended(request.permissions)];
+      const options = ['--model', request.model, '--effort', request.effort, ...unattended(request.instructions)];
       const args = ['--bg', ...options, '--disallowedTools', ...UNUSED_TOOLS, '--', request.prompt];
       const jobId = startedJob(await claude(args, request.cwd));
       return sessionIdOf(jobId, request.cwd);
     },
-    // A background session wakes up with the options it was started with, permissions included, and any option
+    // A background session wakes up with the options it was started with, instructions included, and any option
     // given starts a copy of it instead. One that only ran in a terminal has none saved, and goes on unattended
     // like a launched one.
-    async resume({ sessionId, cwd, prompt, permissions }) {
-      const options = (await isBackground(sessionId, cwd)) ? [] : unattended(permissions);
+    async resume({ sessionId, cwd, prompt, instructions }) {
+      const options = (await isBackground(sessionId, cwd)) ? [] : unattended(instructions);
       const jobId = startedJob(await claude(['--bg', '--resume', sessionId, ...options, '--', prompt], cwd));
       if ((await sessionIdOf(jobId, cwd)) === sessionId) return;
       await claude(['rm', jobId], homedir());

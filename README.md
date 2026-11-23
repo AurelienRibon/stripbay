@@ -290,16 +290,17 @@ Artifact files are not in the snapshots.
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
 
-The Agents tab of the app dialog holds what its agents should know, whoever started them:
+The Agents tab of the app dialog holds the instructions of its agents, like a CLAUDE.md kept out of the repository,
+what they may do without asking included ("You may deploy to staging with `bun run deploy:staging`"):
 
-- Instructions: free text, like a CLAUDE.md kept out of the repository. Printed with every ticket of the app
-  (`docket show`, `claim`, `next`, the launch prompt), so an agent told in a terminal to take a ticket reads them too.
-- Allowed without asking: one rule per line, in plain words. Printed with the ticket too, and given to the sessions
-  Docket launches as rules of auto mode (`autoMode.allow` in `--settings`, after the default ones): its classifier
-  takes them as configuration, never as words of the conversation. A session keeps the rules it was launched with,
-  and auto mode still blocks what no rule can allow. A session started in a terminal only reads them.
+- Every agent reads them with the tickets of the app (`docket show`, `claim`, `next`, the launch prompt), so one told
+  in a terminal to take a ticket reads them too.
+- The sessions Docket launches also give them to auto mode, as a rule of its own (`autoMode.allow` in `--settings`,
+  after the default ones): what they allow is allowed. Its classifier takes no permission from the conversation, a
+  ticket included, only from its configuration. A session keeps the instructions it was launched with, one started
+  in a terminal only reads them, and what auto mode always blocks stays blocked.
 
-Both are set from the UI only, so that no agent grants itself a permission with the CLI.
+They are set from the UI only, so that no agent grants itself a permission with the CLI.
 
 Tickets are created with the quick add bar, on an app's page or in a popup from anywhere (`c`, or New ticket in
 the sidebar, and `d` or Dictate ticket to open it recording). It takes a few words typed in a hurry: the ticket is

@@ -34,7 +34,7 @@ the claim of step 1 all the same, it prints nothing and listens.
    fails): leave it, `--force` only when the user asks.
 2. Read it all: the user's comments in the timeline are instructions, and `artifact: ... → <path>` lines are
    files they gave, to read when the text refers to them. The instructions of the app it prints hold on all its
-   tickets, and what the app allows you do without asking first. Tags wrong or missing: fix them from the app tags
+   tickets: what they allow, you do without asking first. Tags wrong or missing: fix them from the app tags
    the ticket prints, `docket edit <id> --tag <t>...`.
 3. Work in a git worktree of your own, on a new branch cut from the up-to-date default branch, never in the main
    checkout (other sessions share it) unless the ticket asks for it:

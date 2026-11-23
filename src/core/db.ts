@@ -195,10 +195,7 @@ const UPGRADES: Record<number, string[]> = {
   ],
   // New files take their type from their content (artifactMime): stored text files open in a tab as plain text.
   23: [`UPDATE artifacts SET mime = 'text/plain;charset=utf-8' WHERE kind = 'file' AND (${TEXT_NAMES})`],
-  24: [
-    `ALTER TABLE apps ADD COLUMN agent_instructions TEXT NOT NULL DEFAULT ''`,
-    `ALTER TABLE apps ADD COLUMN agent_permissions TEXT NOT NULL DEFAULT '[]'`,
-  ],
+  24: [`ALTER TABLE apps ADD COLUMN agent_instructions TEXT NOT NULL DEFAULT ''`],
 };
 
 export function openStore(home: string = docketHome()): Store {

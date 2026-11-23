@@ -108,17 +108,14 @@ describe('HTTP API', () => {
     await api('DELETE', '/api/apps/ids');
   });
 
-  test('edits what the agents of an app are told and allowed, and rejects a malformed list', async () => {
+  test('edits the instructions for the agents of an app, and rejects ones that are no text', async () => {
     await api('POST', '/api/apps', { key: 'rules', name: 'Rules', prefix: 'RUL', agentInstructions: 'Use bun.' });
-    const patch = { agentPermissions: ['Deploying to staging', ' '] };
-    expect(await api<App>('PATCH', '/api/apps/rules', patch)).toMatchObject({
-      agentInstructions: 'Use bun.',
-      agentPermissions: ['Deploying to staging'],
-    });
+    const patch = { agentInstructions: 'You may deploy staging.' };
+    expect(await api<App>('PATCH', '/api/apps/rules', patch)).toMatchObject(patch);
     const malformed = await fetch(`${base}/api/apps/rules`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ agentPermissions: 'Deploying to staging' }),
+      body: JSON.stringify({ agentInstructions: ['You may deploy staging.'] }),
     });
     expect(malformed.status).toBe(400);
     await api('DELETE', '/api/apps/rules');

@@ -34,7 +34,6 @@ const isPrivate = ref(false);
 const manualMerge = ref(false);
 const tags = ref<TagEdit[]>([]);
 const agentInstructions = ref('');
-const agentPermissions = ref('');
 const tab = ref<'general' | 'agents'>('general');
 const confirmingRemoval = ref(false);
 const saving = ref(false);
@@ -100,7 +99,6 @@ function reset(): void {
   manualMerge.value = app?.manualMerge ?? false;
   tags.value = app?.tags.map((tag) => ({ name: tag.name, from: tag.name })) ?? [];
   agentInstructions.value = app?.agentInstructions ?? '';
-  agentPermissions.value = app?.agentPermissions.join('\n') ?? '';
 }
 
 function close(): void {
@@ -119,11 +117,13 @@ async function submit(): Promise<void> {
   const fields = {
     name: name.value,
     color: color.value,
-    paths: lines(paths.value),
+    paths: paths.value
+      .split('\n')
+      .map((path) => path.trim())
+      .filter(Boolean),
     private: isPrivate.value,
     manualMerge: manualMerge.value,
     agentInstructions: agentInstructions.value,
-    agentPermissions: lines(agentPermissions.value),
   };
   try {
     const app = editing.value;
@@ -157,13 +157,11 @@ function hasTickets(app: AppWithCounts): boolean {
 </script>
 
 <script lang="ts">
-// The lines of a field that holds one item per line, blank ones left out.
-function lines(text: string): string[] {
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
+const PLACEHOLDER = [
+  'Run bun run check before each commit.',
+  'Never touch the billing tables.',
+  'You may deploy to staging with bun run deploy:staging.',
+].join('\n');
 
 // What the server keeps of a prefix: "stoic " gives STOIC.
 function plainPrefix(value: string): string {
@@ -274,29 +272,11 @@ function plain(text: string): string {
         <div :class="['panel', { away: tab !== 'agents' }]" :inert="tab !== 'agents'">
           <label class="row grow">
             <span class="label">Instructions</span>
-            <textarea
-              v-model="agentInstructions"
-              class="field agent-text"
-              rows="6"
-              :placeholder="'Run bun run check before each commit.\nNever touch the billing tables.'"
-            />
+            <textarea v-model="agentInstructions" class="field instructions" rows="6" :placeholder="PLACEHOLDER" />
             <span class="hint">
-              Every agent reads them with the tickets of this app, launched by Docket or started in a terminal. Like a
-              CLAUDE.md that stays out of the repository.
-            </span>
-          </label>
-
-          <label class="row">
-            <span class="label">Allowed without asking</span>
-            <textarea
-              v-model="agentPermissions"
-              class="field agent-text"
-              rows="4"
-              :placeholder="'Deploying to staging with bun run deploy:staging\nRestarting the staging API with pm2'"
-            />
-            <span class="hint">
-              One per line, in plain words. Auto mode allows them in agents Docket launches, from their next launch. In
-              a terminal, agents only read them.
+              Every agent reads them with the tickets of this app, launched by Docket or started in a terminal: a
+              CLAUDE.md that stays out of the repository. What they allow, auto mode allows too in the agents Docket
+              launches, from their next launch.
             </span>
           </label>
         </div>
@@ -360,7 +340,7 @@ function plain(text: string): string {
   flex: 1;
 }
 
-.agent-text {
+.instructions {
   font-size: var(--text-sm);
 }
 

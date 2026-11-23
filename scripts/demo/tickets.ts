@@ -22,7 +22,6 @@ export interface DemoApp {
   manualMerge?: boolean; // its owner merges the pull requests on GitHub himself
   tags?: string[]; // the only tags its tickets may carry
   agentInstructions?: string; // what its owner tells every agent on its tickets
-  agentPermissions?: string[]; // what auto mode lets agents do there without asking
 }
 
 export interface DemoSession {
@@ -87,11 +86,8 @@ export const DEMO_APPS: DemoApp[] = [
     agentInstructions:
       'Run `bun run check` before each commit.\n' +
       'Never write to the production database: use the staging one for migrations.\n' +
-      'Emails go through the Postmark sandbox, never to real tenants.',
-    agentPermissions: [
-      'Deploying to staging with `bun run deploy:staging`',
-      'Restarting the staging API with `pm2 restart api` on staging.airbuilding.io',
-    ],
+      'Emails go through the Postmark sandbox, never to real tenants.\n' +
+      'You may deploy to staging with `bun run deploy:staging`, and restart the staging API with `pm2 restart api`.',
   },
   {
     key: 'loto',

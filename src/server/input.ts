@@ -42,7 +42,6 @@ export function parseNewApp(body: unknown): NewApp {
     manualMerge: optBoolean(fields, 'manualMerge'),
     tags: optList(fields, 'tags'),
     agentInstructions: optText(fields, 'agentInstructions'),
-    agentPermissions: optList(fields, 'agentPermissions'),
   };
 }
 
@@ -58,7 +57,6 @@ export function parseAppPatch(body: unknown): AppPatch {
     manualMerge: optBoolean(fields, 'manualMerge'),
     tags: optTagEdits(fields, 'tags'),
     agentInstructions: optText(fields, 'agentInstructions'),
-    agentPermissions: optList(fields, 'agentPermissions'),
   };
 }
 

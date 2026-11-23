@@ -560,7 +560,7 @@ describe('schema upgrade', () => {
     ]);
   });
 
-  test('gives the apps of a version 23 database no instructions nor permissions for their agents', () => {
+  test('gives the apps of a version 23 database no instructions for their agents', () => {
     const home = tempDir();
     const old = new Database(join(home, 'docket.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v23.sql'), 'utf8'));
@@ -571,9 +571,9 @@ describe('schema upgrade', () => {
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(getApp(store, 'stoic')).toMatchObject({ name: 'STOIC', agentInstructions: '', agentPermissions: [] });
-    updateApp(store, 'stoic', { agentPermissions: ['Deploy staging'] });
-    expect(getApp(store, 'stoic').agentPermissions).toEqual(['Deploy staging']);
+    expect(getApp(store, 'stoic')).toMatchObject({ name: 'STOIC', agentInstructions: '' });
+    updateApp(store, 'stoic', { agentInstructions: 'Use bun.' });
+    expect(getApp(store, 'stoic').agentInstructions).toBe('Use bun.');
   });
 
   test.each([1, 2, 3] as const)(
