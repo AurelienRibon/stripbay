@@ -105,6 +105,7 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'The timeline holds what people wrote, not the events Docket records (status and tag changes, the text a',
       'ticket was rewritten from, pull requests, sessions). --events all prints every event.',
+      'The instructions of its app for agents, and what they may do there without asking, come with it.',
     ],
   },
   {

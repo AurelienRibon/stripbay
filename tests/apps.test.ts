@@ -137,7 +137,7 @@ describe('apps', () => {
     ]);
   });
 
-  test('keep what the owner tells their agents, and what he allows them one rule per line', () => {
+  test('keep the instructions for their agents, and what agents may do without asking, one rule per line', () => {
     const store = openStore(tempDir());
     const app = createApp(store, { key: 'air', name: 'Air', prefix: 'AB', agentPermissions: [' Deploy staging '] });
     expect(app).toMatchObject({ agentInstructions: '', agentPermissions: ['Deploy staging'] });

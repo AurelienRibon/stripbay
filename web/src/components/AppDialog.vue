@@ -33,6 +33,9 @@ const paths = ref('');
 const isPrivate = ref(false);
 const manualMerge = ref(false);
 const tags = ref<TagEdit[]>([]);
+const agentInstructions = ref('');
+const agentPermissions = ref('');
+const tab = ref<'general' | 'agents'>('general');
 const confirmingRemoval = ref(false);
 const saving = ref(false);
 const error = ref('');
@@ -88,6 +91,7 @@ watch(
 
 function reset(): void {
   const app = editing.value;
+  tab.value = 'general';
   name.value = app?.name ?? '';
   prefixInput.value = app?.prefix ?? null;
   color.value = app?.color ?? APP_COLORS[(apps.data.value?.length ?? 0) % APP_COLORS.length] ?? '';
@@ -95,6 +99,8 @@ function reset(): void {
   isPrivate.value = app?.private ?? false;
   manualMerge.value = app?.manualMerge ?? false;
   tags.value = app?.tags.map((tag) => ({ name: tag.name, from: tag.name })) ?? [];
+  agentInstructions.value = app?.agentInstructions ?? '';
+  agentPermissions.value = app?.agentPermissions.join('\n') ?? '';
 }
 
 function close(): void {
@@ -113,12 +119,11 @@ async function submit(): Promise<void> {
   const fields = {
     name: name.value,
     color: color.value,
-    paths: paths.value
-      .split('\n')
-      .map((path) => path.trim())
-      .filter(Boolean),
+    paths: lines(paths.value),
     private: isPrivate.value,
     manualMerge: manualMerge.value,
+    agentInstructions: agentInstructions.value,
+    agentPermissions: lines(agentPermissions.value),
   };
   try {
     const app = editing.value;
@@ -152,6 +157,14 @@ function hasTickets(app: AppWithCounts): boolean {
 </script>
 
 <script lang="ts">
+// The lines of a field that holds one item per line, blank ones left out.
+function lines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 // What the server keeps of a prefix: "stoic " gives STOIC.
 function plainPrefix(value: string): string {
   return value.trim().toUpperCase();
@@ -183,72 +196,111 @@ function plain(text: string): string {
         </button>
       </header>
 
-      <label class="row">
-        <span class="label">Name</span>
-        <input ref="nameField" v-model="name" class="field" placeholder="Stoic" />
-      </label>
+      <div class="segmented tabs" role="group" aria-label="Settings shown">
+        <button type="button" :aria-pressed="tab === 'general'" @click="tab = 'general'">General</button>
+        <button type="button" :aria-pressed="tab === 'agents'" @click="tab = 'agents'">Agents</button>
+      </div>
 
-      <label class="row">
-        <span class="label">Ticket prefix</span>
-        <input v-model="prefix" class="field mono" placeholder="STOIC" />
-        <template v-if="key">
-          <span v-if="renamedIds" class="hint">
-            Tickets become <code>{{ renamedIds.to }}-1</code>, <code>{{ renamedIds.to }}-2</code>…, their
-            <code>{{ renamedIds.from }}</code> ids keep working.
-          </span>
-          <span v-else class="hint">
-            Tickets are named <code>{{ plainPrefix(prefix) }}-1</code>, <code>{{ plainPrefix(prefix) }}-2</code>…
-          </span>
-          <span class="hint">
-            {{ keyChanges ? 'Its key becomes' : 'Its key is' }} <code>{{ key }}</code>, the app's name in the CLI and in
-            its page address: <code>docket list {{ key }}</code
-            >, <code>/a/{{ key }}</code
-            >.
-          </span>
-        </template>
-      </label>
+      <div class="panels">
+        <div :class="['panel', { away: tab !== 'general' }]" :inert="tab !== 'general'">
+          <label class="row">
+            <span class="label">Name</span>
+            <input ref="nameField" v-model="name" class="field" placeholder="Stoic" />
+          </label>
 
-      <div class="row">
-        <span class="label">Color</span>
-        <div class="colors" role="radiogroup" aria-label="Color">
-          <button
-            v-for="value in APP_COLORS"
-            :key="value"
-            type="button"
-            role="radio"
-            :aria-checked="color === value"
-            :aria-label="value"
-            :class="['swatch', { selected: color === value }]"
-            :style="{ '--swatch': value }"
-            @click="color = value"
-          />
-          <input v-model="color" type="color" class="custom" aria-label="Custom color" v-tooltip="'Custom color'" />
+          <label class="row">
+            <span class="label">Ticket prefix</span>
+            <input v-model="prefix" class="field mono" placeholder="STOIC" />
+            <template v-if="key">
+              <span v-if="renamedIds" class="hint">
+                Tickets become <code>{{ renamedIds.to }}-1</code>, <code>{{ renamedIds.to }}-2</code>…, their
+                <code>{{ renamedIds.from }}</code> ids keep working.
+              </span>
+              <span v-else class="hint">
+                Tickets are named <code>{{ plainPrefix(prefix) }}-1</code>, <code>{{ plainPrefix(prefix) }}-2</code>…
+              </span>
+              <span class="hint">
+                {{ keyChanges ? 'Its key becomes' : 'Its key is' }} <code>{{ key }}</code>, the app's name in the CLI
+                and in its page address: <code>docket list {{ key }}</code
+                >, <code>/a/{{ key }}</code
+                >.
+              </span>
+            </template>
+          </label>
+
+          <div class="row">
+            <span class="label">Color</span>
+            <div class="colors" role="radiogroup" aria-label="Color">
+              <button
+                v-for="value in APP_COLORS"
+                :key="value"
+                type="button"
+                role="radio"
+                :aria-checked="color === value"
+                :aria-label="value"
+                :class="['swatch', { selected: color === value }]"
+                :style="{ '--swatch': value }"
+                @click="color = value"
+              />
+              <input v-model="color" type="color" class="custom" aria-label="Custom color" v-tooltip="'Custom color'" />
+            </div>
+          </div>
+
+          <label class="row">
+            <span class="label">Directories</span>
+            <textarea v-model="paths" class="field mono paths" rows="2" placeholder="~/Dev/stoic" />
+            <span class="hint">One per line. Agents working inside them file tickets to this app.</span>
+          </label>
+
+          <div class="row">
+            <span class="label">Tags</span>
+            <AppTagsField v-model="tags" :current="editing?.tags ?? []" />
+            <span class="hint">The only tags its tickets can carry. Type over one to rename it on its tickets.</span>
+          </div>
+
+          <label class="check">
+            <input v-model="isPrivate" type="checkbox" />
+            <span class="label">Private</span>
+            <span class="hint">Hidden when private apps are hidden.</span>
+          </label>
+
+          <label class="check">
+            <input v-model="manualMerge" type="checkbox" />
+            <span class="label">Merge by hand</span>
+            <span class="hint">You merge on GitHub, Docket never does.</span>
+          </label>
+        </div>
+
+        <div :class="['panel', { away: tab !== 'agents' }]" :inert="tab !== 'agents'">
+          <label class="row grow">
+            <span class="label">Instructions</span>
+            <textarea
+              v-model="agentInstructions"
+              class="field agent-text"
+              rows="6"
+              :placeholder="'Run bun run check before each commit.\nNever touch the billing tables.'"
+            />
+            <span class="hint">
+              Every agent reads them with the tickets of this app, launched by Docket or started in a terminal. Like a
+              CLAUDE.md that stays out of the repository.
+            </span>
+          </label>
+
+          <label class="row">
+            <span class="label">Allowed without asking</span>
+            <textarea
+              v-model="agentPermissions"
+              class="field agent-text"
+              rows="4"
+              :placeholder="'Deploying to staging with bun run deploy:staging\nRestarting the staging API with pm2'"
+            />
+            <span class="hint">
+              One per line, in plain words. Auto mode allows them in agents Docket launches, from their next launch. In
+              a terminal, agents only read them.
+            </span>
+          </label>
         </div>
       </div>
-
-      <label class="row">
-        <span class="label">Directories</span>
-        <textarea v-model="paths" class="field mono paths" rows="2" placeholder="~/Dev/stoic" />
-        <span class="hint">One per line. Agents working inside them file tickets to this app.</span>
-      </label>
-
-      <div class="row">
-        <span class="label">Tags</span>
-        <AppTagsField v-model="tags" :current="editing?.tags ?? []" />
-        <span class="hint">The only tags its tickets can carry. Type over one to rename it on its tickets.</span>
-      </div>
-
-      <label class="check">
-        <input v-model="isPrivate" type="checkbox" />
-        <span class="label">Private</span>
-        <span class="hint">Hidden when private apps are hidden.</span>
-      </label>
-
-      <label class="check">
-        <input v-model="manualMerge" type="checkbox" />
-        <span class="label">Merge by hand</span>
-        <span class="hint">You merge on GitHub, Docket never does.</span>
-      </label>
 
       <footer class="foot">
         <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -280,6 +332,36 @@ function plain(text: string): string {
 
 .head h2 {
   font-size: var(--text-xl);
+}
+
+.tabs {
+  align-self: flex-start;
+}
+
+/* Both panels share one cell: the dialog keeps the height of the taller one, whichever shows. */
+.panels {
+  display: grid;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  gap: var(--s4);
+}
+
+.panel.away {
+  visibility: hidden;
+}
+
+/* The instructions take the height the general settings leave. */
+.grow,
+.grow textarea {
+  flex: 1;
+}
+
+.agent-text {
+  font-size: var(--text-sm);
 }
 
 .row {
