@@ -22,7 +22,7 @@ import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 22;
+const CURRENT_VERSION = 23;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -522,6 +522,42 @@ describe('schema upgrade', () => {
     expect(pendingExplanations(store)).toEqual([]);
     const request = requestDenied(store, { sessionId: 's1', tool: 'Bash', input: { command: 'pm2 logs' }, reason: '' });
     expect(pendingExplanations(store)).toMatchObject([{ eventId: request?.id }]);
+  });
+
+  test('opens the text files of a version 22 database in a tab, archives still downloaded', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v22.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 22');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO events (id, ticket_id, kind, author, title, created_at)
+             VALUES (7, 'STOIC-1', 'progress', 'agent', 'Files', '2026-01-01T00:00:00Z')`);
+    for (const [name, mime] of [
+      ['promote.PY', 'application/octet-stream'],
+      ['notes.md', 'text/markdown'],
+      ['sources.tgz', 'application/octet-stream'],
+      ['plan.pdf', 'application/pdf'],
+    ]) {
+      old.run(
+        `INSERT INTO artifacts (event_id, ticket_id, kind, name, file, mime, size, created_at)
+               VALUES (7, 'STOIC-1', 'file', ?, ?, ?, 1, '2026-01-01T00:00:00Z')`,
+        [name ?? '', `7-${name}`, mime ?? ''],
+      );
+    }
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(listEvents(store, 'STOIC-1')[0]?.artifacts.map((artifact) => artifact.mime)).toEqual([
+      'text/plain;charset=utf-8',
+      'text/plain;charset=utf-8',
+      'application/octet-stream',
+      'application/pdf',
+    ]);
   });
 
   test.each([1, 2, 3] as const)(

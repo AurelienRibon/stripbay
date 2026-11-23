@@ -686,6 +686,27 @@ describe('HTTP API', () => {
     }
   });
 
+  test('serves any text file as plain text a tab shows, a PDF unsandboxed, an archive as it is', async () => {
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Files' });
+    const form = new FormData();
+    form.set('kind', 'comment');
+    form.set('title', 'Files');
+    form.append('files', new File(['print("été")'], 'run.py'));
+    form.append('files', new File(['%PDF-1.7'], 'plan.pdf'));
+    form.append('files', new File([new Uint8Array([0x1f, 0x8b, 8, 0])], 'sources.tgz'));
+    const response = await fetch(`${base}/api/tickets/${id}/events`, { method: 'POST', body: form });
+    const event: TicketEvent = JSON.parse(await response.text());
+    const [script, pdf, archive] = await Promise.all(
+      event.artifacts.map((artifact) => fetch(`${base}${artifact.url}`)),
+    );
+    expect(script?.headers.get('content-type')).toBe('text/plain;charset=utf-8');
+    expect(script?.headers.get('content-security-policy')).toBe('sandbox allow-scripts allow-popups');
+    expect(await script?.text()).toBe('print("été")');
+    expect(pdf?.headers.get('content-type')).toBe('application/pdf');
+    expect(pdf?.headers.get('content-security-policy')).toBeNull();
+    expect(archive?.headers.get('content-type')).toBe('application/octet-stream');
+  });
+
   test('serves the web UI with SPA fallback and no traversal', async () => {
     expect(await (await fetch(`${base}/assets/app.js`)).text()).toBe('console.log(1)');
     expect(await (await fetch(`${base}/t/STOIC-1`)).text()).toBe('<div id="app"></div>');

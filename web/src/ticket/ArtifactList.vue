@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { Download, ExternalLink, FileCode2, Link2 } from 'lucide-vue-next';
+import { Download, ExternalLink, FileCode2, FileText, Link2 } from 'lucide-vue-next';
 import { computed, reactive } from 'vue';
+import { opensInTab } from '../../../src/core/artifact-rules';
 import type { Artifact } from '../../../src/core/types';
 import { prTipOf } from '../composables/prTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname, injectNonBreakingSpaces } from '../lib/format';
 
 // The evidence attached to one journal entry, rendered where it belongs: pictures to look at,
-// videos to play, reports to open, files to download, links to follow (a pull request tells more on hover).
+// videos to play, reports to open, files to show in a tab or download, links to follow (a pull request tells more on hover).
 const props = defineProps<{ artifacts: Artifact[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
@@ -28,6 +29,11 @@ function measure(image: Artifact, event: Event): void {
 function widthStyle(image: Artifact): Record<string, string> | undefined {
   const width = imageWidths.get(image.id);
   return width ? { '--image-width': `${width}px` } : undefined;
+}
+
+// A file no browser tab can show (an archive, a binary) is downloaded under its own name.
+function downloads(item: Artifact): boolean {
+  return item.kind === 'file' && !opensInTab(item.mime);
 }
 </script>
 
@@ -78,14 +84,15 @@ function widthStyle(image: Artifact): Record<string, string> | undefined {
       <li v-for="item in others" :key="item.id">
         <a
           :href="item.url"
-          :target="item.kind === 'link' ? '_blank' : undefined"
-          :rel="item.kind === 'link' ? 'noopener noreferrer' : undefined"
-          :download="item.kind === 'file' ? item.name : undefined"
+          :target="downloads(item) ? undefined : '_blank'"
+          rel="noopener noreferrer"
+          :download="downloads(item) ? item.name : undefined"
           class="other"
           v-tooltip="item.kind === 'link' ? prTipOf(item.url) : undefined"
         >
           <Link2 v-if="item.kind === 'link'" />
-          <Download v-else />
+          <Download v-else-if="downloads(item)" />
+          <FileText v-else />
           <span class="truncate">{{ item.kind === 'link' ? item.name : item.caption || item.name }}</span>
           <span class="other-meta">{{
             item.kind === 'link' ? hostname(item.url) : item.size !== null ? formatBytes(item.size) : ''

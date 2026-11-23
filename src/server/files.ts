@@ -1,6 +1,6 @@
 import type { BunFile, BunRequest } from 'bun';
 import { resolve, sep } from 'node:path';
-import { ticketArtifactsDir } from '../core/artifacts';
+import { artifactMime, ticketArtifactsDir } from '../core/artifacts';
 import { guarded, json, rejectForeign, type DocketServer, type ServerContext } from './http';
 
 // Artifacts can be HTML or SVG written by an agent: sandboxing gives them an opaque origin, so they cannot
@@ -16,9 +16,10 @@ export function artifactRoutes(ctx: ServerContext) {
       return json({ error: 'Not found' }, 404);
     }
     const path = inside(ticketArtifactsDir(ctx.store.home, ticketId), file);
-    const source = path ? Bun.file(path) : null;
-    if (!source || !(await source.exists())) return json({ error: 'Not found' }, 404);
-    return fileResponse(req, source, source.type.startsWith('application/pdf') ? {} : ARTIFACT_CSP);
+    if (!path || !(await Bun.file(path).exists())) return json({ error: 'Not found' }, 404);
+    const type = artifactMime(path);
+    const sandbox = type.startsWith('application/pdf') ? {} : ARTIFACT_CSP;
+    return fileResponse(req, Bun.file(path), { 'Content-Type': type, ...sandbox });
   });
   return { '/artifacts/:ticketId/:file': { GET: serveArtifact, HEAD: serveArtifact } };
 }
