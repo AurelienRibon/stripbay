@@ -13,7 +13,7 @@ import { agent, NO_LIVE, tempDir, testStore } from './helpers';
 describe('journal', () => {
   test('a question blocks the ticket, a summary moves it to review', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     setStatus(store, id, 'doing', USER);
     addEntry(store, id, { kind: 'question', title: 'Dark mode too?' }, agent('s1'));
     expect(getTicket(store, id).status).toBe('blocked');
@@ -31,7 +31,7 @@ describe('journal', () => {
       data: new TextEncoder().encode('png'),
       caption: '',
     };
-    const { id } = createTicket(store, { app: 'stoic', title: 'Chart glitch' }, USER, [shot]);
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart glitch' }, USER, [shot]);
     addEntry(store, id, { kind: 'comment', title: 'On phones only' }, USER);
 
     const detail = getTicketDetail(store, id, NO_LIVE);
@@ -42,20 +42,20 @@ describe('journal', () => {
     expect(formatTicketDetail(detail, store.home, 1).split('\n')).toContain(line);
 
     const missing = { type: 'file' as const, path: join(tempDir(), 'nope.png'), caption: '' };
-    expect(() => createTicket(store, { app: 'stoic', title: 'Not created' }, USER, [missing])).toThrow('Cannot attach');
-    expect(() => getTicket(store, 'STOIC-2')).toThrow();
+    expect(() => createTicket(store, { app: 'storm', title: 'Not created' }, USER, [missing])).toThrow('Cannot attach');
+    expect(() => getTicket(store, 'STORM-2')).toThrow();
   });
 
   test('rejects system events and empty titles', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     expect(() => addEntry(store, id, { kind: 'system', title: 'x' }, USER)).toThrow('System events');
     expect(() => addEntry(store, id, { kind: 'progress', title: '' }, USER)).toThrow('Title must not be empty');
   });
 
   test('copies attached files with collision-free names and records them', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     const dirA = tempDir();
     const dirB = tempDir();
     writeFileSync(join(dirA, 'repro shot.png'), 'first');
@@ -103,7 +103,7 @@ describe('journal', () => {
 
   test('keeps the extension of names without any Latin letter', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     const data = new Uint8Array([60, 112, 62]);
     const event = addEntry(
       store,
@@ -121,7 +121,7 @@ describe('journal', () => {
 
   test('writes nothing when an attachment is missing or a link is not http', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     const missing = { type: 'file' as const, path: '/nope/x.png', caption: '' };
     expect(() => addEntry(store, id, { kind: 'progress', title: 'p', attachments: [missing] }, USER)).toThrow(
       'Cannot attach /nope/x.png',
@@ -136,7 +136,7 @@ describe('journal', () => {
 
   test('agent entries track the session, and the claiming session its feature branch', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     claimTicket(store, id, agent('s1', 'main'), NO_LIVE);
     expect(getTicket(store, id).branch).toBeNull();
     addEntry(store, id, { kind: 'progress', title: 'on branch' }, agent('s1', 'fix/x'));
@@ -151,7 +151,7 @@ describe('journal', () => {
 
   test('a stored file takes its type from its content: any text is plain text, a binary keeps its own', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     const text = (body: string) => new TextEncoder().encode(body);
     const files = [
       { name: 'run.py', data: text('print("été")\n') },

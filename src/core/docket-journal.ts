@@ -82,7 +82,7 @@ export function failureDetail(error: unknown): string {
   return detail && detail !== message ? `${message}\n\n${detail}` : message;
 }
 
-// A folder as the owner reads it: ~/Dev/stoic.
+// A folder as the owner reads it: ~/Dev/storm.
 export function homePath(path: string): string {
   const home = homedir();
   return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;

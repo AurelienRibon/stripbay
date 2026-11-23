@@ -66,9 +66,9 @@ export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 export type Author = 'agent' | 'user' | 'docket';
 
 export interface App {
-  key: string; // slug used on the command line: "stoic"
-  name: string; // display name: "STOIC"
-  prefix: string; // ticket id prefix: "STOIC" gives STOIC-12
+  key: string; // slug used on the command line: "storm"
+  name: string; // display name: "STORM"
+  prefix: string; // ticket id prefix: "STORM" gives STORM-12
   color: string; // hex accent used by the UI
   paths: string[]; // directory prefixes used to infer the app from a cwd
   private: boolean; // left out of the web UI while it hides private apps (screenshots)
@@ -133,7 +133,7 @@ export interface TagEdit {
 }
 
 export interface Ticket {
-  id: string; // "STOIC-12"
+  id: string; // "STORM-12"
   app: string; // App.key
   seq: number;
   type: TicketType;

@@ -26,31 +26,31 @@ import { startPrSync, type PrSync } from '../src/server/prs';
 import { agent, fakeGh, fakePrHost, NO_LIVE, runCli, testStore, type CliResult, type FakePrHost } from './helpers';
 
 const AGENT = agent('s1');
-const PR_1 = 'https://github.com/acme/stoic/pull/1';
-const PR_2 = 'https://github.com/acme/stoic/pull/2';
+const PR_1 = 'https://github.com/acme/storm/pull/1';
+const PR_2 = 'https://github.com/acme/storm/pull/2';
 
 describe('pull request URLs', () => {
   test('are reduced to the pull request itself, anything else is refused', () => {
     expect(parsePrUrl(`${PR_1}/files?diff=split#top`)).toEqual({
       url: PR_1,
       host: 'github.com',
-      repo: 'acme/stoic',
+      repo: 'acme/storm',
       number: 1,
     });
-    for (const url of ['nope', 'https://github.com/acme/stoic', 'https://github.com/acme/stoic/issues/1', `${PR_1}x`]) {
+    for (const url of ['nope', 'https://github.com/acme/storm', 'https://github.com/acme/storm/issues/1', `${PR_1}x`]) {
       expect(parsePrUrl(url)).toBeNull();
     }
     const store = testStore();
     const id = inReview(store, 'Chart');
-    expect(() => link(store, id, 'https://github.com/acme/stoic/issues/1')).toThrow('Invalid PR URL');
+    expect(() => link(store, id, 'https://github.com/acme/storm/issues/1')).toThrow('Invalid PR URL');
   });
 
   test('name one pull request however they are typed, so two tickets share it', () => {
-    expect(parsePrUrl('HTTP://www.GitHub.com/Acme/Stoic/pull/001')?.url).toBe(PR_1);
+    expect(parsePrUrl('HTTP://www.GitHub.com/Acme/Storm/pull/001')?.url).toBe(PR_1);
     const store = testStore();
     const first = inReview(store, 'Chart', PR_1);
     const second = inReview(store, 'Legend');
-    link(store, second, 'http://GitHub.com/ACME/stoic/pull/1/files');
+    link(store, second, 'http://GitHub.com/ACME/storm/pull/1/files');
     expect(ticketPrs(store, first)[0]?.links.map((link) => link.ticketId)).toEqual([first, second]);
     expect(store.db.query('SELECT url FROM pull_requests').all()).toEqual([{ url: PR_1 }]);
   });
@@ -357,8 +357,8 @@ describe('an app merged by hand', () => {
       expect(detail.events.filter((event) => event.author === 'docket')).toEqual([]);
     }
 
-    const open = inReview(store, 'Axis', 'https://github.com/acme/stoic/pull/3', 'manual');
-    host.set('https://github.com/acme/stoic/pull/3', {});
+    const open = inReview(store, 'Axis', 'https://github.com/acme/storm/pull/3', 'manual');
+    host.set('https://github.com/acme/storm/pull/3', {});
     setStatus(store, open, 'done', USER);
     await sync(store, host);
     expect(host.merges).toEqual([]);
@@ -366,7 +366,7 @@ describe('an app merged by hand', () => {
 
     // Done was no order to merge: switching the app to automatic merges nothing after the fact.
     updateApp(store, 'manual', { manualMerge: false });
-    await sync(store, host, ['https://github.com/acme/stoic/pull/3']);
+    await sync(store, host, ['https://github.com/acme/storm/pull/3']);
     expect(host.merges).toEqual([]);
   });
 
@@ -736,7 +736,7 @@ function sync(store: Store, host: FakePrHost, urls: string[] = prsToWatch(store)
 // is not a URL is the app.
 function inReview(store: Store, title: string, ...rest: string[]): string {
   const urls = rest.filter((value) => value.startsWith('https://'));
-  const app = rest.find((value) => !value.startsWith('https://')) ?? 'stoic';
+  const app = rest.find((value) => !value.startsWith('https://')) ?? 'storm';
   const { id } = createTicket(store, { app, title }, USER);
   claimTicket(store, id, AGENT, NO_LIVE);
   for (const url of urls) link(store, id, url);

@@ -58,7 +58,7 @@ function hintsOf(action: OwnerAction, { closed, byHand }: Told): string[] {
   return (byHand.has(action.ticketId) ? MERGING.get(hints) : hints) ?? hints ?? NO_HINT;
 }
 
-// "STOIC-7 sent back (review → doing): <comment title>", then the comment body, the note and the
+// "STORM-7 sent back (review → doing): <comment title>", then the comment body, the note and the
 // paths of attached files, indented.
 function actionLines(action: OwnerAction, home: string): string[] {
   if (action.journaled) return journaledLines(action, action.journaled, home);
@@ -85,7 +85,7 @@ function journaledLines(action: OwnerAction, event: TicketEvent, home: string): 
 // How the owner ends a request: handled, or with his verdict on a call auto mode refused.
 const ENDED: ReadonlySet<OwnerActionKind> = new Set(['handled', 'allowed', 'refused']);
 
-// "STOIC-7 request handled: <its title>", then what the owner wrote about it and the paths of his files, indented.
+// "STORM-7 request handled: <its title>", then what the owner wrote about it and the paths of his files, indented.
 function endedLines({ ticketId, kind, comment, note }: OwnerAction, home: string): string[] {
   const words = comment ? [comment.title, ...comment.body.trim().split('\n')].filter(Boolean) : [];
   const artifacts = (comment?.artifacts ?? []).map((artifact) => artifactLine(artifact, home));

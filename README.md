@@ -22,7 +22,7 @@ Requires [Bun](https://bun.sh) 1.3.
 ```sh
 bun install
 ln -sf "$PWD/bin/docket" ~/.local/bin/docket   # any directory in PATH
-docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
+docket app add storm --name STORM --prefix STORM --path ~/Dev/storm
 ```
 
 ## Commands
@@ -64,7 +64,7 @@ that hangs is killed after 20 seconds.
 A ticket belongs to the session that claimed it, while it is in `doing` and that session runs, or while that
 session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `done` and
 `status` are refused (`--force` overrides, for when the user asks for a takeover). The user is never refused. A value starting with `-` goes last, after the options and `--`:
-`docket add loto -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
+`docket add luck -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
 sets it), by `user` otherwise. Agent writes also record the session, its cwd and git branch on the ticket.
@@ -250,7 +250,7 @@ the tools said, with Copy output. Beside it, the loops the server runs and when 
 14:33:08  agents   Agent not launched on DOCK-106                        DOCK-106  ▸
                    git made no worktree for the agent: error: cannot lock ref 'refs/remotes/origin/main' ...
                    [Copy output]
-14:51:02  checkouts ~/Dev/stoic not pulled: uncommitted changes  x3
+14:51:02  checkouts ~/Dev/storm not pulled: uncommitted changes  x3
 ```
 
 - A problem repeated with nothing else from its source in between stays one entry, counted (x3).

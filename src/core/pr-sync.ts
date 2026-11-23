@@ -35,7 +35,7 @@ import {
 } from './prs';
 import type { JournalKind, PrBrief, PrCheck } from './types';
 
-// A repository on the host: github.com, acme/stoic.
+// A repository on the host: github.com, acme/storm.
 export type RepoRef = Pick<PrRef, 'host' | 'repo'>;
 
 // Where pull requests live. Every call rejects with a one-line reason.

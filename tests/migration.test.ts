@@ -23,7 +23,7 @@ import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, runCli, tempDir } from './helpers';
 
 const CURRENT_VERSION = 24;
-const OLD_PR = 'https://github.com/acme/stoic/pull/7';
+const OLD_PR = 'https://github.com/acme/storm/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
 function oldDatabase(version: 1 | 2 | 3): string {
@@ -33,17 +33,17 @@ function oldDatabase(version: 1 | 2 | 3): string {
   db.run(readFileSync(join(import.meta.dir, `fixtures/schema-v${version}.sql`), 'utf8'));
   db.run(`PRAGMA user_version = ${version}`);
   db.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-          VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+          VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
   db.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, branch, pr_url, created_by,
                                created_at, updated_at)
-          VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'fix/old', '${OLD_PR}', 'user',
+          VALUES ('STORM-1', 'storm', 1, 'bug', 'doing', 'high', 'Old ticket', 'fix/old', '${OLD_PR}', 'user',
                   '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
   for (const [session, seen] of [
     ['first', '2026-01-01T10:00:00Z'],
     ['latest', '2026-01-02T10:00:00Z'],
   ]) {
     db.run(
-      `INSERT INTO sessions (ticket_id, session_id, cwd, first_seen_at, last_seen_at) VALUES ('STOIC-1', ?, '/x', ?, ?)`,
+      `INSERT INTO sessions (ticket_id, session_id, cwd, first_seen_at, last_seen_at) VALUES ('STORM-1', ?, '/x', ?, ?)`,
       [session ?? '', seen ?? '', seen ?? ''],
     );
   }
@@ -55,7 +55,7 @@ describe('schema upgrade', () => {
   test('keeps the data of a version 1 database and records who holds tickets in doing', () => {
     const store = openStore(oldDatabase(1));
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', status: 'doing', branch: 'fix/old' });
+    expect(getTicket(store, 'STORM-1')).toMatchObject({ title: 'Old ticket', status: 'doing', branch: 'fix/old' });
     const row = store.db.query<{ claimed_session: string }, []>('SELECT claimed_session FROM tickets').get();
     expect(row?.claimed_session).toBe('latest');
   });
@@ -63,8 +63,8 @@ describe('schema upgrade', () => {
   test('keeps the data of a version 2 database and makes its apps public', () => {
     const store = openStore(oldDatabase(2));
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(getApp(store, 'stoic')).toMatchObject({ name: 'STOIC', private: false });
-    expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', status: 'doing', branch: 'fix/old' });
+    expect(getApp(store, 'storm')).toMatchObject({ name: 'STORM', private: false });
+    expect(getTicket(store, 'STORM-1')).toMatchObject({ title: 'Old ticket', status: 'doing', branch: 'fix/old' });
   });
 
   test('turns the PR of a version 3 ticket into its first link, not approved, and apps merge automatically', () => {
@@ -72,30 +72,30 @@ describe('schema upgrade', () => {
     const old = new Database(join(home, 'docket.db'));
     const insert = old.query(
       `INSERT INTO tickets (id, app, seq, type, status, priority, title, pr_url, created_by, created_at, updated_at)
-       VALUES (?, 'stoic', ?, 'bug', 'done', 'high', ?, ?, 'user', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z')`,
+       VALUES (?, 'storm', ?, 'bug', 'done', 'high', ?, ?, 'user', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z')`,
     );
-    insert.run('STOIC-2', 2, 'Same PR', 'https://GitHub.com/Acme/stoic/pull/7');
-    insert.run('STOIC-3', 3, 'Not a PR', 'https://example.com/x');
-    insert.run('STOIC-4', 4, 'Not the PR itself', `${OLD_PR}/files`);
+    insert.run('STORM-2', 2, 'Same PR', 'https://GitHub.com/Acme/storm/pull/7');
+    insert.run('STORM-3', 3, 'Not a PR', 'https://example.com/x');
+    insert.run('STORM-4', 4, 'Not the PR itself', `${OLD_PR}/files`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(getApp(store, 'stoic').manualMerge).toBe(false);
-    expect(ticketPrs(store, 'STOIC-1')).toMatchObject([
+    expect(getApp(store, 'storm').manualMerge).toBe(false);
+    expect(ticketPrs(store, 'STORM-1')).toMatchObject([
       {
         url: OLD_PR,
         number: 7,
         state: 'unknown',
         links: [
-          { ticketId: 'STOIC-1', approved: false },
-          { ticketId: 'STOIC-2', approved: false },
+          { ticketId: 'STORM-1', approved: false },
+          { ticketId: 'STORM-2', approved: false },
         ],
       },
     ]);
-    expect(ticketPrs(store, 'STOIC-3')).toEqual([]);
-    expect(ticketPrs(store, 'STOIC-4')).toEqual([]);
-    expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', status: 'doing', branch: 'fix/old' });
+    expect(ticketPrs(store, 'STORM-3')).toEqual([]);
+    expect(ticketPrs(store, 'STORM-4')).toEqual([]);
+    expect(getTicket(store, 'STORM-1')).toMatchObject({ title: 'Old ticket', status: 'doing', branch: 'fix/old' });
   });
 
   test('keeps the sessions and pull requests of a version 4 database, with nothing reported yet', () => {
@@ -104,22 +104,22 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v4.sql'), 'utf8'));
     old.run('PRAGMA user_version = 4');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'review', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'review', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO sessions (ticket_id, session_id, cwd, first_seen_at, last_seen_at)
-             VALUES ('STOIC-1', 's1', '/x', '2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z')`);
+             VALUES ('STORM-1', 's1', '/x', '2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z')`);
     old.run(`INSERT INTO pull_requests (url, state, created_at) VALUES ('${OLD_PR}', 'open', '2026-01-01T00:00:00Z')`);
     old.run(
-      `INSERT INTO ticket_prs (ticket_id, pr_url, created_at) VALUES ('STOIC-1', '${OLD_PR}', '2026-01-01T00:00:00Z')`,
+      `INSERT INTO ticket_prs (ticket_id, pr_url, created_at) VALUES ('STORM-1', '${OLD_PR}', '2026-01-01T00:00:00Z')`,
     );
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(ticketPrs(store, 'STOIC-1')).toMatchObject([{ url: OLD_PR, state: 'open' }]);
-    expect(seenEventId(store, 'STOIC-1', 's1')).toBe(0);
+    expect(ticketPrs(store, 'STORM-1')).toMatchObject([{ url: OLD_PR, state: 'open' }]);
+    expect(seenEventId(store, 'STORM-1', 's1')).toBe(0);
     expect(store.db.query('SELECT reported FROM pull_requests').all()).toEqual([{ reported: '[]' }]);
   });
 
@@ -129,12 +129,12 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v5.sql'), 'utf8'));
     old.run('PRAGMA user_version = 5');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     const insert = old.query(
-      `INSERT INTO events (ticket_id, kind, author, title, created_at) VALUES ('STOIC-1', ?, 'user', ?, ?)`,
+      `INSERT INTO events (ticket_id, kind, author, title, created_at) VALUES ('STORM-1', ?, 'user', ?, ?)`,
     );
     insert.run('system', 'Agent launched: Fable 5.2, medium effort', '2026-01-01T10:00:00Z');
     insert.run('comment', 'Agent launched: Opus 5.5, max effort', '2026-01-01T11:00:00Z');
@@ -156,15 +156,15 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v6.sql'), 'utf8'));
     old.run('PRAGMA user_version = 6');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, branch, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'stoic-1', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'doing', 'high', 'Old ticket', 'storm-1', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', branch: 'stoic-1', slug: null });
+    expect(getTicket(store, 'STORM-1')).toMatchObject({ title: 'Old ticket', branch: 'storm-1', slug: null });
   });
 
   test('records the sessions a version 7 database launched, from the events of their launch', () => {
@@ -173,12 +173,12 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v7.sql'), 'utf8'));
     old.run('PRAGMA user_version = 7');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     const insert = old.query(
-      `INSERT INTO events (ticket_id, kind, author, title, session_id, created_at) VALUES ('STOIC-1', 'system', ?, ?, ?, ?)`,
+      `INSERT INTO events (ticket_id, kind, author, title, session_id, created_at) VALUES ('STORM-1', 'system', ?, ?, ?, ?)`,
     );
     insert.run('user', 'Agent launched: Opus 5.5, high effort', null, '2026-01-01T10:00:00Z');
     insert.run('agent', 'Status: todo → doing', 'launched', '2026-01-01T10:00:00Z');
@@ -200,20 +200,20 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v8.sql'), 'utf8'));
     old.run('PRAGMA user_version = 8');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'review', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'review', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO sessions (ticket_id, session_id, cwd, first_seen_at, last_seen_at, seen_event)
-             VALUES ('STOIC-1', 's1', '/x', '2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z', 4)`);
+             VALUES ('STORM-1', 's1', '/x', '2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z', 4)`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(ticketSessions(store, 'STOIC-1', new Map())).toMatchObject([
+    expect(ticketSessions(store, 'STORM-1', new Map())).toMatchObject([
       { sessionId: 's1', seenEventId: 4, listening: false },
     ]);
-    expect(listeningSince(store, ['STOIC-1'], 's1', new Date('2026-01-01T10:01:00Z'))).toBe('2026-01-01T10:01:00.000Z');
+    expect(listeningSince(store, ['STORM-1'], 's1', new Date('2026-01-01T10:01:00Z'))).toBe('2026-01-01T10:01:00.000Z');
   });
 
   test('keeps the blocked pull requests of a version 9 database, no agent fixing them yet', () => {
@@ -222,19 +222,19 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v9.sql'), 'utf8'));
     old.run('PRAGMA user_version = 9');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'done', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'done', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO pull_requests (url, state, mergeable, merge_blocker, created_at)
              VALUES ('${OLD_PR}', 'open', 'conflicting', 'conflict', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO ticket_prs (ticket_id, pr_url, approved_at, created_at)
-             VALUES ('STOIC-1', '${OLD_PR}', '2026-01-01T10:00:00Z', '2026-01-01T00:00:00Z')`);
+             VALUES ('STORM-1', '${OLD_PR}', '2026-01-01T10:00:00Z', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(ticketPrs(store, 'STOIC-1')).toMatchObject([{ mergeBlocker: 'conflict', fixingSince: null }]);
+    expect(ticketPrs(store, 'STORM-1')).toMatchObject([{ mergeBlocker: 'conflict', fixingSince: null }]);
   });
 
   test('keeps the tickets of a version 10 database, whose apps can then take a new prefix', () => {
@@ -243,16 +243,16 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v10.sql'), 'utf8'));
     old.run('PRAGMA user_version = 10');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'done', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'done', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    updateApp(store, 'stoic', { prefix: 'ST' });
-    expect(getTicket(store, 'STOIC-1')).toMatchObject({ id: 'ST-1', title: 'Old ticket' });
+    updateApp(store, 'storm', { prefix: 'ST' });
+    expect(getTicket(store, 'STORM-1')).toMatchObject({ id: 'ST-1', title: 'Old ticket' });
   });
 
   test('leaves the tickets of a version 11 database as written: only new tickets wait for a rewrite', () => {
@@ -261,17 +261,17 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v11.sql'), 'utf8'));
     old.run('PRAGMA user_version = 11');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'todo', 'high', 'Old ticket', 'agent',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'todo', 'high', 'Old ticket', 'agent',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(pendingRewrites(store)).toEqual([]);
-    createTicket(store, { app: 'stoic', title: 'New ticket' }, USER);
-    expect(pendingRewrites(store).map((pending) => pending.ticket.id)).toEqual(['STOIC-2']);
+    createTicket(store, { app: 'storm', title: 'New ticket' }, USER);
+    expect(pendingRewrites(store).map((pending) => pending.ticket.id)).toEqual(['STORM-2']);
   });
 
   test('gives the apps of a version 12 database the tags their tickets carry, in lowercase', () => {
@@ -280,25 +280,25 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v12.sql'), 'utf8'));
     old.run('PRAGMA user_version = 12');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 3, '2026-01-01T00:00:00Z'),
-                    ('loto', 'Loto', 'LOTO', '#000000', 1, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 3, '2026-01-01T00:00:00Z'),
+                    ('luck', 'Luck', 'LUCK', '#000000', 1, '2026-01-01T00:00:00Z')`);
     const insert = old.query(
       `INSERT INTO tickets (id, app, seq, type, status, priority, title, tags, created_by, created_at, updated_at)
-       VALUES (?, 'stoic', ?, 'bug', 'todo', 'high', 'Old', ?, 'user', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
+       VALUES (?, 'storm', ?, 'bug', 'todo', 'high', 'Old', ?, 'user', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
     );
-    insert.run('STOIC-1', 1, '["Pitch", " ingest", ""]');
-    insert.run('STOIC-2', 2, '["pitch", "health"]');
+    insert.run('STORM-1', 1, '["Pitch", " ingest", ""]');
+    insert.run('STORM-2', 2, '["pitch", "health"]');
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(getApp(store, 'stoic').tags).toEqual([
+    expect(getApp(store, 'storm').tags).toEqual([
       { name: 'health', color: TAG_COLORS[0] },
       { name: 'ingest', color: TAG_COLORS[1] },
       { name: 'pitch', color: TAG_COLORS[2] },
     ]);
-    expect(getApp(store, 'loto').tags).toEqual([]);
-    expect(getTicket(store, 'STOIC-1').tags.toSorted()).toEqual(['ingest', 'pitch']);
+    expect(getApp(store, 'luck').tags).toEqual([]);
+    expect(getTicket(store, 'STORM-1').tags.toSorted()).toEqual(['ingest', 'pitch']);
   });
 
   test('keeps the pull requests of a version 13 database, no agent fixing their red CI yet', () => {
@@ -307,19 +307,19 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v13.sql'), 'utf8'));
     old.run('PRAGMA user_version = 13');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'review', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'review', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO pull_requests (url, state, checks, created_at)
              VALUES ('${OLD_PR}', 'open', 'failing', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO ticket_prs (ticket_id, pr_url, created_at)
-             VALUES ('STOIC-1', '${OLD_PR}', '2026-01-01T00:00:00Z')`);
+             VALUES ('STORM-1', '${OLD_PR}', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(ticketPrs(store, 'STOIC-1')).toMatchObject([{ checks: 'failing', ciFixingSince: null }]);
+    expect(ticketPrs(store, 'STORM-1')).toMatchObject([{ checks: 'failing', ciFixingSince: null }]);
   });
 
   test('drops the descriptions of the apps of a version 14 database, keeping the apps', () => {
@@ -328,12 +328,12 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v14.sql'), 'utf8'));
     old.run('PRAGMA user_version = 14');
     old.run(`INSERT INTO apps (key, name, prefix, color, description, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 'Journal app', 1, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 'Journal app', 1, '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(getApp(store, 'stoic')).toMatchObject({ name: 'STOIC', prefix: 'STOIC' });
+    expect(getApp(store, 'storm')).toMatchObject({ name: 'STORM', prefix: 'STORM' });
     const columns = store.db.query<{ name: string }, []>('PRAGMA table_info(apps)').all();
     expect(columns.map((column) => column.name)).not.toContain('description');
   });
@@ -344,15 +344,15 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v15.sql'), 'utf8'));
     old.run('PRAGMA user_version = 15');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'todo', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'todo', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(getTicket(store, 'STOIC-1')).toMatchObject({ title: 'Old ticket', pendingAgent: null });
+    expect(getTicket(store, 'STORM-1')).toMatchObject({ title: 'Old ticket', pendingAgent: null });
     expect(dueAgents(store)).toEqual([]);
   });
 
@@ -362,28 +362,28 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v16.sql'), 'utf8'));
     old.run('PRAGMA user_version = 16');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'review', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'review', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO pull_requests (url, state, checks, reported, created_at)
              VALUES ('${OLD_PR}', 'open', 'failing', '["ci:abc123"]', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO ticket_prs (ticket_id, pr_url, created_at)
-             VALUES ('STOIC-1', '${OLD_PR}', '2026-01-01T00:00:00Z')`);
+             VALUES ('STORM-1', '${OLD_PR}', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-2', 'stoic', 2, 'bug', 'done', 'high', 'Closed ticket', 'user',
+             VALUES ('STORM-2', 'storm', 2, 'bug', 'done', 'high', 'Closed ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.run(
       `INSERT INTO pull_requests (url, state, created_at) VALUES ('${OLD_PR}0', 'merged', '2026-01-01T00:00:00Z')`,
     );
     old.run(`INSERT INTO ticket_prs (ticket_id, pr_url, created_at)
-             VALUES ('STOIC-2', '${OLD_PR}0', '2026-01-01T00:00:00Z')`);
+             VALUES ('STORM-2', '${OLD_PR}0', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(ticketPrs(store, 'STOIC-1')).toMatchObject([{ state: 'open', checks: 'failing' }]);
-    expect(getTicketDetail(store, 'STOIC-1', new Map()).threads).toEqual([]);
+    expect(ticketPrs(store, 'STORM-1')).toMatchObject([{ state: 'open', checks: 'failing' }]);
+    expect(getTicketDetail(store, 'STORM-1', new Map()).threads).toEqual([]);
     // What a pull request merged for a ticket closed before the upgrade left here is not Docket's to remove.
     expect(prsToTidy(store, new Map())).toEqual([]);
     const tidied = store.db.query(`SELECT tidied_at IS NOT NULL AS tidied FROM pull_requests WHERE state = 'merged'`);
@@ -403,17 +403,17 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v17.sql'), 'utf8'));
     old.run('PRAGMA user_version = 17');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'todo', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'todo', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(listJournal(store, { limit: 10 })).toEqual([]);
-    recordJournal(store, { source: 'agents', kind: 'action', title: 'Launched', ticketId: 'STOIC-1' });
-    expect(listJournal(store, { limit: 10 })).toMatchObject([{ ticketId: 'STOIC-1', ticketTitle: 'Old ticket' }]);
+    recordJournal(store, { source: 'agents', kind: 'action', title: 'Launched', ticketId: 'STORM-1' });
+    expect(listJournal(store, { limit: 10 })).toMatchObject([{ ticketId: 'STORM-1', ticketTitle: 'Old ticket' }]);
   });
 
   test('keeps the timeline of a version 18 database, where an agent can now make requests', () => {
@@ -422,20 +422,20 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v18.sql'), 'utf8'));
     old.run('PRAGMA user_version = 18');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'blocked', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'blocked', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO events (ticket_id, kind, author, title, created_at)
-             VALUES ('STOIC-1', 'question', 'agent', 'Blue or green?', '2026-01-01T00:00:00Z')`);
+             VALUES ('STORM-1', 'question', 'agent', 'Blue or green?', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(listEvents(store, 'STOIC-1')).toMatchObject([{ kind: 'question', title: 'Blue or green?', handled: null }]);
-    const request = addEntry(store, 'STOIC-1', { kind: 'request', title: 'A key' }, agent('s1'));
+    expect(listEvents(store, 'STORM-1')).toMatchObject([{ kind: 'question', title: 'Blue or green?', handled: null }]);
+    const request = addEntry(store, 'STORM-1', { kind: 'request', title: 'A key' }, agent('s1'));
     expect(handleRequest(store, request.id, USER).handled?.by).toBe('user');
-    expect(getTicket(store, 'STOIC-1').status).toBe('blocked');
+    expect(getTicket(store, 'STORM-1').status).toBe('blocked');
   });
 
   test('keeps the three setups a version 19 database launched most as its presets, the one used last on a tie', () => {
@@ -471,25 +471,25 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v20.sql'), 'utf8'));
     old.run('PRAGMA user_version = 20');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at,
                                   claimed_session)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 's1')`);
     old.run(`INSERT INTO sessions (ticket_id, session_id, cwd, first_seen_at, last_seen_at)
-             VALUES ('STOIC-1', 's1', '/x', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+             VALUES ('STORM-1', 's1', '/x', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO events (ticket_id, kind, author, title, session_id, created_at)
-             VALUES ('STOIC-1', 'request', 'agent', 'A key', 's1', '2026-01-01T00:00:00Z')`);
+             VALUES ('STORM-1', 'request', 'agent', 'A key', 's1', '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(listEvents(store, 'STOIC-1')).toMatchObject([
+    expect(listEvents(store, 'STORM-1')).toMatchObject([
       { kind: 'request', title: 'A key', handled: null, denied: null },
     ]);
     const call = { sessionId: 's1', tool: 'Bash', input: { command: 'pm2 restart api' }, reason: '' };
     const request = requestDenied(store, call);
-    expect(request).toMatchObject({ ticketId: 'STOIC-1', denied: { allowed: null } });
+    expect(request).toMatchObject({ ticketId: 'STORM-1', denied: { allowed: null } });
     handleRequest(store, request?.id ?? 0, USER, '', 'allowed');
     expect(isAllowed(store, call)).toBe(true);
   });
@@ -500,15 +500,15 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v21.sql'), 'utf8'));
     old.run('PRAGMA user_version = 21');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at,
                                   claimed_session)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 's1')`);
     old.run(`INSERT INTO sessions (ticket_id, session_id, cwd, first_seen_at, last_seen_at)
-             VALUES ('STOIC-1', 's1', '/x', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
+             VALUES ('STORM-1', 's1', '/x', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO events (id, ticket_id, kind, author, title, session_id, created_at)
-             VALUES (7, 'STOIC-1', 'request', 'agent', 'Allow the command: pm2 restart api', 's1',
+             VALUES (7, 'STORM-1', 'request', 'agent', 'Allow the command: pm2 restart api', 's1',
                      '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO denied_calls (event_id, session_id, tool, action, allowed)
              VALUES (7, 's1', 'Bash', 'pm2 restart api', 1)`);
@@ -516,7 +516,7 @@ describe('schema upgrade', () => {
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(listEvents(store, 'STOIC-1')).toMatchObject([
+    expect(listEvents(store, 'STORM-1')).toMatchObject([
       { kind: 'request', denied: { action: 'pm2 restart api', allowed: true, explanation: null, explaining: false } },
     ]);
     expect(pendingExplanations(store)).toEqual([]);
@@ -530,12 +530,12 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v22.sql'), 'utf8'));
     old.run('PRAGMA user_version = 22');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
-             VALUES ('STOIC-1', 'stoic', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'doing', 'high', 'Old ticket', 'user',
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`);
     old.run(`INSERT INTO events (id, ticket_id, kind, author, title, created_at)
-             VALUES (7, 'STOIC-1', 'progress', 'agent', 'Files', '2026-01-01T00:00:00Z')`);
+             VALUES (7, 'STORM-1', 'progress', 'agent', 'Files', '2026-01-01T00:00:00Z')`);
     for (const [name, mime] of [
       ['promote.PY', 'application/octet-stream'],
       ['notes.md', 'text/markdown'],
@@ -544,7 +544,7 @@ describe('schema upgrade', () => {
     ]) {
       old.run(
         `INSERT INTO artifacts (event_id, ticket_id, kind, name, file, mime, size, created_at)
-               VALUES (7, 'STOIC-1', 'file', ?, ?, ?, 1, '2026-01-01T00:00:00Z')`,
+               VALUES (7, 'STORM-1', 'file', ?, ?, ?, 1, '2026-01-01T00:00:00Z')`,
         [name ?? '', `7-${name}`, mime ?? ''],
       );
     }
@@ -552,7 +552,7 @@ describe('schema upgrade', () => {
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(listEvents(store, 'STOIC-1')[0]?.artifacts.map((artifact) => artifact.mime)).toEqual([
+    expect(listEvents(store, 'STORM-1')[0]?.artifacts.map((artifact) => artifact.mime)).toEqual([
       'text/plain;charset=utf-8',
       'text/plain;charset=utf-8',
       'application/octet-stream',
@@ -566,14 +566,14 @@ describe('schema upgrade', () => {
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v23.sql'), 'utf8'));
     old.run('PRAGMA user_version = 23');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 1, '2026-01-01T00:00:00Z')`);
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 1, '2026-01-01T00:00:00Z')`);
     old.close();
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(getApp(store, 'stoic')).toMatchObject({ name: 'STOIC', agentInstructions: '' });
-    updateApp(store, 'stoic', { agentInstructions: 'Use bun.' });
-    expect(getApp(store, 'stoic').agentInstructions).toBe('Use bun.');
+    expect(getApp(store, 'storm')).toMatchObject({ name: 'STORM', agentInstructions: '' });
+    updateApp(store, 'storm', { agentInstructions: 'Use bun.' });
+    expect(getApp(store, 'storm').agentInstructions).toBe('Use bun.');
   });
 
   test.each([1, 2, 3] as const)(
@@ -582,7 +582,7 @@ describe('schema upgrade', () => {
       const home = oldDatabase(version);
       const results = await Promise.all(Array.from({ length: 8 }, () => runCli(home, ['list'])));
       expect(results.map((result) => result.stderr).filter(Boolean)).toEqual([]);
-      expect(results.every((result) => result.stdout.includes('STOIC-1'))).toBe(true);
+      expect(results.every((result) => result.stdout.includes('STORM-1'))).toBe(true);
       expect(openStore(home).db.query<{ n: number }, []>('SELECT count(*) AS n FROM tickets').get()?.n).toBe(1);
     },
     30_000,

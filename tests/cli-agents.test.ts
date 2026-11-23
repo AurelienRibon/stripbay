@@ -6,10 +6,10 @@ import { runCli, tempDir } from './helpers';
 
 // What an agent sees when it drives docket with only the skill and `docket help`.
 
-async function lotoHome(): Promise<string> {
+async function luckHome(): Promise<string> {
   const home = tempDir();
-  await runCli(home, ['app', 'add', 'loto', '--name', 'Loto', '--prefix', 'LOTO']);
-  await runCli(home, ['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC']);
+  await runCli(home, ['app', 'add', 'luck', '--name', 'Luck', '--prefix', 'LUCK']);
+  await runCli(home, ['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM']);
   return home;
 }
 
@@ -22,99 +22,99 @@ function liveSession(home: string, sessionId: string): void {
 
 describe('CLI guidance for agents', () => {
   test('next says exactly what is missing and what is not ready', async () => {
-    const home = await lotoHome();
-    await runCli(home, ['add', 'loto', 'A feature']);
-    await runCli(home, ['add', 'loto', 'A bug', '-t', 'bug']);
-    await runCli(home, ['add', 'loto', 'Another bug', '-t', 'bug']);
-    await runCli(home, ['status', 'LOTO-2', 'blocked']);
-    await runCli(home, ['status', 'LOTO-3', 'review']);
-    expect((await runCli(home, ['next', 'loto', '-t', 'bug', '--claim'])).stdout).toBe(
-      'No todo bug in loto. Not ready: LOTO-2 (blocked, waiting for the user), LOTO-3 (review).\n',
+    const home = await luckHome();
+    await runCli(home, ['add', 'luck', 'A feature']);
+    await runCli(home, ['add', 'luck', 'A bug', '-t', 'bug']);
+    await runCli(home, ['add', 'luck', 'Another bug', '-t', 'bug']);
+    await runCli(home, ['status', 'LUCK-2', 'blocked']);
+    await runCli(home, ['status', 'LUCK-3', 'review']);
+    expect((await runCli(home, ['next', 'luck', '-t', 'bug', '--claim'])).stdout).toBe(
+      'No todo bug in luck. Not ready: LUCK-2 (blocked, waiting for the user), LUCK-3 (review).\n',
     );
-    expect((await runCli(home, ['next', 'stoic'])).stdout).toBe('No todo ticket in stoic.\n');
-    expect((await runCli(home, ['next', 'loto', '-t', 'bug', '--json'])).stdout).toBe('null\n');
+    expect((await runCli(home, ['next', 'storm'])).stdout).toBe('No todo ticket in storm.\n');
+    expect((await runCli(home, ['next', 'luck', '-t', 'bug', '--json'])).stdout).toBe('null\n');
   }, 30_000);
 
   test('a ticket held by another running session only takes comments from other sessions', async () => {
-    const home = await lotoHome();
-    await runCli(home, ['add', 'loto', 'Held']);
+    const home = await luckHome();
+    await runCli(home, ['add', 'luck', 'Held']);
     liveSession(home, 'holder');
-    await runCli(home, ['claim', 'LOTO-1', '--timeout', '0.01'], { sessionId: 'holder' });
+    await runCli(home, ['claim', 'LUCK-1', '--timeout', '0.01'], { sessionId: 'holder' });
 
-    const claim = await runCli(home, ['claim', 'LOTO-1'], { sessionId: 'other' });
+    const claim = await runCli(home, ['claim', 'LUCK-1'], { sessionId: 'other' });
     expect(claim.stderr).toBe(
-      'docket: LOTO-1 is held by the running session holder: take another ticket; --force only if the user asked you to take this one over\n',
+      'docket: LUCK-1 is held by the running session holder: take another ticket; --force only if the user asked you to take this one over\n',
     );
     const held =
-      'docket: LOTO-1 is held by the running session holder: leave it a note with docket comment; --force only if the user asked you to take it over\n';
+      'docket: LUCK-1 is held by the running session holder: leave it a note with docket comment; --force only if the user asked you to take it over\n';
     for (const args of [
-      ['log', 'LOTO-1', 'progress', 'Mine now'],
-      ['ask', 'LOTO-1', 'Really?'],
-      ['done', 'LOTO-1', 'Finished'],
-      ['status', 'LOTO-1', 'review'],
+      ['log', 'LUCK-1', 'progress', 'Mine now'],
+      ['ask', 'LUCK-1', 'Really?'],
+      ['done', 'LUCK-1', 'Finished'],
+      ['status', 'LUCK-1', 'review'],
     ]) {
       expect(await runCli(home, args, { sessionId: 'other' })).toMatchObject({ code: 1, stderr: held });
     }
-    expect((await runCli(home, ['comment', 'LOTO-1', 'FYI'], { sessionId: 'other' })).code).toBe(0);
-    expect((await runCli(home, ['log', 'LOTO-1', 'progress', 'Still mine'], { sessionId: 'holder' })).code).toBe(0);
-    expect((await runCli(home, ['log', 'LOTO-1', 'progress', 'Owner note'])).code).toBe(0);
-    expect((await runCli(home, ['done', 'LOTO-1', 'Taken over', '--force'], { sessionId: 'other' })).code).toBe(0);
+    expect((await runCli(home, ['comment', 'LUCK-1', 'FYI'], { sessionId: 'other' })).code).toBe(0);
+    expect((await runCli(home, ['log', 'LUCK-1', 'progress', 'Still mine'], { sessionId: 'holder' })).code).toBe(0);
+    expect((await runCli(home, ['log', 'LUCK-1', 'progress', 'Owner note'])).code).toBe(0);
+    expect((await runCli(home, ['done', 'LUCK-1', 'Taken over', '--force'], { sessionId: 'other' })).code).toBe(0);
   }, 30_000);
 
   test('done --body - reads stdin and says there is no pull request, edit names the fields as flags', async () => {
-    const home = await lotoHome();
-    await runCli(home, ['add', 'loto', 'No code']);
-    const done = await runCli(home, ['done', 'LOTO-1', 'Shipped', '--body', '-'], { stdin: '- tested' });
+    const home = await luckHome();
+    await runCli(home, ['add', 'luck', 'No code']);
+    const done = await runCli(home, ['done', 'LUCK-1', 'Shipped', '--body', '-'], { stdin: '- tested' });
     expect(done.stdout).toMatch(
-      /^LOTO-1 handed over for review \(e\d+\) \S+\nNo pull request: this folder is in no git repository\.\n$/,
+      /^LUCK-1 handed over for review \(e\d+\) \S+\nNo pull request: this folder is in no git repository\.\n$/,
     );
-    const detail: TicketDetail = JSON.parse((await runCli(home, ['show', 'LOTO-1', '--json'])).stdout);
+    const detail: TicketDetail = JSON.parse((await runCli(home, ['show', 'LUCK-1', '--json'])).stdout);
     expect(detail).toMatchObject({ status: 'review', prs: [] });
     expect(detail.events.find((event) => event.kind === 'summary')?.body).toBe('- tested');
-    expect((await runCli(home, ['edit', 'LOTO-1', '--branch', 'fix/pr', '--title', 'PR'])).stdout).toBe(
-      'Updated LOTO-1: title, branch\n',
+    expect((await runCli(home, ['edit', 'LUCK-1', '--branch', 'fix/pr', '--title', 'PR'])).stdout).toBe(
+      'Updated LUCK-1: title, branch\n',
     );
   }, 30_000);
 
   test('pr links one pull request to several tickets, show lists it, --remove unlinks it', async () => {
-    const home = await lotoHome();
-    await runCli(home, ['add', 'loto', 'First']);
-    await runCli(home, ['add', 'loto', 'Second']);
-    const url = 'https://github.com/x/loto/pull/7';
-    expect((await runCli(home, ['pr', url, 'loto-1', 'LOTO-2'], { sessionId: 's1' })).stdout).toBe(
-      'Linked PR #7 to LOTO-1, LOTO-2\n',
+    const home = await luckHome();
+    await runCli(home, ['add', 'luck', 'First']);
+    await runCli(home, ['add', 'luck', 'Second']);
+    const url = 'https://github.com/x/luck/pull/7';
+    expect((await runCli(home, ['pr', url, 'luck-1', 'LUCK-2'], { sessionId: 's1' })).stdout).toBe(
+      'Linked PR #7 to LUCK-1, LUCK-2\n',
     );
-    expect((await runCli(home, ['show', 'LOTO-1'])).stdout).toContain(`pr: #7 unknown · shared with LOTO-2 · ${url}\n`);
-    expect((await runCli(home, ['pr', url, 'LOTO-2', '--remove'])).stdout).toBe('Unlinked PR #7 from LOTO-2\n');
-    expect((await runCli(home, ['show', 'LOTO-1'])).stdout).toContain(`pr: #7 unknown · ${url}\n`);
-    expect((await runCli(home, ['pr', url, 'LOTO-2', '--remove'])).stderr).toBe(
-      `docket: LOTO-2 is not linked to ${url}\n`,
+    expect((await runCli(home, ['show', 'LUCK-1'])).stdout).toContain(`pr: #7 unknown · shared with LUCK-2 · ${url}\n`);
+    expect((await runCli(home, ['pr', url, 'LUCK-2', '--remove'])).stdout).toBe('Unlinked PR #7 from LUCK-2\n');
+    expect((await runCli(home, ['show', 'LUCK-1'])).stdout).toContain(`pr: #7 unknown · ${url}\n`);
+    expect((await runCli(home, ['pr', url, 'LUCK-2', '--remove'])).stderr).toBe(
+      `docket: LUCK-2 is not linked to ${url}\n`,
     );
-    expect((await runCli(home, ['pr', 'LOTO-1', url])).stderr).toStartWith('docket: Invalid PR URL "LOTO-1"');
+    expect((await runCli(home, ['pr', 'LUCK-1', url])).stderr).toStartWith('docket: Invalid PR URL "LUCK-1"');
   }, 30_000);
 
   test('a value starting with "-" gets a working command, extra arguments say why', async () => {
-    const home = await lotoHome();
-    expect((await runCli(home, ['add', 'loto', '-50% load time', '-t', 'chore'])).stderr).toBe(
+    const home = await luckHome();
+    expect((await runCli(home, ['add', 'luck', '-50% load time', '-t', 'chore'])).stderr).toBe(
       'docket: Unknown option "-50% load time". A value starting with "-" goes last, after --: ' +
-        'docket add loto -t chore -- "-50% load time"\n',
+        'docket add luck -t chore -- "-50% load time"\n',
     );
-    const late = await runCli(home, ['add', 'loto', '--', '-50% load time', '-t', 'chore']);
+    const late = await runCli(home, ['add', 'luck', '--', '-50% load time', '-t', 'chore']);
     expect(late.stderr).toStartWith(
       'docket: Too many arguments: -t chore (options after -- are read as plain values: put them before --). Usage:',
     );
-    expect((await runCli(home, ['add', 'loto', '-t', 'chore', '--', '-50% load time'])).code).toBe(0);
+    expect((await runCli(home, ['add', 'luck', '-t', 'chore', '--', '-50% load time'])).code).toBe(0);
   }, 30_000);
 
   test('unknown apps and malformed ids point at what exists', async () => {
-    const home = await lotoHome();
-    expect((await runCli(home, ['list', 'lotto'])).stderr).toBe('docket: Unknown app "lotto", apps: loto, stoic\n');
+    const home = await luckHome();
+    expect((await runCli(home, ['list', 'lotto'])).stderr).toBe('docket: Unknown app "lotto", apps: luck, storm\n');
     const outside = await runCli(home, ['add', 'No app here']);
     expect(outside.stderr).toBe(
-      `docket: No app is registered for ${realpathSync(home)}: pass the app key, apps: loto, stoic\n`,
+      `docket: No app is registered for ${realpathSync(home)}: pass the app key, apps: luck, storm\n`,
     );
-    expect((await runCli(home, ['show', 'STOIC12'])).stderr).toBe(
-      'docket: "STOIC12" is not a ticket id, ids look like STOIC-12\n',
+    expect((await runCli(home, ['show', 'STORM12'])).stderr).toBe(
+      'docket: "STORM12" is not a ticket id, ids look like STORM-12\n',
     );
   }, 30_000);
 });

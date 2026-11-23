@@ -1,12 +1,12 @@
 ---
 name: docket
-description: The user's local ticket manager (CLI `docket`). Use when the user mentions a ticket or Docket (add or note a ticket, take the next one, work on STOIC-12, what is left on an app).
+description: The user's local ticket manager (CLI `docket`). Use when the user mentions a ticket or Docket (add or note a ticket, take the next one, work on STORM-12, what is left on an app).
 user-invocable: true
 argument-hint: '[ticket id, app, or what to add]'
 ---
 
 `docket` is in PATH. Plain text output (`--json` only to parse it), `docket help [command]` is the full reference.
-Ticket ids look like `STOIC-12`. `[app]` can be omitted inside the app's repo, `docket apps` lists them. The user
+Ticket ids look like `STORM-12`. `[app]` can be omitted inside the app's repo, `docket apps` lists them. The user
 reads tickets in a web UI, you never need it.
 
 ## Adding tickets
@@ -39,7 +39,7 @@ the claim of step 1 all the same, it prints nothing and listens.
 3. Work in a git worktree of your own, on a new branch cut from the up-to-date default branch, never in the main
    checkout (other sessions share it) unless the ticket asks for it:
    `git worktree add <repo>/.claude/worktrees/<name> -b <branch> <default-branch>`, the branch named after the
-   ticket id then a few English words, whatever its language (`stoic-12-chart-flicker-on-phones`). Run `docket`
+   ticket id then a few English words, whatever its language (`storm-12-chart-flicker-on-phones`). Run `docket`
    from inside it: each call records your branch and session on the ticket.
 4. Journal the major steps as they happen:
    `docket log <id> progress|problem|solution|decision "<title>" [--body "<md>"] [--attach <file>::<caption>]`

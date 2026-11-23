@@ -23,7 +23,7 @@ const CHOSEN = { type: false, priority: false };
 describe('quick add rewrite', () => {
   test('replaces the typed line and keeps it in the timeline, with words for the branch', () => {
     const store = testStore();
-    const typed = createTicket(store, { app: 'stoic', title: 'chart glitches when switching tabs on phone' }, USER);
+    const typed = createTicket(store, { app: 'storm', title: 'chart glitches when switching tabs on phone' }, USER);
     expect(applyRewrite(store, typed, REWRITE, CHOSEN)).toBe(true);
     expect(getTicket(store, typed.id)).toMatchObject({
       title: 'Chart switch glitches on phones',
@@ -35,23 +35,23 @@ describe('quick add rewrite', () => {
 
   test('leaves a ticket that changed or went away meanwhile', () => {
     const store = testStore();
-    const renamed = createTicket(store, { app: 'stoic', title: 'a' }, USER);
+    const renamed = createTicket(store, { app: 'storm', title: 'a' }, USER);
     updateTicket(store, renamed.id, { title: 'Renamed by hand' }, USER);
     expect(applyRewrite(store, renamed, REWRITE, CHOSEN)).toBe(false);
     expect(getTicket(store, renamed.id)).toMatchObject({ title: 'Renamed by hand', slug: null });
 
-    const described = createTicket(store, { app: 'stoic', title: 'b' }, USER);
+    const described = createTicket(store, { app: 'storm', title: 'b' }, USER);
     updateTicket(store, described.id, { body: 'Written by hand' }, USER);
     expect(applyRewrite(store, described, REWRITE, CHOSEN)).toBe(false);
 
-    const deleted = createTicket(store, { app: 'stoic', title: 'c' }, USER);
+    const deleted = createTicket(store, { app: 'storm', title: 'c' }, USER);
     deleteTicket(store, deleted.id);
     expect(applyRewrite(store, deleted, REWRITE, AUTO)).toBe(false);
   });
 
   test('ignores a rewrite that is empty, too long or says nothing new', () => {
     const store = testStore();
-    const typed = createTicket(store, { app: 'stoic', title: 'Fix the typo in the README' }, USER);
+    const typed = createTicket(store, { app: 'storm', title: 'Fix the typo in the README' }, USER);
     expect(applyRewrite(store, typed, { ...REWRITE, title: '  ', body: 'x' }, CHOSEN)).toBe(false);
     expect(applyRewrite(store, typed, { ...REWRITE, title: 'x'.repeat(121), body: 'x' }, CHOSEN)).toBe(false);
     expect(applyRewrite(store, typed, { ...REWRITE, title: typed.title, body: '' }, CHOSEN)).toBe(false);
@@ -60,22 +60,22 @@ describe('quick add rewrite', () => {
 
   test('sets the type and priority left on auto, and keeps the ones chosen', () => {
     const store = testStore();
-    const auto = createTicket(store, { app: 'stoic', title: 'chart glitches on phone' }, USER);
+    const auto = createTicket(store, { app: 'storm', title: 'chart glitches on phone' }, USER);
     expect(applyRewrite(store, auto, REWRITE, AUTO)).toBe(true);
     expect(getTicket(store, auto.id)).toMatchObject({ type: 'bug', priority: 'high' });
 
-    const chosen = createTicket(store, { app: 'stoic', title: 'dark mode', type: 'chore', priority: 'low' }, USER);
+    const chosen = createTicket(store, { app: 'storm', title: 'dark mode', type: 'chore', priority: 'low' }, USER);
     applyRewrite(store, chosen, REWRITE, CHOSEN);
     expect(getTicket(store, chosen.id)).toMatchObject({ type: 'chore', priority: 'low' });
 
-    const half = createTicket(store, { app: 'stoic', title: 'export to csv', type: 'chore' }, USER);
+    const half = createTicket(store, { app: 'storm', title: 'export to csv', type: 'chore' }, USER);
     applyRewrite(store, half, REWRITE, { type: false, priority: true });
     expect(getTicket(store, half.id)).toMatchObject({ type: 'chore', priority: 'high' });
   });
 
   test('sets them and the words of the branch on a line that needs no rewording', () => {
     const store = testStore();
-    const typed = createTicket(store, { app: 'stoic', title: 'Fix the typo in the README' }, USER);
+    const typed = createTicket(store, { app: 'storm', title: 'Fix the typo in the README' }, USER);
     const rewrite: TicketRewrite = {
       title: typed.title,
       body: '',
@@ -96,7 +96,7 @@ describe('quick add rewrite', () => {
 
   test('keeps a type or priority the owner set meanwhile', () => {
     const store = testStore();
-    const typed = createTicket(store, { app: 'stoic', title: 'chart glitches on phone' }, USER);
+    const typed = createTicket(store, { app: 'storm', title: 'chart glitches on phone' }, USER);
     updateTicket(store, typed.id, { type: 'idea' }, USER);
     expect(applyRewrite(store, typed, REWRITE, AUTO)).toBe(true);
     expect(getTicket(store, typed.id)).toMatchObject({ type: 'idea', priority: 'high', title: REWRITE.title.trim() });
@@ -104,16 +104,16 @@ describe('quick add rewrite', () => {
 
   test('tags a ticket without tags, with the tags of its app only', () => {
     const store = testStore();
-    const typed = createTicket(store, { app: 'stoic', title: 'the chart glitches' }, USER);
+    const typed = createTicket(store, { app: 'storm', title: 'the chart glitches' }, USER);
     expect(applyRewrite(store, typed, { ...REWRITE, tags: ['Charts', 'made-up'] }, CHOSEN)).toBe(true);
     expect(getTicket(store, typed.id).tags).toEqual(['charts']);
     expect(listEvents(store, typed.id).at(-1)).toMatchObject({ title: 'Tags: none → charts', author: 'docket' });
 
-    const chosen = createTicket(store, { app: 'stoic', title: 'the chart glitches', tags: ['ui'] }, USER);
+    const chosen = createTicket(store, { app: 'storm', title: 'the chart glitches', tags: ['ui'] }, USER);
     applyRewrite(store, chosen, { ...REWRITE, tags: ['charts'] }, CHOSEN);
     expect(getTicket(store, chosen.id).tags).toEqual(['ui']);
 
-    const tagged = createTicket(store, { app: 'stoic', title: 'the chart glitches' }, USER);
+    const tagged = createTicket(store, { app: 'storm', title: 'the chart glitches' }, USER);
     updateTicket(store, tagged.id, { tags: ['ui'] }, USER);
     applyRewrite(store, tagged, { ...REWRITE, tags: ['charts'] }, CHOSEN);
     expect(getTicket(store, tagged.id).tags).toEqual(['ui']);
@@ -122,12 +122,12 @@ describe('quick add rewrite', () => {
   test('sends a ticket found to be an idea to the backlog, unless it already moved', () => {
     const store = testStore();
     const idea = { ...REWRITE, type: 'idea' } satisfies TicketRewrite;
-    const typed = createTicket(store, { app: 'stoic', title: 'maybe a widget some day' }, USER);
+    const typed = createTicket(store, { app: 'storm', title: 'maybe a widget some day' }, USER);
     applyRewrite(store, typed, idea, AUTO);
     expect(getTicket(store, typed.id)).toMatchObject({ type: 'idea', status: 'backlog' });
     expect(listEvents(store, typed.id).at(-1)).toMatchObject({ title: 'Status: todo → backlog', author: 'docket' });
 
-    const started = createTicket(store, { app: 'stoic', title: 'maybe a watch app' }, USER);
+    const started = createTicket(store, { app: 'storm', title: 'maybe a watch app' }, USER);
     updateTicket(store, started.id, { status: 'doing' }, USER);
     applyRewrite(store, started, idea, AUTO);
     expect(getTicket(store, started.id)).toMatchObject({ type: 'idea', status: 'doing' });
@@ -137,7 +137,7 @@ describe('quick add rewrite', () => {
     const store = testStore();
     const idea = { ...REWRITE, type: 'idea' } satisfies TicketRewrite;
     const launched = { model: 'claude-opus-5-5', effort: 'high' } as const;
-    const typed = createTicket(store, { app: 'stoic', title: 'try a widget', agent: launched }, USER);
+    const typed = createTicket(store, { app: 'storm', title: 'try a widget', agent: launched }, USER);
     applyRewrite(store, typed, idea, AUTO);
     expect(getTicket(store, typed.id)).toMatchObject({ type: 'idea', status: 'todo' });
   });
@@ -146,8 +146,8 @@ describe('quick add rewrite', () => {
 describe('pending rewrites', () => {
   test('hold every new ticket, whoever creates it, with the settings left on auto', () => {
     const store = testStore();
-    const typed = createTicket(store, { app: 'stoic', title: 'chart glitch' }, USER);
-    const written = createTicket(store, { app: 'stoic', title: 'Export', type: 'feature' }, agent('s1'));
+    const typed = createTicket(store, { app: 'storm', title: 'chart glitch' }, USER);
+    const written = createTicket(store, { app: 'storm', title: 'Export', type: 'feature' }, agent('s1'));
     expect(pendingRewrites(store)).toMatchObject([
       { ticket: { id: typed.id }, auto: { type: true, priority: true } },
       { ticket: { id: written.id }, auto: { type: false, priority: true } },
@@ -158,7 +158,7 @@ describe('pending rewrites', () => {
 
   test('keep the text an agent wrote in the timeline, rewritten by Docket', () => {
     const store = testStore();
-    const written = createTicket(store, { app: 'stoic', title: 'Export', body: 'As csv' }, agent('s1'));
+    const written = createTicket(store, { app: 'storm', title: 'Export', body: 'As csv' }, agent('s1'));
     applyRewrite(store, written, REWRITE, CHOSEN);
     expect(listEvents(store, written.id).at(-1)).toMatchObject({
       author: 'docket',
@@ -183,7 +183,7 @@ describe('draft images', () => {
       image('photo.jpg', 4_000_000),
       image('notes.txt', 9),
     ];
-    const ticket = createTicket(store, { app: 'stoic', title: 'fix this' }, USER, attached);
+    const ticket = createTicket(store, { app: 'storm', title: 'fix this' }, USER, attached);
     expect(draftImages(store, ticket.id)).toEqual([{ type: 'image/png', data: new Uint8Array(9) }]);
   });
 });

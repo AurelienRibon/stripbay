@@ -21,7 +21,7 @@ import { linkPr } from '../src/core/prs';
 import { createTicket, deleteTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, NO_LIVE, tempDir, testStore } from './helpers';
 
-const PR = 'https://github.com/acme/stoic/pull/7';
+const PR = 'https://github.com/acme/storm/pull/7';
 
 describe('apps', () => {
   test('are found by key or prefix, case-insensitive', () => {
@@ -35,8 +35,8 @@ describe('apps', () => {
 
   test('reject duplicate keys or prefixes and invalid values', () => {
     const store = testStore();
-    expect(() => createApp(store, { key: 'stoic', name: 'x', prefix: 'OTHER' })).toThrow('already uses');
-    expect(() => createApp(store, { key: 'other', name: 'x', prefix: 'stoic' })).toThrow('already uses');
+    expect(() => createApp(store, { key: 'storm', name: 'x', prefix: 'OTHER' })).toThrow('already uses');
+    expect(() => createApp(store, { key: 'other', name: 'x', prefix: 'storm' })).toThrow('already uses');
     expect(() => createApp(store, { key: 'b@d', name: 'x', prefix: 'B' })).toThrow('Invalid app key');
     expect(() => createApp(store, { key: 'ok', name: 'x', prefix: '1X' })).toThrow('Invalid prefix');
     // The web UI derives the key from the prefix: a bad prefix is reported as such.
@@ -46,35 +46,35 @@ describe('apps', () => {
 
   test('are inferred from the cwd by longest matching path', () => {
     const root = realpathSync(tempDir());
-    const inner = join(root, 'stoic', 'ui');
+    const inner = join(root, 'storm', 'ui');
     mkdirSync(join(inner, 'src'), { recursive: true });
     const store = openStore(tempDir());
-    createApp(store, { key: 'stoic', name: 'STOIC', prefix: 'STOIC', paths: [join(root, 'stoic')] });
+    createApp(store, { key: 'storm', name: 'STORM', prefix: 'STORM', paths: [join(root, 'storm')] });
     createApp(store, { key: 'ui', name: 'UI', prefix: 'UI', paths: [inner] });
     expect(inferApp(store, join(inner, 'src'))?.key).toBe('ui');
-    expect(inferApp(store, join(root, 'stoic'))?.key).toBe('stoic');
-    expect(inferApp(store, join(root, 'stoicism'))).toBeNull();
-    expect(resolveApp(store, 'STOIC', root).key).toBe('stoic');
+    expect(inferApp(store, join(root, 'storm'))?.key).toBe('storm');
+    expect(inferApp(store, join(root, 'storms'))).toBeNull();
+    expect(resolveApp(store, 'STORM', root).key).toBe('storm');
     expect(() => resolveApp(store, undefined, root)).toThrow('No app is registered');
   });
 
   test('edit replaces the path list and keeps the prefix', () => {
     const store = testStore();
-    const updated = updateApp(store, 'stoic', { name: 'Stoic', paths: ['/a', '/b'], color: '#ABCDEF' });
-    expect(updated).toMatchObject({ name: 'Stoic', prefix: 'STOIC', paths: ['/a', '/b'], color: '#abcdef' });
-    expect(updateApp(store, 'stoic', { paths: ['/c'] }).paths).toEqual(['/c']);
+    const updated = updateApp(store, 'storm', { name: 'Storm', paths: ['/a', '/b'], color: '#ABCDEF' });
+    expect(updated).toMatchObject({ name: 'Storm', prefix: 'STORM', paths: ['/a', '/b'], color: '#abcdef' });
+    expect(updateApp(store, 'storm', { paths: ['/c'] }).paths).toEqual(['/c']);
   });
 
   test('renamed, take their tickets along, which answer to their former ids too', () => {
     const store = testStore();
-    const first = createTicket(store, { app: 'stoic', title: 'a' }, USER, [png('shot.png')]).id;
-    createTicket(store, { app: 'stoic', title: 'b' }, USER);
+    const first = createTicket(store, { app: 'storm', title: 'a' }, USER, [png('shot.png')]).id;
+    createTicket(store, { app: 'storm', title: 'b' }, USER);
     linkPr(store, first, PR, USER, nowIso());
     claimTicket(store, first, agent('s1'), NO_LIVE);
 
-    const renamed = updateApp(store, 'Stoic', { key: 'pitch', prefix: 'stpi', name: 'STOIC Pitch' });
-    expect(renamed).toMatchObject({ key: 'pitch', prefix: 'STPI', name: 'STOIC Pitch' });
-    const detail = getTicketDetail(store, 'stoic-1', NO_LIVE);
+    const renamed = updateApp(store, 'Storm', { key: 'pitch', prefix: 'stpi', name: 'STORM Pitch' });
+    expect(renamed).toMatchObject({ key: 'pitch', prefix: 'STPI', name: 'STORM Pitch' });
+    const detail = getTicketDetail(store, 'storm-1', NO_LIVE);
     expect(detail).toMatchObject({ id: 'STPI-1', app: 'pitch', status: 'doing' });
     expect(detail.prs.map((pr) => pr.url)).toEqual([PR]);
     expect(detail.sessions.map((session) => session.sessionId)).toEqual(['s1']);
@@ -82,58 +82,58 @@ describe('apps', () => {
     expect(artifact && existsSync(artifactPath(store.home, artifact) ?? '')).toBe(true);
     expect(getTicket(store, 'STPI-2').title).toBe('b');
     expect(createTicket(store, { app: 'pitch', title: 'c' }, USER).id).toBe('STPI-3');
-    expect(listAppsWithCounts(store, new Map())[0]).toMatchObject({ counts: { doing: 1 }, formerPrefixes: ['STOIC'] });
+    expect(listAppsWithCounts(store, new Map())[0]).toMatchObject({ counts: { doing: 1 }, formerPrefixes: ['STORM'] });
   });
 
   test('keep a former prefix their tickets carried, and get it back on request', () => {
     const store = testStore();
-    createTicket(store, { app: 'stoic', title: 'a' }, USER);
-    createApp(store, { key: 'live', name: 'STOIC Live', prefix: 'STOICLIVE' });
-    updateApp(store, 'live', { prefix: 'STLI' }); // no ticket carried STOICLIVE: it is free again
-    expect(createApp(store, { key: 'big', name: 'Big', prefix: 'STOICLIVE' }).prefix).toBe('STOICLIVE');
+    createTicket(store, { app: 'storm', title: 'a' }, USER);
+    createApp(store, { key: 'live', name: 'STORM Live', prefix: 'STORMLIVE' });
+    updateApp(store, 'live', { prefix: 'STLI' }); // no ticket carried STORMLIVE: it is free again
+    expect(createApp(store, { key: 'big', name: 'Big', prefix: 'STORMLIVE' }).prefix).toBe('STORMLIVE');
 
-    updateApp(store, 'stoic', { prefix: 'ST' });
-    expect(() => createApp(store, { key: 'other', name: 'x', prefix: 'STOIC' })).toThrow('already uses');
-    expect(() => updateApp(store, 'live', { prefix: 'STOIC' })).toThrow('already uses');
-    expect(() => updateApp(store, 'live', { key: 'stoic', prefix: 'ST' })).toThrow('already uses');
+    updateApp(store, 'storm', { prefix: 'ST' });
+    expect(() => createApp(store, { key: 'other', name: 'x', prefix: 'STORM' })).toThrow('already uses');
+    expect(() => updateApp(store, 'live', { prefix: 'STORM' })).toThrow('already uses');
+    expect(() => updateApp(store, 'live', { key: 'storm', prefix: 'ST' })).toThrow('already uses');
     expect(() => updateApp(store, 'live', { key: 'B@d' })).toThrow('Invalid app key');
 
-    updateApp(store, 'stoic', { prefix: 'stoic' });
-    expect(getTicket(store, 'ST-1').id).toBe('STOIC-1');
-    expect(listAppsWithCounts(store, new Map()).find((app) => app.key === 'stoic')?.formerPrefixes).toEqual(['ST']);
+    updateApp(store, 'storm', { prefix: 'storm' });
+    expect(getTicket(store, 'ST-1').id).toBe('STORM-1');
+    expect(listAppsWithCounts(store, new Map()).find((app) => app.key === 'storm')?.formerPrefixes).toEqual(['ST']);
     expect(createApp(store, { key: 'other', name: 'x', prefix: 'TIC' }).prefix).toBe('TIC');
   });
 
   test('keep their prefix while an agent listens on one of their tickets', async () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'a' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'a' }, USER);
     claimTicket(store, id, agent('s1'), NO_LIVE);
     startListening(store, [id], 's1', process.pid, nowIso());
-    expect(() => updateApp(store, 'stoic', { prefix: 'ST' })).toThrow('An agent listens on STOIC-1');
-    expect(updateApp(store, 'stoic', { key: 'st', name: 'Stoic' }).key).toBe('st');
+    expect(() => updateApp(store, 'storm', { prefix: 'ST' })).toThrow('An agent listens on STORM-1');
+    expect(updateApp(store, 'storm', { key: 'st', name: 'Storm' }).key).toBe('st');
     expect(getTicket(store, id).app).toBe('st');
   });
 
   test('are deleted only when they have no tickets', () => {
     const store = testStore();
-    const ticket = createTicket(store, { app: 'stoic', title: 'a' }, USER);
-    expect(() => deleteApp(store, 'stoic')).toThrow('still has tickets');
+    const ticket = createTicket(store, { app: 'storm', title: 'a' }, USER);
+    expect(() => deleteApp(store, 'storm')).toThrow('still has tickets');
     expect(() => deleteApp(store, 'nope')).toThrow('Unknown app "nope"');
     deleteTicket(store, ticket.id);
-    deleteApp(store, 'STOIC');
+    deleteApp(store, 'STORM');
     expect(listApps(store)).toEqual([]);
   });
 
   test('are public unless created or edited as private', () => {
     const store = testStore();
-    expect(getApp(store, 'stoic').private).toBe(false);
+    expect(getApp(store, 'storm').private).toBe(false);
     expect(createApp(store, { key: 'diary', name: 'Diary', prefix: 'DIA', private: true }).private).toBe(true);
-    expect(updateApp(store, 'stoic', { private: true }).private).toBe(true);
-    expect(updateApp(store, 'stoic', { name: 'Stoic' }).private).toBe(true);
+    expect(updateApp(store, 'storm', { private: true }).private).toBe(true);
+    expect(updateApp(store, 'storm', { name: 'Storm' }).private).toBe(true);
     expect(updateApp(store, 'diary', { private: false }).private).toBe(false);
     expect(listAppsWithCounts(store, new Map()).map((app) => [app.key, app.private])).toEqual([
       ['diary', false],
-      ['stoic', true],
+      ['storm', true],
     ]);
   });
 
@@ -148,42 +148,42 @@ describe('apps', () => {
 
   test('count tickets per status', () => {
     const store = testStore();
-    createTicket(store, { app: 'stoic', title: 'a' }, USER);
-    createTicket(store, { app: 'stoic', title: 'b', type: 'idea' }, USER);
+    createTicket(store, { app: 'storm', title: 'a' }, USER);
+    createTicket(store, { app: 'storm', title: 'b', type: 'idea' }, USER);
     const [app] = listAppsWithCounts(store, new Map());
     expect(app?.counts).toMatchObject({ todo: 1, backlog: 1, doing: 0, done: 0 });
   });
 
   test('give each tag a color its siblings do not have, for good', () => {
     const store = openStore(tempDir());
-    const created = createApp(store, { key: 'stoic', name: 'STOIC', prefix: 'STOIC', tags: ['Ingest', 'health'] });
+    const created = createApp(store, { key: 'storm', name: 'STORM', prefix: 'STORM', tags: ['Ingest', 'health'] });
     expect(created.tags).toEqual([
       { name: 'ingest', color: TAG_COLORS[0] },
       { name: 'health', color: TAG_COLORS[1] },
     ]);
-    const edited = updateApp(store, 'stoic', { tags: [{ name: 'pitch' }, { name: 'health' }, { name: 'live' }] });
+    const edited = updateApp(store, 'storm', { tags: [{ name: 'pitch' }, { name: 'health' }, { name: 'live' }] });
     expect(edited.tags).toEqual([
       { name: 'pitch', color: TAG_COLORS[0] },
       { name: 'health', color: TAG_COLORS[1] },
       { name: 'live', color: TAG_COLORS[2] },
     ]);
-    expect(getApp(store, 'stoic').tags).toEqual(edited.tags);
-    expect(() => updateApp(store, 'stoic', { tags: [{ name: 'two words' }] })).toThrow('Invalid tag "two words"');
-    expect(() => updateApp(store, 'stoic', { tags: [{ name: 'none' }] })).toThrow('Invalid tag "none"');
+    expect(getApp(store, 'storm').tags).toEqual(edited.tags);
+    expect(() => updateApp(store, 'storm', { tags: [{ name: 'two words' }] })).toThrow('Invalid tag "two words"');
+    expect(() => updateApp(store, 'storm', { tags: [{ name: 'none' }] })).toThrow('Invalid tag "none"');
   });
 
   test('rename a tag on its tickets, keeping its color, and take a removed one off them', () => {
     const store = openStore(tempDir());
-    createApp(store, { key: 'stoic', name: 'STOIC', prefix: 'STOIC', tags: ['ingest', 'pitch', 'live'] });
-    const { id } = createTicket(store, { app: 'stoic', title: 't', tags: ['ingest', 'pitch'] }, USER);
-    const untouched = createTicket(store, { app: 'stoic', title: 'u', tags: ['live'] }, USER);
+    createApp(store, { key: 'storm', name: 'STORM', prefix: 'STORM', tags: ['ingest', 'pitch', 'live'] });
+    const { id } = createTicket(store, { app: 'storm', title: 't', tags: ['ingest', 'pitch'] }, USER);
+    const untouched = createTicket(store, { app: 'storm', title: 'u', tags: ['live'] }, USER);
     expect(listAppsWithCounts(store, new Map())[0]?.tagCounts).toEqual({ ingest: 1, pitch: 1, live: 1 });
 
     const edits = [
       { name: 'Intake', from: 'ingest' },
       { name: 'live', from: 'live' },
     ];
-    expect(updateApp(store, 'stoic', { tags: edits }).tags).toEqual([
+    expect(updateApp(store, 'storm', { tags: edits }).tags).toEqual([
       { name: 'intake', color: TAG_COLORS[0] },
       { name: 'live', color: TAG_COLORS[2] },
     ]);
@@ -195,7 +195,7 @@ describe('apps', () => {
     });
     expect(getTicketDetail(store, untouched.id, NO_LIVE).events).toHaveLength(1);
 
-    updateApp(store, 'stoic', { tags: [{ name: 'feed', from: 'intake' }, { name: 'live' }] });
+    updateApp(store, 'storm', { tags: [{ name: 'feed', from: 'intake' }, { name: 'live' }] });
     expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)).toMatchObject({
       title: 'Tags: intake → feed',
       body: 'Renamed in the tags of the app',
@@ -206,12 +206,12 @@ describe('apps', () => {
     const store = testStore();
     createApp(store, { key: 'other', name: 'Other', prefix: 'OT' });
     const pullsUrl = (key: string) => listAppsWithCounts(store, new Map()).find((app) => app.key === key)?.pullsUrl;
-    expect(pullsUrl('stoic')).toBeNull();
+    expect(pullsUrl('storm')).toBeNull();
 
-    const { id } = createTicket(store, { app: 'stoic', title: 'a' }, USER);
-    linkPr(store, id, 'https://github.com/old/stoic/pull/1', USER, '2026-01-01T00:00:00Z');
-    linkPr(store, id, 'https://github.com/Acme/Stoic/pull/9', USER, '2026-02-01T00:00:00Z');
-    expect(pullsUrl('stoic')).toBe('https://github.com/acme/stoic/pull');
+    const { id } = createTicket(store, { app: 'storm', title: 'a' }, USER);
+    linkPr(store, id, 'https://github.com/old/storm/pull/1', USER, '2026-01-01T00:00:00Z');
+    linkPr(store, id, 'https://github.com/Acme/Storm/pull/9', USER, '2026-02-01T00:00:00Z');
+    expect(pullsUrl('storm')).toBe('https://github.com/acme/storm/pull');
     expect(pullsUrl('other')).toBeNull();
   });
 });

@@ -85,7 +85,7 @@ describe('a call auto mode refused', () => {
     expect(requestDenied(store, denial(RESTART))).toBeNull();
     expect(requestDenied(store, { ...denial(RESTART), sessionId: 'unknown' })).toBeNull();
 
-    const { id } = createTicket(store, { app: 'stoic', title: 'In review' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'In review' }, USER);
     addEntry(store, id, { kind: 'summary', title: 'Done' }, agent('s1'));
     expect(requestDenied(store, denial(RESTART))).toMatchObject({ ticketId: id });
     expect(getTicket(store, id).status).toBe('review');
@@ -160,7 +160,7 @@ const EXPLANATION: CallExplanation = {
 };
 
 function claimed(store: Store, title: string): string {
-  const { id } = createTicket(store, { app: 'stoic', title }, USER);
+  const { id } = createTicket(store, { app: 'storm', title }, USER);
   claimTicket(store, id, agent('s1'), NO_LIVE);
   return id;
 }

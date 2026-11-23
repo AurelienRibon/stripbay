@@ -19,8 +19,8 @@ export const NEW_PR: PrSnapshot = {
 };
 
 export const DEMO_PRS: Record<string, PrSnapshot> = {
-  'https://github.com/stoic-app/stoic/pull/214': { ...NEW_PR, title: 'Keep the mood chart points between tabs' },
-  'https://github.com/stoic-app/stoic/pull/209': { ...NEW_PR, title: 'Expo SDK 54', state: 'merged' },
+  'https://github.com/storm-app/storm/pull/214': { ...NEW_PR, title: 'Keep the mood chart points between tabs' },
+  'https://github.com/storm-app/storm/pull/209': { ...NEW_PR, title: 'Expo SDK 54', state: 'merged' },
   'https://github.com/airbuilding/app/pull/1187': {
     ...NEW_PR,
     title: 'Energy dashboard: consumption and cost per building',
@@ -32,17 +32,17 @@ export const DEMO_PRS: Record<string, PrSnapshot> = {
     title: 'Store lease dates as plain dates',
     mergeable: 'conflicting',
   },
-  'https://github.com/artizap/api/pull/88': { ...NEW_PR, title: 'Laravel 12', checks: 'pending' },
-  'https://github.com/artizap/web/pull/92': {
+  'https://github.com/craftly/api/pull/88': { ...NEW_PR, title: 'Laravel 12', checks: 'pending' },
+  'https://github.com/craftly/web/pull/92': {
     ...NEW_PR,
     title: 'Keep the shipping quote when the address changes',
     state: 'draft',
     checks: 'failing',
-    failedChecks: [{ name: 'e2e / checkout', url: 'https://github.com/artizap/web/actions/runs/7731/job/21544' }],
+    failedChecks: [{ name: 'e2e / checkout', url: 'https://github.com/craftly/web/actions/runs/7731/job/21544' }],
     feedback: [
       {
         id: 'review-1',
-        url: 'https://github.com/artizap/web/pull/92#pullrequestreview-1',
+        url: 'https://github.com/craftly/web/pull/92#pullrequestreview-1',
         author: 'copilot-pull-request-reviewer',
         verdict: 'commented',
         body: 'The quote is kept, but it is not refreshed when the new address changes the shipping zone.',

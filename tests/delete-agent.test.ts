@@ -11,13 +11,13 @@ import { isMovable } from '../src/core/move-rules';
 import { createTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, liveMap, NO_LIVE, testStore } from './helpers';
 
-const BRANCH = 'stoic-1-wrong-app';
+const BRANCH = 'storm-1-wrong-app';
 
 describe('delete agent', () => {
   // A ticket an agent launched by mistake claimed and journaled on, with a file, before it was stopped.
   function mistake(): { store: Store; id: string; file: string } {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Wrong app' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Wrong app' }, USER);
     recordLaunchedSession(store, 's1', nowIso());
     claimTicket(store, id, agent('s1', BRANCH), NO_LIVE);
     const shot = { type: 'bytes' as const, name: 'shot.png', data: new Uint8Array([1]), caption: '' };
@@ -64,7 +64,7 @@ describe('delete agent', () => {
 
   test('is refused for a session still running, or one that never worked on the ticket', () => {
     const { store, id } = mistake();
-    const running = liveMap({ sessionId: 's1', name: 'stoic - wrong app' });
+    const running = liveMap({ sessionId: 's1', name: 'storm - wrong app' });
     expect(() => deleteAgent(store, id, 's1', running)).toThrow('is still running: stop it first');
     expect(() => deleteAgent(store, id, 's9', NO_LIVE)).toThrow(`No session s9 worked on ${id}`);
     expect(getTicketDetail(store, id, NO_LIVE).sessions).toHaveLength(1);

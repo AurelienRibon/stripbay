@@ -55,33 +55,33 @@ afterAll(() => server.stop());
 describe('HTTP API', () => {
   test('creates, reads, patches and deletes tickets', async () => {
     const created = await api<TicketDetail>('POST', '/api/tickets', {
-      app: 'STOIC',
+      app: 'STORM',
       title: 'From the UI',
       tags: ['ui'],
     });
-    expect(created).toMatchObject({ id: 'STOIC-1', status: 'todo', createdBy: 'user', tags: ['ui'] });
+    expect(created).toMatchObject({ id: 'STORM-1', status: 'todo', createdBy: 'user', tags: ['ui'] });
     expect(created.events.map((event) => event.title)).toEqual(['Created']);
 
-    const patched = await api<TicketDetail>('PATCH', '/api/tickets/stoic-1', { status: 'done', priority: 'urgent' });
+    const patched = await api<TicketDetail>('PATCH', '/api/tickets/storm-1', { status: 'done', priority: 'urgent' });
     expect(patched).toMatchObject({ status: 'done', priority: 'urgent' });
     expect(patched.closedAt).not.toBeNull();
 
-    const open = await api<TicketSummary[]>('GET', '/api/tickets?app=stoic&open=1');
+    const open = await api<TicketSummary[]>('GET', '/api/tickets?app=storm&open=1');
     expect(open).toEqual([]);
     const done = await api<TicketSummary[]>('GET', '/api/tickets?status=done,dropped');
-    expect(done.map((ticket) => ticket.id)).toEqual(['STOIC-1']);
+    expect(done.map((ticket) => ticket.id)).toEqual(['STORM-1']);
 
     const apps = await api<AppWithCounts[]>('GET', '/api/apps');
     expect(apps[0]?.counts.done).toBe(1);
 
-    expect(await api('DELETE', '/api/tickets/STOIC-1')).toEqual({ ok: true });
-    const gone = await fetch(`${base}/api/tickets/STOIC-1`);
+    expect(await api('DELETE', '/api/tickets/STORM-1')).toEqual({ ok: true });
+    const gone = await fetch(`${base}/api/tickets/STORM-1`);
     expect(gone.status).toBe(404);
-    expect(await gone.json()).toEqual({ error: 'Ticket STOIC-1 not found' });
+    expect(await gone.json()).toEqual({ error: 'Ticket STORM-1 not found' });
   });
 
   test('briefs a ticket for the tooltip of its id', async () => {
-    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'STOIC', title: 'Hovered', type: 'bug' });
+    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'STORM', title: 'Hovered', type: 'bug' });
     expect(await api<TicketBrief>('GET', `/api/tickets/${created.id.toLowerCase()}/brief`)).toEqual({
       id: created.id,
       type: 'bug',
@@ -122,7 +122,7 @@ describe('HTTP API', () => {
   });
 
   test('briefs an event for the tooltip of its id', async () => {
-    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'STOIC', title: 'Hovered' });
+    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'STORM', title: 'Hovered' });
     const comment = await api<TicketEvent>('POST', `/api/tickets/${created.id}/events`, {
       kind: 'comment',
       title: 'Same card style',
@@ -140,10 +140,10 @@ describe('HTTP API', () => {
   });
 
   test('briefs any pull request for the tooltip of its link, from GitHub', async () => {
-    const url = 'https://github.com/acme/stoic/pull/77';
+    const url = 'https://github.com/acme/storm/pull/77';
     prHost.set(url, { title: 'Not linked to any ticket', state: 'draft', checks: 'failing' });
     const brief = await api<PrBrief>('GET', `/api/prs/brief?url=${encodeURIComponent(`${url}/files`)}`);
-    expect(brief).toMatchObject({ url, repo: 'acme/stoic', number: 77, title: 'Not linked to any ticket' });
+    expect(brief).toMatchObject({ url, repo: 'acme/storm', number: 77, title: 'Not linked to any ticket' });
     expect(brief).toMatchObject({ state: 'draft', checks: 'failing', author: 'octocat' });
 
     const missing = await fetch(`${base}/api/prs/brief?url=${encodeURIComponent(`${url}0`)}`);
@@ -155,23 +155,23 @@ describe('HTTP API', () => {
 
   test('rewrites a new ticket after answering', async () => {
     const typed = 'the chart glitches when i switch tabs on my phone, fix it';
-    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: typed });
+    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: typed });
     expect(created).toMatchObject({ title: typed, body: '' });
 
     const rewritten = await waitForTicket(created.id, (ticket) => ticket.title !== typed);
-    expect(rewritten).toMatchObject({ title: 'Short title', body: `About STOIC: ${typed}` });
+    expect(rewritten).toMatchObject({ title: 'Short title', body: `About STORM: ${typed}` });
     expect(rewritten).toMatchObject({ type: 'bug', priority: 'high' }); // left out of the request: picked by the model
     expect(rewritten.events.at(-1)).toMatchObject({ kind: 'system', author: 'user', body: typed });
 
-    const lines = { app: 'stoic', title: 'chart glitch', body: 'only on phones', type: 'chore', priority: 'low' };
+    const lines = { app: 'storm', title: 'chart glitch', body: 'only on phones', type: 'chore', priority: 'low' };
     const several = await api<TicketDetail>('POST', '/api/tickets', lines);
     const whole = await waitForTicket(several.id, (ticket) => ticket.title !== lines.title);
-    expect(whole.body).toBe('About STOIC, a chore: chart glitch\nonly on phones');
+    expect(whole.body).toBe('About STORM, a chore: chart glitch\nonly on phones');
     expect(whole).toMatchObject({ type: 'chore', priority: 'low' });
     expect(whole.events.at(-1)?.body).toBe('chart glitch\nonly on phones');
 
-    const kept = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Left as written' });
-    const failing = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'boom' });
+    const kept = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Left as written' });
+    const failing = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'boom' });
     await waitForRewrite(kept.id);
     await waitForRewrite(failing.id);
     expect((await api<TicketDetail>('GET', `/api/tickets/${kept.id}`)).title).toBe('Left as written');
@@ -179,10 +179,10 @@ describe('HTTP API', () => {
   });
 
   test('tags a new ticket with the tags of its app the model picks, unless it has some', async () => {
-    const picked = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'the charts are slow' });
+    const picked = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'the charts are slow' });
     expect((await waitForTicket(picked.id, (ticket) => ticket.tags.length > 0)).tags).toEqual(['charts']);
 
-    const typed = { app: 'stoic', title: 'the charts are slow', tags: ['ui'] };
+    const typed = { app: 'storm', title: 'the charts are slow', tags: ['ui'] };
     const chosen = await api<TicketDetail>('POST', '/api/tickets', typed);
     await waitForRewrite(chosen.id);
     expect((await api<TicketDetail>('GET', `/api/tickets/${chosen.id}`)).tags).toEqual(['ui']);
@@ -190,10 +190,10 @@ describe('HTTP API', () => {
 
   test('offers the model the prefixes of every app, to fix the ticket ids dictated without their hyphen', async () => {
     await api('POST', '/api/apps', { key: 'sections', name: 'Sections', prefix: 'SEC' });
-    const typed = 'same crash as stoic 4 and sec 12, seen 3 times';
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: typed });
+    const typed = 'same crash as storm 4 and sec 12, seen 3 times';
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: typed });
     const rewritten = await waitForTicket(id, (ticket) => ticket.title !== typed);
-    expect(rewritten.body).toBe('About STOIC: same crash as STOIC-4 and SEC-12, seen 3 times');
+    expect(rewritten.body).toBe('About STORM: same crash as STORM-4 and SEC-12, seen 3 times');
     await api('DELETE', '/api/apps/sections');
   });
 
@@ -213,17 +213,17 @@ describe('HTTP API', () => {
 
   test('rewrites a ticket an agent added with the CLI, as written by the agent', async () => {
     const written = 'export the journal of a ticket as markdown, with its artifacts linked';
-    const { stdout } = await runCli(store.home, ['add', 'stoic', written, '-t', 'feature'], { sessionId: 'agent-1' });
+    const { stdout } = await runCli(store.home, ['add', 'storm', written, '-t', 'feature'], { sessionId: 'agent-1' });
     const id = /Created (\S+)/.exec(stdout)?.[1] ?? '';
     const rewritten = await waitForTicket(id, (ticket) => ticket.title !== written);
     expect(rewritten).toMatchObject({ title: 'Short title', type: 'feature', priority: 'high' });
-    expect(rewritten.body).toBe(`About STOIC, a feature, by agent: ${written}`);
+    expect(rewritten.body).toBe(`About STORM, a feature, by agent: ${written}`);
     expect(rewritten.events.at(-1)).toMatchObject({ kind: 'system', author: 'docket', body: written });
   }, 15_000);
 
   test('lists a new ticket as rewriting until the model answers', async () => {
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: SLOW });
-    const listed = async () => (await api<TicketSummary[]>('GET', '/api/tickets?app=stoic')).find((t) => t.id === id);
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: SLOW });
+    const listed = async () => (await api<TicketSummary[]>('GET', '/api/tickets?app=storm')).find((t) => t.id === id);
     expect((await listed())?.rewriting).toBe(true);
     releaseSlow();
     await waitForTicket(id, (ticket) => ticket.title !== SLOW);
@@ -232,7 +232,7 @@ describe('HTTP API', () => {
 
   test('keeps the screenshots sent with a new ticket', async () => {
     const form = new FormData();
-    form.set('ticket', JSON.stringify({ app: 'stoic', title: 'Chart glitch', type: 'bug' }));
+    form.set('ticket', JSON.stringify({ app: 'storm', title: 'Chart glitch', type: 'bug' }));
     form.append('files', new File(['png bytes'], 'Screenshot 1.png', { type: 'image/png' }));
     const response = await fetch(`${base}/api/tickets`, { method: 'POST', body: form });
     expect(response.status).toBe(201);
@@ -249,13 +249,13 @@ describe('HTTP API', () => {
 
   test('shows the model the images pasted with a new ticket, in the formats it reads', async () => {
     const form = new FormData();
-    form.set('ticket', JSON.stringify({ app: 'stoic', title: 'fix this' }));
+    form.set('ticket', JSON.stringify({ app: 'storm', title: 'fix this' }));
     form.append('files', new File(['the error'], 'Screenshot.png', { type: 'image/png' }));
     form.append('files', new File(['<svg/>'], 'Logo.svg', { type: 'image/svg+xml' }));
     const response = await fetch(`${base}/api/tickets`, { method: 'POST', body: form });
     const created: TicketDetail = JSON.parse(await response.text());
     const rewritten = await waitForTicket(created.id, (ticket) => ticket.title !== 'fix this');
-    expect(rewritten.body).toBe('About STOIC: fix this, over image/png "the error"');
+    expect(rewritten.body).toBe('About STORM: fix this, over image/png "the error"');
   });
 
   test('deletes an app only when it has no tickets', async () => {
@@ -268,7 +268,7 @@ describe('HTTP API', () => {
     await api('DELETE', '/api/tickets/TMP-1');
     expect(await api('DELETE', '/api/apps/tmp')).toEqual({ ok: true });
     const apps = await api<AppWithCounts[]>('GET', '/api/apps');
-    expect(apps.map((app) => app.key)).toEqual(['stoic']);
+    expect(apps.map((app) => app.key)).toEqual(['storm']);
     expect((await fetch(`${base}/api/apps/tmp`, { method: 'DELETE' })).status).toBe(404);
   });
 
@@ -296,7 +296,7 @@ describe('HTTP API', () => {
   });
 
   test('asks the owner about the call auto mode refused a session, and lets it through once he allowed it', async () => {
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With a refused call' });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'With a refused call' });
     addEntry(store, id, { kind: 'progress', title: 'Started' }, agent('hooked'));
     const call = { session_id: 'hooked', tool_name: 'Bash', tool_input: { command: 'pm2 restart api' } };
     const post = (path: string, body: object) =>
@@ -344,7 +344,7 @@ describe('HTTP API', () => {
   });
 
   test('handles the request of an agent, with the comment the owner leaves or none', async () => {
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With requests' });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'With requests' });
     const worded = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket' }, agent('s1'));
     const silent = addEntry(store, id, { kind: 'request', title: 'Rotate the key' }, agent('s1'));
     const calling = await api<TicketSummary[]>('GET', '/api/tickets?requests=open');
@@ -377,7 +377,7 @@ describe('HTTP API', () => {
     const apps = await api<AppWithCounts[]>('GET', '/api/apps');
     expect(apps.map((app) => [app.key, app.private])).toEqual([
       ['diary', false],
-      ['stoic', false],
+      ['storm', false],
     ]);
     const bad = await fetch(`${base}/api/apps/diary`, { method: 'PATCH', body: JSON.stringify({ private: 'yes' }) });
     expect(bad.status).toBe(400);
@@ -385,9 +385,9 @@ describe('HTTP API', () => {
   });
 
   test('approving merges the pull requests at once, refresh reads GitHub again', async () => {
-    const url = 'https://github.com/acme/stoic/pull/31';
+    const url = 'https://github.com/acme/storm/pull/31';
     prHost.set(url, { checks: 'pending', title: 'Fix the chart' });
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With a PR' });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'With a PR' });
     await handOver(id, url, 's1');
 
     const refreshed = await api<TicketDetail>('POST', `/api/tickets/${id}/prs/refresh`);
@@ -402,7 +402,7 @@ describe('HTTP API', () => {
     const repairing = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.title === 'Fixing PR #31: CI failed');
     expect(repairing.prs).toMatchObject([{ mergeBlocker: 'CI failed' }]);
     expect(await api<TicketSummary[]>('GET', '/api/tickets?merge=blocked')).toEqual([]);
-    expect((await api<AppWithCounts[]>('GET', '/api/apps')).find((app) => app.key === 'stoic')?.unmerged).toBe(0);
+    expect((await api<AppWithCounts[]>('GET', '/api/apps')).find((app) => app.key === 'storm')?.unmerged).toBe(0);
 
     prHost.set(url, { checks: 'passing' });
     const merged = await api<TicketDetail>('POST', `/api/tickets/${id}/prs/refresh`);
@@ -410,17 +410,17 @@ describe('HTTP API', () => {
     expect(prHost.merges).toEqual([url]);
     expect(await api<TicketSummary[]>('GET', '/api/tickets?merge=blocked')).toEqual([]);
 
-    const next = 'https://github.com/acme/stoic/pull/32';
+    const next = 'https://github.com/acme/storm/pull/32';
     prHost.set(next, {});
-    const second = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Merged on approval' });
+    const second = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Merged on approval' });
     await handOver(second.id, next, 's1');
     await api('PATCH', `/api/tickets/${second.id}`, { status: 'done' });
     const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
     expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
 
-    const followed = 'https://github.com/acme/stoic/pull/35';
+    const followed = 'https://github.com/acme/storm/pull/35';
     prHost.set(followed, {});
-    const third = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Merged to follow up' });
+    const third = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Merged to follow up' });
     await handOver(third.id, followed, 's1');
     await api('PATCH', `/api/tickets/${third.id}`, { status: 'doing', approve: true });
     const following = await waitForTicket(third.id, (ticket) => ticket.prs[0]?.state === 'merged');
@@ -445,11 +445,11 @@ describe('HTTP API', () => {
 
   test('a merge moves the local checkout of the app to origin/main', async () => {
     const { checkout, author } = repos();
-    updateApp(store, 'stoic', { paths: [checkout] });
+    updateApp(store, 'storm', { paths: [checkout] });
     const merged = push(author, { 'src/chart.ts': 'the merged work' });
-    const url = 'https://github.com/acme/stoic/pull/40';
+    const url = 'https://github.com/acme/storm/pull/40';
     prHost.set(url, {});
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Pulled once merged' });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Pulled once merged' });
     await handOver(id, url, 's1');
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
     const pulled = () => listJournal(store, { source: 'checkouts', limit: 1 })[0]?.title;
@@ -459,9 +459,9 @@ describe('HTTP API', () => {
   }, 30_000);
 
   test('dropping a ticket closes its pull request at once', async () => {
-    const url = 'https://github.com/acme/stoic/pull/33';
+    const url = 'https://github.com/acme/storm/pull/33';
     prHost.set(url, {});
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Bad idea' });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Bad idea' });
     await handOver(id, url, 's1');
     await api('PATCH', `/api/tickets/${id}`, { status: 'dropped' });
     const closed = await waitForTicket(id, (ticket) => ticket.prs[0]?.state === 'closed');
@@ -492,8 +492,8 @@ describe('HTTP API', () => {
   });
 
   test('launches an agent on a ticket, with the model and the effort asked for', async () => {
-    updateApp(store, 'stoic', { paths: [tempDir()] });
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'For an agent' });
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'For an agent' });
     const agentPath = `/api/tickets/${id}/agent`;
     const bad = await fetch(`${base}${agentPath}`, {
       method: 'POST',
@@ -517,7 +517,7 @@ describe('HTTP API', () => {
       { kind: 'problem', title: `Agent not launched on ${id}`, detail: 'Workspace not trusted' },
       { kind: 'action', title: `Agent launched on ${id}`, detail: 'Haiku 5.5, low effort' },
     ]);
-    updateApp(store, 'stoic', { paths: [join(tempDir(), 'gone')] });
+    updateApp(store, 'storm', { paths: [join(tempDir(), 'gone')] });
     const refused = await fetch(`${base}${agentPath}`, {
       method: 'POST',
       body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
@@ -527,10 +527,10 @@ describe('HTTP API', () => {
   });
 
   test('launches the agent chosen with a new ticket once it is rewritten, or says why it could not', async () => {
-    updateApp(store, 'stoic', { paths: [tempDir()] });
+    updateApp(store, 'storm', { paths: [tempDir()] });
     const agent = { model: 'claude-sonnet-5-5', effort: 'medium' };
     const typed = 'the chart flickers, an agent should fix it';
-    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: typed, agent });
+    const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: typed, agent });
     expect(created).toMatchObject({ title: typed, pendingAgent: agent });
     const launched = await waitForTicket(created.id, (ticket) => ticket.status === 'doing');
     expect(launched).toMatchObject({ title: 'Short title', pendingAgent: null });
@@ -538,7 +538,7 @@ describe('HTTP API', () => {
     expect(launcher.requests.at(-1)).toMatchObject({ ...agent, prompt: expect.stringContaining('Short title') });
 
     launcher.error = 'Workspace not trusted';
-    const failing = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'fix it too', agent });
+    const failing = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'fix it too', agent });
     const failed = await waitForTicket(failing.id, (ticket) => ticket.pendingAgent === null);
     launcher.error = null;
     expect(failed.status).toBe('todo');
@@ -546,14 +546,14 @@ describe('HTTP API', () => {
 
     const bad = await fetch(`${base}/api/tickets`, {
       method: 'POST',
-      body: JSON.stringify({ app: 'stoic', title: 'Bad agent', agent: { model: 'gpt', effort: 'low' } }),
+      body: JSON.stringify({ app: 'storm', title: 'Bad agent', agent: { model: 'gpt', effort: 'low' } }),
     });
     expect(bad.status).toBe(400);
   });
 
   test('serves the conversation of a session that worked on the ticket', async () => {
-    updateApp(store, 'stoic', { paths: [tempDir()] });
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Talkative' });
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Talkative' });
     const launch = { model: 'claude-haiku-5-5', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const previous = process.env.CLAUDE_CONFIG_DIR;
@@ -575,8 +575,8 @@ describe('HTTP API', () => {
   });
 
   test('stops the background agent of a ticket, which goes back to todo', async () => {
-    updateApp(store, 'stoic', { paths: [tempDir()] });
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Launched by mistake' });
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Launched by mistake' });
     const launch = { model: 'claude-haiku-5-5', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const stopPath = `/api/tickets/${id}/sessions/${sessionId}/stop`;
@@ -595,8 +595,8 @@ describe('HTTP API', () => {
   });
 
   test('deletes a ticket with its background agent, removed first, or keeps both when it resists', async () => {
-    updateApp(store, 'stoic', { paths: [tempDir()] });
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Not wanted after all' });
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Not wanted after all' });
     const launch = { model: 'claude-haiku-5-5', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const previous = process.env.CLAUDE_CONFIG_DIR;
@@ -618,8 +618,8 @@ describe('HTTP API', () => {
   });
 
   test('deletes the agent of a ticket once it stopped, which can then move', async () => {
-    updateApp(store, 'stoic', { paths: [tempDir()] });
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'In the wrong app' });
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'In the wrong app' });
     const launch = { model: 'claude-haiku-5-5', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const deleted = await api<TicketDetail>('DELETE', `/api/tickets/${id}/sessions/${sessionId}`);
@@ -629,8 +629,8 @@ describe('HTTP API', () => {
   });
 
   test('resumes the session of a ticket that ended, once', async () => {
-    updateApp(store, 'stoic', { paths: [tempDir()] });
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Left alone' });
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Left alone' });
     const launch = { model: 'claude-haiku-5-5', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const resumed = await api<TicketDetail>('POST', `/api/tickets/${id}/sessions/${sessionId}/resume`);
@@ -641,10 +641,10 @@ describe('HTTP API', () => {
   });
 
   test('resumes the agent of an approved ticket whose pull request has a conflict', async () => {
-    updateApp(store, 'stoic', { paths: [tempDir()] });
-    const url = 'https://github.com/acme/stoic/pull/34';
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const url = 'https://github.com/acme/storm/pull/34';
     prHost.set(url, { mergeable: 'conflicting' });
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Conflicting' });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Conflicting' });
     const launch = { model: 'claude-haiku-5-5', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     await handOver(id, url, sessionId);
@@ -665,13 +665,13 @@ describe('HTTP API', () => {
   test('validates input', async () => {
     const bad = await fetch(`${base}/api/tickets`, {
       method: 'POST',
-      body: JSON.stringify({ app: 'stoic', title: 'x', type: 'epic' }),
+      body: JSON.stringify({ app: 'storm', title: 'x', type: 'epic' }),
     });
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ error: 'Invalid type "epic", expected one of: bug, feature, idea, chore' });
     const conflict = await fetch(`${base}/api/apps`, {
       method: 'POST',
-      body: JSON.stringify({ key: 'stoic', name: 'x', prefix: 'X' }),
+      body: JSON.stringify({ key: 'storm', name: 'x', prefix: 'X' }),
     });
     expect(conflict.status).toBe(409);
     expect((await fetch(`${base}/api/health`)).status).toBe(200);
@@ -682,19 +682,19 @@ describe('HTTP API', () => {
     const crossSite = await fetch(`${base}/api/tickets`, {
       method: 'POST',
       headers: { Origin: 'https://evil.example' },
-      body: JSON.stringify({ app: 'stoic', title: 'x' }),
+      body: JSON.stringify({ app: 'storm', title: 'x' }),
     });
     expect(crossSite.status).toBe(403);
     const sameSite = await fetch(`${base}/api/tickets`, {
       method: 'POST',
       headers: { Origin: base },
-      body: JSON.stringify({ app: 'stoic', title: 'Same origin' }),
+      body: JSON.stringify({ app: 'storm', title: 'Same origin' }),
     });
     expect(sameSite.status).toBe(201);
   });
 
   test('stores uploaded files and serves them with ranges and a sandbox for HTML', async () => {
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Uploads' });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Uploads' });
     const form = new FormData();
     form.set('kind', 'comment');
     form.set('title', 'Look at this');
@@ -723,7 +723,7 @@ describe('HTTP API', () => {
   });
 
   test('serves any text file as plain text a tab shows, a PDF unsandboxed, an archive as it is', async () => {
-    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Files' });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Files' });
     const form = new FormData();
     form.set('kind', 'comment');
     form.set('title', 'Files');
@@ -745,7 +745,7 @@ describe('HTTP API', () => {
 
   test('serves the web UI with SPA fallback and no traversal', async () => {
     expect(await (await fetch(`${base}/assets/app.js`)).text()).toBe('console.log(1)');
-    expect(await (await fetch(`${base}/t/STOIC-1`)).text()).toBe('<div id="app"></div>');
+    expect(await (await fetch(`${base}/t/STORM-1`)).text()).toBe('<div id="app"></div>');
     expect(await (await fetch(`${base}/..%2F..%2Fpackage.json`)).text()).toBe('<div id="app"></div>');
     expect((await fetch(`${base}/api/nope`)).status).toBe(404);
   });
@@ -754,7 +754,7 @@ describe('HTTP API', () => {
     const nul = await fetch(`${base}/%00`);
     expect(nul.status).toBe(404);
     expect(await nul.json()).toEqual({ error: 'Not found' });
-    const form = await fetch(`${base}/api/tickets/STOIC-1/events`, {
+    const form = await fetch(`${base}/api/tickets/STORM-1/events`, {
       method: 'POST',
       headers: { 'Content-Type': 'multipart/form-data; boundary=xyz' },
       body: 'garbage',
@@ -768,7 +768,7 @@ describe('HTTP API', () => {
     const response = await fetch(`${base}/api/stream`, { signal: abort.signal });
     if (!response.body) throw new Error('No stream body');
     const received = readUntil(response.body, 'event: change');
-    await runCli(store.home, ['add', 'stoic', 'Written by the CLI']);
+    await runCli(store.home, ['add', 'storm', 'Written by the CLI']);
     expect(await received).toContain('event: change\ndata: {}');
     abort.abort();
   }, 15_000);
@@ -780,7 +780,7 @@ describe('HTTP API', () => {
     const received = readUntil(response.body, /event: version\ndata: \S+\n[^]*event: version\ndata: \S+\n/);
     await Bun.sleep(50);
     writeFileSync(join(webDist, 'index.html'), '<div id="app"></div><script src="/assets/next.js"></script>');
-    await api('PATCH', '/api/apps/stoic', { name: 'STOIC' }); // any write tells the open pages
+    await api('PATCH', '/api/apps/storm', { name: 'STORM' }); // any write tells the open pages
     const versions = [...(await received).matchAll(/event: version\ndata: (\S+)/g)].map((match) => match[1]);
     expect(versions).toHaveLength(2);
     expect(versions[0]).not.toBe(versions[1]);
@@ -793,7 +793,7 @@ describe('HTTP API', () => {
   });
 
   test('lists activity, newest first', async () => {
-    const activity = await api<{ title: string; ticketTitle: string }[]>('GET', '/api/activity?limit=2&app=stoic');
+    const activity = await api<{ title: string; ticketTitle: string }[]>('GET', '/api/activity?limit=2&app=storm');
     expect(activity).toHaveLength(2);
     expect(activity[0]).toMatchObject({ title: 'Created', ticketTitle: 'Written by the CLI' });
   });
@@ -838,7 +838,7 @@ const fakeExplainer: CallExplainer = async (brief) => {
   };
 };
 
-// Writes "stoic 12" as STOIC-12, as the model does with an id dictated without its hyphen.
+// Writes "storm 12" as STORM-12, as the model does with an id dictated without its hyphen.
 function citeTickets({ text, apps }: TicketDraft): string {
   const dictated = new RegExp(`\\b(${apps.map((app) => app.prefix).join('|')}) (\\d+)\\b`, 'gi');
   return text.replace(dictated, (_, prefix: string, number: string) => `${prefix.toUpperCase()}-${number}`);
@@ -860,7 +860,7 @@ async function waitForTicket(id: string, done: (ticket: TicketDetail) => boolean
 
 async function waitForRewrite(id: string): Promise<void> {
   for (let attempt = 0; attempt < 100; attempt++) {
-    const tickets = await api<TicketSummary[]>('GET', '/api/tickets?app=stoic');
+    const tickets = await api<TicketSummary[]>('GET', '/api/tickets?app=storm');
     if (tickets.find((ticket) => ticket.id === id)?.rewriting === false) return;
     await Bun.sleep(10);
   }

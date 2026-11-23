@@ -17,12 +17,12 @@ import { checkOwnerActions } from '../src/core/owner-actions';
 import { agent, fakePrHost, NO_LIVE, runCli, tempDir, testStore, type CliResult } from './helpers';
 
 const AGENT = agent('s1');
-const PR = 'https://github.com/acme/stoic/pull/7';
+const PR = 'https://github.com/acme/storm/pull/7';
 
 describe('owner actions', () => {
   test('without a cursor, start after the last agent entry: an approval made before listening is reported', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Chart' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart' }, USER);
     claimTicket(store, id, AGENT, NO_LIVE);
     addEntry(store, id, { kind: 'comment', title: 'Read before the summary' }, USER);
     addEntry(store, id, { kind: 'summary', title: 'Fixed' }, AGENT);
@@ -146,8 +146,8 @@ describe('docket claim, listening', () => {
     expect(await listenBriefly(store, [id])).toEqual({ code: 0, stdout: '', stderr: '' });
     expect(Date.now() - started).toBeLessThan(5_000);
 
-    const unknown = await runCli(store.home, ['claim', id, 'STOIC-99'], { sessionId: 's1' });
-    expect(unknown).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket STOIC-99 not found\n' });
+    const unknown = await runCli(store.home, ['claim', id, 'STORM-99'], { sessionId: 's1' });
+    expect(unknown).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket STORM-99 not found\n' });
   }, 30_000);
 
   test('tells an approval once, with what became of the pull request, unless the owner wrote something', async () => {
@@ -221,7 +221,7 @@ describe('docket claim, listening', () => {
 
   test('says how to merge a pull request with the words of the owner, in an app merged by hand only', async () => {
     const store = testStore();
-    updateApp(store, 'stoic', { manualMerge: true });
+    updateApp(store, 'storm', { manualMerge: true });
     const commented = inReview(store, 'A');
     const closed = inReview(store, 'B');
     addEntry(store, commented, { kind: 'comment', title: 'Merge it yourself' }, USER);
@@ -384,7 +384,7 @@ describe('docket claim, listening', () => {
 
   test('prints a ticket new to the session, and leaves one of its own that waits for the owner where it is', async () => {
     const store = testStore();
-    const { id: fresh } = createTicket(store, { app: 'stoic', title: 'Fresh' }, USER);
+    const { id: fresh } = createTicket(store, { app: 'storm', title: 'Fresh' }, USER);
     const own = inReview(store, 'Handed over');
 
     const taken = await listenBriefly(store, [fresh, own]);
@@ -399,7 +399,7 @@ describe('docket claim, listening', () => {
 
   test('the user only takes the ticket: it is printed and nothing listens', async () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Mine' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Mine' }, USER);
     const claimed = await runCli(store.home, ['claim', id]);
     expect(claimed.stdout.split('\n')[0]).toBe(`${id} [feature · normal · doing] Mine`);
     expect(ticketSessions(store, id, NO_LIVE)).toEqual([]);
@@ -454,7 +454,7 @@ describe('docket claim, listening', () => {
 
   test('says to start it again when its own time is up with work going on, and nothing with a timeout', async () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Chart' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart' }, USER);
     claimTicket(store, id, AGENT, NO_LIVE);
     const listening = { since: nowIso(), heard: checkOwnerActions(store, [id], null, 's1') };
     expect(await listen(store, [id], AGENT, { ...listening, timeoutMs: null }, 50)).toBe(
@@ -466,7 +466,7 @@ describe('docket claim, listening', () => {
 
   test('keeps listening on a ticket in doing, however long nothing is journaled on it', async () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Chart' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart' }, USER);
     claimTicket(store, id, AGENT, NO_LIVE);
     const hoursAgo = new Date(Date.now() - 3 * 3_600_000).toISOString();
     store.db.query('UPDATE events SET created_at = ?').run(hoursAgo);
@@ -475,7 +475,7 @@ describe('docket claim, listening', () => {
   }, 30_000);
 
   test('wait, its former name, says what listens now', async () => {
-    const { stdout } = await runCli(tempDir(), ['wait', '--follow', 'STOIC-1']);
+    const { stdout } = await runCli(tempDir(), ['wait', '--follow', 'STORM-1']);
     expect(stdout).toBe(
       'docket wait is gone, docket claim listens now: run docket claim <id>... with the Monitor tool instead.\n',
     );
@@ -517,7 +517,7 @@ function withoutHints(stdout: string): string {
 
 // A ticket an agent claimed and handed over for review.
 function inReview(store: Store, title: string): string {
-  const { id } = createTicket(store, { app: 'stoic', title }, USER);
+  const { id } = createTicket(store, { app: 'storm', title }, USER);
   claimTicket(store, id, AGENT, NO_LIVE);
   addEntry(store, id, { kind: 'summary', title: 'Done' }, AGENT);
   return id;
@@ -525,7 +525,7 @@ function inReview(store: Store, title: string): string {
 
 // A ticket an agent claimed, then asked the owner about.
 function blockedOnQuestion(store: Store, title: string): string {
-  const { id } = createTicket(store, { app: 'stoic', title }, USER);
+  const { id } = createTicket(store, { app: 'storm', title }, USER);
   claimTicket(store, id, AGENT, NO_LIVE);
   addEntry(store, id, { kind: 'question', title: 'Blue or green?' }, AGENT);
   return id;

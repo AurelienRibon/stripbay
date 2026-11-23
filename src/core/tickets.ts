@@ -93,14 +93,14 @@ function newStatus(input: NewTicket, type: TicketType): TicketStatus {
   return input.status ?? (type === 'idea' ? 'backlog' : 'todo');
 }
 
-// Ticket ids are case-insensitive on input: "stoic-12" finds STOIC-12. The id a ticket had under a former
+// Ticket ids are case-insensitive on input: "storm-12" finds STORM-12. The id a ticket had under a former
 // prefix of its app finds it too.
 export function getTicket(store: Store, ref: string): Ticket {
   const id = ref.trim().toUpperCase();
   const parts = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(id);
   if (!parts) {
     const fixed = /^([A-Z]+)(\d+)$/.exec(id);
-    const example = fixed ? `${fixed[1]}-${fixed[2]}` : 'STOIC-12';
+    const example = fixed ? `${fixed[1]}-${fixed[2]}` : 'STORM-12';
     throw new DocketError('not_found', `"${ref.trim()}" is not a ticket id, ids look like ${example}`);
   }
   const row =

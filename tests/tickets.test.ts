@@ -19,28 +19,28 @@ import { agent, NO_LIVE, tempDir, testStore } from './helpers';
 describe('tickets', () => {
   test('get sequential ids per app, case-insensitive on input', () => {
     const store = testStore();
-    createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO' });
-    const ids = ['stoic', 'stoic', 'loto', 'STOIC'].map((app) => createTicket(store, { app, title: 't' }, USER).id);
-    expect(ids).toEqual(['STOIC-1', 'STOIC-2', 'LOTO-1', 'STOIC-3']);
-    expect(getTicket(store, 'stoic-2').id).toBe('STOIC-2');
-    expect(() => getTicket(store, 'stoic-9')).toThrow('Ticket STOIC-9 not found');
+    createApp(store, { key: 'luck', name: 'Luck', prefix: 'LUCK' });
+    const ids = ['storm', 'storm', 'luck', 'STORM'].map((app) => createTicket(store, { app, title: 't' }, USER).id);
+    expect(ids).toEqual(['STORM-1', 'STORM-2', 'LUCK-1', 'STORM-3']);
+    expect(getTicket(store, 'storm-2').id).toBe('STORM-2');
+    expect(() => getTicket(store, 'storm-9')).toThrow('Ticket STORM-9 not found');
   });
 
   test('have defaults, and ideas start in the backlog', () => {
     const store = testStore();
-    const ticket = createTicket(store, { app: 'stoic', title: '  Do it  ', tags: ['ui', ' ui ', ''] }, agent('s1'));
+    const ticket = createTicket(store, { app: 'storm', title: '  Do it  ', tags: ['ui', ' ui ', ''] }, agent('s1'));
     expect(ticket).toMatchObject({ type: 'feature', priority: 'normal', status: 'todo', title: 'Do it', tags: ['ui'] });
     expect(ticket.createdBy).toBe('agent');
-    expect(createTicket(store, { app: 'stoic', title: 'x', type: 'idea' }, USER).status).toBe('backlog');
+    expect(createTicket(store, { app: 'storm', title: 'x', type: 'idea' }, USER).status).toBe('backlog');
     const launched = { model: 'claude-opus-5-5', effort: 'high' } as const;
-    const withAgent = { app: 'stoic', title: 'y', type: 'idea', status: 'backlog', agent: launched } as const;
+    const withAgent = { app: 'storm', title: 'y', type: 'idea', status: 'backlog', agent: launched } as const;
     expect(createTicket(store, withAgent, USER).status).toBe('todo');
-    expect(() => createTicket(store, { app: 'stoic', title: ' ' }, USER)).toThrow('Title must not be empty');
+    expect(() => createTicket(store, { app: 'storm', title: ' ' }, USER)).toThrow('Title must not be empty');
   });
 
   test('journal their creation and every status change, and track closedAt', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     expect(setStatus(store, id, 'done', USER, 'shipped').closedAt).not.toBeNull();
     expect(setStatus(store, id, 'dropped', USER).closedAt).not.toBeNull();
     expect(setStatus(store, id, 'todo', USER).closedAt).toBeNull();
@@ -57,11 +57,11 @@ describe('tickets', () => {
 
   test('are listed by priority then most recent first, open only by default', () => {
     const store = testStore();
-    createTicket(store, { app: 'stoic', title: 'low', priority: 'low' }, USER);
-    createTicket(store, { app: 'stoic', title: 'normal' }, USER);
-    createTicket(store, { app: 'stoic', title: 'newer low', priority: 'low' }, USER);
-    createTicket(store, { app: 'stoic', title: 'urgent', priority: 'urgent', tags: ['ui'] }, USER);
-    const closed = createTicket(store, { app: 'stoic', title: 'closed', priority: 'urgent' }, USER);
+    createTicket(store, { app: 'storm', title: 'low', priority: 'low' }, USER);
+    createTicket(store, { app: 'storm', title: 'normal' }, USER);
+    createTicket(store, { app: 'storm', title: 'newer low', priority: 'low' }, USER);
+    createTicket(store, { app: 'storm', title: 'urgent', priority: 'urgent', tags: ['ui'] }, USER);
+    const closed = createTicket(store, { app: 'storm', title: 'closed', priority: 'urgent' }, USER);
     setStatus(store, closed.id, 'done', USER);
     const titles = (filter: Parameters<typeof listTickets>[1]) =>
       listTickets(store, filter, NO_LIVE).map((ticket) => ticket.title);
@@ -75,18 +75,18 @@ describe('tickets', () => {
 
   test('search ignores case and accents beyond ASCII', () => {
     const store = testStore();
-    createTicket(store, { app: 'stoic', title: 'État des lieux' }, USER);
-    createTicket(store, { app: 'stoic', title: 'Other', body: 'Écran de démarrage' }, USER);
+    createTicket(store, { app: 'storm', title: 'État des lieux' }, USER);
+    createTicket(store, { app: 'storm', title: 'Other', body: 'Écran de démarrage' }, USER);
     const titles = (search: string) => listTickets(store, { search }, NO_LIVE).map((ticket) => ticket.title);
     expect(titles('état')).toEqual(['État des lieux']);
     expect(titles('ETAT')).toEqual(['État des lieux']);
     expect(titles('ecran DE')).toEqual(['Other']);
-    expect(titles('stoic-2')).toEqual(['Other']);
+    expect(titles('storm-2')).toEqual(['Other']);
   });
 
   test('summaries count journal entries and artifacts', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     addEntry(
       store,
       id,
@@ -99,7 +99,7 @@ describe('tickets', () => {
 
   test('the last event of a summary skips system events', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     expect(listTickets(store, {}, NO_LIVE)[0]?.lastEvent).toBeNull();
     addEntry(store, id, { kind: 'question', title: 'Keep Safari 15?' }, USER);
     const [summary] = listTickets(store, {}, NO_LIVE);
@@ -108,7 +108,7 @@ describe('tickets', () => {
 
   test('update applies a patch, status included', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     const patch = { title: 'New', priority: 'high', tags: ['charts'], branch: 'fix/new', status: 'review' } as const;
     expect(updateTicket(store, id, { ...patch, tags: ['charts'] }, USER)).toMatchObject(patch);
     expect(updateTicket(store, id, { branch: null }, USER).branch).toBeNull();
@@ -116,7 +116,7 @@ describe('tickets', () => {
 
   test('delete removes the timeline and the artifact files', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     const file = join(tempDir(), 'shot.png');
     writeFileSync(file, 'png');
     addEntry(
@@ -133,10 +133,10 @@ describe('tickets', () => {
 
   test('carry only the tags of their app, and the timeline tells each change', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't', tags: ['UI'] }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't', tags: ['UI'] }, USER);
     expect(getTicket(store, id).tags).toEqual(['ui']);
     expect(() => updateTicket(store, id, { tags: ['ui', 'made-up'] }, agent('s1'))).toThrow(
-      'Unknown tag "made-up" for stoic, its tags: ui, charts',
+      'Unknown tag "made-up" for storm, its tags: ui, charts',
     );
     updateTicket(store, id, { tags: ['charts'] }, agent('s1'));
     updateTicket(store, id, { title: 'Same tags', tags: ['charts'] }, agent('s1'));
@@ -144,9 +144,9 @@ describe('tickets', () => {
       ['user', 'Created'],
       ['agent', 'Tags: ui → charts'],
     ]);
-    createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO' });
-    expect(() => createTicket(store, { app: 'loto', title: 't', tags: ['ui'] }, USER)).toThrow(
-      'Unknown tag "ui" for loto, it has none yet',
+    createApp(store, { key: 'luck', name: 'Luck', prefix: 'LUCK' });
+    expect(() => createTicket(store, { app: 'luck', title: 't', tags: ['ui'] }, USER)).toThrow(
+      'Unknown tag "ui" for luck, it has none yet',
     );
   });
 });

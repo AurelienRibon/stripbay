@@ -8,7 +8,7 @@ import { runCli, testStore } from './helpers';
 describe('docket journal', () => {
   test('prints the latest entries oldest first, a problem with the start of its detail', async () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Chart' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart' }, USER);
     const detail = Array.from({ length: 8 }, (_, n) => `line ${n + 1}`).join('\n');
     recordJournal(store, { source: 'prs', kind: 'action', title: 'PR #7 merged', detail: 'url', ticketId: id });
     const failed: JournalNote = {

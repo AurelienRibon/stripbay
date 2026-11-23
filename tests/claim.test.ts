@@ -11,7 +11,7 @@ import { agent, liveMap, NO_LIVE, testStore } from './helpers';
 describe('claim', () => {
   test('moves the ticket to doing and records the session', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     const claimed = claimTicket(store, id, agent('s1', 'fix/glitch'), NO_LIVE);
     expect(claimed).toMatchObject({ status: 'doing', branch: 'fix/glitch' });
     const detail = getTicketDetail(store, id, NO_LIVE);
@@ -21,8 +21,8 @@ describe('claim', () => {
 
   test('tells the other tickets of the session that it holds one elsewhere', () => {
     const store = testStore();
-    const reviewed = createTicket(store, { app: 'stoic', title: 'reviewed' }, USER).id;
-    const next = createTicket(store, { app: 'stoic', title: 'next' }, USER).id;
+    const reviewed = createTicket(store, { app: 'storm', title: 'reviewed' }, USER).id;
+    const next = createTicket(store, { app: 'storm', title: 'next' }, USER).id;
     claimTicket(store, reviewed, agent('s1'), NO_LIVE);
     setStatus(store, reviewed, 'review', agent('s1'));
     const session = (id: string) => getTicketDetail(store, id, NO_LIVE).sessions[0];
@@ -34,7 +34,7 @@ describe('claim', () => {
 
   test('by the same session again is a no-op', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     const live = liveMap({ sessionId: 's1' });
     claimTicket(store, id, agent('s1'), live);
     claimTicket(store, id, agent('s1'), live);
@@ -43,20 +43,20 @@ describe('claim', () => {
 
   test('is refused while another running session holds the ticket, unless forced', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
-    const live = liveMap({ sessionId: 's1', name: 'stoic - glitch' });
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
+    const live = liveMap({ sessionId: 's1', name: 'storm - glitch' });
     claimTicket(store, id, agent('s1'), live);
-    expect(() => claimTicket(store, id, agent('s2'), live)).toThrow('running session "stoic - glitch" (s1)');
+    expect(() => claimTicket(store, id, agent('s2'), live)).toThrow('running session "storm - glitch" (s1)');
     expect(() => claimTicket(store, id, USER, live)).toThrow('take another ticket; --force only if the user asked');
     claimTicket(store, id, agent('s2'), live, true);
     const detail = getTicketDetail(store, id, live);
-    expect(detail.events.at(-1)?.title).toBe('Claimed, taking over from "stoic - glitch" (s1)');
+    expect(detail.events.at(-1)?.title).toBe('Claimed, taking over from "storm - glitch" (s1)');
     expect(detail.sessions[0]?.sessionId).toBe('s2');
   });
 
   test('belongs to the claiming session, not to the last session that wrote on it', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     const live = liveMap({ sessionId: 'a' }, { sessionId: 'b' });
     claimTicket(store, id, agent('a', 'fix/a'), live);
     addEntry(store, id, { kind: 'comment', title: 'b passing by' }, agent('b', 'fix/b'));
@@ -69,7 +69,7 @@ describe('claim', () => {
 
   test('takes over a ticket whose session ended', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     claimTicket(store, id, agent('s1'), NO_LIVE);
     expect(claimTicket(store, id, agent('s2'), NO_LIVE).status).toBe('doing');
   });
@@ -77,7 +77,7 @@ describe('claim', () => {
   test('accepts blocked, review and backlog tickets', () => {
     const store = testStore();
     for (const status of ['blocked', 'review', 'backlog'] as const) {
-      const { id } = createTicket(store, { app: 'stoic', title: status }, USER);
+      const { id } = createTicket(store, { app: 'storm', title: status }, USER);
       setStatus(store, id, status, USER);
       expect(claimTicket(store, id, agent('s1'), NO_LIVE).status).toBe('doing');
     }
@@ -87,7 +87,7 @@ describe('claim', () => {
 describe('a session listening on a ticket', () => {
   test('holds it whatever its status, for as long as its process runs', async () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     claimTicket(store, id, agent('s1'), NO_LIVE);
     addEntry(store, id, { kind: 'summary', title: 'Done' }, agent('s1'));
     startListening(store, [id], 's1', process.pid, nowIso());
@@ -103,8 +103,8 @@ describe('a session listening on a ticket', () => {
 
   test('stops listening on a ticket another session takes over, and only on that one', () => {
     const store = testStore();
-    const first = createTicket(store, { app: 'stoic', title: 'a' }, USER).id;
-    const second = createTicket(store, { app: 'stoic', title: 'b' }, USER).id;
+    const first = createTicket(store, { app: 'storm', title: 'a' }, USER).id;
+    const second = createTicket(store, { app: 'storm', title: 'b' }, USER).id;
     for (const id of [first, second]) claimTicket(store, id, agent('s1'), NO_LIVE);
     startListening(store, [first, second], 's1', process.pid, nowIso());
     claimTicket(store, first, agent('s2'), NO_LIVE, true);
@@ -116,8 +116,8 @@ describe('a session listening on a ticket', () => {
 
   test('goes on with the stretch it was in when it starts again soon after, on the same tickets', () => {
     const store = testStore();
-    const first = createTicket(store, { app: 'stoic', title: 'a' }, USER).id;
-    const second = createTicket(store, { app: 'stoic', title: 'b' }, USER).id;
+    const first = createTicket(store, { app: 'storm', title: 'a' }, USER).id;
+    const second = createTicket(store, { app: 'storm', title: 'b' }, USER).id;
     claimTicket(store, first, agent('s1'), NO_LIVE);
     const started = '2026-01-01T10:00:00.000Z';
     const at = (minutes: number) => new Date(Date.parse(started) + minutes * 60_000);
@@ -138,7 +138,7 @@ describe('a session listening on a ticket', () => {
 
   test('still hears the owner in the middle of a turn, while its monitor starts its claim again', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     claimTicket(store, id, agent('s1'), NO_LIVE);
     const hears = (status: string) =>
       getTicketDetail(store, id, liveMap({ sessionId: 's1', status })).sessions[0]?.listening;
@@ -160,7 +160,7 @@ describe('a session listening on a ticket', () => {
 describe('the server', () => {
   test('tells the pages when a listening process dies without a word', async () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     claimTicket(store, id, agent('s1'), NO_LIVE);
     const listener = Bun.spawn(['sleep', '30']);
     startListening(store, [id], 's1', listener.pid, nowIso());
@@ -180,7 +180,7 @@ describe('the server', () => {
 describe('joining a ticket', () => {
   test('claims one that is new to the session or work to take, and leaves its own waiting ones as they are', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     expect(joinTicket(store, id, agent('s1'), NO_LIVE)).toBe(true);
     expect(joinTicket(store, id, agent('s1'), NO_LIVE)).toBe(false);
     for (const status of ['review', 'blocked', 'done'] as const) {
@@ -199,7 +199,7 @@ describe('joining a ticket', () => {
 
   test('an agent moving a ticket to doing claims it', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     setStatus(store, id, 'doing', agent('s1'));
     const live = liveMap({ sessionId: 's1' });
     expect(() => claimTicket(store, id, agent('s2'), live)).toThrow('held by the running session s1');
@@ -209,21 +209,21 @@ describe('joining a ticket', () => {
 describe('next', () => {
   test('picks the first todo ticket by priority, then seq', () => {
     const store = testStore();
-    createTicket(store, { app: 'stoic', title: 'normal 1' }, USER);
-    createTicket(store, { app: 'stoic', title: 'backlog', type: 'idea', priority: 'urgent' }, USER);
-    createTicket(store, { app: 'stoic', title: 'high 1', priority: 'high' }, USER);
-    createTicket(store, { app: 'stoic', title: 'high 2 bug', priority: 'high', type: 'bug' }, USER);
-    expect(findNext(store, 'stoic')?.title).toBe('high 1');
-    expect(findNext(store, 'stoic', 'bug')?.title).toBe('high 2 bug');
-    expect(findNext(store, 'stoic', 'chore')).toBeNull();
+    createTicket(store, { app: 'storm', title: 'normal 1' }, USER);
+    createTicket(store, { app: 'storm', title: 'backlog', type: 'idea', priority: 'urgent' }, USER);
+    createTicket(store, { app: 'storm', title: 'high 1', priority: 'high' }, USER);
+    createTicket(store, { app: 'storm', title: 'high 2 bug', priority: 'high', type: 'bug' }, USER);
+    expect(findNext(store, 'storm')?.title).toBe('high 1');
+    expect(findNext(store, 'storm', 'bug')?.title).toBe('high 2 bug');
+    expect(findNext(store, 'storm', 'chore')).toBeNull();
   });
 
   test('with claim hands out each ticket once', () => {
     const store = testStore();
-    createTicket(store, { app: 'stoic', title: 'a' }, USER);
-    createTicket(store, { app: 'stoic', title: 'b' }, USER);
+    createTicket(store, { app: 'storm', title: 'a' }, USER);
+    createTicket(store, { app: 'storm', title: 'b' }, USER);
     const titles = ['s1', 's2', 's3'].map(
-      (session) => claimNext(store, 'stoic', undefined, agent(session), NO_LIVE)?.title,
+      (session) => claimNext(store, 'storm', undefined, agent(session), NO_LIVE)?.title,
     );
     expect(titles).toEqual(['a', 'b', undefined]);
   });

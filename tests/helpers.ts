@@ -24,10 +24,10 @@ export function tempDir(): string {
   return mkdtempSync(join(tmpdir(), 'docket-test-'));
 }
 
-// A fresh store with one app, "stoic" (prefix STOIC), whose tickets may be tagged ui or charts.
+// A fresh store with one app, "storm" (prefix STORM), whose tickets may be tagged ui or charts.
 export function testStore(): Store {
   const store = openStore(tempDir());
-  createApp(store, { key: 'stoic', name: 'STOIC', prefix: 'STOIC', tags: ['ui', 'charts'] });
+  createApp(store, { key: 'storm', name: 'STORM', prefix: 'STORM', tags: ['ui', 'charts'] });
   return store;
 }
 

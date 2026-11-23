@@ -9,7 +9,7 @@ import { hintLine } from '../core/ticket-text';
 // then goes to what he allowed. So the requests still open are told again whenever the agent gets back to the
 // ticket (its claim starts, it journals a step), each with the command that closes it, and `done` waits for them.
 
-// "STOIC-24 open request e2458: <title>", then the command that closes it. `except`: a request just made, whose
+// "STORM-24 open request e2458: <title>", then the command that closes it. `except`: a request just made, whose
 // command was printed with it.
 export function requestReminders(store: Store, ticketId: string, except: number | null = null): string[] {
   return openRequests(store, ticketId)

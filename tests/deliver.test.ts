@@ -10,7 +10,7 @@ import { runCli, tempDir, type CliResult } from './helpers';
 import { commit, git, repos } from './repos';
 
 const DEMO_GH = join(import.meta.dir, '../scripts/demo/gh.ts');
-const GITHUB = 'https://github.com/acme/stoic';
+const GITHUB = 'https://github.com/acme/storm';
 const MESSAGE = 'Keep the chart points between tabs\n\nThe points were dropped on `tabChange`.';
 
 // A checkout whose origin reads as a GitHub repository and is a local one, and a Docket home whose gh is the
@@ -30,7 +30,7 @@ async function done(home: string, cwd: string, id: string, ...options: string[])
 }
 
 async function ticket(home: string, title: string): Promise<TicketDetail> {
-  const id = (await runCli(home, ['add', 'stoic', title])).stdout.split(' ')[1] ?? '';
+  const id = (await runCli(home, ['add', 'storm', title])).stdout.split(' ')[1] ?? '';
   return show(home, id);
 }
 
@@ -45,15 +45,15 @@ function demoPrs(home: string): Record<string, PrSnapshot> {
 describe('docket done', () => {
   test('pushes the branch and opens its pull request, then pushes to it and links it to the next ticket', async () => {
     const { home, checkout, origin } = workshop();
-    await runCli(home, ['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC', '--path', checkout]);
+    await runCli(home, ['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM', '--path', checkout]);
     const [first, second] = [await ticket(home, 'Chart'), await ticket(home, 'Legend')];
-    git(checkout, 'checkout', '--quiet', '-b', 'stoic-1-chart');
+    git(checkout, 'checkout', '--quiet', '-b', 'storm-1-chart');
     commit(checkout, { 'chart.ts': 'points' });
 
     const untold = await done(home, checkout, first.id);
-    expect(untold.stderr).toContain('The branch stoic-1-chart has no pull request yet: give its title and description');
+    expect(untold.stderr).toContain('The branch storm-1-chart has no pull request yet: give its title and description');
     expect((await show(home, first.id)).status).toBe('todo');
-    expect(git(origin, 'branch', '--list', 'stoic-1-chart')).toBe('');
+    expect(git(origin, 'branch', '--list', 'storm-1-chart')).toBe('');
 
     writeFileSync(join(checkout, 'scratch.txt'), 'notes');
     const dirty = await done(home, checkout, first.id, '--pr', MESSAGE);
@@ -63,10 +63,10 @@ describe('docket done', () => {
     const opened = await done(home, checkout, first.id, '--pr', MESSAGE);
     expect(opened.stderr).toBe('');
     expect(opened.stdout.split('\n')[1]).toBe(`PR #1 opened: ${GITHUB}/pull/1`);
-    expect(git(origin, 'rev-parse', 'stoic-1-chart')).toBe(head);
+    expect(git(origin, 'rev-parse', 'storm-1-chart')).toBe(head);
     expect(demoPrs(home)[`${GITHUB}/pull/1`]).toMatchObject({
       title: 'Keep the chart points between tabs',
-      headBranch: 'stoic-1-chart',
+      headBranch: 'storm-1-chart',
       state: 'open',
     });
     expect(await show(home, first.id)).toMatchObject({ status: 'review', prs: [{ url: `${GITHUB}/pull/1` }] });
@@ -74,7 +74,7 @@ describe('docket done', () => {
     const next = commit(checkout, { 'legend.ts': 'labels' });
     const pushed = await done(home, checkout, second.id);
     expect(pushed.stdout.split('\n')[1]).toBe(`Pushed to PR #1: ${GITHUB}/pull/1`);
-    expect(git(origin, 'rev-parse', 'stoic-1-chart')).toBe(next);
+    expect(git(origin, 'rev-parse', 'storm-1-chart')).toBe(next);
     expect((await show(home, second.id)).prs.map((pr) => pr.links.map((link) => link.ticketId))).toEqual([
       [first.id, second.id],
     ]);
@@ -86,9 +86,9 @@ describe('docket done', () => {
 
   test('hands over again without a pull request from a branch already merged: the ticket went on without code', async () => {
     const { home, checkout } = workshop();
-    await runCli(home, ['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC', '--path', checkout]);
+    await runCli(home, ['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM', '--path', checkout]);
     const { id } = await ticket(home, 'Chart');
-    git(checkout, 'checkout', '--quiet', '-b', 'stoic-1-chart');
+    git(checkout, 'checkout', '--quiet', '-b', 'storm-1-chart');
     const head = commit(checkout, { 'chart.ts': 'points' });
     await done(home, checkout, id, '--pr', MESSAGE);
     await runCli(home, ['status', id, 'done']);
@@ -99,13 +99,13 @@ describe('docket done', () => {
     await runCli(home, ['status', id, 'doing'], { sessionId: 's1' });
     const deployed = await done(home, checkout, id);
     expect(deployed.stderr).toBe('');
-    expect(deployed.stdout.split('\n')[1]).toBe('No pull request: the branch stoic-1-chart is merged already.');
+    expect(deployed.stdout.split('\n')[1]).toBe('No pull request: the branch storm-1-chart is merged already.');
     expect((await show(home, id)).status).toBe('review');
   }, 60_000);
 
   test('hands a ticket over without a pull request when there is no branch of work, and says why', async () => {
     const { home, checkout } = workshop();
-    await runCli(home, ['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC', '--path', checkout]);
+    await runCli(home, ['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM', '--path', checkout]);
     const { id } = await ticket(home, 'Thinking');
 
     const told = await done(home, checkout, id, '--pr', MESSAGE);
@@ -113,9 +113,9 @@ describe('docket done', () => {
     const url = await done(home, checkout, id, '--pr', `${GITHUB}/pull/7`);
     expect(url.stderr).toContain('--pr takes the title and description of the pull request, docket done opens it');
 
-    git(checkout, 'checkout', '--quiet', '-b', 'stoic-1-thinking');
+    git(checkout, 'checkout', '--quiet', '-b', 'storm-1-thinking');
     const empty = await done(home, checkout, id);
-    expect(empty.stdout.split('\n')[1]).toBe('No pull request: the branch stoic-1-thinking has no commit of its own.');
+    expect(empty.stdout.split('\n')[1]).toBe('No pull request: the branch storm-1-thinking has no commit of its own.');
     expect(await show(home, id)).toMatchObject({ status: 'review', prs: [] });
     const outside = await done(home, home, id);
     expect(outside.stdout.split('\n')[1]).toBe('No pull request: this folder is in no git repository.');
@@ -124,11 +124,11 @@ describe('docket done', () => {
 
 describe('the origin of a repository', () => {
   test('is read as a host and a repository, however git reaches it', () => {
-    const stoic = { host: 'github.com', repo: 'acme/stoic' };
-    expect(parseRemoteUrl('https://github.com/acme/stoic.git')).toEqual(stoic);
-    expect(parseRemoteUrl('https://github.com/Acme/Stoic')).toEqual(stoic);
-    expect(parseRemoteUrl('git@github.com:acme/stoic.git')).toEqual(stoic);
-    expect(parseRemoteUrl('ssh://git@github.com/acme/stoic.git')).toEqual(stoic);
+    const storm = { host: 'github.com', repo: 'acme/storm' };
+    expect(parseRemoteUrl('https://github.com/acme/storm.git')).toEqual(storm);
+    expect(parseRemoteUrl('https://github.com/Acme/Storm')).toEqual(storm);
+    expect(parseRemoteUrl('git@github.com:acme/storm.git')).toEqual(storm);
+    expect(parseRemoteUrl('ssh://git@github.com/acme/storm.git')).toEqual(storm);
     expect(parseRemoteUrl('/tmp/repos/origin.git')).toBeNull();
     expect(parseRemoteUrl('')).toBeNull();
   });
