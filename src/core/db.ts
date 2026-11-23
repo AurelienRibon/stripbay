@@ -10,7 +10,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 23;
+const SCHEMA_VERSION = 24;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -195,6 +195,7 @@ const UPGRADES: Record<number, string[]> = {
   ],
   // New files take their type from their content (artifactMime): stored text files open in a tab as plain text.
   23: [`UPDATE artifacts SET mime = 'text/plain;charset=utf-8' WHERE kind = 'file' AND (${TEXT_NAMES})`],
+  24: [`ALTER TABLE apps ADD COLUMN agent_instructions TEXT NOT NULL DEFAULT ''`],
 };
 
 export function openStore(home: string = docketHome()): Store {

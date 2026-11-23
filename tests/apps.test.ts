@@ -137,6 +137,15 @@ describe('apps', () => {
     ]);
   });
 
+  test('keep the instructions for their agents, which come with their tickets', () => {
+    const store = openStore(tempDir());
+    expect(createApp(store, { key: 'air', name: 'Air', prefix: 'AB' }).agentInstructions).toBe('');
+    expect(updateApp(store, 'air', { agentInstructions: '  Use bun.\n' }).agentInstructions).toBe('Use bun.');
+    expect(updateApp(store, 'air', { name: 'Air 2' }).agentInstructions).toBe('Use bun.');
+    const { id } = createTicket(store, { app: 'air', title: 't' }, USER);
+    expect(getTicketDetail(store, id, NO_LIVE).agentInstructions).toBe('Use bun.');
+  });
+
   test('count tickets per status', () => {
     const store = testStore();
     createTicket(store, { app: 'stoic', title: 'a' }, USER);

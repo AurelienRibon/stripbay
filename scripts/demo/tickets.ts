@@ -21,6 +21,7 @@ export interface DemoApp {
   private?: boolean; // a personal app, left out while the UI hides private apps
   manualMerge?: boolean; // its owner merges the pull requests on GitHub himself
   tags?: string[]; // the only tags its tickets may carry
+  agentInstructions?: string; // what its owner tells every agent on its tickets
 }
 
 export interface DemoSession {
@@ -82,6 +83,11 @@ export const DEMO_APPS: DemoApp[] = [
     prefix: 'AIR',
     color: '#14a3b8',
     tags: ['energy', 'dashboard', 'email', 'database', 'import', 'tenants'],
+    agentInstructions:
+      'Run `bun run check` before each commit.\n' +
+      'Never write to the production database: use the staging one for migrations.\n' +
+      'Emails go through the Postmark sandbox, never to real tenants.\n' +
+      'You may deploy to staging with `bun run deploy:staging`, and restart the staging API with `pm2 restart api`.',
   },
   {
     key: 'loto',

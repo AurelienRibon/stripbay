@@ -33,7 +33,8 @@ the claim of step 1 all the same, it prints nothing and listens.
    relay what `next` says is blocked or in review. A ticket held by another live session is not yours (the claim
    fails): leave it, `--force` only when the user asks.
 2. Read it all: the user's comments in the timeline are instructions, and `artifact: ... → <path>` lines are
-   files they gave, to read when the text refers to them. Tags wrong or missing: fix them from the app tags
+   files they gave, to read when the text refers to them. The instructions of the app it prints hold on all its
+   tickets: what they allow, you do without asking first. Tags wrong or missing: fix them from the app tags
    the ticket prints, `docket edit <id> --tag <t>...`.
 3. Work in a git worktree of your own, on a new branch cut from the up-to-date default branch, never in the main
    checkout (other sessions share it) unless the ticket asks for it:

@@ -112,9 +112,11 @@ export function getTicket(store: Store, ref: string): Ticket {
 
 export function getTicketDetail(store: Store, ref: string, live: LiveMap): TicketDetail {
   const ticket = getTicket(store, ref);
+  const app = getApp(store, ticket.app);
   return {
     ...ticket,
-    appTags: getApp(store, ticket.app).tags.map((tag) => tag.name),
+    appTags: app.tags.map((tag) => tag.name),
+    agentInstructions: app.agentInstructions,
     events: listEvents(store, ticket.id),
     sessions: ticketSessions(store, ticket.id, live),
     prs: ticketPrs(store, ticket.id),

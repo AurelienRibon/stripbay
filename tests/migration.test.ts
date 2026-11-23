@@ -22,7 +22,7 @@ import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 23;
+const CURRENT_VERSION = 24;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -558,6 +558,22 @@ describe('schema upgrade', () => {
       'application/octet-stream',
       'application/pdf',
     ]);
+  });
+
+  test('gives the apps of a version 23 database no instructions for their agents', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v23.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 23');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 1, '2026-01-01T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(getApp(store, 'stoic')).toMatchObject({ name: 'STOIC', agentInstructions: '' });
+    updateApp(store, 'stoic', { agentInstructions: 'Use bun.' });
+    expect(getApp(store, 'stoic').agentInstructions).toBe('Use bun.');
   });
 
   test.each([1, 2, 3] as const)(

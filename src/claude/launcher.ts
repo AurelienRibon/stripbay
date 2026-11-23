@@ -5,7 +5,7 @@ import type { AgentLauncher } from '../core/launch';
 import { isAlive } from '../core/live';
 import { agentWorktree } from '../git/worktree';
 import { claudeBinary, claudeEnv } from './binary';
-import { hookSettings } from './hooks';
+import { sessionSettings } from './session-settings';
 
 // Starts agents as Claude Code background sessions (`claude --bg`): they run on the owner's Claude login,
 // outlive this server, and `claude attach <id>` or `claude --resume <session id>` joins one while it works.
@@ -34,20 +34,22 @@ const UNUSED_TOOLS = [
 // `serverUrl`: where the hooks of the sessions reach the Docket server, which asks the owner about the calls
 // auto mode refuses them (hooks.ts).
 export function claudeLauncher(serverUrl: string): AgentLauncher {
-  // Auto mode: nobody is there to answer a permission prompt, Claude Code judges each action itself.
-  const unattended = [...AUTO_MODE, '--settings', hookSettings(serverUrl)];
+  // Auto mode: nobody is there to answer a permission prompt, Claude Code judges each action itself, allowing
+  // what the instructions of the app allow.
+  const unattended = (instructions: string) => [...AUTO_MODE, '--settings', sessionSettings(serverUrl, instructions)];
   return {
     worktree: agentWorktree,
     async launch(request) {
-      const options = ['--model', request.model, '--effort', request.effort, ...unattended];
+      const options = ['--model', request.model, '--effort', request.effort, ...unattended(request.instructions)];
       const args = ['--bg', ...options, '--disallowedTools', ...UNUSED_TOOLS, '--', request.prompt];
       const jobId = startedJob(await claude(args, request.cwd));
       return sessionIdOf(jobId, request.cwd);
     },
-    // A background session wakes up with the options it was started with, and any option given starts a copy of
-    // it instead. One that only ran in a terminal has none saved, and goes on unattended like a launched one.
-    async resume({ sessionId, cwd, prompt }) {
-      const options = (await isBackground(sessionId, cwd)) ? [] : unattended;
+    // A background session wakes up with the options it was started with, instructions included, and any option
+    // given starts a copy of it instead. One that only ran in a terminal has none saved, and goes on unattended
+    // like a launched one.
+    async resume({ sessionId, cwd, prompt, instructions }) {
+      const options = (await isBackground(sessionId, cwd)) ? [] : unattended(instructions);
       const jobId = startedJob(await claude(['--bg', '--resume', sessionId, ...options, '--', prompt], cwd));
       if ((await sessionIdOf(jobId, cwd)) === sessionId) return;
       await claude(['rm', jobId], homedir());

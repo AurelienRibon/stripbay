@@ -108,6 +108,19 @@ describe('HTTP API', () => {
     await api('DELETE', '/api/apps/ids');
   });
 
+  test('edits the instructions for the agents of an app, and rejects ones that are no text', async () => {
+    await api('POST', '/api/apps', { key: 'rules', name: 'Rules', prefix: 'RUL', agentInstructions: 'Use bun.' });
+    const patch = { agentInstructions: 'You may deploy staging.' };
+    expect(await api<App>('PATCH', '/api/apps/rules', patch)).toMatchObject(patch);
+    const malformed = await fetch(`${base}/api/apps/rules`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ agentInstructions: ['You may deploy staging.'] }),
+    });
+    expect(malformed.status).toBe(400);
+    await api('DELETE', '/api/apps/rules');
+  });
+
   test('briefs an event for the tooltip of its id', async () => {
     const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'STOIC', title: 'Hovered' });
     const comment = await api<TicketEvent>('POST', `/api/tickets/${created.id}/events`, {

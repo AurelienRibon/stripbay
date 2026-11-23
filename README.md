@@ -289,6 +289,19 @@ Artifact files are not in the snapshots.
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
+
+The Agents tab of the app dialog holds the instructions of its agents, like a CLAUDE.md kept out of the repository,
+what they may do without asking included ("You may deploy to staging with `bun run deploy:staging`"):
+
+- Every agent reads them with the tickets of the app (`docket show`, `claim`, `next`, the launch prompt), so one told
+  in a terminal to take a ticket reads them too.
+- The sessions Docket launches also give them to auto mode, as a rule of its own (`autoMode.allow` in `--settings`,
+  after the default ones): what they allow is allowed. Its classifier takes no permission from the conversation, a
+  ticket included, only from its configuration. A session keeps the instructions it was launched with, one started
+  in a terminal only reads them, and what auto mode always blocks stays blocked.
+
+They are set from the UI only, so that no agent grants itself a permission with the CLI.
+
 Tickets are created with the quick add bar, on an app's page or in a popup from anywhere (`c`, or New ticket in
 the sidebar, and `d` or Dictate ticket to open it recording). It takes a few words typed in a hurry: the ticket is
 created at once, then Claude Sonnet turns them into a short title and a description, a moment later and only if the ticket was not edited meanwhile. What

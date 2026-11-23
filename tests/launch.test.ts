@@ -65,6 +65,22 @@ describe('launch', () => {
     ]);
   });
 
+  test('gives the agent the instructions of the app, to read in its prompt and for auto mode', async () => {
+    const { store } = storeWithFolder();
+    const launcher = fakeLauncher();
+    const instructions = 'Run bun run check before each commit.\n\nYou may deploy staging.';
+    updateApp(store, 'stoic', { agentInstructions: instructions });
+    const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart', body: 'It glitches on phones.' }, USER);
+    await launchAgent(store, launcher, id, OPUS, () => NO_LIVE);
+    expect(launcher.requests).toMatchObject([{ instructions }]);
+    expect(launcher.requests[0]?.prompt).toContain(
+      'It glitches on phones.\n\n' +
+        'Instructions of the owner for every stoic ticket:\n' +
+        '    Run bun run check before each commit.\n    \n    You may deploy staging.\n\n' +
+        'Timeline',
+    );
+  });
+
   test('starts in the folder of the app when it is in no git repository', async () => {
     const { store, folder } = storeWithFolder();
     const launcher = fakeLauncher();
@@ -247,6 +263,7 @@ describe('resume', () => {
           `/docket Docket resumed you on ${id}, ${other.id}: you had stopped listening, or your last turn was cut ` +
           `short. Run \`docket claim ${id} ${other.id}\` with the Monitor tool again, then carry on where you ` +
           'stopped, or keep listening if nothing was left to do.',
+        instructions: '',
       },
     ]);
     expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)).toMatchObject({

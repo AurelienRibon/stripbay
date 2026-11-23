@@ -123,8 +123,8 @@ export function createApp(store: Store, input: NewApp): App {
   const appCount = store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM apps').get()?.n ?? 0;
   store.db
     .query(
-      `INSERT INTO apps (key, name, prefix, color, paths, private, manual_merge, tags, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO apps (key, name, prefix, color, paths, private, manual_merge, tags, agent_instructions, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       key,
@@ -135,6 +135,7 @@ export function createApp(store: Store, input: NewApp): App {
       input.private ? 1 : 0,
       input.manualMerge ? 1 : 0,
       JSON.stringify(checkTags(colorTags(tagNames(input.tags ?? []), []), [])),
+      (input.agentInstructions ?? '').trim(),
       nowIso(),
     );
   return getApp(store, key);
@@ -157,12 +158,13 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
       private: patch.private ?? app.private,
       manualMerge: patch.manualMerge ?? app.manualMerge,
       tags: retag?.tags ?? app.tags,
+      agentInstructions: patch.agentInstructions?.trim() ?? app.agentInstructions,
     };
     const seqs = renameApp(store, app, next);
     store.db
       .query(
         `UPDATE apps SET key = ?, prefix = ?, name = ?, color = ?, paths = ?, private = ?,
-           manual_merge = ?, tags = ? WHERE key = ?`,
+           manual_merge = ?, tags = ?, agent_instructions = ? WHERE key = ?`,
       )
       .run(
         next.key,
@@ -173,6 +175,7 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
         next.private ? 1 : 0,
         next.manualMerge ? 1 : 0,
         JSON.stringify(next.tags),
+        next.agentInstructions,
         app.key,
       );
     if (retag) retagTickets(store, next.key, retag);
@@ -283,6 +286,7 @@ interface AppRow {
   private: number;
   manual_merge: number;
   tags: string;
+  agent_instructions: string;
   next_seq: number;
   created_at: string;
 }
@@ -297,6 +301,7 @@ function toApp(row: AppRow): App {
     private: row.private === 1,
     manualMerge: row.manual_merge === 1,
     tags: parseAppTags(row.tags),
+    agentInstructions: row.agent_instructions,
     createdAt: row.created_at,
   };
 }
