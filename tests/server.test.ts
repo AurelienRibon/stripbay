@@ -10,6 +10,7 @@ import { addEntry } from '../src/core/journal';
 import type { TicketDraft, TicketRewriter } from '../src/core/rewrite';
 import type {
   App,
+  App,
   AppWithCounts,
   EventBrief,
   JournalPage,
@@ -106,6 +107,22 @@ describe('HTTP API', () => {
     await api('DELETE', '/api/tickets/IDS-1');
     await api('DELETE', '/api/tickets/IDS-2');
     await api('DELETE', '/api/apps/ids');
+  });
+
+  test('edits what the agents of an app are told and allowed, and rejects a malformed list', async () => {
+    await api('POST', '/api/apps', { key: 'rules', name: 'Rules', prefix: 'RUL', agentInstructions: 'Use bun.' });
+    const patch = { agentPermissions: ['Deploying to staging', ' '] };
+    expect(await api<App>('PATCH', '/api/apps/rules', patch)).toMatchObject({
+      agentInstructions: 'Use bun.',
+      agentPermissions: ['Deploying to staging'],
+    });
+    const malformed = await fetch(`${base}/api/apps/rules`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ agentPermissions: 'Deploying to staging' }),
+    });
+    expect(malformed.status).toBe(400);
+    await api('DELETE', '/api/apps/rules');
   });
 
   test('briefs an event for the tooltip of its id', async () => {
