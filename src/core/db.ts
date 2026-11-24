@@ -10,7 +10,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 24;
+const SCHEMA_VERSION = 25;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -196,6 +196,18 @@ const UPGRADES: Record<number, string[]> = {
   // New files take their type from their content (artifactMime): stored text files open in a tab as plain text.
   23: [`UPDATE artifacts SET mime = 'text/plain;charset=utf-8' WHERE kind = 'file' AND (${TEXT_NAMES})`],
   24: [`ALTER TABLE apps ADD COLUMN agent_instructions TEXT NOT NULL DEFAULT ''`],
+  // Tickets kept their tags in the order they were given: they take the order of the tags of their app, a tag it
+  // does not have last.
+  25: [
+    `UPDATE tickets SET tags = (
+       SELECT json_group_array(name ORDER BY rank, at)
+       FROM (SELECT ticket_tag.value AS name, ticket_tag.key AS at,
+                    coalesce((SELECT app_tag.key FROM apps, json_each(apps.tags) AS app_tag
+                              WHERE apps.key = tickets.app AND json_extract(app_tag.value, '$.name') = ticket_tag.value),
+                             1e9) AS rank
+             FROM json_each(tickets.tags) AS ticket_tag))
+     WHERE tags != '[]'`,
+  ],
 };
 
 export function openStore(home: string = docketHome()): Store {

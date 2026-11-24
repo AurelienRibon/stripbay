@@ -2,7 +2,7 @@
 import { ArrowDown, ArrowUp, LoaderCircle, Paperclip, TriangleAlert } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
-import { appsByKey, tagColor } from '../composables/apps';
+import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useRetypedTitle } from '../composables/retype';
 import { attempt } from '../composables/toast';
@@ -21,15 +21,16 @@ import PriorityMenu from './PriorityMenu.vue';
 import QuickLaunch from './QuickLaunch.vue';
 import RelTime from './RelTime.vue';
 import StatusMenu from './StatusMenu.vue';
-import TagChip from './TagChip.vue';
+import RowTags from './RowTags.vue';
 import TypeIcon from './TypeIcon.vue';
 
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
 // priority change in place, a ticket in review is approved from here, an agent is launched on one to do or it goes back
 // to the backlog, and one in the backlog is moved to Todo. An agent stopped on an API error says so in words, in red: the owner has to
 // step in. So does one that made a request and works on, a raised hand in amber.
-// A spinner before the title says a language model is rewriting it, then a caret retypes it. `merged`: its
-// merge just finished, it says so a moment before it leaves for Closed.
+// A spinner before the title says a language model is rewriting it, then a caret retypes it. Its tags open a
+// checklist to add or remove some, so does `t` on the row. `merged`: its merge just finished, it says so a
+// moment before it leaves for Closed.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean; merged?: boolean }>();
 
 const retyped = useRetypedTitle(() => props.ticket);
@@ -55,6 +56,7 @@ const requestsHint = computed(() =>
 // Measured as the row is pointed at, when the action shows.
 const main = ref<HTMLElement>();
 const quick = ref<HTMLElement>();
+const tags = ref<InstanceType<typeof RowTags>>();
 const roomy = ref(true);
 
 function measure(): void {
@@ -92,10 +94,11 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
         class="link truncate"
         :aria-label="retyped === null ? undefined : ticket.title"
         data-nav
+        @keydown.t.exact.prevent="tags?.open()"
         >{{ retyped ?? ticket.title }}</RouterLink
       >
       <span v-if="retyped !== null" class="caret" />
-      <TagChip v-for="tag in ticket.tags.slice(0, 3)" :key="tag" :name="tag" :color="tagColor(app, tag)" />
+      <RowTags v-if="app?.tags.length" ref="tags" :ticket="ticket" :app="app" />
     </span>
 
     <span class="meta">
@@ -178,8 +181,15 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
   font-weight: 500;
 }
 
-.tag {
+/* Above the stretched link, like the menus of the row. */
+.main :deep(.menu-trigger) {
+  position: relative;
+  z-index: 1;
   flex: none;
+}
+
+.row:is(:hover, :focus-within) > .main :deep(.tag-ghost) {
+  opacity: 1;
 }
 
 .rewriting {

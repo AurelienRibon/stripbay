@@ -35,6 +35,19 @@ describe('moving a ticket', () => {
     expect(createTicket(store, { app: 'stoic', title: 'next' }, USER).id).toBe('STOIC-2');
   });
 
+  test('puts its tags in the order of the other app', () => {
+    const store = testStore();
+    createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO', tags: ['charts', 'ui'] });
+    const { id } = createTicket(store, { app: 'stoic', title: 'wrong app', tags: ['ui', 'charts'] }, USER);
+
+    const moved = moveTicket(store, id, 'loto', USER);
+    expect(moved.tags).toEqual(['charts', 'ui']);
+    expect(getTicketDetail(store, moved.id, NO_LIVE).events.map((event) => event.title)).toEqual([
+      'Created',
+      'Moved from STOIC-1 (STOIC)',
+    ]);
+  });
+
   test('only moves a ticket nobody worked on, to another app', () => {
     const store = testStore();
     createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO' });

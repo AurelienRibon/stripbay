@@ -6,13 +6,16 @@ import { vTooltip } from '../composables/tooltip';
 // A trigger that opens a small menu to pick one value. The menu is a popover, so it sits in the top
 // layer (never clipped by a scrolling container) and closes on Esc or an outside click by itself.
 // An `action` adds one last item, under a line, that does something else than picking a value.
+// `checked` makes it a checklist: each pick toggles a value, and the menu stays open for the next one.
 const props = defineProps<{
   options: { value: T; label: string }[];
   modelValue: T | null;
   label: string;
   action?: string;
+  checked?: T[];
 }>();
-const emit = defineEmits<{ select: [value: T]; action: [] }>();
+const emit = defineEmits<{ select: [value: T]; action: []; close: [] }>();
+defineExpose({ show: showMenu });
 
 const trigger = ref<HTMLButtonElement>();
 const menu = ref<HTMLDivElement>();
@@ -27,14 +30,20 @@ function showMenu(): void {
   if (!menu.value || !trigger.value) return;
   menu.value.showPopover();
   place(menu.value, trigger.value);
-  void nextTick(() => menu.value?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+  void nextTick(() => firstFocus(menu.value)?.focus());
 }
 
 function onToggle(event: Event): void {
   open.value = event instanceof ToggleEvent && event.newState === 'open';
+  if (!open.value) emit('close');
+}
+
+function isChecked(value: T): boolean {
+  return props.checked ? props.checked.includes(value) : value === props.modelValue;
 }
 
 function choose(value: T): void {
+  if (props.checked) return emit('select', value);
   menu.value?.hidePopover();
   trigger.value?.focus();
   if (value !== props.modelValue) emit('select', value);
@@ -73,14 +82,14 @@ function onKeydown(event: KeyboardEvent): void {
       v-for="option in options"
       :key="option.value"
       type="button"
-      role="menuitemradio"
+      :role="checked ? 'menuitemcheckbox' : 'menuitemradio'"
       class="menu-item"
-      :aria-checked="option.value === modelValue"
+      :aria-checked="isChecked(option.value)"
       @click="choose(option.value)"
     >
       <span class="menu-icon"><slot name="option" :value="option.value" /></span>
       <span class="menu-label">{{ option.label }}</span>
-      <Check v-if="option.value === modelValue" class="menu-check" />
+      <Check v-if="isChecked(option.value)" class="menu-check" />
     </button>
     <template v-if="action">
       <div v-if="options.length" class="menu-separator" role="separator" />
@@ -95,6 +104,11 @@ function onKeydown(event: KeyboardEvent): void {
 <script lang="ts">
 const GAP = 4;
 const MOVES: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1, j: 1, k: -1 };
+
+// The value checked, else the first item: the arrows walk the menu from there.
+function firstFocus(menu: HTMLElement | undefined): HTMLElement | null | undefined {
+  return menu?.querySelector<HTMLElement>('[aria-checked="true"]') ?? menu?.querySelector<HTMLElement>('.menu-item');
+}
 
 // Below the trigger, or above it when there is no room left in the viewport.
 function place(menu: HTMLElement, trigger: HTMLElement): void {
