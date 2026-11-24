@@ -89,11 +89,12 @@ minute on a ticket: each action is a notification, in the middle of its work too
   withdraw it.
 - An agent that needs the owner for one thing only (a command its sandbox refuses, a secret) and can go on with
   the rest makes a request (`docket request`): the ticket stays where it is and shows a raised hand, in the lists
-  and in Needs you. The owner handles it there, with a word or not, and the claim tells the agent. Or he lets the
-  agent do it from its session, and the agent closes its request itself (`--close`). Docket does not see that
-  approval, so it reminds the agent of its open requests, with the command that closes them, each time its claim
-  starts and after each of its `log`, `blocked`, `request` and `done`. `done` does not wait for them: the agent
-  hands the ticket over for review when it sees fit, and its open requests go along for the owner.
+  and in Needs you. The owner answers it there in words (done on his side, go ahead, or no and why: Send stays off
+  until he writes them), and the claim tells the agent. Or he lets the agent do it from its session, and the agent
+  closes its request itself (`--close`). Docket does not see that approval, so it reminds the agent of its open
+  requests, with the command that closes them, each time its claim starts and after each of its `log`, `blocked`,
+  `request` and `done`. `done` does not wait for them: the agent hands the ticket over for review when it sees fit,
+  and its open requests go along for the owner.
 - A tool call that the auto mode of Claude Code refuses to an agent Docket launched becomes such a request by
   itself, with the exact call and why it was refused: Allow lets that very call through when the agent makes it
   again, for that session while the ticket is open, and Refuse tells it to go on without. Auto mode decides
