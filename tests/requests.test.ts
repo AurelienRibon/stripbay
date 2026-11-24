@@ -9,7 +9,7 @@ import { checkOwnerActions } from '../src/core/owner-actions';
 import { handleRequest, openRequests } from '../src/core/requests';
 import { createTicket, getTicket, listTickets, setStatus } from '../src/core/tickets';
 import type { TicketDetail } from '../src/core/types';
-import { agent, NO_LIVE, runCli, testStore } from './helpers';
+import { agent, claimHere, NO_LIVE, runCli, testStore } from './helpers';
 
 const AGENT = agent('s1');
 
@@ -138,7 +138,7 @@ describe('docket request', () => {
     addEntry(store, id, { kind: 'comment', title: 'Deleted', body: '0.83 TB freed.' }, USER);
     handleRequest(store, request.id, USER);
 
-    const { stdout } = await runCli(store.home, ['claim', id, '--timeout', '0.02'], { sessionId: 's1' });
+    const stdout = await claimHere(store.home, [id]);
 
     expect(stdout.split('\n').slice(0, -1)).toEqual([
       `${id} request handled: Delete the old bucket by hand`,
@@ -174,7 +174,7 @@ describe('an open request', () => {
     const id = claimed(store, 'Replay 2022');
     const request = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket by hand' }, AGENT);
     const session = { sessionId: 's1' };
-    const listen = async () => (await runCli(store.home, ['claim', id, '--timeout', '0.02'], session)).stdout;
+    const listen = () => claimHere(store.home, [id]);
 
     const reminder = reminderLines(id, request.id, 'Delete the old bucket by hand');
     expect(await listen()).toBe(`${reminder.join('\n')}\n`);

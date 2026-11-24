@@ -1,18 +1,29 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { agentClaim } from '../src/cli/claim';
+import type { Listener } from '../src/cli/listen';
+import { monitorParts } from '../src/cli/monitor-output';
 import { createApp } from '../src/core/apps';
 import type { AgentCaller } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
 import { DocketError } from '../src/core/errors';
 import type { AgentLauncher, LaunchRequest, ResumeRequest } from '../src/core/launch';
-import type { LiveMap, RunningSession } from '../src/core/live';
+import { readLiveSessions, type LiveMap, type RunningSession } from '../src/core/live';
 import type { PrHost } from '../src/core/pr-sync';
 import type { PrSnapshot } from '../src/core/prs';
 
 const CLI = join(import.meta.dir, '../src/cli/main.ts');
 
 export const NO_LIVE: LiveMap = new Map();
+
+// The folders of a run go in one folder, removed when it ends (tests/setup.ts): Bun reads the folders above the
+// one it starts in, and a system temp folder filled with them would slow down every process a test starts.
+const RUN_DIR = mkdtempSync(join(tmpdir(), 'docket-tests-'));
+
+export function removeTempDirs(): void {
+  rmSync(RUN_DIR, { recursive: true, force: true });
+}
 
 export interface CliResult {
   code: number;
@@ -21,7 +32,7 @@ export interface CliResult {
 }
 
 export function tempDir(): string {
-  return mkdtempSync(join(tmpdir(), 'docket-test-'));
+  return mkdtempSync(join(RUN_DIR, 'test-'));
 }
 
 // A fresh store with one app, "stoic" (prefix STOIC), whose tickets may be tagged ui or charts.
@@ -55,6 +66,45 @@ export function liveMap(...sessions: Partial<RunningSession>[]): LiveMap {
     }),
   );
 }
+
+// An agent's `docket claim`, run in this process on a connection of its own, as a claim process has one, at a
+// quick pace: what it prints, as its monitor reads it. It listens `timeoutMs` at most, its whole life when null.
+// Like runCli, it finds the running sessions in the home.
+export async function claimHere(
+  home: string,
+  ids: string[],
+  { sessionId = 's1', timeoutMs = 0 }: { sessionId?: string; timeoutMs?: number | null } = {},
+): Promise<string> {
+  const store = openStore(home);
+  let printed = '';
+  const say = async (text: string) => {
+    printed += monitorParts(text)
+      .map((part) => `${part}\n`)
+      .join('');
+  };
+  const liveSessions = () => readLiveSessions(join(home, 'sessions'), join(home, 'projects'));
+  const options = { force: false, json: false, timeoutMs };
+  try {
+    const listener = { ...QUICK_LISTENER, say, liveSessions };
+    const lastWords = await agentClaim(store, ids, agent(sessionId), liveSessions(), options, listener);
+    return lastWords ? `${printed}${lastWords}\n` : printed;
+  } finally {
+    store.db.close();
+  }
+}
+
+// Waits until the condition holds, a few milliseconds at a time: for what a claim or a server does meanwhile.
+export async function until(reached: () => boolean, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!reached()) {
+    if (Date.now() > deadline) throw new Error('not reached in time');
+    await Bun.sleep(5);
+  }
+}
+
+// A claim that looks for changes every few milliseconds, settles a comment in a blink and lives seconds, not
+// half an hour.
+export const QUICK_LISTENER: Omit<Listener, 'say' | 'liveSessions'> = { pollMs: 5, settleMs: 50, lifeMs: 20_000 };
 
 // GitHub for tests: the pull requests it knows by URL, edited by the test as GitHub would change them.
 export interface FakePrHost extends PrHost {

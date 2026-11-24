@@ -23,7 +23,7 @@ import type { PrFeedback, PrThread, PrThreadComment, PrVerdict } from '../src/co
 import { checkOwnerActions } from '../src/core/owner-actions';
 import { watchChanges } from '../src/server/changes';
 import { startPrSync, type PrSync } from '../src/server/prs';
-import { agent, fakeGh, fakePrHost, NO_LIVE, runCli, testStore, type CliResult, type FakePrHost } from './helpers';
+import { agent, claimHere, fakeGh, fakePrHost, NO_LIVE, runCli, testStore, until, type FakePrHost } from './helpers';
 
 const AGENT = agent('s1');
 const PR_1 = 'https://github.com/acme/stoic/pull/1';
@@ -523,7 +523,7 @@ describe('what GitHub says of a pull request', () => {
     expect(check.actions.map((action) => action.kind)).toEqual(['ci failed', 'feedback', 'feedback']);
     const [t1] = getTicketDetail(store, id, NO_LIVE).threads.map((each) => each.ref);
     const log = join(store.home, 'artifacts', id, `${check.actions[0]?.journaled?.id}-ci-test-abc123.txt`);
-    expect((await listen(store, id)).stdout).toBe(
+    expect(await listen(store, id)).toBe(
       [
         `${id} pull requests now:`,
         `    pr: #1 open · CI failing · 1 thread to resolve · ${PR_1}`,
@@ -552,7 +552,7 @@ describe('what GitHub says of a pull request', () => {
         '',
       ].join('\n'),
     );
-    expect((await listen(store, id)).stdout).toBe('');
+    expect(await listen(store, id)).toBe('');
   }, 30_000);
 
   test('says nothing of a pull request with nothing to repair when the agent starts listening again', async () => {
@@ -560,7 +560,7 @@ describe('what GitHub says of a pull request', () => {
     const id = inReview(store, 'Chart', PR_1);
     await sync(store, host);
     expect(ticketPrs(store, id)[0]?.state).toBe('open');
-    expect((await listen(store, id)).stdout).toBe('');
+    expect(await listen(store, id)).toBe('');
   }, 30_000);
 });
 
@@ -708,13 +708,6 @@ function countReads(host: FakePrHost): () => number {
   return () => reads;
 }
 
-async function until(reached: () => boolean): Promise<void> {
-  for (let waited = 0; !reached(); waited += 5) {
-    if (waited > 2000) throw new Error('not reached in time');
-    await Bun.sleep(5);
-  }
-}
-
 // What the server does when the owner drops the ticket from the UI.
 async function drop(store: Store, host: FakePrHost, id: string): Promise<void> {
   setStatus(store, id, 'dropped', USER);
@@ -762,8 +755,8 @@ function said(reviewId: string, body: string): PrThreadComment {
 }
 
 // The session that worked on the ticket listens on it for a moment, as its docket claim does.
-function listen(store: Store, id: string): Promise<CliResult> {
-  return runCli(store.home, ['claim', id, '--timeout', '0.01'], { sessionId: AGENT.sessionId });
+function listen(store: Store, id: string): Promise<string> {
+  return claimHere(store.home, [id], { sessionId: AGENT.sessionId });
 }
 
 // What Docket journaled on the ticket, with the link of each entry.

@@ -2,14 +2,12 @@ import type { AgentCaller } from '../core/context';
 import { dataVersion, type Store } from '../core/db';
 import { lastEventAt } from '../core/events';
 import { listened, startListening, stopListening } from '../core/listeners';
-import { isSitting, readLiveSessions } from '../core/live';
+import { isSitting, readLiveSessions, type LiveMap } from '../core/live';
 import { checkOwnerActions, type OwnerCheck } from '../core/owner-actions';
 import { markTold, newsLines } from '../core/owner-news';
 import { getTicket } from '../core/tickets';
 import { tellMonitor } from './monitor-output';
 
-const POLL_MS = 2000;
-const SETTLE_MS = 1000;
 const ORPHAN_CHECK_MS = 5000;
 // An agent starts its claim again each time it ends, a turn that reads its whole context again: once all its
 // tickets wait for the owner and nothing happens on them, it stops there.
@@ -28,6 +26,25 @@ export const AFTERWORD_MS = 15 * 60_000;
 // A session in the middle of a turn is looked at again this often.
 const BUSY_CHECK_MS = 60_000;
 const ALL_CLOSED = 'Nothing left to listen for: every ticket is closed.';
+
+// How a claim listens: how often it looks for changes, how long a comment that may be the first half of a send
+// back waits for its status change, how long it lives without a timeout, how it speaks to its monitor, and
+// where it reads the Claude Code sessions running now.
+export interface Listener {
+  pollMs: number;
+  settleMs: number;
+  lifeMs: number;
+  say: (text: string) => Promise<void>;
+  liveSessions: () => LiveMap;
+}
+
+export const CLAIM_LISTENER: Listener = {
+  pollMs: 2000,
+  settleMs: 1000,
+  lifeMs: LIFE_MS,
+  say: tellMonitor,
+  liveSessions: () => readLiveSessions(),
+};
 
 // What an agent's claim listens with: when the session started listening (`since`), what the owner did before
 // this claim (`heard`), and how long it runs at most. Null: its own life, after which it says whether to start
@@ -50,28 +67,27 @@ export async function listen(
   ticketIds: string[],
   session: AgentCaller,
   { since, heard, timeoutMs }: Listening,
-  lifeMs = LIFE_MS,
+  listener = CLAIM_LISTENER,
 ): Promise<string | void> {
   const { sessionId } = session;
   startListening(store, ticketIds, sessionId, process.pid, since);
-  leaveWhenInterrupted(() => stopListening(store, sessionId, process.pid, false));
   const over = (lastWords: string) => {
     stopListening(store, sessionId, process.pid, true);
     return lastWords;
   };
-  const changed = changeWatcher(store);
-  const deadline = Date.now() + (timeoutMs ?? lifeMs);
+  const changed = changeWatcher(store, listener.pollMs);
+  const deadline = Date.now() + (timeoutMs ?? listener.lifeMs);
   let ids = ticketIds;
   let check = heard;
   for (;;) {
-    await tell(store, ids, session, check);
+    await tell(store, ids, session, check, listener);
     const { kept, takenOver } = listened(store, ids, sessionId, process.pid);
-    if (takenOver.length) await tellMonitor(takenOverLine(takenOver));
+    if (takenOver.length) await listener.say(takenOverLine(takenOver));
     ids = kept;
     if (!ids.length) return;
-    check = await settledCheck(store, ids, check.since, sessionId);
+    check = await settledCheck(store, ids, check.since, sessionId, listener.settleMs);
     if (check.actions.length) continue;
-    const end = check.open.length ? quietEnd(store, ids, since) : afterwordEnd(store, ids, sessionId);
+    const end = check.open.length ? quietEnd(store, ids, since) : afterwordEnd(store, ids, sessionId, listener);
     if (Date.now() >= end.at) return over(end.lastWords);
     const heardMore = await changed(Math.min(deadline, end.at));
     if (heardMore || Date.now() < deadline) continue;
@@ -83,21 +99,50 @@ export async function listen(
 
 // What the owner did on tickets the session already works on, since it was last told. A session never told
 // anything starts after the last agent event of the ticket: to read before the claim journals one.
-export function heardSoFar(store: Store, ticketIds: string[], sessionId: string): Promise<OwnerCheck> {
-  return settledCheck(store, ticketIds, null, sessionId);
+export function heardSoFar(
+  store: Store,
+  ticketIds: string[],
+  sessionId: string,
+  listener = CLAIM_LISTENER,
+): Promise<OwnerCheck> {
+  return settledCheck(store, ticketIds, null, sessionId, listener.settleMs);
 }
 
-async function tell(store: Store, ids: string[], session: AgentCaller, check: OwnerCheck): Promise<void> {
+// A monitor ends its command with a signal, and a session that dies leaves it without a parent: the
+// process says it stopped listening, and the session may start another one.
+export function leaveWhenInterrupted(stop: () => void): void {
+  const leave = () => {
+    stop();
+    process.exit(0);
+  };
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, leave);
+  const parent = process.ppid;
+  setInterval(() => process.ppid !== parent && leave(), ORPHAN_CHECK_MS).unref();
+}
+
+async function tell(
+  store: Store,
+  ids: string[],
+  session: AgentCaller,
+  check: OwnerCheck,
+  listener: Listener,
+): Promise<void> {
   if (!check.actions.length) return;
-  await tellMonitor(newsLines(store, ids, check.actions).join('\n'));
-  markTold(store, ids, session, check, readLiveSessions());
+  await listener.say(newsLines(store, ids, check.actions).join('\n'));
+  markTold(store, ids, session, check, listener.liveSessions());
 }
 
 // A comment that may be the first half of a send back is read again shortly, with its status change.
-async function settledCheck(store: Store, ids: string[], since: number | null, watcher: string): Promise<OwnerCheck> {
+async function settledCheck(
+  store: Store,
+  ids: string[],
+  since: number | null,
+  watcher: string,
+  settleMs: number,
+): Promise<OwnerCheck> {
   const check = checkOwnerActions(store, ids, since, watcher);
   if (!check.unsettled) return check;
-  await Bun.sleep(SETTLE_MS);
+  await Bun.sleep(settleMs);
   return checkOwnerActions(store, ids, since, watcher);
 }
 
@@ -105,11 +150,11 @@ async function settledCheck(store: Store, ids: string[], since: number | null, w
 type Changed = (deadline: number) => Promise<boolean>;
 
 // Idle polls cost nothing: the tickets are read again only when the database changed.
-function changeWatcher(store: Store): Changed {
+function changeWatcher(store: Store, pollMs: number): Changed {
   let version = dataVersion(store);
   return async (deadline) => {
     while (Date.now() < deadline) {
-      await Bun.sleep(Math.min(POLL_MS, deadline - Date.now()));
+      await Bun.sleep(Math.min(pollMs, deadline - Date.now()));
       const current = dataVersion(store);
       if (current === version) continue;
       version = current;
@@ -135,10 +180,10 @@ function quietEnd(store: Store, ids: string[], since: string): Ending {
 
 // Every ticket is closed: at once when none was approved, else once the approved ones and the session were
 // at rest long enough. A session in the middle of a turn is not at rest.
-function afterwordEnd(store: Store, ids: string[], sessionId: string): Ending {
+function afterwordEnd(store: Store, ids: string[], sessionId: string, listener: Listener): Ending {
   const approved = ids.filter((id) => getTicket(store, id).status === 'done');
   if (!approved.length) return { at: 0, calmAt: 0, lastWords: ALL_CLOSED };
-  const running = readLiveSessions().get(sessionId);
+  const running = listener.liveSessions().get(sessionId);
   if (running && !isSitting(running)) {
     return { at: Date.now() + BUSY_CHECK_MS, calmAt: Infinity, lastWords: ALL_CLOSED };
   }
@@ -154,18 +199,6 @@ function isWorking(store: Store, ids: string[]): boolean {
 
 function lastActivity(store: Store, ids: string[], since: string): number {
   return Math.max(Date.parse(since), Date.parse(lastEventAt(store, ids) ?? since));
-}
-
-// A monitor ends its command with a signal, and a session that dies leaves it without a parent: the
-// process says it stopped listening, and the session may start another one.
-function leaveWhenInterrupted(stop: () => void): void {
-  const leave = () => {
-    stop();
-    process.exit(0);
-  };
-  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, leave);
-  const parent = process.ppid;
-  setInterval(() => process.ppid !== parent && leave(), ORPHAN_CHECK_MS).unref();
 }
 
 function takenOverLine(ids: string[]): string {
