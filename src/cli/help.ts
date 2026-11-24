@@ -167,21 +167,18 @@ const ENTRIES: HelpEntry[] = [
     command: 'log',
     usage: [
       'docket log <id> progress|problem|solution|decision "<title>" [--body <md> | --body-file <path|->]',
-      '           [--attach <path>[::<caption>]]... [--link <url>[::<label>]]... [--force]',
+      '           [--attach <path>[::<caption>]]... [--link <url>[::<label>]]...',
     ],
     about: 'Journal a major step, with its evidence.',
     notes: [
       'Example: docket log STOIC-12 problem "Safari ignores the resize event" --attach safari.mov',
-      'log, blocked, request, done and status are refused on a ticket another running session holds:',
+      'log, blocked, request, done, status and pr are refused on a ticket another running session holds:',
       'comment instead. docket claim --force takes it over, only if the user asked you to.',
     ],
   },
   {
     command: 'blocked',
-    usage: [
-      'docket blocked <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
-      '           [--force]',
-    ],
+    usage: ['docket blocked <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...'],
     about: 'You cannot go on without the owner: ask him. The ticket moves to blocked until answered.',
     notes: [
       'The answer comes through your docket claim, and the ticket is yours again, in doing.',
@@ -192,8 +189,7 @@ const ENTRIES: HelpEntry[] = [
     command: 'request',
     usage: [
       'docket request <id> "<what you need>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
-      '           [--force]',
-      'docket request <id> --close <request> ["<what unblocked you>"] [--force]',
+      'docket request <id> --close <request> ["<what unblocked you>"]',
     ],
     about: 'Call the owner for one thing only he can do or allow, while you go on with the rest.',
     notes: [
@@ -231,7 +227,7 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'pr',
-    usage: ['docket pr <url> <id>... [--remove] [--force]'],
+    usage: ['docket pr <url> <id>... [--remove]'],
     about: 'Link a GitHub pull request that docket done did not open to the tickets it covers.',
     notes: [
       'A ticket may have several pull requests (a follow-up after a send back), a pull request several tickets.',
@@ -256,7 +252,7 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'status',
-    usage: ['docket status <id> <status> [--note <text>] [--force]'],
+    usage: ['docket status <id> <status> [--note <text>]'],
     about: 'Set the status directly (the note is journaled with the change).',
   },
   {

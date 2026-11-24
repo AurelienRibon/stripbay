@@ -62,8 +62,8 @@ browser builds can hang in headless mode on some macOS versions: the headless sh
 that hangs is killed after 20 seconds.
 
 A ticket belongs to the session that claimed it, while it is in `doing` and that session runs, or while that
-session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `done` and
-`status` are refused (`docket claim --force` takes the ticket over, for when the user asks for it). The user is never refused. A value starting with `-` goes last, after the options and `--`:
+session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `done`,
+`status` and `pr` are refused (`docket claim --force` takes the ticket over, for when the user asks for it). The user is never refused. A value starting with `-` goes last, after the options and `--`:
 `docket add loto -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code

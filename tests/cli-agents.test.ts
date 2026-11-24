@@ -58,7 +58,6 @@ describe('CLI guidance for agents', () => {
     expect((await runCli(home, ['comment', 'LOTO-1', 'FYI'], { sessionId: 'other' })).code).toBe(0);
     expect((await runCli(home, ['log', 'LOTO-1', 'progress', 'Still mine'], { sessionId: 'holder' })).code).toBe(0);
     expect((await runCli(home, ['log', 'LOTO-1', 'progress', 'Owner note'])).code).toBe(0);
-    expect((await runCli(home, ['done', 'LOTO-1', 'Taken over', '--force'], { sessionId: 'other' })).code).toBe(1);
     await runCli(home, ['claim', 'LOTO-1', '--force', '--timeout', '0.01'], { sessionId: 'other' });
     expect((await runCli(home, ['done', 'LOTO-1', 'Taken over'], { sessionId: 'other' })).code).toBe(0);
   }, 30_000);
