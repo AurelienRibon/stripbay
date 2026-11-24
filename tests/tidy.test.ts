@@ -29,6 +29,7 @@ interface Workshop {
   worktree: string;
   head: string; // the last commit of the branch, pushed
   id: string; // the ticket of the pull request, in review
+  stopped: string[]; // the folders tidying up stopped what ran in, in order
 }
 
 // A repository whose origin reads as GitHub, with the worktree of a ticket on a pushed branch that has a pull
@@ -51,7 +52,7 @@ async function workshop(): Promise<Workshop> {
   claimTicket(store, id, AGENT, NO_LIVE);
   writeTx(store, () => linkPr(store, id, PR, AGENT, nowIso()));
   addEntry(store, id, { kind: 'summary', title: 'Done' }, AGENT);
-  return { store, host, checkout, origin, worktree, head, id };
+  return { store, host, checkout, origin, worktree, head, id, stopped: [] };
 }
 
 // The owner approves, Docket merges, and everything on the ticket is long past.
@@ -66,8 +67,9 @@ function rest(store: Store): void {
   store.db.query('UPDATE events SET created_at = ?').run(longAgo);
 }
 
-function tidy({ store, host }: Workshop, live = NO_LIVE): Promise<boolean> {
-  return tidyOnce(store, host, live, new Set());
+// Listing what runs in a folder reads every process of the machine: tested on its own, below.
+function tidy({ store, host, stopped }: Workshop, live = NO_LIVE): Promise<boolean> {
+  return tidyOnce(store, host, live, new Set(), async (folder) => stopped.push(folder));
 }
 
 function journaled(store: Store, id: string): string[] {
@@ -108,6 +110,7 @@ describe.concurrent('tidying up after a pull request', () => {
     const shop = await workshop();
     await mergeAndRest(shop);
     expect(await tidy(shop)).toBe(true);
+    expect(shop.stopped).toEqual([shop.worktree]);
     expect(existsSync(shop.worktree)).toBe(false);
     expect(await branches(shop.checkout)).toEqual(['main']);
     expect(await branches(shop.origin)).toEqual(['main']);
