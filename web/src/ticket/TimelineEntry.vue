@@ -77,7 +77,7 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
         class="comment"
       />
       <template v-else>
-        <h3 class="title"><RequestHeadline :request="event" /></h3>
+        <h3 class="title"><RequestHeadline :request="event" links /></h3>
         <DeniedCall v-if="event.denied" :request="event" :folded="event.handled !== null" class="body" />
         <MarkdownView v-else-if="event.body" :source="event.body" :ticket-id="event.ticketId" small class="body" />
       </template>

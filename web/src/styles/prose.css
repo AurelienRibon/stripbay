@@ -52,7 +52,7 @@
 
 /* A pull request takes GitHub's own link blue. */
 .prose a.pr-ref {
-  color: light-dark(#0969da, #4493f8);
+  color: var(--pr-link);
   text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
 }
 
