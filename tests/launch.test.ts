@@ -56,12 +56,13 @@ describe('launch', () => {
       `/docket Work on ${id} (Fix the chart). It is already claimed for you. ` +
         'You are in its worktree, on its branch: work here, do not make another one.',
     );
-    expect([blank, header]).toEqual(['', `${id} [feature · normal · doing] Fix the chart`]);
-    expect(ticket[0]).toBe(`app: stoic · branch: ${id.toLowerCase()}-fix-the-chart · tags: - (app tags: ui, charts)`);
+    expect([blank, header]).toEqual(['', `# ${id} [feature · normal · doing] Fix the chart`]);
+    expect(ticket[1]).toBe(`app: stoic · branch: ${id.toLowerCase()}-fix-the-chart · tags: - (app tags: ui, charts)`);
     expect(ticket).toContain('It glitches on phones.');
-    expect(ticket.slice(-2)).toEqual([
-      `Timeline (every event, status and tag changes too: docket show ${id} --events all):`,
-      expect.stringMatching(/comment \(user\) Keep the old colors$/),
+    expect(ticket.slice(-3)).toEqual([
+      `## Timeline (every event, status and tag changes too: docket show ${id} --events all)`,
+      '',
+      expect.stringMatching(/^### e\d+ .* comment \(user\) Keep the old colors$/),
     ]);
   });
 
@@ -74,10 +75,10 @@ describe('launch', () => {
     await launchAgent(store, launcher, id, OPUS, () => NO_LIVE);
     expect(launcher.requests).toMatchObject([{ instructions }]);
     expect(launcher.requests[0]?.prompt).toContain(
-      'It glitches on phones.\n\n' +
-        'Instructions of the owner for every stoic ticket:\n' +
-        '    Run bun run check before each commit.\n    \n    You may deploy staging.\n\n' +
-        'Timeline',
+      '## Description\n\nIt glitches on phones.\n\n' +
+        '## Instructions of the owner for every stoic ticket\n\n' +
+        'Run bun run check before each commit.\n\nYou may deploy staging.\n\n' +
+        '## Timeline',
     );
   });
 

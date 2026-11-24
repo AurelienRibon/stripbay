@@ -378,20 +378,20 @@ describe.concurrent('docket claim, listening', () => {
     const own = inReview(store, 'Handed over');
 
     const taken = await listenBriefly(store, [fresh, own]);
-    expect(taken.split('\n')[0]).toBe(`${fresh} [feature · normal · doing] Fresh`);
+    expect(taken.split('\n')[0]).toBe(`# ${fresh} [feature · normal · doing] Fresh`);
     expect(taken).not.toContain('Handed over');
     expect(getTicket(store, own).status).toBe('review');
     expect(await listenBriefly(store, [fresh])).toBe('');
 
     const other = await listenBriefly(store, [own], 's2');
-    expect(other.split('\n')[0]).toBe(`${own} [feature · normal · doing] Handed over`);
+    expect(other.split('\n')[0]).toBe(`# ${own} [feature · normal · doing] Handed over`);
   }, 30_000);
 
   test('the user only takes the ticket: it is printed and nothing listens', async () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'stoic', title: 'Mine' }, USER);
     const claimed = await runCli(store.home, ['claim', id]);
-    expect(claimed.stdout.split('\n')[0]).toBe(`${id} [feature · normal · doing] Mine`);
+    expect(claimed.stdout.split('\n')[0]).toBe(`# ${id} [feature · normal · doing] Mine`);
     expect(ticketSessions(store, id, NO_LIVE)).toEqual([]);
   }, 30_000);
 

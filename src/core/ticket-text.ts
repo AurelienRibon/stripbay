@@ -10,24 +10,21 @@ import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } 
 // The entries `claim` and `show` print by default: the end of the timeline.
 export const DEFAULT_EVENTS = 10;
 
-// `eventLimit`: the last entries people wrote, without the events Docket records (status and tag changes, the
-// text the ticket was rewritten from, its pull requests and sessions): noise to an agent. 'all': every event.
+// A markdown document: the ticket's facts under its title, then a section for its description, the instructions of
+// its app and its timeline. `eventLimit`: the last entries people wrote, without the events Docket records (status
+// and tag changes, the text the ticket was rewritten from, its pull requests and sessions): noise to an agent.
+// 'all': every event.
 export function formatTicketDetail(detail: TicketDetail, home: string, eventLimit: number | 'all'): string {
   const whole = eventLimit === 'all';
   const told = whole ? detail.events : detail.events.filter((event) => event.kind !== 'system');
   const shown = whole ? told : told.slice(Math.max(0, told.length - eventLimit));
-  const lines = [`${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`];
-  lines.push(fieldsLine(detail), ...prLines(detail), ...requestLines(detail), datesLine(detail));
-  if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
-  if (detail.body.trim()) lines.push('', detail.body.trim());
-  // Files given with the ticket sit on its first event: they stay listed when the timeline leaves it out.
-  const [first] = detail.events;
-  const given = first && !shown.includes(first) ? first.artifacts : [];
-  if (given.length) lines.push('', ...given.map((artifact) => artifactLine(artifact, home)));
-  lines.push(...instructionLines(detail));
-  lines.push('', whole ? 'Timeline:' : timelineHeader(detail.id, shown.length, told.length));
-  for (const event of shown) lines.push(...eventLines(event, home));
-  return lines.join('\n');
+  const sections = [
+    factsSection(detail),
+    descriptionSection(detail, shown, home),
+    instructionsSection(detail),
+    timelineSection(detail.id, shown, told.length, whole, home),
+  ];
+  return sections.filter((section) => section !== null).join('\n\n');
 }
 
 // One artifact of an event: the link, or the stored file's path for the agent to open.
@@ -56,18 +53,75 @@ export function prLines(detail: Pick<TicketDetail, 'id' | 'prs' | 'threads'>): s
   });
 }
 
-// The requests still calling for the owner, whatever the part of the timeline printed: the agent that made
-// them closes them once it no longer needs him.
-function requestLines(detail: Pick<TicketDetail, 'events'>): string[] {
-  return detail.events.filter(isOpenRequest).map((request) => `open request: ${eventRef(request.id)} ${request.title}`);
+// The title, then one fact per line.
+function factsSection(detail: TicketDetail): string {
+  const lines = [`# ${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`, ''];
+  lines.push(fieldsLine(detail), ...prLines(detail), ...requestLines(detail), datesLine(detail));
+  if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
+  return lines.join('\n');
+}
+
+// Files given with the ticket sit on its first event: they stay listed when the timeline leaves it out.
+function descriptionSection(detail: TicketDetail, shown: TicketEvent[], home: string): string | null {
+  const [first] = detail.events;
+  const given = first && !shown.includes(first) ? first.artifacts : [];
+  const parts = [nestHeadings(detail.body.trim(), 2), given.map((artifact) => artifactLine(artifact, home)).join('\n')];
+  return section('## Description', parts);
 }
 
 // What the owner tells every agent on the tickets of the app: whoever reads the ticket, launched by Docket or
 // told in a terminal to take it, learns them with it.
-function instructionLines(detail: Pick<TicketDetail, 'app' | 'agentInstructions'>): string[] {
-  if (!detail.agentInstructions) return [];
-  const heading = `Instructions of the owner for every ${detail.app} ticket:`;
-  return ['', heading, ...detail.agentInstructions.split('\n').map(indent)];
+function instructionsSection(detail: Pick<TicketDetail, 'app' | 'agentInstructions'>): string | null {
+  const heading = `## Instructions of the owner for every ${detail.app} ticket`;
+  return section(heading, [nestHeadings(detail.agentInstructions.trim(), 2)]);
+}
+
+// Says what the events left out are, so that an agent knows it misses nothing it needs.
+function timelineSection(id: string, shown: TicketEvent[], told: number, whole: boolean, home: string): string {
+  if (!told) return '## Timeline\n\nNo entries yet.';
+  const cut = shown.length < told ? `last ${shown.length} of ${told} entries; ` : '';
+  const heading = whole
+    ? '## Timeline'
+    : `## Timeline (${cut}every event, status and tag changes too: docket show ${id} --events all)`;
+  return [heading, ...shown.map((event) => eventSection(event, home))].join('\n\n');
+}
+
+function eventSection(event: TicketEvent, home: string): string {
+  const head = `### ${eventRef(event.id)} ${shortDate(event.createdAt)} ${kindLabel(event)} (${event.author}) ${event.title}`;
+  const files = event.artifacts.map((artifact) => artifactLine(artifact, home)).join('\n');
+  return [head, nestHeadings(event.body.trim(), 3), files].filter(Boolean).join('\n\n');
+}
+
+// A heading and its non-empty parts, or null when it has nothing to show.
+function section(heading: string, parts: string[]): string | null {
+  const filled = parts.filter(Boolean);
+  return filled.length ? [heading, ...filled].join('\n\n') : null;
+}
+
+// Moves the headings of markdown written by someone `depth` levels down, so that they sit under the section that
+// holds it. Fenced code is left as it is.
+function nestHeadings(markdown: string, depth: number): string {
+  let fence = '';
+  return markdown
+    .split('\n')
+    .map((line) => {
+      const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+      if (marker && (!fence || (marker[0] === fence[0] && marker.length >= fence.length))) {
+        fence = fence ? '' : marker;
+        return line;
+      }
+      if (fence) return line;
+      return line.replace(/^ {0,3}(#{1,6})(?=\s|$)/, (_, hashes: string) =>
+        '#'.repeat(Math.min(6, hashes.length + depth)),
+      );
+    })
+    .join('\n');
+}
+
+// The requests still calling for the owner, whatever the part of the timeline printed: the agent that made
+// them closes them once it no longer needs him.
+function requestLines(detail: Pick<TicketDetail, 'events'>): string[] {
+  return detail.events.filter(isOpenRequest).map((request) => `open request: ${eventRef(request.id)} ${request.title}`);
 }
 
 // The tags the app allows come along: an agent fixes wrong or missing ones from them.
@@ -103,22 +157,6 @@ function sessionLabel(session: TicketSession): string {
   const stopped = session.live?.apiError ? ', stopped on an API error' : '';
   const state = session.live ? `running, ${session.live.status}${stopped}` : 'ended';
   return `${name ? `"${name}" ` : ''}${session.sessionId.slice(0, 8)} (${state})`;
-}
-
-// Says what the events left out are, so that an agent knows it misses nothing it needs.
-function timelineHeader(id: string, shown: number, told: number): string {
-  if (!told) return 'Timeline: none';
-  const cut = shown < told ? `last ${shown} of ${told} entries; ` : '';
-  return `Timeline (${cut}every event, status and tag changes too: docket show ${id} --events all):`;
-}
-
-function eventLines(event: TicketEvent, home: string): string[] {
-  const body = event.body.trim() ? event.body.trim().split('\n').map(indent) : [];
-  return [eventHead(event), ...body, ...event.artifacts.map((artifact) => indent(artifactLine(artifact, home)))];
-}
-
-function eventHead(event: TicketEvent): string {
-  return `${eventRef(event.id)} ${shortDate(event.createdAt)} ${kindLabel(event)} (${event.author}) ${event.title}`;
 }
 
 // A request says whether it still calls for the owner.
