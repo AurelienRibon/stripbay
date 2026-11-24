@@ -55,8 +55,9 @@ the claim of step 1 all the same, it prints nothing and listens.
    The ticket stays yours and calls the user: carry on. Never bury such a request in a `problem` entry. Once you
    no longer need them for it (they allowed it in your session, you found another way):
    `docket request <id> --close <e123> "<what unblocked you>"`. An approval given in the conversation settles the
-   request: close it before acting on it. A tool call auto mode refuses you, Docket requests itself when it
-   launched you, and your claim says so: nothing to request then, carry on.
+   request: close it before acting on it. Requests still open do not hold `done` back: hand the ticket over when
+   the work is ready for review, they go with it. A tool call auto mode refuses you, Docket requests itself when
+   it launched you, and your claim says so: nothing to request then, carry on.
 
 ## Listening
 

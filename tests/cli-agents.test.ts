@@ -50,7 +50,7 @@ describe.concurrent('CLI guidance for agents', () => {
       'docket: LOTO-1 is held by the running session holder: take another ticket; --force only if the user asked you to take this one over\n',
     );
     const held =
-      'docket: LOTO-1 is held by the running session holder: leave it a note with docket comment; --force only if the user asked you to take it over\n';
+      'docket: LOTO-1 is held by the running session holder: leave it a note with docket comment; docket claim --force only if the user asked you to take it over\n';
     for (const result of refused) expect(result).toMatchObject({ code: 1, stderr: held });
 
     const [comment, holderLog, ownerLog] = await Promise.all([
@@ -61,7 +61,8 @@ describe.concurrent('CLI guidance for agents', () => {
     expect(comment.code).toBe(0);
     expect(holderLog.code).toBe(0);
     expect(ownerLog.code).toBe(0);
-    expect((await other(['done', 'LOTO-1', 'Taken over', '--force'])).code).toBe(0);
+    await other(['claim', 'LOTO-1', '--force', '--timeout', '0.01']);
+    expect((await other(['done', 'LOTO-1', 'Taken over'])).code).toBe(0);
   }, 30_000);
 
   test('done --body - reads stdin and says there is no pull request, edit names the fields as flags', async () => {

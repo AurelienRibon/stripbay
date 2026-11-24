@@ -93,8 +93,8 @@ describe('a session listening on a ticket', () => {
     startListening(store, [id], 's1', process.pid, nowIso());
     expect(getTicketDetail(store, id, NO_LIVE).sessions[0]?.listening).toBe(true);
     expect(() => claimTicket(store, id, agent('s2'), NO_LIVE)).toThrow(`${id} is held by the running session s1`);
-    expect(() => checkNotHeld(store, id, agent('s2'), NO_LIVE, false)).toThrow('leave it a note');
-    expect(() => checkNotHeld(store, id, agent('s1'), NO_LIVE, false)).not.toThrow();
+    expect(() => checkNotHeld(store, id, agent('s2'), NO_LIVE)).toThrow('leave it a note');
+    expect(() => checkNotHeld(store, id, agent('s1'), NO_LIVE)).not.toThrow();
 
     startListening(store, [id], 's1', await endedPid(), nowIso());
     expect(getTicketDetail(store, id, NO_LIVE).sessions[0]?.listening).toBe(false);
@@ -196,6 +196,23 @@ describe('joining a ticket', () => {
     setStatus(store, id, 'review', USER);
     expect(joinTicket(store, id, agent('s2'), NO_LIVE)).toBe(true);
     expect(getTicketDetail(store, id, NO_LIVE).status).toBe('doing');
+  });
+
+  test('forced, takes a waiting ticket the session knows from the session listening on it', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    joinTicket(store, id, agent('s1'), NO_LIVE);
+    joinTicket(store, id, agent('s2'), NO_LIVE);
+    setStatus(store, id, 'review', agent('s2'));
+    startListening(store, [id], 's2', process.pid, nowIso());
+    expect(() => joinTicket(store, id, agent('s1'), NO_LIVE)).toThrow(`${id} is held by the running session s2`);
+
+    expect(joinTicket(store, id, agent('s1'), NO_LIVE, true)).toBe(false);
+    expect(listened(store, [id], 's2', process.pid)).toEqual({ kept: [], takenOver: [id] });
+    const detail = getTicketDetail(store, id, NO_LIVE);
+    expect(detail.status).toBe('review');
+    expect(detail.events.at(-1)?.title).toBe('Taken over from s2');
+    expect(() => checkNotHeld(store, id, agent('s1'), NO_LIVE)).not.toThrow();
   });
 
   test('an agent moving a ticket to doing claims it', () => {

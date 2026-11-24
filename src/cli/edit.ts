@@ -34,16 +34,16 @@ export async function edit(args: string[]): Promise<string> {
   return `Updated ${ticket.id}: ${changed.map(([field]) => field).join(', ')}`;
 }
 
-// docket status <id> <status> [--note <text>] [--force]
+// docket status <id> <status> [--note <text>]
 export function status(args: string[]): string {
-  const { values, positionals } = parseCommand(args, { note: { type: 'string' }, force: { type: 'boolean' } });
+  const { values, positionals } = parseCommand(args, { note: { type: 'string' } });
   expectPositionals('status', positionals, 2, 2);
   const target = parseEnum(arg(positionals, 1), TICKET_STATUSES, 'status');
   const store = openStore();
   const live = readLiveSessions();
   const caller = readCaller(live);
   const before = getTicket(store, arg(positionals, 0));
-  checkNotHeld(store, before.id, caller, live, values.force ?? false);
+  checkNotHeld(store, before.id, caller, live);
   const after = setStatus(store, before.id, target, caller, values.note);
   if (before.status === after.status) return `${after.id} is already ${after.status}`;
   return `${after.id}: ${before.status} → ${after.status}`;

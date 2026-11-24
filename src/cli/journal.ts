@@ -14,28 +14,26 @@ import { arg, ATTACH_OPTIONS, BODY_OPTIONS, expectPositionals, parseCommand, rea
 import { ghHost } from '../github/gh';
 import { deliver, readPrMessage } from './deliver';
 import { uiUrl } from './format';
-import { checkNoOpenRequest, closeCommand, withReminders } from './open-requests';
+import { closeCommand, withReminders } from './open-requests';
 
 const LOG_KINDS = ['progress', 'problem', 'solution', 'decision'] as const;
 
 const ENTRY_OPTIONS = { ...BODY_OPTIONS, ...ATTACH_OPTIONS } as const;
-// Journal entries that move the work forward belong to the session holding the ticket.
-const HELD_OPTIONS = { ...ENTRY_OPTIONS, force: { type: 'boolean' } } as const;
 const PR_OPTIONS = { pr: { type: 'string' }, 'pr-file': { type: 'string' } } as const;
-const REQUEST_OPTIONS = { ...HELD_OPTIONS, close: { type: 'string' } } as const;
+const REQUEST_OPTIONS = { ...ENTRY_OPTIONS, close: { type: 'string' } } as const;
 
-// docket log <id> <kind> "<title>" [--body|--body-file] [--attach]... [--link]... [--force]
+// docket log <id> <kind> "<title>" [--body|--body-file] [--attach]... [--link]...
 export async function log(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, HELD_OPTIONS);
+  const { values, positionals } = parseCommand(args, ENTRY_OPTIONS);
   expectPositionals('log', positionals, 3, 3);
   const kind = parseEnum(arg(positionals, 1), LOG_KINDS, 'kind');
   const event = await writeEntry(arg(positionals, 0), kind, arg(positionals, 2), values);
   return withReminders(`Logged ${kind} ${eventRef(event.id)} on ${event.ticketId}${artifactNote(event)}`, event);
 }
 
-// docket blocked <id> "<question>" ... [--force]
+// docket blocked <id> "<question>" ...
 export async function blocked(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, HELD_OPTIONS);
+  const { values, positionals } = parseCommand(args, ENTRY_OPTIONS);
   expectPositionals('blocked', positionals, 2, 2);
   const event = await writeEntry(arg(positionals, 0), 'question', arg(positionals, 1), values);
   return withReminders(
@@ -44,13 +42,13 @@ export async function blocked(args: string[]): Promise<string> {
   );
 }
 
-// docket request <id> "<what you need>" ... [--force]
-// docket request <id> --close <request> ["<what unblocked it>"] [--force]
+// docket request <id> "<what you need>" ...
+// docket request <id> --close <request> ["<what unblocked it>"]
 export async function request(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, REQUEST_OPTIONS);
   if (values.close !== undefined) {
     expectPositionals('request', positionals, 1, 2);
-    return closeRequest(arg(positionals, 0), values.close, positionals[1] ?? '', values.force ?? false);
+    return closeRequest(arg(positionals, 0), values.close, positionals[1] ?? '');
   }
   expectPositionals('request', positionals, 2, 2);
   const event = await writeEntry(arg(positionals, 0), 'request', arg(positionals, 1), values);
@@ -61,14 +59,14 @@ export async function request(args: string[]): Promise<string> {
   return withReminders(requested.join('\n'), event);
 }
 
-// docket done <id> "<summary>" ... [--pr "<title>\n\n<description>" | --pr-file <path|->] [--force]
+// docket done <id> "<summary>" ... [--pr "<title>\n\n<description>" | --pr-file <path|->]
 // Pushes the branch the caller stands on and opens its pull request first: the ticket only goes to review
-// with the work delivered.
+// with the work delivered. The agent hands it over when it sees fit: its open requests go along, reminded.
 export async function done(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, { ...HELD_OPTIONS, ...PR_OPTIONS });
+  const { values, positionals } = parseCommand(args, { ...ENTRY_OPTIONS, ...PR_OPTIONS });
   expectPositionals('done', positionals, 2, 2);
   const id = arg(positionals, 0);
-  checkMayHandOver(id, values.force ?? false);
+  checkMayHandOver(id);
   const delivery = await deliver(process.cwd(), await readPrMessage(values), ghHost(), mergedOf(id));
   const event = await writeEntry(id, 'summary', arg(positionals, 1), values, delivery.url);
   const handedOver = `${event.ticketId} handed over for review (${eventRef(event.id)}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
@@ -88,7 +86,6 @@ interface EntryFlags {
   'body-file'?: string;
   attach?: string[];
   link?: string[];
-  force?: boolean;
 }
 
 // `prUrl`: the pull request `done` delivered the work in, linked to the ticket with the summary.
@@ -103,7 +100,8 @@ async function writeEntry(
   const live = readLiveSessions();
   const caller = readCaller(live);
   const ticket = getTicket(store, id); // fail on an unknown ticket before reading stdin
-  if (kind !== 'comment') checkNotHeld(store, id, caller, live, flags.force ?? false);
+  // Journal entries that move the work forward belong to the session holding the ticket.
+  if (kind !== 'comment') checkNotHeld(store, id, caller, live);
   const entry = { kind, title, body: await readBody(flags), attachments: readAttachments(flags) };
   return writeTx(store, () => {
     if (prUrl) linkPr(store, ticket.id, prUrl, caller, nowIso());
@@ -113,12 +111,12 @@ async function writeEntry(
 
 // The agent no longer needs the owner for a request of its own: he allowed it in its session, or it found
 // another way.
-function closeRequest(id: string, ref: string, note: string, force: boolean): string {
+function closeRequest(id: string, ref: string, note: string): string {
   const store = openStore();
   const live = readLiveSessions();
   const caller = readCaller(live);
   const ticket = getTicket(store, id);
-  checkNotHeld(store, ticket.id, caller, live, force);
+  checkNotHeld(store, ticket.id, caller, live);
   const open = openRequests(store, ticket.id);
   const request = open.find((event) => event.id === parseEventRef(ref));
   if (!request) {
@@ -129,15 +127,11 @@ function closeRequest(id: string, ref: string, note: string, force: boolean): st
   return `Request ${eventRef(request.id)} of ${ticket.id} closed`;
 }
 
-// Fails before anything is pushed for a ticket that does not exist, that another running session holds, or that
-// an agent hands over with a request still open.
-function checkMayHandOver(id: string, force: boolean): void {
+// Fails before anything is pushed for a ticket that does not exist, or that another running session holds.
+function checkMayHandOver(id: string): void {
   const store = openStore();
   const live = readLiveSessions();
-  const caller = readCaller(live);
-  const ticket = getTicket(store, id);
-  checkNotHeld(store, ticket.id, caller, live, force);
-  if (caller.author === 'agent' && !force) checkNoOpenRequest(store, ticket.id);
+  checkNotHeld(store, getTicket(store, id).id, readCaller(live), live);
 }
 
 // The commits the merged pull requests of the ticket ended on.
