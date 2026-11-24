@@ -6,7 +6,7 @@ import { DocketError } from '../src/core/errors';
 import { headOf, pullMain, selfUpdateRoot } from '../src/update/checkout';
 import { startUpdater, type Updater, type UpdateSteps } from '../src/update/updater';
 import { tempDir } from './helpers';
-import { commit, git, push, repos } from './repos';
+import { commitAsync, gitAsync, pushAsync, repos } from './repos';
 
 const NEVER_MS = 10 * 60_000;
 const updaters: Updater[] = [];
@@ -14,7 +14,7 @@ afterEach(() => {
   for (const updater of updaters.splice(0)) updater.stop();
 });
 
-describe('self update', () => {
+describe.concurrent('self update', () => {
   test('does nothing while the checkout is on origin/main', async () => {
     const { checkout } = repos();
     const { updater, calls, changes, journaled } = start(checkout);
@@ -29,7 +29,7 @@ describe('self update', () => {
     const { checkout, author } = repos();
     const { updater, calls, changes, notes, journaled } = start(checkout);
     await updater.check();
-    const pushed = push(author, { 'web/src/App.vue': 'new ui' });
+    const pushed = await pushAsync(author, { 'web/src/App.vue': 'new ui' });
     await updater.check();
     expect(await headOf(checkout)).toBe(pushed);
     expect(calls).toEqual(['build']);
@@ -50,7 +50,7 @@ describe('self update', () => {
     const { checkout, author } = repos();
     const { updater, calls, journaled } = start(checkout);
     await updater.check();
-    const pushed = push(author, { 'src/server/main.ts': 'new server' });
+    const pushed = await pushAsync(author, { 'src/server/main.ts': 'new server' });
     await updater.check();
     expect(calls).toEqual(['preflight', 'restart']);
     expect(journaled().at(-1)).toBe(`action: Restarting on ${pushed.slice(0, 7)}`);
@@ -60,7 +60,7 @@ describe('self update', () => {
     const { checkout, author } = repos();
     const { updater, calls, journaled } = start(checkout);
     await updater.check();
-    push(author, { 'package.json': '{"v":2}', 'web/bun.lock': 'v2', 'src/core/types.ts': 'shared' });
+    await pushAsync(author, { 'package.json': '{"v":2}', 'web/bun.lock': 'v2', 'src/core/types.ts': 'shared' });
     await updater.check();
     expect(calls).toEqual(['install root', 'install web', 'build', 'preflight', 'restart']);
     expect(journaled().slice(1, 3)).toEqual([
@@ -76,7 +76,7 @@ describe('self update', () => {
     const before = await headOf(checkout);
     writeFileSync(join(checkout, 'README.md'), 'work in progress');
     writeFileSync(join(checkout, 'untracked.txt'), 'not in the way');
-    const pushed = push(author, { 'web/src/App.vue': 'new ui' });
+    const pushed = await pushAsync(author, { 'web/src/App.vue': 'new ui' });
     await updater.check();
     expect(updater.status()).toMatchObject({
       state: 'blocked',
@@ -88,7 +88,7 @@ describe('self update', () => {
     await updater.check();
     expect(journaled()).toEqual(['problem: Update blocked: the main checkout has uncommitted changes']);
 
-    git(checkout, 'checkout', '--', 'README.md');
+    await gitAsync(checkout, 'checkout', '--', 'README.md');
     await updater.check();
     expect(updater.status()).toMatchObject({ state: 'current', commit: pushed });
   });
@@ -97,8 +97,8 @@ describe('self update', () => {
     const { checkout, author } = repos();
     const { updater, calls } = start(checkout);
     await updater.check();
-    git(checkout, 'checkout', '--quiet', '-b', 'feature');
-    push(author, { 'src/server/main.ts': 'new server' });
+    await gitAsync(checkout, 'checkout', '--quiet', '-b', 'feature');
+    await pushAsync(author, { 'src/server/main.ts': 'new server' });
     await updater.check();
     expect(updater.status()).toMatchObject({
       state: 'blocked',
@@ -111,8 +111,8 @@ describe('self update', () => {
     const { checkout, author } = repos();
     const { updater } = start(checkout);
     await updater.check();
-    commit(checkout, { 'local.txt': 'local' });
-    push(author, { 'web/src/App.vue': 'new ui' });
+    await commitAsync(checkout, { 'local.txt': 'local' });
+    await pushAsync(author, { 'web/src/App.vue': 'new ui' });
     await updater.check();
     expect(updater.status().message).toBe('main has local commits that are not on origin');
   });
@@ -123,7 +123,7 @@ describe('self update', () => {
     await updater.check();
     const served = await headOf(checkout);
     fail.build = 'error TS2322: type mismatch in App.vue';
-    const broken = push(author, { 'web/src/App.vue': 'broken', 'src/server/main.ts': 'new server' });
+    const broken = await pushAsync(author, { 'web/src/App.vue': 'broken', 'src/server/main.ts': 'new server' });
     await updater.check();
     expect(notes.at(-1)).toMatchObject({
       kind: 'problem',
@@ -140,7 +140,7 @@ describe('self update', () => {
     expect(calls).toEqual(['build']);
 
     fail.build = null;
-    const fixed = push(author, { 'web/src/App.vue': 'fixed' });
+    const fixed = await pushAsync(author, { 'web/src/App.vue': 'fixed' });
     await updater.check();
     expect(calls).toEqual(['build', 'build', 'preflight', 'restart']);
     expect(updater.status()).toMatchObject({ state: 'current', commit: fixed });
@@ -150,8 +150,8 @@ describe('self update', () => {
     const { checkout, author } = repos();
     const { updater, calls } = start(checkout);
     await updater.check();
-    push(author, { 'web/src/App.vue': 'new ui' });
-    git(checkout, 'pull', '--quiet', '--ff-only');
+    await pushAsync(author, { 'web/src/App.vue': 'new ui' });
+    await gitAsync(checkout, 'pull', '--quiet', '--ff-only');
     await updater.check();
     expect(calls).toEqual(['build']);
   });
@@ -160,24 +160,24 @@ describe('self update', () => {
     const { checkout } = repos();
     expect(await selfUpdateRoot(checkout)).toBe(checkout);
     const linked = join(tempDir(), 'linked');
-    git(checkout, 'worktree', 'add', '--quiet', linked, '-b', 'agent');
+    await gitAsync(checkout, 'worktree', 'add', '--quiet', linked, '-b', 'agent');
     expect(await selfUpdateRoot(linked)).toBeNull();
     expect(await selfUpdateRoot(tempDir())).toBeNull();
   });
 });
 
-describe('pulling a checkout', () => {
+describe.concurrent('pulling a checkout', () => {
   test('fast-forwards a clean main to origin/main', async () => {
     const { checkout, author } = repos();
     const before = await headOf(checkout);
-    const pushed = push(author, { 'src/chart.ts': 'merged' });
+    const pushed = await pushAsync(author, { 'src/chart.ts': 'merged' });
     expect(await pullMain(checkout)).toEqual({ state: 'pulled', from: before, to: pushed });
     expect(await headOf(checkout)).toBe(pushed);
   });
 
   test('pulls a checkout once at a time: the pull asked meanwhile finds it done', async () => {
     const { checkout, author } = repos();
-    const pushed = push(author, { 'src/chart.ts': 'merged' });
+    const pushed = await pushAsync(author, { 'src/chart.ts': 'merged' });
     const said: string[] = [];
     const pulls = await Promise.all([1, 2, 3].map(() => pullMain(`${checkout}/`, (output) => said.push(output))));
     expect(pulls.map((pull) => pull.state)).toEqual(['pulled', 'current', 'current']);
@@ -187,7 +187,7 @@ describe('pulling a checkout', () => {
 
   test('works with what was last fetched when the fetch fails, and tells what git said', async () => {
     const { checkout } = repos();
-    git(checkout, 'remote', 'set-url', 'origin', join(tempDir(), 'gone'));
+    await gitAsync(checkout, 'remote', 'set-url', 'origin', join(tempDir(), 'gone'));
     const said: string[] = [];
     expect(await pullMain(checkout, (output) => said.push(output))).toEqual({ state: 'current' });
     expect(said).toHaveLength(1);
@@ -195,19 +195,22 @@ describe('pulling a checkout', () => {
   });
 
   test('never forces: another branch, uncommitted changes and local commits are kept as they are', async () => {
-    const cases: [string, (checkout: string) => void][] = [
+    const cases: [string, (checkout: string) => Promise<unknown>][] = [
       [
         'the main checkout is on branch feature, not on main',
-        (dir) => git(dir, 'checkout', '--quiet', '-b', 'feature'),
+        (dir) => gitAsync(dir, 'checkout', '--quiet', '-b', 'feature'),
       ],
-      ['the main checkout has uncommitted changes', (dir) => writeFileSync(join(dir, 'README.md'), 'in progress')],
-      ['main has local commits that are not on origin', (dir) => void commit(dir, { 'local.txt': 'local' })],
+      [
+        'the main checkout has uncommitted changes',
+        async (dir) => writeFileSync(join(dir, 'README.md'), 'in progress'),
+      ],
+      ['main has local commits that are not on origin', (dir) => commitAsync(dir, { 'local.txt': 'local' })],
     ];
     for (const [why, prepare] of cases) {
       const { checkout, author } = repos();
-      prepare(checkout);
+      await prepare(checkout);
       const before = await headOf(checkout);
-      push(author, { 'src/chart.ts': 'merged' });
+      await pushAsync(author, { 'src/chart.ts': 'merged' });
       expect(await pullMain(checkout)).toEqual({ state: 'kept', why });
       expect(await headOf(checkout)).toBe(before);
     }

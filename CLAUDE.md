@@ -26,8 +26,9 @@ The owner's tickets live in `~/.docket` and his server runs on port 7878, from t
 
 ## Checks before each commit
 
-`bun run check` runs the four of them (`bun test`, `bun run typecheck`, `bun run typecheck:web`,
-`bunx prettier --check .`) and prints only what failed.
+`bun run check` installs the dependencies (root and `web/`, nothing to install before it in a fresh worktree),
+then runs the four of them (`bun test`, `bun run typecheck`, `bun run typecheck:web`, `bunx prettier --check .`)
+and prints only what failed.
 
 ## After a PR is merged
 

@@ -23,7 +23,7 @@ import type { PrFeedback, PrThread, PrThreadComment, PrVerdict } from '../src/co
 import { checkOwnerActions } from '../src/core/owner-actions';
 import { watchChanges } from '../src/server/changes';
 import { startPrSync, type PrSync } from '../src/server/prs';
-import { agent, fakeGh, fakePrHost, NO_LIVE, runCli, testStore, type CliResult, type FakePrHost } from './helpers';
+import { agent, claimHere, fakeGh, fakePrHost, NO_LIVE, runCli, testStore, until, type FakePrHost } from './helpers';
 
 const AGENT = agent('s1');
 const PR_1 = 'https://github.com/acme/stoic/pull/1';
@@ -76,7 +76,7 @@ describe('merge verdict', () => {
   });
 });
 
-describe('approving a ticket', () => {
+describe.concurrent('approving a ticket', () => {
   test('merges its two pull requests with one approval, and tells the agent waiting on it', async () => {
     const { store, host } = setup(PR_1, PR_2);
     const id = inReview(store, 'Chart', PR_1, PR_2);
@@ -306,7 +306,7 @@ describe('approving a ticket', () => {
   });
 });
 
-describe('dropping a ticket', () => {
+describe.concurrent('dropping a ticket', () => {
   test('closes its open pull requests, branch kept, leaves a merged one alone, and journals it', async () => {
     const { store, host } = setup(PR_1, PR_2);
     host.set(PR_2, { state: 'merged' });
@@ -341,7 +341,7 @@ describe('dropping a ticket', () => {
   });
 });
 
-describe('an app merged by hand', () => {
+describe.concurrent('an app merged by hand', () => {
   test('is never merged by Docket, and a merge on GitHub leaves the ticket in review', async () => {
     const { store, host } = setup(PR_1, PR_2);
     createApp(store, { key: 'manual', name: 'Manual', prefix: 'MAN', manualMerge: true });
@@ -382,7 +382,7 @@ describe('an app merged by hand', () => {
   });
 });
 
-describe('what GitHub says of a pull request', () => {
+describe.concurrent('what GitHub says of a pull request', () => {
   test('is journaled once: a red CI per commit, each review and comment, never what an agent wrote', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
@@ -523,7 +523,7 @@ describe('what GitHub says of a pull request', () => {
     expect(check.actions.map((action) => action.kind)).toEqual(['ci failed', 'feedback', 'feedback']);
     const [t1] = getTicketDetail(store, id, NO_LIVE).threads.map((each) => each.ref);
     const log = join(store.home, 'artifacts', id, `${check.actions[0]?.journaled?.id}-ci-test-abc123.txt`);
-    expect((await listen(store, id)).stdout).toBe(
+    expect(await listen(store, id)).toBe(
       [
         `${id} pull requests now:`,
         `    pr: #1 open · CI failing · 1 thread to resolve · ${PR_1}`,
@@ -552,7 +552,7 @@ describe('what GitHub says of a pull request', () => {
         '',
       ].join('\n'),
     );
-    expect((await listen(store, id)).stdout).toBe('');
+    expect(await listen(store, id)).toBe('');
   }, 30_000);
 
   test('says nothing of a pull request with nothing to repair when the agent starts listening again', async () => {
@@ -560,11 +560,11 @@ describe('what GitHub says of a pull request', () => {
     const id = inReview(store, 'Chart', PR_1);
     await sync(store, host);
     expect(ticketPrs(store, id)[0]?.state).toBe('open');
-    expect((await listen(store, id)).stdout).toBe('');
+    expect(await listen(store, id)).toBe('');
   }, 30_000);
 });
 
-describe('docket resolve', () => {
+describe.concurrent('docket resolve', () => {
   test('answers the threads people opened, signed, resolves them all and journals it', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
@@ -611,7 +611,7 @@ describe('docket resolve', () => {
   }, 30_000);
 });
 
-describe('reading GitHub', () => {
+describe.concurrent('reading GitHub', () => {
   test('keeps the last known state when it fails, and says why', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
@@ -646,7 +646,7 @@ describe('reading GitHub', () => {
   });
 });
 
-describe('the pace of the sync', () => {
+describe.concurrent('the pace of the sync', () => {
   test('a conflict resolved and pushed is gone, and the pull request merged, without waiting for the minute', async () => {
     const { store, host } = setup(PR_1);
     host.set(PR_1, { mergeable: 'conflicting' });
@@ -687,8 +687,8 @@ describe('the pace of the sync', () => {
   });
 });
 
-const QUICK_MS = 10;
-const QUICK_FOR_MS = 150;
+const QUICK_MS = 5;
+const QUICK_FOR_MS = 50;
 
 // The server's sync, its minute never over within a test: only the quick pace reads again.
 function startSync(store: Store, host: FakePrHost): PrSync {
@@ -706,13 +706,6 @@ function countReads(host: FakePrHost): () => number {
     return view(pr);
   };
   return () => reads;
-}
-
-async function until(reached: () => boolean): Promise<void> {
-  for (let waited = 0; !reached(); waited += 5) {
-    if (waited > 2000) throw new Error('not reached in time');
-    await Bun.sleep(5);
-  }
 }
 
 // What the server does when the owner drops the ticket from the UI.
@@ -762,8 +755,8 @@ function said(reviewId: string, body: string): PrThreadComment {
 }
 
 // The session that worked on the ticket listens on it for a moment, as its docket claim does.
-function listen(store: Store, id: string): Promise<CliResult> {
-  return runCli(store.home, ['claim', id, '--timeout', '0.01'], { sessionId: AGENT.sessionId });
+function listen(store: Store, id: string): Promise<string> {
+  return claimHere(store.home, [id], { sessionId: AGENT.sessionId });
 }
 
 // What Docket journaled on the ticket, with the link of each entry.

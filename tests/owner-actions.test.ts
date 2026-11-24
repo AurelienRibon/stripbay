@@ -14,7 +14,7 @@ import { ticketSessions } from '../src/core/sessions';
 import { createTicket, getTicket, setStatus, updateTicket } from '../src/core/tickets';
 import type { TicketSession, TicketStatus } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/owner-actions';
-import { agent, fakePrHost, NO_LIVE, runCli, tempDir, testStore, type CliResult } from './helpers';
+import { agent, claimHere, fakePrHost, NO_LIVE, QUICK_LISTENER, runCli, tempDir, testStore, until } from './helpers';
 
 const AGENT = agent('s1');
 const PR = 'https://github.com/acme/stoic/pull/7';
@@ -100,7 +100,7 @@ describe('owner actions', () => {
   });
 });
 
-describe('docket claim, listening', () => {
+describe.concurrent('docket claim, listening', () => {
   test('prints what the owner did, with attachment paths, and ends once every ticket is long closed', async () => {
     const store = testStore();
     const approved = inReview(store, 'Approved');
@@ -116,24 +116,23 @@ describe('docket claim, listening', () => {
     );
     updateTicket(store, sentBack, { status: 'todo' }, USER);
 
-    const result = await listenBriefly(store, [approved, sentBack, waiting]);
+    const told = await listenBriefly(store, [approved, sentBack, waiting]);
     const shotPath = join(store.home, 'artifacts', sentBack, `${comment.id}-shot.png`);
-    expect({ ...result, stdout: withoutHints(result.stdout) }).toEqual({
-      code: 0,
-      stdout: [
+    expect(withoutHints(told)).toBe(
+      [
         `${approved} approved (review → done)`,
         `${sentBack} sent back (review → todo): Keep the old icon`,
         '    Like on this screenshot.',
         `    artifact: shot.png (image) → ${shotPath}`,
         '',
       ].join('\n'),
-      stderr: '',
-    });
+    );
 
     updateTicket(store, sentBack, { status: 'dropped' }, USER);
     updateTicket(store, waiting, { status: 'done' }, USER);
     backdateEvents(store);
     const allClosed = await runCli(store.home, ['claim', approved, sentBack, waiting], { sessionId: 's1' });
+    expect(allClosed).toMatchObject({ code: 0, stderr: '' });
     expect(withoutHints(allClosed.stdout)).toBe(
       `${sentBack} dropped\n${waiting} approved (review → done)\nNothing left to listen for: every ticket is closed.\n`,
     );
@@ -143,7 +142,7 @@ describe('docket claim, listening', () => {
     const store = testStore();
     const id = inReview(store, 'Chart');
     const started = Date.now();
-    expect(await listenBriefly(store, [id])).toEqual({ code: 0, stdout: '', stderr: '' });
+    expect(await claimHere(store.home, [id], { timeoutMs: 100 })).toBe('');
     expect(Date.now() - started).toBeLessThan(5_000);
 
     const unknown = await runCli(store.home, ['claim', id, 'STOIC-99'], { sessionId: 's1' });
@@ -159,17 +158,15 @@ describe('docket claim, listening', () => {
     for (const id of [silent, worded]) writeTx(store, () => linkPr(store, id, PR, AGENT, nowIso()));
 
     setStatus(store, silent, 'done', USER);
-    expect((await listenBriefly(store, [silent])).stdout).toBe('');
+    expect(await listenBriefly(store, [silent])).toBe('');
     commentThenStatus(store, worded, 'Nice work', 'done');
-    expect(withoutHints((await listenBriefly(store, [worded])).stdout)).toBe(
-      `${worded} approved (review → done): Nice work\n`,
-    );
+    expect(withoutHints(await listenBriefly(store, [worded]))).toBe(`${worded} approved (review → done): Nice work\n`);
 
     await syncPrs(store, host, [PR]);
     host.set(PR, { mergeable: 'mergeable' });
     await syncPrs(store, host, [PR]);
     backdateEvents(store);
-    expect((await runCli(store.home, ['claim', silent], { sessionId: 's1' })).stdout).toBe(
+    expect(await claimHere(store.home, [silent], { timeoutMs: null })).toBe(
       [
         `${silent} approved, PR #7 not merged: conflict (${PR})`,
         '    → Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within seconds.',
@@ -198,7 +195,7 @@ describe('docket claim, listening', () => {
     commentThenStatus(store, withWords, 'Deploy it too', 'done');
     setStatus(store, closed, 'done', USER);
     addEntry(store, closed, { kind: 'comment', title: 'Is the server up?' }, USER);
-    const { stdout } = await listenBriefly(store, [approved, sentBack, commented, dropped, withWords, closed]);
+    const stdout = await listenBriefly(store, [approved, sentBack, commented, dropped, withWords, closed]);
     expect(stdout.split('\n').slice(0, -1)).toEqual([
       `${approved} approved (review → done)`,
       `${sentBack} sent back (review → todo): Keep the old icon`,
@@ -227,7 +224,7 @@ describe('docket claim, listening', () => {
     addEntry(store, commented, { kind: 'comment', title: 'Merge it yourself' }, USER);
     setStatus(store, closed, 'done', USER);
     addEntry(store, closed, { kind: 'comment', title: 'Merge it now' }, USER);
-    const { stdout } = await listenBriefly(store, [commented, closed]);
+    const stdout = await listenBriefly(store, [commented, closed]);
     expect(stdout.split('\n').filter((line) => line === MERGE_YOURSELF)).toHaveLength(2);
   }, 30_000);
 
@@ -238,7 +235,7 @@ describe('docket claim, listening', () => {
     updateTicket(store, id, { status: 'doing', approve: true }, USER);
     expect(claimedSession(store, id)).toBeNull();
 
-    expect((await listenBriefly(store, [id])).stdout.split('\n').slice(0, -1)).toEqual([
+    expect((await listenBriefly(store, [id])).split('\n').slice(0, -1)).toEqual([
       `${id} approved (review → doing): Deploy it`,
       '    → Accepted, and what he wrote is your next step: the ticket is yours again, in doing. A PR that Docket has to merge comes next, merged or not: wait for it before you act on his words.',
       '    → Then do it, and docket done <id> with a new summary: the ticket goes back to review, he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
@@ -254,7 +251,7 @@ describe('docket claim, listening', () => {
     commentThenStatus(store, sentBack, 'Keep the old icon', 'doing');
     setStatus(store, moved, 'doing', USER);
 
-    expect(withoutHints((await listenBriefly(store, [sentBack, moved])).stdout)).toBe(
+    expect(withoutHints(await listenBriefly(store, [sentBack, moved]))).toBe(
       `${sentBack} sent back (review → doing): Keep the old icon\n${moved} status: review → doing\n`,
     );
     expect(claimedSession(store, sentBack)).toBe('s1');
@@ -268,7 +265,7 @@ describe('docket claim, listening', () => {
 
     const check = checkOwnerActions(store, [id], lastEventId(store) - 2);
     expect(check.actions).toMatchObject([{ kind: 'sent back', change: { from: 'done', to: 'doing' } }]);
-    expect(withoutHints((await listenBriefly(store, [id])).stdout)).toContain(
+    expect(withoutHints(await listenBriefly(store, [id]))).toContain(
       `${id} sent back (done → doing): Also the legend\n`,
     );
     expect(claimedSession(store, id)).toBe('s1');
@@ -278,17 +275,17 @@ describe('docket claim, listening', () => {
     const store = testStore();
     const id = inReview(store, 'Chart');
     setStatus(store, id, 'done', USER);
-    const listening = runCli(store.home, ['claim', id], { sessionId: 's1' });
-    await Bun.sleep(800);
-    expect(session(store, id)?.listening).toBe(true);
+    const listening = claimHere(store.home, [id], { timeoutMs: null });
+    await until(() => session(store, id)?.listening === true);
 
     const words = addEntry(store, id, { kind: 'comment', title: 'Deploy it and check it starts' }, USER);
-    await Bun.sleep(3500);
+    await until(() => session(store, id)?.seenEventId === words.id);
+    await Bun.sleep(10 * QUICK_LISTENER.pollMs); // a few more polls: still listening, the ticket left as it is
     expect(session(store, id)).toMatchObject({ listening: true, seenEventId: words.id });
     expect(getTicket(store, id).status).toBe('done');
 
     backdateEvents(store); // nothing more for a while: over
-    expect(withoutHints((await listening).stdout)).toBe(
+    expect(withoutHints(await listening)).toBe(
       [
         `${id} approved (review → done)`,
         `${id} comment: Deploy it and check it starts`,
@@ -299,10 +296,8 @@ describe('docket claim, listening', () => {
 
     const dropped = inReview(store, 'Legend');
     setStatus(store, dropped, 'dropped', USER);
-    const atOnce = await runCli(store.home, ['claim', dropped], { sessionId: 's1' });
-    expect(withoutHints(atOnce.stdout)).toBe(
-      `${dropped} dropped\nNothing left to listen for: every ticket is closed.\n`,
-    );
+    const atOnce = await claimHere(store.home, [dropped], { timeoutMs: null });
+    expect(withoutHints(atOnce)).toBe(`${dropped} dropped\nNothing left to listen for: every ticket is closed.\n`);
   }, 30_000);
 
   test('keeps listening on an approved ticket while its session is in the middle of a turn', async () => {
@@ -317,13 +312,13 @@ describe('docket claim, listening', () => {
     };
 
     sessionFile({ status: 'busy', updatedAt: Date.now() - 3_600_000 });
-    expect(withoutHints((await listenBriefly(store, [id])).stdout)).toBe(`${id} approved (review → done)\n`);
+    expect(withoutHints(await listenBriefly(store, [id]))).toBe(`${id} approved (review → done)\n`);
     sessionFile({ status: 'idle', updatedAt: Date.now() });
-    expect((await listenBriefly(store, [id])).stdout).toBe('');
+    expect(await listenBriefly(store, [id])).toBe('');
     // A session whose claim runs has a background command: its turn is over all the same.
     for (const status of ['idle', 'shell']) {
       sessionFile({ status, updatedAt: Date.now() - 3_600_000 });
-      expect((await runCli(store.home, ['claim', id], { sessionId: 's1' })).stdout).toBe(
+      expect(await claimHere(store.home, [id], { timeoutMs: null })).toBe(
         'Nothing left to listen for: every ticket is closed.\n',
       );
     }
@@ -333,32 +328,28 @@ describe('docket claim, listening', () => {
     const store = testStore();
     const first = inReview(store, 'First');
     const second = inReview(store, 'Second');
-    const listening = runCli(store.home, ['claim', first, second], { sessionId: 's1' });
-    await Bun.sleep(800);
+    const listening = claimHere(store.home, [first, second], { timeoutMs: null });
+    await until(() => session(store, first)?.listening === true);
     expect(session(store, first)).toMatchObject({ listening: true, seenEventId: 0 });
 
     const words = addEntry(store, first, { kind: 'comment', title: 'One thing' }, USER);
-    await Bun.sleep(3500); // printed by now: what follows comes while it is still running
-    expect(session(store, first)?.seenEventId).toBeGreaterThanOrEqual(words.id);
+    await until(() => (session(store, first)?.seenEventId ?? 0) >= words.id); // what follows comes while it runs
     expect(getTicket(store, first).status).toBe('doing');
     expect(getTicket(store, second).status).toBe('review');
 
-    // Like the UI: the comment first, then the status change in a separate request.
+    // Like the UI: the comment first, then the status change in a separate request, within the settling time.
     addEntry(store, second, { kind: 'comment', title: 'Keep the old icon' }, USER);
-    await Bun.sleep(300);
+    await Bun.sleep(QUICK_LISTENER.settleMs / 2);
     updateTicket(store, second, { status: 'todo' }, USER);
-    await Bun.sleep(3500);
-    expect(getTicket(store, second).status).toBe('doing');
+    await until(() => getTicket(store, second).status === 'doing');
 
     addEntry(store, first, { kind: 'summary', title: 'Both done' }, AGENT);
     updateTicket(store, first, { status: 'done' }, USER);
     updateTicket(store, second, { status: 'dropped' }, USER);
-    await Bun.sleep(3500);
+    await until(() => (session(store, second)?.seenEventId ?? 0) >= lastEventId(store));
     backdateEvents(store);
-    const listened = await listening;
-    expect({ ...listened, stdout: withoutHints(listened.stdout) }).toEqual({
-      code: 0,
-      stdout: [
+    expect(withoutHints(await listening)).toBe(
+      [
         `${first} comment: One thing`,
         `${second} sent back (review → todo): Keep the old icon`,
         `${first} approved (review → done)`,
@@ -366,8 +357,7 @@ describe('docket claim, listening', () => {
         'Nothing left to listen for: every ticket is closed.',
         '',
       ].join('\n'),
-      stderr: '',
-    });
+    );
     expect(session(store, first)?.listening).toBe(false);
   }, 30_000);
 
@@ -376,10 +366,10 @@ describe('docket claim, listening', () => {
     const id = inReview(store, 'Chart');
     setStatus(store, id, 'backlog', USER, 'After the release');
 
-    expect((await listenBriefly(store, [id])).stdout).toBe(`${id} status: review → backlog\n    After the release\n`);
-    expect(await listenBriefly(store, [id])).toEqual({ code: 0, stdout: '', stderr: '' });
+    expect(await listenBriefly(store, [id])).toBe(`${id} status: review → backlog\n    After the release\n`);
+    expect(await listenBriefly(store, [id])).toBe('');
     addEntry(store, id, { kind: 'comment', title: 'Take it back' }, USER);
-    expect(withoutHints((await listenBriefly(store, [id])).stdout)).toBe(`${id} comment: Take it back\n`);
+    expect(withoutHints(await listenBriefly(store, [id]))).toBe(`${id} comment: Take it back\n`);
   }, 30_000);
 
   test('prints a ticket new to the session, and leaves one of its own that waits for the owner where it is', async () => {
@@ -388,13 +378,13 @@ describe('docket claim, listening', () => {
     const own = inReview(store, 'Handed over');
 
     const taken = await listenBriefly(store, [fresh, own]);
-    expect(taken.stdout.split('\n')[0]).toBe(`${fresh} [feature · normal · doing] Fresh`);
-    expect(taken.stdout).not.toContain('Handed over');
+    expect(taken.split('\n')[0]).toBe(`${fresh} [feature · normal · doing] Fresh`);
+    expect(taken).not.toContain('Handed over');
     expect(getTicket(store, own).status).toBe('review');
-    expect((await listenBriefly(store, [fresh])).stdout).toBe('');
+    expect(await listenBriefly(store, [fresh])).toBe('');
 
     const other = await listenBriefly(store, [own], 's2');
-    expect(other.stdout.split('\n')[0]).toBe(`${own} [feature · normal · doing] Handed over`);
+    expect(other.split('\n')[0]).toBe(`${own} [feature · normal · doing] Handed over`);
   }, 30_000);
 
   test('the user only takes the ticket: it is printed and nothing listens', async () => {
@@ -408,21 +398,21 @@ describe('docket claim, listening', () => {
   test('a session listening on a ticket holds it, until another one takes it over', async () => {
     const store = testStore();
     const id = inReview(store, 'Chart');
-    const listening = runCli(store.home, ['claim', id], { sessionId: 's1' });
-    await Bun.sleep(800);
+    const listening = claimHere(store.home, [id], { timeoutMs: null });
+    await until(() => session(store, id)?.listening === true);
 
-    const refused = await runCli(store.home, ['claim', id], { sessionId: 's2' });
+    const [refused, logged] = await Promise.all([
+      runCli(store.home, ['claim', id], { sessionId: 's2' }),
+      runCli(store.home, ['log', id, 'progress', 'Mine now'], { sessionId: 's2' }),
+    ]);
     expect(refused.stderr).toStartWith(`docket: ${id} is held by the running session s1: take another ticket`);
-    const logged = await runCli(store.home, ['log', id, 'progress', 'Mine now'], { sessionId: 's2' });
     expect(logged.stderr).toStartWith(`docket: ${id} is held by the running session s1: leave it a note`);
 
-    const forced = await runCli(store.home, ['claim', id, '--force', '--timeout', '0.01'], { sessionId: 's2' });
+    const forced = await runCli(store.home, ['claim', id, '--force', '--timeout', '0.001'], { sessionId: 's2' });
     expect(forced.code).toBe(0);
-    expect(await listening).toEqual({
-      code: 0,
-      stdout: `${id} taken over by another session: stop working on it, leave it out of your next docket claim.\n`,
-      stderr: '',
-    });
+    expect(await listening).toBe(
+      `${id} taken over by another session: stop working on it, leave it out of your next docket claim.\n`,
+    );
   }, 30_000);
 
   test('stops after half an hour with nothing happening, counted over the claims started again in a row', async () => {
@@ -431,11 +421,11 @@ describe('docket claim, listening', () => {
     store.db.query('UPDATE events SET created_at = ?').run(hoursAgo(3));
 
     stretch(store, hoursAgo(3), nowIso()); // interrupted a moment ago: the same stretch goes on
-    expect((await runCli(store.home, ['claim', id], { sessionId: 's1' })).stdout).toBe(`${quiet(id)}\n`);
+    expect(await claimHere(store.home, [id], { timeoutMs: null })).toBe(`${quiet(id)}\n`);
     expect(store.db.query('SELECT listening_since FROM sessions').get()).toEqual({ listening_since: null });
 
     stretch(store, hoursAgo(3), hoursAgo(1)); // interrupted long ago: a new stretch
-    expect((await listenBriefly(store, [id])).stdout).toBe('');
+    expect(await listenBriefly(store, [id])).toBe('');
   }, 30_000);
 
   test('stops for good when its time is up after ten minutes with nothing happening', async () => {
@@ -444,11 +434,11 @@ describe('docket claim, listening', () => {
     store.db.query('UPDATE events SET created_at = ?').run(hoursAgo(3));
 
     stretch(store, hoursAgo(0.1), nowIso());
-    expect((await listenBriefly(store, [id])).stdout).toBe('');
+    expect(await listenBriefly(store, [id])).toBe('');
     expect(store.db.query('SELECT listening_since FROM sessions').get()).not.toEqual({ listening_since: null });
 
     stretch(store, hoursAgo(0.25), nowIso());
-    expect((await listenBriefly(store, [id])).stdout).toBe(`${quiet(id)}\n`);
+    expect(await listenBriefly(store, [id])).toBe(`${quiet(id)}\n`);
     expect(store.db.query('SELECT listening_since FROM sessions').get()).toEqual({ listening_since: null });
   }, 30_000);
 
@@ -457,10 +447,11 @@ describe('docket claim, listening', () => {
     const { id } = createTicket(store, { app: 'stoic', title: 'Chart' }, USER);
     claimTicket(store, id, AGENT, NO_LIVE);
     const listening = { since: nowIso(), heard: checkOwnerActions(store, [id], null, 's1') };
-    expect(await listen(store, [id], AGENT, { ...listening, timeoutMs: null }, 50)).toBe(
+    const listener = { ...QUICK_LISTENER, lifeMs: 50, say: async () => {}, liveSessions: () => NO_LIVE };
+    expect(await listen(store, [id], AGENT, { ...listening, timeoutMs: null }, listener)).toBe(
       `Not over: start docket claim ${id} again with the Monitor tool, without commenting. Nothing is repeated.`,
     );
-    expect(await listen(store, [id], AGENT, { ...listening, timeoutMs: 50 })).toBeUndefined();
+    expect(await listen(store, [id], AGENT, { ...listening, timeoutMs: 50 }, listener)).toBeUndefined();
     expect(LIFE_MS).toBeLessThan(30 * 60_000);
   });
 
@@ -471,7 +462,7 @@ describe('docket claim, listening', () => {
     const hoursAgo = new Date(Date.now() - 3 * 3_600_000).toISOString();
     store.db.query('UPDATE events SET created_at = ?').run(hoursAgo);
     store.db.query('UPDATE sessions SET listening_since = ?, last_seen_at = ?').run(hoursAgo, nowIso());
-    expect((await listenBriefly(store, [id])).stdout).toBe('');
+    expect(await listenBriefly(store, [id])).toBe('');
   }, 30_000);
 
   test('wait, its former name, says what listens now', async () => {
@@ -498,9 +489,9 @@ function quiet(id: string): string {
   );
 }
 
-// A claim of the session that listens for about a second.
-function listenBriefly(store: Store, ids: string[], sessionId = 's1'): Promise<CliResult> {
-  return runCli(store.home, ['claim', ...ids, '--timeout', '0.02'], { sessionId });
+// A claim of the session that tells what it heard so far, and stops there.
+function listenBriefly(store: Store, ids: string[], sessionId = 's1'): Promise<string> {
+  return claimHere(store.home, ids, { sessionId });
 }
 
 function session(store: Store, ticketId: string): TicketSession | undefined {

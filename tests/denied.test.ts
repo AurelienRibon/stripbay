@@ -10,7 +10,7 @@ import { checkOwnerActions } from '../src/core/owner-actions';
 import { handleRequest, openRequests } from '../src/core/requests';
 import { createTicket, getTicket, setStatus } from '../src/core/tickets';
 import type { CallExplanation } from '../src/core/types';
-import { agent, NO_LIVE, runCli, testStore } from './helpers';
+import { agent, claimHere, NO_LIVE, testStore } from './helpers';
 
 const RESTART = `ssh ubuntu@box 'pm2 restart api'`;
 
@@ -140,7 +140,7 @@ describe('a call auto mode refused', () => {
       { kind: 'allowed', note: `Allow the command: ${RESTART}`, comment: null },
     ]);
 
-    const { stdout } = await runCli(store.home, ['claim', id, '--timeout', '0.02'], { sessionId: 's1' });
+    const stdout = await claimHere(store.home, [id]);
     expect(stdout.split('\n').slice(0, -1)).toEqual([
       `${id} request refused: Allow the command: pm2 delete api`,
       '    Restart is enough',

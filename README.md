@@ -386,7 +386,7 @@ lists, `Esc` closes an overlay or goes back, `g` then `o` for the overview. The 
 ```sh
 bun test            # each test uses its own temporary DOCKET_HOME
 bun run typecheck   # and bun run typecheck:web for the UI
-bun run check       # both, the tests and prettier at once: prints only what failed
+bun run check       # installs, then both, the tests and prettier at once: prints only what failed
 bun run format
 bun run serve       # API on http://localhost:7878, UI from web/dist when built
 ```
