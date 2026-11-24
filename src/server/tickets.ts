@@ -85,9 +85,9 @@ export function ticketRoutes(ctx: ServerContext) {
         json(addEntry(store, req.params.id, await parseNewEntry(req), USER), 201),
       ),
     },
-    // The owner did what an agent requested, or says why not. The body is the comment he leaves with it, as for
-    // an entry, its title empty when he has nothing to say. ?verdict=allowed|refused: what he says of the call
-    // auto mode refused, when the request is of one.
+    // The owner answers what an agent requested: he did it, it may go ahead, or not. The body is the comment he
+    // leaves with it, as for an entry, its title empty when he has nothing to say on a call auto mode refused.
+    // ?verdict=allowed|refused: what he says of that call, when the request is of one.
     '/api/requests/:id/handle': {
       POST: guarded(ctx, async (req: BunRequest<'/api/requests/:id/handle'>) => {
         const verdict = new URL(req.url).searchParams.get('verdict');
@@ -99,11 +99,18 @@ export function ticketRoutes(ctx: ServerContext) {
 }
 
 // The owner's words are a comment written just before the request is handled, in one write: the claim of the
-// agent tells it both at once.
+// agent tells it both at once. A request the agent made takes words: without them, it cannot tell whether he did
+// it, lets it go ahead, or refuses. A call auto mode refused takes his verdict, words or not.
 function handleAsOwner(store: Store, requestId: number, words: NewEntry, verdict: RequestVerdict | null): TicketEvent {
   return writeTx(store, () => {
     const request = getEvent(store, requestId);
     const said = words.title.trim() !== '' || (words.attachments ?? []).length > 0;
+    if (!said && !request.denied && isOpenRequest(request)) {
+      throw new DocketError(
+        'invalid',
+        'Tell the agent what you did, or whether it may go ahead: it waits for your words',
+      );
+    }
     if (said && isOpenRequest(request)) addEntry(store, request.ticketId, { ...words, kind: 'comment' }, USER);
     return handleRequest(store, requestId, USER, '', verdict);
   });

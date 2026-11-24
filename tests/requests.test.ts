@@ -144,7 +144,7 @@ describe.concurrent('docket request', () => {
       `${id} request handled: Delete the old bucket by hand`,
       '    Deleted',
       '    0.83 TB freed.',
-      '    → The owner did what you requested, or says why not: take it into account and carry on.',
+      '    → His words say whether he did it, lets you go ahead, or refuses: act on them and carry on.',
       '    → It changes work you already handed over: docket status <id> doing, then docket done again.',
     ]);
     expect(getTicket(store, id).status).toBe('doing');

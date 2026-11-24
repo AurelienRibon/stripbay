@@ -359,7 +359,7 @@ describe('HTTP API', () => {
     await api('DELETE', `/api/tickets/${id}`);
   });
 
-  test('handles the request of an agent, with the comment the owner leaves or none', async () => {
+  test('handles the request of an agent with the words the owner leaves, never without', async () => {
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With requests' });
     const worded = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket' }, agent('s1'));
     const silent = addEntry(store, id, { kind: 'request', title: 'Rotate the key' }, agent('s1'));
@@ -369,15 +369,18 @@ describe('HTTP API', () => {
     const comment = { kind: 'comment', title: 'Deleted', body: '0.83 TB freed.' };
     const handled = await api<TicketEvent>('POST', `/api/requests/${worded.id}/handle`, comment);
     expect(handled).toMatchObject({ id: worded.id, handled: { by: 'user' } });
-    await api<TicketEvent>('POST', `/api/requests/${silent.id}/handle`, { kind: 'comment', title: '' });
+    const mute = await fetch(`${base}/api/requests/${silent.id}/handle`, {
+      method: 'POST',
+      body: '{"kind":"comment","title":"  "}',
+    });
+    expect(mute.status).toBe(400);
 
     const detail = await api<TicketDetail>('GET', `/api/tickets/${id}`);
-    expect(detail.events.slice(-3).map((event) => [event.kind, event.title])).toEqual([
+    expect(detail.events.slice(-2).map((event) => [event.kind, event.title])).toEqual([
       ['comment', 'Deleted'],
       ['system', 'Request handled: Delete the old bucket'],
-      ['system', 'Request handled: Rotate the key'],
     ]);
-    expect(await api<TicketSummary[]>('GET', '/api/tickets?requests=open')).toEqual([]);
+    expect(await api<TicketSummary[]>('GET', '/api/tickets?requests=open')).toMatchObject([{ id, openRequests: 1 }]);
     const again = await fetch(`${base}/api/requests/${worded.id}/handle`, {
       method: 'POST',
       body: '{"kind":"comment","title":"Twice"}',

@@ -18,8 +18,8 @@ import PendingFiles from './PendingFiles.vue';
 
 // Writes a user comment (markdown, pasted or dropped files), then optionally moves the ticket to
 // `then`: answering a question or sending work back both reopen it as todo for an agent.
-// With `handles`, it ends a request of the agent instead, with the comment or with nothing written. With
-// `refuseLabel` too, the request is of a call auto mode refused: sending allows it, a second button refuses.
+// With `handles`, it ends a request of the agent instead, with the comment. With `refuseLabel` too, the request
+// is of a call auto mode refused: sending allows it, a second button refuses, with words or not.
 // The `actions` slot replaces the hint and the send button by buttons of the caller, which get `take`, the
 // comment being written, to post with what they do. The `extra` one adds some before the send button.
 // With `agentOf`, what is sent reaches the agent of the ticket even when none listens on it anymore: an answer,
@@ -78,7 +78,8 @@ const wakeHint = computed(
 );
 
 const written = computed(() => text.value.trim() !== '' || (!props.requireText && files.value.length > 0));
-const canSend = computed(() => !sending.value && (written.value || props.handles !== undefined));
+// A verdict on a call auto mode refused goes without words. Anything else the agent waits for needs some.
+const canSend = computed(() => !sending.value && (written.value || props.refuseLabel !== undefined));
 
 onMounted(() => {
   if (props.autofocus) field.value?.focus();
