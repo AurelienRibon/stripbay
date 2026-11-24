@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sessionSettings } from '../src/claude/session-settings';
 import { claudeLauncher } from '../src/claude/launcher';
 import { isAlive } from '../src/core/live';
 import type { LaunchRequest } from '../src/core/launch';
-import { linkScript, tempDir } from './helpers';
+import { linkScript, tempDir, until } from './helpers';
 
 const SESSION = 'ab12cd34-0000-4000-8000-000000000000';
 const SERVER = 'http://127.0.0.1:7878';
@@ -102,8 +102,10 @@ describe('claude', () => {
     const dir = fakeClaude('stopped ab12cd34\n');
     // Claude Code answers before the process of the session exits.
     const session = Bun.spawn(['sleep', '30']);
-    setTimeout(() => session.kill(), 100);
-    await claudeLauncher(SERVER).stop('ab12cd34', session.pid);
+    const stopping = claudeLauncher(SERVER).stop('ab12cd34', session.pid);
+    await until(() => existsSync(join(dir, 'args')));
+    session.kill();
+    await stopping;
     expect(isAlive(session.pid)).toBe(false);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('stop ab12cd34\n');
     fakeClaude("No job matching 'ab12cd34'. Run 'claude agents' to list running sessions.", 1);
