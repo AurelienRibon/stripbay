@@ -35,30 +35,38 @@ describe('browser discovery', () => {
 });
 
 describe.skipIf(!hasBrowser())('docket shot', () => {
-  test('captures the viewport, the full page and the dark scheme', async () => {
-    // The page is taller in dark mode, so the image height proves the color scheme.
-    const page = `<style>body { margin: 0 } div { height: 1000px }
+  test.concurrent(
+    'captures the viewport, the full page and the dark scheme',
+    async () => {
+      // The page is taller in dark mode, so the image height proves the color scheme.
+      const page = `<style>body { margin: 0 } div { height: 1000px }
       @media (prefers-color-scheme: dark) { div { height: 1500px } }</style><div></div>`;
-    const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response(page, html()) });
-    const dir = realpathSync(tempDir());
-    try {
-      const url = `127.0.0.1:${server.port}/`;
-      const [viewport, full] = await Promise.all([
-        runCli(dir, ['shot', url, 'view.png', '--size', '400x300', '--wait', '0']),
-        runCli(dir, ['shot', url, 'shots/full.png', '--size', '400x300', '--full', '--dark', '--wait', '0']),
-      ]);
-      expect(viewport.stdout).toBe(`Saved ${join(dir, 'view.png')} (400x300)\n`);
-      expect(full.stdout).toBe(`Saved ${join(dir, 'shots/full.png')} (400x1500)\n`);
-    } finally {
-      await server.stop(true);
-    }
-  }, 60_000);
+      const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response(page, html()) });
+      const dir = realpathSync(tempDir());
+      try {
+        const url = `127.0.0.1:${server.port}/`;
+        const [viewport, full] = await Promise.all([
+          runCli(dir, ['shot', url, 'view.png', '--size', '400x300', '--wait', '0']),
+          runCli(dir, ['shot', url, 'shots/full.png', '--size', '400x300', '--full', '--dark', '--wait', '0']),
+        ]);
+        expect(viewport.stdout).toBe(`Saved ${join(dir, 'view.png')} (400x300)\n`);
+        expect(full.stdout).toBe(`Saved ${join(dir, 'shots/full.png')} (400x1500)\n`);
+      } finally {
+        await server.stop(true);
+      }
+    },
+    60_000,
+  );
 
-  test('fails on one line when the page cannot load', async () => {
-    const result = await runCli(tempDir(), ['shot', 'http://127.0.0.1:9/', 'x.png']);
-    expect(result).toMatchObject({ code: 1, stdout: '' });
-    expect(result.stderr).toStartWith('docket: Cannot load http://127.0.0.1:9/: net::');
-  }, 30_000);
+  test.concurrent(
+    'fails on one line when the page cannot load',
+    async () => {
+      const result = await runCli(tempDir(), ['shot', 'http://127.0.0.1:9/', 'x.png']);
+      expect(result).toMatchObject({ code: 1, stdout: '' });
+      expect(result.stderr).toStartWith('docket: Cannot load http://127.0.0.1:9/: net::');
+    },
+    30_000,
+  );
 });
 
 function touch(root: string, path: string): string {
