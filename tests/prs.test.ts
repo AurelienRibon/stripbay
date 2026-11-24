@@ -76,7 +76,7 @@ describe('merge verdict', () => {
   });
 });
 
-describe('approving a ticket', () => {
+describe.concurrent('approving a ticket', () => {
   test('merges its two pull requests with one approval, and tells the agent waiting on it', async () => {
     const { store, host } = setup(PR_1, PR_2);
     const id = inReview(store, 'Chart', PR_1, PR_2);
@@ -306,7 +306,7 @@ describe('approving a ticket', () => {
   });
 });
 
-describe('dropping a ticket', () => {
+describe.concurrent('dropping a ticket', () => {
   test('closes its open pull requests, branch kept, leaves a merged one alone, and journals it', async () => {
     const { store, host } = setup(PR_1, PR_2);
     host.set(PR_2, { state: 'merged' });
@@ -341,7 +341,7 @@ describe('dropping a ticket', () => {
   });
 });
 
-describe('an app merged by hand', () => {
+describe.concurrent('an app merged by hand', () => {
   test('is never merged by Docket, and a merge on GitHub leaves the ticket in review', async () => {
     const { store, host } = setup(PR_1, PR_2);
     createApp(store, { key: 'manual', name: 'Manual', prefix: 'MAN', manualMerge: true });
@@ -382,7 +382,7 @@ describe('an app merged by hand', () => {
   });
 });
 
-describe('what GitHub says of a pull request', () => {
+describe.concurrent('what GitHub says of a pull request', () => {
   test('is journaled once: a red CI per commit, each review and comment, never what an agent wrote', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
@@ -564,7 +564,7 @@ describe('what GitHub says of a pull request', () => {
   }, 30_000);
 });
 
-describe('docket resolve', () => {
+describe.concurrent('docket resolve', () => {
   test('answers the threads people opened, signed, resolves them all and journals it', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
@@ -611,7 +611,7 @@ describe('docket resolve', () => {
   }, 30_000);
 });
 
-describe('reading GitHub', () => {
+describe.concurrent('reading GitHub', () => {
   test('keeps the last known state when it fails, and says why', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
@@ -646,7 +646,7 @@ describe('reading GitHub', () => {
   });
 });
 
-describe('the pace of the sync', () => {
+describe.concurrent('the pace of the sync', () => {
   test('a conflict resolved and pushed is gone, and the pull request merged, without waiting for the minute', async () => {
     const { store, host } = setup(PR_1);
     host.set(PR_1, { mergeable: 'conflicting' });
@@ -687,8 +687,8 @@ describe('the pace of the sync', () => {
   });
 });
 
-const QUICK_MS = 10;
-const QUICK_FOR_MS = 150;
+const QUICK_MS = 5;
+const QUICK_FOR_MS = 50;
 
 // The server's sync, its minute never over within a test: only the quick pace reads again.
 function startSync(store: Store, host: FakePrHost): PrSync {
