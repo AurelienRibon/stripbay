@@ -24,7 +24,7 @@ describe.concurrent('CLI', () => {
     createTicket(openStore(home), { app: 'stoic', title: 'Save charts' }, USER);
 
     const claimed = await run(['next', '--claim'], 'session-1');
-    expect(claimed.stdout.split('\n')[0]).toBe('STOIC-1 [bug · high · doing] Fix chart glitch');
+    expect(claimed.stdout.split('\n')[0]).toBe('# STOIC-1 [bug · high · doing] Fix chart glitch');
 
     writeFileSync(join(repo, 'src', 'shot.png'), 'png');
     const logged = await run(['log', 'stoic-1', 'progress', 'Reproduced', '--attach', 'shot.png::before'], 'session-1');
