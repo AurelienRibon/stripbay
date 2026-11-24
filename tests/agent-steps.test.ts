@@ -109,38 +109,38 @@ describe('background shells', () => {
 
   test('list the commands sent to the background that still run, with what they do and since when', () => {
     expect(readBackgroundShells(transcript(started), PROCESS_START)).toEqual([
-      { id: 'b0', label: 'Re-decode the 31 days', at: at('10:00:00') },
-      { id: 'b1', label: 'bun run dev', at: at('10:00:02') },
+      { id: 't0', label: 'Re-decode the 31 days', at: at('10:00:00') },
+      { id: 't1', label: 'bun run dev', at: at('10:00:02') },
     ]);
   });
 
   test('drop a command notified over, wherever the notification lands, or stopped', () => {
     const monitorEvent = queued(notice('<task-id>b0</task-id>\n<summary>Monitor event</summary>'), '10:01:00');
-    expect(ids([...started, monitorEvent])).toEqual(['b0', 'b1']);
-    expect(ids([...started, queued(over('b0', 'completed'), '10:02:00')])).toEqual(['b1']);
+    expect(ids([...started, monitorEvent])).toEqual(['t0', 't1']);
+    expect(ids([...started, queued(over('b0', 'completed'), '10:02:00')])).toEqual(['t1']);
     const delivered = { type: 'attachment', attachment: { type: 'queued_command', prompt: over('b1', 'failed') } };
-    expect(ids([...started, { ...delivered, timestamp: at('10:02:00') }])).toEqual(['b0']);
+    expect(ids([...started, { ...delivered, timestamp: at('10:02:00') }])).toEqual(['t0']);
     const prompt = {
       type: 'user',
       timestamp: at('10:02:00'),
       message: { role: 'user', content: over('b0', 'killed') },
     };
-    expect(ids([...started, prompt])).toEqual(['b1']);
+    expect(ids([...started, prompt])).toEqual(['t1']);
     const stop = {
       ...result('t3', '10:03:00'),
       toolUseResult: { message: 'Successfully stopped task: b1', task_id: 'b1' },
     };
-    expect(ids([...started, tool('t3', 'TaskStop', { task_id: 'b1' }, '10:02:59'), stop])).toEqual(['b0']);
+    expect(ids([...started, tool('t3', 'TaskStop', { task_id: 'b1' }, '10:02:59'), stop])).toEqual(['t0']);
   });
 
   test('skip a command started before the process, gone with it', () => {
-    expect(readBackgroundShells(transcript(started), at('10:00:01')).map((shell) => shell.id)).toEqual(['b1']);
+    expect(readBackgroundShells(transcript(started), at('10:00:01')).map((shell) => shell.id)).toEqual(['t1']);
   });
 
   test('read back to the start of the process, past a bulky end', () => {
     const start = { type: 'user', timestamp: at('09:59:00'), message: { role: 'user', content: 'Work on STOIC-1' } };
     const bulky = { type: 'attachment', attachment: { type: 'note', content: 'x'.repeat(200_000) } };
-    expect(ids([start, ...started, bulky])).toEqual(['b0', 'b1']);
+    expect(ids([start, ...started, bulky])).toEqual(['t0', 't1']);
     expect(readBackgroundShells(join(tempDir(), 'missing.jsonl'), PROCESS_START)).toEqual([]);
   });
 
@@ -158,7 +158,7 @@ describe('background shells', () => {
         liveMap({ sessionId: 's1', cwd: CWD, status, startedAt: PROCESS_START }),
         projects,
       );
-    expect(activity('shell')?.shells.map((shell) => shell.id)).toEqual(['b0', 'b1']);
+    expect(activity('shell')?.shells.map((shell) => shell.id)).toEqual(['t0', 't1']);
     expect(activity('busy')?.shells).toEqual([]);
   });
 });

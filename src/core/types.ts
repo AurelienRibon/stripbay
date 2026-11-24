@@ -440,7 +440,7 @@ export interface SessionActivity {
 
 // A command a session runs in the background: it sits meanwhile, and wakes up when the command ends.
 export interface BackgroundShell {
-  id: string; // the task id Claude Code gave it
+  id: string; // the tool call that started it, as AgentStep.id
   label: string; // the description of the command, else its first line
   at: string; // when it started
 }

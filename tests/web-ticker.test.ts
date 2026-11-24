@@ -60,14 +60,16 @@ describe('agent ticker', () => {
 
   test('done with its turn, the commands it left running in the background are what goes on', () => {
     const shells = [
-      { id: 'b0', label: 'Re-decode the 31 days', at: iso(-2400) },
-      { id: 'b1', label: 'Serve the preview', at: iso(-60) },
+      { id: 'x', label: 'Re-decode the 31 days', at: iso(-2400) },
+      { id: 'c', label: 'Run the tests', at: iso(-190) }, // the step that started it, folded into the last line
     ];
     const sitting = { ...activity('shell', steps.slice(0, 3)), shells };
-    expect(tickerLines(sitting, true, LONG_AGO, NOW).at(-1)).toEqual({
+    const lines = tickerLines(sitting, true, LONG_AGO, NOW);
+    expect(lines.map((line) => line.id)).toEqual(['a', 'b', 'background']);
+    expect(lines.at(-1)).toEqual({
       id: 'background',
       icon: 'command',
-      label: 'Running in the background: Re-decode the 31 days, Serve the preview',
+      label: 'Background: Re-decode the 31 days, Run the tests',
       time: 'for 40 min',
       tone: 'background',
       failed: false,

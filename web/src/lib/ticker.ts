@@ -41,7 +41,11 @@ export function tickerLines(
   const inTurn = activity.status === BUSY || activity.status === WAITING;
   const current = inTurn ? steps.findLast((step) => step.endedAt === null) : undefined;
   const from = Math.max(epoch(activity.turn.startedAt), inTurn ? 0 : restingFrom(activity, messageAt));
-  const past = steps.filter((step) => step !== current && epoch(step.at) >= from).slice(-PAST);
+  // A command still running in the background is on the last line, not among the steps done.
+  const background = new Set(activity.shells.map((shell) => shell.id));
+  const past = steps
+    .filter((step) => step !== current && !background.has(step.id) && epoch(step.at) >= from)
+    .slice(-PAST);
   return [...past.map((step) => pastLine(step, now)), lastLine(activity, current, listening, now)];
 }
 
@@ -103,7 +107,7 @@ function lastLine(
   }
   const [first] = activity.shells;
   if (first) {
-    const label = `Running in the background: ${activity.shells.map((shell) => shell.label).join(', ')}`;
+    const label = `Background: ${activity.shells.map((shell) => shell.label).join(', ')}`;
     return { id: 'background', icon: 'command', label, time: since(first.at), tone: 'background', failed: false };
   }
   const label = listening ? 'Idle, listening for your comments' : 'Idle';

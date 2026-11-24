@@ -28,34 +28,34 @@ function running(lines: string[], from: number): BackgroundShell[] {
     if (!MENTIONS.some((mention) => line.includes(mention))) continue;
     const record = parseRecord(line);
     if (!record || record.isSidechain === true) continue;
-    for (const [toolUseId, command] of commandsOf(record)) commands.set(toolUseId, command);
-    const started = startedShell(record, commands);
-    if (started && Date.parse(started.at) >= from) shells.set(started.id, started);
+    for (const command of commandsOf(record)) commands.set(command.id, command);
+    const [taskId, shell] = startedShell(record, commands) ?? [];
+    if (taskId && shell && Date.parse(shell.at) >= from) shells.set(taskId, shell);
     for (const id of endedTasks(record)) shells.delete(id);
   }
   return [...shells.values()];
 }
 
-// The commands the agent runs, by tool use id: any of them may go to the background, sent there or timed out.
-function commandsOf(record: JsonRecord): [string, BackgroundShell][] {
+// The commands the agent runs: any of them may go to the background, sent there or timed out.
+function commandsOf(record: JsonRecord): BackgroundShell[] {
   if (record.type !== 'assistant' || typeof record.timestamp !== 'string') return [];
   const at = record.timestamp;
   const cwd = typeof record.cwd === 'string' ? record.cwd : '';
   return blocksOf(isRecord(record.message) ? record.message.content : null).flatMap((block) => {
     if (block.type !== 'tool_use' || block.name !== 'Bash' || typeof block.id !== 'string') return [];
     const label = toolSummary(isRecord(block.input) ? block.input : {}, cwd) || 'Command';
-    return [[block.id, { id: block.id, label, at }]];
+    return [{ id: block.id, label, at }];
   });
 }
 
-// The result of a command sent to the background holds the id of its task.
-function startedShell(record: JsonRecord, commands: Map<string, BackgroundShell>): BackgroundShell | null {
+// The result of a command sent to the background holds the id of its task: the command with it.
+function startedShell(record: JsonRecord, commands: Map<string, BackgroundShell>): [string, BackgroundShell] | null {
   const result = record.toolUseResult;
   if (record.type !== 'user' || !isRecord(result) || typeof result.backgroundTaskId !== 'string') return null;
   const message = isRecord(record.message) ? record.message.content : null;
   const toolUseId = blocksOf(message).find((block) => block.type === 'tool_result')?.tool_use_id;
   const command = typeof toolUseId === 'string' ? commands.get(toolUseId) : undefined;
-  return command ? { ...command, id: result.backgroundTaskId } : null;
+  return command ? [result.backgroundTaskId, command] : null;
 }
 
 // Tasks over: notified with a status (completed, failed, killed...), or stopped by TaskStop. A monitor's event is
