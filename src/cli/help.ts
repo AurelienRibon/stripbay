@@ -173,7 +173,7 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'Example: docket log STOIC-12 problem "Safari ignores the resize event" --attach safari.mov',
       'log, blocked, request, done and status are refused on a ticket another running session holds:',
-      'comment instead. --force only if the user asked you to take that ticket over.',
+      'comment instead. docket claim --force takes it over, only if the user asked you to.',
     ],
   },
   {
@@ -202,7 +202,7 @@ const ENTRIES: HelpEntry[] = [
       'The owner handles it from the UI (your docket claim tells you, with what he says), or lets you do it from',
       'your session: then close it yourself with --close and its id, as docket request printed it, before',
       'you act on it. Until then, it is printed again when your docket claim starts and after your log, blocked,',
-      'request and done, and docket done refuses (--force hands the ticket over with it still open).',
+      'request and done. docket done hands the ticket over with it still open, for the owner to handle.',
       'Example: docket request STOIC-12 --close e2041 "Allowed in the session, the bucket is deleted"',
       'Not for a tool call auto mode refused a session Docket launched: Docket requests it itself, and docket',
       'claim says so.',
@@ -212,7 +212,7 @@ const ENTRIES: HelpEntry[] = [
     command: 'done',
     usage: [
       'docket done <id> "<one-line summary>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
-      '           [--pr "<title>\\n\\n<description>" | --pr-file <path|->] [--force]',
+      '           [--pr "<title>\\n\\n<description>" | --pr-file <path|->]',
     ],
     about: 'Deliver the work and hand the ticket over with a final summary. It moves to review; the owner sets done.',
     notes: [
@@ -223,8 +223,8 @@ const ENTRIES: HelpEntry[] = [
       'replaces the title and the description. One pull request for several tickets: docket done each of them',
       'from the same branch.',
       'Refused while changes are uncommitted: commit them, or remove what is not part of the work.',
-      'Refused while a request of the ticket is open: close it if the owner allowed it in your session or you no',
-      'longer need it. --force hands the ticket over with it, when only the owner can still do it.',
+      'Hand it over whenever the work is ready for the owner to look at: the requests still open go to review with',
+      'it, printed after the summary. Close first those he allowed in your session or you no longer need.',
       'No pull request, and none needed, from a folder with no branch of work: outside a repository, on the',
       'default branch, or on a branch with no commit of its own. The second line of the output says which.',
     ],

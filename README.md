@@ -63,7 +63,7 @@ that hangs is killed after 20 seconds.
 
 A ticket belongs to the session that claimed it, while it is in `doing` and that session runs, or while that
 session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `done` and
-`status` are refused (`--force` overrides, for when the user asks for a takeover). The user is never refused. A value starting with `-` goes last, after the options and `--`:
+`status` are refused (`docket claim --force` takes the ticket over, for when the user asks for it). The user is never refused. A value starting with `-` goes last, after the options and `--`:
 `docket add loto -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
@@ -92,8 +92,8 @@ minute on a ticket: each action is a notification, in the middle of its work too
   and in Needs you. The owner handles it there, with a word or not, and the claim tells the agent. Or he lets the
   agent do it from its session, and the agent closes its request itself (`--close`). Docket does not see that
   approval, so it reminds the agent of its open requests, with the command that closes them, each time its claim
-  starts and after each of its `log`, `blocked`, `request` and `done`. `done` refuses while one is open
-  (`--force` hands the ticket over with it).
+  starts and after each of its `log`, `blocked`, `request` and `done`. `done` does not wait for them: the agent
+  hands the ticket over for review when it sees fit, and its open requests go along for the owner.
 - A tool call that the auto mode of Claude Code refuses to an agent Docket launched becomes such a request by
   itself, with the exact call and why it was refused: Allow lets that very call through when the agent makes it
   again, for that session while the ticket is open, and Refuse tells it to go on without. Auto mode decides

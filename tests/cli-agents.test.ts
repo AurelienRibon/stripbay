@@ -46,7 +46,7 @@ describe('CLI guidance for agents', () => {
       'docket: LOTO-1 is held by the running session holder: take another ticket; --force only if the user asked you to take this one over\n',
     );
     const held =
-      'docket: LOTO-1 is held by the running session holder: leave it a note with docket comment; --force only if the user asked you to take it over\n';
+      'docket: LOTO-1 is held by the running session holder: leave it a note with docket comment; docket claim --force only if the user asked you to take it over\n';
     for (const args of [
       ['log', 'LOTO-1', 'progress', 'Mine now'],
       ['ask', 'LOTO-1', 'Really?'],
@@ -58,7 +58,9 @@ describe('CLI guidance for agents', () => {
     expect((await runCli(home, ['comment', 'LOTO-1', 'FYI'], { sessionId: 'other' })).code).toBe(0);
     expect((await runCli(home, ['log', 'LOTO-1', 'progress', 'Still mine'], { sessionId: 'holder' })).code).toBe(0);
     expect((await runCli(home, ['log', 'LOTO-1', 'progress', 'Owner note'])).code).toBe(0);
-    expect((await runCli(home, ['done', 'LOTO-1', 'Taken over', '--force'], { sessionId: 'other' })).code).toBe(0);
+    expect((await runCli(home, ['done', 'LOTO-1', 'Taken over', '--force'], { sessionId: 'other' })).code).toBe(1);
+    await runCli(home, ['claim', 'LOTO-1', '--force', '--timeout', '0.01'], { sessionId: 'other' });
+    expect((await runCli(home, ['done', 'LOTO-1', 'Taken over'], { sessionId: 'other' })).code).toBe(0);
   }, 30_000);
 
   test('done --body - reads stdin and says there is no pull request, edit names the fields as flags', async () => {

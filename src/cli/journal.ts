@@ -14,7 +14,7 @@ import { arg, ATTACH_OPTIONS, BODY_OPTIONS, expectPositionals, parseCommand, rea
 import { ghHost } from '../github/gh';
 import { deliver, readPrMessage } from './deliver';
 import { uiUrl } from './format';
-import { checkNoOpenRequest, closeCommand, withReminders } from './open-requests';
+import { closeCommand, withReminders } from './open-requests';
 
 const LOG_KINDS = ['progress', 'problem', 'solution', 'decision'] as const;
 
@@ -61,14 +61,14 @@ export async function request(args: string[]): Promise<string> {
   return withReminders(requested.join('\n'), event);
 }
 
-// docket done <id> "<summary>" ... [--pr "<title>\n\n<description>" | --pr-file <path|->] [--force]
+// docket done <id> "<summary>" ... [--pr "<title>\n\n<description>" | --pr-file <path|->]
 // Pushes the branch the caller stands on and opens its pull request first: the ticket only goes to review
-// with the work delivered.
+// with the work delivered. The agent hands it over when it sees fit: its open requests go along, reminded.
 export async function done(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, { ...HELD_OPTIONS, ...PR_OPTIONS });
+  const { values, positionals } = parseCommand(args, { ...ENTRY_OPTIONS, ...PR_OPTIONS });
   expectPositionals('done', positionals, 2, 2);
   const id = arg(positionals, 0);
-  checkMayHandOver(id, values.force ?? false);
+  checkMayHandOver(id);
   const delivery = await deliver(process.cwd(), await readPrMessage(values), ghHost(), mergedOf(id));
   const event = await writeEntry(id, 'summary', arg(positionals, 1), values, delivery.url);
   const handedOver = `${event.ticketId} handed over for review (${eventRef(event.id)}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
@@ -129,15 +129,11 @@ function closeRequest(id: string, ref: string, note: string, force: boolean): st
   return `Request ${eventRef(request.id)} of ${ticket.id} closed`;
 }
 
-// Fails before anything is pushed for a ticket that does not exist, that another running session holds, or that
-// an agent hands over with a request still open.
-function checkMayHandOver(id: string, force: boolean): void {
+// Fails before anything is pushed for a ticket that does not exist, or that another running session holds.
+function checkMayHandOver(id: string): void {
   const store = openStore();
   const live = readLiveSessions();
-  const caller = readCaller(live);
-  const ticket = getTicket(store, id);
-  checkNotHeld(store, ticket.id, caller, live, force);
-  if (caller.author === 'agent' && !force) checkNoOpenRequest(store, ticket.id);
+  checkNotHeld(store, getTicket(store, id).id, readCaller(live), live, false);
 }
 
 // The commits the merged pull requests of the ticket ended on.

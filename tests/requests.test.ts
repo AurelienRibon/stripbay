@@ -208,28 +208,19 @@ describe('an open request', () => {
     expect(byUser.stdout).toMatch(/^Logged decision e\d+ on STOIC-1\n$/);
   }, 30_000);
 
-  test('keeps docket done from handing the ticket over, unless forced', async () => {
+  test('lets docket done hand the ticket over with its requests open, and reminds them', async () => {
     const store = testStore();
     const id = claimed(store, 'Replay 2022');
     const request = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket by hand' }, AGENT);
     const session = { sessionId: 's1' };
 
-    const refused = await runCli(store.home, ['done', id, 'Replayed'], session);
-    expect(refused.code).toBe(1);
-    expect(refused.stderr).toBe(
-      `docket: ${id} still has open request: e${request.id} "Delete the old bucket by hand" ` +
-        `(docket request ${id} --close e${request.id} "<what unblocked you>"). Close what the owner allowed in your ` +
-        'session or you no longer need, then docket done again. Only he can still do it: --force hands the ticket ' +
-        'over with the request open\n',
-    );
-    expect(getTicket(store, id).status).toBe('doing');
-
-    const forced = await runCli(store.home, ['done', id, 'Replayed', '--force'], session);
-    expect(forced.code).toBe(0);
-    expect(forced.stdout.split('\n').slice(2, -1)).toEqual(
+    const done = await runCli(store.home, ['done', id, 'Replayed'], session);
+    expect(done.code).toBe(0);
+    expect(done.stdout.split('\n').slice(2, -1)).toEqual(
       reminderLines(id, request.id, 'Delete the old bucket by hand'),
     );
     expect(getTicket(store, id).status).toBe('review');
+    expect(openRequests(store, id).map((open) => open.id)).toEqual([request.id]);
   }, 30_000);
 });
 

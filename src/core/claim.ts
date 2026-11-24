@@ -52,7 +52,8 @@ export function joinTicket(store: Store, ref: string, caller: Caller, live: Live
 }
 
 // Refuses an agent's journal entry or status change on a ticket that another running session holds:
-// that session owns the work. The user is never refused, and `force` overrides.
+// that session owns the work. The user is never refused, `force` overrides, and `docket claim --force` takes
+// the ticket over for every command.
 export function checkNotHeld(store: Store, ref: string, caller: Caller, live: LiveMap, force: boolean): void {
   if (caller.author !== 'agent' || force) return;
   const ticket = getTicket(store, ref);
@@ -61,7 +62,7 @@ export function checkNotHeld(store: Store, ref: string, caller: Caller, live: Li
   throw new DocketError(
     'conflict',
     `${ticket.id} is held by the running session ${describeHolder(store, ticket.id, holder.sessionId, live)}: ` +
-      'leave it a note with docket comment; --force only if the user asked you to take it over',
+      'leave it a note with docket comment; docket claim --force only if the user asked you to take it over',
   );
 }
 
