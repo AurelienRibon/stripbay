@@ -1,4 +1,13 @@
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agentClaim } from '../src/cli/claim';
@@ -252,14 +261,9 @@ export interface FakeGh {
 
 export function fakeGh(output: object | string, code = 0): FakeGh {
   const dir = tempDir();
-  const text = typeof output === 'string' ? output : JSON.stringify(output);
-  writeFileSync(join(dir, 'output'), text);
-  const stream = code === 0 ? '' : ' >&2';
-  writeFileSync(
-    join(dir, 'gh'),
-    `#!/bin/sh\nprintf '%s\\036' "$*" >> "${dir}/args"\npwd -P > "${dir}/cwd"\ncat "${dir}/output"${stream}\nexit ${code}\n`,
-  );
-  chmodSync(join(dir, 'gh'), 0o755);
+  writeFileSync(join(dir, 'output'), typeof output === 'string' ? output : JSON.stringify(output));
+  writeFileSync(join(dir, 'code'), `${code}\n`);
+  linkScript(join(dir, 'gh'), GH);
   const logged = (name: string) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : '');
   return {
     binary: join(dir, 'gh'),
@@ -267,6 +271,31 @@ export function fakeGh(output: object | string, code = 0): FakeGh {
     cwd: () => logged('cwd').trim(),
   };
 }
+
+const GH = `#!/bin/sh
+dir="\${0%/*}"
+printf '%s\\036' "$*" >> "$dir/args"
+pwd -P > "$dir/cwd"
+read -r code < "$dir/code"
+if [ "$code" = 0 ]; then cat "$dir/output"; else cat "$dir/output" >&2; fi
+exit "$code"
+`;
+
+// Makes `path` run the shell script, which finds the folder it is called from in "${0%/*}". Each script is
+// one file, linked from every path: macOS checks a new executable before its first run, which takes longer
+// than the run itself.
+export function linkScript(path: string, script: string): void {
+  let file = SCRIPTS.get(script);
+  if (!file) {
+    file = join(tempDir(), 'script');
+    writeFileSync(file, script);
+    chmodSync(file, 0o755);
+    SCRIPTS.set(script, file);
+  }
+  symlinkSync(file, path);
+}
+
+const SCRIPTS = new Map<string, string>();
 
 // Runs the CLI in a child process against the given data dir, as the user unless a session id is given.
 export async function runCli(

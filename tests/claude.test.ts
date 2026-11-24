@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { chmodSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sessionSettings } from '../src/claude/session-settings';
 import { claudeLauncher } from '../src/claude/launcher';
 import { isAlive } from '../src/core/live';
 import type { LaunchRequest } from '../src/core/launch';
-import { tempDir } from './helpers';
+import { linkScript, tempDir } from './helpers';
 
 const SESSION = 'ab12cd34-0000-4000-8000-000000000000';
 const SERVER = 'http://127.0.0.1:7878';
@@ -24,14 +24,12 @@ function fakeClaude(output: string, code = 0): string {
   writeFileSync(join(dir, 'agents'), JSON.stringify(AGENTS));
   writeFileSync(join(dir, 'output'), output);
   writeFileSync(join(dir, 'code'), `${code}\n`);
-  symlinkSync(CLAUDE, join(dir, 'claude'));
+  linkScript(join(dir, 'claude'), CLAUDE);
   process.env.DOCKET_CLAUDE = join(dir, 'claude');
   return dir;
 }
 
-// One script that every test links to from its own folder, where it finds its files: macOS checks each new
-// executable before its first run, which takes longer than the run itself.
-const CLAUDE = executable(`#!/bin/sh
+const CLAUDE = `#!/bin/sh
 dir="\${0%/*}"
 printf '%s\n' "$*" >> "$dir/args"
 pwd -P >> "$dir/cwd"
@@ -40,7 +38,7 @@ if [ "$1" = agents ]; then cat "$dir/agents"; exit 0; fi
 read -r code < "$dir/code"
 if [ "$code" = 0 ]; then cat "$dir/output"; else cat "$dir/output" >&2; fi
 exit "$code"
-`);
+`;
 
 function request(instructions = ''): LaunchRequest {
   const cwd = realpathSync(tempDir());
@@ -150,11 +148,4 @@ describe('claude', () => {
 function restore(name: string, value: string | undefined): void {
   if (value === undefined) delete process.env[name];
   else process.env[name] = value;
-}
-
-function executable(script: string): string {
-  const path = join(tempDir(), 'script');
-  writeFileSync(path, script);
-  chmodSync(path, 0o755);
-  return path;
 }
