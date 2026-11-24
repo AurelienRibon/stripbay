@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agentClaim } from '../src/cli/claim';
@@ -32,6 +32,7 @@ export interface CliResult {
 }
 
 export function tempDir(): string {
+  mkdirSync(RUN_DIR, { recursive: true }); // removed after each run, and --rerun-each runs again
   return mkdtempSync(join(RUN_DIR, 'test-'));
 }
 
