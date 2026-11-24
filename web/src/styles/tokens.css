@@ -68,6 +68,7 @@
   --teal-soft: light-dark(#e6f4f7, #15262b);
   --blue: light-dark(#2f55d4, #8da6ff);
   --blue-soft: light-dark(#ebf0ff, #1d2440);
+  --pr-link: light-dark(#0969da, #4493f8); /* GitHub's own link blue, for a pull request */
   --claude: light-dark(#c8613f, #e08a6c);
   --claude-soft: light-dark(#fbeee8, #2e1f1a);
 
