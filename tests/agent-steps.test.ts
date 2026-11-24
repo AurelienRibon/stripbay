@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { readSteps, ticketActivity } from '../src/core/agent-steps';
+import { readBackgroundShells } from '../src/core/background-shells';
 import { USER } from '../src/core/context';
 import { addEntry } from '../src/core/journal';
 import { createTicket } from '../src/core/tickets';
@@ -87,11 +88,106 @@ describe('agent steps', () => {
       steps: [{ label: 'Run the tests', endedAt: null }],
     });
     expect(ticketActivity(store, id, 's1', liveMap(), projects)).toBeNull();
+    expect(
+      ticketActivity(store, id, 's1', liveMap({ sessionId: 's1', cwd: CWD, status: 'shell' }), projects),
+    ).toMatchObject({ shells: [] });
     expect(() => ticketActivity(store, id, 'elsewhere', live, projects)).toThrow(
       `No session elsewhere worked on ${id}`,
     );
   });
 });
+
+describe('background shells', () => {
+  const started = [
+    tool('t0', 'Bash', { command: 'bun run regen', description: 'Re-decode the 31 days' }, '10:00:00'),
+    backgrounded('t0', 'b0', '10:00:01'),
+    tool('t1', 'Bash', { command: 'bun run dev\n--port 7900' }, '10:00:02'),
+    backgrounded('t1', 'b1', '10:00:03'),
+    tool('t2', 'Monitor', { command: 'tail -f regen.log', description: 'Days done' }, '10:00:04'),
+    result('t2', '10:00:05'),
+  ];
+
+  test('list the commands sent to the background that still run, with what they do and since when', () => {
+    expect(readBackgroundShells(transcript(started), PROCESS_START)).toEqual([
+      { id: 'b0', label: 'Re-decode the 31 days', at: at('10:00:00') },
+      { id: 'b1', label: 'bun run dev', at: at('10:00:02') },
+    ]);
+  });
+
+  test('drop a command notified over, wherever the notification lands, or stopped', () => {
+    const monitorEvent = queued(notice('<task-id>b0</task-id>\n<summary>Monitor event</summary>'), '10:01:00');
+    expect(ids([...started, monitorEvent])).toEqual(['b0', 'b1']);
+    expect(ids([...started, queued(over('b0', 'completed'), '10:02:00')])).toEqual(['b1']);
+    const delivered = { type: 'attachment', attachment: { type: 'queued_command', prompt: over('b1', 'failed') } };
+    expect(ids([...started, { ...delivered, timestamp: at('10:02:00') }])).toEqual(['b0']);
+    const prompt = {
+      type: 'user',
+      timestamp: at('10:02:00'),
+      message: { role: 'user', content: over('b0', 'killed') },
+    };
+    expect(ids([...started, prompt])).toEqual(['b1']);
+    const stop = {
+      ...result('t3', '10:03:00'),
+      toolUseResult: { message: 'Successfully stopped task: b1', task_id: 'b1' },
+    };
+    expect(ids([...started, tool('t3', 'TaskStop', { task_id: 'b1' }, '10:02:59'), stop])).toEqual(['b0']);
+  });
+
+  test('skip a command started before the process, gone with it', () => {
+    expect(readBackgroundShells(transcript(started), at('10:00:01')).map((shell) => shell.id)).toEqual(['b1']);
+  });
+
+  test('read back to the start of the process, past a bulky end', () => {
+    const start = { type: 'user', timestamp: at('09:59:00'), message: { role: 'user', content: 'Work on STOIC-1' } };
+    const bulky = { type: 'attachment', attachment: { type: 'note', content: 'x'.repeat(200_000) } };
+    expect(ids([start, ...started, bulky])).toEqual(['b0', 'b1']);
+    expect(readBackgroundShells(join(tempDir(), 'missing.jsonl'), PROCESS_START)).toEqual([]);
+  });
+
+  test('read them for the ticker only while Claude Code says a background command runs', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s1'));
+    const projects = join(tempDir(), 'projects');
+    write(transcriptPath(projects, 's1', CWD), started);
+    const activity = (status: string) =>
+      ticketActivity(
+        store,
+        id,
+        's1',
+        liveMap({ sessionId: 's1', cwd: CWD, status, startedAt: PROCESS_START }),
+        projects,
+      );
+    expect(activity('shell')?.shells.map((shell) => shell.id)).toEqual(['b0', 'b1']);
+    expect(activity('busy')?.shells).toEqual([]);
+  });
+});
+
+// Long before any record of the tests.
+const PROCESS_START = '2026-11-13T00:00:00.000Z';
+
+function ids(records: object[]): string[] {
+  return readBackgroundShells(transcript(records), PROCESS_START).map((shell) => shell.id);
+}
+
+// The result of a command sent to the background: the id of its task.
+function backgrounded(toolUseId: string, taskId: string, time: string): object {
+  return { ...result(toolUseId, time), toolUseResult: { stdout: '', backgroundTaskId: taskId } };
+}
+
+// A notification Claude Code queues for the session.
+function queued(text: string, time: string): object {
+  return { type: 'queue-operation', operation: 'enqueue', timestamp: at(time), content: text };
+}
+
+// The notification of a task over.
+function over(taskId: string, status: string): string {
+  return notice(`<task-id>${taskId}</task-id>\n<status>${status}</status>`);
+}
+
+function notice(inner: string): string {
+  return `<task-notification>\n${inner}\n</task-notification>`;
+}
 
 function transcript(records: object[]): string {
   const path = join(tempDir(), 'projects', '-repo', 's.jsonl');

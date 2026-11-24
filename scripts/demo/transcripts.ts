@@ -6,6 +6,7 @@ import { transcriptPath } from '../../src/core/transcript-tail';
 import type { Store } from '../../src/core/db';
 import type { AgentSetup } from '../../src/core/types';
 import { isRecord } from '../../src/core/validate';
+import type { DemoCommand } from './tickets';
 
 // Claude Code transcripts of the demo sessions, for the conversation panel. Each one is told from the
 // session's own journal: it reads the ticket, digs, then says and logs each step it logged, and gets woken
@@ -48,6 +49,7 @@ export interface DemoSetup extends AgentSetup {
 
 // `busy`: the sessions working on a turn right now, whose last tool has no result yet. `woken`: those working
 // on a turn a notification just opened, after a rest. `setups`: what each running session answers with. `stoppedOn`: the API error the last turn of a session ended on.
+// `background`: what a session left running in the background.
 export function writeTranscripts(
   store: Store,
   projectsDir: string,
@@ -55,6 +57,7 @@ export function writeTranscripts(
   woken: Set<string>,
   setups: Map<string, DemoSetup>,
   stoppedOn: Map<string, string>,
+  background: Map<string, DemoCommand>,
 ): void {
   const sessions = store.db
     .query<SessionRow, []>(
@@ -68,7 +71,7 @@ export function writeTranscripts(
     const setup = setups.get(id);
     const records = closeTurns(
       [
-        ...transcript(store, session, busy.has(id), woken.has(id)).map((record, index) =>
+        ...transcript(store, session, busy.has(id), woken.has(id), background.get(id)).map((record, index) =>
           answeredWith(record, setup, (setup?.context ?? FIRST_CONTEXT) + index * RECORD_TOKENS),
         ),
         ...outage(session, stoppedOn.get(id)),
@@ -117,7 +120,13 @@ function outage(session: SessionRow, error: string | undefined): JsonRecord[] {
   return [notification(at, 'Monitor expired after 30m with no events delivered'), apiError(at + 1_000, error)];
 }
 
-function transcript(store: Store, session: SessionRow, busy: boolean, woken: boolean): JsonRecord[] {
+function transcript(
+  store: Store,
+  session: SessionRow,
+  busy: boolean,
+  woken: boolean,
+  background: DemoCommand | undefined,
+): JsonRecord[] {
   const id = session.ticket_id;
   const start = Date.parse(session.first_seen_at) - 3 * MINUTE;
   const events = store.db
@@ -154,6 +163,7 @@ function transcript(store: Store, session: SessionRow, busy: boolean, woken: boo
     ),
     ...events.flatMap((event) => eventRecords(id, event, session.session_id)),
   ];
+  if (background) records.push(...backgroundCommand(Date.parse(session.last_seen_at) + MINUTE, background));
   if (busy) records.push(...lastMinutes(session.cwd));
   if (woken) records.push(notification(Date.now() - 20_000, 'Background command "Build the app" completed'));
   return records;
@@ -191,6 +201,17 @@ function lastMinutes(cwd: string): JsonRecord[] {
     ),
     ...tool(now - MINUTE, 'Bash', { command: 'bun test', description: 'Run the test suite' }, null),
   ];
+}
+
+// A command sent to the background: its result holds the id of its task, and nothing tells it ended.
+function backgroundCommand(at: number, { command, description }: DemoCommand): JsonRecord[] {
+  const taskId = `b${at.toString(36)}`;
+  const input = { command, description, run_in_background: true };
+  return tool(at, 'Bash', input, `Command running in background with ID: ${taskId}.`).map((record) =>
+    record.type === 'user'
+      ? { ...record, toolUseResult: { stdout: '', stderr: '', backgroundTaskId: taskId } }
+      : record,
+  );
 }
 
 // What the session wrote on the ticket it also said, then logged; the owner's words woke it up.

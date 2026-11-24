@@ -1,8 +1,9 @@
+import { readBackgroundShells } from './background-shells';
 import { claudeProjectsDir } from './config';
 import { blocksOf, parseRecord, toolSummary, type JsonRecord } from './conversation';
 import type { Store } from './db';
 import { DocketError } from './errors';
-import type { LiveMap } from './live';
+import { SHELL, type LiveMap } from './live';
 import { workedOn } from './sessions';
 import { getTicket } from './tickets';
 import { readFromEnd, transcriptPath } from './transcript-tail';
@@ -48,10 +49,13 @@ export function ticketActivity(
   }
   const session = live.get(sessionId);
   if (!session) return null;
+  const path = transcriptPath(projectsDir, sessionId, session.cwd);
   return {
     status: session.status,
     apiError: session.apiError,
-    ...readSteps(transcriptPath(projectsDir, sessionId, session.cwd)),
+    ...readSteps(path),
+    // Claude Code says something runs in the background, the transcript says what.
+    shells: session.status === SHELL ? readBackgroundShells(path, session.startedAt) : [],
   };
 }
 

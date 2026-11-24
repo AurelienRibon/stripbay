@@ -45,7 +45,7 @@ const ICONS: Record<TickerIcon, Component> = {
       :class="['line', line.tone ?? 'past', `icon-${line.icon}`, { failed: line.failed }]"
       :style="{ '--age': lines.length - 1 - index }"
     >
-      <span v-if="line.tone === 'working'" class="spinner" />
+      <span v-if="line.tone === 'working' || line.tone === 'background'" class="spinner" />
       <component :is="ICONS[line.icon]" v-else class="icon" />
       <span class="label truncate" v-tooltip="line.label">{{ line.label }}</span>
       <span class="time">{{ line.time }}</span>
@@ -123,7 +123,8 @@ const ICONS: Record<TickerIcon, Component> = {
   color: var(--red);
 }
 
-.idle .label {
+.idle .label,
+.background .label {
   color: var(--ink-2);
   font-weight: 500;
 }
@@ -145,6 +146,13 @@ const ICONS: Record<TickerIcon, Component> = {
   border-top-color: var(--claude);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
+}
+
+/* A command the agent left running: turning, slower and quieter than the agent at work. */
+.background .spinner {
+  border-color: color-mix(in srgb, var(--ink-3) 25%, transparent);
+  border-top-color: var(--ink-3);
+  animation-duration: 1.6s;
 }
 
 .tick-enter-from {

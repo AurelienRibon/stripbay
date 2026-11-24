@@ -8,19 +8,19 @@ import TickerLines from './TickerLines.vue';
 
 // The ticker at the bottom of the timeline, again in the card of the agent at work: the right column stays in view,
 // so what the agent does shows from anywhere on the ticket. A click takes the owner down to the original, by the
-// comment box, and follows from there. Only while the agent is in a turn: idle or stopped on an error, the card
-// says it already. It folds in and away, so the actions under it glide.
+// comment box, and follows from there. Only while the agent is in a turn, or runs a command in the background: idle or
+// stopped on an error, the card says it already. It folds in and away, so the actions under it glide.
 const { lines, goToEnd } = useAgentTicker();
-const inTurn = computed(() => {
+const shown = computed(() => {
   const tone = lines.value.at(-1)?.tone;
-  return tone === 'working' || tone === 'waiting';
+  return tone === 'working' || tone === 'waiting' || tone === 'background';
 });
 </script>
 
 <template>
   <Transition :css="false" @enter="unfold" @leave="foldAway">
     <button
-      v-if="inTurn"
+      v-if="shown"
       type="button"
       class="card-ticker"
       aria-keyshortcuts="Meta+ArrowDown"
