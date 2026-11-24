@@ -328,10 +328,11 @@ again. `$DOCKET_CLAUDE` overrides the `claude` binary.
 
 While an agent is at work on a ticket, a ticker at the bottom of its timeline says what it does now: the step
 it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before
-it, with their times, or that it waits for you, stopped on an error or sits idle. The page reads them from the end of
-the session's transcript every 2 seconds: the agent reports nothing for it. The ticker follows the session's turns: woken
-up after a rest, it starts over with the new turn; resting, it keeps the steps of its last turn until anything else
-happens on the ticket.
+it, with their times, or that it waits for you, stopped on an error or sits idle. Sitting there with commands it left
+running in the background (a long job it waits on, a server), it shows them instead of idle, its card too. The page
+reads them from the end of the session's transcript every 2 seconds: the agent reports nothing for it. The ticker
+follows the session's turns: woken up after a rest, it starts over with the new turn; resting, it keeps the steps of
+its last turn until anything else happens on the ticket.
 The agent at work is the running session that holds the ticket in `doing`, else the one listening on it:
 woken up to fix a blocked merge, a red CI or a review, it works without taking the ticket back. A session that holds
 another ticket in `doing` works there, and shows there only.
