@@ -5,7 +5,7 @@ import { slugify } from './branch-name';
 import { DOCKET, USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent, type EventInput } from './events';
-import { tagChangeTitle, tagNames } from './tag-rules';
+import { inAppOrder, tagChangeTitle, tagNames } from './tag-rules';
 import { changeStatus, getTicket } from './tickets';
 import type { App, Author, NewTicket, Priority, Ticket, TicketType } from './types';
 import { parseStringList } from './validate';
@@ -183,8 +183,7 @@ function setIfUntouched(store: Store, typed: Ticket, column: 'type' | 'priority'
 // Only the app's tags, on a ticket that still has none: a choice of its creator or the owner stands.
 function tag(store: Store, typed: Ticket, tags: string[], at: string): boolean {
   if (typed.tags.length) return false;
-  const allowed = new Set(getApp(store, typed.app).tags.map((tag) => tag.name));
-  const picked = tagNames(tags).filter((name) => allowed.has(name));
+  const picked = inAppOrder(tagNames(tags), getApp(store, typed.app).tags);
   if (!picked.length) return false;
   const { changes } = store.db
     .query(`UPDATE tickets SET tags = ? WHERE id = ? AND tags = '[]'`)

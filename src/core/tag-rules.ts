@@ -55,6 +55,11 @@ export function tagNames(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim().toLowerCase()).filter(Boolean))];
 }
 
+// The tags named that the app has, in its order: tickets with the same tags show them the same way.
+export function inAppOrder(names: string[], appTags: AppTag[]): string[] {
+  return appTags.map((tag) => tag.name).filter((name) => names.includes(name));
+}
+
 // Timeline title of a tag change, parsed back by the web UI: "Tags: none → health, live".
 export function tagChangeTitle(before: string[], after: string[]): string {
   return `${TAG_CHANGE_PREFIX}${tagList(before)} → ${tagList(after)}`;

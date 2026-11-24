@@ -202,6 +202,17 @@ describe('apps', () => {
     });
   });
 
+  test('reorder the tags of their tickets with theirs, quietly', () => {
+    const store = openStore(tempDir());
+    createApp(store, { key: 'stoic', name: 'STOIC', prefix: 'STOIC', tags: ['ingest', 'pitch', 'live'] });
+    const { id, updatedAt } = createTicket(store, { app: 'stoic', title: 't', tags: ['pitch', 'ingest'] }, USER);
+    expect(getTicket(store, id).tags).toEqual(['ingest', 'pitch']);
+
+    updateApp(store, 'stoic', { tags: [{ name: 'live' }, { name: 'pitch' }, { name: 'ingest' }] });
+    expect(getTicket(store, id)).toMatchObject({ tags: ['pitch', 'ingest'], updatedAt });
+    expect(getTicketDetail(store, id, NO_LIVE).events).toHaveLength(1);
+  });
+
   test('know their repository from the pull request linked last', () => {
     const store = testStore();
     createApp(store, { key: 'other', name: 'Other', prefix: 'OT' });
