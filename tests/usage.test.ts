@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeUsageReader } from '../src/claude/usage';
 import { listJournal } from '../src/core/docket-journal';
@@ -7,7 +7,7 @@ import type { ClaudeUsage, JournalPage } from '../src/core/types';
 import type { ChangeHub } from '../src/server/changes';
 import { startServer } from '../src/server/main';
 import { usageState, watchUsage } from '../src/server/usage';
-import { tempDir, testStore } from './helpers';
+import { linkScript, tempDir, testStore, until } from './helpers';
 
 const RESET = '2026-11-19T12:00:00.198516+00:00';
 const USAGE: ClaudeUsage = {
@@ -87,9 +87,10 @@ describe('the usage on the server', () => {
       if (next instanceof Error) throw next;
       return next;
     };
-    const watch = watchUsage(store, read, changes, () => {}, 20);
+    let runs = 0;
+    const watch = watchUsage(store, read, changes, () => runs++, 5);
     try {
-      await Bun.sleep(90);
+      await until(() => runs >= 4); // a reading after the failed one
       expect(watch.latest()).toEqual(USAGE);
       expect(notified).toBe(1);
       const problems = listJournal(store, { problemsOnly: true, source: 'usage', limit: 5 });
@@ -128,21 +129,21 @@ describe('the usage on the server', () => {
 function fakeClaude(output: string, code = 0): string {
   const dir = tempDir();
   writeFileSync(join(dir, 'output'), output);
-  const stream = code === 0 ? '' : ' >&2';
-  writeFileSync(
-    join(dir, 'claude'),
-    `#!/bin/sh
-echo "$@" >> "${dir}/args"
-cat > "${dir}/stdin"
-echo "key=$ANTHROPIC_API_KEY" >> "${dir}/env"
-cat "${dir}/output"${stream}
-exit ${code}
-`,
-  );
-  chmodSync(join(dir, 'claude'), 0o755);
+  writeFileSync(join(dir, 'code'), `${code}\n`);
+  linkScript(join(dir, 'claude'), CLAUDE);
   process.env.DOCKET_CLAUDE = join(dir, 'claude');
   return dir;
 }
+
+const CLAUDE = `#!/bin/sh
+dir="\${0%/*}"
+echo "$@" >> "$dir/args"
+cat > "$dir/stdin"
+echo "key=$ANTHROPIC_API_KEY" >> "$dir/env"
+read -r code < "$dir/code"
+if [ "$code" = 0 ]; then cat "$dir/output"; else cat "$dir/output" >&2; fi
+exit "$code"
+`;
 
 function answer(response: object): string {
   return JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: 'usage', response } });

@@ -10,6 +10,8 @@ import type { ChangeHub } from './changes';
 import { isInside, stopProcessesIn } from './processes';
 
 export const TIDY_EVERY_MS = 60_000;
+
+export type FolderStopper = (folder: string) => Promise<unknown>;
 // Each one may read GitHub and talk to origin: a backlog is worked through over a few minutes.
 const PER_SWEEP = 5;
 
@@ -50,8 +52,14 @@ export function tidyFinishedWork(
 
 // One round, of a few pull requests at most: one left for later, a session still in its worktree, is not
 // counted. A pull request GitHub could not be read for is added to `unreadable` and left alone from then on.
-// Returns whether any was tidied up after.
-export async function tidyOnce(store: Store, host: PrHost, live: LiveMap, unreadable: Set<string>): Promise<boolean> {
+// What still runs in a worktree is stopped with `stopIn` before it goes. Returns whether any was tidied up after.
+export async function tidyOnce(
+  store: Store,
+  host: PrHost,
+  live: LiveMap,
+  unreadable: Set<string>,
+  stopIn: FolderStopper = stopProcessesIn,
+): Promise<boolean> {
   let tidied = 0;
   for (const pr of prsToTidy(store, live)) {
     if (tidied === PER_SWEEP) break;
@@ -59,7 +67,7 @@ export async function tidyOnce(store: Store, host: PrHost, live: LiveMap, unread
     const ref = parsePrUrl(pr.url);
     const known = ref && (await withHead(store, host, ref, pr).catch(() => null));
     if (!ref || !known) unreadable.add(pr.url);
-    else if (await tidyPr(store, ref, known, live)) tidied += 1;
+    else if (await tidyPr(store, ref, known, live, stopIn)) tidied += 1;
   }
   return tidied > 0;
 }
@@ -75,7 +83,7 @@ async function withHead(store: Store, host: PrHost, ref: PrRef, pr: PrToTidy): P
 // False when a session still sits in the worktree: it is left for a later round. What git refuses stays, with
 // its reason. A branch that is not named after a ticket of the pull request (develop, a fork's main) is not
 // work Docket knows: nothing of it is touched.
-async function tidyPr(store: Store, ref: PrRef, pr: PrToTidy, live: LiveMap): Promise<boolean> {
+async function tidyPr(store: Store, ref: PrRef, pr: PrToTidy, live: LiveMap, stopIn: FolderStopper): Promise<boolean> {
   const tidied: Tidied = { removed: [], kept: [] };
   const branch = pr.headBranch ?? '';
   const folders = pr.ticketIds.some((id) => isOwnName(branch, id.toLowerCase())) ? pr.folders : [];
@@ -86,7 +94,7 @@ async function tidyPr(store: Store, ref: PrRef, pr: PrToTidy, live: LiveMap): Pr
     try {
       const why = await whyKeep(work, pr.head, !pr.merged);
       if (why) tidied.kept.push(why);
-      else tidied.removed.push(...(await remove(work, pr)));
+      else tidied.removed.push(...(await remove(work, pr, stopIn)));
     } catch (error) {
       tidied.kept.push(error instanceof Error ? error.message : String(error));
     }
@@ -95,8 +103,8 @@ async function tidyPr(store: Store, ref: PrRef, pr: PrToTidy, live: LiveMap): Pr
   return true;
 }
 
-async function remove(work: BranchWork, pr: PrToTidy): Promise<string[]> {
-  if (work.worktree) await stopProcessesIn(work.worktree);
+async function remove(work: BranchWork, pr: PrToTidy, stopIn: FolderStopper): Promise<string[]> {
+  if (work.worktree) await stopIn(work.worktree);
   return removeBranchWork(work, pr.head, !pr.merged);
 }
 

@@ -6,7 +6,7 @@ import { addEntry } from '../src/core/journal';
 import { listened, listeningSince, startListening, stopListening } from '../src/core/listeners';
 import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import { watchListeners } from '../src/server/listeners';
-import { agent, liveMap, NO_LIVE, testStore } from './helpers';
+import { agent, liveMap, NO_LIVE, testStore, until } from './helpers';
 
 describe('claim', () => {
   test('moves the ticket to doing and records the session', () => {
@@ -166,12 +166,13 @@ describe('the server', () => {
     startListening(store, [id], 's1', listener.pid, nowIso());
     let told = 0;
     const hub = { subscribe: () => () => true, notify: () => void told++, stop: () => {} };
-    const stop = watchListeners(store, hub, 20);
-    await Bun.sleep(100);
+    const stop = watchListeners(store, hub, 5);
+    await Bun.sleep(25);
     expect(told).toBe(0);
     listener.kill('SIGKILL');
     await listener.exited;
-    await Bun.sleep(100);
+    await until(() => told > 0);
+    await Bun.sleep(25); // told once, not at each look
     stop();
     expect(told).toBe(1);
   });
