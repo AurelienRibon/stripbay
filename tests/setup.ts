@@ -1,5 +1,6 @@
-import { afterAll } from 'bun:test';
-import { removeTempDirs } from './helpers';
+import { removeFinishedRuns, tempDir } from './helpers';
 
-// Preloaded by bunfig.toml: runs once, after the last test of the run.
-afterAll(removeTempDirs);
+// Preloaded by bunfig.toml, once per run.
+removeFinishedRuns();
+// No Claude Code session of the owner reaches the tests: a test that wants one writes it there.
+process.env.CLAUDE_CONFIG_DIR = tempDir();

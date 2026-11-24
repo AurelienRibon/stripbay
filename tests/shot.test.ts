@@ -43,9 +43,11 @@ describe.skipIf(!hasBrowser())('docket shot', () => {
     const dir = realpathSync(tempDir());
     try {
       const url = `127.0.0.1:${server.port}/`;
-      const viewport = await runCli(dir, ['shot', url, 'view.png', '--size', '400x300', '--wait', '0']);
+      const [viewport, full] = await Promise.all([
+        runCli(dir, ['shot', url, 'view.png', '--size', '400x300', '--wait', '0']),
+        runCli(dir, ['shot', url, 'shots/full.png', '--size', '400x300', '--full', '--dark', '--wait', '0']),
+      ]);
       expect(viewport.stdout).toBe(`Saved ${join(dir, 'view.png')} (400x300)\n`);
-      const full = await runCli(dir, ['shot', url, 'shots/full.png', '--size', '400x300', '--full', '--dark']);
       expect(full.stdout).toBe(`Saved ${join(dir, 'shots/full.png')} (400x1500)\n`);
     } finally {
       await server.stop(true);

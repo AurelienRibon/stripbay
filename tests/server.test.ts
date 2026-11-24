@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { request } from 'node:http';
 import { updateApp } from '../src/core/apps';
-import type { Store } from '../src/core/db';
+import { USER } from '../src/core/context';
+import { nowIso, openStore, writeTx, type Store } from '../src/core/db';
 import { listJournal, recordJournal } from '../src/core/docket-journal';
 import type { CallExplainer } from '../src/core/explain';
 import { addEntry } from '../src/core/journal';
+import { linkPr } from '../src/core/prs';
 import type { TicketDraft, TicketRewriter } from '../src/core/rewrite';
 import type {
   App,
@@ -27,12 +29,14 @@ import { push, repos } from './repos';
 const prHost = fakePrHost();
 const launcher = fakeLauncher();
 let store: Store;
+let cli: Store; // a connection of its own, as a CLI process has: the server finds its writes the same way
 let webDist: string;
 let server: RunningServer;
 let base: string;
 
 beforeAll(() => {
   store = testStore();
+  cli = openStore(store.home);
   webDist = tempDir();
   mkdirSync(join(webDist, 'assets'));
   writeFileSync(join(webDist, 'index.html'), '<div id="app"></div>');
@@ -46,6 +50,7 @@ beforeAll(() => {
     prHost,
     launcher,
     namer: async () => 'for-an-agent',
+    changesEveryMs: 10,
   });
   base = `http://127.0.0.1:${server.port}`;
 });
@@ -399,7 +404,7 @@ describe('HTTP API', () => {
     const url = 'https://github.com/acme/stoic/pull/31';
     prHost.set(url, { checks: 'pending', title: 'Fix the chart' });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'With a PR' });
-    await handOver(id, url, 's1');
+    handOver(id, url, 's1');
 
     const refreshed = await api<TicketDetail>('POST', `/api/tickets/${id}/prs/refresh`);
     expect(refreshed.prs).toMatchObject([{ number: 31, title: 'Fix the chart', state: 'open', checks: 'pending' }]);
@@ -424,7 +429,7 @@ describe('HTTP API', () => {
     const next = 'https://github.com/acme/stoic/pull/32';
     prHost.set(next, {});
     const second = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Merged on approval' });
-    await handOver(second.id, next, 's1');
+    handOver(second.id, next, 's1');
     await api('PATCH', `/api/tickets/${second.id}`, { status: 'done' });
     const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
     expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
@@ -432,7 +437,7 @@ describe('HTTP API', () => {
     const followed = 'https://github.com/acme/stoic/pull/35';
     prHost.set(followed, {});
     const third = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Merged to follow up' });
-    await handOver(third.id, followed, 's1');
+    handOver(third.id, followed, 's1');
     await api('PATCH', `/api/tickets/${third.id}`, { status: 'doing', approve: true });
     const following = await waitForTicket(third.id, (ticket) => ticket.prs[0]?.state === 'merged');
     expect(following.status).toBe('doing');
@@ -461,7 +466,7 @@ describe('HTTP API', () => {
     const url = 'https://github.com/acme/stoic/pull/40';
     prHost.set(url, {});
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Pulled once merged' });
-    await handOver(id, url, 's1');
+    handOver(id, url, 's1');
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
     const pulled = () => listJournal(store, { source: 'checkouts', limit: 1 })[0]?.title;
     for (let attempt = 0; attempt < 100 && !pulled(); attempt++) await Bun.sleep(20);
@@ -473,7 +478,7 @@ describe('HTTP API', () => {
     const url = 'https://github.com/acme/stoic/pull/33';
     prHost.set(url, {});
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Bad idea' });
-    await handOver(id, url, 's1');
+    handOver(id, url, 's1');
     await api('PATCH', `/api/tickets/${id}`, { status: 'dropped' });
     const closed = await waitForTicket(id, (ticket) => ticket.prs[0]?.state === 'closed');
     expect(closed.status).toBe('dropped');
@@ -658,7 +663,7 @@ describe('HTTP API', () => {
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Conflicting' });
     const launch = { model: 'claude-haiku-5-5', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
-    await handOver(id, url, sessionId);
+    handOver(id, url, sessionId);
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
     const resumed = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.title === 'Fixing PR #34: conflict');
     expect(resumed.events.slice(-3).map(({ author, title }) => [author, title])).toEqual([
@@ -789,7 +794,6 @@ describe('HTTP API', () => {
     const response = await fetch(`${base}/api/stream`, { signal: abort.signal });
     if (!response.body) throw new Error('No stream body');
     const received = readUntil(response.body, /event: version\ndata: \S+\n[^]*event: version\ndata: \S+\n/);
-    await Bun.sleep(50);
     writeFileSync(join(webDist, 'index.html'), '<div id="app"></div><script src="/assets/next.js"></script>');
     await api('PATCH', '/api/apps/stoic', { name: 'STOIC' }); // any write tells the open pages
     const versions = [...(await received).matchAll(/event: version\ndata: (\S+)/g)].map((match) => match[1]);
@@ -914,10 +918,12 @@ async function readUntil(stream: ReadableStream<Uint8Array>, marker: string | Re
   return text;
 }
 
-// An agent links the pull request it works in to the ticket, then hands the ticket over.
-async function handOver(id: string, url: string, sessionId: string | undefined): Promise<void> {
-  await runCli(store.home, ['pr', url, id], { sessionId });
-  await runCli(store.home, ['done', id, 'Shipped'], { sessionId });
+// An agent links the pull request it works in to the ticket, then hands the ticket over: what `docket pr` and
+// `docket done` write, run as runCli runs them.
+function handOver(id: string, url: string, sessionId: string | undefined): void {
+  const caller = sessionId === undefined ? USER : { ...agent(sessionId), cwd: realpathSync(store.home) };
+  writeTx(cli, () => linkPr(cli, id, url, caller, nowIso()));
+  addEntry(cli, id, { kind: 'summary', title: 'Shipped' }, caller);
 }
 
 // What Docket's journal says of a ticket, the latest first.

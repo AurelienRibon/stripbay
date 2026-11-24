@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agentClaim } from '../src/cli/claim';
@@ -9,7 +9,7 @@ import type { AgentCaller } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
 import { DocketError } from '../src/core/errors';
 import type { AgentLauncher, LaunchRequest, ResumeRequest } from '../src/core/launch';
-import { readLiveSessions, type LiveMap, type RunningSession } from '../src/core/live';
+import { isAlive, readLiveSessions, type LiveMap, type RunningSession } from '../src/core/live';
 import type { PrHost } from '../src/core/pr-sync';
 import type { PrSnapshot } from '../src/core/prs';
 
@@ -17,12 +17,16 @@ const CLI = join(import.meta.dir, '../src/cli/main.ts');
 
 export const NO_LIVE: LiveMap = new Map();
 
-// The folders of a run go in one folder, removed when it ends (tests/setup.ts): Bun reads the folders above the
-// one it starts in, and a system temp folder filled with them would slow down every process a test starts.
-const RUN_DIR = mkdtempSync(join(tmpdir(), 'docket-tests-'));
+// The folders of a run go in one folder of its own, removed by a later run once this one is over (tests/setup.ts):
+// Bun reads the folders above the one it starts in, and a system temp folder filled with test folders would slow
+// down every process a test starts.
+const RUN_DIR = mkdtempSync(join(tmpdir(), `docket-tests-${process.pid}-`));
 
-export function removeTempDirs(): void {
-  rmSync(RUN_DIR, { recursive: true, force: true });
+export function removeFinishedRuns(): void {
+  for (const name of readdirSync(tmpdir())) {
+    const pid = Number(/^docket-tests-(\d+)-/.exec(name)?.[1]);
+    if (pid && !isAlive(pid)) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+  }
 }
 
 export interface CliResult {
@@ -32,7 +36,6 @@ export interface CliResult {
 }
 
 export function tempDir(): string {
-  mkdirSync(RUN_DIR, { recursive: true }); // removed after each run, and --rerun-each runs again
   return mkdtempSync(join(RUN_DIR, 'test-'));
 }
 

@@ -609,7 +609,7 @@ describe('schema upgrade', () => {
     ]);
   });
 
-  test.each([1, 2, 3] as const)(
+  test.concurrent.each([1, 2, 3] as const)(
     'is applied once when several processes open a version %i database at once',
     async (version) => {
       const home = oldDatabase(version);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { chmodSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sessionSettings } from '../src/claude/session-settings';
 import { claudeLauncher } from '../src/claude/launcher';
@@ -23,22 +23,24 @@ function fakeClaude(output: string, code = 0): string {
   const dir = tempDir();
   writeFileSync(join(dir, 'agents'), JSON.stringify(AGENTS));
   writeFileSync(join(dir, 'output'), output);
-  const stream = code === 0 ? '' : ' >&2';
-  writeFileSync(
-    join(dir, 'claude'),
-    `#!/bin/sh
-printf '%s\n' "$*" >> "${dir}/args"
-pwd -P >> "${dir}/cwd"
-echo "key=$ANTHROPIC_API_KEY" >> "${dir}/env"
-if [ "$1" = agents ]; then cat "${dir}/agents"; exit 0; fi
-cat "${dir}/output"${stream}
-exit ${code}
-`,
-  );
-  chmodSync(join(dir, 'claude'), 0o755);
+  writeFileSync(join(dir, 'code'), `${code}\n`);
+  symlinkSync(CLAUDE, join(dir, 'claude'));
   process.env.DOCKET_CLAUDE = join(dir, 'claude');
   return dir;
 }
+
+// One script that every test links to from its own folder, where it finds its files: macOS checks each new
+// executable before its first run, which takes longer than the run itself.
+const CLAUDE = executable(`#!/bin/sh
+dir="\${0%/*}"
+printf '%s\n' "$*" >> "$dir/args"
+pwd -P >> "$dir/cwd"
+echo "key=$ANTHROPIC_API_KEY" >> "$dir/env"
+if [ "$1" = agents ]; then cat "$dir/agents"; exit 0; fi
+read -r code < "$dir/code"
+if [ "$code" = 0 ]; then cat "$dir/output"; else cat "$dir/output" >&2; fi
+exit "$code"
+`);
 
 function request(instructions = ''): LaunchRequest {
   const cwd = realpathSync(tempDir());
@@ -102,7 +104,7 @@ describe('claude', () => {
     const dir = fakeClaude('stopped ab12cd34\n');
     // Claude Code answers before the process of the session exits.
     const session = Bun.spawn(['sleep', '30']);
-    setTimeout(() => session.kill(), 300);
+    setTimeout(() => session.kill(), 100);
     await claudeLauncher(SERVER).stop('ab12cd34', session.pid);
     expect(isAlive(session.pid)).toBe(false);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('stop ab12cd34\n');
@@ -124,8 +126,7 @@ describe('claude', () => {
     const dir = fakeClaude('note: this started a copy as ab12cd34\nbackgrounded · ab12cd34\n');
     const cwd = realpathSync(tempDir());
     const request = { sessionId: 'an-interactive-session', cwd, prompt: 'Listen again', instructions: 'Deploy' };
-    expect(claudeLauncher(SERVER).resume(request)).rejects.toThrow('started a copy of the session');
-    await Bun.sleep(200);
+    await expect(claudeLauncher(SERVER).resume(request)).rejects.toThrow('started a copy of the session');
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
       'agents --json --all\n--bg --resume an-interactive-session --permission-mode auto ' +
         `--settings ${sessionSettings(SERVER, 'Deploy')} -- Listen again\nagents --json\nrm ab12cd34\n`,
@@ -149,4 +150,11 @@ describe('claude', () => {
 function restore(name: string, value: string | undefined): void {
   if (value === undefined) delete process.env[name];
   else process.env[name] = value;
+}
+
+function executable(script: string): string {
+  const path = join(tempDir(), 'script');
+  writeFileSync(path, script);
+  chmodSync(path, 0o755);
+  return path;
 }
