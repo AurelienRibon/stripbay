@@ -99,7 +99,7 @@ describe('requests', () => {
   });
 });
 
-describe('docket request', () => {
+describe.concurrent('docket request', () => {
   test('raises the hand, says how to lower it, and lowers it', async () => {
     const store = testStore();
     const id = claimed(store, 'Replay 2022');
@@ -168,7 +168,7 @@ describe('docket request', () => {
 });
 
 // The owner may allow a request in the agent's session, where Docket does not see it.
-describe('an open request', () => {
+describe.concurrent('an open request', () => {
   test('is told again, with how to close it, each time the claim starts', async () => {
     const store = testStore();
     const id = claimed(store, 'Replay 2022');
