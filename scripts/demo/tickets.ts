@@ -34,6 +34,12 @@ export interface DemoSession {
   context?: number; // the tokens its context held before the steps its transcript tells, when it worked long
   stoppedOn?: string; // the API error its last turn ended on: it sits there until it is resumed
   woken?: true; // busy since a notification woke it up a moment ago, after a rest: nothing done yet
+  background?: DemoCommand; // what it left running in the background a minute after its last entry, still running
+}
+
+export interface DemoCommand {
+  command: string;
+  description: string;
 }
 
 export type Step =
@@ -124,6 +130,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     setup: { model: 'claude-opus-5-5', effort: 'xhigh' },
     context: 210_000,
     listening: true,
+    background: { command: 'bunx expo start --port 8081', description: 'Serve the Expo preview of the fix' },
   },
   'stoic-export': { name: 'stoic-pdf-export', app: 'stoic', branch: 'feat/pdf-export' },
   'stoic-android': {

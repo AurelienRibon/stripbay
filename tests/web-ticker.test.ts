@@ -58,6 +58,26 @@ describe('agent ticker', () => {
     ]);
   });
 
+  test('done with its turn, the commands it left running in the background are what goes on', () => {
+    const shells = [
+      { id: 'x', label: 'Re-decode the 31 days', at: iso(-2400) },
+      { id: 'c', label: 'Run the tests', at: iso(-190) }, // the step that started it, folded into the last line
+    ];
+    const sitting = { ...activity('shell', steps.slice(0, 3)), shells };
+    const lines = tickerLines(sitting, true, LONG_AGO, NOW);
+    expect(lines.map((line) => line.id)).toEqual(['a', 'b', 'background']);
+    expect(lines.at(-1)).toEqual({
+      id: 'background',
+      icon: 'command',
+      label: 'Background: Re-decode the 31 days, Run the tests',
+      time: 'for 40 min',
+      tone: 'background',
+      failed: false,
+    });
+    const error = { message: 'API Error: 529', at: iso(-30) };
+    expect(tickerLines({ ...sitting, apiError: error }, true, LONG_AGO, NOW).at(-1)?.tone).toBe('stalled');
+  });
+
   test('a message in the middle of a turn changes nothing', () => {
     const turn = { startedAt: iso(-500), endedAt: null };
     const lines = tickerLines(activity('busy', steps, turn), true, iso(-150), NOW);
@@ -115,7 +135,7 @@ describe('agent ticker', () => {
 });
 
 function activity(status: string, steps: AgentStep[], turn: AgentTurn = NO_TURN): SessionActivity {
-  return { status, apiError: null, steps, turn };
+  return { status, apiError: null, steps, turn, shells: [] };
 }
 
 // Seconds from NOW.

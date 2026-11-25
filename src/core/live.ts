@@ -11,9 +11,10 @@ export type RunningSession = Omit<LiveSession, 'ticketIds'>;
 
 // What Claude Code reports for a session working on a turn.
 export const BUSY = 'busy';
-// And for one that sits there, its turn over: with nothing running, or with a background command still running,
-// its claim to begin with.
-const SITTING: ReadonlySet<string> = new Set(['idle', 'shell']);
+// And for one that sits there, its turn over, with a background command still running: its claim to begin with.
+export const SHELL = 'shell';
+// Sitting there, with nothing running or with a background command.
+const SITTING: ReadonlySet<string> = new Set(['idle', SHELL]);
 
 // Running Claude Code sessions by session id.
 export type LiveMap = Map<string, RunningSession>;
@@ -96,6 +97,7 @@ function readSessionFile(path: string): SessionFile | null {
       name: typeof data.name === 'string' && data.name ? data.name : null,
       status: typeof data.status === 'string' ? data.status : 'unknown',
       jobId: typeof data.jobId === 'string' && data.jobId ? data.jobId : null,
+      startedAt: new Date(typeof data.startedAt === 'number' ? data.startedAt : 0).toISOString(),
       updatedAt: new Date(typeof data.updatedAt === 'number' ? data.updatedAt : 0).toISOString(),
     };
     return { session, procStart: typeof data.procStart === 'string' ? squash(data.procStart) : null };

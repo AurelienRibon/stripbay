@@ -72,6 +72,7 @@ export function liveMap(...sessions: Partial<RunningSession>[]): LiveMap {
         setup: null,
         context: null,
         apiError: null,
+        startedAt: new Date(0).toISOString(),
         updatedAt: new Date().toISOString(),
         ...session,
       };

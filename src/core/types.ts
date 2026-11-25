@@ -435,6 +435,14 @@ export interface SessionActivity {
   apiError: ApiError | null; // as on LiveState
   steps: AgentStep[]; // its last steps, oldest first
   turn: AgentTurn; // its latest turn
+  shells: BackgroundShell[]; // the commands it left running in the background, oldest first; only read while it sits
+}
+
+// A command a session runs in the background: it sits meanwhile, and wakes up when the command ends.
+export interface BackgroundShell {
+  id: string; // the tool call that started it, as AgentStep.id
+  label: string; // the description of the command, else its first line
+  at: string; // when it started
 }
 
 // A turn of a session: from the prompt or the notification that woke it up, until it rests.
@@ -471,6 +479,7 @@ export interface LiveSession {
   setup: AgentSetup | null; // as on LiveState
   context: number | null; // as on LiveState
   apiError: ApiError | null; // as on LiveState
+  startedAt: string; // when its process started: a background command of a process before it is gone
   updatedAt: string;
   ticketIds: string[];
 }
