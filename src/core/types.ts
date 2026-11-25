@@ -96,9 +96,6 @@ export interface AppWithCounts extends App {
   pullsUrl: string | null; // "https://github.com/<owner>/<repo>/pull", from its latest linked PR: #12 links there
 }
 
-// Accent colors offered for apps; a new app without a color gets the next one.
-export const APP_COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6'];
-
 // Body of POST /api/apps.
 export interface NewApp {
   key: string;

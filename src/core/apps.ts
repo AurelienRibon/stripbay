@@ -7,19 +7,12 @@ import { nowIso, referencesTo, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
 import { isListening } from './listeners';
+import { APP_COLORS, leastUsedColor } from './palette';
 import { parsePrUrl } from './pr-rules';
 import { MERGE_BLOCKED_SQL } from './prs';
 import { openRequestSql } from './requests';
 import { colorTags, inAppOrder, retagApp, tagChangeTitle, tagNames, type Retag } from './tag-rules';
-import {
-  APP_COLORS,
-  type App,
-  type AppPatch,
-  type AppTag,
-  type AppWithCounts,
-  type NewApp,
-  type TicketStatus,
-} from './types';
+import { type App, type AppPatch, type AppTag, type AppWithCounts, type NewApp, type TicketStatus } from './types';
 import { isRecord, parseStringList, requireText } from './validate';
 
 export function listApps(store: Store): App[] {
@@ -120,7 +113,10 @@ export function createApp(store: Store, input: NewApp): App {
   const prefix = checkPrefix(input.prefix);
   const key = checkKey(input.key);
   checkFree(store, key, prefix, null);
-  const appCount = store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM apps').get()?.n ?? 0;
+  const usedColors = store.db
+    .query<{ color: string }, []>('SELECT color FROM apps')
+    .all()
+    .map((row) => row.color);
   store.db
     .query(
       `INSERT INTO apps (key, name, prefix, color, paths, private, manual_merge, tags, agent_instructions, created_at)
@@ -130,7 +126,7 @@ export function createApp(store: Store, input: NewApp): App {
       key,
       requireText(input.name, 'App name'),
       prefix,
-      input.color === undefined ? (APP_COLORS[appCount % APP_COLORS.length] ?? '#6366f1') : checkColor(input.color),
+      input.color === undefined ? leastUsedColor(APP_COLORS, usedColors) : checkColor(input.color),
       JSON.stringify((input.paths ?? []).map(normalizePath)),
       input.private ? 1 : 0,
       input.manualMerge ? 1 : 0,
