@@ -3,7 +3,8 @@ import { X } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { retagApp } from '../../../src/core/tag-rules';
-import { APP_COLORS, type AppWithCounts, type TagEdit } from '../../../src/core/types';
+import { APP_COLORS, leastUsedColor } from '../../../src/core/palette';
+import type { AppWithCounts, TagEdit } from '../../../src/core/types';
 import { apps } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
@@ -93,7 +94,12 @@ function reset(): void {
   tab.value = 'general';
   name.value = app?.name ?? '';
   prefixInput.value = app?.prefix ?? null;
-  color.value = app?.color ?? APP_COLORS[(apps.data.value?.length ?? 0) % APP_COLORS.length] ?? '';
+  color.value =
+    app?.color ??
+    leastUsedColor(
+      APP_COLORS,
+      (apps.data.value ?? []).map((other) => other.color),
+    );
   paths.value = app?.paths.join('\n') ?? '';
   isPrivate.value = app?.private ?? false;
   manualMerge.value = app?.manualMerge ?? false;
