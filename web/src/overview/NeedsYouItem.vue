@@ -77,7 +77,7 @@ const MODES: Record<CallKind, { label: string; tone: Tone }> = {
       <MergeStatus :ticket-id="ticket.id" :prs="unmerged" />
     </div>
     <div v-else-if="pivot" class="pivot">
-      <p class="pivot-title"><RequestHeadline :request="pivot" /></p>
+      <p class="pivot-title"><RequestHeadline :request="pivot" links /></p>
       <DeniedCall v-if="pivot.denied" :request="pivot" />
       <MarkdownView v-else-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small class="pivot-body" />
       <div v-if="pivot.artifacts.length" class="thumbs">

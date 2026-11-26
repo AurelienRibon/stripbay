@@ -147,7 +147,10 @@ function connect(url: string): Promise<WebSocket> {
 
 async function stopBrowser(browser: Subprocess, profile: string): Promise<void> {
   browser.kill();
-  const exited = await Promise.race([browser.exited.then(() => true), Bun.sleep(EXIT_TIMEOUT_MS).then(() => false)]);
+  let timer: Timer | undefined;
+  const timedOut = new Promise<false>((resolve) => (timer = setTimeout(() => resolve(false), EXIT_TIMEOUT_MS)));
+  const exited = await Promise.race([browser.exited.then(() => true), timedOut]);
+  clearTimeout(timer); // or the process waits for it, long after the shot is saved
   if (!exited) {
     browser.kill('SIGKILL');
     await browser.exited;

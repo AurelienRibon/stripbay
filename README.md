@@ -62,8 +62,8 @@ browser builds can hang in headless mode on some macOS versions: the headless sh
 that hangs is killed after 20 seconds.
 
 A ticket belongs to the session that claimed it, while it is in `doing` and that session runs, or while that
-session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `done` and
-`status` are refused (`--force` overrides, for when the user asks for a takeover). The user is never refused. A value starting with `-` goes last, after the options and `--`:
+session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `done`,
+`status` and `pr` are refused (`docket claim --force` takes the ticket over, for when the user asks for it). The user is never refused. A value starting with `-` goes last, after the options and `--`:
 `docket add luck -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
@@ -89,11 +89,12 @@ minute on a ticket: each action is a notification, in the middle of its work too
   withdraw it.
 - An agent that needs the owner for one thing only (a command its sandbox refuses, a secret) and can go on with
   the rest makes a request (`docket request`): the ticket stays where it is and shows a raised hand, in the lists
-  and in Needs you. The owner handles it there, with a word or not, and the claim tells the agent. Or he lets the
-  agent do it from its session, and the agent closes its request itself (`--close`). Docket does not see that
-  approval, so it reminds the agent of its open requests, with the command that closes them, each time its claim
-  starts and after each of its `log`, `blocked`, `request` and `done`. `done` refuses while one is open
-  (`--force` hands the ticket over with it).
+  and in Needs you. The owner answers it there in words (done on his side, go ahead, or no and why: Send stays off
+  until he writes them), and the claim tells the agent. Or he lets the agent do it from its session, and the agent
+  closes its request itself (`--close`). Docket does not see that approval, so it reminds the agent of its open
+  requests, with the command that closes them, each time its claim starts and after each of its `log`, `blocked`,
+  `request` and `done`. `done` does not wait for them: the agent hands the ticket over for review when it sees fit,
+  and its open requests go along for the owner.
 - A tool call that the auto mode of Claude Code refuses to an agent Docket launched becomes such a request by
   itself, with the exact call and why it was refused: Allow lets that very call through when the agent makes it
   again, for that session while the ticket is open, and Refuse tells it to go on without. Auto mode decides
@@ -327,10 +328,11 @@ again. `$DOCKET_CLAUDE` overrides the `claude` binary.
 
 While an agent is at work on a ticket, a ticker at the bottom of its timeline says what it does now: the step
 it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before
-it, with their times, or that it waits for you, stopped on an error or sits idle. The page reads them from the end of
-the session's transcript every 2 seconds: the agent reports nothing for it. The ticker follows the session's turns: woken
-up after a rest, it starts over with the new turn; resting, it keeps the steps of its last turn until anything else
-happens on the ticket.
+it, with their times, or that it waits for you, stopped on an error or sits idle. Sitting there with commands it left
+running in the background (a long job it waits on, a server), it shows them instead of idle, its card too. The page
+reads them from the end of the session's transcript every 2 seconds: the agent reports nothing for it. The ticker
+follows the session's turns: woken up after a rest, it starts over with the new turn; resting, it keeps the steps of
+its last turn until anything else happens on the ticket.
 The agent at work is the running session that holds the ticket in `doing`, else the one listening on it:
 woken up to fix a blocked merge, a red CI or a review, it works without taking the ticket back. A session that holds
 another ticket in `doing` works there, and shows there only.
@@ -386,7 +388,7 @@ lists, `Esc` closes an overlay or goes back, `g` then `o` for the overview. The 
 ```sh
 bun test            # each test uses its own temporary DOCKET_HOME
 bun run typecheck   # and bun run typecheck:web for the UI
-bun run check       # both, the tests and prettier at once: prints only what failed
+bun run check       # installs, then both, the tests and prettier at once: prints only what failed
 bun run format
 bun run serve       # API on http://localhost:7878, UI from web/dist when built
 ```

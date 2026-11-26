@@ -236,6 +236,8 @@ kbd {
   height: 14px;
 }
 
+/* Local data usually lands within a few frames: a skeleton holds its place unseen for a moment, and only shows
+   when the wait is real, rather than flashing in and out. */
 .skeleton {
   display: inline-block;
   vertical-align: middle;
@@ -247,7 +249,15 @@ kbd {
     color-mix(in srgb, var(--ink) 5%, transparent) 70%
   );
   background-size: 300% 100%;
-  animation: skeleton 1.4s ease-in-out infinite;
+  animation:
+    skeleton-show 200ms ease-out 100ms backwards,
+    skeleton 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-show {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes skeleton {

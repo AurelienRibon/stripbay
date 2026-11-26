@@ -3,7 +3,8 @@ import { X } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { retagApp } from '../../../src/core/tag-rules';
-import { APP_COLORS, type AppWithCounts, type TagEdit } from '../../../src/core/types';
+import { APP_COLORS, leastUsedColor } from '../../../src/core/palette';
+import type { AppWithCounts, TagEdit } from '../../../src/core/types';
 import { apps } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
@@ -28,7 +29,7 @@ const open = computed(() => creating.value || editing.value !== undefined);
 
 const name = ref('');
 const prefixInput = ref<string | null>(null);
-const color = ref('');
+const colorInput = ref<string | null>(null);
 const paths = ref('');
 const isPrivate = ref(false);
 const manualMerge = ref(false);
@@ -44,6 +45,17 @@ const nameField = ref<HTMLInputElement>();
 const prefix = computed({
   get: () => prefixInput.value ?? prefixOf(name.value),
   set: (value) => (prefixInput.value = value),
+});
+
+// The palette color the other apps use least until picked by hand, when creating: right once the apps load.
+const color = computed({
+  get: () =>
+    colorInput.value ??
+    leastUsedColor(
+      APP_COLORS,
+      (apps.data.value ?? []).map((app) => app.color),
+    ),
+  set: (value) => (colorInput.value = value),
 });
 
 // The key follows the prefix. An app keeps the key it has while its prefix stays, even one that differs.
@@ -93,7 +105,7 @@ function reset(): void {
   tab.value = 'general';
   name.value = app?.name ?? '';
   prefixInput.value = app?.prefix ?? null;
-  color.value = app?.color ?? APP_COLORS[(apps.data.value?.length ?? 0) % APP_COLORS.length] ?? '';
+  colorInput.value = app?.color ?? null;
   paths.value = app?.paths.join('\n') ?? '';
   isPrivate.value = app?.private ?? false;
   manualMerge.value = app?.manualMerge ?? false;
@@ -396,12 +408,12 @@ function plain(text: string): string {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .swatch {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 0;
   border-radius: 50%;

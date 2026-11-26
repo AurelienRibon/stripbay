@@ -1,9 +1,9 @@
 import { resolveApp } from '../core/apps';
 import { claimNext, findNext, joinTicket } from '../core/claim';
-import { readCaller } from '../core/context';
+import { readCaller, type AgentCaller, type Caller } from '../core/context';
 import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
-import { listeningSince, listensOn } from '../core/listeners';
+import { listeningSince, listensOn, stopListening } from '../core/listeners';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import { isCiRed } from '../core/pr-rules';
 import { hasWorkedOn } from '../core/sessions';
@@ -12,8 +12,7 @@ import { getTicket, getTicketDetail, listTickets } from '../core/tickets';
 import { TICKET_TYPES, type PullRequest, type TicketStatus, type TicketType } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { expectPositionals, JSON_OPTION, parseCommand } from './args';
-import { heardSoFar, listen } from './listen';
-import { tellMonitor } from './monitor-output';
+import { CLAIM_LISTENER, heardSoFar, leaveWhenInterrupted, listen } from './listen';
 import { requestReminders } from './open-requests';
 import { renderTicket } from './show';
 
@@ -28,27 +27,45 @@ export async function claim(args: string[]): Promise<string | void> {
   });
   expectPositionals('claim', positionals, 1, Infinity);
   const timeoutMs = values.timeout === undefined ? null : parseMinutes(values.timeout) * 60_000;
+  const options: ClaimOptions = { force: values.force ?? false, json: values.json ?? false, timeoutMs };
   const store = openStore();
   const live = readLiveSessions();
   const caller = readCaller(live);
   const ids = [...new Set(positionals.map((ref) => getTicket(store, ref).id))];
-  const join = () => ids.filter((id) => joinTicket(store, id, caller, live, values.force ?? false));
-  const print = (fresh: string[]) =>
-    fresh
-      .map((id) => renderTicket(store, id, live, { json: values.json ?? false, events: DEFAULT_EVENTS }))
-      .join('\n\n');
-  if (caller.author !== 'agent') return print(join());
+  if (caller.author === 'agent') {
+    leaveWhenInterrupted(() => stopListening(store, caller.sessionId, process.pid, false));
+    return agentClaim(store, ids, caller, live, options);
+  }
+  return renderTickets(store, joinTickets(store, ids, caller, live, options), live, options);
+}
+
+// `force` takes over tickets held by another session. `timeoutMs` null: the claim listens for its whole life.
+export interface ClaimOptions {
+  force: boolean;
+  json: boolean;
+  timeoutMs: number | null;
+}
+
+// The claim of an agent: takes the tickets, tells the session what is new to it, then listens on them.
+export async function agentClaim(
+  store: Store,
+  ids: string[],
+  caller: AgentCaller,
+  live: LiveMap,
+  options: ClaimOptions,
+  listener = CLAIM_LISTENER,
+): Promise<string | void> {
   const known = ids.filter((id) => hasWorkedOn(store, id, caller.sessionId));
   const missedSome = !listensOn(store, ids, caller.sessionId);
   const since = listeningSince(store, ids, caller.sessionId);
-  const heard = await heardSoFar(store, known, caller.sessionId);
-  const tickets = print(join());
+  const heard = await heardSoFar(store, known, caller.sessionId, listener);
+  const tickets = renderTickets(store, joinTickets(store, ids, caller, live, options), live, options);
   const standing = missedSome ? prStandings(store, known, live).join('\n') : '';
   // Told at each start: the owner may have allowed a request in the session meanwhile, where Docket does not see it.
   const requests = known.flatMap((id) => requestReminders(store, id)).join('\n');
   const said = [tickets, standing, requests].filter(Boolean).join('\n');
-  if (said) await tellMonitor(said);
-  return listen(store, ids, caller, { since, heard, timeoutMs });
+  if (said) await listener.say(said);
+  return listen(store, ids, caller, { since, heard, timeoutMs: options.timeoutMs }, listener);
 }
 
 // docket next [app] [-t type] [--claim]
@@ -113,6 +130,15 @@ function nothingNext(store: Store, appKey: string, type: TicketType | undefined,
   if (waiting.length > NOT_READY_SHOWN) listed.push(`${waiting.length - NOT_READY_SHOWN} more`);
   const none = `No todo ${type ?? 'ticket'} in ${appKey}.`;
   return listed.length ? `${none} Not ready: ${listed.join(', ')}.` : none;
+}
+
+// The tickets the caller takes: those new to it.
+function joinTickets(store: Store, ids: string[], caller: Caller, live: LiveMap, { force }: ClaimOptions): string[] {
+  return ids.filter((id) => joinTicket(store, id, caller, live, force));
+}
+
+function renderTickets(store: Store, ids: string[], live: LiveMap, { json }: ClaimOptions): string {
+  return ids.map((id) => renderTicket(store, id, live, { json, events: DEFAULT_EVENTS })).join('\n\n');
 }
 
 function parseMinutes(value: string): number {

@@ -22,7 +22,7 @@ import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 24;
+const CURRENT_VERSION = 25;
 const OLD_PR = 'https://github.com/acme/storm/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -576,7 +576,40 @@ describe('schema upgrade', () => {
     expect(getApp(store, 'storm').agentInstructions).toBe('Use bun.');
   });
 
-  test.each([1, 2, 3] as const)(
+  test('puts the tags of the tickets of a version 24 database in the order of their app', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v24.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 24');
+    const tags = JSON.stringify(['ingest', 'pitch', 'live'].map((name) => ({ name, color: TAG_COLORS[0] })));
+    old.run(
+      `INSERT INTO apps (key, name, prefix, color, next_seq, tags, created_at)
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 4, ?, '2026-01-01T00:00:00Z')`,
+      [tags],
+    );
+    for (const [seq, tags] of [
+      [1, '["live","pitch","ingest"]'],
+      [2, '["gone","pitch"]'],
+      [3, '[]'],
+    ] as const) {
+      old.run(
+        `INSERT INTO tickets (id, app, seq, type, status, priority, title, tags, created_by, created_at, updated_at)
+         VALUES (?, 'storm', ?, 'bug', 'todo', 'normal', 't', ?, 'user', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
+        [`STORM-${seq}`, seq, tags],
+      );
+    }
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(['STORM-1', 'STORM-2', 'STORM-3'].map((id) => getTicket(store, id).tags)).toEqual([
+      ['ingest', 'pitch', 'live'],
+      ['pitch', 'gone'],
+      [],
+    ]);
+  });
+
+  test.concurrent.each([1, 2, 3] as const)(
     'is applied once when several processes open a version %i database at once',
     async (version) => {
       const home = oldDatabase(version);

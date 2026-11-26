@@ -157,4 +157,18 @@ describe('tickets', () => {
       'Unknown tag "ui" for luck, it has none yet',
     );
   });
+
+  test('keep their tags in the order of the app, whatever order they come in', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'storm', title: 't', tags: ['charts', 'ui'] }, USER);
+    expect(getTicket(store, id).tags).toEqual(['ui', 'charts']);
+    updateTicket(store, id, { tags: ['charts'] }, USER);
+    expect(updateTicket(store, id, { tags: ['charts', 'ui'] }, USER).tags).toEqual(['ui', 'charts']);
+    updateTicket(store, id, { tags: ['charts', 'ui'] }, USER);
+    expect(listEvents(store, id).map((event) => event.title)).toEqual([
+      'Created',
+      'Tags: ui, charts → charts',
+      'Tags: charts → ui, charts',
+    ]);
+  });
 });

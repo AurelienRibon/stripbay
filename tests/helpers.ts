@@ -1,18 +1,42 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { agentClaim } from '../src/cli/claim';
+import type { Listener } from '../src/cli/listen';
+import { monitorParts } from '../src/cli/monitor-output';
 import { createApp } from '../src/core/apps';
 import type { AgentCaller } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
 import { DocketError } from '../src/core/errors';
 import type { AgentLauncher, LaunchRequest, ResumeRequest } from '../src/core/launch';
-import type { LiveMap, RunningSession } from '../src/core/live';
+import { isAlive, readLiveSessions, type LiveMap, type RunningSession } from '../src/core/live';
 import type { PrHost } from '../src/core/pr-sync';
 import type { PrSnapshot } from '../src/core/prs';
 
 const CLI = join(import.meta.dir, '../src/cli/main.ts');
 
 export const NO_LIVE: LiveMap = new Map();
+
+// The folders of a run go in one folder of its own, removed by a later run once this one is over (tests/setup.ts):
+// Bun reads the folders above the one it starts in, and a system temp folder filled with test folders would slow
+// down every process a test starts.
+const RUN_DIR = mkdtempSync(join(tmpdir(), `docket-tests-${process.pid}-`));
+
+export function removeFinishedRuns(): void {
+  for (const name of readdirSync(tmpdir())) {
+    const pid = Number(/^docket-tests-(\d+)-/.exec(name)?.[1]);
+    if (pid && !isAlive(pid)) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+  }
+}
 
 export interface CliResult {
   code: number;
@@ -21,7 +45,7 @@ export interface CliResult {
 }
 
 export function tempDir(): string {
-  return mkdtempSync(join(tmpdir(), 'docket-test-'));
+  return mkdtempSync(join(RUN_DIR, 'test-'));
 }
 
 // A fresh store with one app, "storm" (prefix STORM), whose tickets may be tagged ui or charts.
@@ -48,6 +72,7 @@ export function liveMap(...sessions: Partial<RunningSession>[]): LiveMap {
         setup: null,
         context: null,
         apiError: null,
+        startedAt: new Date(0).toISOString(),
         updatedAt: new Date().toISOString(),
         ...session,
       };
@@ -55,6 +80,45 @@ export function liveMap(...sessions: Partial<RunningSession>[]): LiveMap {
     }),
   );
 }
+
+// An agent's `docket claim`, run in this process on a connection of its own, as a claim process has one, at a
+// quick pace: what it prints, as its monitor reads it. It listens `timeoutMs` at most, its whole life when null.
+// Like runCli, it finds the running sessions in the home.
+export async function claimHere(
+  home: string,
+  ids: string[],
+  { sessionId = 's1', timeoutMs = 0 }: { sessionId?: string; timeoutMs?: number | null } = {},
+): Promise<string> {
+  const store = openStore(home);
+  let printed = '';
+  const say = async (text: string) => {
+    printed += monitorParts(text)
+      .map((part) => `${part}\n`)
+      .join('');
+  };
+  const liveSessions = () => readLiveSessions(join(home, 'sessions'), join(home, 'projects'));
+  const options = { force: false, json: false, timeoutMs };
+  try {
+    const listener = { ...QUICK_LISTENER, say, liveSessions };
+    const lastWords = await agentClaim(store, ids, agent(sessionId), liveSessions(), options, listener);
+    return lastWords ? `${printed}${lastWords}\n` : printed;
+  } finally {
+    store.db.close();
+  }
+}
+
+// Waits until the condition holds, a few milliseconds at a time: for what a claim or a server does meanwhile.
+export async function until(reached: () => boolean, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!reached()) {
+    if (Date.now() > deadline) throw new Error('not reached in time');
+    await Bun.sleep(5);
+  }
+}
+
+// A claim that looks for changes every few milliseconds, settles a comment in a blink and lives seconds, not
+// half an hour.
+export const QUICK_LISTENER: Omit<Listener, 'say' | 'liveSessions'> = { pollMs: 5, settleMs: 50, lifeMs: 20_000 };
 
 // GitHub for tests: the pull requests it knows by URL, edited by the test as GitHub would change them.
 export interface FakePrHost extends PrHost {
@@ -198,14 +262,9 @@ export interface FakeGh {
 
 export function fakeGh(output: object | string, code = 0): FakeGh {
   const dir = tempDir();
-  const text = typeof output === 'string' ? output : JSON.stringify(output);
-  writeFileSync(join(dir, 'output'), text);
-  const stream = code === 0 ? '' : ' >&2';
-  writeFileSync(
-    join(dir, 'gh'),
-    `#!/bin/sh\nprintf '%s\\036' "$*" >> "${dir}/args"\npwd -P > "${dir}/cwd"\ncat "${dir}/output"${stream}\nexit ${code}\n`,
-  );
-  chmodSync(join(dir, 'gh'), 0o755);
+  writeFileSync(join(dir, 'output'), typeof output === 'string' ? output : JSON.stringify(output));
+  writeFileSync(join(dir, 'code'), `${code}\n`);
+  linkScript(join(dir, 'gh'), GH);
   const logged = (name: string) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : '');
   return {
     binary: join(dir, 'gh'),
@@ -213,6 +272,31 @@ export function fakeGh(output: object | string, code = 0): FakeGh {
     cwd: () => logged('cwd').trim(),
   };
 }
+
+const GH = `#!/bin/sh
+dir="\${0%/*}"
+printf '%s\\036' "$*" >> "$dir/args"
+pwd -P > "$dir/cwd"
+read -r code < "$dir/code"
+if [ "$code" = 0 ]; then cat "$dir/output"; else cat "$dir/output" >&2; fi
+exit "$code"
+`;
+
+// Makes `path` run the shell script, which finds the folder it is called from in "${0%/*}". Each script is
+// one file, linked from every path: macOS checks a new executable before its first run, which takes longer
+// than the run itself.
+export function linkScript(path: string, script: string): void {
+  let file = SCRIPTS.get(script);
+  if (!file) {
+    file = join(tempDir(), 'script');
+    writeFileSync(file, script);
+    chmodSync(file, 0o755);
+    SCRIPTS.set(script, file);
+  }
+  symlinkSync(file, path);
+}
+
+const SCRIPTS = new Map<string, string>();
 
 // Runs the CLI in a child process against the given data dir, as the user unless a session id is given.
 export async function runCli(

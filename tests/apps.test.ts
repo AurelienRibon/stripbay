@@ -16,6 +16,7 @@ import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso, openStore } from '../src/core/db';
 import { startListening } from '../src/core/listeners';
+import { APP_COLORS } from '../src/core/palette';
 import { TAG_COLORS } from '../src/core/tag-rules';
 import { linkPr } from '../src/core/prs';
 import { createTicket, deleteTicket, getTicket, getTicketDetail } from '../src/core/tickets';
@@ -42,6 +43,19 @@ describe('apps', () => {
     // The web UI derives the key from the prefix: a bad prefix is reported as such.
     expect(() => createApp(store, { key: 'st oic', name: 'x', prefix: 'ST OIC' })).toThrow('Invalid prefix');
     expect(() => createApp(store, { key: 'ok', name: 'x', prefix: 'OK', color: 'red' })).toThrow('Invalid color');
+  });
+
+  test('without a color, take the palette color the other apps use least', () => {
+    const store = openStore(tempDir());
+    createApp(store, { key: 'a', name: 'A', prefix: 'A', color: APP_COLORS[0] });
+    createApp(store, { key: 'b', name: 'B', prefix: 'B', color: APP_COLORS[2] });
+    expect(createApp(store, { key: 'c', name: 'C', prefix: 'C' }).color).toBe(APP_COLORS[1]);
+    expect(createApp(store, { key: 'd', name: 'D', prefix: 'D' }).color).toBe(APP_COLORS[3]);
+    for (let n = 0; n < APP_COLORS.length - 4; n++) {
+      createApp(store, { key: `x${n}`, name: 'X', prefix: `X${n}` });
+    }
+    expect(new Set(listApps(store).map((app) => app.color)).size).toBe(APP_COLORS.length);
+    expect(createApp(store, { key: 'e', name: 'E', prefix: 'E' }).color).toBe(APP_COLORS[0]);
   });
 
   test('are inferred from the cwd by longest matching path', () => {
@@ -200,6 +214,17 @@ describe('apps', () => {
       title: 'Tags: intake → feed',
       body: 'Renamed in the tags of the app',
     });
+  });
+
+  test('reorder the tags of their tickets with theirs, quietly', () => {
+    const store = openStore(tempDir());
+    createApp(store, { key: 'storm', name: 'STORM', prefix: 'STORM', tags: ['ingest', 'pitch', 'live'] });
+    const { id, updatedAt } = createTicket(store, { app: 'storm', title: 't', tags: ['pitch', 'ingest'] }, USER);
+    expect(getTicket(store, id).tags).toEqual(['ingest', 'pitch']);
+
+    updateApp(store, 'storm', { tags: [{ name: 'live' }, { name: 'pitch' }, { name: 'ingest' }] });
+    expect(getTicket(store, id)).toMatchObject({ tags: ['pitch', 'ingest'], updatedAt });
+    expect(getTicketDetail(store, id, NO_LIVE).events).toHaveLength(1);
   });
 
   test('know their repository from the pull request linked last', () => {

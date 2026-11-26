@@ -19,7 +19,7 @@ import { endRequests, openRequestSql } from './requests';
 import { pendingRewriteOf } from './rewrite';
 import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
 import { statusChangeTitle } from './status-rules';
-import { tagChangeTitle, tagNames } from './tag-rules';
+import { inAppOrder, tagChangeTitle, tagNames } from './tag-rules';
 import {
   PRIORITIES,
   type App,
@@ -311,12 +311,12 @@ function applyPatch(ticket: Ticket, patch: TicketPatch, app: App): Ticket {
   };
 }
 
-// The tags given, when the app has them all: an agent never makes one up.
+// The tags given in the app's order, when the app has them all: an agent never makes one up.
 function allowedTags(app: App, values: string[]): string[] {
   const names = tagNames(values);
   const allowed = app.tags.map((tag) => tag.name);
   const unknown = names.filter((name) => !allowed.includes(name));
-  if (!unknown.length) return names;
+  if (!unknown.length) return inAppOrder(names, app.tags);
   const which = unknown.map((name) => `"${name}"`).join(', ');
   const valid = allowed.length ? `its tags: ${allowed.join(', ')}` : 'it has none yet, the owner sets them';
   throw new DocketError('invalid', `Unknown ${unknown.length > 1 ? 'tags' : 'tag'} ${which} for ${app.key}, ${valid}`);

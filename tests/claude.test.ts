@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { chmodSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sessionSettings } from '../src/claude/session-settings';
 import { claudeLauncher } from '../src/claude/launcher';
 import { isAlive } from '../src/core/live';
 import type { LaunchRequest } from '../src/core/launch';
-import { tempDir } from './helpers';
+import { linkScript, tempDir, until } from './helpers';
 
 const SESSION = 'ab12cd34-0000-4000-8000-000000000000';
 const SERVER = 'http://127.0.0.1:7878';
@@ -23,22 +23,22 @@ function fakeClaude(output: string, code = 0): string {
   const dir = tempDir();
   writeFileSync(join(dir, 'agents'), JSON.stringify(AGENTS));
   writeFileSync(join(dir, 'output'), output);
-  const stream = code === 0 ? '' : ' >&2';
-  writeFileSync(
-    join(dir, 'claude'),
-    `#!/bin/sh
-printf '%s\n' "$*" >> "${dir}/args"
-pwd -P >> "${dir}/cwd"
-echo "key=$ANTHROPIC_API_KEY" >> "${dir}/env"
-if [ "$1" = agents ]; then cat "${dir}/agents"; exit 0; fi
-cat "${dir}/output"${stream}
-exit ${code}
-`,
-  );
-  chmodSync(join(dir, 'claude'), 0o755);
+  writeFileSync(join(dir, 'code'), `${code}\n`);
+  linkScript(join(dir, 'claude'), CLAUDE);
   process.env.DOCKET_CLAUDE = join(dir, 'claude');
   return dir;
 }
+
+const CLAUDE = `#!/bin/sh
+dir="\${0%/*}"
+printf '%s\n' "$*" >> "$dir/args"
+pwd -P >> "$dir/cwd"
+echo "key=$ANTHROPIC_API_KEY" >> "$dir/env"
+if [ "$1" = agents ]; then cat "$dir/agents"; exit 0; fi
+read -r code < "$dir/code"
+if [ "$code" = 0 ]; then cat "$dir/output"; else cat "$dir/output" >&2; fi
+exit "$code"
+`;
 
 function request(instructions = ''): LaunchRequest {
   const cwd = realpathSync(tempDir());
@@ -102,8 +102,10 @@ describe('claude', () => {
     const dir = fakeClaude('stopped ab12cd34\n');
     // Claude Code answers before the process of the session exits.
     const session = Bun.spawn(['sleep', '30']);
-    setTimeout(() => session.kill(), 300);
-    await claudeLauncher(SERVER).stop('ab12cd34', session.pid);
+    const stopping = claudeLauncher(SERVER).stop('ab12cd34', session.pid);
+    await until(() => existsSync(join(dir, 'args')));
+    session.kill();
+    await stopping;
     expect(isAlive(session.pid)).toBe(false);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe('stop ab12cd34\n');
     fakeClaude("No job matching 'ab12cd34'. Run 'claude agents' to list running sessions.", 1);
@@ -124,8 +126,7 @@ describe('claude', () => {
     const dir = fakeClaude('note: this started a copy as ab12cd34\nbackgrounded · ab12cd34\n');
     const cwd = realpathSync(tempDir());
     const request = { sessionId: 'an-interactive-session', cwd, prompt: 'Listen again', instructions: 'Deploy' };
-    expect(claudeLauncher(SERVER).resume(request)).rejects.toThrow('started a copy of the session');
-    await Bun.sleep(200);
+    await expect(claudeLauncher(SERVER).resume(request)).rejects.toThrow('started a copy of the session');
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
       'agents --json --all\n--bg --resume an-interactive-session --permission-mode auto ' +
         `--settings ${sessionSettings(SERVER, 'Deploy')} -- Listen again\nagents --json\nrm ab12cd34\n`,

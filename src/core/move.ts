@@ -8,13 +8,13 @@ import type { LiveMap } from './live';
 import { isMovable } from './move-rules';
 import { ticketPrs } from './prs';
 import { ticketSessions } from './sessions';
-import { tagChangeTitle } from './tag-rules';
+import { inAppOrder, tagChangeTitle } from './tag-rules';
 import { allocateSeq, getTicket } from './tickets';
 import type { App, Ticket } from './types';
 
 // Moves a ticket created in the wrong app to the right one, as its next ticket there: DOCK-111 becomes STORM-46,
 // with its timeline and files. The former id finds nothing anymore, and no ticket gets it again. The tags the
-// app does not have are dropped.
+// app does not have are dropped, the others take its order.
 export function moveTicket(store: Store, ref: string, appRef: string, caller: Caller): Ticket {
   const { from, moved } = writeTx(store, () => {
     const at = nowIso();
@@ -52,10 +52,10 @@ function renameTicket(store: Store, id: string, app: App): string {
 }
 
 function keepAppTags(store: Store, id: string, tags: string[], app: App, caller: Caller, at: string): void {
-  const kept = tags.filter((tag) => app.tags.some((allowed) => allowed.name === tag));
-  if (kept.length === tags.length) return;
+  const kept = inAppOrder(tags, app.tags);
   store.db.query('UPDATE tickets SET tags = ? WHERE id = ?').run(JSON.stringify(kept), id);
-  insertEvent(store, id, { kind: 'system', title: tagChangeTitle(tags, kept), body: NOT_IN_APP }, caller, at);
+  if (kept.length < tags.length)
+    insertEvent(store, id, { kind: 'system', title: tagChangeTitle(tags, kept), body: NOT_IN_APP }, caller, at);
 }
 
 const NO_LIVE: LiveMap = new Map();

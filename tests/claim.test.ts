@@ -6,7 +6,7 @@ import { addEntry } from '../src/core/journal';
 import { listened, listeningSince, startListening, stopListening } from '../src/core/listeners';
 import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import { watchListeners } from '../src/server/listeners';
-import { agent, liveMap, NO_LIVE, testStore } from './helpers';
+import { agent, liveMap, NO_LIVE, testStore, until } from './helpers';
 
 describe('claim', () => {
   test('moves the ticket to doing and records the session', () => {
@@ -93,8 +93,8 @@ describe('a session listening on a ticket', () => {
     startListening(store, [id], 's1', process.pid, nowIso());
     expect(getTicketDetail(store, id, NO_LIVE).sessions[0]?.listening).toBe(true);
     expect(() => claimTicket(store, id, agent('s2'), NO_LIVE)).toThrow(`${id} is held by the running session s1`);
-    expect(() => checkNotHeld(store, id, agent('s2'), NO_LIVE, false)).toThrow('leave it a note');
-    expect(() => checkNotHeld(store, id, agent('s1'), NO_LIVE, false)).not.toThrow();
+    expect(() => checkNotHeld(store, id, agent('s2'), NO_LIVE)).toThrow('leave it a note');
+    expect(() => checkNotHeld(store, id, agent('s1'), NO_LIVE)).not.toThrow();
 
     startListening(store, [id], 's1', await endedPid(), nowIso());
     expect(getTicketDetail(store, id, NO_LIVE).sessions[0]?.listening).toBe(false);
@@ -166,12 +166,13 @@ describe('the server', () => {
     startListening(store, [id], 's1', listener.pid, nowIso());
     let told = 0;
     const hub = { subscribe: () => () => true, notify: () => void told++, stop: () => {} };
-    const stop = watchListeners(store, hub, 20);
-    await Bun.sleep(100);
+    const stop = watchListeners(store, hub, 5);
+    await Bun.sleep(25);
     expect(told).toBe(0);
     listener.kill('SIGKILL');
     await listener.exited;
-    await Bun.sleep(100);
+    await until(() => told > 0);
+    await Bun.sleep(25); // told once, not at each look
     stop();
     expect(told).toBe(1);
   });
@@ -195,6 +196,23 @@ describe('joining a ticket', () => {
     setStatus(store, id, 'review', USER);
     expect(joinTicket(store, id, agent('s2'), NO_LIVE)).toBe(true);
     expect(getTicketDetail(store, id, NO_LIVE).status).toBe('doing');
+  });
+
+  test('forced, takes a waiting ticket the session knows from the session listening on it', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
+    joinTicket(store, id, agent('s1'), NO_LIVE);
+    joinTicket(store, id, agent('s2'), NO_LIVE);
+    setStatus(store, id, 'review', agent('s2'));
+    startListening(store, [id], 's2', process.pid, nowIso());
+    expect(() => joinTicket(store, id, agent('s1'), NO_LIVE)).toThrow(`${id} is held by the running session s2`);
+
+    expect(joinTicket(store, id, agent('s1'), NO_LIVE, true)).toBe(false);
+    expect(listened(store, [id], 's2', process.pid)).toEqual({ kept: [], takenOver: [id] });
+    const detail = getTicketDetail(store, id, NO_LIVE);
+    expect(detail.status).toBe('review');
+    expect(detail.events.at(-1)?.title).toBe('Taken over from s2');
+    expect(() => checkNotHeld(store, id, agent('s1'), NO_LIVE)).not.toThrow();
   });
 
   test('an agent moving a ticket to doing claims it', () => {

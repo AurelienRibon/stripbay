@@ -3,7 +3,7 @@ import { USER } from '../src/core/context';
 import { createTicket, getTicket, listTickets } from '../src/core/tickets';
 import { NO_LIVE, runCli, testStore } from './helpers';
 
-describe('concurrent CLI processes', () => {
+describe.concurrent('concurrent CLI processes', () => {
   test('20 parallel adds get 20 distinct sequential ids', async () => {
     const store = testStore();
     const results = await Promise.all(
@@ -25,7 +25,7 @@ describe('concurrent CLI processes', () => {
       ),
     );
     expect(results.every((result) => result.code === 0)).toBe(true);
-    const claimed = results.flatMap((result) => result.stdout.match(/^(STORM-\d+) \[/)?.[1] ?? []);
+    const claimed = results.flatMap((result) => result.stdout.match(/^# (STORM-\d+) \[/)?.[1] ?? []);
     const nothingLeft = results.filter((result) => result.stdout.startsWith('No todo ticket in storm.'));
     expect(claimed.sort()).toEqual(ids);
     expect(nothingLeft).toHaveLength(3);

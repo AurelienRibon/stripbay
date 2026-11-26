@@ -167,7 +167,7 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
   'sent back': OWNER_WORDS,
   answered: OWNER_WORDS,
   handled: [
-    'The owner did what you requested, or says why not: take it into account and carry on.',
+    'His words say whether he did it, lets you go ahead, or refuses: act on them and carry on.',
     'It changes work you already handed over: docket status <id> doing, then docket done again.',
   ],
   requested: [

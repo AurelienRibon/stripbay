@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { TicketDetail } from '../src/core/types';
+import { createApp } from '../src/core/apps';
+import { USER } from '../src/core/context';
+import { openStore, type Store } from '../src/core/db';
+import { createTicket } from '../src/core/tickets';
+import type { NewApp, TicketDetail } from '../src/core/types';
 import { runCli, tempDir } from './helpers';
 
-describe('CLI', () => {
+describe.concurrent('CLI', () => {
   test('runs the agent workflow with compact text output', async () => {
     const home = tempDir();
     const repo = realpathSync(tempDir());
@@ -17,16 +21,16 @@ describe('CLI', () => {
     expect((await run(['add', 'Fix chart glitch', '-t', 'bug', '-p', 'high', '--tag', 'ui'])).stdout).toBe(
       'Created STORM-1 (bug, high, todo) http://localhost:7878/t/STORM-1\n',
     );
-    await run(['add', 'Save charts']);
+    createTicket(openStore(home), { app: 'storm', title: 'Save charts' }, USER);
 
     const claimed = await run(['next', '--claim'], 'session-1');
-    expect(claimed.stdout.split('\n')[0]).toBe('STORM-1 [bug · high · doing] Fix chart glitch');
+    expect(claimed.stdout.split('\n')[0]).toBe('# STORM-1 [bug · high · doing] Fix chart glitch');
 
     writeFileSync(join(repo, 'src', 'shot.png'), 'png');
     const logged = await run(['log', 'storm-1', 'progress', 'Reproduced', '--attach', 'shot.png::before'], 'session-1');
     expect(logged.stdout).toMatch(/^Logged progress e\d+ on STORM-1, 1 artifact\n$/);
 
-    const list = await run(['list']);
+    const [list, shown] = await Promise.all([run(['list']), run(['show', 'STORM-1'])]);
     expect(list.stdout).toBe(
       [
         'STORM-1  bug      high    doing    Fix chart glitch  (1 event, 1 artifact)',
@@ -34,11 +38,9 @@ describe('CLI', () => {
         '',
       ].join('\n'),
     );
-
-    const shown = (await run(['show', 'STORM-1'])).stdout;
-    expect(shown).toContain('app: storm · branch: - · tags: ui (app tags: ui)');
-    expect(shown).toContain('progress (agent) Reproduced');
-    expect(shown).toContain(`artifact: shot.png (image) "before" → ${join(home, 'artifacts', 'STORM-1')}/`);
+    expect(shown.stdout).toContain('app: storm · branch: - · tags: ui (app tags: ui)');
+    expect(shown.stdout).toContain('progress (agent) Reproduced');
+    expect(shown.stdout).toContain(`artifact: shot.png (image) "before" → ${join(home, 'artifacts', 'STORM-1')}/`);
 
     const done = await run(['done', 'STORM-1', 'Fixed', '--body', '- debounced\n- tested'], 'session-1');
     expect(done.stdout).toMatch(
@@ -52,106 +54,124 @@ describe('CLI', () => {
   }, 30_000);
 
   test('reads the body from stdin and reports errors on one line with exit code 1', async () => {
-    const home = tempDir();
-    await runCli(home, ['app', 'add', 'luck', '--name', 'Luck', '--prefix', 'LUCK']);
+    const { home } = storeWith(LUCK);
     await runCli(home, ['add', 'luck', 'From stdin', '--body-file', '-'], { stdin: '# Title\nbody' });
-    expect((await runCli(home, ['show', 'luck-1'])).stdout).toContain('# Title\nbody');
+    const [shown, missing, noApp, badKind] = await Promise.all([
+      runCli(home, ['show', 'luck-1']),
+      runCli(home, ['show', 'LUCK-9']),
+      runCli(home, ['add', 'No app here']),
+      runCli(home, ['log', 'LUCK-1', 'progres', 'x']),
+    ]);
+    expect(shown.stdout).toContain('# Title\nbody');
 
-    const missing = await runCli(home, ['show', 'LUCK-9']);
     expect(missing).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket LUCK-9 not found\n' });
-    const noApp = await runCli(home, ['add', 'No app here']);
     expect(noApp.code).toBe(1);
     expect(noApp.stderr).toStartWith('docket: No app is registered for');
-    const badKind = await runCli(home, ['log', 'LUCK-1', 'progres', 'x']);
     expect(badKind.stderr).toBe(
       'docket: Invalid kind "progres", expected one of: progress, problem, solution, decision\n',
     );
   }, 30_000);
 
   test('keeps tickets to the tags of their app, which only the app settings change', async () => {
-    const home = tempDir();
-    const run = (args: string[]) => runCli(home, args);
-    await run(['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM', '--tag', 'ingest', '--tag', 'health']);
-    await run(['add', 'storm', 'Alerts', '--tag', 'health']);
+    const store = storeWith({ key: 'storm', name: 'STORM', prefix: 'STORM', tags: ['ingest', 'health'] });
+    createTicket(store, { app: 'storm', title: 'Alerts', tags: ['health'] }, USER);
+    const run = (args: string[]) => runCli(store.home, args);
 
     const refused = await run(['edit', 'STORM-1', '--tag', 'inconnu']);
     expect(refused.code).toBe(1);
     expect(refused.stderr).toContain('Unknown tag "inconnu" for storm, its tags: ingest, health');
 
     expect((await run(['app', 'edit', 'storm', '--rename-tag', 'health:alerts'])).code).toBe(0);
-    expect((await run(['apps'])).stdout).toContain('tags: ingest, alerts');
-    expect((await run(['show', 'STORM-1'])).stdout).toContain('tags: alerts (app tags: ingest, alerts)');
-    expect((await run(['app', 'edit', 'storm', '--rename-tag', 'nope:x'])).stderr).toContain(
+    const [apps, shown, badRename] = await Promise.all([
+      run(['apps']),
+      run(['show', 'STORM-1']),
+      run(['app', 'edit', 'storm', '--rename-tag', 'nope:x']),
+    ]);
+    expect(apps.stdout).toContain('tags: ingest, alerts');
+    expect(shown.stdout).toContain('tags: alerts (app tags: ingest, alerts)');
+    expect(badRename.stderr).toContain(
       'Invalid --rename-tag "nope:x": expected <tag>:<new name>, tags: ingest, alerts',
     );
   });
 
+  // `add -h` prints the help and creates nothing: the next ticket is LUCK-2.
   test('treats only real flags as help, and values after -- as positionals', async () => {
-    const home = tempDir();
-    await runCli(home, ['app', 'add', 'luck', '--name', 'Luck', '--prefix', 'LUCK']);
+    const { home } = storeWith(LUCK);
     expect((await runCli(home, ['add', 'luck', 'Help body', '--body', '-h'])).stdout).toStartWith('Created LUCK-1');
-    expect((await runCli(home, ['show', 'luck-1'])).stdout).toContain('\n-h\n');
-    expect((await runCli(home, ['add', 'luck', '-h'])).stdout).toStartWith('  docket add [app]');
+    const [shown, help, bogus] = await Promise.all([
+      runCli(home, ['show', 'luck-1']),
+      runCli(home, ['add', 'luck', '-h']),
+      runCli(home, ['list', '--bogus']),
+    ]);
+    expect(shown.stdout).toContain('\n-h\n');
+    expect(help.stdout).toStartWith('  docket add [app]');
+    expect(bogus.stderr).toBe('docket: Unknown option "--bogus"\n');
     expect((await runCli(home, ['add', 'luck', '--', '-5% load time'])).stdout).toStartWith('Created LUCK-2');
-    expect((await runCli(home, ['list', '--bogus'])).stderr).toBe('docket: Unknown option "--bogus"\n');
   }, 30_000);
 
   test('marks private apps in the app list and edits the flag', async () => {
-    const home = tempDir();
+    const { home } = storeWith({ key: 'storm', name: 'STORM', prefix: 'STORM' });
     await runCli(home, ['app', 'add', 'luck', '--name', 'Luck', '--prefix', 'LUCK', '--private']);
-    await runCli(home, ['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM']);
-    expect((await runCli(home, ['apps'])).stdout).toBe(
+    const [apps, both] = await Promise.all([
+      runCli(home, ['apps']),
+      runCli(home, ['app', 'edit', 'luck', '--private', '--public']),
+    ]);
+    expect(apps.stdout).toBe(
       [
         'luck   LUCK   Luck (no open ticket)  private  no path',
         'storm  STORM  STORM (no open ticket)  no path',
         '',
       ].join('\n'),
     );
+    expect(both.stderr).toBe('docket: Use either --private or --public, not both\n');
+
     await runCli(home, ['app', 'edit', 'luck', '--public']);
     expect((await runCli(home, ['apps'])).stdout).not.toContain('private');
-    expect((await runCli(home, ['app', 'edit', 'luck', '--private', '--public'])).stderr).toBe(
-      'docket: Use either --private or --public, not both\n',
-    );
   }, 30_000);
 
   test('renames an app and its tickets, which answer to their former id', async () => {
-    const home = tempDir();
-    await runCli(home, ['app', 'add', 'pitch', '--name', 'STORM Pitch', '--prefix', 'STORM']);
-    await runCli(home, ['add', 'pitch', 'Deck']);
-    expect((await runCli(home, ['app', 'edit', 'pitch', '--key', 'stpi', '--prefix', 'stpi'])).stdout).toBe(
+    const store = storeWith({ key: 'pitch', name: 'STORM Pitch', prefix: 'STORM' });
+    createTicket(store, { app: 'pitch', title: 'Deck' }, USER);
+    expect((await runCli(store.home, ['app', 'edit', 'pitch', '--key', 'stpi', '--prefix', 'stpi'])).stdout).toBe(
       'Updated app stpi, tickets are now STPI-1, STPI-2...\n',
     );
-    expect((await runCli(home, ['show', 'STORM-1'])).stdout).toContain('STPI-1 [feature');
-    expect((await runCli(home, ['list', 'stpi'])).stdout).toContain('STPI-1');
+    const [shown, listed] = await Promise.all([
+      runCli(store.home, ['show', 'STORM-1']),
+      runCli(store.home, ['list', 'stpi']),
+    ]);
+    expect(shown.stdout).toContain('STPI-1 [feature');
+    expect(listed.stdout).toContain('STPI-1');
   }, 30_000);
 
   test('splits a link from its label on the last "::" and validates PR URLs', async () => {
-    const home = tempDir();
-    await runCli(home, ['app', 'add', 'luck', '--name', 'Luck', '--prefix', 'LUCK']);
-    await runCli(home, ['add', 'luck', 'Links']);
-    const linked = await runCli(home, [
-      'log',
-      'LUCK-1',
-      'progress',
-      'Dev server up',
-      '--link',
-      'http://[::1]:5173/::Dev server',
-      '--link',
-      'http://[::1]:5173/',
+    const store = storeWith(LUCK);
+    createTicket(store, { app: 'luck', title: 'Links' }, USER);
+    const [linked, badPr] = await Promise.all([
+      runCli(store.home, [
+        'log',
+        'LUCK-1',
+        'progress',
+        'Dev server up',
+        '--link',
+        'http://[::1]:5173/::Dev server',
+        '--link',
+        'http://[::1]:5173/',
+      ]),
+      runCli(store.home, ['pr', 'javascript:alert(1)', 'LUCK-1']),
     ]);
     expect(linked.stderr).toBe('');
-    const detail: TicketDetail = JSON.parse((await runCli(home, ['show', 'LUCK-1', '--json'])).stdout);
+    const detail: TicketDetail = JSON.parse((await runCli(store.home, ['show', 'LUCK-1', '--json'])).stdout);
     expect(detail.events.at(-1)?.artifacts.map((artifact) => [artifact.url, artifact.name])).toEqual([
       ['http://[::1]:5173/', 'Dev server'],
       ['http://[::1]:5173/', 'http://[::1]:5173/'],
     ]);
-    expect((await runCli(home, ['pr', 'javascript:alert(1)', 'LUCK-1'])).stderr).toBe(
+    expect(badPr.stderr).toBe(
       'docket: Invalid PR URL "javascript:alert(1)": expected https://github.com/<owner>/<repo>/pull/<number>\n',
     );
   }, 30_000);
 
   test('prints the reference', async () => {
-    const help = await runCli(tempDir(), ['help']);
+    const [help, claimHelp] = await Promise.all([runCli(tempDir(), ['help']), runCli(tempDir(), ['claim', '--help'])]);
     for (const command of [
       'next --claim',
       'docket log',
@@ -162,6 +182,15 @@ describe('CLI', () => {
     ]) {
       expect(help.stdout).toContain(command);
     }
-    expect((await runCli(tempDir(), ['claim', '--help'])).stdout).toContain('docket claim <id>... [--force]');
+    expect(claimHelp.stdout).toContain('docket claim <id>... [--force]');
   });
 });
+
+const LUCK: NewApp = { key: 'luck', name: 'Luck', prefix: 'LUCK' };
+
+// A fresh data dir holding one app, as `docket app add` leaves it.
+function storeWith(app: NewApp): Store {
+  const store = openStore(tempDir());
+  createApp(store, app);
+  return store;
+}

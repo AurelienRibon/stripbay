@@ -38,7 +38,7 @@ describe('journal', () => {
     const [given] = detail.events[0]?.artifacts ?? [];
     expect(given).toMatchObject({ kind: 'image', name: 'Screenshot 1.png', size: 3 });
     const line = `artifact: Screenshot 1.png (image) → ${given && artifactPath(store.home, given)}`;
-    expect(formatTicketDetail(detail, store.home, 'all').split('\n')).toContain(`    ${line}`);
+    expect(formatTicketDetail(detail, store.home, 'all').split('\n')).toContain(line);
     expect(formatTicketDetail(detail, store.home, 1).split('\n')).toContain(line);
 
     const missing = { type: 'file' as const, path: join(tempDir(), 'nope.png'), caption: '' };

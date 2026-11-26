@@ -27,6 +27,7 @@ import {
   DEMO_TICKETS,
   UNTRACKED_SESSIONS,
   projectDir,
+  type DemoCommand,
   type DemoTicket,
   type Step,
 } from './demo/tickets';
@@ -78,6 +79,7 @@ writeTranscripts(
   wokenSessions(),
   sessionSetups(),
   stoppedSessions(),
+  backgroundCommands(),
 );
 markListening(store);
 
@@ -245,6 +247,15 @@ function stoppedSessions(): Map<string, string> {
   return new Map(
     Object.entries(DEMO_SESSIONS).flatMap(([key, session]) =>
       session.stoppedOn ? [[sessionId(key), session.stoppedOn]] : [],
+    ),
+  );
+}
+
+// What some running sessions left running in the background, told by their transcripts too.
+function backgroundCommands(): Map<string, DemoCommand> {
+  return new Map(
+    Object.entries(DEMO_SESSIONS).flatMap(([key, session]) =>
+      session.background ? [[sessionId(key), session.background]] : [],
     ),
   );
 }

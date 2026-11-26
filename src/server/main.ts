@@ -65,6 +65,7 @@ export interface ServerOptions {
   transcriber?: Transcriber | null; // turns voice dictation into text, off when absent
   terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
   usage?: UsageReader | null; // reads how much of the owner's Claude plan is used, off when absent
+  changesEveryMs?: number; // how often the database is looked at for writes of other processes
 }
 
 export interface RunningServer {
@@ -78,7 +79,7 @@ const LIVE_CACHE_MS = 2000;
 
 export function startServer(options: ServerOptions): RunningServer {
   const { store, selfUpdateRoot: root } = options;
-  const changes = watchChanges(store.db);
+  const changes = watchChanges(store.db, options.changesEveryMs);
   const loops = loopBoard();
   const restart = () => relaunch(running, store.home);
   const updater: Updater | null = root

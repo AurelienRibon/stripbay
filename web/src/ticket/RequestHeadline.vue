@@ -2,14 +2,16 @@
 import { computed, ref } from 'vue';
 import { requestHeadline } from '../../../src/core/request-rules';
 import type { TicketEvent } from '../../../src/core/types';
+import RefText from '../components/RefText.vue';
 import { useHeightMorph } from '../composables/morph';
 import { useRetypedHeadline } from '../composables/retype';
 import { injectNonBreakingSpaces } from '../lib/format';
 
 // What a request asks, inside the line its parent styles. When a language model explains the call, a caret retypes
 // the headline Docket wrote into the model's words. The new headline holds its place, hidden, while the line
-// glides to its height: what is below never jumps.
-const props = defineProps<{ request: TicketEvent }>();
+// glides to its height: what is below never jumps. With `links`, the ids it names link to their page: only outside
+// a link of its own.
+const props = defineProps<{ request: TicketEvent; links?: boolean }>();
 
 const root = ref<HTMLElement>();
 const headline = computed(() => injectNonBreakingSpaces(requestHeadline(props.request)));
@@ -20,7 +22,10 @@ useHeightMorph(root, headline);
 
 <template>
   <span ref="root" class="headline">
-    <span :class="{ held: retyped !== null }">{{ headline }}</span>
+    <span :class="{ held: retyped !== null }">
+      <RefText v-if="links" :text="headline" :ticket-id="request.ticketId" />
+      <template v-else>{{ headline }}</template>
+    </span>
     <span v-if="retyped !== null" class="retyped" aria-hidden="true"
       >{{ injectNonBreakingSpaces(retyped) }}<span class="caret"
     /></span>
@@ -34,8 +39,10 @@ useHeightMorph(root, headline);
 }
 
 /* Still read by screen readers, and it keeps the room of the headline. */
-.held {
+.held,
+.held :deep(a) {
   color: transparent;
+  text-decoration-color: transparent;
 }
 
 .retyped {

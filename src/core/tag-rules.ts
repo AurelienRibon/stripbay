@@ -1,3 +1,4 @@
+import { leastUsedColor } from './palette';
 import type { AppTag, TagEdit } from './types';
 
 // Rules about tags that need no database: shared by the server, the CLI and the web UI.
@@ -22,7 +23,7 @@ export function colorTags(names: string[], current: AppTag[]): AppTag[] {
   const known = new Map(current.map((tag) => [tag.name, tag.color]));
   const used = names.flatMap((name) => known.get(name) ?? []);
   return names.map((name) => {
-    const color = known.get(name) ?? leastUsed(used);
+    const color = known.get(name) ?? leastUsedColor(TAG_COLORS, used);
     if (!known.has(name)) used.push(color);
     return { name, color };
   });
@@ -55,6 +56,11 @@ export function tagNames(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim().toLowerCase()).filter(Boolean))];
 }
 
+// The tags named that the app has, in its order: tickets with the same tags show them the same way.
+export function inAppOrder(names: string[], appTags: AppTag[]): string[] {
+  return appTags.map((tag) => tag.name).filter((name) => names.includes(name));
+}
+
 // Timeline title of a tag change, parsed back by the web UI: "Tags: none → health, live".
 export function tagChangeTitle(before: string[], after: string[]): string {
   return `${TAG_CHANGE_PREFIX}${tagList(before)} → ${tagList(after)}`;
@@ -69,11 +75,6 @@ export function parseTagChange(title: string): { before: string[]; after: string
 
 const TAG_CHANGE_PREFIX = 'Tags: ';
 const NONE = 'none';
-
-function leastUsed(used: string[]): string {
-  const uses = (color: string) => used.filter((other) => other === color).length;
-  return TAG_COLORS.reduce<string>((best, color) => (uses(color) < uses(best) ? color : best), TAG_COLORS[0]);
-}
 
 function tagList(names: string[]): string {
   return names.length ? names.join(', ') : NONE;

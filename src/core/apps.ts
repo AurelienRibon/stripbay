@@ -7,19 +7,12 @@ import { nowIso, referencesTo, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
 import { isListening } from './listeners';
+import { APP_COLORS, leastUsedColor } from './palette';
 import { parsePrUrl } from './pr-rules';
 import { MERGE_BLOCKED_SQL } from './prs';
 import { openRequestSql } from './requests';
-import { colorTags, retagApp, tagChangeTitle, tagNames, type Retag } from './tag-rules';
-import {
-  APP_COLORS,
-  type App,
-  type AppPatch,
-  type AppTag,
-  type AppWithCounts,
-  type NewApp,
-  type TicketStatus,
-} from './types';
+import { colorTags, inAppOrder, retagApp, tagChangeTitle, tagNames, type Retag } from './tag-rules';
+import { type App, type AppPatch, type AppTag, type AppWithCounts, type NewApp, type TicketStatus } from './types';
 import { isRecord, parseStringList, requireText } from './validate';
 
 export function listApps(store: Store): App[] {
@@ -120,7 +113,10 @@ export function createApp(store: Store, input: NewApp): App {
   const prefix = checkPrefix(input.prefix);
   const key = checkKey(input.key);
   checkFree(store, key, prefix, null);
-  const appCount = store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM apps').get()?.n ?? 0;
+  const usedColors = store.db
+    .query<{ color: string }, []>('SELECT color FROM apps')
+    .all()
+    .map((row) => row.color);
   store.db
     .query(
       `INSERT INTO apps (key, name, prefix, color, paths, private, manual_merge, tags, agent_instructions, created_at)
@@ -130,7 +126,7 @@ export function createApp(store: Store, input: NewApp): App {
       key,
       requireText(input.name, 'App name'),
       prefix,
-      input.color === undefined ? (APP_COLORS[appCount % APP_COLORS.length] ?? '#6366f1') : checkColor(input.color),
+      input.color === undefined ? leastUsedColor(APP_COLORS, usedColors) : checkColor(input.color),
       JSON.stringify((input.paths ?? []).map(normalizePath)),
       input.private ? 1 : 0,
       input.manualMerge ? 1 : 0,
@@ -195,21 +191,23 @@ export function deleteApp(store: Store, ref: string): void {
     throw new DocketError('conflict', `App "${app.key}" still has tickets: only an empty app can be deleted`);
 }
 
-// The tickets of the app follow its tags renamed and removed, and say so in their timeline.
-function retagTickets(store: Store, appKey: string, { renamed, removed }: Retag): void {
-  const changed = [...renamed.keys(), ...removed];
-  if (!changed.length) return;
+// The tickets of the app follow its tags renamed and removed, and say so in their timeline. They follow its new
+// order of tags too, which changes nothing else.
+function retagTickets(store: Store, appKey: string, { tags, renamed, removed }: Retag): void {
   const at = nowIso();
   const tagged = store.db
-    .query<{ id: string; tags: string }, [string, string]>(
-      `SELECT id, tags FROM tickets
-       WHERE app = ? AND EXISTS (SELECT 1 FROM json_each(tags) WHERE value IN (SELECT value FROM json_each(?)))`,
-    )
-    .all(appKey, JSON.stringify(changed));
+    .query<{ id: string; tags: string }, [string]>(`SELECT id, tags FROM tickets WHERE app = ? AND tags != '[]'`)
+    .all(appKey);
   for (const row of tagged) {
     const before = parseStringList(row.tags);
-    const after = tagNames(before.filter((tag) => !removed.has(tag)).map((tag) => renamed.get(tag) ?? tag));
-    store.db.query('UPDATE tickets SET tags = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(after), at, row.id);
+    const after = inAppOrder(
+      before.filter((tag) => !removed.has(tag)).map((tag) => renamed.get(tag) ?? tag),
+      tags,
+    );
+    if (after.join() === before.join()) continue;
+    store.db.query('UPDATE tickets SET tags = ? WHERE id = ?').run(JSON.stringify(after), row.id);
+    if (after.length === before.length && after.every((tag) => before.includes(tag))) continue;
+    store.db.query('UPDATE tickets SET updated_at = ? WHERE id = ?').run(at, row.id);
     const body = before.some((tag) => removed.has(tag)) ? REMOVED_FROM_APP : RENAMED_IN_APP;
     insertEvent(store, row.id, { kind: 'system', title: tagChangeTitle(before, after), body }, USER, at);
   }

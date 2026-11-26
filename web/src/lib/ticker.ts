@@ -4,12 +4,14 @@ import { duration, secondsAgo } from './time';
 // The ticker at the bottom of a ticket's timeline: what the agent at work on it does now, under the steps before
 // it. Rebuilt at each tick of a one-second clock, so its times move as they are read.
 //
+// Its turn over, commands it left running in the background are what goes on, not idle: work it waits on, a server.
+//
 // It follows the turns of the session. Woken up after a rest, it starts over: the steps of the turns before
 // are gone, and it works since it woke up, not since its last tool. Resting, it keeps the steps of its last turn
 // until anything else happens on the ticket. A message in the middle of a turn changes nothing.
 
 // What the last line says the agent is at.
-export type TickerTone = 'working' | 'waiting' | 'stalled' | 'idle';
+export type TickerTone = 'working' | 'waiting' | 'stalled' | 'background' | 'idle';
 
 export type TickerIcon = AgentStepKind | 'waiting' | 'stalled' | 'listening' | 'idle';
 
@@ -39,7 +41,11 @@ export function tickerLines(
   const inTurn = activity.status === BUSY || activity.status === WAITING;
   const current = inTurn ? steps.findLast((step) => step.endedAt === null) : undefined;
   const from = Math.max(epoch(activity.turn.startedAt), inTurn ? 0 : restingFrom(activity, messageAt));
-  const past = steps.filter((step) => step !== current && epoch(step.at) >= from).slice(-PAST);
+  // A command still running in the background is on the last line, not among the steps done.
+  const background = new Set(activity.shells.map((shell) => shell.id));
+  const past = steps
+    .filter((step) => step !== current && !background.has(step.id) && epoch(step.at) >= from)
+    .slice(-PAST);
   return [...past.map((step) => pastLine(step, now)), lastLine(activity, current, listening, now)];
 }
 
@@ -98,6 +104,11 @@ function lastLine(
   // Between two tools the model writes: its thought, its answer or the input of the next tool.
   if (activity.status === BUSY) {
     return { id: 'working', icon: 'tool', label: 'Working', time: since(turnAt), tone: 'working', failed: false };
+  }
+  const [first] = activity.shells;
+  if (first) {
+    const label = `Background: ${activity.shells.map((shell) => shell.label).join(', ')}`;
+    return { id: 'background', icon: 'command', label, time: since(first.at), tone: 'background', failed: false };
   }
   const label = listening ? 'Idle, listening for your comments' : 'Idle';
   return {

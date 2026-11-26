@@ -5,7 +5,7 @@ import { recordJournal, type JournalNote } from '../src/core/docket-journal';
 import { createTicket } from '../src/core/tickets';
 import { runCli, testStore } from './helpers';
 
-describe('docket journal', () => {
+describe.concurrent('docket journal', () => {
   test('prints the latest entries oldest first, a problem with the start of its detail', async () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'storm', title: 'Chart' }, USER);
@@ -49,14 +49,20 @@ describe('docket journal', () => {
     recordJournal(store, { source: 'update', kind: 'problem', title: 'Update blocked', detail: 'a\nb\nc\nd\ne\nf\ng' });
     recordJournal(store, { source: 'backup', kind: 'problem', title: 'Backup failed' });
 
-    const problems = (await runCli(store.home, ['journal', '--problems', '--source', 'update'])).stdout;
-    expect(problems).toContain('Update blocked');
-    expect(problems).not.toContain('Built the UI');
-    expect(problems).not.toContain('Backup failed');
+    const run = (args: string[]) => runCli(store.home, args);
+    const [problems, json, bad, unknown, quiet] = await Promise.all([
+      run(['journal', '--problems', '--source', 'update']),
+      run(['journal', '--json', '--limit', '1']),
+      run(['journal', '--source', 'nope']),
+      run(['journal', '999']),
+      run(['journal', '--since', '1h', '--problems', '--source', 'agents']),
+    ]);
+    expect(problems.stdout).toContain('Update blocked');
+    expect(problems.stdout).not.toContain('Built the UI');
+    expect(problems.stdout).not.toContain('Backup failed');
 
-    const json = (await runCli(store.home, ['journal', '--json', '--limit', '1'])).stdout;
-    const [latest] = JSON.parse(json);
-    const full = (await runCli(store.home, ['journal', `#${latest.id - 1}`])).stdout;
+    const [latest] = JSON.parse(json.stdout);
+    const full = (await run(['journal', `#${latest.id - 1}`])).stdout;
     expect(full.trimEnd().split('\n').slice(1)).toEqual([
       '    a',
       '    b',
@@ -67,13 +73,10 @@ describe('docket journal', () => {
       '    g',
     ]);
 
-    const bad = await runCli(store.home, ['journal', '--source', 'nope']);
     expect(bad.code).toBe(1);
     expect(bad.stderr).toContain('Invalid source "nope"');
-    expect((await runCli(store.home, ['journal', '999'])).stderr).toContain('Journal entry #999 not found');
-    expect((await runCli(store.home, ['journal', '--since', '1h', '--problems', '--source', 'agents'])).stdout).toBe(
-      'Nothing in the journal for these filters.\n',
-    );
+    expect(unknown.stderr).toContain('Journal entry #999 not found');
+    expect(quiet.stdout).toBe('Nothing in the journal for these filters.\n');
   });
 
   test('reads since a while ago, a time today or a date', () => {
