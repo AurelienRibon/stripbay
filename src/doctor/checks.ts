@@ -98,22 +98,16 @@ function skillCheck(): DoctorCheck {
   const binary = embeddedFiles() !== null;
   const installed = join(claudeSkillsDir(), 'docket');
   const file = join(installed, 'SKILL.md');
+  const source = join(SKILL_SOURCE, 'SKILL.md');
   if (!existsSync(file)) {
     const link = `mkdir -p ${shellPath(claudeSkillsDir())} && ln -sfn ${shellPath(SKILL_SOURCE)} ${shellPath(installed)}`;
-    return check(
-      'skill',
-      'warning',
-      'not installed: agents do not know how to work with Docket',
-      binary ? SETUP : link,
-    );
+    const fix = binary ? SETUP : link;
+    return check('skill', 'warning', 'not installed: agents do not know how to work with Docket', fix);
   }
-  // The checkout may have moved on since this server started: its file is the truth.
-  const source = join(SKILL_SOURCE, 'SKILL.md');
-  if (readFileSync(file, 'utf8') === (binary ? SKILL : readFileSync(source, 'utf8'))) {
-    return check('skill', 'ok', 'up to date');
-  }
-  const copy = `cp ${shellPath(source)} ${shellPath(file)}`;
-  const fix = binary ? SETUP : copy;
+  // From the sources, the checkout may have moved on since this server started: its file is the truth.
+  const current = binary ? SKILL : readFileSync(source, 'utf8');
+  if (readFileSync(file, 'utf8') === current) return check('skill', 'ok', 'up to date');
+  const fix = binary ? SETUP : `cp ${shellPath(source)} ${shellPath(file)}`;
   return check('skill', 'warning', 'out of date: agents follow an older way of working with Docket', fix);
 }
 

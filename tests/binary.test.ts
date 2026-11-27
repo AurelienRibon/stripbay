@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { chmodSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { DoctorReport } from '../src/core/types';
 import { ROOT } from '../src/server/spawn';
 import { run } from '../src/update/run';
 import { tempDir } from './helpers';
@@ -12,6 +13,9 @@ import { tempDir } from './helpers';
 const CAN_BUILD = process.platform === 'darwin' && process.arch === 'arm64' && Bun.which('swiftc') !== null;
 const BUILD_TIMEOUT_MS = 5 * 60_000;
 const STARTUP_TIMEOUT_MS = 10_000;
+
+// A server to start, or the doctor's checks: slow on a busy machine.
+const slowTest = (name: string, fn: () => Promise<void>) => test(name, fn, 30_000);
 
 describe.skipIf(!CAN_BUILD)('the binary', () => {
   const folder = tempDir();
@@ -31,7 +35,7 @@ describe.skipIf(!CAN_BUILD)('the binary', () => {
     expect((await binary(['--version'])).stdout).toMatch(/^docket \d+\.\d+\.\d+ \([0-9a-f]{7,}(-dirty)?\)\n$/);
   });
 
-  test('keeps tickets and serves them with its UI', async () => {
+  slowTest('keeps tickets and serves them with its UI', async () => {
     expect((await binary(['app', 'add', 'demo', '--name', 'Demo', '--prefix', 'DEMO'])).code).toBe(0);
     expect((await binary(['add', 'demo', 'First ticket'])).stdout).toStartWith('Created DEMO-1 ');
 
@@ -52,14 +56,20 @@ describe.skipIf(!CAN_BUILD)('the binary', () => {
     }
   });
 
-  test('setup installs the skill it carries', async () => {
+  slowTest('setup installs the skill it carries, which the doctor then finds up to date', async () => {
+    const skillCheck = async () => {
+      const report: DoctorReport = JSON.parse((await binary(['doctor', '--json'])).stdout);
+      return report.checks.find((check) => check.id === 'skill');
+    };
+    expect(await skillCheck()).toMatchObject({ state: 'warning', fix: 'docket setup' });
     expect((await binary(['setup'])).code).toBe(0);
     const installed = readFileSync(join(home, '.claude/skills/docket/SKILL.md'), 'utf8');
     expect(installed).toBe(readFileSync(join(ROOT, 'skill/SKILL.md'), 'utf8'));
+    expect(await skillCheck()).toMatchObject({ state: 'ok' });
   });
 
   // `open` starts the server by running the binary again. A stand-in `open` keeps the browser closed.
-  test('open starts a server of its own', async () => {
+  slowTest('open starts a server of its own', async () => {
     const bin = tempDir();
     writeFileSync(join(bin, 'open'), '#!/bin/sh\nexit 0\n');
     chmodSync(join(bin, 'open'), 0o755);
