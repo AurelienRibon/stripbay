@@ -162,6 +162,8 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
       'hypothetical edge cases and speculative abstractions. Commit and push.',
     'Then docket resolve <thread>... "<two sentences at most, in English: what you did, or why not>": Docket ' +
       'signs the reply, gives none to a bot, and resolves the threads.',
+    'Then one docket log <id> decision for the whole review, in the language of the ticket: what you fixed and ' +
+      'declined in the title, why in the body. The owner reads it there, not in your conversation.',
     'A real design disagreement with a colleague: leave the thread open, docket blocked asks the owner.',
   ],
   'sent back': OWNER_WORDS,
