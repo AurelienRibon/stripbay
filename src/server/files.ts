@@ -1,7 +1,7 @@
 import type { BunFile, BunRequest } from 'bun';
-import { resolve, sep } from 'node:path';
 import { artifactMime, ticketArtifactsDir } from '../core/artifacts';
 import { guarded, json, rejectForeign, type DocketServer, type ServerContext } from './http';
+import { inside } from './web-ui';
 
 // Artifacts can be HTML or SVG written by an agent: sandboxing gives them an opaque origin, so they cannot
 // call the API even when opened directly. PDFs are left out because browsers refuse to render them sandboxed.
@@ -30,12 +30,11 @@ export async function serveStatic(ctx: ServerContext, req: Request, server: Dock
   if (rejection) return rejection;
   const { pathname } = new URL(req.url);
   if (pathname.startsWith('/api/') || pathname.startsWith('/artifacts/')) return json({ error: 'Not found' }, 404);
-  const index = Bun.file(resolve(ctx.webDist, 'index.html'));
-  if (!(await index.exists())) return new Response(PLACEHOLDER, { headers: { 'Content-Type': 'text/html' } });
+  const index = ctx.web.file('index.html');
+  if (!index || !(await index.exists())) return new Response(PLACEHOLDER, { headers: { 'Content-Type': 'text/html' } });
   const relative = safeDecode(pathname.slice(1));
   if (relative === null) return json({ error: 'Not found' }, 404);
-  const path = inside(ctx.webDist, relative);
-  const asset = path ? Bun.file(path) : null;
+  const asset = ctx.web.file(relative);
   if (asset && (await asset.exists())) return fileResponse(req, asset, {});
   return new Response(index);
 }
@@ -63,14 +62,6 @@ function parseRange(header: string | null, size: number): { start: number; end: 
   const start = from ? Number(from) : Math.max(size - Number(to), 0);
   const end = from && to ? Math.min(Number(to), size - 1) : size - 1;
   return start > end || start >= size ? 'invalid' : { start, end };
-}
-
-// The absolute path of `relative` under `root`, or null when it would escape it.
-function inside(root: string, relative: string | null): string | null {
-  if (relative === null) return null;
-  const base = resolve(root);
-  const path = resolve(base, relative);
-  return path.startsWith(base + sep) ? path : null;
 }
 
 // The decoded path, or null when it is malformed or holds a NUL byte (which file APIs reject).

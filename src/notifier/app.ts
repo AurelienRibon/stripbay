@@ -1,12 +1,14 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { embeddedFiles } from '../binary/embedded';
 import type { Store } from '../core/db';
 import { failureDetail, recordJournal } from '../core/docket-journal';
 import { run } from '../update/run';
 
 // Docket.app shows the notifications of macOS under Docket's name and icon, and opens the ticket on a click.
-// Built from notifier.swift into the Docket home with the Xcode command line tools, again when the source
-// changes. macOS only lets an app it has indexed notify: not under /tmp.
+// Built into the Docket home, again when its executable changes: the binary carries it compiled, the sources
+// compile notifier.swift with the Xcode command line tools. macOS only lets an app it has indexed notify: not
+// under /tmp.
 
 const SOURCE = join(import.meta.dir, 'notifier.swift');
 const LSREGISTER =
@@ -37,14 +39,30 @@ async function build(app: string, executable: string): Promise<void> {
   mkdirSync(join(app, 'Contents', 'MacOS'), { recursive: true });
   mkdirSync(join(app, 'Contents', 'Resources'), { recursive: true });
   writeFileSync(join(app, 'Contents', 'Info.plist'), INFO_PLIST);
-  await run(['swiftc', '-O', '-swift-version', '5', SOURCE, '-o', executable], app);
+  await writeExecutable(executable, app);
   await run([executable, '--icon', join(app, 'Contents', 'Resources', 'AppIcon.icns')], app);
   await run(['codesign', '--force', '--sign', '-', app], app);
   await run([LSREGISTER, '-f', app], app);
 }
 
+// The command that compiles the executable of Docket.app, here or for the binary to carry it.
+export function compileCommand(executable: string): string[] {
+  return ['swiftc', '-O', '-swift-version', '5', SOURCE, '-o', executable];
+}
+
+async function writeExecutable(executable: string, app: string): Promise<void> {
+  const compiled = embeddedFiles()?.notifier;
+  if (compiled) {
+    await Bun.write(executable, Bun.file(compiled));
+    chmodSync(executable, 0o755);
+  } else {
+    await run(compileCommand(executable), app);
+  }
+}
+
 function sourceHash(): string {
-  return new Bun.CryptoHasher('sha256').update(readFileSync(SOURCE)).update(INFO_PLIST).digest('hex');
+  const source = embeddedFiles()?.notifier ?? SOURCE;
+  return new Bun.CryptoHasher('sha256').update(readFileSync(source)).update(INFO_PLIST).digest('hex');
 }
 
 function readOrNull(path: string): string | null {

@@ -25,6 +25,17 @@ ln -sf "$PWD/bin/docket" ~/.local/bin/docket   # any directory in PATH
 docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 ```
 
+### As one binary (macOS, Apple Silicon)
+
+`bun run build:bin` writes `build/docket-darwin-arm64`: the CLI and the server in one file, with the UI, Docket.app
+and the skill inside. Copied alone on a Mac, it needs neither Bun nor Xcode. It does not update itself.
+
+```sh
+cp build/docket-darwin-arm64 ~/.local/bin/docket
+docket setup      # installs the skill in ~/.claude/skills/docket
+docket doctor     # what else the machine needs: Claude Code, gh
+```
+
 ## Commands
 
 `docket help` is the full reference (written for agents), `docket help <command>` shows one entry.

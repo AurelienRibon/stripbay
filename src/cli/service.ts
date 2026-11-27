@@ -5,7 +5,7 @@ import { DocketError } from '../core/errors';
 import { bootout, bootstrap, jobPid, plistPath, plistXml, SERVER_LABEL } from '../service/launchd';
 import { arg, expectPositionals, parseCommand } from './args';
 import { usageOf } from './help';
-import { ROOT, SERVER_MAIN } from '../server/spawn';
+import { serverCommand } from '../server/spawn';
 import { isUp } from './server';
 
 const WAIT_MS = 10_000;
@@ -34,14 +34,15 @@ async function install(label: string): Promise<string> {
   }
   const path = plistPath(label);
   const log = join(docketHome(), 'server.log');
+  const command = serverCommand(docketHome());
   mkdirSync(dirname(path), { recursive: true });
   mkdirSync(docketHome(), { recursive: true });
   writeFileSync(
     path,
     plistXml({
       label,
-      program: [process.execPath, '--no-env-file', SERVER_MAIN],
-      workingDirectory: ROOT,
+      program: command.argv,
+      workingDirectory: command.cwd,
       logPath: log,
       env: passedEnv(),
     }),

@@ -1,7 +1,8 @@
 import { Database, SQLiteError } from 'bun:sqlite';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { docketHome } from './config';
+import SCHEMA from './schema.sql' with { type: 'text' };
 import { TAG_COLORS } from './tag-rules';
 
 // Everything the core library needs: the database and the data dir holding artifact files.
@@ -267,7 +268,7 @@ function migrate(db: Database): void {
   if (schemaVersion(db) >= SCHEMA_VERSION) return;
   db.transaction(() => {
     const version = schemaVersion(db);
-    const statements = version === 0 ? [readFileSync(join(import.meta.dir, 'schema.sql'), 'utf8')] : upgrades(version);
+    const statements = version === 0 ? [SCHEMA] : upgrades(version);
     for (const sql of statements) db.run(sql);
     db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   }).immediate();

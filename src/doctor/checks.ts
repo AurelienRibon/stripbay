@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import SKILL from '../../skill/SKILL.md' with { type: 'text' };
+import { embeddedFiles } from '../binary/embedded';
 import { claudeBinary, claudeEnv } from '../claude/binary';
 import { claudeUsageReader } from '../claude/usage';
 import { shellWord } from '../cli/args';
@@ -35,6 +37,7 @@ export function environmentDoctor(home: string): Doctor {
 const TIMEOUT_MS = 30_000;
 const INSTALL_CLAUDE = 'curl -fsSL https://claude.ai/install.sh | bash';
 const SKILL_SOURCE = join(ROOT, 'skill');
+const SETUP = 'docket setup';
 
 async function gitCheck(): Promise<DoctorCheck> {
   const ran = await run(['git', '--version']);
@@ -89,18 +92,23 @@ async function ghCheck(): Promise<DoctorCheck> {
   return check('gh', 'blocking', `not logged in: ${firstLine(ran.output)}`, 'gh auth login');
 }
 
-// The skill agents read to work with Docket, as this Docket has it. The owner's is a link to the checkout.
+// The skill agents read to work with Docket, as this Docket has it. The owner's is a link to the checkout, a binary
+// writes the one it carries.
 function skillCheck(): DoctorCheck {
+  const binary = embeddedFiles() !== null;
   const installed = join(claudeSkillsDir(), 'docket');
   const file = join(installed, 'SKILL.md');
+  const source = join(SKILL_SOURCE, 'SKILL.md');
   if (!existsSync(file)) {
     const link = `mkdir -p ${shellPath(claudeSkillsDir())} && ln -sfn ${shellPath(SKILL_SOURCE)} ${shellPath(installed)}`;
-    return check('skill', 'warning', 'not installed: agents do not know how to work with Docket', link);
+    const fix = binary ? SETUP : link;
+    return check('skill', 'warning', 'not installed: agents do not know how to work with Docket', fix);
   }
-  const source = join(SKILL_SOURCE, 'SKILL.md');
-  if (readFileSync(file, 'utf8') === readFileSync(source, 'utf8')) return check('skill', 'ok', 'up to date');
-  const copy = `cp ${shellPath(source)} ${shellPath(file)}`;
-  return check('skill', 'warning', 'out of date: agents follow an older way of working with Docket', copy);
+  // From the sources, the checkout may have moved on since this server started: its file is the truth.
+  const current = binary ? SKILL : readFileSync(source, 'utf8');
+  if (readFileSync(file, 'utf8') === current) return check('skill', 'ok', 'up to date');
+  const fix = binary ? SETUP : `cp ${shellPath(source)} ${shellPath(file)}`;
+  return check('skill', 'warning', 'out of date: agents follow an older way of working with Docket', fix);
 }
 
 // Agents call `docket` by name, in the shell of the owner. A server launchd starts has a bare PATH: the owner's
@@ -108,7 +116,8 @@ function skillCheck(): DoctorCheck {
 async function docketPathCheck(): Promise<DoctorCheck> {
   const found = Bun.which('docket', { PATH: process.env.PATH ?? '' }) ?? (await inOwnerShell('docket'));
   if (found) return check('docket-path', 'ok', homePath(found));
-  const link = `ln -sf ${shellPath(join(ROOT, 'bin/docket'))} ~/.local/bin/docket`;
+  const self = embeddedFiles() ? process.execPath : join(ROOT, 'bin/docket');
+  const link = `ln -sf ${shellPath(self)} ~/.local/bin/docket`;
   return check('docket-path', 'warning', 'not in PATH: agents call docket by name', link);
 }
 

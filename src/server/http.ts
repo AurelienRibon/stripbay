@@ -10,6 +10,7 @@ import type { PrHost } from '../core/pr-sync';
 import type { TicketRewriter } from '../core/rewrite';
 import type { TerminalHost } from '../core/terminal';
 import type { Transcriber } from '../core/voice';
+import type { WebUi } from './web-ui';
 import type { ChangeHub } from './changes';
 import type { DoctorWatch } from './doctor';
 import type { LoopBoard } from './loops';
@@ -38,7 +39,7 @@ export interface ServerContext {
   usage: UsageWatch | null; // null reads no usage of the owner's Claude plan
   doctor: DoctorWatch | null; // null checks nothing of the machine
   loops: LoopBoard; // the work the server repeats on its own, and when it last ran
-  webDist: string;
+  web: WebUi;
 }
 
 export type DocketServer = Server<undefined>;

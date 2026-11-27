@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "serve": "bun src/server/main.ts",
     "build:web": "cd web && bun run build",
+    "build:bin": "bun scripts/build-bin.ts",
     "typecheck:web": "cd web && bun run typecheck",
     "dev:web": "cd web && bun run dev"
   },

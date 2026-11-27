@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp } from '../src/core/apps';
 import { USER } from '../src/core/context';
@@ -183,6 +183,29 @@ describe.concurrent('CLI', () => {
       expect(help.stdout).toContain(command);
     }
     expect(claimHelp.stdout).toContain('docket claim <id>... [--force]');
+  });
+
+  test('setup installs the skill, brings it up to date and leaves a linked one alone', async () => {
+    const home = tempDir();
+    const skill = join(home, 'skills/docket/SKILL.md');
+    const docketSkill = readFileSync(join(import.meta.dir, '../skill/SKILL.md'), 'utf8');
+
+    expect((await runCli(home, ['setup'])).stdout).toStartWith('Skill installed: ');
+    expect(readFileSync(skill, 'utf8')).toBe(docketSkill);
+    expect((await runCli(home, ['setup'])).stdout).toContain('is up to date');
+    writeFileSync(skill, 'an older skill');
+    expect((await runCli(home, ['setup'])).stdout).toStartWith('Skill updated: ');
+    expect(readFileSync(skill, 'utf8')).toBe(docketSkill);
+
+    const linked = tempDir();
+    mkdirSync(join(linked, 'skills'));
+    symlinkSync(tempDir(), join(linked, 'skills/docket'));
+    expect((await runCli(linked, ['setup'])).stdout).toContain('is a link, left as it is');
+    expect(existsSync(join(linked, 'skills/docket/SKILL.md'))).toBe(false);
+  });
+
+  test('--version says Docket runs from its sources', async () => {
+    expect((await runCli(tempDir(), ['--version'])).stdout).toMatch(/^docket \d+\.\d+\.\d+ \(from sources\)\n$/);
   });
 });
 

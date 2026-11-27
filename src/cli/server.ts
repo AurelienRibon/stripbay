@@ -3,13 +3,8 @@ import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { getTicket } from '../core/tickets';
-import { ghHost } from '../github/gh';
-import { claudeExplainer } from '../llm/explainer';
-import { claudeRewriter } from '../llm/rewriter';
-import { startServer } from '../server/main';
-import { systemNotifier } from '../server/notify';
-import { ROOT, serverLog, spawnServer } from '../server/spawn';
-import { selfUpdateRoot } from '../update/checkout';
+import { startDocket } from '../server/main';
+import { serverLog, spawnServer } from '../server/spawn';
 import { expectPositionals, parseCommand } from './args';
 import { uiUrl } from './format';
 
@@ -21,16 +16,7 @@ export async function serve(args: string[]): Promise<string> {
   expectPositionals('serve', positionals, 0, 0);
   const port = values.port === undefined ? docketPort() : Number(values.port);
   if (!Number.isInteger(port) || port <= 0) throw new DocketError('invalid', `Invalid port "${values.port}"`);
-  const store = openStore();
-  const server = startServer({
-    store,
-    port,
-    rewriter: claudeRewriter(store.home),
-    explainer: claudeExplainer(store.home),
-    prHost: ghHost(),
-    selfUpdateRoot: await selfUpdateRoot(ROOT),
-    notifier: systemNotifier(store, port),
-  });
+  const server = await startDocket(openStore(), port);
   return `Docket listening on ${server.url}`;
 }
 
