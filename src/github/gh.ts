@@ -330,8 +330,13 @@ function messageOf(message: PrMessage): string[] {
 }
 
 // Runs outside any repository, so gh never touches a local checkout. Rejects with gh's own message.
+// The GitHub CLI Docket runs, null when none is installed.
+export function ghBinary(): string | null {
+  return process.env.DOCKET_GH || Bun.which('gh') || HOMEBREW_PATHS.find((path) => existsSync(path)) || null;
+}
+
 async function gh(args: string[]): Promise<string> {
-  const binary = process.env.DOCKET_GH || Bun.which('gh') || HOMEBREW_PATHS.find((path) => existsSync(path));
+  const binary = ghBinary();
   if (!binary) throw new Error('The GitHub CLI (gh) is not installed: Docket reads and merges pull requests with it');
   const child = Bun.spawn([binary, ...args], {
     cwd: tmpdir(),

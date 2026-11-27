@@ -2,6 +2,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DocketError } from '../core/errors';
 
+// The label `docket service install` gives the server's job by default.
+export const SERVER_LABEL = 'dev.docket.server';
+
 // A per-user macOS LaunchAgent, managed with launchctl in the gui/<uid> domain.
 export interface LaunchAgent {
   label: string;

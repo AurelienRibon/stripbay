@@ -639,6 +639,7 @@ export const JOURNAL_SOURCES = [
   'explain',
   'backup',
   'usage',
+  'doctor',
 ] as const;
 export type JournalSource = (typeof JOURNAL_SOURCES)[number];
 
@@ -685,3 +686,33 @@ export interface UsageWindow {
   startsAt: string | null; // ISO, with resetsAt: null when Claude Code does not say when the window resets
   resetsAt: string | null;
 }
+
+// What Docket found of the machine it runs on: one check per thing it needs, in a fixed order. A check whose
+// prerequisite failed is left out (no version of a Claude Code that is not installed).
+export interface DoctorReport {
+  checks: DoctorCheck[];
+  checkedAt: string;
+}
+
+export interface DoctorCheck {
+  id: DoctorCheckId;
+  name: string; // what is checked, as the owner knows it: "Claude Code", "GitHub CLI"
+  state: CheckState;
+  message: string; // what was found: a version, a path, or what is wrong
+  fix: string | null; // the shell command that repairs it, null when nothing is wrong or no command does
+}
+
+// blocking: Docket cannot work without it. warning: Docket works, its agents stumble. info: optional, and absent.
+export type CheckState = 'ok' | 'blocking' | 'warning' | 'info';
+
+export type DoctorCheckId =
+  | 'git'
+  | 'claude'
+  | 'claude-version'
+  | 'claude-login'
+  | 'gh'
+  | 'skill'
+  | 'docket-path'
+  | 'anthropic-key'
+  | 'service'
+  | 'browser';

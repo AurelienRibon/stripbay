@@ -5,6 +5,7 @@ import type { BranchNamer } from '../core/branch-name';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { recordJournal } from '../core/docket-journal';
+import type { Doctor } from '../core/doctor';
 import type { CallExplainer } from '../core/explain';
 import type { AgentLauncher } from '../core/launch';
 import { readLiveSessions, type LiveMap } from '../core/live';
@@ -16,6 +17,7 @@ import type { UpdateStatus } from '../core/types';
 import type { UsageReader } from '../core/usage';
 import type { Transcriber } from '../core/voice';
 import { claudeUsageReader } from '../claude/usage';
+import { environmentDoctor } from '../doctor/checks';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
 import { claudeExplainer } from '../llm/explainer';
@@ -29,6 +31,7 @@ import { agentRoutes, launchChosenAgents, resumeOnBlockedMerge } from './agents'
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
 import { CLEANUP_EVERY_MS, cleanUpSessions } from './cleanup';
+import { DOCTOR_EVERY_MS, doctorRoutes, doctorState, watchDoctor } from './doctor';
 import { explainDeniedCalls } from './explain';
 import { feedRoutes } from './feed';
 import { anthropicRoutes } from './anthropic';
@@ -65,6 +68,7 @@ export interface ServerOptions {
   transcriber?: Transcriber | null; // turns voice dictation into text, off when absent
   terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
   usage?: UsageReader | null; // reads how much of the owner's Claude plan is used, off when absent
+  doctor?: Doctor | null; // checks what Docket needs of the machine, off when absent
   changesEveryMs?: number; // how often the database is looked at for writes of other processes
 }
 
@@ -125,6 +129,14 @@ export function startServer(options: ServerOptions): RunningServer {
           loops.add('Claude usage', USAGE_EVERY_MS, () => usageState(ctx.usage?.latest() ?? null)),
         )
       : null,
+    doctor: options.doctor
+      ? watchDoctor(
+          store,
+          options.doctor,
+          changes,
+          loops.add('Machine checks', DOCTOR_EVERY_MS, () => doctorState(ctx.doctor?.latest() ?? null)),
+        )
+      : null,
     loops,
   };
   const server = Bun.serve({
@@ -144,6 +156,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...feedRoutes(ctx),
       ...journalRoutes(ctx),
       ...usageRoutes(ctx),
+      ...doctorRoutes(ctx),
       ...artifactRoutes(ctx),
     },
     fetch: (req, srv) => serveStatic(ctx, req, srv),
@@ -186,6 +199,7 @@ export function startServer(options: ServerOptions): RunningServer {
       updater?.stop();
       ctx.prs?.stop();
       ctx.usage?.stop();
+      ctx.doctor?.stop();
       ctx.changes.stop();
       await server.stop(true);
     },
@@ -233,6 +247,7 @@ if (import.meta.main) {
     transcriber: voiceTranscriber(store.home),
     terminals: macTerminals(),
     usage: claudeUsageReader(),
+    doctor: environmentDoctor(store.home),
   });
   console.log(`Docket listening on ${server.url}`);
 }

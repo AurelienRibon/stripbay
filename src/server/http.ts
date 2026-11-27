@@ -11,6 +11,7 @@ import type { TicketRewriter } from '../core/rewrite';
 import type { TerminalHost } from '../core/terminal';
 import type { Transcriber } from '../core/voice';
 import type { ChangeHub } from './changes';
+import type { DoctorWatch } from './doctor';
 import type { LoopBoard } from './loops';
 import type { Updater } from '../update/updater';
 import type { PrSync } from './prs';
@@ -35,6 +36,7 @@ export interface ServerContext {
   transcriber: Transcriber | null; // null turns no dictation into text
   terminals: TerminalHost | null; // null opens no terminal
   usage: UsageWatch | null; // null reads no usage of the owner's Claude plan
+  doctor: DoctorWatch | null; // null checks nothing of the machine
   loops: LoopBoard; // the work the server repeats on its own, and when it last ran
   webDist: string;
 }

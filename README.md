@@ -55,6 +55,7 @@ docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
 | `docket open [<id>\|<app>]`                                      | Open the UI, starting the server in the background    |
 | `docket shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser         |
 | `docket service install\|uninstall\|status [--label <l>]`        | Keep the server running with launchd (macOS, opt-in)  |
+| `docket doctor [--json]`                                         | Check what Docket needs, each problem with its fix    |
 
 `docket shot` uses `$DOCKET_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
 (`bunx playwright install chromium-headless-shell`), else Chrome, Chromium, Brave or Edge from `/Applications`. Full

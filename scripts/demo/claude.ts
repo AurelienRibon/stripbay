@@ -2,12 +2,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { openStore } from '../../src/core/db';
+import { CLAUDE_MINIMUM } from '../../src/core/doctor';
 import { startListening } from '../../src/core/listeners';
 import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 
 // The Claude Code of the demo: answers `claude --bg ...`, `claude --bg --resume <session id> ...`,
-// `claude agents --json`, `claude stop <id>`, `claude rm <id>` and the usage request of `claude -p` without
-// starting any agent. A launched
+// `claude agents --json`, `claude stop <id>`, `claude rm <id>`, `claude --version` and the usage request of
+// `claude -p` without starting any agent. A launched
 // session is a file in $CLAUDE_CONFIG_DIR/sessions, so the demo shows it as running, and does nothing;
 // stopping or removing it deletes the file. Its transcript holds its prompt and one answer, on the model and at
 // the effort it was launched with. A resumed session gets its file back, the prompt and an answer in its transcript,
@@ -31,6 +32,7 @@ else if (args[0] === 'agents' && args[1] === '--json') console.log(JSON.stringif
 else if (args[0] === 'stop' && args[1]) stop(args[1]);
 else if (args[0] === 'rm' && args[1]) remove(args[1]);
 else if (args[0] === '-p') usage();
+else if (args[0] === '--version') console.log(`${CLAUDE_MINIMUM} (Claude Code)`);
 else fail(`unknown command "${args.join(' ')}"`);
 
 function start(): void {
