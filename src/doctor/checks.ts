@@ -40,12 +40,7 @@ async function gitCheck(): Promise<DoctorCheck> {
   const ran = await run(['git', '--version']);
   const version = /git version (\S+)/.exec(ran.output)?.[1];
   if (ran.code === 0 && version) return check('git', 'ok', version);
-  return check(
-    'git',
-    'blocking',
-    'not installed: Docket gives each ticket a worktree with it',
-    'xcode-select --install',
-  );
+  return check('git', 'blocking', 'not installed: Docket works in git worktrees', 'xcode-select --install');
 }
 
 // Installed, then recent enough, then logged in: each step needs the one before, a failed one ends the list.
