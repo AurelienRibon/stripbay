@@ -141,11 +141,13 @@
   overflow-x: auto;
 }
 
+/* A cell breaks a word only when it overflows: with `anywhere`, a column could shrink to one letter. */
 .prose th,
 .prose td {
   padding: 6px 12px;
   border-bottom: 1px solid var(--line);
   text-align: left;
+  overflow-wrap: break-word;
 }
 
 .prose th {
