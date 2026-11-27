@@ -84,8 +84,9 @@ a PR, no PushNotification.
 The user judges the work from the timeline in one minute, without opening the code.
 
 - Log a milestone, a problem that cost time or changed the plan, how it was solved, a decision the user might
-  have made differently, anything left undone: 3 to 8 entries on a normal ticket. Not file reads, routine
-  commands, commits or the ticket restated.
+  have made differently, how you answered a review of the PR (a `decision`: what you fixed or declined, and why),
+  anything left undone: 3 to 8 entries on a normal ticket. Not file reads, routine commands, commits or the
+  ticket restated.
 - Titles are short sentences with the fact in them ("Glitch comes from the tab transition replaying on resize"),
   not labels ("Investigation"). The body is optional: numbers, the why, no code dumps.
 - The summary (`done`) says what changed for the user, how it was verified, what is left or risky.
