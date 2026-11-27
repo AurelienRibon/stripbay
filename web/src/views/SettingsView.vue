@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { usePageTitle } from '../composables/title';
 import AgentSettings from '../settings/AgentSettings.vue';
+import MachineSettings from '../settings/MachineSettings.vue';
 import RewriteSettings from '../settings/RewriteSettings.vue';
 import TerminalSettings from '../settings/TerminalSettings.vue';
 import VoiceSettings from '../settings/VoiceSettings.vue';
 
-// How Docket works for its owner, one box per subject: the work of agents on the left, the features on the right.
-// On a narrow screen the right column goes under the left one.
+// How Docket works for its owner, one box per subject: the work of agents on the left, the machine and the features
+// on the right. On a narrow screen the right column goes under the left one.
 usePageTitle(() => 'Settings');
 </script>
 
@@ -19,6 +20,7 @@ usePageTitle(() => 'Settings');
         <AgentSettings />
       </div>
       <div class="column">
+        <MachineSettings />
         <RewriteSettings />
         <VoiceSettings />
       </div>

@@ -5,8 +5,9 @@ import type { PrChecks, PrThread } from '../../src/core/types';
 import { demoPrsFile, NEW_PR } from './prs';
 
 // The GitHub CLI of the demo: answers what Docket asks gh (src/github/gh.ts) from $DOCKET_HOME/demo-prs.json, so
-// Docket opens, reads, answers, merges and closes the demo pull requests without GitHub. Serve the demo with
-// DOCKET_GH pointing here. Edit the JSON file to play GitHub: a CI turning green, a conflict fixed, a new review.
+// Docket opens, reads, answers, merges and closes the demo pull requests without GitHub, and says it is logged in
+// to `docket doctor`. Serve the demo with DOCKET_GH pointing here. Edit the JSON file to play GitHub: a CI turning
+// green, a conflict fixed, a new review.
 
 const BRIEF_DELAY_MS = 1200;
 
@@ -22,6 +23,7 @@ else if (command === 'pr' && action === 'create') create();
 else if (command === 'pr' && action === 'edit') edit();
 else if (command === 'pr' && action === 'merge') merge();
 else if (command === 'pr' && action === 'close') close();
+else if (command === 'auth' && action === 'status') console.log('github.com\n  ✓ Logged in to github.com account demo');
 else fail(`unknown command "${args.slice(0, 2).join(' ')}"`);
 
 function graphql(): void {

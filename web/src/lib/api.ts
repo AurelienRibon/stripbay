@@ -7,6 +7,7 @@ import type {
   AppWithCounts,
   ClaudeUsage,
   ConversationEntry,
+  DoctorReport,
   EventBrief,
   AnthropicPatch,
   AnthropicSettings,
@@ -166,6 +167,16 @@ export function fetchUpdateStatus(): Promise<UpdateStatus | null> {
 // Null until the server has read it, and when the Claude login has no plan limits.
 export function fetchUsage(): Promise<ClaudeUsage | null> {
   return request('GET', '/api/usage');
+}
+
+// What the server found of the machine on its last check, null before its first one.
+export function fetchDoctor(): Promise<DoctorReport | null> {
+  return request('GET', '/api/doctor');
+}
+
+// Checks the machine again now: the owner just ran a fix.
+export function checkMachineAgain(): Promise<DoctorReport | null> {
+  return request('POST', '/api/doctor');
 }
 
 // The server turns the new ticket into a proper title and description shortly after it is created, and picks
