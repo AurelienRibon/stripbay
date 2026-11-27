@@ -307,6 +307,7 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'Run from a clone of Docket on main, the server follows origin/main by itself: it pulls, installs,',
       'rebuilds the UI and restarts as the new commits require. DOCKET_SELF_UPDATE=off turns that off.',
+      'The binary of Docket (bun run build:bin) does not update itself.',
     ],
   },
   {
@@ -333,6 +334,12 @@ const ENTRIES: HelpEntry[] = [
     ],
   },
   {
+    command: 'setup',
+    usage: ['docket setup'],
+    about: 'Install the skill agents read to work with Docket, in ~/.claude/skills/docket, as this Docket has it.',
+    notes: ['A skill folder that is a link (to a clone of Docket) is left as it is.'],
+  },
+  {
     command: 'shot',
     usage: ['docket shot <url> <out.png> [--size <W>x<H>] [--full] [--dark] [--wait <ms>]'],
     about: 'Screenshot a web page with a headless browser, to attach it with --attach.',
@@ -345,8 +352,8 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'help',
-    usage: ['docket help [command]'],
-    about: 'Print this reference, or the entry of one command.',
+    usage: ['docket help [command]', 'docket --version'],
+    about: 'Print this reference, or the entry of one command. --version: the version, and the commit of a binary.',
   },
 ];
 

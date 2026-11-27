@@ -1,4 +1,6 @@
+import { embeddedFiles } from '../binary/embedded';
 import { DocketError } from '../core/errors';
+import { version } from '../../package.json';
 import { add } from './add';
 import { app, apps } from './apps';
 import { DashValue, HelpRequested, shellWord, type Command } from './args';
@@ -41,12 +43,21 @@ const COMMANDS = new Map<string, Command>([
   ['shot', shot],
   ['service', async (args) => (await import('./service')).service(args)],
   ['doctor', async (args) => (await import('./doctor')).doctor(args)],
+  ['setup', async (args) => (await import('./setup')).setup(args)],
   ['help', (args) => helpText(args[0])],
 ]);
+
+// The CLI: bin/docket runs this file from the sources, the entry of the binary calls it.
+export function runCli(argv: string[]): void {
+  main(argv).catch(fail);
+}
+
+if (import.meta.main) runCli(Bun.argv.slice(2));
 
 async function main(argv: string[]): Promise<void> {
   const [name = 'help', ...args] = argv;
   if (name === '--help' || name === '-h') return print(helpText());
+  if (name === '--version') return print(versionText());
   const command = COMMANDS.get(name);
   if (!command) throw new DocketError('invalid', `Unknown command "${name}", run "docket help"`);
   try {
@@ -66,6 +77,11 @@ function waitIsClaim(): string {
   return 'docket wait is gone, docket claim listens now: run docket claim <id>... with the Monitor tool instead.';
 }
 
+// The version of package.json, and the commit of a binary.
+function versionText(): string {
+  return `docket ${version} (${embeddedFiles()?.commit ?? 'from sources'})`;
+}
+
 function print(text: string): void {
   process.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
 }
@@ -76,5 +92,3 @@ function fail(error: unknown): never {
   process.stderr.write(`docket: ${message.replace(/\s*\n\s*/g, ' ')}\n`);
   process.exit(1);
 }
-
-main(Bun.argv.slice(2)).catch(fail);

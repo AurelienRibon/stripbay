@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import { claudeLauncher } from '../claude/launcher';
 import { BACKUP_EVERY_MS, scheduleBackups } from '../core/backup';
 import type { BranchNamer } from '../core/branch-name';
@@ -53,6 +52,7 @@ import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 import { USAGE_EVERY_MS, usageRoutes, usageState, watchUsage } from './usage';
 import { voiceRoutes } from './voice';
+import { builtWebUi, diskUi } from './web-ui';
 
 export interface ServerOptions {
   store: Store;
@@ -78,7 +78,6 @@ export interface RunningServer {
   stop(): Promise<void>;
 }
 
-const WEB_DIST = join(import.meta.dir, '../../web/dist');
 const LIVE_CACHE_MS = 2000;
 
 export function startServer(options: ServerOptions): RunningServer {
@@ -101,7 +100,7 @@ export function startServer(options: ServerOptions): RunningServer {
     live: live.get,
     readLive: live.read,
     changes,
-    webDist: options.webDist ?? WEB_DIST,
+    web: options.webDist ? diskUi(options.webDist) : builtWebUi(),
     rewriter: options.rewriter ?? null,
     rewriting: new Set(),
     explainer: options.explainer ?? null,
@@ -234,20 +233,25 @@ if (import.meta.main) {
   const store = openStore();
   // The updater's dry run: getting here proves this code loads and its schema is in place.
   if (Bun.argv.includes(PREFLIGHT)) process.exit(0);
-  const server = startServer({
+  const server = await startDocket(store, docketPort());
+  console.log(`Docket listening on ${server.url}`);
+}
+
+// The server of the owner, with all it reaches on this machine: Claude Code, gh, Terminal, notifications.
+export async function startDocket(store: Store, port: number): Promise<RunningServer> {
+  return startServer({
     store,
-    port: docketPort(),
+    port,
     rewriter: claudeRewriter(store.home),
     explainer: claudeExplainer(store.home),
     prHost: ghHost(),
-    launcher: claudeLauncher(`http://127.0.0.1:${docketPort()}`),
+    launcher: claudeLauncher(`http://127.0.0.1:${port}`),
     namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
-    notifier: systemNotifier(store, docketPort()),
+    notifier: systemNotifier(store, port),
     transcriber: voiceTranscriber(store.home),
     terminals: macTerminals(),
     usage: claudeUsageReader(),
     doctor: environmentDoctor(store.home),
   });
-  console.log(`Docket listening on ${server.url}`);
 }
