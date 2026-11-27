@@ -40,6 +40,7 @@ const COMMANDS = new Map<string, Command>([
   ['open', async (args) => (await import('./server')).open(args)],
   ['shot', shot],
   ['service', async (args) => (await import('./service')).service(args)],
+  ['doctor', async (args) => (await import('./doctor')).doctor(args)],
   ['help', (args) => helpText(args[0])],
 ]);
 

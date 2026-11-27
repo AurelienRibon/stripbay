@@ -1,0 +1,302 @@
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { CLAUDE_MINIMUM, problemsLine, problemsOf } from '../src/core/doctor';
+import { listJournal } from '../src/core/docket-journal';
+import type { DoctorCheck, DoctorCheckId, DoctorReport, JournalPage } from '../src/core/types';
+import { environmentDoctor } from '../src/doctor/checks';
+import type { ChangeHub } from '../src/server/changes';
+import { doctorState, watchDoctor } from '../src/server/doctor';
+import { startServer } from '../src/server/main';
+import { fakeGh, linkScript, runCli, tempDir, testStore, until } from './helpers';
+
+const SKILL = join(import.meta.dir, '../skill/SKILL.md');
+const LOGGED_IN = JSON.stringify({
+  type: 'control_response',
+  response: {
+    subtype: 'success',
+    request_id: 'usage',
+    response: { subscription_type: 'max', rate_limits: { seven_day: { utilization: 10, resets_at: null } } },
+  },
+});
+const GH_LOGGED_IN = 'github.com\n  ✓ Logged in to github.com account octocat (keyring)\n';
+const GH_LOGGED_OUT = 'You are not logged into any GitHub hosts. To log in, run: gh auth login\n';
+
+const saved = ['DOCKET_CLAUDE', 'DOCKET_GH', 'CLAUDE_CONFIG_DIR', 'PATH', 'SHELL'].map((name) => [
+  name,
+  process.env[name],
+]);
+let home: string;
+beforeEach(() => {
+  home = tempDir();
+  process.env.CLAUDE_CONFIG_DIR = tempDir();
+  process.env.DOCKET_GH = fakeGh(GH_LOGGED_IN).binary;
+});
+afterEach(() => {
+  for (const [name, value] of saved) {
+    if (value === undefined) delete process.env[name!];
+    else process.env[name!] = value;
+  }
+});
+
+describe('Claude Code', () => {
+  test('installed, recent enough and logged in', async () => {
+    fakeClaude(`${CLAUDE_MINIMUM} (Claude Code)`, LOGGED_IN);
+    const report = await environmentDoctor(home)();
+    expect(checksOf(report, 'claude', 'claude-version', 'claude-login')).toEqual([
+      { id: 'claude', name: 'Claude Code', state: 'ok', message: process.env.DOCKET_CLAUDE!, fix: null },
+      { id: 'claude-version', name: 'Claude Code version', state: 'ok', message: CLAUDE_MINIMUM, fix: null },
+      { id: 'claude-login', name: 'Claude Code login', state: 'ok', message: 'logged in, max plan', fix: null },
+    ]);
+  });
+
+  test('missing: nothing else of it is checked', async () => {
+    process.env.DOCKET_CLAUDE = join(tempDir(), 'claude');
+    const report = await environmentDoctor(home)();
+    expect(checksOf(report, 'claude', 'claude-version', 'claude-login')).toEqual([
+      {
+        id: 'claude',
+        name: 'Claude Code',
+        state: 'blocking',
+        message: `not found at ${process.env.DOCKET_CLAUDE}`,
+        fix: 'curl -fsSL https://claude.ai/install.sh | bash',
+      },
+    ]);
+  });
+
+  test('too old: says the version it needs, and checks no login', async () => {
+    fakeClaude('2.1.99 (Claude Code)', LOGGED_IN);
+    const report = await environmentDoctor(home)();
+    expect(checksOf(report, 'claude-version', 'claude-login')).toEqual([
+      {
+        id: 'claude-version',
+        name: 'Claude Code version',
+        state: 'blocking',
+        message: `2.1.99, Docket needs ${CLAUDE_MINIMUM} or later`,
+        fix: 'claude update',
+      },
+    ]);
+  });
+
+  test("logged out: Claude Code's own words, and the command that logs in", async () => {
+    fakeClaude(`${CLAUDE_MINIMUM} (Claude Code)`, 'Not logged in · Please run /login', 1);
+    const [login] = checksOf(await environmentDoctor(home)(), 'claude-login');
+    expect(login).toMatchObject({ state: 'blocking', fix: 'claude auth login' });
+    expect(login?.message).toContain('Not logged in');
+  });
+});
+
+describe('GitHub CLI', () => {
+  beforeEach(() => fakeClaude(`${CLAUDE_MINIMUM} (Claude Code)`, LOGGED_IN));
+
+  test('logged in: says as whom', async () => {
+    const gh = fakeGh(GH_LOGGED_IN);
+    process.env.DOCKET_GH = gh.binary;
+    const [check] = checksOf(await environmentDoctor(home)(), 'gh');
+    expect(check).toMatchObject({ state: 'ok', message: 'logged in as octocat', fix: null });
+    expect(gh.calls()).toEqual(['auth status']);
+  });
+
+  test('logged out, or missing', async () => {
+    process.env.DOCKET_GH = fakeGh(GH_LOGGED_OUT, 1).binary;
+    const [out] = checksOf(await environmentDoctor(home)(), 'gh');
+    expect(out).toMatchObject({ state: 'blocking', message: `not logged in: ${GH_LOGGED_OUT.trim()}` });
+    expect(out?.fix).toBe('gh auth login');
+    process.env.DOCKET_GH = join(tempDir(), 'gh');
+    const [missing] = checksOf(await environmentDoctor(home)(), 'gh');
+    expect(missing).toMatchObject({ state: 'blocking', fix: 'brew install gh' });
+  });
+});
+
+describe('the rest of the machine', () => {
+  beforeEach(() => fakeClaude(`${CLAUDE_MINIMUM} (Claude Code)`, LOGGED_IN));
+
+  test("the skill: missing, then older than Docket's, then the same", async () => {
+    const installed = join(process.env.CLAUDE_CONFIG_DIR!, 'skills/docket/SKILL.md');
+    const [missing] = checksOf(await environmentDoctor(home)(), 'skill');
+    expect(missing).toMatchObject({ state: 'warning', message: expect.stringMatching(/^not installed/) });
+    expect(missing?.fix).toContain('ln -sfn');
+    mkdirSync(dirname(installed), { recursive: true });
+    writeFileSync(installed, 'an older skill');
+    const [old] = checksOf(await environmentDoctor(home)(), 'skill');
+    expect(old).toMatchObject({ state: 'warning', message: expect.stringMatching(/^out of date/) });
+    expect(old?.fix).toEndWith(`skill/SKILL.md ${installed}`);
+    copyFileSync(SKILL, installed);
+    const [same] = checksOf(await environmentDoctor(home)(), 'skill');
+    expect(same).toMatchObject({ state: 'ok', message: 'up to date', fix: null });
+  });
+
+  test('docket out of PATH: found in the shell of the owner, or not at all', async () => {
+    process.env.PATH = tempDir();
+    process.env.SHELL = fakeShell('/opt/docket/bin/docket');
+    const [found] = checksOf(await environmentDoctor(home)(), 'docket-path');
+    expect(found).toMatchObject({ state: 'ok', message: '/opt/docket/bin/docket' });
+    process.env.SHELL = fakeShell('');
+    const [lost] = checksOf(await environmentDoctor(home)(), 'docket-path');
+    expect(lost).toMatchObject({ state: 'warning', fix: expect.stringMatching(/^ln -sf /) });
+  });
+
+  test('without an Anthropic key, Docket only says so', async () => {
+    const [none] = checksOf(await environmentDoctor(home)(), 'anthropic-key');
+    expect(none).toMatchObject({ state: 'info', fix: null });
+    writeFileSync(join(home, '.env'), 'ANTHROPIC_API_KEY=sk-test\n');
+    const [set] = checksOf(await environmentDoctor(home)(), 'anthropic-key');
+    expect(set).toMatchObject({ state: 'ok', message: 'set' });
+  });
+});
+
+describe('docket doctor', () => {
+  test('lists each check with its fix, and exits with 1 on a blocking problem', async () => {
+    const env = cliEnv('2.1.99 (Claude Code)');
+    const { code, stdout } = await runCli(home, ['doctor'], { env });
+    expect(code).toBe(1);
+    expect(stdout).toContain('blocking  Claude Code version');
+    expect(stdout).toMatch(/\n {10,}fix: claude update\n/);
+    expect(stdout).toContain('warning   Docket skill');
+    expect(stdout.trim().split('\n').at(-1)).toBe('2 problems: Claude Code version, Docket skill');
+  });
+
+  test('exits with 0 when no problem blocks, and gives the report in JSON', async () => {
+    const { code, stdout } = await runCli(home, ['doctor', '--json'], { env: cliEnv(`${CLAUDE_MINIMUM} (Claude)`) });
+    expect(code).toBe(0);
+    const report = JSON.parse(stdout) as DoctorReport;
+    expect(report.checks.map((check) => check.id)).toEqual([
+      'git',
+      'claude',
+      'claude-version',
+      'claude-login',
+      'gh',
+      'skill',
+      'docket-path',
+      'anthropic-key',
+      'service',
+      'browser',
+    ]);
+  });
+});
+
+describe('the checks on the server', () => {
+  test('checks at once, tells the pages when a check changed, and keeps the report through a failed check', async () => {
+    const store = testStore();
+    const reports: Array<DoctorReport | Error> = [
+      report(SKILL_OLD),
+      report(SKILL_OLD),
+      new Error('no shell'),
+      report(),
+    ];
+    let notified = 0;
+    const changes: ChangeHub = { notify: () => notified++, subscribe: () => () => {}, stop: () => {} };
+    const doctor = async () => {
+      const next = reports.shift() ?? report();
+      if (next instanceof Error) throw next;
+      return next;
+    };
+    let runs = 0;
+    const watch = watchDoctor(store, doctor, changes, () => runs++, 5);
+    try {
+      await until(() => runs >= 4);
+      expect(watch.latest()?.checks).toEqual([]);
+      expect(notified).toBe(2); // the first report, then the skill fixed
+      const problems = listJournal(store, { problemsOnly: true, source: 'doctor', limit: 5 });
+      expect(problems.map((entry) => [entry.title, entry.detail])).toEqual([
+        ['Could not check the machine', 'no shell'],
+      ]);
+    } finally {
+      watch.stop();
+    }
+  });
+
+  test('serves the last report, checks again on demand, and lists its loop on the Journal page', async () => {
+    let checks = 0;
+    const server = startServer({
+      store: testStore(),
+      port: 0,
+      doctor: async () => report(...(checks++ ? [] : [SKILL_OLD])),
+    });
+    try {
+      await until(() => checks === 1);
+      await Bun.sleep(10);
+      expect(((await (await fetch(`${server.url}/api/doctor`)).json()) as DoctorReport).checks).toEqual([SKILL_OLD]);
+      const journal = (await (await fetch(`${server.url}/api/journal`)).json()) as JournalPage;
+      const loop = journal.loops.find((each) => each.name === 'Machine checks');
+      expect(loop?.state).toBe('Docket skill: out of date');
+      const again = await fetch(`${server.url}/api/doctor`, { method: 'POST' });
+      expect(((await again.json()) as DoctorReport).checks).toEqual([]);
+    } finally {
+      await server.stop();
+    }
+    const off = startServer({ store: testStore(), port: 0 });
+    try {
+      expect(await (await fetch(`${off.url}/api/doctor`)).json()).toBeNull();
+    } finally {
+      await off.stop();
+    }
+  });
+});
+
+describe('the problems of a report', () => {
+  test('blocking ones first, info ones never', () => {
+    const checks = [SKILL_OLD, check('claude-login', 'blocking', 'Not logged in'), check('service', 'info', 'off')];
+    const problems = problemsOf(report(...checks));
+    expect(problems.map((each) => each.id)).toEqual(['claude-login', 'skill']);
+    expect(problemsLine(problems)).toBe('2 problems: Claude Code login, Docket skill');
+    expect(problemsLine([SKILL_OLD])).toBe('Docket skill: out of date');
+    expect(doctorState(report())).toBe('Everything Docket needs is in place');
+    expect(doctorState(null)).toBe('');
+  });
+});
+
+const SKILL_OLD = check('skill', 'warning', 'out of date');
+
+function check(id: DoctorCheckId, state: DoctorCheck['state'], message: string): DoctorCheck {
+  const names: Partial<Record<DoctorCheckId, string>> = {
+    skill: 'Docket skill',
+    'claude-login': 'Claude Code login',
+    service: 'Start at login',
+  };
+  return { id, name: names[id] ?? id, state, message, fix: null };
+}
+
+function report(...checks: DoctorCheck[]): DoctorReport {
+  return { checks, checkedAt: '2026-11-27T10:00:00.000Z' };
+}
+
+function checksOf(report: DoctorReport, ...ids: DoctorCheckId[]): DoctorCheck[] {
+  return report.checks.filter((check) => ids.includes(check.id));
+}
+
+// Claude Code answering `--version` with `version`, and the usage request with `output` (on stderr when it fails).
+function fakeClaude(version: string, output: string, code = 0): string {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'version'), version);
+  writeFileSync(join(dir, 'output'), output);
+  writeFileSync(join(dir, 'code'), `${code}\n`);
+  linkScript(join(dir, 'claude'), CLAUDE);
+  process.env.DOCKET_CLAUDE = join(dir, 'claude');
+  return join(dir, 'claude');
+}
+
+// A shell whose `command -v` prints `found`, or fails when it is empty.
+function fakeShell(found: string): string {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'found'), found);
+  linkScript(join(dir, 'shell'), SHELL);
+  return join(dir, 'shell');
+}
+
+function cliEnv(version: string): Record<string, string> {
+  return { DOCKET_CLAUDE: fakeClaude(version, LOGGED_IN), DOCKET_GH: fakeGh(GH_LOGGED_IN).binary };
+}
+
+const CLAUDE = `#!/bin/sh
+dir="\${0%/*}"
+if [ "$1" = --version ]; then cat "$dir/version"; exit 0; fi
+cat > /dev/null
+read -r code < "$dir/code"
+if [ "$code" = 0 ]; then cat "$dir/output"; else cat "$dir/output" >&2; fi
+exit "$code"
+`;
+const SHELL = `#!/bin/sh
+read -r found < "\${0%/*}/found"
+[ -n "$found" ] && echo "$found"
+`;

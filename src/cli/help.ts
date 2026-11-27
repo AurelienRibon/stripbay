@@ -324,6 +324,15 @@ const ENTRIES: HelpEntry[] = [
     ],
   },
   {
+    command: 'doctor',
+    usage: ['docket doctor [--json]'],
+    about: 'Check what Docket needs on this machine: git, Claude Code and its login, gh, the skill, docket in PATH.',
+    notes: [
+      'Each problem comes with the command that fixes it. Exit code 1 while a blocking one is left.',
+      'The server runs the same checks every 10 minutes: its Settings page shows them.',
+    ],
+  },
+  {
     command: 'shot',
     usage: ['docket shot <url> <out.png> [--size <W>x<H>] [--full] [--dark] [--wait <ms>]'],
     about: 'Screenshot a web page with a headless browser, to attach it with --attach.',
