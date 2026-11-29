@@ -5,6 +5,7 @@ import { liveStatus } from '../web/src/lib/live-status';
 import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
 import { springAt } from '../web/src/lib/spring';
+import { localInputValue, startTime, timeUntil } from '../web/src/lib/time';
 import { tooltipSpot } from '../web/src/lib/tooltip-spot';
 import { keepIndents } from '../web/src/lib/typed-text';
 import type {
@@ -402,5 +403,28 @@ describe('typed text', () => {
     expect(keepIndents(typed)).toBe(
       '- item\n  - nested\n   three\n    \n````\n    code\n```\n    still code\n````\n' + `${nbsp(4)}text`,
     );
+  });
+});
+
+describe('time to come', () => {
+  const at = new Date(2026, 10, 29, 17, 40).getTime(); // a Sunday
+  const local = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute).toISOString();
+
+  test('names the day of a start by how close it is', () => {
+    expect(startTime(local(29, 19), at)).toBe('Today 19:00');
+    expect(startTime(local(30, 9), at)).toBe('Tomorrow 09:00');
+    expect(startTime(local(31, 18), at)).toBe('Tue 18:00');
+    expect(startTime(local(36, 8, 30), at)).toBe('6 Dec 08:30');
+  });
+
+  test('says how long until it', () => {
+    expect(timeUntil(new Date(at + 40_000).toISOString(), at)).toBe('in 40 s');
+    expect(timeUntil(new Date(at + 12 * 60_000).toISOString(), at)).toBe('in 12 min');
+    expect(timeUntil(new Date(at + 3 * 3_600_000).toISOString(), at)).toBe('in 3 h');
+    expect(timeUntil(new Date(at + 4 * 86_400_000).toISOString(), at)).toBe('in 4 days');
+  });
+
+  test('gives a datetime-local input its local wall time', () => {
+    expect(localInputValue(new Date(2026, 10, 28, 9, 5).getTime())).toBe('2026-11-28T09:05');
   });
 });

@@ -10,10 +10,13 @@ import CardPopover from './CardPopover.vue';
 // Launches an agent from the list, without opening the ticket: the launcher of the ticket's page, in a card on
 // the button. Launching closes it at once: the button turns into a spinner while the agent starts, then the list
 // shows the ticket move to Doing. It spins as well for a launch from the ticket's page, which comes back to the
-// list as the agent starts, and while the agent chosen with a new ticket waits for its rewrite.
-const props = defineProps<{ ticket: Pick<Ticket, 'id' | 'pendingAgent'> }>();
+// list as the agent starts, and while the agent chosen with a new ticket waits for its rewrite. On a scheduled ticket,
+// the card says when its agent starts, and changes it.
+const props = defineProps<{ ticket: Pick<Ticket, 'id' | 'pendingAgent' | 'startAt'> }>();
 
-const launching = computed(() => isLaunching(props.ticket.id) || props.ticket.pendingAgent !== null);
+const launching = computed(
+  () => isLaunching(props.ticket.id) || (props.ticket.pendingAgent !== null && props.ticket.startAt === null),
+);
 
 onMounted(() => forgetLaunched(props.ticket.id));
 onBeforeUnmount(() => forgetLaunched(props.ticket.id));

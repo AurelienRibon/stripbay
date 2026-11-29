@@ -71,10 +71,51 @@ export function dayLabel(iso: string, at: number): string {
   return date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 }
 
+// When something to come happens, for a line: "Today 18:00", "Tomorrow 09:00", "Mon 18:00" within the week,
+// "30 Nov 18:00" further.
+export function startTime(iso: string, at: number): string {
+  const time = Date.parse(iso);
+  const clock = clockTime(iso);
+  const days = dayNumber(time) - dayNumber(at);
+  if (days === 0) return `Today ${clock}`;
+  if (days === 1) return `Tomorrow ${clock}`;
+  const date = new Date(time);
+  if (days > 1 && days < 7) return `${date.toLocaleDateString('en-GB', { weekday: 'short' })} ${clock}`;
+  return `${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${clock}`;
+}
+
+// How long until it happens: "in 40 s", "in 12 min", "in 3 h", "in 4 days".
+export function timeUntil(iso: string, at: number): string {
+  const left = Date.parse(iso) - at;
+  if (left < MINUTE) return `in ${Math.max(0, Math.round(left / 1000))} s`;
+  if (left < HOUR) return `in ${Math.round(left / MINUTE)} min`;
+  if (left < 2 * DAY) return `in ${Math.round(left / HOUR)} h`;
+  return `in ${Math.round(left / DAY)} days`;
+}
+
+// The time zone the browser shows times in, the owner's: "Europe/Paris".
+export function localZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+// "2026-11-28T09:00", what an <input type="datetime-local"> holds: the local wall time, to the minute.
+export function localInputValue(ms: number): string {
+  const date = new Date(ms);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `${day}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function isYesterday(time: number, at: number): boolean {
   return sameDay(new Date(time), new Date(at - DAY));
 }
 
 function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+// Days since the epoch, counted at local midnights.
+function dayNumber(ms: number): number {
+  const date = new Date(ms);
+  return Math.round(new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() / DAY);
 }

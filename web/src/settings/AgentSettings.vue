@@ -4,17 +4,22 @@ import { computed, ref } from 'vue';
 import { AGENT_MODEL_NAMES, type AgentLaunch } from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
 import { agentPresets, saveAgentPresets } from '../composables/agentPresets';
+import { useResource } from '../composables/resource';
+import { attempt } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
 import { EFFORT_LABELS, modelTone, setupLabel } from '../lib/agent-setup';
+import { fetchScheduledAgent, updateScheduledAgent } from '../lib/api';
 import AgentSliders from '../ticket/AgentSliders.vue';
 import SettingsCard from './SettingsCard.vue';
 import SettingsSection from './SettingsSection.vue';
 
-// The presets of the agent launcher: the cross removes one, the sliders and their button add one. Each change saves
-// at once.
+// The presets of the agent launcher: the cross removes one, the sliders and their button add one. Then the agent a
+// ticket scheduled from the CLI starts with. Each change saves at once.
 const presets = computed(() => agentPresets.data.value);
 const draft = ref<AgentLaunch>({ model: 'claude-opus-5-5', effort: 'high' });
 const saving = ref(false);
+
+const scheduled = useResource(fetchScheduledAgent);
 
 const taken = computed(() => presets.value?.some((preset) => sameSetup(preset, draft.value)) ?? false);
 
@@ -30,6 +35,12 @@ async function save(next: AgentLaunch[]): Promise<void> {
   saving.value = true;
   await saveAgentPresets(next);
   saving.value = false;
+}
+
+async function saveScheduled(agent: AgentLaunch): Promise<void> {
+  scheduled.data.value = agent;
+  await attempt(() => updateScheduledAgent(agent));
+  await scheduled.reload();
 }
 
 function sameSetup(a: AgentLaunch, b: AgentLaunch): boolean {
@@ -71,6 +82,16 @@ function sameSetup(a: AgentLaunch, b: AgentLaunch): boolean {
           <template v-else><Plus />Add {{ setupLabel(draft) }}</template>
         </button>
       </form>
+    </SettingsSection>
+
+    <SettingsSection v-if="scheduled.data.value" title="Scheduled tickets">
+      <template #description>
+        The agent of a ticket scheduled from the command line. Change it on the ticket at any time; scheduled from the
+        ticket, you pick it there.
+      </template>
+      <div class="add">
+        <AgentSliders :model-value="scheduled.data.value" @update:model-value="saveScheduled" />
+      </div>
     </SettingsSection>
   </SettingsCard>
 </template>

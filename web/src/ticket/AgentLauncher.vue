@@ -1,50 +1,149 @@
 <script setup lang="ts">
-import { Play } from 'lucide-vue-next';
+import { CalendarClock, Play } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
-import type { Ticket } from '../../../src/core/types';
+import type { AgentLaunch, Ticket } from '../../../src/core/types';
 import { requestRefresh } from '../composables/live';
 import { endLaunch, isLaunching, startLaunch } from '../composables/launches';
+import { vTooltip } from '../composables/tooltip';
 import { attempt, showTicketToast } from '../composables/toast';
 import { storeChoice, storedChoice } from '../lib/agent-choice';
-import { launchAgent } from '../lib/api';
+import { launchAgent, scheduleTicket, unscheduleTicket } from '../lib/api';
+import { localInputValue, startTime } from '../lib/time';
 import AgentSetup from './AgentSetup.vue';
+import ScheduledStart from './ScheduledStart.vue';
+import StartAtField from './StartAtField.vue';
 
 // Starts a Claude Code agent on the ticket, on the model and at the effort set here: the card says all of
-// what will run. The choice is kept for the next ticket.
+// what will run. The choice is kept for the next ticket. The clock next to Launch schedules that agent instead, at a
+// time picked on the card: Docket launches it then, by itself. A scheduled ticket shows when, and with what, in
+// place of the card, which comes back to change either.
 // `leave`: launching ends the visit of where the card is shown (the ticket's page, the popover of the list).
-const props = defineProps<{ ticket: Pick<Ticket, 'id' | 'pendingAgent'>; leave: () => void | Promise<void> }>();
+const props = defineProps<{
+  ticket: Pick<Ticket, 'id' | 'pendingAgent' | 'startAt'>;
+  leave: () => void | Promise<void>;
+}>();
 
 const choice = ref(storedChoice());
+const later = ref(false); // the card schedules the agent instead of launching it
+const editing = ref(false); // the card is open on the schedule of the ticket, to change it
+const startAt = ref('');
+const saving = ref(false);
 // While the request runs (the list's button shows it, the card being gone by then), and while the agent chosen
 // with the new ticket waits for its rewrite.
-const launching = computed(() => isLaunching(props.ticket.id) || props.ticket.pendingAgent !== null);
+const launching = computed(
+  () => isLaunching(props.ticket.id) || (props.ticket.pendingAgent !== null && props.ticket.startAt === null),
+);
+const schedule = computed(() =>
+  props.ticket.startAt && props.ticket.pendingAgent
+    ? { startAt: props.ticket.startAt, agent: props.ticket.pendingAgent }
+    : null,
+);
+const startValid = computed(() => startAt.value !== '' && new Date(startAt.value).getTime() > Date.now());
 
 watch(choice, storeChoice);
 
-async function launch(): Promise<void> {
+async function launch(options: AgentLaunch = choice.value): Promise<void> {
   const { id } = props.ticket;
-  const options = { ...choice.value };
   startLaunch(id);
   await props.leave();
-  const launched = await attempt(() => launchAgent(id, options));
+  const launched = await attempt(() => launchAgent(id, { ...options }));
   endLaunch(id, launched !== null);
   if (!launched) return;
   showTicketToast(id, 'agent launched');
   requestRefresh();
 }
+
+// The next hour at least half an hour from now: a time the owner rarely keeps, but a good place to start from.
+function scheduleLater(): void {
+  const hour = 3_600_000;
+  startAt.value = localInputValue(Math.ceil((Date.now() + hour / 2) / hour) * hour);
+  later.value = true;
+}
+
+function change(): void {
+  if (!schedule.value) return;
+  choice.value = { ...schedule.value.agent };
+  startAt.value = localInputValue(Date.parse(schedule.value.startAt));
+  later.value = true;
+  editing.value = true;
+}
+
+function back(): void {
+  later.value = false;
+  editing.value = false;
+}
+
+async function save(): Promise<void> {
+  const { id } = props.ticket;
+  const at = new Date(startAt.value).toISOString();
+  const saved = await busy(() => scheduleTicket(id, { startAt: at, agent: { ...choice.value } }));
+  if (!saved) return;
+  back();
+  showTicketToast(id, `agent scheduled, ${startTime(at, Date.now())}`);
+  requestRefresh();
+}
+
+async function remove(): Promise<void> {
+  const { id } = props.ticket;
+  if (!(await busy(() => unscheduleTicket(id)))) return;
+  showTicketToast(id, 'schedule removed');
+  requestRefresh();
+}
+
+async function busy<T>(call: () => Promise<T>): Promise<T | null> {
+  saving.value = true;
+  try {
+    return await attempt(call);
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>
-  <AgentSetup v-model="choice">
-    <button type="button" class="btn btn-primary launch" :disabled="launching" @click="launch">
-      <Play />
-      {{ launching ? 'Launching…' : 'Launch agent' }}
-    </button>
+  <ScheduledStart
+    v-if="schedule && !editing"
+    :start-at="schedule.startAt"
+    :agent="schedule.agent"
+    :busy="saving || launching"
+    @change="change"
+    @remove="remove"
+    @launch="launch(schedule.agent)"
+  />
+  <AgentSetup v-else v-model="choice">
+    <StartAtField v-if="later" v-model="startAt" />
+    <div v-if="later" class="actions">
+      <button type="button" class="btn" @click="back">Cancel</button>
+      <button type="button" class="btn btn-primary grow" :disabled="!startValid || saving" @click="save">
+        <CalendarClock />{{ editing ? 'Save schedule' : 'Schedule' }}
+      </button>
+    </div>
+    <div v-else class="actions">
+      <button type="button" class="btn btn-primary grow" :disabled="launching" @click="launch()">
+        <Play />
+        {{ launching ? 'Launching…' : 'Launch agent' }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-icon"
+        :disabled="launching"
+        aria-label="Schedule it"
+        v-tooltip="'Schedule it: Docket launches this agent by itself at a time you pick'"
+        @click="scheduleLater"
+      >
+        <CalendarClock />
+      </button>
+    </div>
   </AgentSetup>
 </template>
 
 <style scoped>
-.launch {
-  align-self: stretch;
+.actions {
+  display: flex;
+  gap: 6px;
+}
+
+.grow {
+  flex: 1 1 auto;
 }
 </style>
