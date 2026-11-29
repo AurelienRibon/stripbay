@@ -20,6 +20,7 @@ import {
   type TerminalPatch,
   type TicketMove,
   type TicketPatch,
+  type TicketSchedule,
   type VoicePatch,
   type VoiceProvider,
 } from '../core/types';
@@ -98,6 +99,14 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
     model: parseEnum(text(fields, 'model'), AGENT_MODELS, 'model'),
     effort: parseEnum(text(fields, 'effort'), AGENT_EFFORTS, 'effort'),
   };
+}
+
+// The time comes from the browser as an instant: the owner picked it in his own zone.
+export function parseTicketSchedule(body: unknown): TicketSchedule {
+  const fields = asFields(body);
+  const startAt = text(fields, 'startAt');
+  if (Number.isNaN(Date.parse(startAt))) throw new DocketError('invalid', `"${startAt}" is not a time`);
+  return { startAt: new Date(startAt).toISOString(), agent: parseAgentLaunch(fields.agent) };
 }
 
 export function parseAgentPresets(body: unknown): AgentLaunch[] {

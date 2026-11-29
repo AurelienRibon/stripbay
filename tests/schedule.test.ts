@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { updateApp } from '../src/core/apps';
 import { claimTicket, findNext } from '../src/core/claim';
 import { USER } from '../src/core/context';
-import { nowIso } from '../src/core/db';
+import { nowIso, openStore } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { startListening } from '../src/core/listeners';
 import { launchAgent } from '../src/core/launch';
@@ -18,6 +18,7 @@ import { formatStartAt, parseStartAt } from '../src/core/start-time';
 import { finishRewrite } from '../src/core/rewrite';
 import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import type { AgentLaunch } from '../src/core/types';
+import { startServer } from '../src/server/main';
 import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore } from './helpers';
 
 const OPUS: AgentLaunch = { model: 'claude-opus-5-5', effort: 'xhigh' };
@@ -169,3 +170,39 @@ describe('scheduled launch', () => {
     });
   });
 });
+
+describe('across a restart of the server', () => {
+  test('starts a ticket whose time passed while the server was down, and says it is late', async () => {
+    const { store, id } = scheduledStore();
+    const launcher = fakeLauncher();
+    const options = { port: 0, launcher, changesEveryMs: 10 };
+    const first = startServer({ ...options, store: openStore(store.home) });
+    scheduleTicket(store, id, { startAt: inMinutes(60), agent: SONNET }, USER);
+    await Bun.sleep(50);
+    await first.stop();
+    const startAt = inMinutes(-10);
+    backdate(store, id, startAt);
+    expect(launcher.requests).toEqual([]);
+
+    const second = startServer({ ...options, store: openStore(store.home) });
+    try {
+      const launched = await waitFor(() => getTicket(store, id).status === 'doing');
+      expect(launched).toBe(true);
+      expect(launcher.requests).toMatchObject([SONNET]);
+      expect(getTicketDetail(store, id, NO_LIVE).events.find((event) => event.author === 'docket')).toMatchObject({
+        title: 'Agent launched by its schedule: Sonnet 5.5, medium effort',
+        body: `It was due ${formatStartAt(startAt)}: Docket was not running then.`,
+      });
+    } finally {
+      await second.stop();
+    }
+  });
+});
+
+async function waitFor(done: () => boolean): Promise<boolean> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    if (done()) return true;
+    await Bun.sleep(10);
+  }
+  return false;
+}

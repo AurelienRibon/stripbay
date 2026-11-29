@@ -570,6 +570,46 @@ describe('HTTP API', () => {
     expect(bad.status).toBe(400);
   });
 
+  test('launches the agent of a scheduled ticket at its time, by Docket', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const agent = { model: 'claude-haiku-5-5', effort: 'low' };
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', {
+      app: 'stoic',
+      title: 'Check at noon',
+      type: 'bug',
+    });
+    await waitForRewrite(id);
+    const startAt = new Date(Date.now() + 300).toISOString();
+    const scheduled = await api<TicketDetail>('PUT', `/api/tickets/${id}/schedule`, { startAt, agent });
+    expect(scheduled).toMatchObject({ status: 'todo', startAt, pendingAgent: agent });
+    const launched = await waitForTicket(id, (ticket) => ticket.status === 'doing');
+    expect(launched).toMatchObject({ startAt: null, pendingAgent: null });
+    expect(launched.events.find((event) => event.title.startsWith('Agent launched'))).toMatchObject({
+      author: 'docket',
+      title: 'Agent launched by its schedule: Haiku 5.5, low effort',
+      body: '',
+    });
+    expect(journalOf(id).at(-1)).toMatchObject({
+      title: `Agent launched on ${id}`,
+      detail: expect.stringContaining('by its schedule'),
+    });
+
+    const other = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Later', type: 'bug' });
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    await api<TicketDetail>('PUT', `/api/tickets/${other.id}/schedule`, { startAt: later, agent });
+    const removed = await api<TicketDetail>('DELETE', `/api/tickets/${other.id}/schedule`);
+    expect(removed).toMatchObject({ startAt: null, pendingAgent: null });
+    expect(removed.events.at(-1)?.title).toBe('Schedule removed');
+  });
+
+  test('keeps the agent scheduled tickets start with, Opus 5.5 at xhigh effort until one is set', async () => {
+    expect(await api('GET', '/api/settings/scheduled-agent')).toEqual({ model: 'claude-opus-5-5', effort: 'xhigh' });
+    const sonnet = { model: 'claude-sonnet-5-5', effort: 'high' };
+    expect(await api('PUT', '/api/settings/scheduled-agent', sonnet)).toEqual(sonnet);
+    expect(await api('GET', '/api/settings/scheduled-agent')).toEqual(sonnet);
+    await api('PUT', '/api/settings/scheduled-agent', { model: 'claude-opus-5-5', effort: 'xhigh' });
+  });
+
   test('serves the conversation of a session that worked on the ticket', async () => {
     updateApp(store, 'stoic', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Talkative' });
