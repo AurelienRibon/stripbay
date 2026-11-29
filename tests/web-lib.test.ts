@@ -346,6 +346,7 @@ function summaryOf(id: string, status: TicketStatus): TicketSummary {
     branch: null,
     slug: null,
     pendingAgent: null,
+    startAt: null,
     createdBy: 'user',
     createdAt: '2026-01-01T10:00:00Z',
     updatedAt: '2026-01-01T10:00:00Z',

@@ -14,7 +14,7 @@ import { insertEvent, listEvents } from './events';
 import type { LiveMap } from './live';
 import { openThreads } from './pr-threads';
 import { dropOrphanPrs, MERGE_BLOCKED_SQL, prsByTicket, setPrApproval, ticketPrs } from './prs';
-import { parsePendingAgent } from './pending-agent';
+import { dropSchedule, parsePendingAgent } from './pending-agent';
 import { endRequests, openRequestSql } from './requests';
 import { pendingRewriteOf } from './rewrite';
 import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
@@ -217,7 +217,7 @@ export function deleteTicket(store: Store, ref: string): void {
 
 // Applies the status rules: closedAt follows done/dropped, an agent moving the ticket to doing claims it,
 // leaving doing ends the claim, the owner's changes decide on the approval of the ticket's pull requests,
-// dropping the ticket ends its requests, and every change is journaled. Runs inside the caller's transaction.
+// dropping the ticket ends its requests, leaving todo ends its schedule, and every change is journaled. Runs inside the caller's transaction.
 // Does nothing when the status is unchanged.
 export function changeStatus(
   store: Store,
@@ -238,6 +238,7 @@ export function changeStatus(
   if (status === 'dropped') endRequests(store, ticket.id, caller, at);
   const title = statusChangeTitle(ticket.status, status, approve && caller.author === 'user');
   insertEvent(store, ticket.id, { kind: 'system', title, body: note }, caller, at);
+  if (status !== 'todo') dropSchedule(store, ticket.id, caller, at);
 }
 
 // `note`: why, from `docket status --note`. `approve`, to doing: the owner approves the work, and its agent
@@ -274,6 +275,7 @@ interface TicketRow {
   slug: string | null;
   pending_rewrite: string | null;
   pending_agent: string | null;
+  start_at: string | null;
   created_by: Author;
   created_at: string;
   updated_at: string;
@@ -353,6 +355,7 @@ function foldText(text: string): string {
 }
 
 function toTicket(row: TicketRow): Ticket {
+  const pendingAgent = parsePendingAgent(row.pending_agent);
   return {
     id: row.id,
     app: row.app,
@@ -365,7 +368,8 @@ function toTicket(row: TicketRow): Ticket {
     tags: parseStringList(row.tags),
     branch: row.branch,
     slug: row.slug,
-    pendingAgent: parsePendingAgent(row.pending_agent),
+    pendingAgent,
+    startAt: pendingAgent ? row.start_at : null,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

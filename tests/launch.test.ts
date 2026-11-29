@@ -142,7 +142,7 @@ describe('agent chosen with a new ticket', () => {
     expect(getTicket(store, id).pendingAgent).toEqual(SONNET);
     expect(dueAgents(store)).toEqual([]);
     finishRewrite(store, id);
-    expect(dueAgents(store)).toEqual([{ ticketId: id, agent: SONNET }]);
+    expect(dueAgents(store)).toEqual([{ ticketId: id, agent: SONNET, startAt: null }]);
     await launchAgent(store, fakeLauncher(), id, OPUS, () => NO_LIVE);
     expect(getTicket(store, id).pendingAgent).toBeNull();
     expect(dueAgents(store)).toEqual([]);
