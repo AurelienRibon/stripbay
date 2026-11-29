@@ -9,6 +9,46 @@ import type { NewApp, TicketDetail } from '../src/core/types';
 import { runCli, tempDir } from './helpers';
 
 describe.concurrent('CLI', () => {
+  test('schedules a ticket to start its agent at a set time, in a zone it names', async () => {
+    const home = tempDir();
+    const env = { TZ: 'Europe/Paris' };
+    const run = (args: string[]) => runCli(home, args, { env });
+    await run(['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC']);
+    writeFileSync(join(home, '.env'), 'SCHEDULED_AGENT_MODEL=claude-sonnet-5-5\nSCHEDULED_AGENT_EFFORT=high\n');
+
+    const added = await run([
+      'add',
+      'stoic',
+      'Check the T+1 decoding',
+      '--start-at',
+      '2099-11-30 18:00 America/New_York',
+    ]);
+    expect(added.stdout.split('\n')[1]).toBe(
+      'Its agent starts 2099-12-01 00:00 Europe/Paris, Sonnet 5.5 at high effort',
+    );
+    expect((await run(['list', 'stoic'])).stdout).toContain(
+      'Check the T+1 decoding  starts 2099-12-01 00:00 Europe/Paris',
+    );
+    expect((await run(['show', 'STOIC-1'])).stdout).toContain(
+      'scheduled: 2099-12-01 00:00 Europe/Paris, Sonnet 5.5 at high effort (Docket launches it then',
+    );
+    expect((await run(['next', 'stoic'])).stdout).toBe(
+      'No todo ticket in stoic. Not ready: STOIC-1 (starts by itself 2099-12-01 00:00 Europe/Paris).\n',
+    );
+
+    const moved = await run(['edit', 'STOIC-1', '--start-at', '2099-12-02 09:30']);
+    expect(moved.stdout.split('\n')[1]).toBe(
+      'Its agent starts 2099-12-02 09:30 Europe/Paris, Sonnet 5.5 at high effort',
+    );
+    expect((await run(['edit', 'STOIC-1', '--start-at', 'none'])).stdout).toContain(
+      'STOIC-1 starts no agent by itself anymore',
+    );
+    expect((await run(['add', 'stoic', 'Too late', '--start-at', '2020-01-01 09:00'])).stderr).toBe(
+      'docket: 2020-01-01 09:00 Europe/Paris is past\n',
+    );
+    expect((await run(['list', 'stoic'])).stdout).not.toContain('Too late');
+  });
+
   test('runs the agent workflow with compact text output', async () => {
     const home = tempDir();
     const repo = realpathSync(tempDir());
