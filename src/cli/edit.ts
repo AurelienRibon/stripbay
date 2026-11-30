@@ -1,5 +1,5 @@
 import { checkNotHeld } from '../core/claim';
-import { readCaller, type Caller } from '../core/context';
+import { actsForOwner, readCaller, type Caller } from '../core/context';
 import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { readLiveSessions } from '../core/live';
@@ -7,7 +7,14 @@ import { moveTicket } from '../core/move';
 import { scheduledAgent, scheduleLabel, scheduleTicket, unscheduleTicket } from '../core/schedule';
 import { parseStartAt } from '../core/start-time';
 import { deleteTicket, getTicket, setStatus, updateTicket } from '../core/tickets';
-import { PRIORITIES, TICKET_STATUSES, TICKET_TYPES, type Ticket, type TicketPatch } from '../core/types';
+import {
+  PRIORITIES,
+  TICKET_STATUSES,
+  TICKET_TYPES,
+  type Ticket,
+  type TicketPatch,
+  type TicketStatus,
+} from '../core/types';
 import { parseEnum } from '../core/validate';
 import { arg, BODY_OPTIONS, expectPositionals, parseCommand, readBody } from './args';
 
@@ -61,6 +68,7 @@ export function status(args: string[]): string {
   const { values, positionals } = parseCommand(args, { note: { type: 'string' } });
   expectPositionals('status', positionals, 2, 2);
   const target = parseEnum(arg(positionals, 1), TICKET_STATUSES, 'status');
+  checkNotApproving(target);
   const store = openStore();
   const live = readLiveSessions();
   const caller = readCaller(live);
@@ -90,4 +98,12 @@ export function rm(args: string[]): string {
   const ticket = getTicket(store, arg(positionals, 0));
   deleteTicket(store, ticket.id);
   return `Deleted ${ticket.id}`;
+}
+
+// Approving a ticket has Docket merge its pull requests: the owner does it himself, from the ticket. The agent of
+// the chat writes in his name, and reads what anyone wrote on the tickets: it may not.
+function checkNotApproving(target: TicketStatus): void {
+  if (target === 'done' && actsForOwner()) {
+    throw new DocketError('invalid', 'Only the owner approves a ticket, from its page: tell him it is ready');
+  }
 }

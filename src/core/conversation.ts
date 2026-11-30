@@ -15,6 +15,11 @@ import { isRecord } from './validate';
 // Messages API), anything else is skipped, never an error. Tool inputs and outputs are cut to their start.
 
 const CUT_AT = 2000;
+// What Claude Code writes as the user's turn when a turn is interrupted: "[Request interrupted by user]", or
+// "... for tool use".
+const INTERRUPTED = '[Request interrupted by user';
+// The model Claude Code names on an answer it wrote itself.
+const SYNTHETIC = '<synthetic>';
 const SUMMARY_KEYS = ['description', 'file_path', 'notebook_path', 'pattern', 'query', 'url', 'skill', 'command'];
 
 // Only the sessions that worked on the ticket: the panel opens no other transcript.
@@ -91,7 +96,9 @@ function recordEntries(record: JsonRecord, tools: Map<string, ConversationTool>)
   const at = typeof record.timestamp === 'string' ? record.timestamp : '';
   const message = isRecord(record.message) ? record.message : {};
   const cwd = typeof record.cwd === 'string' ? record.cwd : '';
-  if (record.type === 'assistant') return assistantEntries(blocksOf(message.content), at, cwd, tools);
+  if (record.type === 'assistant') {
+    return isFiller(record, message) ? [] : assistantEntries(blocksOf(message.content), at, cwd, tools);
+  }
   if (record.type === 'user') {
     collectToolResults(blocksOf(message.content), tools);
     return turnEntries(record, textOf(message.content), at);
@@ -113,17 +120,8 @@ function assistantEntries(
     if (block.type === 'text' && typeof block.text === 'string' && block.text.trim()) {
       return [{ kind: 'reply', at, text: block.text }];
     }
-    if (block.type !== 'tool_use' || typeof block.id !== 'string' || typeof block.name !== 'string') return [];
-    const input = isRecord(block.input) ? block.input : {};
-    const tool: ConversationTool = {
-      kind: 'tool',
-      at,
-      name: block.name,
-      summary: toolSummary(input, cwd),
-      input: cut(typeof input.command === 'string' ? input.command : JSON.stringify(input, null, 2)),
-      output: null,
-      error: false,
-    };
+    const tool = toolEntry(block, at, cwd);
+    if (!tool || typeof block.id !== 'string') return [];
     tools.set(block.id, tool);
     return [tool];
   });
@@ -132,11 +130,14 @@ function assistantEntries(
 function collectToolResults(blocks: JsonRecord[], tools: Map<string, ConversationTool>): void {
   for (const block of blocks) {
     const tool = block.type === 'tool_result' && typeof block.tool_use_id === 'string' && tools.get(block.tool_use_id);
-    if (!tool) continue;
-    const images = blocksOf(block.content).some((each) => each.type === 'image');
-    tool.output = cut(textOf(block.content) || (images ? '[image]' : ''));
-    tool.error = block.is_error === true;
+    if (tool) Object.assign(tool, toolOutput(block));
   }
+}
+
+// An answer Claude Code wrote itself to keep the turns alternating ("No response requested." after an
+// interruption): nothing the agent said. An API error it reports the same way is kept, it tells why a turn ended.
+function isFiller(record: JsonRecord, message: JsonRecord): boolean {
+  return message.model === SYNTHETIC && record.isApiErrorMessage !== true;
 }
 
 // A user turn is what the owner typed (or the launch prompt), an event that woke the agent up, or text
@@ -144,6 +145,7 @@ function collectToolResults(blocks: JsonRecord[], tools: Map<string, Conversatio
 function turnEntries(turn: JsonRecord, text: string, at: string): ConversationEntry[] {
   if (turn.isCompactSummary === true) return [{ kind: 'notice', at, text: 'Context compacted' }];
   if (!text || turn.isMeta === true) return [];
+  if (text.startsWith(INTERRUPTED)) return [{ kind: 'notice', at, text: 'Interrupted' }];
   const origin = isRecord(turn.origin) && typeof turn.origin.kind === 'string' ? turn.origin.kind : null;
   if (origin === 'task-notification') return [{ kind: 'notice', at, text: notificationSummary(text) }];
   // Transcripts written before `origin` existed: injected text comes in tags.
@@ -155,6 +157,27 @@ function turnEntries(turn: JsonRecord, text: string, at: string): ConversationEn
 
 export function blocksOf(content: unknown): JsonRecord[] {
   return Array.isArray(content) ? content.filter(isRecord) : [];
+}
+
+// The tool a `tool_use` block calls, its result still to come. Null for any other block.
+export function toolEntry(block: JsonRecord, at: string, cwd: string): ConversationTool | null {
+  if (block.type !== 'tool_use' || typeof block.name !== 'string') return null;
+  const input = isRecord(block.input) ? block.input : {};
+  return {
+    kind: 'tool',
+    at,
+    name: block.name,
+    summary: toolSummary(input, cwd),
+    input: cut(typeof input.command === 'string' ? input.command : JSON.stringify(input, null, 2)),
+    output: null,
+    error: false,
+  };
+}
+
+// What a `tool_result` block says its tool returned.
+export function toolOutput(block: JsonRecord): Pick<ConversationTool, 'output' | 'error'> {
+  const images = blocksOf(block.content).some((each) => each.type === 'image');
+  return { output: cut(textOf(block.content) || (images ? '[image]' : '')), error: block.is_error === true };
 }
 
 function textOf(content: unknown): string {

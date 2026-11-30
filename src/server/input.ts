@@ -1,9 +1,11 @@
-import type { Attachment } from '../core/artifacts';
+import type { Attachment, BytesAttachment } from '../core/artifacts';
+import type { NewChatMessage } from '../core/chat';
 import { DocketError } from '../core/errors';
 import type { NewEntry } from '../core/journal';
 import {
   AGENT_EFFORTS,
   AGENT_MODELS,
+  CHAT_PAGES,
   EVENT_KINDS,
   PRIORITIES,
   TERMINAL_APPS,
@@ -14,6 +16,7 @@ import {
   type AgentLaunch,
   type AppPatch,
   type AnthropicPatch,
+  type ChatView,
   type NewApp,
   type NewTicket,
   type TagEdit,
@@ -166,6 +169,26 @@ export async function parseNewEntry(req: Request): Promise<NewEntry> {
   };
 }
 
+// Multipart: `text`, `selection`, the `view` as JSON when the owner sends what he looks at, and `files`.
+export async function parseChatMessage(req: Request): Promise<NewChatMessage> {
+  const form = await readForm(req);
+  const view = formText(form, 'view');
+  return {
+    text: formText(form, 'text') ?? '',
+    view: view === undefined ? null : parseChatView(parseJson(view, 'view')),
+    selection: formText(form, 'selection') ?? '',
+    files: (await uploadedFiles(form)).map(({ name, data }) => ({ name, data })),
+  };
+}
+
+function parseChatView(body: unknown): ChatView {
+  const fields = asFields(body);
+  const page = parseEnum(text(fields, 'page'), CHAT_PAGES, 'page');
+  if (page === 'ticket') return { page, ticketId: text(fields, 'ticketId') };
+  if (page === 'app') return { page, app: text(fields, 'app') };
+  return { page };
+}
+
 function isMultipart(req: Request): boolean {
   return req.headers.get('content-type')?.startsWith('multipart/form-data') ?? false;
 }
@@ -182,11 +205,11 @@ function formText(form: Form, name: string): string | undefined {
 }
 
 // The `files` of a form, each with the caption at its index in the `captions` JSON array.
-async function uploadedFiles(form: Form): Promise<Attachment[]> {
+async function uploadedFiles(form: Form): Promise<BytesAttachment[]> {
   const captions = parseStringList(formText(form, 'captions') ?? '[]');
   const files = form.getAll('files').flatMap((value) => (typeof value === 'string' ? [] : [value]));
   return Promise.all(
-    files.map(async (file, index): Promise<Attachment> => ({
+    files.map(async (file, index): Promise<BytesAttachment> => ({
       type: 'bytes',
       name: file.name || 'file',
       data: new Uint8Array(await file.arrayBuffer()),

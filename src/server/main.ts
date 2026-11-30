@@ -1,6 +1,8 @@
+import { claudeChat } from '../claude/chat';
 import { claudeLauncher } from '../claude/launcher';
 import { BACKUP_EVERY_MS, scheduleBackups } from '../core/backup';
 import type { BranchNamer } from '../core/branch-name';
+import { withoutChatSession, type ChatAgent } from '../core/chat';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { recordJournal } from '../core/docket-journal';
@@ -29,6 +31,7 @@ import { startUpdater, UPDATE_EVERY_MS, type Updater } from '../update/updater';
 import { agentRoutes, launchChosenAgents, resumeOnBlockedMerge } from './agents';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
+import { chatRoutes, openChatDesk } from './chat';
 import { CLEANUP_EVERY_MS, cleanUpSessions } from './cleanup';
 import { DOCTOR_EVERY_MS, doctorRoutes, doctorState, watchDoctor } from './doctor';
 import { explainDeniedCalls } from './explain';
@@ -69,6 +72,7 @@ export interface ServerOptions {
   terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
   usage?: UsageReader | null; // reads how much of the owner's Claude plan is used, off when absent
   doctor?: Doctor | null; // checks what Docket needs of the machine, off when absent
+  chat?: ChatAgent | null; // runs the agent the owner chats with, off when absent
   changesEveryMs?: number; // how often the database is looked at for writes of other processes
 }
 
@@ -94,7 +98,7 @@ export function startServer(options: ServerOptions): RunningServer {
     : null;
   // A pull request Docket merges may be one of its own: the update does not wait for the next check.
   const checkForUpdate = () => void updater?.check();
-  const live = cachedLiveSessions(LIVE_CACHE_MS);
+  const live = cachedLiveSessions(LIVE_CACHE_MS, store.home);
   const ctx: ServerContext = {
     store,
     live: live.get,
@@ -136,6 +140,7 @@ export function startServer(options: ServerOptions): RunningServer {
           loops.add('Machine checks', DOCTOR_EVERY_MS, () => doctorState(ctx.doctor?.latest() ?? null)),
         )
       : null,
+    chat: options.chat ? openChatDesk(store, options.chat, live.get) : null,
     loops,
   };
   const server = Bun.serve({
@@ -156,6 +161,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...journalRoutes(ctx),
       ...usageRoutes(ctx),
       ...doctorRoutes(ctx),
+      ...chatRoutes(ctx),
       ...artifactRoutes(ctx),
     },
     fetch: (req, srv) => serveStatic(ctx, req, srv),
@@ -199,6 +205,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ctx.prs?.stop();
       ctx.usage?.stop();
       ctx.doctor?.stop();
+      ctx.chat?.stop();
       ctx.changes.stop();
       await server.stop(true);
     },
@@ -220,10 +227,10 @@ function watchedState(store: Store): string {
 }
 
 // The running sessions, read at most every `maxAgeMs` unless asked to read them now.
-function cachedLiveSessions(maxAgeMs: number): { get: () => LiveMap; read: () => LiveMap } {
+function cachedLiveSessions(maxAgeMs: number, home: string): { get: () => LiveMap; read: () => LiveMap } {
   let cached: { at: number; live: LiveMap } | null = null;
   const read = () => {
-    cached = { at: Date.now(), live: readLiveSessions() };
+    cached = { at: Date.now(), live: withoutChatSession(readLiveSessions(), home) };
     return cached.live;
   };
   return { get: () => (cached && Date.now() - cached.at <= maxAgeMs ? cached.live : read()), read };
@@ -239,13 +246,15 @@ if (import.meta.main) {
 
 // The server of the owner, with all it reaches on this machine: Claude Code, gh, Terminal, notifications.
 export async function startDocket(store: Store, port: number): Promise<RunningServer> {
+  const url = `http://127.0.0.1:${port}`;
   return startServer({
     store,
     port,
     rewriter: claudeRewriter(store.home),
     explainer: claudeExplainer(store.home),
     prHost: ghHost(),
-    launcher: claudeLauncher(`http://127.0.0.1:${port}`),
+    launcher: claudeLauncher(url),
+    chat: claudeChat(url),
     namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     notifier: systemNotifier(store, port),

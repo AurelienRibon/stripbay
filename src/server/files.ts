@@ -15,13 +15,17 @@ export function artifactRoutes(ctx: ServerContext) {
     if (!/^[A-Z][A-Z0-9]*-\d+$/.test(ticketId) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(file)) {
       return json({ error: 'Not found' }, 404);
     }
-    const path = inside(ticketArtifactsDir(ctx.store.home, ticketId), file);
-    if (!path || !(await Bun.file(path).exists())) return json({ error: 'Not found' }, 404);
-    const type = artifactMime(path);
-    const sandbox = type.startsWith('application/pdf') ? {} : ARTIFACT_CSP;
-    return fileResponse(req, Bun.file(path), { 'Content-Type': type, ...sandbox });
+    return storedFile(req, inside(ticketArtifactsDir(ctx.store.home, ticketId), file));
   });
   return { '/artifacts/:ticketId/:file': { GET: serveArtifact, HEAD: serveArtifact } };
+}
+
+// A file an agent or the owner gave, served so that it cannot call the API. 404 without a path, or a file there.
+export async function storedFile(req: Request, path: string | null): Promise<Response> {
+  if (!path || !(await Bun.file(path).exists())) return json({ error: 'Not found' }, 404);
+  const type = artifactMime(path);
+  const sandbox = type.startsWith('application/pdf') ? {} : ARTIFACT_CSP;
+  return fileResponse(req, Bun.file(path), { 'Content-Type': type, ...sandbox });
 }
 
 // Everything that is not a route: the built web UI, with SPA fallback to index.html.

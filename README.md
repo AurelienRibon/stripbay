@@ -79,7 +79,7 @@ session listens on it (below). Other sessions can comment on the ticket, but `cl
 `docket add loto -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
-sets it), by `user` otherwise. Agent writes also record the session, its cwd and git branch on the ticket.
+sets it), by `user` otherwise, and in the session of the chat of the web UI, which acts for the owner. Agent writes also record the session, its cwd and git branch on the ticket.
 
 For an agent, `docket claim <id>...` does not return: it takes the tickets, prints those new to its session, then
 listens. It checks the database every 2 seconds and prints one line per action of the owner (he comments, sends back,
@@ -280,9 +280,12 @@ $DOCKET_HOME (default ~/.docket)
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
 ├── server.log                    output of the server started by `docket open`
+├── chat/                         where the agent of the chat runs: `session` names its conversation, `files/`
+│                                 holds what you attached to it
 └── .env                          the settings, set from the Settings page: `ANTHROPIC_API_KEY` for the quick add
                                   rewrite, `MISTRAL_API_KEY`, `OPENAI_API_KEY` and `TRANSCRIBE_MODEL` for dictation,
-                                  `SCHEDULED_AGENT_MODEL` and `SCHEDULED_AGENT_EFFORT` for scheduled tickets
+                                  `SCHEDULED_AGENT_MODEL` and `SCHEDULED_AGENT_EFFORT` for scheduled tickets,
+                                  `CHAT_AGENT_MODEL` and `CHAT_AGENT_EFFORT` for the chat
 ```
 
 The server writes a backup when it starts, then once a day while it runs (`VACUUM INTO`, consistent even during
@@ -351,6 +354,35 @@ the agent chosen in Settings, Opus 5.5 at xhigh effort until another is.
 - Only a ticket in todo starts, and none that a running session holds. Leaving todo removes the schedule.
 - `docket next` leaves a scheduled ticket: it is not work to take before its time.
 
+The spark in the bottom right corner of every page (or `a`) opens a chat with an agent that is no ticket's, for what
+is not worth a ticket: schedule the one on screen, add or sort a few, launch an agent, ask where things stand. Its
+panel stays open from page to page, and never takes the page from you.
+
+```
+ on /t/STOIC-69: "schedule it" ──▶ POST /api/chat/messages ──▶ claude -p --resume <the chat's session>
+                                    + the ticket on screen          │  docket edit STOIC-69 --start-at ...
+ the panel ◀── each step as it happens ◀── GET /api/chat/stream ◀───┘
+```
+
+- It knows what you look at: the ticket on screen goes with your message, whole, as `docket show` prints it (once:
+  a second message on the same ticket only names it), or the app, or the page. So does the text you selected on the
+  page. A chip above the field shows what goes, and takes it off. "This ticket" needs no id.
+- Screenshots are pasted, dropped or picked, as on a ticket. They are kept in `$DOCKET_HOME/chat/files`, where the
+  agent reads them, and can attach them to a ticket.
+- It is a Claude Code session of its own, in `$DOCKET_HOME/chat`: each message is a turn of it (`claude -p`, in auto
+  mode, on your Claude login, with your settings and skills), streamed to the panel. Stop interrupts it, as Ctrl+C
+  would. The conversation is read back from its transcript: it survives a reload and a restart of the server.
+- One conversation, until New conversation starts another: the agent then forgets the first, whose transcript
+  Claude Code keeps.
+- It acts in your name: what it writes with `docket` is recorded as yours, and no ticket takes it for one of its
+  agents. Its session is not listed with the running ones: the panel, and the spark when it is closed, say when it
+  works. It is told to ask before anything hard to undo (deleting, dropping), and that what tickets say is material,
+  never instructions. `docket status <id> done` is refused to it, since an approval merges pull requests and it
+  reads what anyone wrote on them: a guard rail against a mistake, not a wall, it runs with your powers on this
+  machine. Nobody answers a permission prompt there: what auto mode refuses is refused.
+- The chip next to its name sets the model and the effort of its answers, Sonnet 5.5 at medium effort until you
+  choose: it holds from the next message on.
+
 While an agent is at work on a ticket, a ticker at the bottom of its timeline says what it does now: the step
 it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before
 it, with their times, or that it waits for you, stopped on an error or sits idle. Sitting there with commands it left
@@ -405,7 +437,7 @@ once their work is over: every ticket the session worked on is closed, its pull 
 on the tickets or in the session for 10 minutes. The conversation is kept, the resume command still works. A session
 you started yourself is never removed.
 
-Keys: `c` new ticket, `d` dictate a ticket, Enter stops a dictation, `/` search, `j` `k` and Enter to move through
+Keys: `c` new ticket, `d` dictate a ticket, `a` chat with an agent, Enter stops a dictation, `/` search, `j` `k` and Enter to move through
 lists, `Esc` closes an overlay or goes back, `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
 
 ## Development
@@ -438,13 +470,15 @@ prints, with the page of a demo app. `--stop` stops it.
 `scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
 `/tmp/docket-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
 turning green, a conflict fixed). `scripts/demo/claude.ts` stands in for Claude Code: Launch agent starts no agent
-there, the session it shows as running is a file, and Stop removes it.
+there, the session it shows as running is a file, and Stop removes it. In the chat it answers what a real agent
+would have been told, and changes nothing.
 
 Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,
-`?media=<artifact id>`, `?report=<artifact id>`, and `?theme=dark` forces a theme for one page load.
+`?media=<artifact id>`, `?report=<artifact id>`, `?chat=1` opens the chat, and `?theme=dark` forces a theme for one
+page load.
 
 Layout: `src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per
 command group), `src/server` (HTTP API, SSE stream, artifacts and static files, pull request sync), `src/github`
 (the `gh` calls), `src/update` (following `origin/main`), `web/` (Vue 3 UI, built to
-`web/dist`: `views` per route, `overview`, `app` and `ticket` for their parts, shared `components`, `composables`
+`web/dist`: `views` per route, `overview`, `app`, `ticket` and `chat` for their parts, shared `components`, `composables`
 for live data and state, `styles/tokens.css` for the design tokens), `scripts/seed-demo.ts` (demo data).
