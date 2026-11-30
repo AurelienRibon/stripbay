@@ -24,8 +24,9 @@ import WakeRing from './WakeRing.vue';
 // comment being written, to post with what they do, and `wakes`, the session words sent from here wake up. The
 // `extra` one adds some before the send button.
 // With `agentOf`, what is sent reaches the agent of the ticket even when none listens on it anymore: an answer,
-// a send back or a request handled wakes the session that worked on it last, its button ringed and a note saying
-// so. A plain comment gets a second button for that, it may as well be a note that waits. On a ticket in review or closed,
+// a send back or a request handled wakes the session that worked on it last, its button ringed. A plain comment
+// gets a second button for that, it may as well be a note that waits. A note under the buttons says no agent
+// listens: the one place that tells it, under every composer. On a ticket in review or closed,
 // that button also takes it back to doing, like Approve & follow up. Images pasted are numbered after the images
 // of that ticket.
 const props = defineProps<{
@@ -46,7 +47,7 @@ const emit = defineEmits<{ done: [] }>();
 const REOPENABLE: ReadonlySet<TicketStatus> = new Set(['review', 'done', 'dropped']);
 
 // One line each: the ring and the tooltip of a button tell the rest.
-const NOTE_WAKES = 'No agent listening: the ringed buttons wake it up.';
+const NOTE_WAKES = 'No agent listening: a ringed button wakes it up.';
 const NOTE_WAITS = 'No agent listening: this waits until one claims the ticket.';
 
 const text = useDraft(() => props.ticketId, [props.submitLabel, props.handles].filter(Boolean).join(' '));
@@ -70,7 +71,7 @@ const toWake = computed(() => (props.agentOf ? sessionToWake(props.agentOf) : nu
 const sendWakes = computed(() => (answers.value ? toWake.value : null));
 const reopens = computed(() => props.agentOf !== undefined && REOPENABLE.has(props.agentOf.status));
 const wakeNote = computed(() => {
-  if (!props.agentOf || !answers.value || props.agentOf.sessions.some((session) => session.listening)) return null;
+  if (!props.agentOf || props.agentOf.sessions.some((session) => session.listening)) return null;
   return toWake.value ? NOTE_WAKES : NOTE_WAITS;
 });
 const wakeHint = computed(() => (reopens.value ? 'Sends it, and moves the ticket back to Doing.' : null));

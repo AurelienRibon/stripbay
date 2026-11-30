@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, TriangleAlert } from 'lucide-vue-next';
+import { ArrowLeft } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Artifact, TicketPatch } from '../../../src/core/types';
@@ -32,7 +32,6 @@ import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
 import RequestBanner from '../ticket/RequestBanner.vue';
 import { TICKET_HEADER_ID } from '../ticket/revealEvent';
-import { sessionToWake } from '../ticket/sessions';
 import StatusBanner from '../ticket/StatusBanner.vue';
 import TagEditor from '../ticket/TagEditor.vue';
 import TicketTimeline from '../ticket/TicketTimeline.vue';
@@ -73,10 +72,6 @@ const media = computed(() => artifacts.value.filter((item) => isMedia(item.artif
 const report = computed(
   () => artifacts.value.find((item) => String(item.artifact.id) === reportOverlay.value.value)?.artifact ?? null,
 );
-// A comment reaches an agent through a session listening on the ticket: with none, it waits for the next claim.
-const noAgent = computed(() => !ticket.value?.sessions.some((session) => session.listening));
-// Unless it wakes the session that worked on the ticket last, when Docket can resume that one.
-const toWake = computed(() => (ticket.value ? sessionToWake(ticket.value) : null));
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
 const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
@@ -211,11 +206,6 @@ function openArtifact(artifact: Artifact): void {
               class="composer"
               @done="latest?.goToEnd()"
             />
-            <p v-if="noAgent" class="no-agent" role="note">
-              <TriangleAlert aria-hidden="true" />
-              <template v-if="toWake">No agent listening: a comment waits, unless it wakes the agent.</template>
-              <template v-else>No agent listening: a comment waits until one claims the ticket.</template>
-            </p>
           </section>
         </div>
       </div>
@@ -419,22 +409,6 @@ function openArtifact(artifact: Artifact): void {
   left: -28.5px;
   width: 1px;
   background: var(--line);
-}
-
-.no-agent {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 8px 0 0 40px;
-  color: var(--amber);
-  font-size: var(--text-xs);
-  font-weight: 500;
-}
-
-.no-agent svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
 }
 
 .loading {
