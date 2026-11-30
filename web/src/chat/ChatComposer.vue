@@ -29,14 +29,17 @@ const sending = ref(false);
 
 const busy = chat.busy;
 const written = computed(() => text.value.trim() !== '' || files.value.length > 0);
-const ready = computed(() => written.value && !busy.value && !sending.value && dictation.state.value === 'idle');
+// A message may leave: the agent is on none, and no dictation is still to be written into this one.
+const free = computed(() => !busy.value && !sending.value && dictation.state.value === 'idle');
+const ready = computed(() => written.value && free.value);
 const quoted = computed(() => {
   const line = props.selection.replace(/\s+/g, ' ');
   return line.length > SELECTION_SHOWN ? `${line.slice(0, SELECTION_SHOWN)}…` : line;
 });
 
 async function send(words = text.value): Promise<void> {
-  if (busy.value || sending.value || (!words.trim() && !files.value.length)) return;
+  if (!free.value || (!words.trim() && !files.value.length)) return;
+  focus(); // the button that sends leaves the page: the keys stay in the field
   sending.value = true;
   const sent = pending.value;
   const left = await chat.send({
@@ -50,6 +53,11 @@ async function send(words = text.value): Promise<void> {
   if (text.value === words) text.value = ''; // keep what was typed meanwhile
   sent.forEach(attachments.remove);
   emit('sent');
+}
+
+function stop(): void {
+  focus();
+  void chat.stop();
 }
 
 function focus(): void {
@@ -123,7 +131,7 @@ function onEnter(event: KeyboardEvent): void {
         class="btn btn-sm btn-icon"
         aria-label="Stop the agent"
         v-tooltip="'Stop the agent'"
-        @click="chat.stop()"
+        @click="stop"
       >
         <Square class="stop" />
       </button>

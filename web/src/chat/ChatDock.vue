@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router';
 import type { ChatPage } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import { chat } from '../composables/chat';
+import { overlayOpen } from '../composables/shortcuts';
 import { vTooltip } from '../composables/tooltip';
 import ChatAgentChip from './ChatAgentChip.vue';
 import ChatComposer from './ChatComposer.vue';
@@ -69,7 +70,7 @@ async function startOver(): Promise<void> {
 // Esc closes the panel from inside it, unless something took the key first (a dictation) or closes on it (the
 // card of the model, a completion).
 function onEscape(event: KeyboardEvent): void {
-  if (event.defaultPrevented || document.querySelector('dialog[open], :popover-open')) return;
+  if (event.defaultPrevented || overlayOpen()) return;
   event.preventDefault();
   void close();
 }

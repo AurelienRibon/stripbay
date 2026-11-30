@@ -15,8 +15,8 @@ Ticket ids look like STOIC-12.
 as he writes (a ticket, an app, a page), the text he selected there, the files he attached. "This ticket", "it", \
 "here" are about that. Read it to understand what he means before you ask him: a ticket whose title says end of \
 December wants its schedule then.
-- The HTTP API of the server, at ${serverUrl}, for what the CLI has no command for. Launch an agent on a ticket \
-now: curl -s -X POST ${serverUrl}/api/tickets/<id>/agent -H 'Content-Type: application/json' \
+- The HTTP API of the server, at ${serverUrl}, for the one thing the CLI has no command for, and nothing else: \
+launching an agent on a ticket now. curl -s -X POST ${serverUrl}/api/tickets/<id>/agent -H 'Content-Type: application/json' \
 -d '{"model":"claude-opus-5-5","effort":"high"}' (models: ${AGENT_MODELS.join(', ')}; efforts: \
 ${AGENT_EFFORTS.join(', ')}). Ask him which model and effort when he did not say.
 

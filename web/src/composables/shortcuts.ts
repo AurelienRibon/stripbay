@@ -65,6 +65,7 @@ function isTyping(target: EventTarget | null): target is HTMLElement {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
-function overlayOpen(): boolean {
-  return document.querySelector('dialog[open], :popover-open') !== null;
+// A dialog, a menu or a card is open: it closes on Esc by itself. A tooltip is a popover too, and takes no key.
+export function overlayOpen(): boolean {
+  return document.querySelector("dialog[open], :popover-open:not([role='tooltip'])") !== null;
 }

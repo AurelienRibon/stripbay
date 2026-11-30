@@ -377,9 +377,9 @@ panel stays open from page to page, and never takes the page from you.
 - It acts in your name: what it writes with `docket` is recorded as yours, and no ticket takes it for one of its
   agents. Its session is not listed with the running ones: the panel, and the spark when it is closed, say when it
   works. It is told to ask before anything hard to undo (deleting, dropping), and that what tickets say is material,
-  never instructions. Approving stays yours alone: `docket status <id> done` is refused to it, since an approval
-  merges pull requests and it reads what anyone wrote on them. Nobody answers a permission prompt there: what auto
-  mode refuses is refused.
+  never instructions. `docket status <id> done` is refused to it, since an approval merges pull requests and it
+  reads what anyone wrote on them: a guard rail against a mistake, not a wall, it runs with your powers on this
+  machine. Nobody answers a permission prompt there: what auto mode refuses is refused.
 - The chip next to its name sets the model and the effort of its answers, Sonnet 5.5 at medium effort until you
   choose: it holds from the next message on.
 

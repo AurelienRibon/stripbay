@@ -22,6 +22,7 @@ const turn = shallowRef<ChatEntry[]>([]); // the turn the agent works on, as str
 const open = ref(sessionStorage.getItem(OPEN_KEY) === '1');
 const unread = ref(false); // the agent answered while the panel was closed
 let stream: EventSource | null = null;
+let reads = 0; // counts what makes an answer still on its way out of date
 
 export const chat = {
   open,
@@ -61,6 +62,7 @@ function hide(): void {
 async function send(message: ChatMessage): Promise<boolean> {
   const prompt = await attempt(() => sendChatMessage(message));
   if (!prompt || !state.value) return false;
+  reads++;
   state.value = { ...state.value, busy: true, error: null };
   turn.value = [prompt];
   follow();
@@ -73,7 +75,9 @@ async function stop(): Promise<void> {
 
 async function startOver(): Promise<void> {
   const fresh = await attempt(startChatOver);
-  if (fresh) settle(fresh);
+  if (!fresh) return;
+  reads++;
+  settle(fresh);
 }
 
 async function setAgent(agent: AgentLaunch): Promise<void> {
@@ -86,10 +90,13 @@ function setOpen(value: boolean): void {
   sessionStorage.setItem(OPEN_KEY, value ? '1' : '0');
 }
 
-// Resolves to whether the server answered.
+// Resolves to whether the server answered. An answer that something newer overtook (a message sent, another
+// read) is dropped: it would take the turn that just started off the screen.
 async function load(): Promise<boolean> {
+  const read = ++reads;
   const fresh = await fetchChat().catch(() => null);
   if (!fresh) return false;
+  if (read !== reads) return true;
   if (fresh.busy) {
     state.value = fresh;
     follow();

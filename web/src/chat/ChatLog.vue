@@ -11,11 +11,12 @@ import ToolCall from '../ticket/ToolCall.vue';
 // what the agent says and does, as it does it. It follows the latest step unless the owner scrolled up to read.
 const props = defineProps<{ entries: ChatEntry[]; busy: boolean; error: string | null }>();
 
-const PINNED_WITHIN_PX = 48;
+const AT_END_PX = 4;
 const IMAGE = /\.(png|jpe?g|gif|webp|avif)$/i;
 
 const scroller = ref<HTMLElement>();
 let pinned = true;
+let lastTop = 0;
 
 // A reply the agent has not written a word of yet shows nothing.
 const shown = computed(() => props.entries.filter((entry) => entry.kind !== 'reply' || entry.text.trim() !== ''));
@@ -48,9 +49,14 @@ function onLoad(): void {
   if (pinned) toEnd();
 }
 
+// Scrolling up to read stops the following, however little: back at the end, it resumes.
 function onScroll(): void {
   const element = scroller.value;
-  if (element) pinned = element.scrollHeight - element.scrollTop - element.clientHeight < PINNED_WITHIN_PX;
+  if (!element) return;
+  const atEnd = element.scrollHeight - element.scrollTop - element.clientHeight < AT_END_PX;
+  if (atEnd) pinned = true;
+  else if (element.scrollTop < lastTop) pinned = false;
+  lastTop = element.scrollTop;
 }
 
 // The owner sent something: back to the end, wherever he was reading.
