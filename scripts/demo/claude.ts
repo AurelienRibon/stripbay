@@ -4,11 +4,12 @@ import { dirname, join } from 'node:path';
 import { openStore } from '../../src/core/db';
 import { CLAUDE_MINIMUM } from '../../src/core/doctor';
 import { startListening } from '../../src/core/listeners';
+import { playChatTurn } from './chat';
 import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 
 // The Claude Code of the demo: answers `claude --bg ...`, `claude --bg --resume <session id> ...`,
-// `claude agents --json`, `claude stop <id>`, `claude rm <id>`, `claude --version` and the usage request of
-// `claude -p` without starting any agent. A launched
+// `claude agents --json`, `claude stop <id>`, `claude rm <id>`, `claude --version`, the usage request of
+// `claude -p` and a turn of the chat (chat.ts) without starting any agent. A launched
 // session is a file in $CLAUDE_CONFIG_DIR/sessions, so the demo shows it as running, and does nothing;
 // stopping or removing it deletes the file. Its transcript holds its prompt and one answer, on the model and at
 // the effort it was launched with. A resumed session gets its file back, the prompt and an answer in its transcript,
@@ -31,7 +32,8 @@ else if (args[0] === '--bg') start();
 else if (args[0] === 'agents' && args[1] === '--json') console.log(JSON.stringify(agents()));
 else if (args[0] === 'stop' && args[1]) stop(args[1]);
 else if (args[0] === 'rm' && args[1]) remove(args[1]);
-else if (args[0] === '-p') usage();
+else if (args[0] === '-p' && args.includes('--no-session-persistence')) usage();
+else if (args[0] === '-p') await chat();
 else if (args[0] === '--version') console.log(`${CLAUDE_MINIMUM} (Claude Code)`);
 else fail(`unknown command "${args.join(' ')}"`);
 
@@ -101,6 +103,12 @@ function remove(id: string): void {
   console.log(`removed ${id}`);
 }
 
+// A turn of the chat: the session it opens (--session-id) or continues (--resume), its prompt on stdin.
+async function chat(): Promise<void> {
+  const sessionId = option('--session-id') || option('--resume') || fail('The demo chat needs a session id');
+  await playChatTurn(join(config, 'projects'), sessionId, process.cwd(), await Bun.stdin.text());
+}
+
 // A Max plan late in its week, without a 5-hour limit: the week goes faster than the clock, Fable does not.
 function usage(): void {
   const hour = 3600_000;
@@ -120,9 +128,9 @@ function promptArg(): string {
   return args[args.indexOf('--') + 1] ?? '';
 }
 
-// The value of `--model` or `--effort`, as the launcher passes them. Only the demo reads them back.
+// The value of an option, as Docket passes it. Empty when it is not given.
 function option(name: string): string {
-  return args[args.indexOf(name) + 1] ?? '';
+  return args.includes(name) ? (args[args.indexOf(name) + 1] ?? '') : '';
 }
 
 function agents(): DemoAgent[] {

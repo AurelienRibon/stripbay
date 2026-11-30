@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { watchEffect } from 'vue';
+import { ref, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import ChatDock from './chat/ChatDock.vue';
 import AppDialog from './components/AppDialog.vue';
 import AppSidebar from './components/AppSidebar.vue';
 import IdCompleter from './components/IdCompleter.vue';
@@ -18,6 +19,7 @@ import { documentTitle } from './composables/title';
 const route = useRoute();
 const router = useRouter();
 const newTicket = useNewTicket();
+const chatDock = ref<InstanceType<typeof ChatDock>>();
 
 watchEffect(() => (document.title = documentTitle.value));
 
@@ -25,6 +27,7 @@ useShortcuts({
   newTicket: () => newTicket.type(currentAppKey()),
   dictateTicket: () => newTicket.dictate(currentAppKey()),
   focusSearch: () => document.getElementById('global-search')?.focus(),
+  askAgent: () => void chatDock.value?.ask(),
   goOverview: () => void router.push('/'),
   back: useLeaveTicket(),
 });
@@ -53,6 +56,7 @@ function currentAppKey(): string | null {
   </div>
   <NewTicketDialog />
   <AppDialog />
+  <ChatDock ref="chatDock" />
   <ToastStack />
   <TooltipLayer />
   <IdCompleter :app-key="currentAppKey()" />

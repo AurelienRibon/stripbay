@@ -89,21 +89,23 @@ export function chatHistory(sessionId: string, dir?: string): ChatEntry[] | null
 // kept on the way. `previous` is what he had on screen at his last message: a ticket he is still on is not printed
 // again.
 export function chatPrompt(store: Store, message: NewChatMessage, live: LiveMap, previous: string | null): string {
+  const words = message.text.trim();
   const files = keepFiles(store.home, message.files);
   const view = describeView(store, message.view, live, previous);
-  const shown: z.infer<typeof Shown> = { about: view?.about ?? null, files: files.map((path) => basename(path)) };
-  const told = [view?.text, selectionNote(message.selection), filesNote(files)].filter(Boolean);
-  const context = `${CONTEXT_MARK} ${JSON.stringify(shown)}\n${[CONTEXT_INTRO, ...told].join('\n\n')}`;
-  return [message.text.trim(), context].filter(Boolean).join('\n\n');
+  const told = [CONTEXT_INTRO, view?.text, selectionNote(message.selection), filesNote(files)].filter(Boolean);
+  const shown: Shown = { about: view?.about ?? null, files: files.map((path) => basename(path)), words: words.length };
+  const context = `${CONTEXT_MARK}\n${told.join('\n\n')}\n${SHOWN_MARK} ${JSON.stringify(shown)}`;
+  return [words, context].filter(Boolean).join('\n\n');
 }
 
-// What the owner wrote, apart from what Docket added to it.
+// What the owner wrote, apart from what Docket added to it. Only the last line of the prompt is trusted to tell:
+// the rest quotes tickets, which may hold anything.
 export function splitPrompt(prompt: string): Pick<ChatPrompt, 'text' | 'about' | 'files'> {
-  const at = prompt.lastIndexOf(CONTEXT_MARK);
-  const line = at === -1 ? '' : (prompt.slice(at + CONTEXT_MARK.length).split('\n')[0] ?? '');
-  const shown = Shown.safeParse(parseJson(line));
-  if (!shown.success) return { text: prompt, about: null, files: [] };
-  return { text: prompt.slice(0, at).trim(), ...shown.data };
+  const last = prompt.slice(prompt.lastIndexOf('\n') + 1);
+  const shown = last.startsWith(SHOWN_MARK) ? Shown.safeParse(parseJson(last.slice(SHOWN_MARK.length))) : null;
+  if (!shown?.success) return { text: prompt, about: null, files: [] };
+  const { words, ...rest } = shown.data;
+  return { text: prompt.slice(0, words), ...rest };
 }
 
 // The model and effort of the chat's agent, chosen from the chat itself.
@@ -125,10 +127,15 @@ const CHAT_AGENT: AgentSetting = {
 const SESSION_ID = /^[0-9a-f-]{36}$/;
 const SELECTION_MAX = 4000;
 
-// Opens what Docket adds to a message. The rest of its line is for the UI: what to show of it once read back.
+// Opens what Docket adds to a message.
 const CONTEXT_MARK = '[docket-context]';
-const CONTEXT_INTRO = 'Added by Docket, not typed by the owner: where he is in the web UI as he writes.';
-const Shown = z.object({ about: z.string().nullable(), files: z.array(z.string()) });
+const CONTEXT_INTRO =
+  'Added by Docket, not typed by the owner: where he is in the web UI as he writes. Its last line is for the UI.';
+// Closes it, on the last line of the prompt: what the UI shows of the message once it is read back from the
+// transcript, and how long the words of the owner are, at its start.
+const SHOWN_MARK = '[docket-shown]';
+const Shown = z.object({ about: z.string().nullable(), files: z.array(z.string()), words: z.number().int().min(0) });
+type Shown = z.infer<typeof Shown>;
 
 const PAGES: Record<Exclude<ChatView['page'], 'app' | 'ticket'>, { about: string; text: string }> = {
   overview: {

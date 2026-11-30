@@ -5,6 +5,9 @@ import type {
   App,
   AppPatch,
   AppWithCounts,
+  ChatPrompt,
+  ChatState,
+  ChatView,
   ClaudeUsage,
   ConversationEntry,
   DoctorReport,
@@ -265,6 +268,50 @@ export async function transcribe(audio: Blob): Promise<string> {
   form.set('audio', audio, recordingName(audio.type));
   const { text } = await request<{ text: string }>('POST', '/api/transcriptions', form, TRANSCRIBE_TIMEOUT_MS);
   return text;
+}
+
+// The conversation with the agent of the chat. The turn it works on comes from CHAT_STREAM.
+export function fetchChat(): Promise<ChatState> {
+  return request('GET', '/api/chat');
+}
+
+// Server-sent events, each a ChatEvent: the turn the agent works on, then its steps, until its end.
+export const CHAT_STREAM = '/api/chat/stream';
+
+export interface ChatMessage {
+  text: string;
+  view: ChatView | null; // what the owner has on screen, null to keep it from the agent
+  selection: string; // the text he selected on the page
+  files: File[];
+}
+
+// Starts a turn of the agent on the message. Resolves to the message as the conversation shows it.
+export function sendChatMessage(message: ChatMessage): Promise<ChatPrompt> {
+  const form = new FormData();
+  form.set('text', message.text);
+  form.set('selection', message.selection);
+  if (message.view) form.set('view', JSON.stringify(message.view));
+  for (const file of message.files) form.append('files', file);
+  return request('POST', '/api/chat/messages', form);
+}
+
+// Interrupts the turn the agent works on.
+export function stopChat(): Promise<ChatState> {
+  return request('POST', '/api/chat/stop');
+}
+
+// Starts a new conversation: the agent forgets the one before.
+export function startChatOver(): Promise<ChatState> {
+  return request('DELETE', '/api/chat');
+}
+
+export function updateChatAgent(agent: AgentLaunch): Promise<AgentLaunch> {
+  return request('PUT', '/api/chat/agent', JSON.stringify(agent));
+}
+
+// Where a file attached to a message of the chat is served.
+export function chatFileUrl(name: string): string {
+  return `/api/chat/files/${encodeURIComponent(name)}`;
 }
 
 // A request that hangs (server stuck, browser out of connections) fails instead of spinning forever.
