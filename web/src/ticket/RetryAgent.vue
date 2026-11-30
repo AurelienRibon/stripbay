@@ -36,7 +36,7 @@ async function retry(): Promise<void> {
     hint="Comments “Retry” on the ticket: its claim passes it on, and it tries its last turn again. Nothing is restarted."
     :reason="reason"
   >
-    <button type="button" class="btn btn-agent btn-sm" :disabled="reason !== null || sending" @click="retry">
+    <button type="button" class="btn btn-sm" :disabled="reason !== null || sending" @click="retry">
       <RotateCw />
       {{ sending ? 'Telling it…' : 'Tell it to retry' }}
     </button>
