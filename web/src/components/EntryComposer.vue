@@ -72,7 +72,7 @@ const wakeNote = computed(() => {
   const waker = props.wakesWith ?? props.submitLabel;
   return `No agent is listening: ${waker} wakes the agent up to take it from there.`;
 });
-const wakeHint = computed(() => (reopens.value ? 'Moves the ticket back to Doing too.' : null));
+const wakeHint = computed(() => (reopens.value ? 'Sends it, and moves the ticket back to Doing.' : null));
 
 const written = computed(() => text.value.trim() !== '' || (!props.requireText && files.value.length > 0));
 // A verdict on a call auto mode refused goes without words. Anything else the agent waits for needs some.
