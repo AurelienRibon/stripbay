@@ -113,7 +113,7 @@ function onEnter(event: KeyboardEvent): void {
     />
     <div ref="controls" class="controls">
       <DictateButton :dictation="dictation" />
-      <AttachButton compact @pick="attachments.add" />
+      <AttachButton @pick="attachments.add" />
       <ClassifyPicker v-model:type="type" v-model:priority="priority" />
       <AgentPicker v-model="agent" @picked="focus" />
       <button type="submit" class="btn btn-sm btn-primary" :disabled="!ready">

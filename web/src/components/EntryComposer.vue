@@ -151,8 +151,10 @@ function onFocusOut(event: FocusEvent): void {
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
 
     <div v-show="expanded" class="bar">
-      <AttachButton @pick="attachments.add" />
-      <DictateButton :dictation="dictation" />
+      <span class="tools">
+        <AttachButton @pick="attachments.add" />
+        <DictateButton :dictation="dictation" />
+      </span>
       <slot name="actions" :take="take" :can-send="canSend" :wakes="sendWakes">
         <span class="hint">Markdown. Paste or drop images.</span>
         <slot name="extra" />
@@ -235,6 +237,11 @@ function onFocusOut(event: FocusEvent): void {
   align-items: center;
   gap: 8px;
   padding: 6px 6px 6px 4px;
+}
+
+.tools {
+  display: flex;
+  gap: 4px;
 }
 
 .hint {
