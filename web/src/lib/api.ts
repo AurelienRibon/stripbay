@@ -26,6 +26,7 @@ import type {
   TicketEvent,
   TicketMove,
   TicketPatch,
+  TicketSchedule,
   TicketStatus,
   TicketSummary,
   UpdateStatus,
@@ -109,6 +110,24 @@ export function openTerminal(id: string, sessionId: string): Promise<{ opened: T
 
 export function deleteAgent(id: string, sessionId: string): Promise<TicketDetail> {
   return request('DELETE', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}`);
+}
+
+// Docket launches the agent on the ticket by itself, at that time.
+export function scheduleTicket(id: string, schedule: TicketSchedule): Promise<TicketDetail> {
+  return request('PUT', `${ticketPath(id)}/schedule`, JSON.stringify(schedule));
+}
+
+export function unscheduleTicket(id: string): Promise<TicketDetail> {
+  return request('DELETE', `${ticketPath(id)}/schedule`);
+}
+
+// The agent a ticket scheduled from the CLI starts with, chosen in Settings.
+export function fetchScheduledAgent(): Promise<AgentLaunch> {
+  return request('GET', '/api/settings/scheduled-agent');
+}
+
+export function updateScheduledAgent(agent: AgentLaunch): Promise<AgentLaunch> {
+  return request('PUT', '/api/settings/scheduled-agent', JSON.stringify(agent));
 }
 
 // The setups one click away on the launcher, chosen in Settings.

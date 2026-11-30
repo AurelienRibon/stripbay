@@ -2,6 +2,7 @@ import { artifactPath } from './artifacts';
 import { eventRef } from './event-refs';
 import { isRecheckingConflict, threadLines } from './pr-rules';
 import { isOpenRequest } from './request-rules';
+import { scheduleLabel } from './schedule';
 import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
 
 // A ticket as plain text meant to be read by LLM agents: what `docket show` prints, and what an agent
@@ -56,7 +57,8 @@ export function prLines(detail: Pick<TicketDetail, 'id' | 'prs' | 'threads'>): s
 // The title, then one fact per line.
 function factsSection(detail: TicketDetail): string {
   const lines = [`# ${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`, ''];
-  lines.push(fieldsLine(detail), ...prLines(detail), ...requestLines(detail), datesLine(detail));
+  lines.push(fieldsLine(detail), ...scheduleLines(detail), ...prLines(detail), ...requestLines(detail));
+  lines.push(datesLine(detail));
   if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
   return lines.join('\n');
 }
@@ -129,6 +131,12 @@ function fieldsLine(detail: TicketDetail): string {
   const tags = detail.tags.join(', ') || '-';
   const allowed = detail.appTags.length ? ` (app tags: ${detail.appTags.join(', ')})` : '';
   return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · tags: ${tags}${allowed}`;
+}
+
+// "scheduled: 2026-11-28 09:00 Europe/Paris, Opus 5.5 at xhigh effort": Docket launches that agent then.
+function scheduleLines(detail: TicketDetail): string[] {
+  const label = scheduleLabel(detail);
+  return label ? [`scheduled: ${label} (Docket launches it then, docket next leaves it)`] : [];
 }
 
 // "pr: #12 open · CI passing · review approved · 2 threads to resolve · https://github.com/o/r/pull/12"

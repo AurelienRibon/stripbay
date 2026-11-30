@@ -22,7 +22,7 @@ import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 25;
+const CURRENT_VERSION = 26;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -606,6 +606,28 @@ describe('schema upgrade', () => {
       ['ingest', 'pitch', 'live'],
       ['pitch', 'gone'],
       [],
+    ]);
+  });
+
+  test('leaves the tickets of a version 25 database unscheduled', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v25.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 25');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(
+      `INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at, pending_agent)
+       VALUES ('STOIC-1', 'stoic', 1, 'bug', 'todo', 'normal', 't', 'user', '2026-01-01T00:00:00Z',
+               '2026-01-01T00:00:00Z', '{"model":"claude-opus-5-5","effort":"high"}')`,
+    );
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(getTicket(store, 'STOIC-1')).toMatchObject({ startAt: null, pendingAgent: { model: 'claude-opus-5-5' } });
+    expect(dueAgents(store)).toEqual([
+      { ticketId: 'STOIC-1', agent: { model: 'claude-opus-5-5', effort: 'high' }, startAt: null },
     ]);
   });
 

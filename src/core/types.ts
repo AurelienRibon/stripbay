@@ -141,7 +141,8 @@ export interface Ticket {
   tags: string[]; // names of tags of its app
   branch: string | null;
   slug: string | null; // a few English words naming it, for its branch: chart-flicker-on-phones
-  pendingAgent: AgentLaunch | null; // chosen as it was added, until the server launches it after the rewrite
+  pendingAgent: AgentLaunch | null; // the agent the server launches by itself: after the rewrite, or at startAt
+  startAt: string | null; // when its scheduled agent starts, null for a ticket not scheduled
   createdBy: Author;
   createdAt: string;
   updatedAt: string;
@@ -158,6 +159,12 @@ export interface NewTicket {
   body?: string;
   tags?: string[];
   agent?: AgentLaunch; // launched by the server once the new ticket is rewritten
+}
+
+// Body of PUT /api/tickets/:id/schedule: Docket launches the agent on the ticket at that time, by itself.
+export interface TicketSchedule {
+  startAt: string; // ISO 8601
+  agent: AgentLaunch;
 }
 
 // Body of PATCH /api/tickets/:id. Absent fields are left unchanged, null clears the branch.

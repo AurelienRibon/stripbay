@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, LoaderCircle, Paperclip, TriangleAlert } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, CalendarClock, LoaderCircle, Paperclip, TriangleAlert } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
@@ -11,6 +11,7 @@ import { updateTicket } from '../lib/api';
 import { CLOSED } from '../lib/meta';
 import { ticketPresence } from '../lib/presence';
 import { awaitingMerge } from '../lib/prs';
+import { absoluteTime, now, startTime } from '../lib/time';
 import AgentDot from './AgentDot.vue';
 import AppDot from './AppDot.vue';
 import ApproveButton from './ApproveButton.vue';
@@ -26,8 +27,9 @@ import TypeIcon from './TypeIcon.vue';
 
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
 // priority change in place, a ticket in review is approved from here, an agent is launched on one to do or it goes back
-// to the backlog, and one in the backlog is moved to Todo. An agent stopped on an API error says so in words, in red: the owner has to
-// step in. So does one that made a request and works on, a raised hand in amber.
+// to the backlog, and one in the backlog is moved to Todo. A scheduled one says when its agent starts. An agent
+// stopped on an API error says so in words, in red: the owner has to step in. So does one that made a request and
+// works on, a raised hand in amber.
 // A spinner before the title says a language model is rewriting it, then a caret retypes it. Its tags open a
 // checklist to add or remove some, so does `t` on the row. `merged`: its merge just finished, it says so a
 // moment before it leaves for Closed.
@@ -110,6 +112,12 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
       <span v-if="ticket.artifactCount" class="count num" v-tooltip="`${ticket.artifactCount} artifacts`">
         <Paperclip />{{ ticket.artifactCount }}
       </span>
+      <span
+        v-if="ticket.startAt"
+        class="starts"
+        v-tooltip="`Its agent starts by itself ${absoluteTime(ticket.startAt)}`"
+        ><CalendarClock />{{ startTime(ticket.startAt, now) }}</span
+      >
       <span v-if="ticket.openRequests" class="needs" v-tooltip="requestsHint"><RaisedHand />Request</span>
       <span v-if="presence === 'stalled'" class="stalled" v-tooltip="apiError?.message">
         <TriangleAlert />Agent stopped on an error
@@ -271,6 +279,21 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 }
 
 .count svg {
+  width: 13px;
+  height: 13px;
+}
+
+.starts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--blue);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.starts svg {
   width: 13px;
   height: 13px;
 }

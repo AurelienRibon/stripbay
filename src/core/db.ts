@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 25;
+const SCHEMA_VERSION = 26;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -209,6 +209,7 @@ const UPGRADES: Record<number, string[]> = {
              FROM json_each(tickets.tags) AS ticket_tag))
      WHERE tags != '[]'`,
   ],
+  26: ['ALTER TABLE tickets ADD COLUMN start_at TEXT'],
 };
 
 export function openStore(home: string = docketHome()): Store {

@@ -52,6 +52,7 @@ function ticket(id: string, status: TicketStatus, updatedAt: string, events: Tic
     branch: null,
     slug: null,
     pendingAgent: null,
+    startAt: null,
     createdBy: 'user',
     createdAt: updatedAt,
     updatedAt,

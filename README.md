@@ -47,7 +47,7 @@ docket doctor     # what else the machine needs: Claude Code, gh
 | `docket app edit <key> [--name] [--color] [--path]...`           | Edit an app (`--path` replaces the list)              |
 | `docket app edit <key> --manual-merge\|--auto-merge`             | Who merges the app's pull requests: you, or Docket    |
 | `docket app edit <key> [--key <k>] [--prefix <P>]`               | Rename an app, its tickets take the new prefix        |
-| `docket add [app] "<title>" [-t type] [-p priority] [--body]`    | Create a ticket                                       |
+| `docket add [app] "<title>" [-t type] [-p priority] [--body]`    | Create a ticket, `--start-at` schedules its agent     |
 | `docket list [app] [-t] [-s a,b] [--tag] [--search] [--all]`     | List tickets, open ones by default                    |
 | `docket show <id> [--events N\|all]`                             | Ticket, timeline and artifact paths                   |
 | `docket next [app] [-t type] [--claim]`                          | First todo ticket by priority, optionally claimed     |
@@ -59,7 +59,7 @@ docket doctor     # what else the machine needs: Claude Code, gh
 | `docket resolve <thread>... ["<reply>"]`                         | Answer review threads of a PR and resolve them        |
 | `docket pr <url> <id>... [--remove]`                             | Link a pull request opened outside `docket done`      |
 | `docket status <id> <status> [--note]`                           | Set the status                                        |
-| `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields                                           |
+| `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields, `--start-at <time>\|none` too            |
 | `docket comment <id> "<text>"`                                   | Comment on the timeline                               |
 | `docket rm <id> --yes`                                           | Delete a ticket and its artifacts                     |
 | `docket serve [--port n]`                                        | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
@@ -281,7 +281,8 @@ $DOCKET_HOME (default ~/.docket)
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
 ├── server.log                    output of the server started by `docket open`
 └── .env                          the settings, set from the Settings page: `ANTHROPIC_API_KEY` for the quick add
-                                  rewrite, `MISTRAL_API_KEY`, `OPENAI_API_KEY` and `TRANSCRIBE_MODEL` for dictation
+                                  rewrite, `MISTRAL_API_KEY`, `OPENAI_API_KEY` and `TRANSCRIBE_MODEL` for dictation,
+                                  `SCHEDULED_AGENT_MODEL` and `SCHEDULED_AGENT_EFFORT` for scheduled tickets
 ```
 
 The server writes a backup when it starts, then once a day while it runs (`VACUUM INTO`, consistent even during
@@ -337,6 +338,18 @@ with one of the presets chosen in Settings. The agent runs on
 your Claude login, never on an API key, and outlives the server. The ticket goes to `doing` and shows the session at
 once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
 again. `$DOCKET_CLAUDE` overrides the `claude` binary.
+
+A ticket may start at a set time: a check that only makes sense on a given day, a send planned Monday 18:00 ET.
+The clock next to Launch agent picks a time for the agent set on the card, and Docket launches it then, by itself,
+as above: the timeline says "Agent launched by its schedule". Until then the card shows when and with what, to
+change, remove or launch now, and the row of the ticket its time. `docket add|edit --start-at "2026-11-30 18:00
+America/New_York"` schedules from the CLI (the zone of the machine without one, `--start-at none` removes it), with
+the agent chosen in Settings, Opus 5.5 at xhigh effort until another is.
+
+- The server reads the clock at least every 30 seconds (a Mac asleep stops its timers). A time passed while it was
+  down starts the ticket as it comes back, and the timeline says it was late.
+- Only a ticket in todo starts, and none that a running session holds. Leaving todo removes the schedule.
+- `docket next` leaves a scheduled ticket: it is not work to take before its time.
 
 While an agent is at work on a ticket, a ticker at the bottom of its timeline says what it does now: the step
 it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before

@@ -1,4 +1,5 @@
 import { docketPort } from '../core/config';
+import { formatStartAt } from '../core/start-time';
 import type { AppWithCounts, TicketStatus, TicketSummary } from '../core/types';
 
 // Plain text meant to be read by LLM agents: terse, no colors, one line per ticket.
@@ -35,7 +36,8 @@ function ticketLine(ticket: TicketSummary, idWidth: number): string {
     ticket.priority.padEnd(6),
     ticket.status.padEnd(7),
   ];
-  return `${columns.join('  ')}  ${ticket.title}${suffix}`;
+  const starts = ticket.startAt ? `  starts ${formatStartAt(ticket.startAt)}` : '';
+  return `${columns.join('  ')}  ${ticket.title}${suffix}${starts}`;
 }
 
 function appLine(app: AppWithCounts, keyWidth: number, prefixWidth: number): string {

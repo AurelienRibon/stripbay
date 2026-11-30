@@ -20,6 +20,9 @@ reads tickets in a web UI, you never need it.
 - Tags come from the app's list only (`docket apps`): put the obvious ones, none rather than a wrong one.
 - Adding a ticket is not a request to work on it: add, confirm in one line with the id, stop.
 - Added to the wrong app: `docket move <id> <app>` gives it the next id there, while nobody worked on it.
+- Work that only makes sense at a set time (a check on a given day, after a send):
+  `--start-at "2026-11-28 09:00 [zone]"` on `add` or `edit`, Docket launches its agent then. Keep the date out of
+  the title.
 
 ## Working on a ticket
 

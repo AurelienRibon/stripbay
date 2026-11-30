@@ -50,6 +50,12 @@ Conventions
   Types: bug feature idea chore. Priorities: urgent high normal low.
   Statuses: backlog todo doing blocked review done dropped.`;
 
+const START_AT_NOTES = [
+  'At --start-at, Docket launches an agent on the ticket by itself, as the owner would: the one set in Settings,',
+  'which the owner changes in the UI. The time is in the zone of this machine unless one follows it',
+  '(America/New_York, +01:00, UTC). Until then the ticket stays todo, and docket next leaves it.',
+];
+
 const ENTRIES: HelpEntry[] = [
   {
     command: 'apps',
@@ -83,11 +89,12 @@ const ENTRIES: HelpEntry[] = [
     command: 'add',
     usage: [
       'docket add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [-s backlog|todo]',
-      '           [--body <md> | --body-file <path|->] [--tag <t>]...',
+      '           [--body <md> | --body-file <path|->] [--tag <t>]... [--start-at "<YYYY-MM-DD HH:MM> [zone]"]',
     ],
     about: 'Create a ticket. Defaults: feature, normal, todo (ideas go to backlog).',
     notes: [
       '--tag takes the tags of the app only (docket apps lists them).',
+      ...START_AT_NOTES,
       'Example: docket add "Chart flickers on resize" -t bug -p high --tag ui',
       'A title starting with "-": options first, then --: docket add loto -t chore -- "-50% load time"',
     ],
@@ -259,10 +266,12 @@ const ENTRIES: HelpEntry[] = [
     command: 'edit',
     usage: [
       'docket edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
-      '           [--tag <t>]... [--branch <b>]',
+      '           [--tag <t>]... [--branch <b>] [--start-at "<YYYY-MM-DD HH:MM> [zone]"|none]',
     ],
     about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --tag or --branch.',
     notes: [
+      ...START_AT_NOTES,
+      '--start-at none removes it, a new time keeps the agent.',
       "Tags come from the app's list only (docket show prints it). Wrong or missing on your ticket: fix them,",
       'the timeline shows the change.',
     ],

@@ -1,15 +1,17 @@
 import { checkNotHeld } from '../core/claim';
-import { readCaller } from '../core/context';
-import { openStore } from '../core/db';
+import { readCaller, type Caller } from '../core/context';
+import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { readLiveSessions } from '../core/live';
 import { moveTicket } from '../core/move';
+import { scheduledAgent, scheduleLabel, scheduleTicket, unscheduleTicket } from '../core/schedule';
+import { parseStartAt } from '../core/start-time';
 import { deleteTicket, getTicket, setStatus, updateTicket } from '../core/tickets';
-import { PRIORITIES, TICKET_STATUSES, TICKET_TYPES, type TicketPatch } from '../core/types';
+import { PRIORITIES, TICKET_STATUSES, TICKET_TYPES, type Ticket, type TicketPatch } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { arg, BODY_OPTIONS, expectPositionals, parseCommand, readBody } from './args';
 
-// docket edit <id> [--title] [--body|--body-file] [-t] [-p] [--tag]... [--branch]
+// docket edit <id> [--title] [--body|--body-file] [-t] [-p] [--tag]... [--branch] [--start-at <time>|none]
 export async function edit(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, {
     title: { type: 'string' },
@@ -17,6 +19,7 @@ export async function edit(args: string[]): Promise<string> {
     priority: { type: 'string', short: 'p' },
     tag: { type: 'string', multiple: true },
     branch: { type: 'string' },
+    'start-at': { type: 'string' },
     ...BODY_OPTIONS,
   });
   expectPositionals('edit', positionals, 1, 1);
@@ -29,9 +32,28 @@ export async function edit(args: string[]): Promise<string> {
     branch: values.branch,
   };
   const changed = Object.entries(patch).filter(([, value]) => value !== undefined);
-  if (!changed.length) throw new DocketError('invalid', 'Nothing to edit, see "docket help edit"');
-  const ticket = updateTicket(openStore(), arg(positionals, 0), patch, readCaller());
-  return `Updated ${ticket.id}: ${changed.map(([field]) => field).join(', ')}`;
+  const startAt = values['start-at'];
+  const fields = [...changed.map(([field]) => field), ...(startAt === undefined ? [] : ['start-at'])];
+  if (!fields.length) throw new DocketError('invalid', 'Nothing to edit, see "docket help edit"');
+  const store = openStore();
+  const caller = readCaller();
+  const ticket = getTicket(store, arg(positionals, 0));
+  if (changed.length) updateTicket(store, ticket.id, patch, caller);
+  const lines = [`Updated ${ticket.id}: ${fields.join(', ')}`];
+  if (startAt !== undefined) lines.push(reschedule(store, ticket, startAt, caller));
+  return lines.join('\n');
+}
+
+// A new time keeps the agent of the schedule, a ticket not scheduled yet takes the one set in Settings. "none", or
+// nothing, removes the schedule.
+function reschedule(store: Store, ticket: Ticket, startAt: string, caller: Caller): string {
+  if (!startAt.trim() || startAt.trim().toLowerCase() === 'none') {
+    unscheduleTicket(store, ticket.id, caller);
+    return `${ticket.id} starts no agent by itself anymore`;
+  }
+  const agent = ticket.pendingAgent ?? scheduledAgent(store.home);
+  const scheduled = scheduleTicket(store, ticket.id, { startAt: parseStartAt(startAt), agent }, caller);
+  return `Its agent starts ${scheduleLabel(scheduled)}`;
 }
 
 // docket status <id> <status> [--note <text>]

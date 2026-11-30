@@ -7,9 +7,10 @@ import { listeningSince, listensOn, stopListening } from '../core/listeners';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import { isCiRed } from '../core/pr-rules';
 import { hasWorkedOn } from '../core/sessions';
+import { formatStartAt } from '../core/start-time';
 import { DEFAULT_EVENTS, hintLine, indent, prLines } from '../core/ticket-text';
 import { getTicket, getTicketDetail, listTickets } from '../core/tickets';
-import { TICKET_TYPES, type PullRequest, type TicketStatus, type TicketType } from '../core/types';
+import { TICKET_TYPES, type PullRequest, type Ticket, type TicketStatus, type TicketType } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { CLAIM_LISTENER, heardSoFar, leaveWhenInterrupted, listen } from './listen';
@@ -121,15 +122,20 @@ const NOT_READY: Partial<Record<TicketStatus, string>> = {
 };
 
 // "No todo bug in airbuilding. Not ready: AIR-4 (blocked, waiting for the user), AIR-7 (review)."
+// A ticket to do that is scheduled comes last: it starts by itself.
 function nothingNext(store: Store, appKey: string, type: TicketType | undefined, live: LiveMap): string {
-  const statuses: TicketStatus[] = ['blocked', 'review', 'doing'];
-  const waiting = listTickets(store, { app: appKey, type, statuses }, live).sort(
-    (a, b) => statuses.indexOf(a.status) - statuses.indexOf(b.status),
-  );
-  const listed = waiting.slice(0, NOT_READY_SHOWN).map((ticket) => `${ticket.id} (${NOT_READY[ticket.status]})`);
+  const statuses: TicketStatus[] = ['blocked', 'review', 'doing', 'todo'];
+  const waiting = listTickets(store, { app: appKey, type, statuses }, live)
+    .filter((ticket) => ticket.status !== 'todo' || ticket.startAt)
+    .sort((a, b) => statuses.indexOf(a.status) - statuses.indexOf(b.status));
+  const listed = waiting.slice(0, NOT_READY_SHOWN).map((ticket) => `${ticket.id} (${notReadyLabel(ticket)})`);
   if (waiting.length > NOT_READY_SHOWN) listed.push(`${waiting.length - NOT_READY_SHOWN} more`);
   const none = `No todo ${type ?? 'ticket'} in ${appKey}.`;
   return listed.length ? `${none} Not ready: ${listed.join(', ')}.` : none;
+}
+
+function notReadyLabel(ticket: Ticket): string {
+  return ticket.startAt ? `starts by itself ${formatStartAt(ticket.startAt)}` : (NOT_READY[ticket.status] ?? '');
 }
 
 // The tickets the caller takes: those new to it.
