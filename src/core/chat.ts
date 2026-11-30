@@ -74,6 +74,13 @@ export function openChatSession(home: string): string {
   return sessionId;
 }
 
+// The running sessions the pages list. The chat's own is not one of them: its panel says when it works.
+export function withoutChatSession(live: LiveMap, home: string): LiveMap {
+  const sessionId = chatSession(home);
+  if (sessionId) live.delete(sessionId);
+  return live;
+}
+
 // Starts over: the next message opens a new session. Claude Code keeps the transcript of the one left.
 export function forgetChatSession(home: string): void {
   rmSync(sessionFile(home), { force: true });

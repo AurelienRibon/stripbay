@@ -43,6 +43,11 @@ function toEnd(): void {
   scroller.value?.scrollTo({ top: scroller.value.scrollHeight });
 }
 
+// A screenshot that loads makes the conversation taller: its end stays in view.
+function onLoad(): void {
+  if (pinned) toEnd();
+}
+
 function onScroll(): void {
   const element = scroller.value;
   if (element) pinned = element.scrollHeight - element.scrollTop - element.clientHeight < PINNED_WITHIN_PX;
@@ -58,7 +63,7 @@ defineExpose({ follow });
 </script>
 
 <template>
-  <div ref="scroller" class="log" aria-live="polite" @scroll="onScroll">
+  <div ref="scroller" class="log" aria-live="polite" @scroll="onScroll" @load.capture="onLoad">
     <template v-for="(entry, index) in shown" :key="index">
       <article v-if="entry.kind === 'prompt'" class="prompt">
         <ul v-if="entry.files.length" class="files">

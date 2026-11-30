@@ -2,7 +2,7 @@ import { claudeChat } from '../claude/chat';
 import { claudeLauncher } from '../claude/launcher';
 import { BACKUP_EVERY_MS, scheduleBackups } from '../core/backup';
 import type { BranchNamer } from '../core/branch-name';
-import type { ChatAgent } from '../core/chat';
+import { withoutChatSession, type ChatAgent } from '../core/chat';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { recordJournal } from '../core/docket-journal';
@@ -98,7 +98,7 @@ export function startServer(options: ServerOptions): RunningServer {
     : null;
   // A pull request Docket merges may be one of its own: the update does not wait for the next check.
   const checkForUpdate = () => void updater?.check();
-  const live = cachedLiveSessions(LIVE_CACHE_MS);
+  const live = cachedLiveSessions(LIVE_CACHE_MS, store.home);
   const ctx: ServerContext = {
     store,
     live: live.get,
@@ -227,10 +227,10 @@ function watchedState(store: Store): string {
 }
 
 // The running sessions, read at most every `maxAgeMs` unless asked to read them now.
-function cachedLiveSessions(maxAgeMs: number): { get: () => LiveMap; read: () => LiveMap } {
+function cachedLiveSessions(maxAgeMs: number, home: string): { get: () => LiveMap; read: () => LiveMap } {
   let cached: { at: number; live: LiveMap } | null = null;
   const read = () => {
-    cached = { at: Date.now(), live: readLiveSessions() };
+    cached = { at: Date.now(), live: withoutChatSession(readLiveSessions(), home) };
     return cached.live;
   };
   return { get: () => (cached && Date.now() - cached.at <= maxAgeMs ? cached.live : read()), read };

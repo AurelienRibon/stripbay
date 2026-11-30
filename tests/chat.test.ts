@@ -12,6 +12,7 @@ import {
   openChatSession,
   setChatAgent,
   splitPrompt,
+  withoutChatSession,
   type ChatAgent,
   type ChatTurnRequest,
   type NewChatMessage,
@@ -23,7 +24,7 @@ import { listJournal } from '../src/core/docket-journal';
 import { createTicket } from '../src/core/tickets';
 import type { ChatEntry, ChatEvent, ChatPrompt, ChatState, ConversationTool } from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
-import { NO_LIVE, runCli, tempDir, testStore, until } from './helpers';
+import { liveMap, NO_LIVE, runCli, tempDir, testStore, until } from './helpers';
 
 const NOW = '2026-11-30T10:00:00.000Z';
 
@@ -110,6 +111,13 @@ describe('chat session', () => {
     expect(chatSession(home)).toBeNull();
     expect(existsSync(chatFilesDir(home))).toBe(false);
     expect(openChatSession(home)).not.toBe(sessionId);
+  });
+
+  test('is not listed among the running sessions', () => {
+    const { home } = testStore();
+    const sessionId = openChatSession(home);
+    const live = liveMap({ sessionId }, { sessionId: 'an-agent' });
+    expect([...withoutChatSession(live, home).keys()]).toEqual(['an-agent']);
   });
 
   test('reads back from its transcript: prompts without their context, a stop as a notice', () => {

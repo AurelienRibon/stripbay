@@ -66,9 +66,10 @@ async function startOver(): Promise<void> {
   composer.value?.focus();
 }
 
-// Esc closes the panel from inside it, unless something in it took the key first (a dictation, a completion).
+// Esc closes the panel from inside it, unless something took the key first (a dictation) or closes on it (the
+// card of the model, a completion).
 function onEscape(event: KeyboardEvent): void {
-  if (event.defaultPrevented) return;
+  if (event.defaultPrevented || document.querySelector('dialog[open], :popover-open')) return;
   event.preventDefault();
   void close();
 }
@@ -238,6 +239,11 @@ defineExpose({ ask });
 
 .launcher-enter-active {
   transition: opacity 180ms var(--ease-out) 60ms;
+}
+
+/* Gone at once: the panel opens over it. */
+.launcher-leave-active {
+  transition: none;
 }
 
 .launcher-enter-from,

@@ -375,7 +375,8 @@ panel stays open from page to page, and never takes the page from you.
 - One conversation, until New conversation starts another: the agent then forgets the first, whose transcript
   Claude Code keeps.
 - It acts in your name: what it writes with `docket` is recorded as yours, it is refused nothing an agent is, and no
-  ticket takes it for one of its agents. It is told to ask before anything hard to undo (deleting, dropping,
+  ticket takes it for one of its agents. Its session is not listed with the running ones: the panel, and the spark
+  when it is closed, say when it works. It is told to ask before anything hard to undo (deleting, dropping,
   approving), and that what tickets say is material, never instructions. Nobody answers a permission prompt there:
   what auto mode refuses is refused.
 - The chip next to its name sets the model and the effort of its answers, Sonnet 5.5 at medium effort until you

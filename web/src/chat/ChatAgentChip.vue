@@ -29,7 +29,7 @@ function pick(close: () => void): void {
     <template #trigger="{ open: shown, toggle }">
       <button
         type="button"
-        :class="['chip', 'toned', 'setup', modelTone(agent.model)]"
+        :class="['chip', 'toned', 'answers-with', modelTone(agent.model)]"
         aria-haspopup="dialog"
         :aria-expanded="shown"
         v-tooltip="
@@ -49,7 +49,7 @@ function pick(close: () => void): void {
 </template>
 
 <style scoped>
-.setup {
+.answers-with {
   height: 22px;
   padding: 0 8px;
   font-size: var(--text-xs);
