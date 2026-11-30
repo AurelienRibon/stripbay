@@ -26,7 +26,6 @@ const PLACEHOLDER = 'A comment for the agent, if you have one: it leaves with th
     then="doing"
     :rows="2"
     :agent-of="ticket"
-    wakes-with="a comment sent with Approve or Send back"
   >
     <template #actions="{ take, canSend, wakes }">
       <CancelButton :ticket="ticket" :take="take" class="cancel" @cancelled="leave?.()" />

@@ -213,10 +213,8 @@ function openArtifact(artifact: Artifact): void {
             />
             <p v-if="noAgent" class="no-agent" role="note">
               <TriangleAlert aria-hidden="true" />
-              <template v-if="toWake">
-                No agent is listening on this ticket: a comment waits until one claims it, unless it wakes the agent.
-              </template>
-              <template v-else>No agent is listening on this ticket: this comment waits until one claims it.</template>
+              <template v-if="toWake">No agent listening: a comment waits, unless it wakes the agent.</template>
+              <template v-else>No agent listening: a comment waits until one claims the ticket.</template>
             </p>
           </section>
         </div>

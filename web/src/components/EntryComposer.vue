@@ -36,7 +36,6 @@ const props = defineProps<{
   handles?: number; // id of the request sending handles
   refuseLabel?: string;
   agentOf?: Pick<TicketDetail, 'status' | 'sessions' | 'events'>; // the ticket, to wake its agent when none listens
-  wakesWith?: string; // what wakes it, as the note says it: the send button by default
   requireText?: boolean;
   autofocus?: boolean;
   rows?: number;
@@ -45,6 +44,10 @@ const props = defineProps<{
 const emit = defineEmits<{ done: [] }>();
 
 const REOPENABLE: ReadonlySet<TicketStatus> = new Set(['review', 'done', 'dropped']);
+
+// One line each: the ring and the tooltip of a button tell the rest.
+const NOTE_WAKES = 'No agent listening: the ringed buttons wake it up.';
+const NOTE_WAITS = 'No agent listening: this waits until one claims the ticket.';
 
 const text = useDraft(() => props.ticketId, [props.submitLabel, props.handles].filter(Boolean).join(' '));
 const attachments = useAttachments(() => artifactNames(props.agentOf?.events ?? []));
@@ -68,9 +71,7 @@ const sendWakes = computed(() => (answers.value ? toWake.value : null));
 const reopens = computed(() => props.agentOf !== undefined && REOPENABLE.has(props.agentOf.status));
 const wakeNote = computed(() => {
   if (!props.agentOf || !answers.value || props.agentOf.sessions.some((session) => session.listening)) return null;
-  if (!toWake.value) return 'No agent is listening on this ticket: this waits until one claims it.';
-  const waker = props.wakesWith ?? props.submitLabel;
-  return `No agent is listening: ${waker} wakes the agent up to take it from there.`;
+  return toWake.value ? NOTE_WAKES : NOTE_WAITS;
 });
 const wakeHint = computed(() => (reopens.value ? 'Sends it, and moves the ticket back to Doing.' : null));
 
