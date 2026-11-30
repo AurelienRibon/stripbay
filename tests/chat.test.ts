@@ -152,7 +152,7 @@ describe('chat session', () => {
     expect(readFileSync(join(home, '.env'), 'utf8')).toContain('CHAT_AGENT_MODEL=claude-opus-5-5');
   });
 
-  test('writes with docket as the owner, and is no agent of the tickets it touches', async () => {
+  test('writes with docket as the owner, is no agent of the tickets it touches, and approves none', async () => {
     const store = testStore();
     createTicket(store, { app: 'stoic', title: 'A ticket' }, USER);
     const env = { DOCKET_FOR_OWNER: '1' };
@@ -162,6 +162,11 @@ describe('chat session', () => {
     const ticket = JSON.parse(shown.stdout);
     expect(ticket.events.at(-1)).toMatchObject({ kind: 'comment', author: 'user', title: 'From the chat' });
     expect(ticket.sessions).toEqual([]);
+
+    const approved = await runCli(store.home, ['status', 'STOIC-1', 'done'], { sessionId: 'chat-1', env });
+    expect([approved.code, approved.stderr]).toEqual([1, expect.stringContaining('Only the owner approves a ticket')]);
+    const dropped = await runCli(store.home, ['status', 'STOIC-1', 'dropped'], { sessionId: 'chat-1', env });
+    expect(dropped.stdout).toContain('STOIC-1: todo → dropped');
   });
 });
 

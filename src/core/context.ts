@@ -35,6 +35,11 @@ export function readCaller(live: LiveMap = readLiveSessions(), cwd: string = pro
   return { author: 'agent', sessionId, cwd: mainCheckoutFolder(cwd), branch: gitBranch(cwd), name };
 }
 
+// Whether this process runs in the session of the chat, acting for the owner.
+export function actsForOwner(): boolean {
+  return Boolean(process.env.CLAUDE_CODE_SESSION_ID && process.env[FOR_OWNER]);
+}
+
 export function callerSessionId(caller: Caller): string | null {
   return caller.author === 'agent' ? caller.sessionId : null;
 }
