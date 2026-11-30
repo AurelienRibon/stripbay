@@ -27,7 +27,7 @@ const clock = computed(() => {
   <button
     v-if="voiceReady || state !== 'idle'"
     type="button"
-    :class="['btn btn-ghost btn-sm dictate', state, { 'btn-icon': state !== 'recording' }]"
+    :class="['btn btn-sm dictate', state, { 'btn-icon': state !== 'recording' }]"
     v-tooltip="LABELS[state]"
     :aria-label="LABELS[state]"
     :aria-busy="state === 'transcribing'"

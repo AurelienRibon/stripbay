@@ -122,7 +122,7 @@ function onEnter(event: KeyboardEvent): void {
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
 
     <div class="bar">
-      <AttachButton compact @pick="attachments.add" />
+      <AttachButton @pick="attachments.add" />
       <DictateButton :dictation="dictation" />
       <span class="hint">Paste or drop screenshots</span>
       <button

@@ -3,8 +3,7 @@ import { Paperclip } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { vTooltip } from '../composables/tooltip';
 
-// Opens the file picker. `compact` leaves the icon alone, where room is short.
-defineProps<{ compact?: boolean }>();
+// Opens the file picker: the paperclip alone, bordered like the microphone beside it.
 const emit = defineEmits<{ pick: [files: FileList] }>();
 
 const picker = ref<HTMLInputElement>();
@@ -20,13 +19,12 @@ function onPick(): void {
 <template>
   <button
     type="button"
-    :class="['btn btn-ghost btn-sm', { 'btn-icon': compact }]"
-    v-tooltip="compact ? 'Attach files' : undefined"
-    :aria-label="compact ? 'Attach files' : undefined"
+    class="btn btn-sm btn-icon"
+    v-tooltip="'Attach files'"
+    aria-label="Attach files"
     @click="picker?.click()"
   >
     <Paperclip />
-    <template v-if="!compact">Attach</template>
   </button>
   <input ref="picker" type="file" multiple hidden @change="onPick" />
 </template>

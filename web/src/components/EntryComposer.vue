@@ -6,25 +6,27 @@ import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
-import { vTooltip } from '../composables/tooltip';
 import { wakeAgent } from '../composables/wake';
 import { addEntry, handleRequest, updateTicket } from '../lib/api';
 import { commentEntry, type WrittenComment } from '../lib/entry';
 import { artifactNames } from '../ticket/media';
-import { sessionLabel, sessionToWake } from '../ticket/sessions';
+import { sessionToWake } from '../ticket/sessions';
 import AttachButton from './AttachButton.vue';
 import DictateButton from './DictateButton.vue';
 import PendingFiles from './PendingFiles.vue';
+import WakeRing from './WakeRing.vue';
 
 // Writes a user comment (markdown, pasted or dropped files), then optionally moves the ticket to
 // `then`: answering a question or sending work back both reopen it as todo for an agent.
 // With `handles`, it ends a request of the agent instead, with the comment. With `refuseLabel` too, the request
 // is of a call auto mode refused: sending allows it, a second button refuses, with words or not.
 // The `actions` slot replaces the hint and the send button by buttons of the caller, which get `take`, the
-// comment being written, to post with what they do. The `extra` one adds some before the send button.
+// comment being written, to post with what they do, and `wakes`, the session words sent from here wake up. The
+// `extra` one adds some before the send button.
 // With `agentOf`, what is sent reaches the agent of the ticket even when none listens on it anymore: an answer,
-// a send back or a request handled wakes the session that worked on it last, and a note says so. A plain
-// comment gets a second button for that, it may as well be a note that waits. On a ticket in review or closed,
+// a send back or a request handled wakes the session that worked on it last, its button ringed. A plain comment
+// gets a second button for that, it may as well be a note that waits. A note under the buttons says no agent
+// listens: the one place that tells it, under every composer. On a ticket in review or closed,
 // that button also takes it back to doing, like Approve & follow up. Images pasted are numbered after the images
 // of that ticket.
 const props = defineProps<{
@@ -35,7 +37,6 @@ const props = defineProps<{
   handles?: number; // id of the request sending handles
   refuseLabel?: string;
   agentOf?: Pick<TicketDetail, 'status' | 'sessions' | 'events'>; // the ticket, to wake its agent when none listens
-  wakesWith?: string; // what wakes it, as the note says it: the send button by default
   requireText?: boolean;
   autofocus?: boolean;
   rows?: number;
@@ -44,6 +45,10 @@ const props = defineProps<{
 const emit = defineEmits<{ done: [] }>();
 
 const REOPENABLE: ReadonlySet<TicketStatus> = new Set(['review', 'done', 'dropped']);
+
+// One line each: the ring and the tooltip of a button tell the rest.
+const NOTE_WAKES = 'No agent listening: a ringed button wakes it up.';
+const NOTE_WAITS = 'No agent listening: this waits until one claims the ticket.';
 
 const text = useDraft(() => props.ticketId, [props.submitLabel, props.handles].filter(Boolean).join(' '));
 const attachments = useAttachments(() => artifactNames(props.agentOf?.events ?? []));
@@ -63,19 +68,13 @@ const expanded = computed(
 // Words the agent waits for, or that hand the ticket back to it: not a comment that may be a mere note.
 const answers = computed(() => props.then !== undefined || props.handles !== undefined);
 const toWake = computed(() => (props.agentOf ? sessionToWake(props.agentOf) : null));
+const sendWakes = computed(() => (answers.value ? toWake.value : null));
 const reopens = computed(() => props.agentOf !== undefined && REOPENABLE.has(props.agentOf.status));
 const wakeNote = computed(() => {
-  if (!props.agentOf || !answers.value || props.agentOf.sessions.some((session) => session.listening)) return null;
-  if (!toWake.value) return 'No agent is listening on this ticket: this waits until one claims it.';
-  const waker = props.wakesWith ?? props.submitLabel;
-  return `No agent is listening: ${waker} wakes the agent up to take it from there.`;
+  if (!props.agentOf || props.agentOf.sessions.some((session) => session.listening)) return null;
+  return toWake.value ? NOTE_WAKES : NOTE_WAITS;
 });
-const wakeHint = computed(
-  () =>
-    `Sends it${reopens.value ? ', moves the ticket back to Doing' : ''}, then restarts ` +
-    `${toWake.value ? sessionLabel(toWake.value) : 'the agent'} in the background to ` +
-    'read it. It takes a few seconds, and the agent reads its whole conversation again.',
-);
+const wakeHint = computed(() => (reopens.value ? 'Sends it, and moves the ticket back to Doing.' : null));
 
 const written = computed(() => text.value.trim() !== '' || (!props.requireText && files.value.length > 0));
 // A verdict on a call auto mode refused goes without words. Anything else the agent waits for needs some.
@@ -154,30 +153,29 @@ function onFocusOut(event: FocusEvent): void {
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
 
     <div v-show="expanded" class="bar">
-      <AttachButton @pick="attachments.add" />
-      <DictateButton :dictation="dictation" />
-      <slot name="actions" :take="take" :can-send="canSend">
+      <span class="tools">
+        <AttachButton @pick="attachments.add" />
+        <DictateButton :dictation="dictation" />
+      </span>
+      <slot name="actions" :take="take" :can-send="canSend" :wakes="sendWakes">
         <span class="hint">Markdown. Paste or drop images.</span>
         <slot name="extra" />
-        <!-- A disabled button shows no tooltip: the wrapper carries it. -->
-        <span v-if="toWake && !answers" class="wake" v-tooltip="wakeHint">
-          <button type="button" class="btn btn-sm btn-agent" :disabled="!canSend" @click="send(true)">
+        <WakeRing v-if="toWake && !answers" :wakes="toWake" :hint="wakeHint">
+          <button type="button" class="btn btn-sm" :disabled="!canSend" @click="send(true)">
             {{ submitLabel }} &amp; wake agent
           </button>
-        </span>
-        <button
-          v-if="refuseLabel"
-          type="button"
-          class="btn btn-sm"
-          :disabled="!canSend"
-          @click="send(undefined, 'refused')"
-        >
-          {{ refuseLabel }}
-        </button>
-        <button type="submit" class="btn btn-sm btn-primary" :disabled="!canSend">
-          {{ submitLabel }}
-          <kbd class="on-primary">⌘↵</kbd>
-        </button>
+        </WakeRing>
+        <WakeRing v-if="refuseLabel" :wakes="sendWakes">
+          <button type="button" class="btn btn-sm" :disabled="!canSend" @click="send(undefined, 'refused')">
+            {{ refuseLabel }}
+          </button>
+        </WakeRing>
+        <WakeRing :wakes="sendWakes">
+          <button type="submit" class="btn btn-sm btn-primary" :disabled="!canSend">
+            {{ submitLabel }}
+            <kbd class="on-primary">⌘↵</kbd>
+          </button>
+        </WakeRing>
       </slot>
     </div>
     <p v-if="wakeNote" v-show="expanded" class="wake-note">{{ wakeNote }}</p>
@@ -243,14 +241,15 @@ function onFocusOut(event: FocusEvent): void {
   padding: 6px 6px 6px 4px;
 }
 
+.tools {
+  display: flex;
+  gap: 4px;
+}
+
 .hint {
   flex: 1;
   color: var(--ink-3);
   font-size: var(--text-xs);
-}
-
-.wake {
-  display: inline-flex;
 }
 
 .wake-note {
