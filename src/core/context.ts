@@ -24,9 +24,13 @@ export interface DocketCaller {
 export const USER: UserCaller = { author: 'user' };
 export const DOCKET: DocketCaller = { author: 'docket' };
 
+// Set in the session of the chat (chat.ts): its agent acts for the owner, who asks it from the web UI. What it
+// writes is his, and no ticket takes that session for one of its agents.
+export const FOR_OWNER = 'DOCKET_FOR_OWNER';
+
 export function readCaller(live: LiveMap = readLiveSessions(), cwd: string = process.cwd()): Caller {
   const sessionId = process.env.CLAUDE_CODE_SESSION_ID;
-  if (!sessionId) return USER;
+  if (!sessionId || process.env[FOR_OWNER]) return USER;
   const name = live.get(sessionId)?.name ?? null;
   return { author: 'agent', sessionId, cwd: mainCheckoutFolder(cwd), branch: gitBranch(cwd), name };
 }

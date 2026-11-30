@@ -12,6 +12,7 @@ import type { TerminalHost } from '../core/terminal';
 import type { Transcriber } from '../core/voice';
 import type { WebUi } from './web-ui';
 import type { ChangeHub } from './changes';
+import type { ChatDesk } from './chat';
 import type { DoctorWatch } from './doctor';
 import type { LoopBoard } from './loops';
 import type { Updater } from '../update/updater';
@@ -38,6 +39,7 @@ export interface ServerContext {
   terminals: TerminalHost | null; // null opens no terminal
   usage: UsageWatch | null; // null reads no usage of the owner's Claude plan
   doctor: DoctorWatch | null; // null checks nothing of the machine
+  chat: ChatDesk | null; // null runs no agent to chat with
   loops: LoopBoard; // the work the server repeats on its own, and when it last ran
   web: WebUi;
 }

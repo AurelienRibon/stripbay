@@ -433,6 +433,48 @@ export interface ConversationNotice {
   text: string;
 }
 
+// What the owner has on screen as he writes to the agent of the chat: the page, and what it is about.
+export type ChatView =
+  | { page: 'overview' | 'agents' | 'journal' | 'settings' }
+  | { page: 'app'; app: string } // App.key
+  | { page: 'ticket'; ticketId: string };
+
+export const CHAT_PAGES = ['overview', 'agents', 'journal', 'settings', 'app', 'ticket'] as const;
+export type ChatPage = (typeof CHAT_PAGES)[number];
+
+// A step of the conversation with the agent of the chat, read from its Claude Code transcript like any other.
+export type ChatEntry = ChatPrompt | ConversationReply | ConversationTool | ConversationNotice;
+
+// What the owner wrote to the agent of the chat, with what Docket told it of where he was.
+export interface ChatPrompt {
+  kind: 'prompt';
+  at: string;
+  text: string;
+  about: string | null; // what he had on screen, in a word: "STOIC-69", "STOIC", "Overview". Null when he sent none
+  files: string[]; // what he attached, by the name GET /api/chat/files/<name> serves
+}
+
+// GET /api/chat: the conversation with the agent of the chat. The turn the agent works on is not in `entries`:
+// it comes whole, then step by step, from GET /api/chat/stream.
+export interface ChatState {
+  enabled: boolean; // false when this server runs no agent
+  entries: ChatEntry[];
+  busy: boolean; // the agent works on a turn
+  error: string | null; // what its last turn failed on, until the next message
+  agent: AgentLaunch; // what the next turn runs on
+}
+
+// What GET /api/chat/stream sends of the turn the agent works on, as server-sent `data:` lines.
+// turn: the turn so far, the prompt of the owner first. entry: a new step. text: more of the reply being written,
+// its last step. result: what the tool at `index` in the turn returned. end: the turn is over, and the
+// conversation holds it.
+export type ChatEvent =
+  | { type: 'turn'; entries: ChatEntry[] }
+  | { type: 'entry'; entry: ChatEntry }
+  | { type: 'text'; text: string }
+  | { type: 'result'; index: number; output: string; error: boolean }
+  | { type: 'end' };
+
 // What a running session does now, read from the end of its transcript: the ticker at the bottom of a timeline.
 export interface SessionActivity {
   status: string; // as on LiveState
