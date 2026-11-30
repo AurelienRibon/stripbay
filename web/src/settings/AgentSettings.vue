@@ -76,7 +76,7 @@ function sameSetup(a: AgentLaunch, b: AgentLaunch): boolean {
       <p v-else class="none">No preset: the card shows only its sliders.</p>
 
       <form class="add" @submit.prevent="add">
-        <AgentSliders v-model="draft" />
+        <div class="sliders"><AgentSliders v-model="draft" /></div>
         <button type="submit" class="btn" :disabled="taken || saving">
           <template v-if="taken">{{ setupLabel(draft) }} is a preset already</template>
           <template v-else><Plus />Add {{ setupLabel(draft) }}</template>
@@ -90,7 +90,9 @@ function sameSetup(a: AgentLaunch, b: AgentLaunch): boolean {
         ticket, you pick it there.
       </template>
       <div class="add">
-        <AgentSliders :model-value="scheduled.data.value" @update:model-value="saveScheduled" />
+        <div class="sliders">
+          <AgentSliders :model-value="scheduled.data.value" @update:model-value="saveScheduled" />
+        </div>
       </div>
     </SettingsSection>
   </SettingsCard>
@@ -164,7 +166,7 @@ function sameSetup(a: AgentLaunch, b: AgentLaunch): boolean {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
-  max-width: 360px;
+  max-width: 720px;
   padding: var(--s3);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -173,5 +175,12 @@ function sameSetup(a: AgentLaunch, b: AgentLaunch): boolean {
 
 .add .btn {
   align-self: flex-start;
+}
+
+/* The model and the effort side by side while each keeps the width its labels need, stacked below that. */
+.sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--s3) var(--s5);
 }
 </style>
