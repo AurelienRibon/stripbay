@@ -28,7 +28,7 @@ const trouble = computed(() => {
     @click="reloadNow"
   >
     <RefreshCw />
-    <span class="title">New version ready</span>
+    <span class="title">New version</span>
     <span class="action">Reload</span>
   </button>
   <div v-else-if="trouble" :class="['notice', trouble.tone]" role="status">
