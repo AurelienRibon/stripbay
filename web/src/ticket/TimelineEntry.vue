@@ -20,7 +20,8 @@ import SystemLine from './SystemLine.vue';
 // a panel of its own, the user's comments read as messages, system events as one muted line. A request is
 // framed while it calls for the owner, and says who ended it once it is handled.
 // `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them.
-// The default slot closes the entry's content: the review actions under the summary being reviewed.
+// The default slot closes the entry's content: the review actions under the summary being reviewed, the answer
+// box under the question waiting for one, the reply to a request.
 const props = defineProps<{ event: TicketEvent; delivery?: Delivery }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 

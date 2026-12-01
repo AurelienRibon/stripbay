@@ -22,8 +22,8 @@ import { attempt } from '../composables/toast';
 import { addEntry, fetchTicket, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
 import { provideAgentTicker } from '../ticket/agentTicker';
-import AnswerAbove from '../ticket/AnswerAbove.vue';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
+import { awaitedEvent } from '../ticket/awaitedEvent';
 import ContextPanel from '../ticket/ContextPanel.vue';
 import CopyableId from '../ticket/CopyableId.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
@@ -31,7 +31,6 @@ import InlineTitle from '../ticket/InlineTitle.vue';
 import LatestControl from '../ticket/LatestControl.vue';
 import { artifactsOf, isMedia, viewerItem } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
-import { ownerTurn } from '../ticket/ownerTurn';
 import ReportViewer from '../ticket/ReportViewer.vue';
 import RequestBanner from '../ticket/RequestBanner.vue';
 import { TICKET_HEADER_ID } from '../ticket/revealEvent';
@@ -80,9 +79,9 @@ const report = computed(
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
 const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
-// While the banner waits for the owner's answer or review, it is the one place to write: the comment box gives way
-// to a button up there. A comment being written when the agent hands over stays, to be sent.
-const turn = computed(() => (ticket.value ? ownerTurn(ticket.value.status) : null));
+// The question or summary waiting for the owner carries its own box, at the top and in the timeline: the comment
+// box makes way. One being written when the agent hands over stays, to be sent.
+const awaited = computed(() => (ticket.value ? awaitedEvent(ticket.value) : null));
 const commentDraft = useDraft(() => ticket.value?.id ?? props.ticketId, COMMENT);
 // A comment just posted is followed: the page glides down to it and goes Live for the replies.
 const latest = ref<InstanceType<typeof LatestControl>>();
@@ -208,7 +207,7 @@ function openArtifact(artifact: Artifact): void {
             </h2>
             <TicketTimeline :ticket="ticket" @media="openArtifact" @report="openArtifact" />
             <EntryComposer
-              v-if="!turn || commentDraft"
+              v-if="!awaited || commentDraft"
               :ticket-id="ticket.id"
               :submit-label="COMMENT"
               placeholder="Comment for the agents on this ticket. They read it before resuming."
@@ -216,7 +215,6 @@ function openArtifact(artifact: Artifact): void {
               class="composer"
               @done="latest?.goToEnd()"
             />
-            <AnswerAbove v-else :turn="turn" class="composer" />
           </section>
         </div>
       </div>

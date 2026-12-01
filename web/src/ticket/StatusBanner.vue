@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Artifact, TicketDetail } from '../../../src/core/types';
-import EntryComposer from '../components/EntryComposer.vue';
+import AnswerBox from '../components/AnswerBox.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
@@ -11,9 +11,9 @@ import { useLeaveTicket } from '../composables/leave';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
+import { awaitedEvent } from './awaitedEvent';
 import { foldAway } from './fold';
 import MergeStatus from './MergeStatus.vue';
-import { OWNER_TURN_ID, ownerTurn } from './ownerTurn';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
 // or see why an approved pull request is not merged yet. Renders nothing otherwise.
@@ -25,11 +25,8 @@ const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 const leave = useLeaveTicket();
 
-const turn = computed(() => ownerTurn(props.ticket.status));
-const blocked = computed(() => turn.value === 'answer');
-const pivot = computed(
-  () => props.ticket.events.findLast((event) => event.kind === (blocked.value ? 'question' : 'summary')) ?? null,
-);
+const blocked = computed(() => props.ticket.status === 'blocked');
+const pivot = computed(() => awaitedEvent(props.ticket));
 const merging = computed(() => awaitingMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
 const blockers = computed(() => merging.value.filter((pr) => pr.mergeBlocker !== null));
 const stuck = computed(() => blockers.value.some((pr) => pr.fixingSince === null));
@@ -54,7 +51,10 @@ const merge = computed(() => {
       </p>
     </section>
 
-    <section v-else-if="turn" :id="OWNER_TURN_ID" :class="['banner', blocked ? 'tone-amber' : 'tone-violet']">
+    <section
+      v-else-if="blocked || ticket.status === 'review'"
+      :class="['banner', blocked ? 'tone-amber' : 'tone-violet']"
+    >
       <header class="head">
         <StatusIcon :status="ticket.status" />
         <span class="label">{{ blocked ? 'Waiting for your answer' : 'Ready for your review' }}</span>
@@ -73,17 +73,7 @@ const merge = computed(() => {
           @report="emit('report', $event)"
         />
       </template>
-      <EntryComposer
-        v-if="blocked"
-        :ticket-id="ticket.id"
-        submit-label="Answer"
-        placeholder="Your answer. The ticket goes back to todo so an agent can pick it up."
-        then="todo"
-        require-text
-        :rows="2"
-        :agent-of="ticket"
-        class="composer"
-      />
+      <AnswerBox v-if="blocked" :ticket="ticket" class="composer" />
       <ReviewActions v-else :ticket="ticket" :leave="leave" class="actions" />
     </section>
   </Transition>
