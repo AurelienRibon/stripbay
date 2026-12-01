@@ -118,7 +118,7 @@ function merge(): void {
   const url = `https://${repo}/pull/${args[2]}`;
   const pr = prs[url];
   if (pr?.state !== 'open') fail(`Pull request ${repo}#${args[2]} is not open`);
-  save(url, { ...pr, state: 'merged' });
+  save(url, { ...pr, state: 'merged', mergeCommit: new Bun.CryptoHasher('sha1').update(url).digest('hex') });
 }
 
 // gh pr close <n> --repo <host>/<owner>/<name>
@@ -159,6 +159,7 @@ function ghView(pr: PrSnapshot): object {
     reviewDecision: pr.review === 'none' ? null : pr.review.toUpperCase(),
     headRefOid: pr.head,
     headRefName: pr.headBranch,
+    mergeCommit: pr.mergeCommit ? { oid: pr.mergeCommit } : null,
     comments: { nodes: feedback.filter((item) => item.verdict === null) },
     reviews: {
       nodes: feedback

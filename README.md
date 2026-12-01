@@ -187,8 +187,8 @@ with the base branch, a review with the threads it wrote in, a comment. What age
 | By hand (per app)   | Disabled until every PR of the ticket is merged | You        |
 
 Only the owner approves: an agent setting `done` merges nothing, and neither does a pull request linked after the
-approval. Merging on GitHub yourself changes nothing in Docket: the ticket stays in review, its PR shows as merged.
-Agents never merge. `$DOCKET_GH` overrides the `gh` binary.
+approval. Merging on GitHub yourself leaves the ticket where it is: its PR shows as merged, and the merge, with its
+commit, is journaled on the ticket for the agent listening on it. Agents never merge. `$DOCKET_GH` overrides the `gh` binary.
 
 Once a pull request is merged, by Docket or seen merged on GitHub, the local checkout of its app (every path of the
 app) follows `origin/main` the way the server follows its own: fast-forwarded when it is on main, clean and has no

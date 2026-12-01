@@ -2,6 +2,7 @@ import type { Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent } from './events';
+import { isListening } from './listeners';
 import { isCiRed, parsePrUrl, whatToFix, type PrRef } from './pr-rules';
 import { saveThreads } from './pr-threads';
 import { recordAgent } from './sessions';
@@ -30,6 +31,7 @@ export interface PrSnapshot {
   mergeable: PrMergeable;
   head: string; // sha of the last commit
   headBranch: string; // the branch it merges
+  mergeCommit: string | null; // sha of the commit its merge made on the base branch, null until merged
   failedChecks: PrCheck[]; // on that commit
   feedback: PrFeedback[]; // the latest reviews, then the latest comments of the conversation
   threads: PrThread[]; // its review threads, resolved or not
@@ -162,10 +164,10 @@ export function prsToClose(store: Store, ticketId: string): string[] {
     .map((row) => row.url);
 }
 
-// Pull requests whose state may still matter: those of open tickets, and those approved tickets wait on.
-// A merged one never changes again.
+// Pull requests whose state may still matter: those of open tickets, those approved tickets wait on, and those
+// an agent listens for, merged by hand maybe. A merged one never changes again.
 export function prsToWatch(store: Store): string[] {
-  return store.db
+  const watched = store.db
     .query<{ url: string }, []>(
       `SELECT p.url FROM pull_requests p WHERE p.state != 'merged' AND EXISTS (
          SELECT 1 FROM ticket_prs l JOIN tickets t ON t.id = l.ticket_id WHERE l.pr_url = p.url
@@ -173,6 +175,7 @@ export function prsToWatch(store: Store): string[] {
     )
     .all()
     .map((row) => row.url);
+  return [...new Set([...watched, ...listenedPrs(store)])];
 }
 
 // A red CI an agent is fixing stays so until it is not red anymore: green, or running again after a push.
@@ -251,6 +254,20 @@ export function markClosed(store: Store, url: string): void {
 // Pull requests no ticket links to anymore (a ticket was deleted, a link removed).
 export function dropOrphanPrs(store: Store): void {
   store.db.run('DELETE FROM pull_requests WHERE url NOT IN (SELECT pr_url FROM ticket_prs)');
+}
+
+// The pull requests still open of the tickets an agent listens on. In an app merged by hand, nothing else waits
+// on that of an approved ticket.
+function listenedPrs(store: Store): string[] {
+  return store.db
+    .query<{ url: string; listener_pid: number }, []>(
+      `SELECT DISTINCT p.url, s.listener_pid FROM pull_requests p
+       JOIN ticket_prs l ON l.pr_url = p.url JOIN sessions s ON s.ticket_id = l.ticket_id
+       WHERE p.state NOT IN ('merged', 'closed') AND s.listener_pid IS NOT NULL`,
+    )
+    .all()
+    .filter((row) => isListening(row.listener_pid))
+    .map((row) => row.url);
 }
 
 function reportedKeys(store: Store, url: string): string[] {

@@ -104,13 +104,9 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
   const ready = writeTx(store, () => recordSnapshot(store, pr, snapshot, logs));
   if (!ready) return;
   const failure = await host.merge(pr, snapshot).then(() => null, hostFailure);
+  if (failure === null) return recordMerge(store, host, pr);
   writeTx(store, () => {
-    if (failure === null) {
-      markMerged(store, pr.url);
-      journal(store, pr, mergedTitle(pr.number));
-    } else if (docketMayMerge(store, pr.url)) {
-      recordBlocker(store, pr, failure, 'problem'); // unless the approval was withdrawn meanwhile
-    }
+    if (docketMayMerge(store, pr.url)) recordBlocker(store, pr, failure, 'problem'); // unless the approval was withdrawn meanwhile
   });
 }
 
@@ -119,6 +115,8 @@ function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot, logs: Byt
   const wasMerged = getPr(store, pr.url)?.state === 'merged';
   savePrSnapshot(store, pr.url, snapshot, nowIso());
   journalNews(store, pr, snapshot, logs);
+  // Merged on GitHub without Docket, whether it may merge it or not: the agents of its tickets go on from there.
+  if (snapshot.state === 'merged' && !wasMerged) journal(store, pr, mergedTitle(pr.number, snapshot.mergeCommit));
   if (!docketMayMerge(store, pr.url)) {
     setMergeBlocker(store, pr.url, null);
     return false;
@@ -129,8 +127,17 @@ function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot, logs: Byt
   const undecided = verdict.action === 'merge' || (verdict.action === 'wait' && snapshot.mergeable === 'unknown');
   if (verdict.action === 'blocked') recordBlocker(store, pr, verdict.why, 'action');
   else if (!undecided) setMergeBlocker(store, pr.url, null);
-  if (snapshot.state === 'merged' && !wasMerged) journal(store, pr, mergedTitle(pr.number));
   return verdict.action === 'merge';
+}
+
+// Docket merged it: GitHub is read again for the commit the merge made. A merge whose read fails is journaled
+// all the same, without it.
+async function recordMerge(store: Store, host: PrHost, pr: PrRef): Promise<void> {
+  const read = await host.view(pr).catch(() => null);
+  writeTx(store, () => {
+    markMerged(store, pr.url);
+    journal(store, pr, mergedTitle(pr.number, read?.mergeCommit ?? null));
+  });
 }
 
 // A conflict Docket is about to flag as what keeps it from merging is not told twice.

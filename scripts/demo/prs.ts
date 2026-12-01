@@ -13,6 +13,7 @@ export const NEW_PR: PrSnapshot = {
   mergeable: 'mergeable',
   head: '4f2a9c1',
   headBranch: 'demo',
+  mergeCommit: null,
   failedChecks: [],
   feedback: [],
   threads: [],

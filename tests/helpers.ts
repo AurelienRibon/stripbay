@@ -141,10 +141,14 @@ export const OPEN_PR: PrSnapshot = {
   mergeable: 'mergeable',
   head: 'abc123',
   headBranch: 'fix/chart',
+  mergeCommit: null,
   failedChecks: [],
   feedback: [],
   threads: [],
 };
+
+// The commit the fake host's merges make.
+export const MERGE_COMMIT = '9d1e5b7c4a3f2e8d6b0a1c9e7f5d3b2a4c6e8f01';
 
 // What the brief of a pull request adds to its snapshot.
 const BRIEF = { author: 'octocat', createdAt: '2026-01-01T10:00:00.000Z', closedAt: null, additions: 12, deletions: 3 };
@@ -189,7 +193,7 @@ export function fakePrHost(): FakePrHost {
     async merge(pr, read) {
       if (host.mergeError) throw new Error(host.mergeError);
       if (prs.get(pr.url)?.head !== read.head) throw new Error('Head branch was modified');
-      host.set(pr.url, { state: 'merged' });
+      host.set(pr.url, { state: 'merged', mergeCommit: MERGE_COMMIT });
       host.merges.push(pr.url);
     },
     async close(pr) {
