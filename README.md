@@ -233,7 +233,7 @@ request. When main has moved it fast-forwards the checkout, then does only what 
 | `web/`, `src/core/`                         | builds the UI aside and swaps it in once whole; open pages offer to reload |
 | `src/`, the root dependencies               | checks the new code starts, upgrades the database, then restarts           |
 
-A page never reloads by itself on a new build of the UI: "New version ready" shows in the sidebar until you click it,
+A page never reloads by itself on a new build of the UI: "New version" shows in the sidebar until you click it,
 and composer drafts survive the reload.
 
 ```
