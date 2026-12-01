@@ -27,7 +27,7 @@ const TIMEOUT_MS = 30_000;
 const VIEW_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      title state isDraft mergeable reviewDecision headRefOid headRefName
+      title state isDraft mergeable reviewDecision headRefOid headRefName mergeCommit { oid }
       comments(last: 50) { nodes { id url body author { login } } }
       reviews(last: 50) { nodes { id url state body author { login } } }
       reviewThreads(first: 100) { nodes { id isResolved path line comments(first: 50) { nodes {
@@ -148,6 +148,7 @@ const View = z.object({
   reviewDecision: z.string().nullish(),
   headRefOid: z.string(),
   headRefName: z.string(),
+  mergeCommit: z.object({ oid: z.string() }).nullish(),
   comments: z.object({
     nodes: z.array(z.object({ id: z.string(), url: z.string(), body: z.string(), author: Author })),
   }),
@@ -210,6 +211,7 @@ function toSnapshot(view: z.infer<typeof View>): PrSnapshot {
     mergeable: MERGEABLE[view.mergeable] ?? 'unknown',
     head: view.headRefOid,
     headBranch: view.headRefName,
+    mergeCommit: view.mergeCommit?.oid ?? null,
     failedChecks: checks.filter((check) => outcomeOf(check) === 'failing').map(toFailedCheck),
     feedback: feedbackOf(view),
     threads: view.reviewThreads.nodes.map(toThread),

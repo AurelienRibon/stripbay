@@ -171,7 +171,7 @@ describe.concurrent('docket claim, listening', () => {
         `${silent} approved, PR #7 not merged: conflict (${PR})`,
         '    → Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within seconds.',
         '    → A conflict: merge the default branch in. Only the user can lift it: docket comment it once, keep waiting.',
-        `${silent} approved, PR #7 merged (${PR})`,
+        `${silent} approved, PR #7 merged as 9d1e5b7 (${PR})`,
         '    → Stop its preview. Docket removes the worktree and the branches of a merged PR by itself: leave them.',
         "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
         'Nothing left to listen for: every ticket is closed.',

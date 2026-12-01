@@ -13,7 +13,12 @@ import type { OwnerAction, OwnerActionKind, TicketEvent, TicketStatus } from './
 // What a session is told of the owner's actions on its tickets, with what to do about each: by its claim as
 // they come, or in the prompt of Docket resuming it.
 export function newsLines(store: Store, ids: string[], actions: OwnerAction[]): string[] {
-  return formatActions(actions, store.home, { closed: closedTickets(store, ids), byHand: mergedByHand(store, ids) });
+  const told = {
+    closed: closedTickets(store, ids),
+    approved: doneTickets(store, ids),
+    byHand: mergedByHand(store, ids),
+  };
+  return formatActions(actions, store.home, told);
 }
 
 // The session was told: a claim started again repeats none of it. The owner's words on a ticket are work for
@@ -28,11 +33,16 @@ export function markTold(store: Store, ids: string[], session: AgentCaller, chec
 // What the hints of an action depend on, among the tickets listened on.
 interface Told {
   closed: ReadonlySet<string>; // done or dropped now
+  approved: ReadonlySet<string>; // done now
   byHand: ReadonlySet<string>; // of an app whose pull requests the owner merges himself, or has his agents merge
 }
 
 function closedTickets(store: Store, ids: string[]): Set<string> {
   return new Set(ids.filter((id) => CLOSED.has(getTicket(store, id).status)));
+}
+
+function doneTickets(store: Store, ids: string[]): Set<string> {
+  return new Set(ids.filter((id) => getTicket(store, id).status === 'done'));
 }
 
 function mergedByHand(store: Store, ids: string[]): Set<string> {
@@ -44,7 +54,8 @@ function formatActions(actions: OwnerAction[], home: string, told: Told): string
   return actions.flatMap((action, index) => {
     const hint = hintsOf(action, told);
     const saidLater = actions.slice(index + 1).some((next) => hintsOf(next, told) === hint);
-    return saidLater ? actionLines(action, home) : [...actionLines(action, home), ...hint.map(hintLine)];
+    const lines = actionLines(action, home, told);
+    return saidLater ? lines : [...lines, ...hint.map(hintLine)];
   });
 }
 
@@ -60,8 +71,8 @@ function hintsOf(action: OwnerAction, { closed, byHand }: Told): string[] {
 
 // "STOIC-7 sent back (review → doing): <comment title>", then the comment body, the note and the
 // paths of attached files, indented.
-function actionLines(action: OwnerAction, home: string): string[] {
-  if (action.journaled) return journaledLines(action, action.journaled, home);
+function actionLines(action: OwnerAction, home: string, told: Told): string[] {
+  if (action.journaled) return journaledLines(action, action.journaled, home, told);
   if (action.kind === 'requested') return [`${action.ticketId} requested for you: ${action.note}`];
   if (ENDED.has(action.kind)) return endedLines(action, home);
   const head = `${action.ticketId} ${actionLabel(action)}`;
@@ -73,9 +84,10 @@ function actionLines(action: OwnerAction, home: string): string[] {
 
 // What Docket journaled of a pull request: one line, then what was written on GitHub, whole, and the files
 // Docket attached, indented.
-function journaledLines(action: OwnerAction, event: TicketEvent, home: string): string[] {
-  // Docket merges for approved tickets only: the outcome of the merge tells the approval too.
-  const approved = action.kind === 'merged' || action.kind === 'merge blocked';
+function journaledLines(action: OwnerAction, event: TicketEvent, home: string, told: Told): string[] {
+  // Docket merges for approved tickets only: the outcome of the merge tells the approval too. A pull request
+  // merged on GitHub does not approve its ticket.
+  const approved = action.kind === 'merge blocked' || (action.kind === 'merged' && told.approved.has(action.ticketId));
   const head = `${action.ticketId}${approved ? ' approved, ' : ': '}${action.note}`;
   const { text } = splitNewsBody(event.body);
   const artifacts = event.artifacts.map((artifact) => artifactLine(artifact, home));

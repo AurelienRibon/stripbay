@@ -435,7 +435,7 @@ describe('HTTP API', () => {
     handOver(second.id, next, 's1');
     await api('PATCH', `/api/tickets/${second.id}`, { status: 'done' });
     const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
-    expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
+    expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged as 9d1e5b7', body: next });
 
     const followed = 'https://github.com/acme/stoic/pull/35';
     prHost.set(followed, {});
