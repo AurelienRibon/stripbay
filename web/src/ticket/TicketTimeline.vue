@@ -3,17 +3,20 @@ import { TerminalSquare } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { isOpenRequest } from '../../../src/core/request-rules';
 import type { Artifact, TicketDetail, TicketSession } from '../../../src/core/types';
+import AnswerBox from '../components/AnswerBox.vue';
 import ReviewActions from '../components/ReviewActions.vue';
 import { useLeaveTicket } from '../composables/leave';
 import { useAgentTicker } from './agentTicker';
 import AgentTicker from './AgentTicker.vue';
+import { awaitedEvent } from './awaitedEvent';
 import RequestReply from './RequestReply.vue';
 import { latestDelivery, sessionLabel } from './sessions';
 import TimelineEntry from './TimelineEntry.vue';
 
 // The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
 // that arrive live are briefly highlighted, and the owner's latest words say which sessions they reached.
-// A ticket in review carries its review actions under its latest summary too, where the owner ends reading it.
+// A ticket in review carries its review actions under its latest summary too, where the owner ends reading it, and
+// a blocked one its answer box under its latest question.
 // A request still calling for the owner carries the way to end it, as in the banner at the top of the ticket.
 // While an agent is at work on the ticket, in doing or not, a ticker at the bottom says what it does now.
 const props = defineProps<{ ticket: TicketDetail }>();
@@ -33,10 +36,7 @@ watch(
   { immediate: true },
 );
 
-const reviewedSummaryId = computed(() => {
-  if (props.ticket.status !== 'review') return null;
-  return props.ticket.events.findLast((event) => event.kind === 'summary')?.id ?? null;
-});
+const awaitedId = computed(() => awaitedEvent(props.ticket)?.id ?? null);
 
 const { session: working } = useAgentTicker();
 
@@ -81,7 +81,10 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
         @media="emit('media', $event)"
         @report="emit('report', $event)"
       >
-        <ReviewActions v-if="row.event.id === reviewedSummaryId" :ticket="ticket" :leave="leave" class="actions" />
+        <template v-if="row.event.id === awaitedId">
+          <AnswerBox v-if="ticket.status === 'blocked'" :ticket="ticket" class="actions" />
+          <ReviewActions v-else :ticket="ticket" :leave="leave" class="actions" />
+        </template>
         <RequestReply v-else-if="isOpenRequest(row.event)" :ticket="ticket" :request="row.event" class="reply" />
       </TimelineEntry>
     </template>

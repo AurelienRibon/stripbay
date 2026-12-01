@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Artifact, TicketDetail } from '../../../src/core/types';
-import EntryComposer from '../components/EntryComposer.vue';
+import AnswerBox from '../components/AnswerBox.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
@@ -11,6 +11,7 @@ import { useLeaveTicket } from '../composables/leave';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
+import { awaitedEvent } from './awaitedEvent';
 import { foldAway } from './fold';
 import MergeStatus from './MergeStatus.vue';
 
@@ -25,9 +26,7 @@ const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artif
 const leave = useLeaveTicket();
 
 const blocked = computed(() => props.ticket.status === 'blocked');
-const pivot = computed(
-  () => props.ticket.events.findLast((event) => event.kind === (blocked.value ? 'question' : 'summary')) ?? null,
-);
+const pivot = computed(() => awaitedEvent(props.ticket));
 const merging = computed(() => awaitingMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
 const blockers = computed(() => merging.value.filter((pr) => pr.mergeBlocker !== null));
 const stuck = computed(() => blockers.value.some((pr) => pr.fixingSince === null));
@@ -74,17 +73,7 @@ const merge = computed(() => {
           @report="emit('report', $event)"
         />
       </template>
-      <EntryComposer
-        v-if="blocked"
-        :ticket-id="ticket.id"
-        submit-label="Answer"
-        placeholder="Your answer. The ticket goes back to todo so an agent can pick it up."
-        then="todo"
-        require-text
-        :rows="2"
-        :agent-of="ticket"
-        class="composer"
-      />
+      <AnswerBox v-if="blocked" :ticket="ticket" class="composer" />
       <ReviewActions v-else :ticket="ticket" :leave="leave" class="actions" />
     </section>
   </Transition>

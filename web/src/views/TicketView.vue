@@ -10,6 +10,7 @@ import StateMessage from '../components/StateMessage.vue';
 import StatusMenu from '../components/StatusMenu.vue';
 import TypeMenu from '../components/TypeMenu.vue';
 import { apps, appsByKey } from '../composables/apps';
+import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
 import { useLeaveTicket } from '../composables/leave';
@@ -22,6 +23,7 @@ import { addEntry, fetchTicket, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
 import { provideAgentTicker } from '../ticket/agentTicker';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
+import { awaitedEvent } from '../ticket/awaitedEvent';
 import ContextPanel from '../ticket/ContextPanel.vue';
 import CopyableId from '../ticket/CopyableId.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
@@ -37,6 +39,8 @@ import TagEditor from '../ticket/TagEditor.vue';
 import TicketTimeline from '../ticket/TicketTimeline.vue';
 
 const props = defineProps<{ ticketId: string }>();
+
+const COMMENT = 'Comment'; // the label of the comment box, which keeps its draft under it (EntryComposer)
 
 const detail = useResource(
   () => fetchTicket(props.ticketId),
@@ -75,6 +79,10 @@ const report = computed(
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
 const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
+// The question or summary waiting for the owner carries its own box, at the top and in the timeline: the comment
+// box makes way. One being written when the agent hands over stays, to be sent.
+const awaited = computed(() => (ticket.value ? awaitedEvent(ticket.value) : null));
+const commentDraft = useDraft(() => ticket.value?.id ?? props.ticketId, COMMENT);
 // A comment just posted is followed: the page glides down to it and goes Live for the replies.
 const latest = ref<InstanceType<typeof LatestControl>>();
 // What the agent at work does now, at the bottom of the timeline and in its card, which takes the owner down there.
@@ -199,8 +207,9 @@ function openArtifact(artifact: Artifact): void {
             </h2>
             <TicketTimeline :ticket="ticket" @media="openArtifact" @report="openArtifact" />
             <EntryComposer
+              v-if="!awaited || commentDraft"
               :ticket-id="ticket.id"
-              submit-label="Comment"
+              :submit-label="COMMENT"
               placeholder="Comment for the agents on this ticket. They read it before resuming."
               :agent-of="ticket"
               class="composer"
