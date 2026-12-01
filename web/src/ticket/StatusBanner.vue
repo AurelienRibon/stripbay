@@ -13,6 +13,7 @@ import { awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
 import { foldAway } from './fold';
 import MergeStatus from './MergeStatus.vue';
+import { OWNER_TURN_ID, ownerTurn } from './ownerTurn';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
 // or see why an approved pull request is not merged yet. Renders nothing otherwise.
@@ -24,7 +25,8 @@ const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 const leave = useLeaveTicket();
 
-const blocked = computed(() => props.ticket.status === 'blocked');
+const turn = computed(() => ownerTurn(props.ticket.status));
+const blocked = computed(() => turn.value === 'answer');
 const pivot = computed(
   () => props.ticket.events.findLast((event) => event.kind === (blocked.value ? 'question' : 'summary')) ?? null,
 );
@@ -52,10 +54,7 @@ const merge = computed(() => {
       </p>
     </section>
 
-    <section
-      v-else-if="blocked || ticket.status === 'review'"
-      :class="['banner', blocked ? 'tone-amber' : 'tone-violet']"
-    >
+    <section v-else-if="turn" :id="OWNER_TURN_ID" :class="['banner', blocked ? 'tone-amber' : 'tone-violet']">
       <header class="head">
         <StatusIcon :status="ticket.status" />
         <span class="label">{{ blocked ? 'Waiting for your answer' : 'Ready for your review' }}</span>
