@@ -120,8 +120,8 @@ describe.concurrent('docket claim, listening', () => {
     const shotPath = join(store.home, 'artifacts', sentBack, `${comment.id}-shot.png`);
     expect(withoutHints(told)).toBe(
       [
-        `${approved} approved (review → done)`,
-        `${sentBack} sent back (review → todo): Keep the old icon`,
+        `${approved} approved`,
+        `${sentBack} sent back: Keep the old icon`,
         '    Like on this screenshot.',
         `    artifact: shot.png (image) → ${shotPath}`,
         '',
@@ -134,7 +134,7 @@ describe.concurrent('docket claim, listening', () => {
     const allClosed = await runCli(store.home, ['claim', approved, sentBack, waiting], { sessionId: 's1' });
     expect(allClosed).toMatchObject({ code: 0, stderr: '' });
     expect(withoutHints(allClosed.stdout)).toBe(
-      `${sentBack} dropped\n${waiting} approved (review → done)\nNothing left to listen for: every ticket is closed.\n`,
+      `${sentBack} dropped\n${waiting} approved\nNothing left to listen for: every ticket is closed.\n`,
     );
   }, 30_000);
 
@@ -160,7 +160,7 @@ describe.concurrent('docket claim, listening', () => {
     setStatus(store, silent, 'done', USER);
     expect(await listenBriefly(store, [silent])).toBe('');
     commentThenStatus(store, worded, 'Nice work', 'done');
-    expect(withoutHints(await listenBriefly(store, [worded]))).toBe(`${worded} approved (review → done): Nice work\n`);
+    expect(withoutHints(await listenBriefly(store, [worded]))).toBe(`${worded} approved: Nice work\n`);
 
     await syncPrs(store, host, [PR]);
     host.set(PR, { mergeable: 'mergeable' });
@@ -197,17 +197,17 @@ describe.concurrent('docket claim, listening', () => {
     addEntry(store, closed, { kind: 'comment', title: 'Is the server up?' }, USER);
     const stdout = await listenBriefly(store, [approved, sentBack, commented, dropped, withWords, closed]);
     expect(stdout.split('\n').slice(0, -1)).toEqual([
-      `${approved} approved (review → done)`,
-      `${sentBack} sent back (review → todo): Keep the old icon`,
+      `${approved} approved`,
+      `${sentBack} sent back: Keep the old icon`,
       `${commented} comment: Also the font`,
       '    → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
       `${dropped} dropped`,
       '    → Stop working on it and stop its preview. Docket removes the worktree of its closed PR and keeps the branch: remove your worktree only if it never had a PR.',
-      `${withWords} approved (review → done): Deploy it too`,
+      `${withWords} approved: Deploy it too`,
       ...APPROVED,
       '    → What he wrote with the approval is for you to do next, once that PR is merged.',
       ...MORE_TO_DO,
-      `${closed} approved (review → done)`,
+      `${closed} approved`,
       ...APPROVED,
       `${closed} comment: Is the server up?`,
       '    → The ticket is closed and his words are still for you, once Docket has merged its PR if it has not yet.',
@@ -236,7 +236,7 @@ describe.concurrent('docket claim, listening', () => {
     expect(claimedSession(store, id)).toBeNull();
 
     expect((await listenBriefly(store, [id])).split('\n').slice(0, -1)).toEqual([
-      `${id} approved (review → doing): Deploy it`,
+      `${id} approved: Deploy it`,
       '    → Accepted, and what he wrote is your next step: the ticket is yours again, in doing. A PR that Docket has to merge comes next, merged or not: wait for it before you act on his words.',
       '    → Then do it, and docket done <id> with a new summary: the ticket goes back to review, he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
     ]);
@@ -252,7 +252,7 @@ describe.concurrent('docket claim, listening', () => {
     setStatus(store, moved, 'doing', USER);
 
     expect(withoutHints(await listenBriefly(store, [sentBack, moved]))).toBe(
-      `${sentBack} sent back (review → doing): Keep the old icon\n${moved} status: review → doing\n`,
+      `${sentBack} sent back: Keep the old icon\n${moved} status: review → doing\n`,
     );
     expect(claimedSession(store, sentBack)).toBe('s1');
   }, 30_000);
@@ -265,9 +265,7 @@ describe.concurrent('docket claim, listening', () => {
 
     const check = checkOwnerActions(store, [id], lastEventId(store) - 2);
     expect(check.actions).toMatchObject([{ kind: 'sent back', change: { from: 'done', to: 'doing' } }]);
-    expect(withoutHints(await listenBriefly(store, [id]))).toContain(
-      `${id} sent back (done → doing): Also the legend\n`,
-    );
+    expect(withoutHints(await listenBriefly(store, [id]))).toContain(`${id} sent back: Also the legend\n`);
     expect(claimedSession(store, id)).toBe('s1');
   }, 30_000);
 
@@ -287,7 +285,7 @@ describe.concurrent('docket claim, listening', () => {
     backdateEvents(store); // nothing more for a while: over
     expect(withoutHints(await listening)).toBe(
       [
-        `${id} approved (review → done)`,
+        `${id} approved`,
         `${id} comment: Deploy it and check it starts`,
         'Nothing left to listen for: every ticket is closed.',
         '',
@@ -312,7 +310,7 @@ describe.concurrent('docket claim, listening', () => {
     };
 
     sessionFile({ status: 'busy', updatedAt: Date.now() - 3_600_000 });
-    expect(withoutHints(await listenBriefly(store, [id]))).toBe(`${id} approved (review → done)\n`);
+    expect(withoutHints(await listenBriefly(store, [id]))).toBe(`${id} approved\n`);
     sessionFile({ status: 'idle', updatedAt: Date.now() });
     expect(await listenBriefly(store, [id])).toBe('');
     // A session whose claim runs has a background command: its turn is over all the same.
@@ -351,8 +349,8 @@ describe.concurrent('docket claim, listening', () => {
     expect(withoutHints(await listening)).toBe(
       [
         `${first} comment: One thing`,
-        `${second} sent back (review → todo): Keep the old icon`,
-        `${first} approved (review → done)`,
+        `${second} sent back: Keep the old icon`,
+        `${first} approved`,
         `${second} dropped`,
         'Nothing left to listen for: every ticket is closed.',
         '',

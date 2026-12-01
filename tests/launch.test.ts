@@ -285,7 +285,7 @@ describe('resume', () => {
     expect(prompt).toStartWith(
       `/docket Docket resumed you on ${id}, for what the owner did while you were not listening. ` +
         `Run \`docket claim ${id}\` with the Monitor tool again (it repeats none of it), then act on it.\n\n` +
-        `${id} approved (review → done)\n`,
+        `${id} approved\n`,
     );
     expect(prompt).toContain(`\n${id} comment: Deploy it too\n    On the box\n    → The ticket is closed`);
     expect(resumed.status).toBe('done'); // reopened by the agent, if the words ask for anything
@@ -300,7 +300,7 @@ describe('resume', () => {
 
     const resumed = await resumeAgent(store, launcher, id, 's1', () => NO_LIVE);
     expect(launcher.resumed.map((request) => request.prompt)).toEqual([
-      expect.stringContaining(`\n${id} sent back (review → todo): Make it blue\n    → The text is an instruction`),
+      expect.stringContaining(`\n${id} sent back: Make it blue\n    → The text is an instruction`),
     ]);
     expect(resumed.status).toBe('doing');
     expect(getTicketDetail(store, id, NO_LIVE).sessions).toMatchObject([{ sessionId: 's1', claimed: true }]);
