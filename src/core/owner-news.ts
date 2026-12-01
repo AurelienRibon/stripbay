@@ -69,8 +69,8 @@ function hintsOf(action: OwnerAction, { closed, byHand }: Told): string[] {
   return (byHand.has(action.ticketId) ? MERGING.get(hints) : hints) ?? hints ?? NO_HINT;
 }
 
-// "STOIC-7 sent back (review → doing): <comment title>", then the comment body, the note and the
-// paths of attached files, indented.
+// "STOIC-7 sent back: <comment title>", then the comment body, the note and the paths of attached files,
+// indented.
 function actionLines(action: OwnerAction, home: string, told: Told): string[] {
   if (action.journaled) return journaledLines(action, action.journaled, home, told);
   if (action.kind === 'requested') return [`${action.ticketId} requested for you: ${action.note}`];
@@ -104,10 +104,10 @@ function endedLines({ ticketId, kind, comment, note }: OwnerAction, home: string
   return [`${ticketId} request ${kind}: ${note}`, ...[...words, ...artifacts].map(indent)];
 }
 
+// The kind says what the owner did, and the hints where the ticket is now: only a bare status change, whose
+// move is all there is to tell, spells it out.
 function actionLabel({ kind, change }: OwnerAction): string {
-  if (!change || kind === 'dropped') return kind;
-  const transition = `${change.from} → ${change.to}`;
-  return kind === 'status' ? `status: ${transition}` : `${kind} (${transition})`;
+  return kind === 'status' && change ? `status: ${change.from} → ${change.to}` : kind;
 }
 
 // What Docket tells the owner an agent is repairing, as soon as the agent is told.
