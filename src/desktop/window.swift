@@ -130,7 +130,7 @@ final class PagePolicy: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownload
   ) {
     if action.shouldPerformDownload { return decisionHandler(.download) }
     guard let url = action.request.url, leavesDocket(url, action) else { return decisionHandler(.allow) }
-    NSWorkspace.shared.open(url)
+    openOutside(url)
     decisionHandler(.cancel)
   }
 
@@ -147,7 +147,7 @@ final class PagePolicy: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownload
     _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
     for action: WKNavigationAction, windowFeatures: WKWindowFeatures
   ) -> WKWebView? {
-    if let url = action.request.url { NSWorkspace.shared.open(url) }
+    if let url = action.request.url { openOutside(url) }
     return nil
   }
 
@@ -228,6 +228,11 @@ final class PagePolicy: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownload
   private func leavesDocket(_ url: URL, _ action: WKNavigationAction) -> Bool {
     if isServer(url) || ["about", "blob", "data"].contains(url.scheme ?? "") { return false }
     return action.targetFrame?.isMainFrame != false || action.navigationType == .linkActivated
+  }
+
+  // As a browser would: a page cannot open a file or another app (file:, a custom scheme), whoever wrote its links.
+  private func openOutside(_ url: URL) {
+    if ["http", "https", "mailto"].contains(url.scheme ?? "") { NSWorkspace.shared.open(url) }
   }
 
   private func isServerHost(_ host: String?, _ port: Int) -> Bool {
