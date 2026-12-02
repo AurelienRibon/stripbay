@@ -38,6 +38,8 @@ async function buildBinary(out: string, work: string): Promise<void> {
   // Docket runs in the folders of other projects: their .env and bunfig.toml are none of its business.
   const flags = ['--target=bun-darwin-arm64', '--no-compile-autoload-dotenv', '--no-compile-autoload-bunfig'];
   await run([BUN, 'build', '--compile', ...flags, entry, '--outfile', out], ROOT);
+  // Bun appends what the binary carries after the linker signed it: signed again, or macOS sees modified code.
+  await run(['codesign', '--force', '--sign', '-', out], ROOT);
 }
 
 // The entry of the binary: it registers the files it carries, then runs the CLI.

@@ -31,6 +31,10 @@ describe.skipIf(!CAN_BUILD)('the binary', () => {
     Bun.spawnSync(['pkill', '-f', docket]);
   });
 
+  test('is signed, as macOS requires of what it runs', async () => {
+    expect(Bun.spawnSync(['codesign', '--verify', docket]).exitCode).toBe(0);
+  });
+
   test('says the commit it was built from', async () => {
     expect((await binary(['--version'])).stdout).toMatch(/^docket \d+\.\d+\.\d+ \([0-9a-f]{7,}(-dirty)?\)\n$/);
   });
