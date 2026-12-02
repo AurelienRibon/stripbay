@@ -156,7 +156,7 @@ describe('scheduled launch', () => {
     const launcher = fakeLauncher();
     const startAt = inMinutes(5);
     scheduleTicket(store, id, { startAt, agent: OPUS }, USER);
-    addEntry(store, id, { kind: 'comment', title: 'Looking at it' }, agent('s9'));
+    addEntry(store, id, { kind: 'progress', title: 'Looking at it' }, agent('s9'));
     startListening(store, [id], 's9', process.pid, nowIso());
     const live = liveMap({ sessionId: 's9' });
     const launch = launchAgent(store, launcher, id, OPUS, () => live, { by: 'schedule', startAt });

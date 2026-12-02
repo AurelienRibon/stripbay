@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 26;
+const SCHEMA_VERSION = 27;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -210,6 +210,15 @@ const UPGRADES: Record<number, string[]> = {
      WHERE tags != '[]'`,
   ],
   26: ['ALTER TABLE tickets ADD COLUMN start_at TEXT'],
+  // A comment made its session one of the agents of the ticket: a session that only commented on it is none.
+  27: [
+    `DELETE FROM sessions
+     WHERE session_id IS NOT (SELECT claimed_session FROM tickets WHERE id = sessions.ticket_id)
+       AND EXISTS (SELECT 1 FROM events WHERE ticket_id = sessions.ticket_id AND session_id = sessions.session_id
+                     AND kind = 'comment')
+       AND NOT EXISTS (SELECT 1 FROM events WHERE ticket_id = sessions.ticket_id AND session_id = sessions.session_id
+                         AND kind != 'comment')`,
+  ],
 };
 
 export function openStore(home: string = docketHome()): Store {

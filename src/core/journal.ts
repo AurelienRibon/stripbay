@@ -30,7 +30,9 @@ export function addEntry(store: Store, ticketRef: string, entry: NewEntry, calle
     const id = insertEvent(store, ticket.id, { kind: entry.kind, title, body: entry.body }, caller, at);
     storeAttachments(store, ticket.id, id, attachments, at);
     const status = STATUS_AFTER[entry.kind];
-    recordAgent(store, ticket.id, caller, at); // before the status change, which ends the claim
+    // Before the status change, which ends the claim. A comment is a word on the ticket, not work on it: its
+    // session does not become one of the ticket's agents.
+    if (entry.kind !== 'comment') recordAgent(store, ticket.id, caller, at);
     if (status) changeStatus(store, ticket, status, caller, at);
     return id;
   });

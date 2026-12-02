@@ -279,7 +279,9 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'comment',
     usage: ['docket comment <id> "<text>"'],
-    about: 'Add a comment to the timeline. Open to every session, even on a ticket another one holds.',
+    about:
+      'Add a comment to the timeline. Open to every session, even on a ticket another one holds: it does not make ' +
+      "yours one of the ticket's agents.",
   },
   {
     command: 'move',
