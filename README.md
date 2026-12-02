@@ -228,8 +228,9 @@ Docket.app is also Docket in a window of its own: the UI of the server in a WKWe
 icon in the Dock and in Cmd-Tab, with the number of tickets that need you as its badge, and `docket open` shows its page
 there once the app is built (the browser before). Links to other sites open in your browser; dictation, attachments,
 downloads, zoom and back and forward work as in a tab. Closing the window keeps the app: its Dock icon brings it back.
-The window loads the server, it carries no UI of its own, so a merged change of the UI reaches it like a tab. The app is
-built again when its sources change; a running window keeps its old code until you quit it.
+Open in Browser, in the menu of the Dock icon (right click) and in View, shows the same page in your browser. The window
+loads the server, it carries no UI of its own, so a merged change of the UI reaches it like a tab. The app is built
+again when its sources change; a running window keeps its old code until you quit it.
 
 A Docket home other than `~/.docket` (a demo, a preview) keeps its own app inside the home, named after it, under an
 identifier of its own: `bun scripts/preview.ts <name>` prints the command that opens it.

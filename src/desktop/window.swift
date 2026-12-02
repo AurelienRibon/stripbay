@@ -60,6 +60,20 @@ final class DocketWindow: NSObject, NSApplicationDelegate, UNUserNotificationCen
     done([.banner, .list])
   }
 
+  // A right click on the Dock icon: the page in the browser too, for what WebKit renders worse than a browser.
+  func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+    let menu = NSMenu()
+    let open = item("Open in Browser", "openInBrowser:")
+    open.target = self
+    menu.addItem(open)
+    return menu
+  }
+
+  @objc func openInBrowser(_ sender: Any?) {
+    let page = web.url.flatMap { pages.isServer($0) ? $0 : nil } ?? pages.server
+    NSWorkspace.shared.open(page)
+  }
+
   @objc func zoomIn(_ sender: Any?) { setZoom(web.pageZoom * 1.1) }
   @objc func zoomOut(_ sender: Any?) { setZoom(web.pageZoom / 1.1) }
   @objc func actualSize(_ sender: Any?) { setZoom(1) }
@@ -281,6 +295,7 @@ func mainMenu() -> NSMenu {
   bar.add("View", [
     item("Reload", "reload:", "r"), item("Back", "goBack:", "["), item("Forward", "goForward:", "]"), .separator(),
     item("Actual Size", "actualSize:", "0"), item("Zoom In", "zoomIn:", "+"), item("Zoom Out", "zoomOut:", "-"),
+    .separator(), item("Open in Browser", "openInBrowser:"),
   ])
   NSApp.windowsMenu = bar.add("Window", [
     item("Minimize", "performMiniaturize:", "m"), item("Zoom", "performZoom:"), item("Close", "performClose:", "w"),
