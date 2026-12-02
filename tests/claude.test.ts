@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claudeChat } from '../src/claude/chat';
 import { sessionSettings } from '../src/claude/session-settings';
@@ -12,7 +13,10 @@ import { linkScript, tempDir, until } from './helpers';
 
 const SESSION = 'ab12cd34-0000-4000-8000-000000000000';
 const SERVER = 'http://127.0.0.1:7878';
-const AGENTS = [{ sessionId: 'an-interactive-session' }, { id: 'ab12cd34', sessionId: SESSION }];
+const AGENTS = [
+  { sessionId: 'an-interactive-session', cwd: tmpdir() },
+  { id: 'ab12cd34', sessionId: SESSION, cwd: tmpdir() },
+];
 
 const previous = { claude: process.env.DOCKET_CLAUDE, key: process.env.ANTHROPIC_API_KEY };
 afterEach(() => {
@@ -22,9 +26,9 @@ afterEach(() => {
 
 // A claude that logs its arguments, its working directory and its API key, answers `agents` with the
 // sessions, and anything else with the given output and code.
-function fakeClaude(output: string, code = 0): string {
+function fakeClaude(output: string, code = 0, agents = AGENTS): string {
   const dir = tempDir();
-  writeFileSync(join(dir, 'agents'), JSON.stringify(AGENTS));
+  writeFileSync(join(dir, 'agents'), JSON.stringify(agents));
   writeFileSync(join(dir, 'output'), output);
   writeFileSync(join(dir, 'code'), `${code}\n`);
   linkScript(join(dir, 'claude'), CLAUDE);
@@ -123,6 +127,18 @@ describe('claude', () => {
       `agents --json --all\n--bg --resume ${SESSION} -- Listen again\nagents --json\n`,
     );
     expect(readFileSync(join(dir, 'cwd'), 'utf8').split('\n')[1]).toBe(cwd);
+  });
+
+  test('takes a background session whose folder is gone out of the list, and resumes it in the folder given', async () => {
+    const gone = { id: 'ab12cd34', sessionId: SESSION, cwd: join(tempDir(), 'merged-worktree') };
+    const dir = fakeClaude('backgrounded · ab12cd34\n', 0, [gone]);
+    const cwd = realpathSync(tempDir());
+    await claudeLauncher(SERVER).resume({ sessionId: SESSION, cwd, prompt: 'Listen again', instructions: 'Deploy' });
+    expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
+      `agents --json --all\nrm ab12cd34\n--bg --resume ${SESSION} --permission-mode auto ` +
+        `--settings ${sessionSettings(SERVER, 'Deploy')} -- Listen again\nagents --json\n`,
+    );
+    expect(readFileSync(join(dir, 'cwd'), 'utf8').split('\n')[2]).toBe(cwd);
   });
 
   test('resumes in auto mode, with its hooks, a session that only ran in a terminal, and removes a copy Claude Code started', async () => {

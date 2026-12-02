@@ -19,6 +19,7 @@ import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 interface DemoAgent {
   id: string;
   sessionId: string;
+  cwd: string;
 }
 
 const args = Bun.argv.slice(2);
@@ -46,7 +47,7 @@ function start(): void {
   writeFileSync(join(sessions, `agent-${id}.json`), JSON.stringify({ ...session, updatedAt: Date.now() }));
   const setup = { model: option('--model'), effort: option('--effort') };
   writeLaunchTranscript(join(config, 'projects'), sessionId, session.cwd, setup, promptArg());
-  writeFileSync(agentsFile, JSON.stringify([...agents(), { id, sessionId }]));
+  writeFileSync(agentsFile, JSON.stringify([...agents(), { id, sessionId, cwd: session.cwd }]));
   console.log(`backgrounded · ${id} · demo agent`);
 }
 
@@ -60,7 +61,7 @@ function resume(sessionId: string): void {
   writeFileSync(join(sessions, `agent-${id}.json`), JSON.stringify({ ...session, updatedAt: Date.now() }));
   appendResumeTranscript(join(config, 'projects'), sessionId, session.cwd, promptArg());
   if (!agents().some((agent) => agent.id === id))
-    writeFileSync(agentsFile, JSON.stringify([...agents(), { id, sessionId }]));
+    writeFileSync(agentsFile, JSON.stringify([...agents(), { id, sessionId, cwd: session.cwd }]));
   listenAgain(sessionId);
   console.log(`backgrounded · ${id} · demo agent`);
 }
