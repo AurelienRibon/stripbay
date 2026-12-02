@@ -9,6 +9,7 @@ import { attempt } from '../composables/toast';
 import { wakeAgent } from '../composables/wake';
 import { updateTicket } from '../lib/api';
 import { postWritten, type WrittenComment } from '../lib/entry';
+import { mergesOnApproval } from '../lib/prs';
 import { sleep } from '../lib/time';
 import WakeRing from './WakeRing.vue';
 
@@ -40,7 +41,7 @@ const app = computed(() => appsByKey.value.get(props.ticket.app));
 const toMerge = computed(() => props.ticket.prs.filter(isUnmerged));
 const names = computed(() => toMerge.value.map((pr) => `PR #${pr.number}`).join(', '));
 const byHand = computed(() => app.value?.manualMerge === true && toMerge.value.length > 0);
-const merges = computed(() => !byHand.value && toMerge.value.length > 0);
+const merges = computed(() => mergesOnApproval(props.ticket, app.value));
 const look = computed(() => lookOf(merges.value, props.followUp === true, props.short === true));
 const wakesNow = computed(() => (props.followUp ? props.wakes : null));
 const hint = computed(() => {

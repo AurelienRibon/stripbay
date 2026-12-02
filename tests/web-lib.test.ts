@@ -21,7 +21,15 @@ import type {
   TicketSummary,
 } from '../src/core/types';
 import { GROUPS, groupOf } from '../web/src/app/groups';
-import { ciRepair, mergeProgress, prFacts, prTone, ticketMergeProgress, type Fact } from '../web/src/lib/prs';
+import {
+  ciRepair,
+  mergeProgress,
+  mergesOnApproval,
+  prFacts,
+  prTone,
+  ticketMergeProgress,
+  type Fact,
+} from '../web/src/lib/prs';
 import { latestDelivery, sessionToWake, workingSession } from '../web/src/ticket/sessions';
 import { resumeCommand } from '../src/core/resume-rules';
 
@@ -118,6 +126,15 @@ describe('merge progress', () => {
     expect(ticketMergeProgress(at('doing'), STOIC)).toEqual({ label: 'Merging', tone: 'violet' });
     expect(ticketMergeProgress(at('review'), STOIC)).toBeNull();
     expect(ticketMergeProgress(at('doing'), { ...STOIC, manualMerge: true })).toBeNull();
+  });
+
+  test('approving has Docket merge the open pull requests, none in an app merged by hand', () => {
+    const open: PullRequest = { ...approvedPr('', null), mergeBlocker: null };
+    expect(mergesOnApproval({ prs: [open] }, STOIC)).toBe(true);
+    expect(mergesOnApproval({ prs: [open] }, undefined)).toBe(true);
+    expect(mergesOnApproval({ prs: [open] }, { ...STOIC, manualMerge: true })).toBe(false);
+    expect(mergesOnApproval({ prs: [{ ...open, state: 'merged' }] }, STOIC)).toBe(false);
+    expect(mergesOnApproval({ prs: [] }, STOIC)).toBe(false);
   });
 
   test('work to review and work blocked on the owner sit in groups of their own, review first', () => {
