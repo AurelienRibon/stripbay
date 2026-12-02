@@ -20,9 +20,9 @@ import WakeRing from './WakeRing.vue';
 // `take`: the comment written next to it leaves with the approval, for the agent to do next. Taken at the
 // click, its composer may be gone by the time it is posted, right before the approval: a claim listening
 // tells both as one. `wakes`: no agent listens on the ticket, and this session is woken up to read that comment.
-// `followUp`: a comment is written. Its agent has something to do about it, so the button turns to Merge & follow
-// up: the ticket goes back to doing, its pull requests approved, until the agent hands it back for review. Ringed
-// when that wakes the agent up.
+// `followUp`: a comment is written. Its agent has something to do about it, so the button turns to Merge & continue:
+// the ticket goes back to doing, its pull requests approved, until the agent hands it back for review. Ringed when
+// that wakes the agent up.
 const props = defineProps<{
   ticket: Pick<TicketDetail, 'id' | 'app' | 'prs'>;
   short?: boolean;
@@ -47,7 +47,7 @@ const wakesNow = computed(() => (props.followUp ? props.wakes : null));
 const hint = computed(() => {
   if (byHand.value) return `Merge ${names.value} on GitHub first: ${app.value?.name} is merged by hand.`;
   const merging = merges.value ? `Docket merges ${names.value}, as soon as it can be merged` : '';
-  if (props.followUp) return `${merging ? `${merging}, and the` : 'The'} agent follows up on your comment, in Doing.`;
+  if (props.followUp) return `${merging ? `${merging}, then the` : 'The'} agent continues with your comment, in Doing.`;
   return merging ? `${merging}.` : undefined;
 });
 
@@ -77,9 +77,11 @@ interface Look {
   icon: LucideIcon;
 }
 
+// GitMerge whenever Docket merges: next to Continue, it is what tells Merge & continue apart.
 function lookOf(merges: boolean, followUp: boolean, short: boolean): Look {
-  if (followUp) return { label: `${merges ? 'Merge' : 'Approve'} & follow up`, icon: CornerDownRight };
-  return { label: merges && !short ? 'Approve & merge' : 'Approve', icon: merges ? GitMerge : Check };
+  const icon = merges ? GitMerge : followUp ? CornerDownRight : Check;
+  if (followUp) return { label: `${merges ? 'Merge' : 'Approve'} & continue`, icon };
+  return { label: merges && !short ? 'Approve & merge' : 'Approve', icon };
 }
 </script>
 

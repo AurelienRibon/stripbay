@@ -27,7 +27,7 @@ import WakeRing from './WakeRing.vue';
 // a send back or a request handled wakes the session that worked on it last, its button ringed. A plain comment
 // gets a second button for that, it may as well be a note that waits. A note under the buttons says no agent
 // listens: the one place that tells it, under every composer. On a ticket in review or closed,
-// that button also takes it back to doing, like Approve & follow up. Images pasted are numbered after the images
+// that button also takes it back to doing, like Continue in review. Images pasted are numbered after the images
 // of that ticket.
 const props = defineProps<{
   ticketId: string;
