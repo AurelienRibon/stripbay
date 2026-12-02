@@ -699,6 +699,38 @@ describe('HTTP API', () => {
     expect(journalOf(id)[0]?.title).toBe(`Agent resumed on ${id}`);
   });
 
+  test('brings the owner words to a session sitting in the background, and leaves one in a terminal to its claim', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Waits for a go-ahead' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    await api('POST', `/api/tickets/${id}/events`, { kind: 'comment', title: 'Go ahead, deploy' });
+    const wordsPath = `/api/tickets/${id}/sessions/${sessionId}/words`;
+    const previous = process.env.CLAUDE_CONFIG_DIR;
+    try {
+      const file = { pid: process.pid, sessionId, status: 'shell' };
+      process.env.CLAUDE_CONFIG_DIR = runningSession(file);
+      const refused = await fetch(`${base}${wordsPath}`, { method: 'POST' });
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toEqual({
+        error: `The session "${sessionId}" runs in a terminal, not in the background`,
+      });
+
+      process.env.CLAUDE_CONFIG_DIR = runningSession({ ...file, jobId: 'job-words' });
+      expect(await api('POST', wordsPath)).toEqual({ ok: true });
+      expect(launcher.stopped.at(-1)).toBe('job-words');
+      expect(launcher.resumed.at(-1)).toMatchObject({
+        sessionId,
+        prompt: expect.stringContaining(`${id} comment: Go ahead, deploy\n`),
+      });
+      expect(journalOf(id)[0]?.title).toBe(`Owner's words brought to the agent on ${id}`);
+      expect((await fetch(`${base}${wordsPath}`, { method: 'POST' })).status).toBe(409); // told already
+    } finally {
+      if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = previous;
+    }
+  });
+
   test('resumes the agent of an approved ticket whose pull request has a conflict', async () => {
     updateApp(store, 'stoic', { paths: [tempDir()] });
     const url = 'https://github.com/acme/stoic/pull/34';

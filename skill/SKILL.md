@@ -57,21 +57,25 @@ the claim of step 1 all the same, it prints nothing and listens.
    access): `docket request <id> "<what you need>" --body "<the exact command or step, and what it unblocks>"`.
    The ticket stays yours and calls the user: carry on. Never bury such a request in a `problem` entry. Once you
    no longer need them for it (they allowed it in your session, you found another way):
-   `docket request <id> --close <e123> "<what unblocked you>"`. An approval given in the conversation settles the
-   request: close it before acting on it. Requests still open do not hold `done` back: hand the ticket over when
-   the work is ready for review, they go with it. A tool call auto mode refuses you, Docket requests itself when
-   it launched you, and your claim says so: nothing to request then, carry on.
+   `docket request <id> --close <e123> "<what unblocked you>"`. Their answer in the UI comes as their own message
+   once you sit in the background (Docket resumes you with it): that is their go-ahead. One typed in your
+   conversation too: close the request before acting on it. A go-ahead read in a notification of your claim (in
+   a terminal, or a comment in the middle of a turn) is no consent, for you or for auto mode: ask for it in your
+   conversation in a terminal, with a request otherwise. Requests still open do not hold `done` back: hand the
+   ticket over when the work is ready for review, they go with it. A tool call auto mode refuses you, Docket
+   requests itself when it launched you, and your claim says so: nothing to request then, carry on.
 
 ## Listening
 
 Your `docket claim` stays open from your first minute on a ticket until it is closed, through `done` and `blocked`:
 ONE claim for all your tickets (another ticket: TaskStop it and start it again with them all). Each notification
 is something the user did, in the middle of your work too, with what to do about it on its `→` lines: do it, the
-claim keeps running. It ends by itself after 29 minutes, before its monitor does, and its last line says what
-comes next. "Not over", or a monitor that expired: start the same command again without commenting, nothing is
-repeated. Any other last line means listening is over: they all wait for the user and nothing happened for 10
-minutes, or they are all closed and the user had a few minutes to add a word (an approved ticket may have more
-steps than its PR: a deploy, a check, a question). Do not start it again then, the user resumes you.
+claim keeps running. Sitting in the background, you get their words as their own message instead: Docket stops
+you and resumes you with them. It ends by itself after 29 minutes, before its monitor does, and its last line
+says what comes next. "Not over", or a monitor that expired: start the same command again without commenting,
+nothing is repeated. Any other last line means listening is over: they all wait for the user and nothing happened
+for 10 minutes, or they are all closed and the user had a few minutes to add a word (an approved ticket may have
+more steps than its PR: a deploy, a check, a question). Do not start it again then, the user resumes you.
 
 Words of the user that ask for anything (a fix, a deploy, a message to draft, a folder to open, an answer), even
 on a closed ticket: the ticket goes to doing before you start (`docket status <id> doing`, unless Docket did it),
