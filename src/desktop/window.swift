@@ -238,6 +238,7 @@ final class PagePolicy: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownload
 func unreachablePage(_ url: URL) -> String {
   """
   <meta name="color-scheme" content="light dark">
+  <title>Docket</title>
   <body style="font: 15px -apple-system; display: grid; place-items: center; height: 90vh; color: gray">
   <p>Docket's server does not answer on port \(url.port ?? 80). This page comes back once it starts.</p>
   </body>
