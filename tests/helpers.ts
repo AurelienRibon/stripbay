@@ -121,6 +121,7 @@ export async function until(reached: () => boolean, timeoutMs = 5000): Promise<v
 export const QUICK_LISTENER: Omit<Listener, 'say' | 'liveSessions'> = {
   pollMs: 5,
   settleMs: 50,
+  holdMs: 5,
   lifeMs: 20_000,
   bring: async () => false,
 };

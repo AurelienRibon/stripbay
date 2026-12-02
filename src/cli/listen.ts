@@ -32,12 +32,14 @@ const ALL_CLOSED = 'Nothing left to listen for: every ticket is closed.';
 const BRING_TIMEOUT_MS = 60_000;
 
 // How a claim listens: how often it looks for changes, how long a comment that may be the first half of a send
-// back waits for its status change, how long it lives without a timeout, how it speaks to its monitor, where it
-// reads the Claude Code sessions running now, and how it hands the owner's words to the server, which brings them to
-// the session as his own message (true once it does).
+// back waits for its status change, how often it looks whether the turn of its session is over while it holds an
+// answer for it, how long it lives without a timeout, how it speaks to its monitor, where it reads the Claude Code
+// sessions running now, and how it hands the owner's words to the server, which brings them to the session as his
+// own message (true once it does).
 export interface Listener {
   pollMs: number;
   settleMs: number;
+  holdMs: number;
   lifeMs: number;
   say: (text: string) => Promise<void>;
   liveSessions: () => LiveMap;
@@ -47,6 +49,7 @@ export interface Listener {
 export const CLAIM_LISTENER: Listener = {
   pollMs: 2000,
   settleMs: 1000,
+  holdMs: 5000,
   lifeMs: LIFE_MS,
   say: tellMonitor,
   liveSessions: () => readLiveSessions(),
@@ -96,7 +99,7 @@ export async function listen(
     // Words held back are read again from what the session was last told, with what came since.
     check = await settledCheck(store, ids, held ? null : check.since, sessionId, listener.settleMs);
     if (held) {
-      await changed(Math.min(deadline, Date.now() + listener.pollMs));
+      await changed(Math.min(deadline, Date.now() + listener.holdMs));
       if (Date.now() < deadline) continue;
       stopListening(store, sessionId, process.pid, false);
       return timeoutMs === null ? againLine(ids) : undefined;
