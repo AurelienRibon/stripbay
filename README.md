@@ -95,6 +95,23 @@ minute on a ticket: each action is a notification, in the middle of its work too
 
 - A ticket the owner hands back with words (a comment, a send back, an answer) moves to `doing` for the listening
   session at once: he sees them taken, and a ticket in review is not approved while it changes.
+- His words reach a session sitting in the background as his own message, not as a notification of its claim.
+  Claude Code frames every notification as no input of the user: neither the model nor the classifier of auto mode
+  takes a go-ahead from it. Only a prompt given on the command line is a turn of the user, so the claim hands his
+  words to the server, which stops the session and resumes it with them (`claude --bg --resume <id> -- <prompt>`).
+
+  ```
+   his words ──▶ docket claim ──▶ the session sits in the background, ──yes──▶ server: claude stop, then resume
+                                  nothing else running?                      with them: a turn of the user
+                                        │ no                                 his go-ahead counts
+                                        ▼
+                                  printed: a notification, no consent
+  ```
+
+  In the middle of a turn his words come through the claim at once, but his answer to a request waits for the
+  turn to end: it is the go-ahead the agent asked for. A session in a terminal, or one with commands running in
+  the background, only gets the notification: there, a go-ahead counts typed in its conversation.
+
 - Approve with a comment becomes Merge & follow up: the owner approves the work (Docket merges its pull requests)
   and the ticket goes to `doing` for its agent, which follows up on his words once the merge is through, then
   hands it back for review. His approval stands while the agent moves the ticket: only his own status changes
@@ -102,11 +119,11 @@ minute on a ticket: each action is a notification, in the middle of its work too
 - An agent that needs the owner for one thing only (a command its sandbox refuses, a secret) and can go on with
   the rest makes a request (`docket request`): the ticket stays where it is and shows a raised hand, in the lists
   and in Needs you. The owner answers it there in words (done on his side, go ahead, or no and why: Send stays off
-  until he writes them), and the claim tells the agent. Or he lets the agent do it from its session, and the agent
-  closes its request itself (`--close`). Docket does not see that approval, so it reminds the agent of its open
-  requests, with the command that closes them, each time its claim starts and after each of its `log`, `blocked`,
-  `request` and `done`. `done` does not wait for them: the agent hands the ticket over for review when it sees fit,
-  and its open requests go along for the owner.
+  until he writes them), and the agent gets them as his message (above). Or he lets the agent do it from its
+  session, and the agent closes its request itself (`--close`). Docket does not see that approval, so it reminds
+  the agent of its open requests, with the command that closes them, each time its claim starts and after each of
+  its `log`, `blocked`, `request` and `done`. `done` does not wait for them: the agent hands the ticket over for
+  review when it sees fit, and its open requests go along for the owner.
 - A tool call that the auto mode of Claude Code refuses to an agent Docket launched becomes such a request by
   itself, with the exact call and why it was refused: Allow lets that very call through when the agent makes it
   again, for that session while the ticket is open, and Refuse tells it to go on without. Auto mode decides
