@@ -6,10 +6,10 @@ import { ticketConversation } from '../core/conversation';
 import { deleteAgent } from '../core/delete-agent';
 import { failureDetail, recordJournal } from '../core/docket-journal';
 import { DocketError, JournaledError } from '../core/errors';
-import { launchAgent, removeAgents, stopAgent, type LaunchOrigin } from '../core/launch';
+import { launchAgent, removeAgents, stopAgent, type AgentLauncher, type LaunchOrigin } from '../core/launch';
 import { DOCKET, USER, type Caller } from '../core/context';
 import { dueAgents, failPendingAgent, nextStartAt, type DueAgent } from '../core/pending-agent';
-import { resumeAgent, sessionsToResumeOnBlockedMerge } from '../core/resume';
+import { deliverWords, resumeAgent, sessionsToResumeOnBlockedMerge } from '../core/resume';
 import { scheduledAgent, scheduleTicket, setScheduledAgent, unscheduleTicket } from '../core/schedule';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type JournalKind, type Ticket } from '../core/types';
@@ -65,6 +65,23 @@ export function agentRoutes(ctx: ServerContext) {
         const work = { done: `Agent resumed on ${id}`, failed: `Agent not resumed on ${id}` };
         await journaled(ctx, id, work, () => resumeOnce(ctx, id, req.params.sessionId, USER));
         return json(getTicketDetail(ctx.store, id, ctx.readLive()));
+      }),
+    },
+    // The claim of a session that sits in the background hands it the owner's words: Docket brings them to it as
+    // his own message. Refused, the claim tells them itself.
+    '/api/tickets/:id/sessions/:sessionId/words': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/words'>) => {
+        const { id } = getTicket(ctx.store, req.params.id);
+        const work = {
+          done: `Owner's words brought to the agent on ${id}`,
+          failed: `Owner's words not brought on ${id}`,
+        };
+        await journaled(ctx, id, work, () =>
+          onceAtATime(ctx, req.params.sessionId, (launcher) =>
+            deliverWords(ctx.store, launcher, id, req.params.sessionId, ctx.readLive),
+          ),
+        );
+        return json({ ok: true });
       }),
     },
     '/api/tickets/:id/sessions/:sessionId': {
@@ -211,12 +228,22 @@ async function launchOnce(
 }
 
 // A session already being resumed is not resumed again meanwhile: the second one would be a copy.
-async function resumeOnce(ctx: ServerContext, ticketId: string, sessionId: string, caller: Caller): Promise<Ticket> {
+function resumeOnce(ctx: ServerContext, ticketId: string, sessionId: string, caller: Caller): Promise<Ticket> {
+  return onceAtATime(ctx, sessionId, (launcher) =>
+    resumeAgent(ctx.store, launcher, ticketId, sessionId, ctx.readLive, caller),
+  );
+}
+
+async function onceAtATime<T>(
+  ctx: ServerContext,
+  sessionId: string,
+  resume: (launcher: AgentLauncher) => Promise<T>,
+): Promise<T> {
   if (!ctx.launcher) throw new DocketError('invalid', 'This server resumes no agent');
   if (ctx.resuming.has(sessionId)) throw new DocketError('conflict', 'This session is already being resumed');
   ctx.resuming.add(sessionId);
   try {
-    return await resumeAgent(ctx.store, ctx.launcher, ticketId, sessionId, ctx.readLive, caller);
+    return await resume(ctx.launcher);
   } finally {
     ctx.resuming.delete(sessionId);
   }

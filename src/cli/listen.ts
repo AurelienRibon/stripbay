@@ -1,3 +1,4 @@
+import { docketPort } from '../core/config';
 import type { AgentCaller } from '../core/context';
 import { dataVersion, type Store } from '../core/db';
 import { lastEventAt } from '../core/events';
@@ -5,6 +6,7 @@ import { listened, startListening, stopListening } from '../core/listeners';
 import { isSitting, readLiveSessions, type LiveMap } from '../core/live';
 import { checkOwnerActions, type OwnerCheck } from '../core/owner-actions';
 import { markTold, newsLines } from '../core/owner-news';
+import { wordsWay } from '../core/resume';
 import { getTicket } from '../core/tickets';
 import { tellMonitor } from './monitor-output';
 
@@ -26,16 +28,20 @@ export const AFTERWORD_MS = 15 * 60_000;
 // A session in the middle of a turn is looked at again this often.
 const BUSY_CHECK_MS = 60_000;
 const ALL_CLOSED = 'Nothing left to listen for: every ticket is closed.';
+// Stopping a session and resuming it takes Claude Code seconds, a long conversation a few more.
+const BRING_TIMEOUT_MS = 60_000;
 
 // How a claim listens: how often it looks for changes, how long a comment that may be the first half of a send
-// back waits for its status change, how long it lives without a timeout, how it speaks to its monitor, and
-// where it reads the Claude Code sessions running now.
+// back waits for its status change, how long it lives without a timeout, how it speaks to its monitor, where it
+// reads the Claude Code sessions running now, and how it hands the owner's words to the server, which brings them to
+// the session as his own message (true once it does).
 export interface Listener {
   pollMs: number;
   settleMs: number;
   lifeMs: number;
   say: (text: string) => Promise<void>;
   liveSessions: () => LiveMap;
+  bring: (ticketId: string, sessionId: string) => Promise<boolean>;
 }
 
 export const CLAIM_LISTENER: Listener = {
@@ -44,6 +50,7 @@ export const CLAIM_LISTENER: Listener = {
   lifeMs: LIFE_MS,
   say: tellMonitor,
   liveSessions: () => readLiveSessions(),
+  bring: bringWords,
 };
 
 // What an agent's claim listens with: when the session started listening (`since`), what the owner did before
@@ -58,7 +65,8 @@ export interface Listening {
 // The second half of `docket claim` for an agent: stays open and prints what the owner does on the tickets,
 // and what Docket journals of their pull requests, as it comes. Each batch is printed at once, so a monitor
 // delivers it as one notification. What was printed is remembered for the session: a claim started again
-// repeats nothing, and the owner sees his words reached it.
+// repeats nothing, and the owner sees his words reached it. His words reach a session sitting in the background as
+// his own message instead: the server stops it, this claim with it, and resumes it with them.
 // Ends for good once every ticket is closed and the owner had the time to add a word to the approved ones, or
 // after half an hour with nothing happening on tickets that all wait for the owner. When its time is up, ten
 // minutes of that are enough; otherwise it only stops, for the agent to start it again.
@@ -80,12 +88,19 @@ export async function listen(
   let ids = ticketIds;
   let check = heard;
   for (;;) {
-    await tell(store, ids, session, check, listener);
+    const held = await tell(store, ids, session, check, listener);
     const { kept, takenOver } = listened(store, ids, sessionId, process.pid);
     if (takenOver.length) await listener.say(takenOverLine(takenOver));
     ids = kept;
     if (!ids.length) return;
-    check = await settledCheck(store, ids, check.since, sessionId, listener.settleMs);
+    // Words held back are read again from what the session was last told, with what came since.
+    check = await settledCheck(store, ids, held ? null : check.since, sessionId, listener.settleMs);
+    if (held) {
+      await changed(Math.min(deadline, Date.now() + listener.pollMs));
+      if (Date.now() < deadline) continue;
+      stopListening(store, sessionId, process.pid, false);
+      return timeoutMs === null ? againLine(ids) : undefined;
+    }
     if (check.actions.length) continue;
     const end = check.open.length ? quietEnd(store, ids, since) : afterwordEnd(store, ids, sessionId, listener);
     if (Date.now() >= end.at) return over(end.lastWords);
@@ -120,16 +135,23 @@ export function leaveWhenInterrupted(stop: () => void): void {
   setInterval(() => process.ppid !== parent && leave(), ORPHAN_CHECK_MS).unref();
 }
 
+// Tells the session what the owner did, or has the server bring it his words as his own message. Returns true when
+// they wait for the end of its turn.
 async function tell(
   store: Store,
   ids: string[],
   session: AgentCaller,
   check: OwnerCheck,
   listener: Listener,
-): Promise<void> {
-  if (!check.actions.length) return;
+): Promise<boolean> {
+  if (!check.actions.length) return false;
+  const way = wordsWay(check.actions, listener.liveSessions().get(session.sessionId));
+  if (way === 'later') return true;
+  const worded = check.actions.find((action) => action.comment !== null)?.ticketId;
+  if (way === 'message' && worded && (await listener.bring(worded, session.sessionId))) return false;
   await listener.say(newsLines(store, ids, check.actions).join('\n'));
   markTold(store, ids, session, check, listener.liveSessions());
+  return false;
 }
 
 // A comment that may be the first half of a send back is read again shortly, with its status change.
@@ -214,4 +236,16 @@ function quietLine(ids: string[]): string {
 
 function againLine(ids: string[]): string {
   return `Not over: start docket claim ${ids.join(' ')} again with the Monitor tool, without commenting. Nothing is repeated.`;
+}
+
+// Asks the server to bring the owner's words to the session as his own message: it stops the session, this claim
+// with it, before it answers. False when it does not (no server, a session it will not stop): the claim tells them.
+async function bringWords(ticketId: string, sessionId: string): Promise<boolean> {
+  const path = `/api/tickets/${encodeURIComponent(ticketId)}/sessions/${encodeURIComponent(sessionId)}/words`;
+  try {
+    const signal = AbortSignal.timeout(BRING_TIMEOUT_MS);
+    return (await fetch(`http://127.0.0.1:${docketPort()}${path}`, { method: 'POST', signal })).ok;
+  } catch {
+    return false;
+  }
 }

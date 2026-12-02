@@ -117,8 +117,13 @@ export async function until(reached: () => boolean, timeoutMs = 5000): Promise<v
 }
 
 // A claim that looks for changes every few milliseconds, settles a comment in a blink and lives seconds, not
-// half an hour.
-export const QUICK_LISTENER: Omit<Listener, 'say' | 'liveSessions'> = { pollMs: 5, settleMs: 50, lifeMs: 20_000 };
+// half an hour. No server brings the owner's words: the claim tells them.
+export const QUICK_LISTENER: Omit<Listener, 'say' | 'liveSessions'> = {
+  pollMs: 5,
+  settleMs: 50,
+  lifeMs: 20_000,
+  bring: async () => false,
+};
 
 // GitHub for tests: the pull requests it knows by URL, edited by the test as GitHub would change them.
 export interface FakePrHost extends PrHost {
