@@ -16,7 +16,7 @@ export interface OwnerCheck {
   actions: OwnerAction[]; // ticket by ticket, in the given order, oldest first
   open: string[]; // given tickets that are not done or dropped, or approved with a pull request still to merge
   since: number; // cursor for the next look: the owner's events up to this id are reported
-  // The UI writes Send back and Answer as a comment, then the status change. A comment that ends the
+  // The UI writes Continue and Answer as a comment, then the status change. A comment that ends the
   // timeline of a ticket still in review or blocked may be the first half: look again shortly.
   unsettled: boolean;
 }

@@ -112,10 +112,10 @@ minute on a ticket: each action is a notification, in the middle of its work too
   turn to end: it is the go-ahead the agent asked for. A session in a terminal, or one with commands running in
   the background, only gets the notification: there, a go-ahead counts typed in its conversation.
 
-- Approve with a comment becomes Merge & follow up: the owner approves the work (Docket merges its pull requests)
-  and the ticket goes to `doing` for its agent, which follows up on his words once the merge is through, then
-  hands it back for review. His approval stands while the agent moves the ticket: only his own status changes
-  withdraw it.
+- A comment in review turns Approve into Continue: the ticket goes back to `doing` for its agent, which does what
+  he wrote, then hands it back for review. Where Docket has pull requests to merge, Merge & continue sits next to
+  it: the owner approves the work, and the agent goes on once the merge is through. His approval stands while the
+  agent moves the ticket: only his own status changes withdraw it.
 - An agent that needs the owner for one thing only (a command its sandbox refuses, a secret) and can go on with
   the rest makes a request (`docket request`): the ticket stays where it is and shows a raised hand, in the lists
   and in Needs you. The owner answers it there in words (done on his side, go ahead, or no and why: Send stays off
@@ -446,7 +446,7 @@ running in a terminal: tell it there.
 
 What you write to an agent reaches it even when none listens on the ticket anymore, one reviewed the next
 morning for instance: the session that worked on it last is resumed with it, and a note under the field says so.
-An answer to a question, a send back, a comment sent with Approve and a request handled wake it by themselves.
+An answer to a question, Continue or Merge & continue in review and a request handled wake it by themselves.
 Under the timeline, a comment may as well be a note that waits: Comment & wake agent sits next to Comment, on an
 approved ticket too, days later. Cancel and close wakes nobody.
 

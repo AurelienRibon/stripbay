@@ -21,13 +21,13 @@ import WakeRing from './WakeRing.vue';
 // With `handles`, it ends a request of the agent instead, with the comment. With `refuseLabel` too, the request
 // is of a call auto mode refused: sending allows it, a second button refuses, with words or not.
 // The `actions` slot replaces the hint and the send button by buttons of the caller, which get `take`, the
-// comment being written, to post with what they do, and `wakes`, the session words sent from here wake up. The
-// `extra` one adds some before the send button.
+// comment being written, to post with what they do, `written`, whether there is one, and `wakes`, the session
+// words sent from here wake up. The `extra` one adds some before the send button.
 // With `agentOf`, what is sent reaches the agent of the ticket even when none listens on it anymore: an answer,
 // a send back or a request handled wakes the session that worked on it last, its button ringed. A plain comment
 // gets a second button for that, it may as well be a note that waits. A note under the buttons says no agent
 // listens: the one place that tells it, under every composer. On a ticket in review or closed,
-// that button also takes it back to doing, like Approve & follow up. Images pasted are numbered after the images
+// that button also takes it back to doing, like Continue in review. Images pasted are numbered after the images
 // of that ticket.
 const props = defineProps<{
   ticketId: string;
@@ -157,7 +157,7 @@ function onFocusOut(event: FocusEvent): void {
         <AttachButton @pick="attachments.add" />
         <DictateButton :dictation="dictation" />
       </span>
-      <slot name="actions" :take="take" :can-send="canSend" :wakes="sendWakes">
+      <slot name="actions" :take="take" :can-send="canSend" :written="written" :wakes="sendWakes">
         <span class="hint">Markdown. Paste or drop images.</span>
         <slot name="extra" />
         <WakeRing v-if="toWake && !answers" :wakes="toWake" :hint="wakeHint">

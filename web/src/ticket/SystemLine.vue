@@ -43,7 +43,7 @@ function shortIds(text: string): string {
         <span class="status"><StatusIcon :status="change.from" :size="12" />{{ STATUS_META[change.from].label }}</span>
         <ArrowRight class="arrow" />
         <span class="status"><StatusIcon :status="change.to" :size="12" />{{ STATUS_META[change.to].label }}</span>
-        <span v-if="change.approved" class="approved" v-tooltip="'Approved, and sent back to its agent to follow up'"
+        <span v-if="change.approved" class="approved" v-tooltip="'Approved, and back to its agent to continue'"
           >approved</span
         >
         <span class="by">{{ who }}</span>

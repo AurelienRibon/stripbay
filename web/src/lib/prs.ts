@@ -77,6 +77,12 @@ export function blockerNote(pr: PullRequest): Fact {
   return { label: `Not merged: ${pr.mergeBlocker}`, tone: 'red' };
 }
 
+// Approving the ticket has Docket merge pull requests of it: some are still open, and the app is not merged by
+// hand. An app not loaded yet is taken as merged by Docket, the common case.
+export function mergesOnApproval(ticket: Pick<TicketDetail, 'prs'>, app: App | undefined): boolean {
+  return app?.manualMerge !== true && ticket.prs.some(isUnmerged);
+}
+
 // Pull requests the owner approved with the ticket and that Docket has not merged yet: the ticket is closed, or
 // back in doing for its agent to follow up.
 export function awaitingMerge(

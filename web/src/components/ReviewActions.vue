@@ -1,41 +1,53 @@
 <script setup lang="ts">
-import { Undo2 } from 'lucide-vue-next';
+import { CornerDownRight } from 'lucide-vue-next';
+import { computed } from 'vue';
 import type { TicketDetail } from '../../../src/core/types';
+import { appsByKey } from '../composables/apps';
+import { mergesOnApproval } from '../lib/prs';
 import ApproveButton from './ApproveButton.vue';
 import CancelButton from './CancelButton.vue';
 import EntryComposer from './EntryComposer.vue';
 import WakeRing from './WakeRing.vue';
 
-// Validate an agent's work, with a comment or without: what is written leaves with the button clicked. Approve
-// closes the ticket. With a comment it turns to Merge & follow up: the work is approved, and the agent does what
-// the comment says next (deploy it, check it starts), the ticket in doing until it hands it back. Send back
-// needs one too, and gives the ticket back to its agent in doing: the same, without the merge. Cancel gives up on it, and its comment says why. `leave`: approving or cancelling
-// settles the ticket, and ends the visit of its page.
-// A ticket reviewed hours after it was handed over has no agent listening anymore: a comment sent with Approve
-// or Send back wakes the session that worked on it last, and those two are ringed. Cancel wakes nobody.
+// Validate an agent's work, with a comment or without: what is written leaves with the button clicked, and the
+// buttons follow it as it is typed. Nothing written: Approve closes the ticket. Words: Continue gives the ticket
+// back to its agent in doing, to do what they say. Where Docket merges pull requests on approval, Merge & continue
+// is offered next to it: the same, merged first. Cancel gives up on it, and its comment says why.
+// `leave`: approving or cancelling settles the ticket, and ends the visit of its page.
+// A ticket reviewed hours after it was handed over has no agent listening anymore: a comment sent with Continue
+// or Merge & continue wakes the session that worked on it last, and those two are ringed. Cancel wakes nobody.
 const props = defineProps<{ ticket: TicketDetail; leave?: () => Promise<void> }>();
 
-const PLACEHOLDER = 'A comment for the agent, if you have one: it leaves with the button you click.';
+const PLACEHOLDER = 'Approve it as is, or tell the agent what to do next.';
+
+const merges = computed(() => mergesOnApproval(props.ticket, appsByKey.value.get(props.ticket.app)));
 </script>
 
 <template>
   <EntryComposer
     :ticket-id="ticket.id"
-    submit-label="Send back"
+    submit-label="Continue"
     :placeholder="PLACEHOLDER"
     then="doing"
     :rows="2"
     :agent-of="ticket"
   >
-    <template #actions="{ take, canSend, wakes }">
+    <template #actions="{ take, canSend, written, wakes }">
       <CancelButton :ticket="ticket" :take="take" class="cancel" @cancelled="leave?.()" />
-      <WakeRing :wakes="wakes" :hint="canSend ? undefined : 'Write what needs to change first.'">
+      <WakeRing v-if="written" :wakes="wakes">
         <button type="submit" class="btn btn-sm" :disabled="!canSend">
-          <Undo2 />
-          Send back
+          <CornerDownRight />
+          Continue
         </button>
       </WakeRing>
-      <ApproveButton :ticket="ticket" :leave="leave" :take="take" :wakes="wakes" :follow-up="canSend" />
+      <ApproveButton
+        v-if="!written || merges"
+        :ticket="ticket"
+        :leave="leave"
+        :take="take"
+        :wakes="wakes"
+        :follow-up="written"
+      />
     </template>
   </EntryComposer>
 </template>
