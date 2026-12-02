@@ -3,6 +3,7 @@ import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { DocketError } from '../core/errors';
 import { getTicket } from '../core/tickets';
+import { installedApp } from '../desktop/app';
 import { startDocket } from '../server/main';
 import { serverLog, spawnServer } from '../server/spawn';
 import { expectPositionals, parseCommand } from './args';
@@ -20,15 +21,17 @@ export async function serve(args: string[]): Promise<string> {
   return `Docket listening on ${server.url}`;
 }
 
-// docket open [<id>|<app>]: starts the server in the background when it does not answer.
+// docket open [<id>|<app>]: in the window of Docket.app once the server has built it, in the browser before or
+// without it. Starts the server in the background when it does not answer.
 export async function open(args: string[]): Promise<string> {
   const { positionals } = parseCommand(args, {});
   expectPositionals('open', positionals, 0, 1);
   const store = openStore();
   const url = uiUrl(positionals[0] ? targetPath(store, positionals[0]) : '/');
   if (!(await isUp())) await startInBackground(store);
-  Bun.spawn(['open', url], { stdout: 'ignore', stderr: 'ignore' });
-  return `Opened ${url}`;
+  const app = installedApp(store.home);
+  Bun.spawn(app ? ['open', '-a', app, url] : ['open', url], { stdout: 'ignore', stderr: 'ignore' });
+  return `Opened ${url}${app ? ' in Docket.app' : ''}`;
 }
 
 // The UI route of a ticket (/t/<id>) or of an app (/a/<key>).

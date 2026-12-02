@@ -1,8 +1,8 @@
 import type { Store } from '../core/db';
-import { recordJournal } from '../core/docket-journal';
+import { failureDetail, recordJournal } from '../core/docket-journal';
 import { handoversAfter, lastEventId, type Handover } from '../core/handovers';
 import type { StalledTicket } from '../core/stalled';
-import { notifierApp } from '../notifier/app';
+import { installDesktopApp } from '../desktop/app';
 import type { ChangeHub } from './changes';
 
 // What a notification of the system shows, and the UI route a click on it opens.
@@ -29,12 +29,19 @@ export function notifyHandovers(store: Store, changes: ChangeHub, notify: Notifi
   });
 }
 
-// The notification center of macOS, through Docket.app once it is built, through Script Editor before or
-// without it (a click there opens Script Editor). Null elsewhere, and with DOCKET_NOTIFY=off (a demo server).
+// The notification center of macOS, through Docket.app once it is built (a click opens the ticket in its window),
+// through Script Editor before or without it (a click there opens Script Editor). Null elsewhere, and with
+// DOCKET_NOTIFY=off (a demo server).
 export function systemNotifier(store: Store, port: number): Notifier | null {
   if (process.platform !== 'darwin' || process.env.DOCKET_NOTIFY === 'off') return null;
   let app: string | null = null;
-  void notifierApp(store).then((executable) => (app = executable));
+  installDesktopApp(store.home, port).then(
+    (executable) => (app = executable),
+    (error) => {
+      const title = 'Docket.app not built: notifications go through Script Editor, docket open through the browser';
+      recordJournal(store, { source: 'notify', kind: 'problem', title, detail: failureDetail(error) });
+    },
+  );
   return (notice) => {
     const url = `http://localhost:${port}${notice.path}`;
     const command = app ? [app, JSON.stringify({ ...notice, url })] : scriptEditorCommand(notice);

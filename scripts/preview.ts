@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appPlace, installDesktopApp } from '../src/desktop/app';
 import { ROOT, serverLog, spawnServer } from '../src/server/spawn';
 import { run } from '../src/update/run';
 import { DEMO_APPS } from './demo/tickets';
@@ -8,8 +9,9 @@ import { DEMO_APPS } from './demo/tickets';
 // A preview of this checkout for the owner to try before approving: demo data of its own, the UI built
 // from this code, and a server on a port of its own that outlives the agent who started it.
 //   bun scripts/preview.ts <name>          starts it (again) and prints its URL: put it on the ticket. The
-//                                          page of a demo app is printed too, as one to look at or capture
-//   bun scripts/preview.ts <name> --stop   stops it
+//                                          page of a demo app is printed too, as one to look at or capture,
+//                                          and on macOS the command that opens its Docket.app window
+//   bun scripts/preview.ts <name> --stop   stops it, and quits its window
 // <name> is the ticket (dock-7). The preview never reaches GitHub, starts no real agent, follows no branch,
 // notifies nobody.
 
@@ -54,7 +56,14 @@ async function start(): Promise<string> {
   writeFileSync(stateFile, JSON.stringify(preview));
   const url = `http://localhost:${port}`;
   if (!(await answers(url))) throw new Error(`The preview server did not answer, see ${serverLog(home)}`);
-  return [`Preview: ${url}`, ...demoAppLine(url)].join('\n');
+  return [`Preview: ${url}`, ...demoAppLine(url), ...(await desktopAppLine(port))].join('\n');
+}
+
+// Docket.app of the preview, on its server, under a name and an identifier of its own. macOS only.
+async function desktopAppLine(port: number): Promise<string[]> {
+  if (process.platform !== 'darwin') return [];
+  await installDesktopApp(home, port);
+  return [`Window: open -a ${JSON.stringify(appPlace(home).bundle)}`];
 }
 
 function demoAppLine(url: string): string[] {
@@ -63,6 +72,7 @@ function demoAppLine(url: string): string[] {
 }
 
 function stop(): void {
+  Bun.spawnSync(['pkill', '-f', join(appPlace(home).bundle, 'Contents')]);
   if (!existsSync(stateFile)) return;
   const preview: Preview = JSON.parse(readFileSync(stateFile, 'utf8'));
   try {

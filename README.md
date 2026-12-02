@@ -63,7 +63,7 @@ docket doctor     # what else the machine needs: Claude Code, gh
 | `docket comment <id> "<text>"`                                   | Comment on the timeline                               |
 | `docket rm <id> --yes`                                           | Delete a ticket and its artifacts                     |
 | `docket serve [--port n]`                                        | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
-| `docket open [<id>\|<app>]`                                      | Open the UI, starting the server in the background    |
+| `docket open [<id>\|<app>]`                                      | Open the UI in Docket.app, starting the server if off |
 | `docket shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser         |
 | `docket service install\|uninstall\|status [--label <l>]`        | Keep the server running with launchd (macOS, opt-in)  |
 | `docket doctor [--json]`                                         | Check what Docket needs, each problem with its fix    |
@@ -218,9 +218,21 @@ logs to `$DOCKET_HOME/server.log`. Stop a server started by `docket open` first,
 
 On macOS the server posts a notification when an agent asks a question, makes a request, hands a ticket over for review or
 answers on a ticket you approved, so the tab does not have to be watched. A ticket of a private app is named by its id only. `DOCKET_NOTIFY=off` turns it off.
-The notifications come from `$DOCKET_HOME/notifier/Docket.app`, a small helper the server compiles from
-`src/notifier/notifier.swift` (Xcode command line tools): they carry the app's name and color, and a click opens the
-ticket. Without the tools they go through Script Editor, and a click opens Script Editor.
+The notifications come from Docket.app, which the server builds from `src/desktop/*.swift` (Xcode command line tools)
+into `~/Applications`: they carry the app's name and color, and a click opens the ticket in its window. Without the
+tools they go through Script Editor, and a click opens Script Editor.
+
+### Docket.app
+
+Docket.app is also Docket in a window of its own: the UI of the server in a WKWebView, the WebKit of Safari. It has its
+icon in the Dock and in Cmd-Tab, with the number of tickets that need you as its badge, and `docket open` shows its page
+there once the app is built (the browser before). Links to other sites open in your browser; dictation, attachments,
+downloads, zoom and back and forward work as in a tab. Closing the window keeps the app: its Dock icon brings it back.
+The window loads the server, it carries no UI of its own, so a merged change of the UI reaches it like a tab. The app is
+built again when its sources change; a running window keeps its old code until you quit it.
+
+A Docket home other than `~/.docket` (a demo, a preview) keeps its own app inside the home, named after it, under an
+identifier of its own: `bun scripts/preview.ts <name>` prints the command that opens it.
 
 ## Stays on main by itself
 
@@ -280,6 +292,7 @@ $DOCKET_HOME (default ~/.docket)
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
 ├── server.log                    output of the server started by `docket open`
+├── desktop-app.sha256            what Docket.app was built from, the app is in ~/Applications
 ├── chat/                         where the agent of the chat runs: `session` names its conversation, `files/`
 │                                 holds what you attached to it
 └── .env                          the settings, set from the Settings page: `ANTHROPIC_API_KEY` for the quick add

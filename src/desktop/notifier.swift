@@ -1,22 +1,8 @@
-// Docket.app: shows Docket's notifications under Docket's own name and icon, so a click on one opens the
-// ticket in the browser instead of Script Editor.
-//
-//   docket-notifier '<notice json>'   posts the notice and exits
-//   docket-notifier                   what macOS runs on a click: opens the notice's URL and exits
-//   docket-notifier --icon <path>     writes the app icon (.icns), at build time
+// The notifier of Docket.app: posts one notice under Docket's name and icon, then exits. A click on it reaches the
+// window (window.swift), which macOS launches when it is not running.
 
 import AppKit
 import UserNotifications
-
-let args = CommandLine.arguments.dropFirst()
-if args.first == "--icon", let path = args.dropFirst().first {
-  writeIcon(to: path)
-  exit(0)
-}
-let notice = args.first.flatMap { try? JSONDecoder().decode(Notice.self, from: Data($0.utf8)) }
-let notifier = Notifier(notice: notice)
-NSApplication.shared.delegate = notifier
-NSApplication.shared.run()
 
 struct Notice: Decodable {
   let title: String
@@ -30,33 +16,20 @@ struct Notice: Decodable {
 final class Notifier: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
   // The first notice asks the owner for permission, and waits for the answer.
   static let authorizationWait = 120.0
-  static let clickWait = 5.0
 
-  let notice: Notice?
+  let notice: Notice
 
-  init(notice: Notice?) {
+  init(notice: Notice) {
     self.notice = notice
   }
 
-  // A click on a notice reaches the delegate set before launching ends.
   func applicationWillFinishLaunching(_ notification: Notification) {
     UNUserNotificationCenter.current().delegate = self
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    guard let notice else { return quit(after: Notifier.clickWait) }
     post(notice) { exit(0) }
-    quit(after: Notifier.authorizationWait)
-  }
-
-  func userNotificationCenter(
-    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
-    withCompletionHandler done: @escaping () -> Void
-  ) {
-    let url = response.notification.request.content.userInfo["url"] as? String
-    if let url = url.flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
-    done()
-    quit(after: 0)
+    DispatchQueue.main.asyncAfter(deadline: .now() + Notifier.authorizationWait) { exit(0) }
   }
 
   func userNotificationCenter(
@@ -64,10 +37,6 @@ final class Notifier: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
     done([.banner, .list])
-  }
-
-  private func quit(after seconds: Double) {
-    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { exit(0) }
   }
 }
 

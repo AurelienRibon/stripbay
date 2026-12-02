@@ -322,7 +322,7 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'open',
     usage: ['docket open [<id>|<app>]'],
-    about: 'Open the web UI in the browser, starting the server in the background if needed.',
+    about: 'Open the UI in the window of Docket.app (in the browser until the server built it), starting the server in the background if needed.',
   },
   {
     command: 'service',

@@ -3,7 +3,7 @@
 export interface Embedded {
   commit: string; // the commit it was built from, with -dirty when the checkout had changes
   web: Record<string, string>; // each file of the built UI by its path in web/dist, as a path inside the binary
-  notifier: string; // the compiled executable of Docket.app, as a path inside the binary
+  desktopApp: string; // the compiled executable of Docket.app, as a path inside the binary
 }
 
 let embedded: Embedded | null = null;
