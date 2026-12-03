@@ -1,13 +1,23 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { getApp } from './apps';
 import { envFileValue, setEnvFileValue } from './config';
-import type { Store } from './db';
+import { nowIso, type Store } from './db';
 import { DocketError } from './errors';
+import type { AgentLauncher } from './launch';
+import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
-import { resumeCommand, runsInTerminal } from './resume-rules';
+import { attachCommand, runsInTerminal } from './resume-rules';
 import { ticketSession } from './sessions';
 import { getTicket } from './tickets';
-import { TERMINAL_APP_NAMES, type TerminalApp, type TerminalPatch, type TerminalSettings } from './types';
+import {
+  TERMINAL_APP_NAMES,
+  type Ticket,
+  type TerminalApp,
+  type TerminalPatch,
+  type TerminalSettings,
+  type TicketSession,
+} from './types';
 
 // Opens the session of an agent in a terminal, in one click: the owner talks to it there. The terminal is the one
 // chosen in Settings, kept in <home>/.env with the other settings, read at each use.
@@ -41,16 +51,19 @@ export function updateTerminalSettings(
   return terminalSettings(home, host);
 }
 
-// Resumes the session of the ticket in the chosen terminal, from its folder, with the command the owner would
-// copy. Returns the terminal it opened.
+// Opens the session of the ticket in the chosen terminal, from its folder, attached to it in the background: closing
+// the terminal leaves it running, and the owner's words still wake it up from the ticket. One that is not running is
+// resumed in the background first, idle until the owner writes to it there. Returns the terminal it opened.
 export async function openInTerminal(
   store: Store,
   host: TerminalHost | null,
+  launcher: AgentLauncher,
   ref: string,
   sessionId: string,
-  live: LiveMap,
+  readLive: () => LiveMap,
 ): Promise<TerminalApp> {
-  const session = ticketSession(store, getTicket(store, ref).id, sessionId, live);
+  const ticket = getTicket(store, ref);
+  const session = ticketSession(store, ticket.id, sessionId, readLive());
   const app = terminalSettings(store.home, host).chosen;
   if (!host || !app) throw new DocketError('invalid', 'Docket opens no terminal on this machine');
   const name = session.live?.name ?? session.name ?? sessionId;
@@ -58,8 +71,24 @@ export async function openInTerminal(
   if (!existsSync(session.cwd)) {
     throw new DocketError('conflict', `The folder the session "${name}" worked in is gone: ${session.cwd}`);
   }
-  await host.open(app, session.cwd, resumeCommand(session));
+  const jobId = session.live?.jobId ?? (await resumeIdle(store, launcher, ticket, session));
+  await host.open(app, session.cwd, attachCommand(session.cwd, jobId));
   return app;
+}
+
+// Resumes the session in the background without a prompt, and resolves to its job id. Docket put it there: it takes
+// it out once its work is over, as any session it resumed.
+async function resumeIdle(
+  store: Store,
+  launcher: AgentLauncher,
+  ticket: Ticket,
+  session: TicketSession,
+): Promise<string> {
+  const { agentInstructions } = getApp(store, ticket.app);
+  const request = { sessionId: session.sessionId, cwd: session.cwd, prompt: null, instructions: agentInstructions };
+  const jobId = await launcher.resume(request);
+  recordLaunchedSession(store, session.sessionId, nowIso());
+  return jobId;
 }
 
 function envFile(home: string): string {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { runsInTerminal } from '../../../src/core/resume-rules';
 import type { RequestVerdict, TicketDetail, TicketStatus } from '../../../src/core/types';
 import { useAttachments } from '../composables/attachments';
 import { useDictation } from '../composables/dictation';
@@ -48,6 +49,7 @@ const REOPENABLE: ReadonlySet<TicketStatus> = new Set(['review', 'done', 'droppe
 
 // One line each: the ring and the tooltip of a button tell the rest.
 const NOTE_WAKES = 'No agent listening: a ringed button wakes it up.';
+const NOTE_TERMINAL = 'No agent listening: its session runs in a terminal, tell it there.';
 const NOTE_WAITS = 'No agent listening: this waits until one claims the ticket.';
 
 const text = useDraft(() => props.ticketId, [props.submitLabel, props.handles].filter(Boolean).join(' '));
@@ -70,9 +72,11 @@ const answers = computed(() => props.then !== undefined || props.handles !== und
 const toWake = computed(() => (props.agentOf ? sessionToWake(props.agentOf) : null));
 const sendWakes = computed(() => (answers.value ? toWake.value : null));
 const reopens = computed(() => props.agentOf !== undefined && REOPENABLE.has(props.agentOf.status));
+// A session in a terminal is never woken up: the owner sits in front of it.
 const wakeNote = computed(() => {
   if (!props.agentOf || props.agentOf.sessions.some((session) => session.listening)) return null;
-  return toWake.value ? NOTE_WAKES : NOTE_WAITS;
+  if (toWake.value) return NOTE_WAKES;
+  return props.agentOf.sessions.some(runsInTerminal) ? NOTE_TERMINAL : NOTE_WAITS;
 });
 const wakeHint = computed(() => (reopens.value ? 'Sends it, and moves the ticket back to Doing.' : null));
 

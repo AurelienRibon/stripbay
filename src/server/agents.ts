@@ -234,7 +234,7 @@ function resumeOnce(ctx: ServerContext, ticketId: string, sessionId: string, cal
   );
 }
 
-async function onceAtATime<T>(
+export async function onceAtATime<T>(
   ctx: ServerContext,
   sessionId: string,
   resume: (launcher: AgentLauncher) => Promise<T>,

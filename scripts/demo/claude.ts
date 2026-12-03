@@ -52,17 +52,18 @@ function start(): void {
 }
 
 // A session that is not running anymore: under the job id it had, or one made of its session id as for a
-// seeded one.
+// seeded one. Without a prompt, it sits idle and hears nothing, as a real one waits for someone to attach to it.
 function resume(sessionId: string): void {
   if (sessionFile((session) => session.sessionId === sessionId)) fail(`The session ${sessionId} is already running`);
   const id = agents().find((agent) => agent.sessionId === sessionId)?.id ?? sessionId.slice(0, 8);
+  const prompt = args.includes('--') ? promptArg() : null;
   mkdirSync(sessions, { recursive: true });
-  const session = { pid: 1, sessionId, cwd: process.cwd(), status: 'busy', jobId: id };
+  const session = { pid: 1, sessionId, cwd: process.cwd(), status: prompt === null ? 'idle' : 'busy', jobId: id };
   writeFileSync(join(sessions, `agent-${id}.json`), JSON.stringify({ ...session, updatedAt: Date.now() }));
-  appendResumeTranscript(join(config, 'projects'), sessionId, session.cwd, promptArg());
+  if (prompt !== null) appendResumeTranscript(join(config, 'projects'), sessionId, session.cwd, prompt);
   if (!agents().some((agent) => agent.id === id))
     writeFileSync(agentsFile, JSON.stringify([...agents(), { id, sessionId, cwd: session.cwd }]));
-  listenAgain(sessionId);
+  if (prompt !== null) listenAgain(sessionId);
   console.log(`backgrounded · ${id} · demo agent`);
 }
 

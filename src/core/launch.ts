@@ -26,8 +26,8 @@ export interface AgentLauncher {
   // Stops a running background session, by its job id, once its process `pid` is gone. Its conversation is kept.
   stop(jobId: string, pid: number): Promise<void>;
   // Continues a session that is not running, in the background and on the prompt, under the id it has: in the folder
-  // it was launched in, or in `cwd` when it ran in a terminal or that folder is gone.
-  resume(request: ResumeRequest): Promise<void>;
+  // it was launched in, or in `cwd` when it ran in a terminal or that folder is gone. Resolves to its job id.
+  resume(request: ResumeRequest): Promise<string>;
   // Takes a session out of Claude Code's background sessions, stopping it if it still runs. Its conversation
   // is kept, and resumes as before. Nothing to do for a session no longer listed.
   remove(sessionId: string): Promise<void>;
@@ -47,7 +47,7 @@ export interface LaunchRequest extends AgentLaunch {
 export interface ResumeRequest {
   sessionId: string;
   cwd: string;
-  prompt: string;
+  prompt: string | null; // null: it sits idle until the owner attaches to it
   instructions: string; // for a session that starts unattended there: one already unattended keeps its own
 }
 

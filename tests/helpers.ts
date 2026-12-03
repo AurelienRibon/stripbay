@@ -220,7 +220,8 @@ export function fakePrHost(): FakePrHost {
   return host;
 }
 
-// Claude Code for tests: starts nothing, remembers what it was asked and names the sessions s1, s2...
+// Claude Code for tests: starts nothing, remembers what it was asked and names the sessions s1, s2... A resumed
+// session gets the job id job-<session id>.
 export interface FakeLauncher extends AgentLauncher {
   requests: LaunchRequest[];
   stopped: string[]; // job ids, in order
@@ -253,6 +254,7 @@ export function fakeLauncher(): FakeLauncher {
     async resume(request) {
       if (launcher.error) throw new DocketError('failed', launcher.error);
       launcher.resumed.push(request);
+      return `job-${request.sessionId}`;
     },
     async remove(sessionId) {
       if (launcher.error) throw new DocketError('failed', launcher.error);
