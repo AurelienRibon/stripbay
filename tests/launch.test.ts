@@ -402,7 +402,7 @@ describe('wake by a peer', () => {
     const signed = { kind: 'system', author: 'agent', sessionId: 's2' };
     expect(detail.events.slice(-2)).toMatchObject([
       { ...signed, title: 'Status: review → doing' },
-      { ...signed, title: 'Agent resumed: s1' },
+      { ...signed, title: `Agent resumed: s1, woken by the agent of ${peerId}` },
     ]);
   });
 

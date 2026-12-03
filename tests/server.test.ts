@@ -713,7 +713,7 @@ describe('HTTP API', () => {
     expect(woken.events.at(-1)).toMatchObject({
       author: 'agent',
       sessionId: 'peer',
-      title: `Agent resumed: ${sessionId}`,
+      title: `Agent resumed: ${sessionId}, woken by another session`,
     });
     expect(launcher.resumed.at(-1)).toMatchObject({
       sessionId,

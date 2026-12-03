@@ -72,7 +72,7 @@ export async function wakeForPeer(
   }
   const resumption = {
     prompt: peerPrompt(store, wake.by, comment),
-    event: { title: `Agent resumed: ${name}`, caller: wake.by },
+    event: { title: `Agent resumed: ${name}, ${wokenBy(store, wake.by)}`, caller: wake.by },
   };
   await resumeWithNews(store, launcher, ticket, session, readLive, resumption);
   return getTicket(store, ticket.id);
@@ -288,6 +288,13 @@ function peerLabel(store: Store, peer: AgentCaller): string {
   const named = peer.name ? `"${peer.name}" (${peer.sessionId})` : peer.sessionId;
   const ticket = currentTicket(store, peer.sessionId);
   return `the session ${named}${ticket ? ` of ${ticket}` : ''}`;
+}
+
+// Who woke the agent, for the owner: the session signs the event, but it is no agent of the ticket, the UI knows only
+// its id. The ticket it works on says who it is.
+function wokenBy(store: Store, peer: AgentCaller): string {
+  const ticket = currentTicket(store, peer.sessionId);
+  return ticket ? `woken by the agent of ${ticket}` : 'woken by another session';
 }
 
 // "STOIC-7 comment: <title>", then its body and the paths of its files, indented, as the claim prints words.
