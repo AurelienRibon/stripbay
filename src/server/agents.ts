@@ -9,12 +9,12 @@ import { DocketError, JournaledError } from '../core/errors';
 import { launchAgent, removeAgents, stopAgent, type AgentLauncher, type LaunchOrigin } from '../core/launch';
 import { DOCKET, USER, type Caller } from '../core/context';
 import { dueAgents, failPendingAgent, nextStartAt, type DueAgent } from '../core/pending-agent';
-import { deliverWords, resumeAgent, sessionsToResumeOnBlockedMerge } from '../core/resume';
+import { deliverWords, resumeAgent, sessionsToResumeOnBlockedMerge, sessionToWake, wakeForPeer } from '../core/resume';
 import { scheduledAgent, scheduleTicket, setScheduledAgent, unscheduleTicket } from '../core/schedule';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type JournalKind, type Ticket } from '../core/types';
 import { guarded, json, type ServerContext } from './http';
-import { parseAgentLaunch, parseAgentPresets, parseTicketSchedule } from './input';
+import { parseAgentLaunch, parseAgentPresets, parsePeerWake, parseTicketSchedule } from './input';
 
 export function agentRoutes(ctx: ServerContext) {
   return {
@@ -65,6 +65,19 @@ export function agentRoutes(ctx: ServerContext) {
         const work = { done: `Agent resumed on ${id}`, failed: `Agent not resumed on ${id}` };
         await journaled(ctx, id, work, () => resumeOnce(ctx, id, req.params.sessionId, USER));
         return json(getTicketDetail(ctx.store, id, ctx.readLive()));
+      }),
+    },
+    // A session wakes the agent of the ticket with the comment it just wrote there: `docket comment --wake`.
+    '/api/tickets/:id/wake': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/wake'>) => {
+        const wake = parsePeerWake(await req.json());
+        const ticket = getTicket(ctx.store, req.params.id);
+        const { sessionId } = sessionToWake(ctx.store, ticket, wake.by.sessionId, ctx.readLive());
+        const work = { done: `Agent woken by a session on ${ticket.id}`, failed: `Agent not woken on ${ticket.id}` };
+        await journaled(ctx, ticket.id, work, () =>
+          onceAtATime(ctx, sessionId, (launcher) => wakeForPeer(ctx.store, launcher, ticket.id, wake, ctx.readLive)),
+        );
+        return json(getTicketDetail(ctx.store, ticket.id, ctx.readLive()));
       }),
     },
     // The claim of a session that sits in the background hands it the owner's words: Docket brings them to it as

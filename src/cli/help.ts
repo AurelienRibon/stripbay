@@ -283,10 +283,17 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'comment',
-    usage: ['docket comment <id> "<text>"'],
+    usage: ['docket comment <id> "<text>" [--wake]'],
     about:
       'Add a comment to the timeline. Open to every session, even on a ticket another one holds: it does not make ' +
       "yours one of the ticket's agents.",
+    notes: [
+      "--wake, from a session: also wakes the ticket's agent with it, as Comment & wake agent does in the UI. The",
+      'session that worked on it last resumes with the comment, told it comes from you and not from the owner, and',
+      'a ticket in review or done goes back to doing. A plain comment wakes nobody. Refused, with nothing written,',
+      'when no agent may be woken: none worked on it, it is yours, it listens already (its claim passes on the',
+      "owner's words only), it runs in a terminal or in the middle of a turn, or the server is down.",
+    ],
   },
   {
     command: 'move',

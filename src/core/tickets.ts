@@ -225,11 +225,11 @@ export function changeStatus(
   status: TicketStatus,
   caller: Caller,
   at: string,
-  { note = '', approve = false }: StatusExtras = {},
+  { note = '', approve = false, holder = callerSessionId(caller) }: StatusExtras = {},
 ): void {
   if (ticket.status === status) return;
   const closedAt = CLOSED_STATUSES.has(status) ? (ticket.closedAt ?? at) : null;
-  const claimedBy = status === 'doing' ? callerSessionId(caller) : null;
+  const claimedBy = status === 'doing' ? holder : null;
   store.db
     .query('UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ? WHERE id = ?')
     .run(status, closedAt, claimedBy, ticket.id);
@@ -242,10 +242,12 @@ export function changeStatus(
 }
 
 // `note`: why, from `docket status --note`. `approve`, to doing: the owner approves the work, and its agent
-// follows up on his comment.
+// follows up on his comment. `holder`, to doing: the session it is in doing for, when not the caller's own (a
+// session waking the agent of another ticket).
 export interface StatusExtras {
   note?: string;
   approve?: boolean;
+  holder?: string | null;
 }
 
 // SQL expression ranking a priority column, most urgent first. Built from PRIORITIES so the order lives in one place.
