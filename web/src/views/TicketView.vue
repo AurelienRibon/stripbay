@@ -15,6 +15,7 @@ import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
 import { useLeaveTicket } from '../composables/leave';
 import { holdPage } from '../composables/pageReady';
+import { useLanded } from '../composables/pageTransition';
 import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
@@ -54,6 +55,8 @@ const missing = computed(
 );
 const app = computed(() => (ticket.value ? appsByKey.value.get(ticket.value.app) : undefined));
 holdPage(() => !detail.loading.value);
+// The timeline, the longest part of a ticket, comes once the ticket has landed on screen.
+const landed = useLanded(() => props.ticketId);
 
 // An id the ticket had under a former prefix of its app finds it: the address takes its current one.
 const route = useRoute();
@@ -174,7 +177,7 @@ function openArtifact(artifact: Artifact): void {
             </RouterLink>
             <span class="sep">/</span>
             <CopyableId :id="ticket.id" />
-            <LatestControl ref="latest" class="to-end" />
+            <LatestControl ref="latest" :whole="landed" class="to-end" />
           </nav>
           <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
           <div class="fields">
@@ -199,24 +202,26 @@ function openArtifact(artifact: Artifact): void {
             :attach="attach"
           />
 
-          <section class="timeline">
-            <h2 class="timeline-head">
-              Timeline
-              <span v-if="journalCount" class="num"
-                >{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span
-              >
-            </h2>
-            <TicketTimeline :ticket="ticket" @media="openArtifact" @report="openArtifact" />
-            <EntryComposer
-              v-if="!awaited || commentDraft"
-              :ticket-id="ticket.id"
-              :submit-label="COMMENT"
-              placeholder="Comment for the agents on this ticket. They read it before resuming."
-              :agent-of="ticket"
-              class="composer"
-              @done="latest?.goToEnd()"
-            />
-          </section>
+          <Transition name="landed">
+            <section v-if="landed" class="timeline">
+              <h2 class="timeline-head">
+                Timeline
+                <span v-if="journalCount" class="num"
+                  >{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span
+                >
+              </h2>
+              <TicketTimeline :ticket="ticket" @media="openArtifact" @report="openArtifact" />
+              <EntryComposer
+                v-if="!awaited || commentDraft"
+                :ticket-id="ticket.id"
+                :submit-label="COMMENT"
+                placeholder="Comment for the agents on this ticket. They read it before resuming."
+                :agent-of="ticket"
+                class="composer"
+                @done="latest?.goToEnd()"
+              />
+            </section>
+          </Transition>
         </div>
       </div>
 
@@ -391,6 +396,14 @@ function openArtifact(artifact: Artifact): void {
 
 .timeline {
   margin-top: var(--s4);
+}
+
+.landed-enter-active {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.landed-enter-from {
+  opacity: 0;
 }
 
 .timeline-head {

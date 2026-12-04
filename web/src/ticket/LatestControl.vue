@@ -5,8 +5,9 @@ import { useFollowEnd } from './follow';
 
 // Where the ticket ends, from its header. Away from the end, a button takes the owner down to its latest entries
 // and the comment box (⌘↓ does the same natively, the button teaches it, as Back teaches Esc). At the very end,
-// Live says the page follows what comes in, until the owner scrolls up.
-const { near, following, goToEnd } = useFollowEnd();
+// Live says the page follows what comes in, until the owner scrolls up. Both wait for the page to be `whole`.
+const props = defineProps<{ whole: boolean }>();
+const { near, following, goToEnd } = useFollowEnd(() => props.whole);
 defineExpose({ goToEnd });
 </script>
 

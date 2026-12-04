@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, readonly, ref } from 'vue';
+import { onBeforeUnmount, onMounted, readonly, ref, watch } from 'vue';
 import { isTyping } from '../composables/shortcuts';
 
 // The ticket page follows its end once the owner is at its very bottom: whatever makes it taller (a new entry, the
@@ -10,13 +10,16 @@ import { isTyping } from '../composables/shortcuts';
 // Only the owner lets go of it, taking the page up himself (wheel or trackpad, keys, a finger, the scrollbar). A page
 // that moves by itself is put back at its end: a block that shrinks, then content that grows before the browser
 // reports that scroll, would read as a move up. Back at the bottom, the page follows anew.
+//
+// It all starts once the page is whole (`whole`): a ticket whose timeline comes after its first screen would read
+// as at its end before, and be followed down to it as the timeline comes.
 
 const BOTTOM_WITHIN_PX = 2; // subpixel rounding
 const NEAR_WITHIN_PX = 160; // the comment box shows: nothing left to go down to
 const OWNER_MOVES = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
 const OWNER_MOVE_MS = 1000; // from a move of the owner to the scroll it makes: a link to an entry glides up later
 
-export function useFollowEnd() {
+export function useFollowEnd(whole: () => boolean) {
   const near = ref(true);
   const following = ref(false);
   const resized = new ResizeObserver(onResize);
@@ -49,13 +52,27 @@ export function useFollowEnd() {
     toEnd();
   }
 
-  onMounted(() => {
+  let started = false;
+  function start(): void {
+    if (started) return;
+    started = true;
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
     for (const move of OWNER_MOVES) window.addEventListener(move, onOwnerMove, { capture: true, passive: true });
     resized.observe(document.body);
     onScroll();
+  }
+
+  onMounted(() => {
+    if (whole()) start();
   });
+  watch(
+    whole,
+    (ready) => {
+      if (ready) start();
+    },
+    { flush: 'post' },
+  );
   onBeforeUnmount(() => {
     window.removeEventListener('scroll', onScroll);
     window.removeEventListener('resize', onResize);
