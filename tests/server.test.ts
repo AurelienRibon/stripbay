@@ -76,6 +76,10 @@ describe('HTTP API', () => {
     expect(open).toEqual([]);
     const done = await api<TicketSummary[]>('GET', '/api/tickets?status=done,dropped');
     expect(done.map((ticket) => ticket.id)).toEqual(['STOIC-1']);
+    const closedSince = (time: string) =>
+      api<TicketSummary[]>('GET', `/api/tickets?closed-since=${encodeURIComponent(time)}`);
+    expect((await closedSince(patched.createdAt)).map((ticket) => ticket.id)).toEqual(['STOIC-1']);
+    expect(await closedSince(new Date(Date.now() + 60_000).toISOString())).toEqual([]);
 
     const apps = await api<AppWithCounts[]>('GET', '/api/apps');
     expect(apps[0]?.counts.done).toBe(1);

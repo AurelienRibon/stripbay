@@ -81,6 +81,16 @@ describe('tickets', () => {
     expect(titles({ type: 'bug' })).toEqual([]);
   });
 
+  test('are listed by when they were closed: those closed since a time, never the open ones', () => {
+    const store = testStore();
+    createTicket(store, { app: 'stoic', title: 'open' }, USER);
+    const closed = createTicket(store, { app: 'stoic', title: 'closed' }, USER);
+    const { closedAt } = setStatus(store, closed.id, 'done', USER);
+    const since = (closedSince: string) => listTickets(store, { closedSince }, NO_LIVE).map((ticket) => ticket.title);
+    expect(since(closedAt ?? '')).toEqual(['closed']);
+    expect(since(new Date(Date.now() + 60_000).toISOString())).toEqual([]);
+  });
+
   test('search ignores case and accents beyond ASCII', () => {
     const store = testStore();
     createTicket(store, { app: 'stoic', title: 'État des lieux' }, USER);

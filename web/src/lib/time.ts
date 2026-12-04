@@ -93,6 +93,12 @@ export function timeUntil(iso: string, at: number): string {
   return `in ${Math.round(left / DAY)} days`;
 }
 
+// The midnight that began the local day of `ms`, as an ISO instant.
+export function startOfDay(ms: number): string {
+  const date = new Date(ms);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).toISOString();
+}
+
 // The time zone the browser shows times in, the owner's: "Europe/Paris".
 export function localZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;

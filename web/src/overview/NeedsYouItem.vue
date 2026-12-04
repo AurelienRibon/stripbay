@@ -397,5 +397,14 @@ const BODY_LINES = 12;
   .body {
     margin-left: 0;
   }
+
+  /* The title of an open row takes a line of its own, under the id. */
+  .open .ticket {
+    flex-wrap: wrap;
+  }
+
+  .open .title {
+    flex-basis: 100%;
+  }
 }
 </style>

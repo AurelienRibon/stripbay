@@ -8,70 +8,52 @@ import { holdPage } from '../composables/pageReady';
 import { isVisible, isVisibleSession, visibleApps } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { fetchActivity, fetchLiveSessions, fetchTicket, fetchTickets } from '../lib/api';
-import { now, relativeTime } from '../lib/time';
+import { now, relativeTime, startOfDay } from '../lib/time';
 import ActivityFeed from '../overview/ActivityFeed.vue';
-import AppStrip, { type AppTile } from '../overview/AppStrip.vue';
-import { callKey, callKind, callsOf, splitByAge, waitingSince, type Call, type CallKind } from '../overview/calls';
+import { callKey, callsOf, splitByAge, waitingSince, type Call } from '../overview/calls';
 import FirstLaunch from '../overview/FirstLaunch.vue';
 import LiveSessions from '../overview/LiveSessions.vue';
 import NeedsYouItem from '../overview/NeedsYouItem.vue';
-import { appFilter, olderShown } from '../overview/state';
+import SituationHeader from '../overview/SituationHeader.vue';
+import { olderShown } from '../overview/state';
 import WorkingRow from '../overview/WorkingRow.vue';
 
 // Sessions start and stop without touching the database, so they are polled on top of live updates.
 const SESSION_POLL_MS = 10_000;
 const ACTIVITY_SHOWN = 12;
 
+// The day the owner is in: it turns at his midnight, and what was done today starts over.
+const today = computed(() => startOfDay(now.value));
+
 const needsYou = useResource(loadNeedsYou);
 const working = useResource(() => fetchTickets({ statuses: ['doing'] }));
+const done = useResource(
+  () => fetchTickets({ statuses: ['done'], closedSince: today.value }),
+  () => today.value,
+);
 const sessions = useResource(fetchLiveSessions);
 const activity = useResource(() => fetchActivity(120));
-holdPage(() => [needsYou, working, sessions, activity].every((resource) => !resource.loading.value));
+holdPage(() => [needsYou, working, done, sessions, activity].every((resource) => !resource.loading.value));
 
 const poll = setInterval(() => void sessions.reload(), SESSION_POLL_MS);
 onBeforeUnmount(() => clearInterval(poll));
 
-const allCalls = computed(() => (needsYou.data.value ?? []).filter((call) => isVisible(call.ticket)));
-const allWorking = computed(() => (working.data.value ?? []).filter(isVisible));
-// The apps where something goes on. One alone needs no strip: there is nothing to tell apart.
-const tiles = computed(() =>
-  visibleApps.value
-    .map((app): AppTile => {
-      const waiting = allCalls.value.filter((call) => call.ticket.app === app.key).length;
-      return { app, waiting, doing: allWorking.value.filter((ticket) => ticket.app === app.key).length };
-    })
-    .filter((tile) => tile.waiting || tile.doing),
-);
-// An app that went quiet has no tile left to unselect it: the page shows them all again.
-const shownApp = computed(() =>
-  tiles.value.some((tile) => tile.app.key === appFilter.value) ? appFilter.value : null,
-);
-const inShownApp = (item: { app: string }) => shownApp.value === null || item.app === shownApp.value;
-
-const waiting = computed(() => allCalls.value.filter((call) => inShownApp(call.ticket)));
+const waiting = computed(() => (needsYou.data.value ?? []).filter((call) => isVisible(call.ticket)));
 const byAge = computed(() => splitByAge(waiting.value, now.value));
 const oldest = computed(() => byAge.value.older.map(waitingSince).sort()[0]);
-
 const workingSorted = computed(() =>
-  allWorking.value.filter(inShownApp).sort((a, b) => lastMove(b).localeCompare(lastMove(a))),
+  (working.data.value ?? []).filter(isVisible).sort((a, b) => lastMove(b).localeCompare(lastMove(a))),
 );
+const doneToday = computed(() => (done.data.value ?? []).filter(isVisible));
 const untracked = computed(() =>
   (sessions.data.value ?? []).filter((session) => !session.ticketIds.length && isVisibleSession(session)),
 );
 // What the agents and Docket journaled: the owner knows what he wrote himself.
 const journal = computed(() =>
   (activity.data.value ?? [])
-    .filter((item) => item.kind !== 'system' && item.author !== 'user' && isVisible(item) && inShownApp(item))
+    .filter((item) => item.kind !== 'system' && item.author !== 'user' && isVisible(item))
     .slice(0, ACTIVITY_SHOWN),
 );
-const breakdown = computed(() => {
-  const count = (kind: CallKind) => waiting.value.filter((call) => callKind(call) === kind).length;
-  const [reviews, unmerged] = [count('review'), count('unmerged')];
-  const parts = [plural(count('question'), 'question'), plural(count('request'), 'request')];
-  return [...parts, reviews ? `${reviews} to review` : '', unmerged ? `${unmerged} not merged` : '']
-    .filter(Boolean)
-    .join(', ');
-});
 const firstLaunch = computed(() => !apps.loading.value && !visibleApps.value.length);
 </script>
 
@@ -88,11 +70,6 @@ async function loadNeedsYou(): Promise<Call[]> {
   return callsOf(await Promise.all([...ids].map(fetchTicket)), byStatus);
 }
 
-function plural(count: number, word: string): string {
-  if (!count) return '';
-  return `${count} ${word}${count === 1 ? '' : 's'}`;
-}
-
 function lastMove(ticket: TicketSummary): string {
   return ticket.lastEvent?.createdAt ?? ticket.updatedAt;
 }
@@ -105,15 +82,17 @@ function lastMove(ticket: TicketSummary): string {
     <FirstLaunch v-if="firstLaunch" />
 
     <template v-else>
-      <AppStrip v-if="tiles.length > 1" v-model="appFilter" :tiles="tiles" class="strip" />
+      <SituationHeader
+        :calls="waiting"
+        :older="byAge.older.length"
+        :doing="workingSorted"
+        :done-today="doneToday"
+        class="situation"
+      />
 
       <div class="layout">
         <section class="main">
-          <h2 class="heading">
-            Needs you
-            <span v-if="waiting.length" class="count num attention">{{ waiting.length }}</span>
-            <span v-if="breakdown" class="breakdown">{{ breakdown }}</span>
-          </h2>
+          <h2 class="heading">Needs you</h2>
           <StateMessage v-if="needsYou.error.value && !needsYou.data.value" title="Could not load" tone="error">
             {{ needsYou.error.value }}
           </StateMessage>
@@ -146,10 +125,7 @@ function lastMove(ticket: TicketSummary): string {
 
         <aside class="rail">
           <section class="section">
-            <h2 class="heading small">
-              In progress
-              <span v-if="workingSorted.length" class="count num">{{ workingSorted.length }}</span>
-            </h2>
+            <h2 class="heading small">In progress</h2>
             <StateMessage v-if="working.error.value && !working.data.value" title="Could not load" tone="error">
               {{ working.error.value }}
             </StateMessage>
@@ -188,7 +164,7 @@ function lastMove(ticket: TicketSummary): string {
   padding: var(--s8) var(--s10) var(--s12);
 }
 
-.strip {
+.situation {
   margin-bottom: var(--s8);
 }
 
@@ -216,27 +192,6 @@ function lastMove(ticket: TicketSummary): string {
   margin-bottom: var(--s3);
   font-size: var(--text-lg);
   letter-spacing: 0;
-}
-
-.count {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.breakdown {
-  color: var(--ink-3);
-  font-size: var(--text-md);
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.count.attention {
-  background: var(--amber-soft);
-  color: var(--amber);
 }
 
 .quiet-section .heading {

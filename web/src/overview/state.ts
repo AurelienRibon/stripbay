@@ -2,9 +2,6 @@ import { reactive, ref } from 'vue';
 
 // How the owner left the Overview, for as long as the app is open: back from a ticket, the page is as it was.
 
-// The app the page is narrowed to, by its key: null shows them all.
-export const appFilter = ref<string | null>(null);
-
 // Whether the calls that fold behind the fresh ones are shown.
 export const olderShown = ref(false);
 
