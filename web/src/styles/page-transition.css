@@ -20,6 +20,7 @@
 ::view-transition-group(ticket-title) {
   animation-duration: 300ms;
   animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); /* the ticket list's own (app/motion.ts) */
+  transform-origin: 0 0; /* scaled from its corner (pageTransition.ts) */
 }
 
 :root[data-page-transition='open']::view-transition-old(root) {

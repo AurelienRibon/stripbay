@@ -57,7 +57,7 @@ function play(
     if (kind === 'close') setTitle((landing = titleLink(from)), true);
   });
   current = transition;
-  transition.ready.catch(() => undefined); // skipped by the next navigation: nothing to report
+  transition.ready.then(scaleTitle, () => undefined); // skipped by the next navigation: nothing to report
   void transition.finished.finally(() => {
     setTitle(landing, false);
     if (current !== transition) return;
@@ -89,9 +89,37 @@ function titleLink(route: RouteLocationNormalized): HTMLElement | null {
   return links.find((link) => link === document.activeElement) ?? links[0] ?? null;
 }
 
+// The title link of a row keeps its painting to itself while it flies: the row's stretched link would spread its
+// snapshot over the whole row, which WebKit draws off its place.
 function setTitle(element: HTMLElement | null, on: boolean): void {
-  if (on) element?.style.setProperty('view-transition-name', TITLE);
-  else element?.style.removeProperty('view-transition-name');
+  if (on) {
+    element?.style.setProperty('view-transition-name', TITLE);
+    element?.style.setProperty('contain', 'paint');
+  } else {
+    element?.style.removeProperty('view-transition-name');
+    element?.style.removeProperty('contain');
+  }
+}
+
+// The title flies by its transform alone, scaled from its corner rather than resized: WebKit then plays it at the
+// rate of the screen, where a resize repaints it at most 60 times a second. Its snapshots fill the width of their
+// group either way, so the motion is the same. The curve of a CSS animation rides on its keyframes: it is kept.
+function scaleTitle(): void {
+  const group = document
+    .getAnimations()
+    .map((animation) => animation.effect)
+    .find(isTitleGroup);
+  const [from, to] = group?.getKeyframes() ?? [];
+  if (!group || !from?.width || !to?.width) return; // a title on one page only fades, in place
+  const scale = parseFloat(String(from.width)) / parseFloat(String(to.width));
+  group.setKeyframes([
+    { transform: `${from.transform} scale(${scale})`, easing: from.easing },
+    { transform: `${to.transform} scale(1)` },
+  ]);
+}
+
+function isTitleGroup(effect: AnimationEffect | null): effect is KeyframeEffect {
+  return effect instanceof KeyframeEffect && effect.pseudoElement === `::view-transition-group(${TITLE})`;
 }
 
 function inSight(element: HTMLElement): boolean {
