@@ -10,8 +10,8 @@ import { launchAgent } from '../src/core/launch';
 import type { LiveMap } from '../src/core/live';
 import { checkOwnerActions } from '../src/core/owner-actions';
 import { handleRequest } from '../src/core/requests';
-import { deliverWords, wordsWay } from '../src/core/resume';
-import { createTicket, getTicketDetail } from '../src/core/tickets';
+import { deliverWords, WORDS_WAIT_MS, wordsWay } from '../src/core/resume';
+import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import { transcriptPath } from '../src/core/transcript-tail';
 import { agent, fakeLauncher, liveMap, NO_LIVE, QUICK_LISTENER, tempDir, testStore } from './helpers';
 
@@ -28,20 +28,30 @@ describe('the way the owner words go', () => {
 
     expect(way(SITTING)).toBe('message');
     expect(way({ ...SITTING, status: 'idle' })).toBe('message');
-    expect(way(BUSY)).toBe('claim'); // heard at once, in the middle of its turn
     expect(way({ sessionId: 's1', status: 'shell' })).toBe('claim'); // in a terminal
     expect(wordsWay(words, undefined)).toBe('claim');
     expect(wordsWay([], liveMap(SITTING).get('s1'))).toBe('claim'); // nothing he wrote
   });
 
-  test('the answer to a request waits for the end of a turn in the background', () => {
+  test('in the middle of a turn in the background, words wait a while for its end, through the claim after', () => {
+    const store = testStore();
+    const id = ticketOfS1(store);
+    addEntry(store, id, { kind: 'comment', title: 'Deploy it now' }, USER);
+    const words = checkOwnerActions(store, [id], null, 's1').actions;
+    const busy = liveMap(BUSY).get('s1');
+
+    expect(wordsWay(words, busy)).toBe('later');
+    expect(wordsWay(words, busy, Date.now() + WORDS_WAIT_MS)).toBe('claim'); // a long turn: heard all the same
+  });
+
+  test('the answer to a request waits for the end of a turn in the background, however long', () => {
     const store = testStore();
     const id = ticketOfS1(store);
     answerRequest(store, id, 'ok');
     const answer = checkOwnerActions(store, [id], null, 's1').actions;
 
     expect(answer.map((action) => action.kind)).toEqual(['handled']);
-    expect(wordsWay(answer, liveMap(BUSY).get('s1'))).toBe('later');
+    expect(wordsWay(answer, liveMap(BUSY).get('s1'), Date.now() + WORDS_WAIT_MS)).toBe('later');
     expect(wordsWay(answer, liveMap({ ...BUSY, status: 'waiting' }).get('s1'))).toBe('claim');
     expect(wordsWay(answer, liveMap({ sessionId: 's1', status: 'busy' }).get('s1'))).toBe('claim');
   });
@@ -114,6 +124,24 @@ describe('the claim, on the owner words', () => {
     await Bun.sleep(100);
     addEntry(store, id, { kind: 'comment', title: 'Then the docs' }, USER);
     await Bun.sleep(100);
+    live = liveMap(SITTING);
+    const { printed, brought } = await listening;
+    expect(brought).toEqual([[id, 's1']]);
+    expect(printed).toEqual([]);
+  });
+
+  test('holds a comment written in the middle of a turn until it ends, then hands it over', async () => {
+    const store = testStore();
+    const id = ticketOfS1(store);
+    setStatus(store, id, 'review', agent('s1'));
+    addEntry(store, id, { kind: 'comment', title: 'Deploy it now' }, USER);
+    let live = liveMap(BUSY);
+    const listening = listenFor(store, id, () => live, true, 2000);
+    await Bun.sleep(200);
+    expect(getTicket(store, id).status).toBe('doing'); // taken back while they wait
+    addEntry(store, id, { kind: 'progress', title: 'Still on it' }, agent('s1')); // the turn goes on
+    await Bun.sleep(100);
+    expect(checkOwnerActions(store, [id], null, 's1').actions).toHaveLength(1); // what the server brings
     live = liveMap(SITTING);
     const { printed, brought } = await listening;
     expect(brought).toEqual([[id, 's1']]);

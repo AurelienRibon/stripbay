@@ -6,7 +6,7 @@ import type { LiveMap } from './live';
 import { parsePrTitle, splitNewsBody } from './pr-rules';
 import { hasPendingMerge } from './prs';
 import { endedRequest } from './request-rules';
-import { seenEventId } from './sessions';
+import { markSeen, seenEventId } from './sessions';
 import { parseStatusChange } from './status-rules';
 import { getTicket } from './tickets';
 import type { OwnerAction, OwnerActionKind, StatusChange, TicketEvent, TicketStatus } from './types';
@@ -57,6 +57,15 @@ export function checkOwnerActions(
       }),
     };
   })();
+}
+
+// Words held for the end of a turn are read again from what the session was last told. A session never told
+// anything reads from the last agent event of the ticket, and an entry of its own meanwhile would skip them: it is
+// told up to where the check up to `since` read from.
+export function keepStart(store: Store, ticketIds: string[], sessionId: string, since: number): void {
+  for (const id of ticketIds) {
+    if (!seenEventId(store, id, sessionId)) markSeen(store, [id], sessionId, lastAgentEventId(store, id, since));
+  }
 }
 
 // The owner's words on a ticket that is not closed are work for the session listening on it: the ticket goes
@@ -172,13 +181,14 @@ function startOf(store: Store, ticketId: string, watcher: string | null): number
   return told || lastAgentEventId(store, ticketId);
 }
 
-function lastAgentEventId(store: Store, ticketId: string): number {
+// The last agent event of the ticket, up to the event `upTo`.
+function lastAgentEventId(store: Store, ticketId: string, upTo = Number.MAX_SAFE_INTEGER): number {
   return (
     store.db
-      .query<{ id: number | null }, [string]>(
-        `SELECT max(id) AS id FROM events WHERE ticket_id = ? AND author = 'agent'`,
+      .query<{ id: number | null }, [string, number]>(
+        `SELECT max(id) AS id FROM events WHERE ticket_id = ? AND author = 'agent' AND id <= ?`,
       )
-      .get(ticketId)?.id ?? 0
+      .get(ticketId, upTo)?.id ?? 0
   );
 }
 

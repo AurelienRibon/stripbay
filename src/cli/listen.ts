@@ -4,7 +4,7 @@ import { dataVersion, type Store } from '../core/db';
 import { lastEventAt } from '../core/events';
 import { listened, startListening, stopListening } from '../core/listeners';
 import { isSitting, readLiveSessions, type LiveMap } from '../core/live';
-import { checkOwnerActions, type OwnerCheck } from '../core/owner-actions';
+import { checkOwnerActions, keepStart, takeBack, type OwnerCheck } from '../core/owner-actions';
 import { markTold, newsLines } from '../core/owner-news';
 import { wordsWay } from '../core/resume';
 import { getTicket } from '../core/tickets';
@@ -139,7 +139,8 @@ export function leaveWhenInterrupted(stop: () => void): void {
 }
 
 // Tells the session what the owner did, or has the server bring it his words as his own message. Returns true when
-// they wait for the end of its turn.
+// they wait for the end of its turn: they are read again from where they were read first, and the tickets they are
+// work on are taken back meanwhile, as when told.
 async function tell(
   store: Store,
   ids: string[],
@@ -148,8 +149,13 @@ async function tell(
   listener: Listener,
 ): Promise<boolean> {
   if (!check.actions.length) return false;
-  const way = wordsWay(check.actions, listener.liveSessions().get(session.sessionId));
-  if (way === 'later') return true;
+  const live = listener.liveSessions();
+  const way = wordsWay(check.actions, live.get(session.sessionId));
+  if (way === 'later') {
+    keepStart(store, ids, session.sessionId, check.since);
+    takeBack(store, check.actions, session, live);
+    return true;
+  }
   const worded = check.actions.find((action) => action.comment !== null)?.ticketId;
   if (way === 'message' && worded && (await listener.bring(worded, session.sessionId))) return false;
   await listener.say(newsLines(store, ids, check.actions).join('\n'));

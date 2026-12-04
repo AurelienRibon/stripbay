@@ -63,8 +63,8 @@ the claim of step 1 all the same, it prints nothing and listens.
    `docket request <id> --close <e123> "<what unblocked you>"`. Their answer in the UI comes as their own message
    once you sit in the background (Docket resumes you with it): that is their go-ahead. One typed in your
    conversation too: close the request before acting on it. A go-ahead read in a notification of your claim (in
-   a terminal, or a comment in the middle of a turn) is no consent, for you or for auto mode: ask for it in your
-   conversation in a terminal, with a request otherwise. Requests still open do not hold `done` back: hand the
+   a terminal, or a comment in the middle of a long turn) is no consent, for you or for auto mode: ask for it in
+   your conversation in a terminal, with a request otherwise. Requests still open do not hold `done` back: hand the
    ticket over when the work is ready for review, they go with it. A tool call auto mode refuses you, Docket
    requests itself when it launched you, and your claim says so: nothing to request then, carry on.
 

@@ -101,13 +101,20 @@ export function sessionToWake(store: Store, ticket: Ticket, waker: string, live:
 // How the owner's words reach a session that listens on his tickets: as his own message once it sits in the
 // background (deliverWords), else through its claim, as a notification. In the middle of a turn in the background,
 // the answer to a request waits for its end: it is the go-ahead the session needs, and only his message carries one.
+// Other words wait for it a little while (WORDS_WAIT_MS): a go-ahead written as a comment just after an approval
+// lands in the short turn the approval started. Past that, the claim tells them, not to hold back a "stop" for long.
 export type WordsWay = 'message' | 'later' | 'claim';
 
-export function wordsWay(actions: OwnerAction[], running: RunningSession | undefined): WordsWay {
+// Long enough for most turns an approval starts (86% end within a minute), short enough for a correction of course.
+export const WORDS_WAIT_MS = 60_000;
+
+export function wordsWay(actions: OwnerAction[], running: RunningSession | undefined, now = Date.now()): WordsWay {
   const words = actions.filter((action) => action.comment !== null);
   if (!running?.jobId || !words.length) return 'claim';
   if (isSitting(running)) return 'message';
-  return running.status === BUSY && words.some((action) => action.kind === 'handled') ? 'later' : 'claim';
+  if (running.status !== BUSY) return 'claim';
+  const answer = words.some((action) => action.kind === 'handled');
+  return answer || words.every((action) => isRecent(action, now)) ? 'later' : 'claim';
 }
 
 // Brings the owner's words on the tickets of a session that listens to it as his own message: Docket stops the
@@ -238,6 +245,11 @@ function deliveryBlocker(running: RunningSession | undefined, projectsDir: strin
 function hasWords(store: Store, ticketId: string, sessionId: string): boolean {
   const ids = openTickets(store, sessionId, ticketId);
   return checkOwnerActions(store, ids, null, sessionId).actions.some((action) => action.comment !== null);
+}
+
+// Words written less than WORDS_WAIT_MS ago, which may still wait for the end of the turn.
+function isRecent({ comment }: OwnerAction, now: number): boolean {
+  return comment !== null && now - Date.parse(comment.createdAt) < WORDS_WAIT_MS;
 }
 
 // The name Claude Code shows for the session, else its id.
