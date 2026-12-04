@@ -73,7 +73,7 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
   let unfolded = false; // as the scene shows it: a fold waiting for its turn changes nothing yet
   const tickets = shallowRef(new Map<string, TicketSummary>()); // the rows leaving keep their last data
   const recent = new Map<string, number>(); // ticket → until when it stays in sight under folded Closed
-  const limits = new Map<GroupKey, number>(); // the rows of a group past its first page, as the scene shows them
+  const limits = new Map<GroupKey, number>(); // the rows a group shows after a Show more, as the scene shows them
   let shown: Placement = new Map(); // what the scene shows once its moves are over
   let context: string | null = null;
   let queue = Promise.resolve();
