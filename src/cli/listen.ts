@@ -4,7 +4,7 @@ import { dataVersion, type Store } from '../core/db';
 import { lastEventAt } from '../core/events';
 import { listened, startListening, stopListening } from '../core/listeners';
 import { isSitting, readLiveSessions, type LiveMap } from '../core/live';
-import { checkOwnerActions, type OwnerCheck } from '../core/owner-actions';
+import { checkOwnerActions, keepStart, takeBack, type OwnerCheck } from '../core/owner-actions';
 import { markTold, newsLines } from '../core/owner-news';
 import { wordsWay } from '../core/resume';
 import { getTicket } from '../core/tickets';
@@ -82,6 +82,7 @@ export async function listen(
 ): Promise<string | void> {
   const { sessionId } = session;
   startListening(store, ticketIds, sessionId, process.pid, since);
+  keepStart(store, ticketIds, sessionId);
   const over = (lastWords: string) => {
     stopListening(store, sessionId, process.pid, true);
     return lastWords;
@@ -116,13 +117,14 @@ export async function listen(
 }
 
 // What the owner did on tickets the session already works on, since it was last told. A session never told
-// anything starts after the last agent event of the ticket: to read before the claim journals one.
+// anything starts after the last agent event of the ticket, kept as told: to read before the claim journals one.
 export function heardSoFar(
   store: Store,
   ticketIds: string[],
   sessionId: string,
   listener = CLAIM_LISTENER,
 ): Promise<OwnerCheck> {
+  keepStart(store, ticketIds, sessionId);
   return settledCheck(store, ticketIds, null, sessionId, listener.settleMs);
 }
 
@@ -139,7 +141,7 @@ export function leaveWhenInterrupted(stop: () => void): void {
 }
 
 // Tells the session what the owner did, or has the server bring it his words as his own message. Returns true when
-// they wait for the end of its turn.
+// they wait for the end of its turn: the tickets they are work on are taken back meanwhile, as when told.
 async function tell(
   store: Store,
   ids: string[],
@@ -148,8 +150,12 @@ async function tell(
   listener: Listener,
 ): Promise<boolean> {
   if (!check.actions.length) return false;
-  const way = wordsWay(check.actions, listener.liveSessions().get(session.sessionId));
-  if (way === 'later') return true;
+  const live = listener.liveSessions();
+  const way = wordsWay(check.actions, live.get(session.sessionId));
+  if (way === 'later') {
+    takeBack(store, check.actions, session, live);
+    return true;
+  }
   const worded = check.actions.find((action) => action.comment !== null)?.ticketId;
   if (way === 'message' && worded && (await listener.bring(worded, session.sessionId))) return false;
   await listener.say(newsLines(store, ids, check.actions).join('\n'));

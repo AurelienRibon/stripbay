@@ -109,9 +109,11 @@ minute on a ticket: each action is a notification, in the middle of its work too
                                   printed: a notification, no consent
   ```
 
-  In the middle of a turn his words come through the claim at once, but his answer to a request waits for the
-  turn to end: it is the go-ahead the agent asked for. A session in a terminal, or one with commands running in
-  the background, only gets the notification: there, a go-ahead counts typed in its conversation.
+  In the middle of a turn his answer to a request waits for the turn to end: it is the go-ahead the agent asked
+  for. His other words wait for it a minute at most, then come through the claim: a "deploy now" written just
+  after an approval, which the agent is still busy with, counts, and a "stop" in a long turn is not held back for
+  long. A session in a terminal, or one with commands running in the background, only gets the notification:
+  there, a go-ahead counts typed in its conversation.
 
 - A comment in review turns Approve into Continue: the ticket goes back to `doing` for its agent, which does what
   he wrote, then hands it back for review. Where Docket has pull requests to merge, Merge & continue sits next to

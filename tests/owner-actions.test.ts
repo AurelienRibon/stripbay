@@ -11,7 +11,7 @@ import { addEntry } from '../src/core/journal';
 import { syncPrs } from '../src/core/pr-sync';
 import { linkPr } from '../src/core/prs';
 import { ticketSessions } from '../src/core/sessions';
-import { createTicket, getTicket, setStatus, updateTicket } from '../src/core/tickets';
+import { createTicket, getTicket, getTicketDetail, setStatus, updateTicket } from '../src/core/tickets';
 import type { TicketSession, TicketStatus } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/owner-actions';
 import { agent, claimHere, fakePrHost, NO_LIVE, QUICK_LISTENER, runCli, tempDir, testStore, until } from './helpers';
@@ -327,7 +327,8 @@ describe.concurrent('docket claim, listening', () => {
     const second = inReview(store, 'Second');
     const listening = claimHere(store.home, [first, second], { timeoutMs: null });
     await until(() => session(store, first)?.listening === true);
-    expect(session(store, first)).toMatchObject({ listening: true, seenEventId: 0 });
+    const lastOfAgent = getTicketDetail(store, first, NO_LIVE).events.findLast((event) => event.author === 'agent');
+    expect(session(store, first)).toMatchObject({ listening: true, seenEventId: lastOfAgent?.id }); // kept as told
 
     const words = addEntry(store, first, { kind: 'comment', title: 'One thing' }, USER);
     await until(() => (session(store, first)?.seenEventId ?? 0) >= words.id); // what follows comes while it runs
