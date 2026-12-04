@@ -4,13 +4,14 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { visibleAppOfTicketId } from '../composables/privacy';
 import { dismissToast, holdToasts, releaseToasts, toasts, type Toast } from '../composables/toast';
-import { appear, lineIn, lineOut, resizeFrom, stopVanishing, vanish } from '../lib/island';
+import { appear, lineIn, lineOut, PIECES, resizeFrom, shapeOf, stopVanishing, vanish, type Size } from '../lib/island';
 import AppDot from './AppDot.vue';
 
 // The toasts share one dark island at the top center of the page, a line each, the newest on top. The island
 // changes shape as they come and go, a toast about a ticket already there updates its line, and the pointer on
 // the island holds them all.
 const island = ref<HTMLElement>();
+const COATS = ['far', 'near', 'ring', 'fill']; // what draws the island, bottom up: see .coat
 const lines = computed(() => [...toasts.value].reverse().map((toast) => ({ toast, color: appColor(toast) })));
 
 // What gives the island its size: the toasts it shows and what they say. Watched rather than the renders, which
@@ -19,12 +20,12 @@ const shape = computed(() => toasts.value.map((toast) => `${toast.id} ${toast.me
 
 // Its size before the shape changes, to glide to the one after. Null while it is hidden: the first line makes it
 // appear.
-let before: DOMRect | null = null;
+let before: Size | null = null;
 
 watch(
   shape,
   () => {
-    before = island.value && staying(island.value) > 0 ? island.value.getBoundingClientRect() : null;
+    before = island.value && staying(island.value) > 0 ? shapeOf(island.value) : null;
   },
   { flush: 'pre' },
 );
@@ -55,7 +56,7 @@ function onLeave(line: Element, done: () => void): void {
     return void vanish(box, line).then(done);
   }
   void lineOut(line).then(() => {
-    const from = box.getBoundingClientRect();
+    const from = shapeOf(box);
     line.classList.add('gone');
     resizeFrom(box, from);
     done();
@@ -74,29 +75,38 @@ function staying(box: HTMLElement): number {
 <template>
   <div class="band">
     <div ref="island" class="island" aria-live="polite" @mouseenter="holdToasts" @mouseleave="releaseToasts">
-      <TransitionGroup :css="false" @enter="onEnter" @leave="onLeave">
-        <component
-          :is="toast.to ? RouterLink : 'button'"
-          v-for="{ toast, color } in lines"
-          :key="toast.id"
-          :to="toast.to"
-          :type="toast.to ? undefined : 'button'"
-          :class="['toast', toast.tone]"
-          role="status"
-          @click="dismissToast(toast.id)"
-        >
-          <span class="lead">
-            <CircleAlert v-if="toast.tone === 'error'" />
-            <AppDot v-else-if="color" :color="color" :size="10" />
-            <Info v-else />
-          </span>
-          <span :key="toast.message" class="text">
-            <strong v-if="toast.ticketId" class="ticket">{{ toast.ticketId }}</strong>
-            {{ toast.message }}
-          </span>
-          <ChevronRight v-if="toast.to" class="go" />
-        </component>
-      </TransitionGroup>
+      <div class="skin" aria-hidden="true">
+        <div v-for="coat in COATS" :key="coat" :class="['coat', coat]">
+          <span v-for="piece in PIECES" :key="piece" :class="piece" />
+        </div>
+      </div>
+      <div class="view">
+        <div class="lines">
+          <TransitionGroup :css="false" @enter="onEnter" @leave="onLeave">
+            <component
+              :is="toast.to ? RouterLink : 'button'"
+              v-for="{ toast, color } in lines"
+              :key="toast.id"
+              :to="toast.to"
+              :type="toast.to ? undefined : 'button'"
+              :class="['toast', toast.tone]"
+              role="status"
+              @click="dismissToast(toast.id)"
+            >
+              <span class="lead">
+                <CircleAlert v-if="toast.tone === 'error'" />
+                <AppDot v-else-if="color" :color="color" :size="10" />
+                <Info v-else />
+              </span>
+              <span :key="toast.message" class="text">
+                <strong v-if="toast.ticketId" class="ticket">{{ toast.ticketId }}</strong>
+                {{ toast.message }}
+              </span>
+              <ChevronRight v-if="toast.to" class="go" />
+            </component>
+          </TransitionGroup>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -118,31 +128,116 @@ function staying(box: HTMLElement): number {
 }
 
 .island {
-  display: flex;
-  flex-direction: column;
+  position: relative;
   max-width: min(560px, calc(100% - 40px));
-  padding: 2px 0;
-  border-radius: 20px;
-  background: var(--island);
-  box-shadow:
-    0 0 0 1px var(--island-line),
-    0 8px 24px -8px rgb(0 0 0 / 0.45),
-    0 2px 6px -2px rgb(0 0 0 / 0.2);
-  overflow: hidden;
   pointer-events: auto;
-  translate: 0 calc(var(--give) / 2);
-}
-
-/* What the island's height lacks of its new size as it swings around it (lib/island.ts animates it): it moves down
-   by half of it and its lines back up as much, so that both its edges swing evenly around the text. */
-@property --give {
-  syntax: '<length>';
-  inherits: true;
-  initial-value: 0px;
+  transform-origin: 50% 18px; /* the dot it pops out of and back into, at its top (lib/island.ts) */
 }
 
 .island:not(:has(.toast)) {
   display: none;
+}
+
+/* The island's look, in coats rather than on its box, so that lib/island.ts changes its shape with transforms only:
+   each coat is the union of a disc at each corner and two bars between them, reaching --outset past the island's
+   edge. Its shadows are box-shadows of the island (spread, offset, blur), its ring one of a pixel. */
+.skin {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.coat {
+  --round: calc(20px + var(--outset));
+  position: absolute;
+  inset: calc(-1 * var(--outset));
+}
+
+.coat > * {
+  position: absolute;
+  transform-origin: 0 0;
+  background: var(--paint);
+}
+
+.far {
+  --outset: -8px;
+  --paint: black;
+  translate: 0 8px;
+  filter: blur(12px);
+  opacity: 0.45;
+}
+
+.near {
+  --outset: -2px;
+  --paint: black;
+  translate: 0 2px;
+  filter: blur(3px);
+  opacity: 0.2;
+}
+
+.ring {
+  --outset: 1px;
+  --paint: var(--island-line);
+}
+
+.fill {
+  --outset: 0px;
+  --paint: var(--island);
+}
+
+.tl,
+.tr,
+.bl,
+.br {
+  width: calc(2 * var(--round));
+  height: calc(2 * var(--round));
+  border-radius: 50%;
+}
+
+.tl,
+.tr {
+  top: 0;
+}
+
+.bl,
+.br {
+  bottom: 0;
+}
+
+.tl,
+.bl {
+  left: 0;
+}
+
+.tr,
+.br {
+  right: 0;
+}
+
+.across {
+  inset: var(--round) 0;
+  min-height: 1px;
+}
+
+.down {
+  inset: 0 var(--round);
+  min-width: 1px;
+}
+
+/* What shows of the lines, the island's shape at rest: lib/island.ts scales it to each shape in between, and the
+   lines back, so that they stay as they are. */
+.view {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  transform-origin: 50% 0;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0;
+  transform-origin: 50% 0;
 }
 
 .toast {
@@ -151,10 +246,6 @@ function staying(box: HTMLElement): number {
   align-items: center;
   gap: 9px;
   min-height: 36px;
-  /* While the island changes size, the lines keep their final width, centered: it opens and closes over them
-     (lib/island.ts sets the width). */
-  margin-inline: calc((100% - var(--lines-width, 100%)) / 2);
-  translate: 0 calc(var(--give) / -2);
   padding: 8px 14px 8px 12px;
   /* A toast that opens no page is a button: none of its default look. */
   border: 0;
