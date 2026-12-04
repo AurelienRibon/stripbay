@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ChevronRight, GitMerge } from 'lucide-vue-next';
+import { ChevronRight, Ellipsis, GitMerge } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import RaisedHand from '../components/RaisedHand.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import TicketRow from '../components/TicketRow.vue';
+import { PAGE } from './glide';
 import { GROUP_BY_KEY } from './groups';
 import { growIn, shrinkOut } from './motion';
 import RollingCount from './RollingCount.vue';
@@ -12,7 +13,7 @@ import type { Beat, SceneGroup } from './scene';
 
 // A titled block of rows, drawn as the list moves (scene.ts): landing places and gaps grow and shrink, the
 // count ticks as rows land and leave, the icon rings in the color of what landed. Folded, the header takes in
-// the rows that go into it.
+// the rows that go into it; past its page, a Show more button below the rows does.
 const props = defineProps<{
   group: SceneGroup;
   ticketOf: (id: string) => TicketSummary | undefined;
@@ -21,7 +22,7 @@ const props = defineProps<{
   note?: string; // what needs the owner in the group, in red
   calls?: number; // the open requests of its tickets' agents: a raised hand, in amber
 }>();
-const emit = defineEmits<{ toggle: [] }>();
+const emit = defineEmits<{ toggle: []; more: [] }>();
 
 const meta = computed(() => GROUP_BY_KEY[props.group.key]);
 const slots = computed(() => props.group.slots.map((slot) => ({ slot, ticket: props.ticketOf(slot.id) })));
@@ -48,7 +49,7 @@ function beatClass(name: string, beat: Beat | null): string[] {
       data-head
       @click="toggle"
     >
-      <span :class="['head-glow', group.aim && ['aim', `tone-${group.aim}`], ...beatClass('glow', group.glow)]" />
+      <span :class="['halo', group.aim && ['aim', `tone-${group.aim}`], ...beatClass('glow', group.glow)]" />
       <ChevronRight v-if="foldable" :class="['chevron', { open }]" />
       <span :class="['icon', ...beatClass('ping', group.ping)]">
         <GitMerge v-if="meta.icon === 'merging'" class="merging tone-violet" />
@@ -75,6 +76,16 @@ function beatClass(name: string, beat: Beat | null): string[] {
         <TicketRow v-if="slot.kind === 'row' && ticket" :ticket="ticket" :merged="slot.merged" />
       </div>
     </TransitionGroup>
+    <Transition :css="false" @enter="growIn" @leave="shrinkOut">
+      <div v-if="group.more" class="foot">
+        <button type="button" class="more" data-more @click="emit('more')">
+          <span :class="['halo', ...beatClass('glow', group.moreGlow)]" />
+          <Ellipsis class="dots" />
+          Show {{ Math.min(PAGE, group.more) }} more
+          <span v-if="group.more > PAGE" class="of">of {{ group.more }}</span>
+        </button>
+      </div>
+    </Transition>
   </section>
 </template>
 
@@ -171,6 +182,39 @@ function beatClass(name: string, beat: Beat | null): string[] {
   flex-direction: column;
 }
 
+/* The dots sit in the column of the priority icons, the words line up with the ticket ids. */
+.more {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  margin: 2px 0 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--ink);
+}
+
+.dots {
+  width: 24px;
+  height: 16px;
+  color: var(--ink-3);
+}
+
+.of {
+  color: var(--ink-3);
+}
+
 .slot {
   position: relative;
   border-radius: var(--radius-sm);
@@ -244,8 +288,9 @@ function beatClass(name: string, beat: Beat | null): string[] {
   }
 }
 
-/* The folded header's own landing place: dashed while a row heads for it, a glow once it took it in. */
-.head-glow {
+/* The folded header's own landing place: dashed while a row heads for it, a glow once it took it in. The Show
+   more button glows the same. */
+.halo {
   position: absolute;
   inset: 0 -10px 0 -6px;
   z-index: -1;
@@ -256,7 +301,7 @@ function beatClass(name: string, beat: Beat | null): string[] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 30%, transparent);
 }
 
-.head-glow.aim {
+.halo.aim {
   opacity: 1;
   background: transparent;
   box-shadow: none;

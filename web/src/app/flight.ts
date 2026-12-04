@@ -4,15 +4,15 @@ import type { Flight, Slot } from './scene';
 // A row in flight is drawn above the list and travels from the place it left to the one it lands in. Its path is
 // sampled into the keyframes of a transform, which the browser plays off the main thread, at the rate of the
 // screen. Both places are measured again every frame: a section growing or shrinking meanwhile moves one, and the
-// trip is planned again from there, so it never lands beside its place. Into a folded header, it shrinks into the
-// header near the end of its trip.
+// trip is planned again from there, so it never lands beside its place. Into a folded header or a Show more button,
+// it shrinks into that pill near the end of its trip.
 
 interface Box {
   x: number; // left, from the left of the list
   w: number;
   h: number;
   cy: number; // vertical center, from the top of the list
-  pill: boolean; // a folded header rather than a row
+  pill: boolean; // a folded header or a Show more button rather than a row
 }
 
 // A trip under way: from and to as measured when it was planned, and the animations playing it.
@@ -143,17 +143,18 @@ function measure(root: HTMLElement, flight: Flight): { from: Box; to: Box } | nu
   return start && end ? { from: start, to: end } : null;
 }
 
-// Where a ticket sits on screen: its slot, or the header of its folded group. Sections and rows on their way
-// out are left aside.
+// Where a ticket sits on screen: its slot, the header of its folded group or the Show more button below its
+// rows. Sections and rows on their way out are left aside.
 function anchorBox(root: HTMLElement, list: DOMRect, spot: Spot, slot: Slot | null): Box | null {
   const group = root.querySelector(`[data-group="${spot.group}"]:not([data-leaving])`);
-  const element = spot.row
-    ? slot && group?.querySelector(`[data-slot="${slot.key}"]:not([data-leaving])`)
-    : group?.querySelector('[data-head]');
+  const element =
+    spot.at === 'row'
+      ? slot && group?.querySelector(`[data-slot="${slot.key}"]:not([data-leaving])`)
+      : group?.querySelector(spot.at === 'head' ? '[data-head]' : '[data-more]');
   if (!element) return null;
   const rect = element.getBoundingClientRect();
   const cy = rect.top - list.top + rect.height / 2;
-  if (spot.row) return { x: rect.left - list.left, w: rect.width, h: rect.height, cy, pill: false };
+  if (spot.at === 'row') return { x: rect.left - list.left, w: rect.width, h: rect.height, cy, pill: false };
   return { x: rect.left - list.left - 6, w: rect.width + 16, h: 30, cy, pill: true };
 }
 
