@@ -60,7 +60,7 @@ function moveFocus(step: number): void {
   target?.scrollIntoView({ block: 'nearest' });
 }
 
-function isTyping(target: EventTarget | null): target is HTMLElement {
+export function isTyping(target: EventTarget | null): target is HTMLElement {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
