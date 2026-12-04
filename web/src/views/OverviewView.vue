@@ -6,7 +6,7 @@ import StateMessage from '../components/StateMessage.vue';
 import { apps } from '../composables/apps';
 import { holdPage } from '../composables/pageReady';
 import { isVisible, isVisibleSession, visibleApps } from '../composables/privacy';
-import { useResource } from '../composables/resource';
+import { pageData } from '../composables/resource';
 import { fetchActivity, fetchLiveSessions, fetchTicket, fetchTickets } from '../lib/api';
 import { now, relativeTime, startOfDay } from '../lib/time';
 import ActivityFeed from '../overview/ActivityFeed.vue';
@@ -25,14 +25,12 @@ const ACTIVITY_SHOWN = 12;
 // The day the owner is in: it turns at his midnight, and what was done today starts over.
 const today = computed(() => startOfDay(now.value));
 
-const needsYou = useResource(loadNeedsYou);
-const working = useResource(() => fetchTickets({ statuses: ['doing'] }));
-const done = useResource(
-  () => fetchTickets({ statuses: ['done'], closedSince: today.value }),
-  () => today.value,
-);
-const sessions = useResource(fetchLiveSessions);
-const activity = useResource(() => fetchActivity(120));
+defineOptions({ beforeRouteEnter: prefetch });
+const needsYou = overview.needsYou.use(() => null);
+const working = overview.working.use(() => null);
+const done = overview.done.use(() => today.value);
+const sessions = overview.sessions.use(() => null);
+const activity = overview.activity.use(() => null);
 holdPage(() => [needsYou, working, done, sessions, activity].every((resource) => !resource.loading.value));
 
 const poll = setInterval(() => void sessions.reload(), SESSION_POLL_MS);
@@ -58,6 +56,25 @@ const firstLaunch = computed(() => !apps.loading.value && !visibleApps.value.len
 </script>
 
 <script lang="ts">
+const overview = {
+  needsYou: pageData(loadNeedsYou),
+  working: pageData(() => fetchTickets({ statuses: ['doing'] })),
+  done: pageData((day: string) => fetchTickets({ statuses: ['done'], closedSince: day })),
+  sessions: pageData(fetchLiveSessions),
+  activity: pageData(() => fetchActivity(120)),
+};
+
+async function prefetch(): Promise<void> {
+  const { needsYou, working, done, sessions, activity } = overview;
+  await Promise.all([
+    needsYou.prefetch(null),
+    working.prefetch(null),
+    done.prefetch(startOfDay(now.value)),
+    sessions.prefetch(null),
+    activity.prefetch(null),
+  ]);
+}
+
 // The tickets that wait by their status, and those whose agent made a request it still needs.
 async function loadNeedsYou(): Promise<Call[]> {
   const [waiting, unmerged, requesting] = await Promise.all([

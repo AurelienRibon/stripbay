@@ -1,6 +1,11 @@
 import { ref, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import { ApiError } from '../lib/api-error';
+import { sleep } from '../lib/time';
 import { revision } from './live';
+import { MAX_WAIT_MS } from './pageReady';
+import { swiping } from './pageTransition';
+
+const KEPT_PAGES = 50; // keys each page data keeps: a session open for days does not pile up every ticket it showed
 
 export interface Resource<T> {
   data: ShallowRef<T | undefined>;
@@ -8,6 +13,14 @@ export interface Resource<T> {
   notFound: Ref<boolean>; // the server answered 404: the data is dropped, it no longer exists
   loading: Ref<boolean>; // true until the current key has data to show
   reload: () => Promise<void>;
+}
+
+// What a page loads, by key, kept from one visit to the next. The navigation to the page fetches it first, as briefly
+// as a page waits for its data: the page shows whole and up to date on its first frame, then reloads in place. A
+// swipe cannot wait, WebKit shows its page at its next paint: the page shows what it showed last.
+export interface PageData<T, K> {
+  use: (key: () => K) => Resource<T>; // in the page's setup
+  prefetch: (key: K) => Promise<void>; // in its route guards
 }
 
 // Loads data for the current key, then reloads it in place on every live change. The previous data
@@ -62,4 +75,30 @@ export function useResource<T>(
   watch(revision, () => void reload());
 
   return { data, error, notFound, loading, reload };
+}
+
+// `K` is null for a page that loads the same thing whatever its address.
+export function pageData<T, K = null>(load: (key: K) => Promise<T>): PageData<T, K> {
+  const kept = new Kept<T>();
+  return {
+    use: (key) => useResource(() => load(key()), key, kept),
+    prefetch: async (key) => {
+      if (swiping()) return;
+      const loading = load(key).then(
+        (value) => void kept.set(key, value),
+        () => undefined,
+      );
+      await Promise.race([loading, sleep(MAX_WAIT_MS)]);
+    },
+  };
+}
+
+// The data of the pages shown last, the one shown longest ago dropped first.
+class Kept<T> extends Map<unknown, T> {
+  override set(key: unknown, value: T): this {
+    this.delete(key);
+    super.set(key, value);
+    if (this.size > KEPT_PAGES) this.delete(this.keys().next().value);
+    return this;
+  }
 }

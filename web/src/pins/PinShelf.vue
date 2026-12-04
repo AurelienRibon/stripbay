@@ -4,24 +4,18 @@ import { computed, ref } from 'vue';
 import type { App, Pin } from '../../../src/core/types';
 import { useOverlay } from '../composables/overlay';
 import { holdPage } from '../composables/pageReady';
-import { useResource } from '../composables/resource';
-import { fetchPins } from '../lib/api';
 import { isMedia, type ViewerItem } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
 import PinCard from './PinCard.vue';
-import { removePin } from './pinning';
+import { appPins, removePin } from './pinning';
 import UnpinDialog from './UnpinDialog.vue';
 
 // The artifacts kept on the page of the app, the latest first: hidden while there are none. They open as in a
 // ticket, in overlays the address holds (?report=<pin id>, ?media=<pin id>).
 const props = defineProps<{ app: App }>();
 
-const pins = useResource(
-  () => fetchPins(props.app.key),
-  () => props.app.key,
-  shownPins,
-);
+const pins = appPins.use(() => props.app.key);
 holdPage(() => !pins.loading.value);
 const list = computed(() => pins.data.value ?? []);
 
@@ -55,9 +49,6 @@ async function confirmUnpin(): Promise<void> {
 </script>
 
 <script lang="ts">
-// The pins each app showed last: its shelf comes back whole, then reloads in place.
-const shownPins = new Map<unknown, Pin[]>();
-
 function viewerItem(pin: Pin): ViewerItem {
   return {
     id: String(pin.id),

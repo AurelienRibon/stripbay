@@ -6,7 +6,7 @@ import type { JournalEntry } from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
 import { holdPage } from '../composables/pageReady';
 import { hidePrivate, visibleAppOfTicketId } from '../composables/privacy';
-import { useResource } from '../composables/resource';
+import { pageData } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import BackgroundLoops from '../journal/BackgroundLoops.vue';
 import JournalRow from '../journal/JournalRow.vue';
@@ -25,7 +25,8 @@ const litFor = `${LIT_MS}ms`;
 
 usePageTitle(() => 'Journal');
 
-const journal = useResource(fetchJournal);
+defineOptions({ beforeRouteEnter: () => journalData.prefetch(null) });
+const journal = journalData.use(() => null);
 holdPage(() => !journal.loading.value);
 const poll = setInterval(() => void journal.reload(), POLL_MS);
 onBeforeUnmount(() => clearInterval(poll));
@@ -92,6 +93,10 @@ function isShown(entry: JournalEntry): boolean {
 function lineKey(line: JournalLine): string {
   return 'entry' in line ? String(line.entry.id) : `day ${line.heading}`;
 }
+</script>
+
+<script lang="ts">
+const journalData = pageData(fetchJournal);
 </script>
 
 <template>
