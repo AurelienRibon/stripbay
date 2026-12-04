@@ -61,6 +61,7 @@ docket doctor     # what else the machine needs: Claude Code, gh
 | `docket status <id> <status> [--note]`                           | Set the status                                        |
 | `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields, `--start-at <time>\|none` too            |
 | `docket comment <id> "<text>"`                                   | Comment on the timeline                               |
+| `docket pin <id> <artifact>...`                                  | Keep artifacts of a ticket on the page of its app     |
 | `docket rm <id> --yes`                                           | Delete a ticket and its artifacts                     |
 | `docket serve [--port n]`                                        | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
 | `docket open [<id>\|<app>]`                                      | Open the UI in Docket.app, starting the server if off |
@@ -308,6 +309,7 @@ the tools said, with Copy output. Beside it, the loops the server runs and when 
 $DOCKET_HOME (default ~/.docket)
 ├── docket.db                     SQLite: apps, tickets, events, artifacts, sessions, pull requests, journal
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
+├── pins/<app>/<file>             copies of the artifacts pinned to the page of an app, under their own name
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
 ├── server.log                    output of the server started by `docket open`
 ├── desktop-app.sha256            what Docket.app was built from, the app is in ~/Applications
@@ -321,19 +323,19 @@ $DOCKET_HOME (default ~/.docket)
 
 The server writes a backup when it starts, then once a day while it runs (`VACUUM INTO`, consistent even during
 writes). To restore one, stop the server and copy it over `docket.db` (remove `docket.db-wal` and `docket.db-shm`).
-Artifact files are not in the snapshots.
+Artifact and pin files are not in the snapshots.
 
 ## Web UI
 
 `docket serve` and `docket open` serve the UI from `web/dist`: build it once with `bun run build:web`.
 
-| Page     | Path        | What it is for                                                    |
-| -------- | ----------- | ----------------------------------------------------------------- |
-| Overview | `/`         | Questions to answer, work to review, merges that failed, activity |
-| Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step |
-| App      | `/a/<key>`  | Tickets of one app by status, quick add, filters                  |
-| Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action   |
-| Settings | `/settings` | Anthropic API key, terminal, voice dictation model and keys       |
+| Page     | Path        | What it is for                                                     |
+| -------- | ----------- | ------------------------------------------------------------------ |
+| Overview | `/`         | Questions to answer, work to review, merges that failed, activity  |
+| Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step  |
+| App      | `/a/<key>`  | Pinned artifacts, tickets of one app by status, quick add, filters |
+| Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action    |
+| Settings | `/settings` | Anthropic API key, terminal, voice dictation model and keys        |
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
@@ -349,6 +351,12 @@ what they may do without asking included ("You may deploy to staging with `bun r
   in a terminal only reads them, and what auto mode always blocks stays blocked.
 
 They are set from the UI only, so that no agent grants itself a permission with the CLI.
+
+Any artifact of a ticket (a report, a screenshot, a video, a file, a link) pins to the page of its app, from its pin
+in the timeline or from the report viewer, to be found again there: a row of cards above the tickets, the latest
+first. Pinning copies it to `pins/<app>/`, so it outlives its ticket. Unpinning, from the card or from the ticket,
+asks first, then deletes that copy; the original stays in its ticket. An agent pins one when asked, with
+`docket pin <id> <artifact>`, and never unpins.
 
 Tickets are created with the quick add bar, on an app's page or in a popup from anywhere (`c`, or New ticket in
 the sidebar, and `d` or Dictate ticket to open it recording). It takes a few words typed in a hurry: the ticket is
@@ -490,7 +498,7 @@ DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_GH
   DOCKET_CLAUDE=$PWD/scripts/demo/claude.ts \
   DOCKET_SELF_UPDATE=off DOCKET_NOTIFY=off DOCKET_PORT=7879 docket serve   # only the real server follows main
                                                                            # and notifies
-DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api and /artifacts
+DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api, /artifacts, /pins
                                                          # (DOCKET_PORT is required: never 7878 by accident)
 ```
 
@@ -505,7 +513,7 @@ there, the session it shows as running is a file, and Stop removes it. In the ch
 would have been told, and changes nothing.
 
 Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,
-`?media=<artifact id>`, `?report=<artifact id>`, `?chat=1` opens the chat, and `?theme=dark` forces a theme for one
+`?media=<artifact id>`, `?report=<artifact id>` (a pin id on the page of an app), `?chat=1` opens the chat, and `?theme=dark` forces a theme for one
 page load.
 
 Layout: `src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per

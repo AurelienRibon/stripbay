@@ -20,6 +20,7 @@ import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { fetchTickets } from '../lib/api';
 import { TYPE_META, TYPES } from '../lib/meta';
+import PinShelf from '../pins/PinShelf.vue';
 
 const props = defineProps<{ appKey: string }>();
 
@@ -131,6 +132,7 @@ function plural(type: TicketType): string {
         </div>
       </header>
 
+      <PinShelf v-if="app" :app="app" />
       <QuickAdd :app-key="appKey" />
 
       <div class="filters">

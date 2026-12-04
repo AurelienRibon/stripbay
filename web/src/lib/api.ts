@@ -18,6 +18,7 @@ import type {
   LiveSession,
   NewApp,
   NewTicket,
+  Pin,
   PrBrief,
   RequestVerdict,
   SessionActivity,
@@ -153,6 +154,21 @@ export function fetchTicketBrief(id: string): Promise<TicketBrief> {
 // Every ticket of the app, newest first.
 export function fetchAppBriefs(key: string): Promise<TicketBrief[]> {
   return request('GET', `/api/apps/${encodeURIComponent(key)}/briefs`);
+}
+
+// The artifacts kept on the page of the app, the latest first.
+export function fetchPins(key: string): Promise<Pin[]> {
+  return request('GET', `/api/apps/${encodeURIComponent(key)}/pins`);
+}
+
+// Copies the artifact to the page of its app, or returns its pin when it has one.
+export function pinArtifact(artifactId: number): Promise<Pin> {
+  return request('POST', `/api/artifacts/${artifactId}/pin`);
+}
+
+// Deletes the pin and its copy, the original stays in its ticket.
+export function unpin(pinId: number): Promise<{ ok: boolean }> {
+  return request('DELETE', `/api/pins/${pinId}`);
 }
 
 export function fetchEventBrief(id: number): Promise<EventBrief> {

@@ -119,6 +119,7 @@ Images, videos and HTML reports open inline in the UI.
   how when it has a way, else start its dev server detached.
 - A long analysis: a standalone HTML report, attached, with a short body. Video only when motion is the point.
 - Never secrets, dumps of the codebase or files over a few MB.
+- The user wants one kept on the page of the app: `docket pin <id> <artifact name>`, the name `docket show` prints.
 
 Also: `docket show <id> [--events all]`, `docket list <app>`, `docket comment <id> "<text>"`,
 `docket status <id> <status>`, `docket edit <id> ...`.

@@ -21,6 +21,7 @@ import { usePageTitle } from '../composables/title';
 import { attempt } from '../composables/toast';
 import { addEntry, fetchTicket, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
+import PinToggle from '../pins/PinToggle.vue';
 import { provideAgentTicker } from '../ticket/agentTicker';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
 import { awaitedEvent } from '../ticket/awaitedEvent';
@@ -229,7 +230,11 @@ function openArtifact(artifact: Artifact): void {
         @close="mediaOverlay.close()"
         @show="mediaOverlay.open($event)"
       />
-      <ReportViewer :report="report" @close="reportOverlay.close()" />
+      <ReportViewer :report="report" @close="reportOverlay.close()">
+        <template v-if="report" #actions>
+          <PinToggle :artifact="report" labelled class="btn btn-sm btn-ghost" />
+        </template>
+      </ReportViewer>
     </template>
   </div>
 </template>
