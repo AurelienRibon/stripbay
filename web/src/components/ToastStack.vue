@@ -140,7 +140,8 @@ function staying(box: HTMLElement): number {
 
 /* The island's look, in coats rather than on its box, so that lib/island.ts changes its shape with transforms only:
    each coat is the union of a disc at each corner and two bars between them, reaching --outset past the island's
-   edge. Its shadows are box-shadows of the island (spread, offset, blur), its ring one of a pixel. */
+   edge. The shadows and the ring stand for box-shadows: --outset is their spread, translate their offset, and the
+   blur half their blur radius. */
 .skin {
   position: absolute;
   inset: 0;
