@@ -13,11 +13,14 @@ import { awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
 import { awaitedEvent } from './awaitedEvent';
 import { foldAway } from './fold';
+import { inReplyTo } from './inReplyTo';
+import InReplyTo from './InReplyTo.vue';
 import MergeStatus from './MergeStatus.vue';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
 // or see why an approved pull request is not merged yet. Renders nothing otherwise.
-// The question or summary reads here as in the timeline: title, body and artifacts.
+// The question or summary reads here as in the timeline: title, body and artifacts, under what it answers when the
+// agent was asked something since it last handed the ticket over.
 // Approving or cancelling ends the visit: back to the list the owner came from, for the next ticket. Approval
 // waits until the list is on screen, for the owner to see the ticket move.
 // Answering or sending back keeps the owner on the ticket: the banner folds away rather than vanishing.
@@ -27,6 +30,7 @@ const leave = useLeaveTicket();
 
 const blocked = computed(() => props.ticket.status === 'blocked');
 const pivot = computed(() => awaitedEvent(props.ticket));
+const asked = computed(() => (pivot.value ? inReplyTo(props.ticket, pivot.value) : []));
 const merging = computed(() => awaitingMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
 const blockers = computed(() => merging.value.filter((pr) => pr.mergeBlocker !== null));
 const stuck = computed(() => blockers.value.some((pr) => pr.fixingSince === null));
@@ -62,6 +66,7 @@ const merge = computed(() => {
       </header>
 
       <template v-if="pivot">
+        <InReplyTo v-if="asked.length" :events="asked" />
         <p v-if="blocked" class="title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
         <a v-else :href="`#e-${pivot.id}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
         <MarkdownView v-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small class="body" />

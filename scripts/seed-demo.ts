@@ -5,8 +5,9 @@ import { setAgentPresets } from '../src/core/agent-presets';
 import { createApp } from '../src/core/apps';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
-import { USER, type AgentCaller, type Caller } from '../src/core/context';
+import { DOCKET, USER, type AgentCaller, type Caller } from '../src/core/context';
 import { nowIso, openStore, type Store } from '../src/core/db';
+import { insertEvent } from '../src/core/events';
 import { addEntry } from '../src/core/journal';
 import type { LiveMap } from '../src/core/live';
 import { syncPrs } from '../src/core/pr-sync';
@@ -124,6 +125,8 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
   else if (step.do === 'pr') linkPr(store, id, step.url, agent(step.by), nowIso());
   else if (step.do === 'handle') handleLastRequest(store, id, step);
   else if (step.do === 'denied') requestDeniedCommand(store, step);
+  else if (step.do === 'news')
+    insertEvent(store, id, { kind: 'system', title: step.title, body: step.url }, DOCKET, nowIso());
   else {
     const attachments: Attachment[] = [
       ...(step.files ?? []).map(([name, caption]): Attachment => ({ type: 'file', path: asset(name), caption })),
