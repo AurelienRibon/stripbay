@@ -72,7 +72,7 @@ const stuckMerges = computed(
 // The list on screen glides to the groups above rather than jumping. It waits for the app: the Merging group
 // depends on it.
 const list = ref<HTMLElement | null>(null);
-const { scene, open, ticketOf, toggleFold } = useGlide(
+const { scene, open, ticketOf, toggleFold, showMore } = useGlide(
   {
     groups: () => (app.value && tickets.data.value ? groups.value : undefined),
     context: () => [props.appKey, typeFilter.value, textFilter.value].join('\n'),
@@ -188,6 +188,7 @@ function plural(type: TicketType): string {
               :note="group.key === 'merging' && stuckMerges ? `${stuckMerges} stuck` : undefined"
               :calls="callsByGroup.get(group.key)"
               @toggle="toggleFold"
+              @more="showMore(group.key)"
             />
           </TransitionGroup>
           <FlightLayer :flights="scene.flights" :ticket-of="ticketOf" />

@@ -15,9 +15,11 @@ export interface Scene {
 export interface SceneGroup {
   key: GroupKey;
   count: number; // ticks as rows land and lift off, not as soon as the data changes
+  more: number; // the tickets in the Show more button below its rows: opens a place as a row heads there
   slots: Slot[];
   aim: Tone | null; // a row is on its way into the folded header
   glow: Beat | null; // the folded header just took a row in
+  moreGlow: Beat | null; // the Show more button just took a row in
   ping: Beat | null; // a row just landed: the icon rings
   bump: Beat | null; // the count jumps
 }
@@ -57,21 +59,24 @@ export interface Beat {
 }
 
 const TINT_FADE_MS = 2400; // as long as the tint-out animation of StatusGroup.vue
-const BEAT_MS = { glow: 1900, ping: 1200, bump: 820 }; // as long as their animations in StatusGroup.vue
+const BEAT_MS = { glow: 1900, moreGlow: 1900, ping: 1200, bump: 820 }; // as long as their animations in StatusGroup.vue
 
 // `keys`: the keys of rows already on screen, which they keep.
 export function newGroup(
   key: GroupKey,
   count: number,
+  more: number,
   ids: string[],
   keys: ReadonlyMap<string, string> = new Map(),
 ): SceneGroup {
   return reactive({
     key,
     count,
+    more,
     slots: ids.map((id) => newSlot(id, 'row', undefined, keys.get(id))),
     aim: null,
     glow: null,
+    moreGlow: null,
     ping: null,
     bump: null,
   });
@@ -98,7 +103,7 @@ export function groupOfScene(scene: Scene, key: GroupKey): SceneGroup | undefine
 export function ensureGroup(scene: Scene, key: GroupKey): SceneGroup {
   const found = groupOfScene(scene, key);
   if (found) return found;
-  const group = newGroup(key, 0, []);
+  const group = newGroup(key, 0, 0, []);
   const index = scene.groups.findIndex((other) => rank(other.key) > rank(key));
   scene.groups.splice(index === -1 ? scene.groups.length : index, 0, group);
   return group;
@@ -155,7 +160,7 @@ export function fadeTint(slot: Slot, hold: number): void {
 }
 
 // The class of an effect is removed once played: an element moved in the page would replay it.
-export function beat(group: SceneGroup, kind: 'glow' | 'ping' | 'bump', tone: Tone): void {
+export function beat(group: SceneGroup, kind: keyof typeof BEAT_MS, tone: Tone): void {
   const next = { tone, round: (group[kind]?.round ?? 0) + 1 };
   group[kind] = next;
   setTimeout(() => {

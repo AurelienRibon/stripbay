@@ -5,10 +5,13 @@ import type { GroupKey } from './groups';
 
 export interface Spot {
   group: GroupKey;
-  row: boolean; // false: folded into the header of its group
+  at: SpotAt;
   words: string; // priority, title, description: the row flashes when they change
   stuck: boolean; // its merge waits for the owner
 }
+
+// A row; folded into the header of its group; past the rows its group shows, in its Show more button.
+export type SpotAt = 'row' | 'head' | 'more';
 
 export type Placement = ReadonlyMap<string, Spot>;
 
@@ -19,7 +22,7 @@ export interface Move {
 }
 
 export interface Diff {
-  moves: Move[]; // to another group, or folded into its header or out of it (outOfOrder: inside its group)
+  moves: Move[]; // to another group, into its header or its Show more button or out (outOfOrder: inside it)
   enters: { id: string; to: Spot }[]; // new in the list
   exits: { id: string; from: Spot }[]; // gone from it
   edits: string[]; // same place, new words
@@ -31,12 +34,26 @@ export function diffPlacements(before: Placement, after: Placement): Diff {
   for (const [id, to] of after) {
     const from = before.get(id);
     if (!from) diff.enters.push({ id, to });
-    else if (from.group !== to.group || from.row !== to.row) diff.moves.push({ id, from, to });
+    else if (from.group !== to.group || from.at !== to.at) diff.moves.push({ id, from, to });
     else if (to.stuck && !from.stuck) diff.stuck.push(id);
     else if (from.words !== to.words) diff.edits.push(id);
   }
   for (const [id, from] of before) if (!after.has(id)) diff.exits.push({ id, from });
   return diff;
+}
+
+// Where the tickets of a group sit, in its order: rows up to its page, the rest in its Show more button.
+// Folded, its header takes in all but the tickets it keeps in sight.
+export function placeRows<T>(items: T[], page: number, folded: boolean, inSight: (item: T) => boolean): [T, SpotAt][] {
+  let rows = 0;
+  return items.map((item) => [item, placeOne(item)]);
+
+  function placeOne(item: T): SpotAt {
+    if (folded && !inSight(item)) return 'head';
+    if (rows >= page) return folded ? 'head' : 'more';
+    rows++;
+    return 'row';
+  }
 }
 
 // Docket merged the pull requests of an approved ticket: it says so in place before it leaves.
