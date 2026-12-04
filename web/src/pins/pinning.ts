@@ -1,7 +1,11 @@
 import type { Artifact, Pin } from '../../../src/core/types';
 import { requestRefresh } from '../composables/live';
+import { pageData } from '../composables/resource';
 import { attempt, showToast } from '../composables/toast';
-import { pinArtifact, unpin } from '../lib/api';
+import { fetchPins, pinArtifact, unpin } from '../lib/api';
+
+// The pins on the page of each app, by its key.
+export const appPins = pageData(fetchPins);
 
 // Pins the artifact to the page of its app. The toast says where it went, and takes the owner there.
 export async function pinToApp(artifact: Artifact, appName: string): Promise<Pin | null> {

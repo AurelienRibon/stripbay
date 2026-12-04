@@ -37,6 +37,12 @@ export function installPageTransitions(router: Router): void {
   });
 }
 
+// The Back or Forward under way is one the browser animates itself: the page it goes to shows at once, it waits for
+// nothing.
+export function swiping(): boolean {
+  return swiped;
+}
+
 // Resolves once the page transition under way, if any, is over: what a navigation starts plays after it.
 export async function transitionEnd(): Promise<void> {
   await current?.finished.catch(() => undefined);

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter, type RouteLocationNormalized } from 'vue-router';
 import type { Artifact, TicketPatch } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
 import EntryComposer from '../components/EntryComposer.vue';
@@ -17,7 +17,7 @@ import { useLeaveTicket } from '../composables/leave';
 import { holdPage } from '../composables/pageReady';
 import { useLanded } from '../composables/pageTransition';
 import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
-import { useResource } from '../composables/resource';
+import { pageData } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { attempt } from '../composables/toast';
 import { addEntry, fetchTicket, updateTicket } from '../lib/api';
@@ -44,10 +44,9 @@ const props = defineProps<{ ticketId: string }>();
 
 const COMMENT = 'Comment'; // the label of the comment box, which keeps its draft under it (EntryComposer)
 
-const detail = useResource(
-  () => fetchTicket(props.ticketId),
-  () => props.ticketId,
-);
+defineOptions({ beforeRouteEnter: prefetch, beforeRouteUpdate: prefetch });
+
+const detail = ticketData.use(() => props.ticketId);
 // A ticket of a hidden private app reads as missing, once the apps tell which ones are private.
 const ticket = computed(() => (detail.data.value && isVisible(detail.data.value) ? detail.data.value : undefined));
 const missing = computed(
@@ -121,6 +120,14 @@ function openArtifact(artifact: Artifact): void {
   if (isMedia(artifact)) mediaOverlay.open(String(artifact.id));
   else if (artifact.kind === 'html') reportOverlay.open(String(artifact.id));
   else window.open(artifact.url, '_blank', 'noopener');
+}
+</script>
+
+<script lang="ts">
+const ticketData = pageData(fetchTicket);
+
+function prefetch(to: RouteLocationNormalized): Promise<void> {
+  return ticketData.prefetch(String(to.params.ticketId));
 }
 </script>
 

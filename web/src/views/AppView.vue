@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Pencil, Search } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import type { RouteLocationNormalized } from 'vue-router';
 import type { TicketSummary, TicketType } from '../../../src/core/types';
 import QuickAdd from '../components/QuickAdd.vue';
 import DeleteApp from '../app/DeleteApp.vue';
@@ -16,19 +17,19 @@ import { apps, openCount, stuckCount, ticketCount } from '../composables/apps';
 import { useOverlay } from '../composables/overlay';
 import { holdPage } from '../composables/pageReady';
 import { visibleAppsByKey } from '../composables/privacy';
-import { useResource } from '../composables/resource';
+import { pageData } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { fetchTickets } from '../lib/api';
 import { TYPE_META, TYPES } from '../lib/meta';
+import { appPins } from '../pins/pinning';
 import PinShelf from '../pins/PinShelf.vue';
 
 const props = defineProps<{ appKey: string }>();
+// The navigation waits for the tickets and pins (pageData). Another app keeps this page: its list, already whole,
+// replaces the one on screen in place and glides from it.
+defineOptions({ beforeRouteEnter: prefetch, beforeRouteUpdate: prefetch });
 
-const tickets = useResource(
-  () => fetchTickets({ app: props.appKey }),
-  () => props.appKey,
-  shownTickets,
-);
+const tickets = appTickets.use(() => props.appKey);
 // A hidden private app reads as unknown, and its tickets wait until the app shows.
 const app = computed(() => visibleAppsByKey.value.get(props.appKey));
 usePageTitle(() => app.value?.name ?? props.appKey);
@@ -90,8 +91,7 @@ function clearFilters(): void {
 </script>
 
 <script lang="ts">
-// The tickets each app showed last: its list comes back whole, then reloads in place.
-const shownTickets = new Map<unknown, TicketSummary[]>();
+const appTickets = pageData((app: string) => fetchTickets({ app }));
 
 const TYPE_FILTERS: { value: TicketType | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -106,6 +106,11 @@ function matchesText(ticket: TicketSummary, text: string): boolean {
 
 function plural(type: TicketType): string {
   return `${TYPE_META[type].label}s`;
+}
+
+async function prefetch(to: RouteLocationNormalized): Promise<void> {
+  const app = String(to.params.appKey);
+  await Promise.all([appTickets.prefetch(app), appPins.prefetch(app)]);
 }
 </script>
 
