@@ -264,7 +264,7 @@ dd {
   scale: 1.35;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .figures {
     grid-template-columns: minmax(0, 1fr);
   }
