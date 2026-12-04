@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Pencil, Search } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import { onBeforeRouteUpdate } from 'vue-router';
 import type { TicketSummary, TicketType } from '../../../src/core/types';
 import QuickAdd from '../components/QuickAdd.vue';
 import DeleteApp from '../app/DeleteApp.vue';
@@ -14,12 +15,13 @@ import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
 import { apps, openCount, stuckCount, ticketCount } from '../composables/apps';
 import { useOverlay } from '../composables/overlay';
-import { holdPage } from '../composables/pageReady';
+import { holdPage, MAX_WAIT_MS } from '../composables/pageReady';
 import { visibleAppsByKey } from '../composables/privacy';
 import { useResource } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { fetchTickets } from '../lib/api';
 import { TYPE_META, TYPES } from '../lib/meta';
+import { sleep } from '../lib/time';
 import PinShelf from '../pins/PinShelf.vue';
 
 const props = defineProps<{ appKey: string }>();
@@ -29,6 +31,9 @@ const tickets = useResource(
   () => props.appKey,
   shownTickets,
 );
+// Another app keeps this page: its tickets are fetched before the switch, so its list replaces the one on screen
+// in place and glides from it. Shown after skeletons, it would be a new list, which appears without motion.
+onBeforeRouteUpdate((to) => preloadTickets(String(to.params.appKey)));
 // A hidden private app reads as unknown, and its tickets wait until the app shows.
 const app = computed(() => visibleAppsByKey.value.get(props.appKey));
 usePageTitle(() => app.value?.name ?? props.appKey);
@@ -90,7 +95,8 @@ function clearFilters(): void {
 </script>
 
 <script lang="ts">
-// The tickets each app showed last: its list comes back whole, then reloads in place.
+// The tickets each app showed last, or fetched just before it first shows: its list comes whole, then reloads in
+// place.
 const shownTickets = new Map<unknown, TicketSummary[]>();
 
 const TYPE_FILTERS: { value: TicketType | 'all'; label: string }[] = [
@@ -106,6 +112,13 @@ function matchesText(ticket: TicketSummary, text: string): boolean {
 
 function plural(type: TicketType): string {
   return `${TYPE_META[type].label}s`;
+}
+
+// No longer than a page waits for its data: a slow server still gets its skeletons.
+async function preloadTickets(appKey: string): Promise<void> {
+  if (shownTickets.has(appKey)) return;
+  const loaded = await Promise.race([fetchTickets({ app: appKey }).catch(() => undefined), sleep(MAX_WAIT_MS)]);
+  if (loaded) shownTickets.set(appKey, loaded);
 }
 </script>
 

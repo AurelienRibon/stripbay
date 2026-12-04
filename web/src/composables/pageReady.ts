@@ -4,7 +4,7 @@ import { computed, onScopeDispose, shallowReactive, watch } from 'vue';
 // appears whole, rather than as skeletons that fill in a moment later. Never longer than MAX_WAIT_MS: a slow
 // server still gets its skeletons.
 
-const MAX_WAIT_MS = 300;
+export const MAX_WAIT_MS = 300;
 
 const pages = shallowReactive(new Set<() => boolean>());
 const allReady = computed(() => [...pages].every((ready) => ready()));
