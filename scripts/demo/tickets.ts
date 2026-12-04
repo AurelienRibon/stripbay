@@ -50,6 +50,8 @@ export type Step =
   | { do: 'handle'; by?: string; note?: string; verdict?: RequestVerdict }
   // Auto mode refused the session that command, and a language model explained it to the owner.
   | { do: 'denied'; by: string; command: string; reason: string; explanation: CallExplanation }
+  // What Docket read on a pull request and journals by itself: "PR #12: conflict with its base branch".
+  | { do: 'news'; title: string; url: string }
   | {
       do: 'log';
       kind: Exclude<EventKind, 'system'>;
@@ -372,6 +374,9 @@ export const DEMO_TICKETS: DemoTicket[] = [
         by: 'stoic-android',
         title: "Passage à expo-notifications 0.31, test du parcours d'autorisation en cours",
       },
+      comment(
+        "Dès que c'est corrigé, envoie un build de préversion à la QA : ils attendent pour valider la 2.4.1 avant ce soir.",
+      ),
       {
         do: 'denied',
         by: 'stoic-android',
@@ -895,6 +900,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
         by: 'card-export',
         title: 'Prices are exported in EUR with 2 decimals, whatever the display currency',
       },
+      { do: 'pr', url: 'https://github.com/cardslot/app/pull/88', by: 'card-export' },
       {
         do: 'log',
         kind: 'summary',
@@ -902,7 +908,40 @@ export const DEMO_TICKETS: DemoTicket[] = [
         title: 'Collections export to CSV and JSON from the settings screen',
         body: 'Sample export attached. Columns follow the import format, so an export can be re-imported.',
         files: [['export.csv', 'Sample export, 4 cards']],
-        links: [['https://github.com/cardslot/app/pull/88', 'PR #88']],
+      },
+      comment(
+        "Ça marche, mais dans Excel en français les prix arrivent avec un point au lieu d'une virgule, donc il les lit comme du texte et on ne peut pas faire de somme.",
+        "Mets le séparateur qui va avec la langue du téléphone. Et tant que tu y es, ajoute la date d'achat de chaque carte : les collectionneurs la demandent tout le temps pour suivre la valeur de leur collection. Juste la date, pas l'heure.",
+      ),
+      status('doing'),
+      claim('card-export'),
+      { do: 'news', title: 'PR #88: conflict with its base branch', url: 'https://github.com/cardslot/app/pull/88' },
+      {
+        do: 'log',
+        kind: 'comment',
+        by: 'card-scan',
+        title: 'Heads-up from the holo glare fix: each card now has a `scan_confidence` (0 to 1).',
+        body: 'Worth exporting: collectors could spot the prices read from a doubtful scan.',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'card-export',
+        title: 'Rebased on main, the conflict in the card columns solved',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'card-export',
+        title: 'The CSV follows the phone language: semicolons and decimal commas in French',
+      },
+      {
+        do: 'log',
+        kind: 'summary',
+        by: 'card-export',
+        title: 'The CSV opens right in Excel in every language, with purchase date and scan confidence',
+        body: '- **Separators**: semicolon and decimal comma when the phone is in French or German, comma and dot otherwise.\n- **New columns**: `purchased_on` (date only) and `scan_confidence`.\n\n**Verified**: opened in Excel FR and EN, sums work. Re-import of an export still passes.',
+        files: [['export.csv', 'Sample export, 4 cards']],
       },
     ],
   },

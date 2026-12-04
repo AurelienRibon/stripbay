@@ -33,6 +33,7 @@ export const DEMO_PRS: Record<string, PrSnapshot> = {
     title: 'Store lease dates as plain dates',
     mergeable: 'conflicting',
   },
+  'https://github.com/cardslot/app/pull/88': { ...NEW_PR, title: 'Collection export to CSV and JSON' },
   'https://github.com/artizap/api/pull/88': { ...NEW_PR, title: 'Laravel 12', checks: 'pending' },
   'https://github.com/artizap/web/pull/92': {
     ...NEW_PR,
