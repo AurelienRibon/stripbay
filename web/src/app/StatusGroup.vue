@@ -255,20 +255,30 @@ function beatClass(name: string, beat: Beat | null): string[] {
   border: 1.5px dashed var(--line-strong);
 }
 
-/* A row that moved wears the color of where it went, holds it so the eye finds it, then lets it fade. */
+/* A row that moved wears the color of where it went, holds it so the eye finds it, then lets it fade. The color
+   lies on a layer of its own, behind the row, that only fades: the row is not painted again meanwhile. */
 .tinted {
-  background: var(--tone-soft);
-  box-shadow: inset 3px 0 0 var(--tone);
+  isolation: isolate;
 }
 
-.tinted.fading {
+.tinted::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--tone-soft);
+  box-shadow: inset 3px 0 0 var(--tone);
+  pointer-events: none;
+}
+
+.tinted.fading::after {
   animation: tint-out 2400ms ease-in var(--hold) forwards;
 }
 
 @keyframes tint-out {
   to {
-    background-color: transparent;
-    box-shadow: inset 3px 0 0 transparent;
+    opacity: 0;
   }
 }
 

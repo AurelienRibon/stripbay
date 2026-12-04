@@ -161,14 +161,40 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
   margin-top: var(--s3);
 }
 
-.fresh :deep(.content) {
+/* The light of an entry, for the moment it is lit: when it comes in live, or when a link lands on it
+   (revealEvent.ts). A tint under its text and a ring around it, on a layer of its own whose opacity only fades. */
+.entry > :deep(.content),
+.system {
+  position: relative;
+  isolation: isolate;
+}
+
+.entry > :deep(.content)::after,
+.system::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 6px var(--accent-soft);
+  opacity: 0;
+}
+
+/* The panels (TimelineEntry.vue) keep their 1px border in sight: the light covers it and draws it again, its ring
+   starting outside it. */
+:is(.kind-summary, .kind-question, .calling) > :deep(.content)::after {
+  inset: -1px;
+  border: inherit;
+}
+
+.fresh > :deep(.content)::after {
   animation: fresh 2.6s var(--ease-out);
 }
 
 @keyframes fresh {
   from {
-    box-shadow: 0 0 0 6px var(--accent-soft);
-    background-color: var(--accent-soft);
+    opacity: 1;
   }
 }
 </style>

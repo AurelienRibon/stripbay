@@ -2,7 +2,7 @@ import { nextTick, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } 
 import type { TicketSummary } from '../../../src/core/types';
 import type { Tone } from '../lib/meta';
 import { sleep } from '../lib/time';
-import { leadOrder, placeFlyer } from './flight';
+import { holdFlyer, leadOrder, steer, type Trip } from './flight';
 import { GROUP_BY_KEY, GROUPS, type GroupKey } from './groups';
 import {
   diffPlacements,
@@ -245,14 +245,16 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
     return new Promise((resolve) => {
       const start = performance.now();
       const airborne = new Set(order);
+      const trips = new Map<Flight, Trip | undefined>();
       const frame = (now: number): void => {
         if (!alive(s)) return resolve();
         order.forEach((flight, index) => {
           if (!airborne.has(flight)) return;
-          const progress = Math.min(1, (now - start - MS.open - index * MS.stagger) / MS.travel);
-          if (progress > 0 && !flight.lifted) liftOff(s, flight);
-          placeFlyer(element, flight, Math.max(0, progress));
-          if (progress < 1) return;
+          const liftAt = start + MS.open + index * MS.stagger;
+          if (now < liftAt) return holdFlyer(element, flight);
+          if (!flight.lifted) liftOff(s, flight);
+          trips.set(flight, steer(element, flight, trips.get(flight), liftAt, MS.travel, now));
+          if (now < liftAt + MS.travel) return;
           airborne.delete(flight);
           land(s, flight);
         });
