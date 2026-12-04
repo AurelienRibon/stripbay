@@ -20,15 +20,19 @@ const MAX_WAIT_MS = 600; // a navigation that never lands does not freeze the sc
 
 let current: ViewTransition | null = null;
 let ticketAtTop = false; // `current` brings a ticket in at its top
+let swiped = false; // the browser animated the Back or Forward under way itself
 
 export function installPageTransitions(router: Router): void {
-  // A Back or Forward the browser animated itself (a swipe) keeps the cut. Its popstate comes once the router has
-  // resolved it and the transition has started: that transition makes way.
-  window.addEventListener('popstate', (event) => {
-    if (event.hasUAVisualTransition) current?.skipTransition();
+  // A Back or Forward the browser animated itself (a swipe) keeps the cut, made at once: WebKit lifts its picture
+  // of the page swiped to at its next paint, which must show that page already. Its navigate event comes before
+  // the popstate the router goes by.
+  window.navigation?.addEventListener('navigate', (event) => {
+    swiped = event.hasUAVisualTransition;
+    if (swiped) current?.skipTransition();
   });
   router.beforeResolve((to, from) => {
-    const kind = kindOf(to, from);
+    const kind = swiped ? null : kindOf(to, from);
+    swiped = false;
     if (kind) return new Promise<void>((proceed) => play(router, kind, to, from, proceed));
   });
 }
