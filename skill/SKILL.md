@@ -52,9 +52,12 @@ the claim of step 1 all the same, it prints nothing and listens.
    squash-merges under its title. A branch that already has its PR needs no `--pr`, and neither does a ticket
    with no code changed. Never merge, on GitHub or locally. Only the user sets `done`.
 6. You cannot go on without the user, something only they can decide: `docket blocked <id> "<question>"` (the
-   ticket goes to blocked, you stop). Do not guess on product decisions, do not ask what you can find out.
+   ticket goes to blocked, you stop). Do not guess on product decisions, do not ask what you can find out. A
+   decision that holds back only part of the work: do the rest first, then ask it with `blocked`, never with a
+   `request`. A question lives in one place, the user answers it there.
 7. Only the user can do or allow one thing, and the rest goes on (a command your sandbox refuses, a secret, an
-   access): `docket request <id> "<what you need>" --body "<the exact command or step, and what it unblocks>"`.
+   access; never a decision, see 6):
+   `docket request <id> "<what you need>" --body "<the exact command or step, and what it unblocks>"`.
    The ticket stays yours and calls the user: carry on. Never bury such a request in a `problem` entry. Once you
    no longer need them for it (they allowed it in your session, you found another way):
    `docket request <id> --close <e123> "<what unblocked you>"`. Their answer in the UI comes as their own message
