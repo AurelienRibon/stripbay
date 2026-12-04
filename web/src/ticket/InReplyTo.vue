@@ -23,7 +23,7 @@ const asked = computed(() => inReplyTo(props.ticket, props.handover));
   flex-direction: column;
   gap: 8px;
   margin: 2px 0 4px;
-  padding-bottom: 14px;
+  padding: 0 0 14px;
   border-bottom: 1px solid color-mix(in srgb, var(--tone) 20%, transparent);
   list-style: none;
 }
