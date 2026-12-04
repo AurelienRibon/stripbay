@@ -16,7 +16,7 @@ import TimelineEntry from './TimelineEntry.vue';
 // The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
 // that arrive live are briefly highlighted, and the owner's latest words say which sessions they reached.
 // A ticket in review carries its review actions under its latest summary too, where the owner ends reading it, and
-// a blocked one its answer box under its latest question.
+// a blocked one its answer box under its latest question: framed, unlike those he already answered.
 // A request still calling for the owner carries the way to end it, as in the banner at the top of the ticket.
 // While an agent is at work on the ticket, in doing or not, a ticker at the bottom says what it does now.
 const props = defineProps<{ ticket: TicketDetail }>();
@@ -76,6 +76,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
       </li>
       <TimelineEntry
         :event="row.event"
+        :awaited="row.event.id === awaitedId"
         :delivery="row.delivery"
         :class="{ fresh: fresh.has(row.event.id) }"
         @media="emit('media', $event)"
@@ -183,7 +184,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
 
 /* The panels (TimelineEntry.vue) keep their 1px border in sight: the light covers it and draws it again, its ring
    starting outside it. */
-:is(.kind-summary, .kind-question, .calling) > :deep(.content)::after {
+.framed > :deep(.content)::after {
   inset: -1px;
   border: inherit;
 }
