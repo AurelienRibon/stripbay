@@ -32,9 +32,10 @@ import { isOpen, keepOpen, toggleCall } from './state';
 // it holds what he needs to act without opening the ticket: the agent's question and an answer box, or the
 // summary, its evidence and the review buttons, or the approved pull requests Docket could not merge, or a
 // request of the agent and the way to end it. The color is the app's: the kind of call is a glyph and a word.
-// Three columns: whose it is and why, what it is about, then when, with the ticket's id as the way to it. The
-// title, what is asked and the text under them share one edge. How the ticket got there unfolds on a button of its
-// own, under the one that unfolded the row. `first`: it is at the top of the list.
+// Three columns: whose it is and why, what it is about, then which ticket and since when. The title, what is
+// asked and the text under them share one edge. Unfolded, the pull requests to review join the first column, and
+// the last one stacks the ways out under the button that unfolded the row: how the ticket got there, on demand,
+// and the ticket itself. `first`: it is at the top of the list.
 const props = defineProps<{ call: Call; first: boolean }>();
 
 const router = useRouter();
@@ -48,7 +49,7 @@ const key = computed(() => callKey(props.call));
 const open = computed(() => isOpen(key.value, props.first));
 // What the folded row says of the call, in one line.
 const ask = computed(() => (pivot.value ? requestHeadline(pivot.value) : 'Its pull request could not be merged'));
-const steps = computed(() => backstory(props.call).length);
+const hasContext = computed(() => backstory(props.call).length > 0 || Boolean(ticket.value.body));
 const contextShown = ref(false);
 
 // A row the owner works in stays open when another call takes the top of the list.
@@ -91,6 +92,9 @@ const BODY_LINES = 12;
           <StatusIcon v-else :status="ticket.status" :size="13" />
           {{ mode.label }}
         </span>
+        <template v-if="open && kind === 'review'">
+          <PrBadge v-for="pr in ticket.prs" :key="pr.url" :prs="[pr]" class="pr" />
+        </template>
       </div>
 
       <div class="column">
@@ -104,7 +108,7 @@ const BODY_LINES = 12;
 
       <div class="column side">
         <span class="when">
-          <PrBadge v-if="kind === 'review'" :prs="ticket.prs" class="pr" />
+          <RouterLink :to="`/t/${ticket.id}`" class="id num">{{ ticket.id }}</RouterLink>
           <RelTime :at="waitingSince(call)" />
         </span>
         <button
@@ -117,24 +121,23 @@ const BODY_LINES = 12;
         >
           <ChevronDown aria-hidden="true" />
         </button>
-        <RouterLink :to="`/t/${ticket.id}`" class="action" :aria-label="`Open ${ticket.id}`" @focus="stay">
-          <span class="num">{{ ticket.id }}</span>
-          <ArrowUpRight v-if="open" aria-hidden="true" />
-        </RouterLink>
-        <button
-          v-if="open && (steps || ticket.body)"
-          type="button"
-          class="action"
-          :aria-expanded="contextShown"
-          @focus="stay"
-          @click="contextShown = !contextShown"
-        >
-          <span>
-            Context
-            <span v-if="steps" class="num steps">{{ steps }}</span>
-          </span>
-          <History aria-hidden="true" />
-        </button>
+        <template v-if="open">
+          <button
+            v-if="hasContext"
+            type="button"
+            class="action"
+            :aria-expanded="contextShown"
+            @focus="stay"
+            @click="contextShown = !contextShown"
+          >
+            {{ contextShown ? 'Hide context' : 'Show context' }}
+            <History aria-hidden="true" />
+          </button>
+          <RouterLink :to="`/t/${ticket.id}`" class="action" @focus="stay">
+            Open ticket
+            <ArrowUpRight aria-hidden="true" />
+          </RouterLink>
+        </template>
       </div>
     </header>
 
@@ -314,7 +317,8 @@ const BODY_LINES = 12;
   text-wrap: pretty;
 }
 
-/* When, then the ways out of the row: their words end on one edge, their glyphs stack under the fold button. */
+/* Which ticket and since when, then the ways out of the row: their words end on one edge, their glyphs stack
+   under the fold button. */
 .side {
   grid-template-columns: auto 20px;
   column-gap: 8px;
@@ -330,8 +334,20 @@ const BODY_LINES = 12;
 }
 
 .pr {
+  justify-self: start;
+  padding-left: 7px;
+}
+
+.id {
   position: relative;
   z-index: 1;
+  font-weight: 500;
+}
+
+.id:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* The whole head folds and unfolds the row: the button stretches over it, under the links. */
@@ -404,14 +420,6 @@ const BODY_LINES = 12;
   justify-self: center;
   width: 14px;
   height: 14px;
-}
-
-.steps {
-  margin-left: 2px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-  font-size: var(--text-xs);
 }
 
 /* Under a rule: the head says what is asked, the body is what there is to read and to do about it. */
