@@ -2,7 +2,8 @@
 import { ref } from 'vue';
 import { useOverflow } from '../composables/overflow';
 
-// Rich content cut to its first `lines`, with a button to read the rest. The button only shows when it overflows.
+// Rich content cut to its first `lines`, with a button to read the rest, at the right end like the actions of the
+// rows it sits in. The button only shows when it overflows.
 defineProps<{ lines: number }>();
 
 const box = ref<HTMLElement>();
@@ -29,7 +30,8 @@ const overflows = useOverflow(box, expanded);
 }
 
 .toggle {
-  margin-top: 2px;
+  display: block;
+  margin: 2px 0 0 auto;
   padding: 0;
   border: 0;
   background: none;

@@ -76,6 +76,7 @@ const earlier = computed(() => steps.value.length - shown.value.length);
 }
 
 .earlier {
+  margin-left: auto;
   color: var(--ink-3);
   font-weight: 500;
   letter-spacing: 0;

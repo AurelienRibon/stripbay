@@ -138,7 +138,7 @@ const BODY_LINES = 12;
             Context
             <span v-if="steps" class="num steps">{{ steps }}</span>
           </button>
-          <RouterLink :to="`/t/${ticket.id}`" class="btn btn-sm btn-ghost open-ticket">
+          <RouterLink :to="`/t/${ticket.id}`" class="btn btn-sm btn-ghost">
             Open ticket
             <ArrowUpRight />
           </RouterLink>
@@ -360,10 +360,11 @@ const BODY_LINES = 12;
   overflow-x: auto;
 }
 
+/* Side by side under the button that unfolded the row: the pointer is on that edge already. */
 .links {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 4px;
   margin: 0 -8px;
 }
 
@@ -375,10 +376,6 @@ const BODY_LINES = 12;
 .links .btn:hover,
 .context-toggle[aria-expanded='true'] {
   color: var(--ink);
-}
-
-.open-ticket {
-  margin-left: auto;
 }
 
 .steps {

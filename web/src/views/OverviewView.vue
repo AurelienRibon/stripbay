@@ -112,9 +112,9 @@ function lastMove(ticket: TicketSummary): string {
             </div>
             <template v-if="byAge.older.length">
               <button type="button" class="older" :aria-expanded="olderShown" @click="olderShown = !olderShown">
-                <ChevronDown aria-hidden="true" />
                 <span class="older-count num">{{ byAge.older.length }} waiting for more than 3 days</span>
                 <span v-if="oldest" class="num">the oldest since {{ relativeTime(oldest, now) }}</span>
+                <ChevronDown aria-hidden="true" />
               </button>
               <div v-if="olderShown" class="panel">
                 <NeedsYouItem v-for="call in byAge.older" :key="callKey(call)" :call="call" :first="false" />
@@ -221,16 +221,17 @@ function lastMove(ticket: TicketSummary): string {
   color: var(--ink-2);
 }
 
+/* Its chevron under those of the rows: one edge to unfold anything in the list. */
 .older svg {
   flex: none;
-  width: 15px;
-  height: 15px;
-  rotate: -90deg;
+  width: 16px;
+  height: 16px;
+  margin: 0 2px 0 auto;
   transition: rotate 200ms var(--ease-out);
 }
 
 .older[aria-expanded='true'] svg {
-  rotate: 0deg;
+  rotate: 180deg;
 }
 
 .older-count {
