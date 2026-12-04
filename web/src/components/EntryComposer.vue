@@ -27,7 +27,7 @@ import WakeRing from './WakeRing.vue';
 // words sent from here wake up. The `extra` one adds some before the send button.
 // With `agentOf`, what is sent reaches the agent of the ticket even when none listens on it anymore: an answer,
 // a send back or a request handled wakes the session that worked on it last, its button ringed. A plain comment
-// gets a second button for that, it may as well be a note that waits. A note under the buttons says no agent
+// gets a second button for that, it may as well be a note that waits. A note above the buttons says no agent
 // listens: the one place that tells it, under every composer. On a ticket in review or closed,
 // that button also takes it back to doing, like Continue in review. Images pasted are numbered after the images
 // of that ticket.
@@ -158,6 +158,10 @@ function onFocusOut(event: FocusEvent): void {
 
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
 
+    <p v-if="wakeNote" v-show="expanded" :class="['wake-note', { terminal: wakeNote === NOTE_TERMINAL }]">
+      <SquareTerminal v-if="wakeNote === NOTE_TERMINAL" />{{ wakeNote }}
+    </p>
+
     <div v-show="expanded" class="bar">
       <span class="tools">
         <AttachButton @pick="attachments.add" />
@@ -184,9 +188,6 @@ function onFocusOut(event: FocusEvent): void {
         </WakeRing>
       </slot>
     </div>
-    <p v-if="wakeNote" v-show="expanded" :class="['wake-note', { terminal: wakeNote === NOTE_TERMINAL }]">
-      <SquareTerminal v-if="wakeNote === NOTE_TERMINAL" />{{ wakeNote }}
-    </p>
   </form>
 </template>
 
@@ -261,7 +262,7 @@ function onFocusOut(event: FocusEvent): void {
 }
 
 .wake-note {
-  padding: 0 10px 8px;
+  padding: 4px 10px 0;
   text-align: right;
   color: var(--ink-3);
   font-size: var(--text-xs);
