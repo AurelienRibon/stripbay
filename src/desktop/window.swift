@@ -16,7 +16,6 @@ final class DocketWindow: NSObject, NSApplicationDelegate, UNUserNotificationCen
 
   // Built before launching ends: the URL or the notification click that launches the app arrives in between.
   func applicationWillFinishLaunching(_ notification: Notification) {
-    NSApp.setActivationPolicy(.regular)
     NSApp.mainMenu = mainMenu()
     UNUserNotificationCenter.current().delegate = self
     web = makeWebView()

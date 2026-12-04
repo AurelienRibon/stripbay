@@ -58,8 +58,9 @@ export function compileCommand(executable: string): string[] {
   return ['swiftc', '-O', '-swift-version', '5', ...SOURCES, '-o', executable];
 }
 
-// What macOS reads of the app, and the server its window opens on. A background app by default: the notifier
-// shows no Dock icon, the window gives itself one.
+// What macOS reads of the app, and the server its window opens on. A regular app: Spotlight, the Dock and
+// `docket open` launch it in front. Never a background one (LSUIElement), which macOS launches behind the app in
+// front and does not let come forward.
 export function infoPlist(place: AppPlace, serverUrl: string): string {
   const entries: [string, string][] = [
     ['CFBundleIdentifier', place.identifier],
@@ -80,8 +81,6 @@ export function infoPlist(place: AppPlace, serverUrl: string): string {
     '<plist version="1.0">',
     '  <dict>',
     ...lines,
-    '    <key>LSUIElement</key>',
-    '    <true/>',
     '  </dict>',
     '</plist>',
     '',

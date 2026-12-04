@@ -28,7 +28,7 @@ describe('Docket.app', () => {
     expect(appPlace(join(tempDir(), 'other')).identifier).not.toBe(place.identifier);
   });
 
-  test('names the server its window opens on, and stays a background app for the notifier', () => {
+  test('names the server its window opens on, and is a regular app that macOS launches in front', () => {
     const plist = infoPlist(
       { bundle: '/x/Docket.app', identifier: 'dev.docket.notifier', name: 'A & B' },
       'http://localhost:7900',
@@ -36,7 +36,7 @@ describe('Docket.app', () => {
     expect(plist).toContain('<key>DocketServerURL</key>\n    <string>http://localhost:7900</string>');
     expect(plist).toContain('<string>A &amp; B</string>');
     expect(plist).toContain('<key>NSMicrophoneUsageDescription</key>');
-    expect(plist).toContain('<key>LSUIElement</key>\n    <true/>');
+    expect(plist).not.toContain('LSUIElement');
   });
 
   test('is what docket open uses once its executable is there', () => {

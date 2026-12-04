@@ -12,14 +12,11 @@ if args.first == "--icon", let path = args.dropFirst().first {
   writeIcon(to: path)
   exit(0)
 }
-let notice = args.first.flatMap { try? JSONDecoder().decode(Notice.self, from: Data($0.utf8)) }
-let role: NSApplicationDelegate
-if let notice {
-  role = Notifier(notice: notice)
-} else {
-  role = DocketWindow(server: serverURL())
+if let notice = args.first.flatMap({ try? JSONDecoder().decode(Notice.self, from: Data($0.utf8)) }) {
+  Notifier(notice: notice).run()
 }
-NSApplication.shared.delegate = role
+let window = DocketWindow(server: serverURL())
+NSApplication.shared.delegate = window
 NSApplication.shared.run()
 
 // Written into Info.plist when the server builds the app.
