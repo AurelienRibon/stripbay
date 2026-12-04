@@ -8,7 +8,6 @@ import AppDot from '../components/AppDot.vue';
 import ClampedBlock from '../components/ClampedBlock.vue';
 import EntryComposer from '../components/EntryComposer.vue';
 import MarkdownView from '../components/MarkdownView.vue';
-import PrBadge from '../components/PrBadge.vue';
 import PriorityIcon from '../components/PriorityIcon.vue';
 import RaisedHand from '../components/RaisedHand.vue';
 import RelTime from '../components/RelTime.vue';
@@ -33,9 +32,9 @@ import { isOpen, keepOpen, toggleCall } from './state';
 // summary, its evidence and the review buttons, or the approved pull requests Docket could not merge, or a
 // request of the agent and the way to end it. The color is the app's: the kind of call is a glyph and a word.
 // Three columns: whose it is and why, what it is about, then which ticket and since when. The title, what is
-// asked and the text under them share one edge. Unfolded, the pull requests to review join the first column, and
-// the last one stacks the ways out under the button that unfolded the row: how the ticket got there, on demand,
-// and the ticket itself. `first`: it is at the top of the list.
+// asked and the text under them share one edge. Unfolded, the last column stacks the ways out under the button
+// that unfolded the row: how the ticket got there, on demand, and the ticket itself.
+// `first`: it is at the top of the list.
 const props = defineProps<{ call: Call; first: boolean }>();
 
 const router = useRouter();
@@ -92,9 +91,6 @@ const BODY_LINES = 12;
           <StatusIcon v-else :status="ticket.status" :size="13" />
           {{ mode.label }}
         </span>
-        <template v-if="open && kind === 'review'">
-          <PrBadge v-for="pr in ticket.prs" :key="pr.url" :prs="[pr]" class="pr" />
-        </template>
       </div>
 
       <div class="column">
@@ -287,8 +283,8 @@ const BODY_LINES = 12;
   text-overflow: ellipsis;
 }
 
+/* Unfolded, the title and the ask are read whole, at the size they had. */
 .open .title {
-  font-size: var(--text-lg);
   white-space: normal;
   text-wrap: pretty;
 }
@@ -307,13 +303,11 @@ const BODY_LINES = 12;
   font-size: var(--text-sm);
 }
 
-/* Unfolded, the ask is read, and its links are followed: above the button. The title alone is bold. */
+/* Its links are followed: above the button. */
 .open .ask {
   position: relative;
   z-index: 1;
   color: var(--ink);
-  font-size: var(--text-md);
-  line-height: 1.45;
   text-wrap: pretty;
 }
 
@@ -331,11 +325,6 @@ const BODY_LINES = 12;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-}
-
-.pr {
-  justify-self: start;
-  padding-left: 7px;
 }
 
 .id {
