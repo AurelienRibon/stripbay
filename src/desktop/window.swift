@@ -16,6 +16,7 @@ final class DocketWindow: NSObject, NSApplicationDelegate, UNUserNotificationCen
 
   // Built before launching ends: the URL or the notification click that launches the app arrives in between.
   func applicationWillFinishLaunching(_ notification: Notification) {
+    NSApp.setActivationPolicy(.regular)
     NSApp.mainMenu = mainMenu()
     UNUserNotificationCenter.current().delegate = self
     web = makeWebView()
@@ -77,9 +78,11 @@ final class DocketWindow: NSObject, NSApplicationDelegate, UNUserNotificationCen
   @objc func zoomOut(_ sender: Any?) { setZoom(web.pageZoom / 1.1) }
   @objc func actualSize(_ sender: Any?) { setZoom(1) }
 
+  // Docket.app is a background app (LSUIElement), for the notifier: macOS launches it behind the app in front, from
+  // Spotlight too, and turns down a plain activate().
   private func present() {
     window.makeKeyAndOrderFront(nil)
-    NSApp.activate()
+    NSApp.activate(ignoringOtherApps: true)
   }
 
   // The title of the page, "(3) STOIC-12 … | Docket": what needs the owner becomes the badge of the Dock icon.
