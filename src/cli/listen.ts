@@ -82,6 +82,7 @@ export async function listen(
 ): Promise<string | void> {
   const { sessionId } = session;
   startListening(store, ticketIds, sessionId, process.pid, since);
+  keepStart(store, ticketIds, sessionId);
   const over = (lastWords: string) => {
     stopListening(store, sessionId, process.pid, true);
     return lastWords;
@@ -116,13 +117,14 @@ export async function listen(
 }
 
 // What the owner did on tickets the session already works on, since it was last told. A session never told
-// anything starts after the last agent event of the ticket: to read before the claim journals one.
+// anything starts after the last agent event of the ticket, kept as told: to read before the claim journals one.
 export function heardSoFar(
   store: Store,
   ticketIds: string[],
   sessionId: string,
   listener = CLAIM_LISTENER,
 ): Promise<OwnerCheck> {
+  keepStart(store, ticketIds, sessionId);
   return settledCheck(store, ticketIds, null, sessionId, listener.settleMs);
 }
 
@@ -139,8 +141,7 @@ export function leaveWhenInterrupted(stop: () => void): void {
 }
 
 // Tells the session what the owner did, or has the server bring it his words as his own message. Returns true when
-// they wait for the end of its turn: they are read again from where they were read first, and the tickets they are
-// work on are taken back meanwhile, as when told.
+// they wait for the end of its turn: the tickets they are work on are taken back meanwhile, as when told.
 async function tell(
   store: Store,
   ids: string[],
@@ -152,7 +153,6 @@ async function tell(
   const live = listener.liveSessions();
   const way = wordsWay(check.actions, live.get(session.sessionId));
   if (way === 'later') {
-    keepStart(store, ids, session.sessionId, check.since);
     takeBack(store, check.actions, session, live);
     return true;
   }

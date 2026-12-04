@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { listen, type Listener } from '../src/cli/listen';
 import { updateApp } from '../src/core/apps';
 import { USER } from '../src/core/context';
-import { nowIso, type Store } from '../src/core/db';
+import { nowIso, openStore, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { launchAgent } from '../src/core/launch';
 import type { LiveMap } from '../src/core/live';
@@ -13,6 +13,7 @@ import { handleRequest } from '../src/core/requests';
 import { deliverWords, WORDS_WAIT_MS, wordsWay } from '../src/core/resume';
 import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import { transcriptPath } from '../src/core/transcript-tail';
+import { latestDelivery } from '../web/src/ticket/sessions';
 import { agent, fakeLauncher, liveMap, NO_LIVE, QUICK_LISTENER, tempDir, testStore } from './helpers';
 
 const SITTING = { sessionId: 's1', jobId: 'job1', status: 'shell' };
@@ -142,12 +143,36 @@ describe('the claim, on the owner words', () => {
     addEntry(store, id, { kind: 'progress', title: 'Still on it' }, agent('s1')); // the turn goes on
     await Bun.sleep(100);
     expect(checkOwnerActions(store, [id], null, 's1').actions).toHaveLength(1); // what the server brings
+    expect(receipt(store, id)).toBe('Delivering');
     live = liveMap(SITTING);
     const { printed, brought } = await listening;
     expect(brought).toEqual([[id, 's1']]);
     expect(printed).toEqual([]);
   });
+
+  test('keeps a comment the agent writes past before its claim looks, still delivering', async () => {
+    const store = testStore();
+    const id = ticketOfS1(store);
+    let live = liveMap(BUSY);
+    const listening = listenFor(store, id, () => live, true, 2000);
+    await Bun.sleep(100);
+    const ui = openStore(store.home); // the claim sees what other processes write
+    addEntry(ui, id, { kind: 'comment', title: 'Deploy it now' }, USER);
+    addEntry(ui, id, { kind: 'progress', title: 'Still on it' }, agent('s1'));
+    await Bun.sleep(200);
+    expect(checkOwnerActions(store, [id], null, 's1').actions).toHaveLength(1);
+    expect(receipt(store, id)).toBe('Delivering');
+    live = liveMap(SITTING);
+    expect((await listening).brought).toEqual([[id, 's1']]);
+  });
 });
+
+// What the receipt under the owner's last words says in the UI.
+function receipt(store: Store, id: string): string | null {
+  const { events, sessions } = getTicketDetail(store, id, NO_LIVE);
+  const delivery = latestDelivery(events, sessions);
+  return delivery ? (delivery.pending ? 'Delivering' : 'Delivered') : null;
+}
 
 // A ticket in doing for the session s1, which listens on it.
 function ticketOfS1(store: Store): string {

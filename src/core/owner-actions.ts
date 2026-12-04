@@ -59,12 +59,12 @@ export function checkOwnerActions(
   })();
 }
 
-// Words held for the end of a turn are read again from what the session was last told. A session never told
-// anything reads from the last agent event of the ticket, and an entry of its own meanwhile would skip them: it is
-// told up to where the check up to `since` read from.
-export function keepStart(store: Store, ticketIds: string[], sessionId: string, since: number): void {
+// A session never told anything on a ticket reads the owner's actions from its last agent event, a point each of
+// its entries moves, past words its claim holds for the end of its turn or has not told it yet. A session that
+// listens keeps that point as what it was told.
+export function keepStart(store: Store, ticketIds: string[], sessionId: string): void {
   for (const id of ticketIds) {
-    if (!seenEventId(store, id, sessionId)) markSeen(store, [id], sessionId, lastAgentEventId(store, id, since));
+    if (!seenEventId(store, id, sessionId)) markSeen(store, [id], sessionId, lastAgentEventId(store, id));
   }
 }
 
@@ -181,14 +181,13 @@ function startOf(store: Store, ticketId: string, watcher: string | null): number
   return told || lastAgentEventId(store, ticketId);
 }
 
-// The last agent event of the ticket, up to the event `upTo`.
-function lastAgentEventId(store: Store, ticketId: string, upTo = Number.MAX_SAFE_INTEGER): number {
+function lastAgentEventId(store: Store, ticketId: string): number {
   return (
     store.db
-      .query<{ id: number | null }, [string, number]>(
-        `SELECT max(id) AS id FROM events WHERE ticket_id = ? AND author = 'agent' AND id <= ?`,
+      .query<{ id: number | null }, [string]>(
+        `SELECT max(id) AS id FROM events WHERE ticket_id = ? AND author = 'agent'`,
       )
-      .get(ticketId, upTo)?.id ?? 0
+      .get(ticketId)?.id ?? 0
   );
 }
 
