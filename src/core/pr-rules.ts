@@ -212,6 +212,12 @@ export function parsePrTitle(title: string): PrEventKind | null {
   return /^PR #\d+: (review|comment) from /.test(title) ? 'feedback' : null;
 }
 
+// The number of the pull request an event of Docket is about ("PR #12 merged"), null for any other title.
+export function parsePrNumber(title: string): number | null {
+  const match = /^PR #(\d+)\b/.exec(title);
+  return match ? Number(match[1]) : null;
+}
+
 export const SHORT_SHA = 7; // how much of a commit sha is shown
 const EXCERPT_LENGTH = 140;
 const AGENT_OPENING = 'Claude here';
