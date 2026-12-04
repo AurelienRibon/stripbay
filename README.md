@@ -444,6 +444,11 @@ start a copy of it otherwise. A background session wakes up with the model, effo
 that only ran in a terminal goes on in auto mode. Not offered for a session in the middle of a turn, nor for one
 running in a terminal: tell it there.
 
+Open in Ghostty (or Terminal, as chosen in Settings) attaches that terminal to the session (`claude attach`): one that
+is not running is resumed in the background first, idle, with no prompt. It stays a background session: closing the
+terminal leaves it running, and what you write on the ticket still wakes it up. Not offered for a session already
+running in a terminal.
+
 What you write to an agent reaches it even when none listens on the ticket anymore, one reviewed the next
 morning for instance: the session that worked on it last is resumed with it, and a note under the field says so.
 An answer to a question, Continue or Merge & continue in review and a request handled wake it by themselves.

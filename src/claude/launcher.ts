@@ -48,11 +48,12 @@ export function claudeLauncher(serverUrl: string): AgentLauncher {
     },
     // A background session wakes up in the folder it was launched in, with the options it was started with,
     // instructions included, and any option given starts a copy of it instead. One that only ran in a terminal has
-    // none saved, and goes on unattended like a launched one, in `cwd`.
+    // none saved, and goes on unattended like a launched one, in `cwd`. Without a prompt, it sits idle.
     async resume({ sessionId, cwd, prompt, instructions }) {
       const options = (await keptInBackground(sessionId, cwd)) ? [] : unattended(instructions);
-      const jobId = startedJob(await claude(['--bg', '--resume', sessionId, ...options, '--', prompt], cwd));
-      if ((await sessionIdOf(jobId, cwd)) === sessionId) return;
+      const told = prompt === null ? [] : ['--', prompt];
+      const jobId = startedJob(await claude(['--bg', '--resume', sessionId, ...options, ...told], cwd));
+      if ((await sessionIdOf(jobId, cwd)) === sessionId) return jobId;
       await claude(['rm', jobId], homedir());
       throw new DocketError('failed', 'Claude Code started a copy of the session instead of resuming it: removed');
     },

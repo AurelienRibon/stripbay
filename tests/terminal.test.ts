@@ -7,7 +7,7 @@ import { openInTerminal, terminalSettings, updateTerminalSettings, type Terminal
 import { createTicket } from '../src/core/tickets';
 import type { TerminalApp } from '../src/core/types';
 import { startServer } from '../src/server/main';
-import { agent, liveMap, NO_LIVE, tempDir, testStore } from './helpers';
+import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore } from './helpers';
 
 interface Opened {
   app: TerminalApp;
@@ -61,43 +61,55 @@ describe('terminal settings', () => {
 });
 
 describe('open in terminal', () => {
-  test('resumes the session in the chosen terminal, from its folder, with the command the owner would copy', async () => {
+  const notRunning = () => NO_LIVE;
+
+  test('resumes a session that is not running in the background, idle, and attaches the chosen terminal to it', async () => {
     const { store, id } = ticketWorkedOn();
     const terminals = fakeTerminals();
+    const launcher = fakeLauncher();
     updateTerminalSettings(store.home, terminals, { chosen: 'terminal' });
-    expect(await openInTerminal(store, terminals, id, 's1', NO_LIVE)).toBe('terminal');
-    expect(terminals.opened).toEqual([{ app: 'terminal', cwd: '/tmp', command: 'cd /tmp && claude --resume s1' }]);
+    expect(await openInTerminal(store, terminals, launcher, id, 's1', notRunning)).toBe('terminal');
+    expect(launcher.resumed).toEqual([{ sessionId: 's1', cwd: '/tmp', prompt: null, instructions: '' }]);
+    expect(terminals.opened).toEqual([{ app: 'terminal', cwd: '/tmp', command: 'cd /tmp && claude attach job-s1' }]);
+    const launched = store.db.query<{ session_id: string }, []>('SELECT session_id FROM launched_sessions').all();
+    expect(launched).toEqual([{ session_id: 's1' }]);
   });
 
-  test('opens a session at work in the background, not one already in a terminal', async () => {
+  test('attaches to a session at work in the background, not to one already in a terminal', async () => {
     const { store, id } = ticketWorkedOn();
     const terminals = fakeTerminals();
-    await openInTerminal(store, terminals, id, 's1', liveMap({ sessionId: 's1', jobId: 'job1', status: 'busy' }));
-    expect(terminals.opened).toHaveLength(1);
-    await expect(openInTerminal(store, terminals, id, 's1', liveMap({ sessionId: 's1' }))).rejects.toThrow(
+    const launcher = fakeLauncher();
+    const working = liveMap({ sessionId: 's1', jobId: 'job1', status: 'busy' });
+    await openInTerminal(store, terminals, launcher, id, 's1', () => working);
+    expect(terminals.opened.map((each) => each.command)).toEqual(['cd /tmp && claude attach job1']);
+    const inTerminal = liveMap({ sessionId: 's1' });
+    await expect(openInTerminal(store, terminals, launcher, id, 's1', () => inTerminal)).rejects.toThrow(
       'The session "s1" runs in a terminal already',
     );
     expect(terminals.opened).toHaveLength(1);
+    expect(launcher.resumed).toEqual([]);
   });
 
   test('says why it opens nothing: the folder gone, no terminal, a session that did not work on the ticket', async () => {
+    const launcher = fakeLauncher();
     const gone = ticketWorkedOn('/tmp/docket-no-such-folder');
-    await expect(openInTerminal(gone.store, fakeTerminals(), gone.id, 's1', NO_LIVE)).rejects.toThrow(
+    await expect(openInTerminal(gone.store, fakeTerminals(), launcher, gone.id, 's1', notRunning)).rejects.toThrow(
       'The folder the session "s1" worked in is gone: /tmp/docket-no-such-folder',
     );
     const { store, id } = ticketWorkedOn();
-    await expect(openInTerminal(store, null, id, 's1', NO_LIVE)).rejects.toThrow(
+    await expect(openInTerminal(store, null, launcher, id, 's1', notRunning)).rejects.toThrow(
       'Docket opens no terminal on this machine',
     );
-    await expect(openInTerminal(store, fakeTerminals(), id, 's2', NO_LIVE)).rejects.toThrow(
+    await expect(openInTerminal(store, fakeTerminals(), launcher, id, 's2', notRunning)).rejects.toThrow(
       `No session s2 worked on ${id}`,
     );
+    expect(launcher.resumed).toEqual([]);
   });
 
   test('through the server: the settings, then the click', async () => {
     const { store, id } = ticketWorkedOn();
     const terminals = fakeTerminals();
-    const server = startServer({ store, port: 0, terminals });
+    const server = startServer({ store, port: 0, terminals, launcher: fakeLauncher() });
     try {
       const settings = await fetch(`${server.url}/api/settings/terminal`);
       expect(await settings.json()).toEqual({ chosen: 'ghostty', installed: ['ghostty', 'terminal'] });

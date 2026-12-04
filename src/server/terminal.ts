@@ -1,5 +1,6 @@
 import type { BunRequest } from 'bun';
 import { openInTerminal, terminalSettings, updateTerminalSettings } from '../core/terminal';
+import { onceAtATime } from './agents';
 import { guarded, json, type ServerContext } from './http';
 import { parseTerminalPatch } from './input';
 
@@ -12,15 +13,15 @@ export function terminalRoutes(ctx: ServerContext) {
         json(updateTerminalSettings(ctx.store.home, ctx.terminals, parseTerminalPatch(await req.json()))),
       ),
     },
+    // Opening a session that is not running resumes it: once at a time, as Resume does.
     '/api/tickets/:id/sessions/:sessionId/terminal': {
-      POST: guarded(
-        ctx,
-        async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/terminal'>) =>
-          json({
-            opened: await openInTerminal(ctx.store, ctx.terminals, req.params.id, req.params.sessionId, ctx.live()),
-          }),
-        { writes: false },
-      ),
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/terminal'>) => {
+        const { id, sessionId } = req.params;
+        const opened = await onceAtATime(ctx, sessionId, (launcher) =>
+          openInTerminal(ctx.store, ctx.terminals, launcher, id, sessionId, ctx.readLive),
+        );
+        return json({ opened });
+      }),
     },
   };
 }
