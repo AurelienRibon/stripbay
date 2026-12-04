@@ -15,6 +15,7 @@ import { ghHost } from '../github/gh';
 import { deliver, readPrMessage } from './deliver';
 import { uiUrl } from './format';
 import { closeCommand, withReminders } from './open-requests';
+import { planWake, wakeWith } from './wake';
 
 const LOG_KINDS = ['progress', 'problem', 'solution', 'decision'] as const;
 
@@ -73,12 +74,15 @@ export async function done(args: string[]): Promise<string> {
   return withReminders(`${handedOver}\n${delivery.said}`, event);
 }
 
-// docket comment <id> "<text>": open to every session, holder or not.
+// docket comment <id> "<text>" [--wake]: open to every session, holder or not. With --wake, a session wakes the
+// agent of the ticket with it: nothing is written when it cannot.
 export async function comment(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, ENTRY_OPTIONS);
+  const { values, positionals } = parseCommand(args, { ...ENTRY_OPTIONS, wake: { type: 'boolean' } });
   expectPositionals('comment', positionals, 2, 2);
-  const event = await writeEntry(arg(positionals, 0), 'comment', arg(positionals, 1), values);
-  return `Commented on ${event.ticketId} (${eventRef(event.id)})`;
+  const id = arg(positionals, 0);
+  const wake = values.wake ? await planWake(id) : null;
+  const event = await writeEntry(id, 'comment', arg(positionals, 1), values);
+  return wake ? wakeWith(wake, event) : `Commented on ${event.ticketId} (${eventRef(event.id)})`;
 }
 
 interface EntryFlags {

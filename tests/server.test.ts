@@ -699,6 +699,38 @@ describe('HTTP API', () => {
     expect(journalOf(id)[0]?.title).toBe(`Agent resumed on ${id}`);
   });
 
+  test('wakes the agent of a ticket with the comment a session wrote there, never for that agent itself', async () => {
+    updateApp(store, 'stoic', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Handed over' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    await api('PATCH', `/api/tickets/${id}`, { status: 'review' });
+    const by = agent('peer');
+    const comment = addEntry(cli, id, { kind: 'comment', title: 'Rebase on main' }, by);
+
+    const woken = await api<TicketDetail>('POST', `/api/tickets/${id}/wake`, { comment: comment.id, by });
+    expect(woken.status).toBe('doing');
+    expect(woken.events.at(-1)).toMatchObject({
+      author: 'agent',
+      sessionId: 'peer',
+      title: `Agent resumed: ${sessionId}, woken by another session`,
+    });
+    expect(launcher.resumed.at(-1)).toMatchObject({
+      sessionId,
+      prompt: expect.stringContaining(`\n\n${id} comment: Rebase on main`),
+    });
+    expect(journalOf(id)[0]?.title).toBe(`Agent woken by a session on ${id}`);
+
+    const self = agent(sessionId ?? '');
+    const own = addEntry(cli, id, { kind: 'comment', title: 'Me again' }, self);
+    const refused = await fetch(`${base}/api/tickets/${id}/wake`, {
+      method: 'POST',
+      body: JSON.stringify({ comment: own.id, by: self }),
+    });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: `You are the agent of ${id}: a session cannot wake itself` });
+  });
+
   test('brings the owner words to a session sitting in the background, and leaves one in a terminal to its claim', async () => {
     updateApp(store, 'stoic', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Waits for a go-ahead' });

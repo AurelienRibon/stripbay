@@ -2,6 +2,7 @@ import type { Attachment, BytesAttachment } from '../core/artifacts';
 import type { NewChatMessage } from '../core/chat';
 import { DocketError } from '../core/errors';
 import type { NewEntry } from '../core/journal';
+import type { PeerWake } from '../core/resume';
 import {
   AGENT_EFFORTS,
   AGENT_MODELS,
@@ -110,6 +111,24 @@ export function parseTicketSchedule(body: unknown): TicketSchedule {
   const startAt = text(fields, 'startAt');
   if (Number.isNaN(Date.parse(startAt))) throw new DocketError('invalid', `"${startAt}" is not a time`);
   return { startAt: new Date(startAt).toISOString(), agent: parseAgentLaunch(fields.agent) };
+}
+
+// `{ comment, by }`: the comment, and the session that wrote it as `docket` reads it (readCaller).
+export function parsePeerWake(body: unknown): PeerWake {
+  const fields = asFields(body);
+  const by = asFields(fields.by);
+  const comment = fields.comment;
+  if (typeof comment !== 'number' || !Number.isInteger(comment)) throw new DocketError('invalid', 'Missing "comment"');
+  return {
+    comment,
+    by: {
+      author: 'agent',
+      sessionId: text(by, 'sessionId'),
+      cwd: text(by, 'cwd'),
+      branch: optNullableText(by, 'branch') ?? null,
+      name: optNullableText(by, 'name') ?? null,
+    },
+  };
 }
 
 export function parseAgentPresets(body: unknown): AgentLaunch[] {

@@ -65,6 +65,32 @@ describe.concurrent('CLI guidance for agents', () => {
     expect((await other(['done', 'LOTO-1', 'Taken over'])).code).toBe(0);
   }, 30_000);
 
+  test('comment --wake writes nothing when it would wake nobody, or the session itself', async () => {
+    const store = lotoStore();
+    const home = store.home;
+    createTicket(store, { app: 'loto', title: 'Handed over' }, USER);
+    const [none, owner] = await Promise.all([
+      runCli(home, ['comment', 'LOTO-1', 'Rebase', '--wake'], { sessionId: 'peer' }),
+      runCli(home, ['comment', 'LOTO-1', 'Rebase', '--wake']),
+    ]);
+    expect(none).toMatchObject({
+      code: 1,
+      stderr: 'docket: LOTO-1 has no agent to wake: no session worked on it yet\n',
+    });
+    expect(owner.stderr).toBe('docket: --wake is for sessions: the owner wakes an agent from the web UI\n');
+
+    setStatus(store, 'LOTO-1', 'review', agent('worker'));
+    const self = await runCli(home, ['comment', 'LOTO-1', 'Rebase', '--wake'], { sessionId: 'worker' });
+    expect(self.stderr).toBe('docket: You are the agent of LOTO-1: a session cannot wake itself\n');
+    const down = await runCli(home, ['comment', 'LOTO-1', 'Rebase', '--wake'], {
+      sessionId: 'peer',
+      env: { DOCKET_PORT: '9' },
+    });
+    expect(down.stderr).toBe('docket: The Docket server, which resumes agents, does not answer on 9\n');
+    const detail: TicketDetail = JSON.parse((await runCli(home, ['show', 'LOTO-1', '--json'])).stdout);
+    expect(detail.events.filter((event) => event.kind === 'comment')).toEqual([]);
+  }, 30_000);
+
   test('done --body - reads stdin and says there is no pull request, edit names the fields as flags', async () => {
     const store = lotoStore();
     createTicket(store, { app: 'loto', title: 'No code' }, USER);
