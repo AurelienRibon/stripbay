@@ -16,6 +16,9 @@ import SessionItem from './SessionItem.vue';
 // the eye follows the swap), and unfolds back when the agent is gone.
 const props = defineProps<{ ticket: TicketDetail }>();
 
+const ARRIVE_MS = 2600; // a session that comes in stays lit that long
+const arriveFor = `${ARRIVE_MS}ms`;
+
 const conversation = useOverlay('conversation');
 const returnToList = useReturnToList();
 const conversationSession = computed(
@@ -45,7 +48,7 @@ function leave(): Promise<void> {
       <Transition :css="false" @enter="unfold" @leave="foldAway">
         <AgentLauncher v-if="launchable" :ticket="ticket" :leave="leave" />
       </Transition>
-      <TransitionGroup name="arrive">
+      <TransitionGroup name="arrive" :duration="{ enter: ARRIVE_MS, leave: 0 }">
         <SessionItem v-for="session in ticket.sessions" :key="session.sessionId" :session="session" :ticket="ticket" />
       </TransitionGroup>
     </div>
@@ -109,9 +112,25 @@ h2 {
   background: var(--surface-2);
 }
 
-/* Only sessions that come in after the first render: the one the launcher just started, or a new one. */
+/* Only sessions that come in after the first render: the one the launcher just started, or a new one. Lit for a
+   moment: a tint under its text and a ring around it, on a layer of its own whose opacity only fades. The layer
+   covers the card, its border drawn again on top: the ring starts outside the border. */
 .arrive-enter-active {
-  animation: arrive 2.6s var(--ease-out);
+  position: relative;
+  isolation: isolate;
+}
+
+.arrive-enter-active::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border: inherit;
+  border-radius: inherit;
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 6px var(--accent-soft);
+  opacity: 0;
+  animation: arrive v-bind(arriveFor) var(--ease-out);
 }
 
 .arrive-move {
@@ -120,8 +139,7 @@ h2 {
 
 @keyframes arrive {
   from {
-    box-shadow: 0 0 0 6px var(--accent-soft);
-    background-color: var(--accent-soft);
+    opacity: 1;
   }
 }
 </style>
