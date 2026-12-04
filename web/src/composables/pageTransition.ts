@@ -1,4 +1,4 @@
-import { nextTick } from 'vue';
+import { nextTick, ref, watch, type Ref } from 'vue';
 import type { RouteLocationNormalized, Router } from 'vue-router';
 import { sleep } from '../lib/time';
 import { pageReady } from './pageReady';
@@ -9,6 +9,9 @@ import { pageReady } from './pageReady';
 // The browser animates still images of the screen (View Transitions, styled in page-transition.css): the pages
 // are not laid out again meanwhile. Reduced motion, a browser without them or one that animated a swipe itself
 // keeps the cut.
+// A ticket coming in is captured light, for its motion to start sooner and play whole: its pictures show once it
+// has landed (page-transition.css), and so does what lies below its first screen when it opens at its top
+// (useLanded).
 
 type Kind = 'open' | 'close' | 'switch';
 
@@ -16,13 +19,16 @@ const TITLE = 'ticket-title'; // the ticket's title on its page wears the same n
 const MAX_WAIT_MS = 600; // a navigation that never lands does not freeze the screen
 
 let current: ViewTransition | null = null;
-let swiped = false; // the browser already animated this Back or Forward
+let ticketAtTop = false; // `current` brings a ticket in at its top
 
 export function installPageTransitions(router: Router): void {
-  window.addEventListener('popstate', (event) => (swiped = event.hasUAVisualTransition));
+  // A Back or Forward the browser animated itself (a swipe) keeps the cut. Its popstate comes once the router has
+  // resolved it and the transition has started: that transition makes way.
+  window.addEventListener('popstate', (event) => {
+    if (event.hasUAVisualTransition) current?.skipTransition();
+  });
   router.beforeResolve((to, from) => {
     const kind = kindOf(to, from);
-    swiped = false;
     if (kind) return new Promise<void>((proceed) => play(router, kind, to, from, proceed));
   });
 }
@@ -30,6 +36,25 @@ export function installPageTransitions(router: Router): void {
 // Resolves once the page transition under way, if any, is over: what a navigation starts plays after it.
 export async function transitionEnd(): Promise<void> {
   await current?.finished.catch(() => undefined);
+}
+
+// False until the ticket has landed, when a page transition brings it in at its top from a link: what lies below
+// its first screen waits for that rather than hold up the motion. True at once otherwise: a ticket opened on one
+// of its events, or back where it was left, needs its whole page to scroll there. `ticket` is its id.
+export function useLanded(ticket: () => string): Readonly<Ref<boolean>> {
+  const landed = ref(true);
+  watch(
+    ticket,
+    (id) => {
+      landed.value = !ticketAtTop;
+      if (landed.value) return;
+      void transitionEnd().then(() => {
+        if (ticket() === id) landed.value = true;
+      });
+    },
+    { immediate: true },
+  );
+  return landed;
 }
 
 function play(
@@ -48,6 +73,7 @@ function play(
   // Called once the old page is captured: the navigation goes on, and the new page is captured once it is whole.
   const transition = document.startViewTransition(async () => {
     setTitle(source, false);
+    root.toggleAttribute('data-ticket-arriving', kind !== 'close');
     const landed = nextNavigation(router);
     proceed();
     await Promise.race([landed, sleep(MAX_WAIT_MS)]);
@@ -57,12 +83,15 @@ function play(
     if (kind === 'close') setTitle((landing = titleLink(from)), true);
   });
   current = transition;
+  ticketAtTop = kind !== 'close' && !to.hash && !traversal(to);
   transition.ready.then(scaleTitle, () => undefined); // skipped by the next navigation: nothing to report
   void transition.finished.finally(() => {
     setTitle(landing, false);
     if (current !== transition) return;
     current = null;
+    ticketAtTop = false;
     delete root.dataset.pageTransition;
+    delete root.dataset.ticketArriving;
   });
 }
 
@@ -76,7 +105,12 @@ function kindOf(to: RouteLocationNormalized, from: RouteLocationNormalized): Kin
 }
 
 function animated(): boolean {
-  return 'startViewTransition' in document && !swiped && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return 'startViewTransition' in document && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// Back or Forward: the browser is on the entry already, where a link still has the router push it.
+function traversal(to: RouteLocationNormalized): boolean {
+  return window.history.state?.current === to.fullPath;
 }
 
 // The title link of a route's ticket in a list on screen: the focused one (clicked, or reached with j/k), else

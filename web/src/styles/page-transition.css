@@ -17,6 +17,17 @@
   animation: none;
 }
 
+/* A ticket coming in shows its pictures once it has landed, fading in: WebKit decodes every picture it draws to
+   capture the page, before the first frame, and a ticket full of screenshots would lose its motion to that. A
+   picture at no opacity is not drawn. */
+:root[data-ticket-arriving] main img {
+  opacity: 0;
+}
+
+main img {
+  transition: opacity 200ms ease-out;
+}
+
 ::view-transition-group(ticket-title) {
   animation-duration: 300ms;
   animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); /* the ticket list's own (app/motion.ts) */
