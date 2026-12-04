@@ -182,7 +182,9 @@ approved ticket waiting for its merge) is read every 10 seconds, until nothing n
 What an agent has to act on is journaled on the tickets of the pull request, once each and whole, and `docket claim`
 reports it: a red CI (per head commit, with the checks that failed and the end of their log as files), a conflict
 with the base branch, a review with the threads it wrote in, a comment. What agents write themselves (it opens with
-"Claude here") is left out. An agent told of a red CI or of a merge that is blocked shows as fixing it.
+"Claude here") is left out. An agent told of a red CI or of a merge that is blocked shows as fixing it. Told once its
+pull request is merged or closed, any of them is one line for information, with nothing to do. The owner's words
+always come before what GitHub said, in the claim and in the prompt of a resumed session.
 
 ```
  agent: docket done --pr "<message>" ──> review ──> you: Approve ──> done

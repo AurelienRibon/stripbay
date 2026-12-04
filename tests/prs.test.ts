@@ -617,6 +617,39 @@ describe.concurrent('what GitHub says of a pull request', () => {
     expect(await listen(store, id)).toBe('');
   }, 30_000);
 
+  test('tells what it asked of a pull request merged or closed since in one line, with nothing to do', async () => {
+    const { store, host } = setup(PR_1, PR_2);
+    const id = inReview(store, 'Chart', PR_1, PR_2);
+    host.set(PR_1, {
+      checks: 'failing',
+      failedChecks: [{ name: 'test', url: 'https://ci/test' }],
+      feedback: [review('R1', 'changes_requested', 'Split this')],
+      threads: [
+        thread('T1', 'src/chart.ts', 12, said('R1', 'Here')),
+        thread('T2', 'src/axis.ts', null, said('R1', 'And')),
+      ],
+    });
+    host.set(PR_2, { mergeable: 'conflicting' });
+    await sync(store, host, [PR_1]);
+    await sync(store, host, [PR_2]);
+    host.set(PR_1, { state: 'merged', mergeCommit: 'f00dfeed1234' });
+    host.set(PR_2, { state: 'closed' });
+    await sync(store, host);
+
+    expect(await listen(store, id)).toBe(
+      [
+        `${id}: PR #1: CI failed on abc123: test (https://ci/test) [PR now merged: for information only]`,
+        `${id}: PR #1: review from ada (changes requested, 2 comments): Split this (${PR_1}#R1) ` +
+          '[PR now merged, 2 threads left open: for information only]',
+        `${id}: PR #2: conflict with its base branch (${PR_2}) [PR now closed: for information only]`,
+        `${id}: PR #1 merged as f00dfee (${PR_1})`,
+        '    → Stop its preview. Docket removes the worktree and the branches of a merged PR by itself: leave them.',
+        "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
+        '',
+      ].join('\n'),
+    );
+  }, 30_000);
+
   test('says nothing of a pull request with nothing to repair when the agent starts listening again', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);

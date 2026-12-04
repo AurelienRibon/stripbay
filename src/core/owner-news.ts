@@ -3,22 +3,27 @@ import type { AgentCaller } from './context';
 import type { Store } from './db';
 import type { LiveMap } from './live';
 import { isFollowUp, takeBack, type OwnerCheck } from './owner-actions';
-import { splitNewsBody } from './pr-rules';
-import { noteFixing } from './prs';
+import { isUnmerged, parsePrNumber, splitNewsBody } from './pr-rules';
+import { prThreads } from './pr-threads';
+import { noteFixing, prsByTicket } from './prs';
 import { markSeen } from './sessions';
 import { artifactLine, hintLine, indent } from './ticket-text';
 import { getTicket } from './tickets';
-import type { OwnerAction, OwnerActionKind, TicketEvent, TicketStatus } from './types';
+import type { OwnerAction, OwnerActionKind, PullRequest, TicketEvent, TicketStatus } from './types';
 
 // What a session is told of the owner's actions on its tickets, with what to do about each: by its claim as
-// they come, or in the prompt of Docket resuming it.
+// they come, or in the prompt of Docket resuming it. The owner's words come first, before what GitHub said of the
+// pull requests meanwhile: they are what he wants now.
 export function newsLines(store: Store, ids: string[], actions: OwnerAction[]): string[] {
   const told = {
     closed: closedTickets(store, ids),
     approved: doneTickets(store, ids),
     byHand: mergedByHand(store, ids),
+    prs: prsNow(store, ids),
   };
-  return formatActions(actions, store.home, told);
+  const owners = actions.filter((action) => !action.journaled);
+  const github = actions.filter((action) => action.journaled);
+  return formatActions([...owners, ...github], store.home, told);
 }
 
 // The session was told: a claim started again repeats none of it. The owner's words on a ticket are work for
@@ -35,6 +40,12 @@ interface Told {
   closed: ReadonlySet<string>; // done or dropped now
   approved: ReadonlySet<string>; // done now
   byHand: ReadonlySet<string>; // of an app whose pull requests the owner merges himself, or has his agents merge
+  prs: ReadonlyMap<string, PrNow[]>; // the pull requests of each ticket, as they stand now
+}
+
+// A pull request as it stands now, with the review threads left open on it.
+interface PrNow extends Pick<PullRequest, 'number' | 'state'> {
+  openThreads: number;
 }
 
 function closedTickets(store: Store, ids: string[]): Set<string> {
@@ -49,6 +60,19 @@ function mergedByHand(store: Store, ids: string[]): Set<string> {
   return new Set(ids.filter((id) => getApp(store, getTicket(store, id).app).manualMerge));
 }
 
+function prsNow(store: Store, ids: string[]): Map<string, PrNow[]> {
+  return new Map(
+    [...prsByTicket(store, ids)].map(([id, prs]) => [
+      id,
+      prs.map(({ url, number, state }) => ({
+        number,
+        state,
+        openThreads: prThreads(store, url).filter((thread) => !thread.resolved).length,
+      })),
+    ]),
+  );
+}
+
 // Each action, and what to do about it after the last one of a batch it applies to.
 function formatActions(actions: OwnerAction[], home: string, told: Told): string[] {
   return actions.flatMap((action, index) => {
@@ -61,8 +85,11 @@ function formatActions(actions: OwnerAction[], home: string, told: Told): string
 
 // The owner's words on a ticket he approved are not the instruction they are on an open one: the agent
 // judges whether they reopen it. Unless he sent the ticket back to doing with them: they are work to follow up.
-// Where Docket merges the pull requests, his words never ask the agent to.
-function hintsOf(action: OwnerAction, { closed, byHand }: Told): string[] {
+// Where Docket merges the pull requests, his words never ask the agent to. A pull request merged or closed since
+// GitHub asked for work on it asks for none anymore.
+function hintsOf(action: OwnerAction, told: Told): string[] {
+  const { closed, byHand } = told;
+  if (overPr(action, told)) return NO_HINT;
   if (isFollowUp(action)) return FOLLOW_UP;
   if (action.kind === 'approved' && (action.comment || action.note)) return APPROVED_WITH_WORDS;
   const hints = action.kind === 'comment' && closed.has(action.ticketId) ? WORDS_ON_CLOSED : HINTS[action.kind];
@@ -83,15 +110,38 @@ function actionLines(action: OwnerAction, home: string, told: Told): string[] {
 }
 
 // What Docket journaled of a pull request: one line, then what was written on GitHub, whole, and the files
-// Docket attached, indented.
+// Docket attached, indented. Work it asked for on a pull request merged or closed since: that one line alone.
 function journaledLines(action: OwnerAction, event: TicketEvent, home: string, told: Told): string[] {
   // Docket merges for approved tickets only: the outcome of the merge tells the approval too. A pull request
   // merged on GitHub does not approve its ticket.
   const approved = action.kind === 'merge blocked' || (action.kind === 'merged' && told.approved.has(action.ticketId));
   const head = `${action.ticketId}${approved ? ' approved, ' : ': '}${action.note}`;
+  const over = overPr(action, told);
+  if (over) return [`${head} ${overNote(action, over)}`];
   const { text } = splitNewsBody(event.body);
   const artifacts = event.artifacts.map((artifact) => artifactLine(artifact, home));
   return [head, ...[...(text ? text.split('\n') : []), ...artifacts].map(indent)];
+}
+
+// The pull request GitHub asked for work on, when it is merged or closed now. Null for any other action, and while a
+// pull request of the ticket with that number is still open: two repositories may share it.
+function overPr(action: OwnerAction, told: Told): PrNow | null {
+  if (!action.journaled || !PR_WORK.has(action.kind)) return null;
+  const number = parsePrNumber(action.journaled.title);
+  const same = (told.prs.get(action.ticketId) ?? []).filter((pr) => pr.number === number);
+  const [first] = same;
+  return first && !same.some(isUnmerged) ? first : null;
+}
+
+// "[PR now merged, 2 threads left open: for information only]".
+function overNote(action: OwnerAction, pr: PrNow): string {
+  const { openThreads } = pr;
+  const threads = action.kind === 'feedback' && openThreads ? `, ${threadCount(openThreads)} left open` : '';
+  return `[PR now ${pr.state}${threads}: for information only]`;
+}
+
+function threadCount(count: number): string {
+  return count === 1 ? '1 thread' : `${count} threads`;
 }
 
 // How the owner ends a request: handled, or with his verdict on a call auto mode refused.
@@ -112,6 +162,9 @@ function actionLabel({ kind, change }: OwnerAction): string {
 
 // What Docket tells the owner an agent is repairing, as soon as the agent is told.
 const REPAIRS: ReadonlySet<OwnerActionKind> = new Set(['ci failed', 'merge blocked']);
+
+// What GitHub says of a pull request that asks for work on it: none once it is merged or closed.
+const PR_WORK: ReadonlySet<OwnerActionKind> = new Set(['feedback', 'ci failed', 'conflict', 'merge blocked']);
 
 // What an agent does about each kind of action. It is told here, when it happens, rather than in the skill
 // every agent reads again at every turn.

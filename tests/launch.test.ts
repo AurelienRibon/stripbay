@@ -11,12 +11,13 @@ import { startListening } from '../src/core/listeners';
 import type { LiveMap } from '../src/core/live';
 import { dueAgents, failPendingAgent } from '../src/core/pending-agent';
 import { checkOwnerActions } from '../src/core/owner-actions';
+import { syncPrs } from '../src/core/pr-sync';
 import { linkPr, setMergeBlocker } from '../src/core/prs';
 import { resumeAgent, sessionsToResumeOnBlockedMerge, wakeForPeer, type PeerWake } from '../src/core/resume';
 import { finishRewrite } from '../src/core/rewrite';
 import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import type { AgentLaunch } from '../src/core/types';
-import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
+import { agent, fakeLauncher, fakePrHost, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
 
 const OPUS: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
 
@@ -304,6 +305,39 @@ describe('resume', () => {
     ]);
     expect(resumed.status).toBe('doing');
     expect(getTicketDetail(store, id, NO_LIVE).sessions).toMatchObject([{ sessionId: 's1', claimed: true }]);
+  });
+
+  test("gives the owner's words first, and a review of a pull request merged since as one line to do nothing about", async () => {
+    const { store, launcher, id } = await launched();
+    const pr = 'https://github.com/acme/stoic/pull/7';
+    const host = fakePrHost();
+    writeTx(store, () => linkPr(store, id, pr, agent('s1'), nowIso()));
+    setStatus(store, id, 'review', agent('s1'));
+    const said = { author: 'ada', bot: false, body: 'Here', reviewId: 'R1' };
+    host.set(pr, {
+      feedback: [{ id: 'R1', url: `${pr}#R1`, author: 'ada', verdict: 'changes_requested', body: 'Split this' }],
+      threads: [{ id: 'T1', path: 'src/chart.ts', line: 12, resolved: false, comments: [said] }],
+    });
+    await syncPrs(store, host, [pr]);
+    host.set(pr, { state: 'merged', mergeCommit: 'f00dfeed1234' });
+    await syncPrs(store, host, [pr]);
+    addEntry(store, id, { kind: 'comment', title: 'Give me the commands to apply it' }, USER);
+
+    await resumeAgent(store, launcher, id, 's1', () => NO_LIVE);
+    expect(launcher.resumed.map((request) => request.prompt)).toEqual([
+      [
+        `/docket Docket resumed you on ${id}, for what the owner did while you were not listening. ` +
+          `Run \`docket claim ${id}\` with the Monitor tool again (it repeats none of it), then act on it.`,
+        '',
+        `${id} comment: Give me the commands to apply it`,
+        '    → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
+        `${id}: PR #7: review from ada (changes requested, 1 comment): Split this (${pr}#R1) ` +
+          '[PR now merged, 1 thread left open: for information only]',
+        `${id}: PR #7 merged as f00dfee (${pr})`,
+        '    → Stop its preview. Docket removes the worktree and the branches of a merged PR by itself: leave them.',
+        "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
+      ].join('\n'),
+    ]);
   });
 
   test('stops first a background session that sits there deaf, or stopped on an API error', async () => {
