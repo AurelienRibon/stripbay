@@ -78,12 +78,14 @@ h1.title:hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
 
-/* As wide as its words: the title of a list row flies into it as a page transition (pageTransition.ts). */
+/* As wide as its words: the title of a list row flies into it as a page transition (pageTransition.ts), and back.
+   From one ticket to another it goes with the page: two titles morphed into each other read as both at once. */
 .text {
   display: inline-block;
 }
 
-:root[data-page-transition] .text {
+:root[data-page-transition='open'] .text,
+:root[data-page-transition='close'] .text {
   view-transition-name: ticket-title;
 }
 
