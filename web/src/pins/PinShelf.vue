@@ -20,6 +20,7 @@ const props = defineProps<{ app: App }>();
 const pins = useResource(
   () => fetchPins(props.app.key),
   () => props.app.key,
+  shownPins,
 );
 holdPage(() => !pins.loading.value);
 const list = computed(() => pins.data.value ?? []);
@@ -54,6 +55,9 @@ async function confirmUnpin(): Promise<void> {
 </script>
 
 <script lang="ts">
+// The pins each app showed last: its shelf comes back whole, then reloads in place.
+const shownPins = new Map<unknown, Pin[]>();
+
 function viewerItem(pin: Pin): ViewerItem {
   return {
     id: String(pin.id),

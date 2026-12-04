@@ -27,6 +27,7 @@ const props = defineProps<{ appKey: string }>();
 const tickets = useResource(
   () => fetchTickets({ app: props.appKey }),
   () => props.appKey,
+  shownTickets,
 );
 // A hidden private app reads as unknown, and its tickets wait until the app shows.
 const app = computed(() => visibleAppsByKey.value.get(props.appKey));
@@ -89,6 +90,9 @@ function clearFilters(): void {
 </script>
 
 <script lang="ts">
+// The tickets each app showed last: its list comes back whole, then reloads in place.
+const shownTickets = new Map<unknown, TicketSummary[]>();
+
 const TYPE_FILTERS: { value: TicketType | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   ...TYPES.map((value) => ({ value, label: plural(value) })),
