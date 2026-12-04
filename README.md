@@ -117,7 +117,9 @@ minute on a ticket: each action is a notification, in the middle of its work too
   it: the owner approves the work, and the agent goes on once the merge is through. His approval stands while the
   agent moves the ticket: only his own status changes withdraw it.
 - An agent that needs the owner for one thing only (a command its sandbox refuses, a secret) and can go on with
-  the rest makes a request (`docket request`): the ticket stays where it is and shows a raised hand, in the lists
+  the rest makes a request (`docket request`). Never for a decision: that is a question (`docket blocked`), asked
+  once the work that does not depend on it is done, so the owner answers it in one place. With a request, the
+  ticket stays where it is and shows a raised hand, in the lists
   and in Needs you. The owner answers it there in words (done on his side, go ahead, or no and why: Send stays off
   until he writes them), and the agent gets them as his message (above). Or he lets the agent do it from its
   session, and the agent closes its request itself (`--close`). Docket does not see that approval, so it reminds

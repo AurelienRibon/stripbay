@@ -19,10 +19,11 @@ Agent workflow
   docket log STOIC-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
   docket log STOIC-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
   docket blocked STOIC-12 "Drop Safari 15 support?"
-                                    you cannot go on without the owner: the ticket is blocked until he answers
+                                    a decision only the owner makes, once the work that does not need it is
+                                    done: the ticket is blocked until he answers
   docket request STOIC-12 "Delete the old bucket by hand" --body "My sandbox refuses: s5cmd rm 's3://tmp/old/*'"
-                                    only the owner can do or allow one thing, and the rest goes on: he is
-                                    called, the ticket stays yours
+                                    only the owner can do or allow one thing (never a decision), and the rest
+                                    goes on: he is called, the ticket stays yours
   docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --pr "Debounce the chart switch"
                                     from your worktree: pushes the branch, opens its pull request, final
                                     summary; ticket goes to review, the owner closes it
@@ -192,7 +193,9 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'The answer comes as his own message (Docket resumes you with it), through your docket claim in a terminal,',
       'and the ticket is yours again, in doing.',
-      'Work left that does not depend on the answer: docket request instead, and go on.',
+      'A decision only he makes (product, scope, a choice between options) is asked here, never with docket',
+      'request: he answers it in one place. Work left that does not depend on the answer: do it first, then ask.',
+      'A request of yours still open that the question asks again: close it.',
     ],
   },
   {
@@ -205,6 +208,7 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'A command your sandbox refuses, a secret, an access: the body gives the exact command or step, and what it',
       'unblocks. The ticket keeps its status and stays yours, and shows a raised hand until the request is handled.',
+      'Never a decision or a question, even one that holds back only part of the work: that is docket blocked.',
       'The owner handles it from the UI: his words come as his own message once your turn is over (Docket resumes',
       'you with them), his go-ahead. In a terminal your docket claim tells you, which is none: ask for it in your',
       'session. Or he lets you do it from your session: then close it yourself with --close and its id, as docket',
