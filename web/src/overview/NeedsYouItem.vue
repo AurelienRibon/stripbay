@@ -32,8 +32,9 @@ import { isOpen, keepOpen, toggleCall } from './state';
 // it holds what he needs to act without opening the ticket: the agent's question and an answer box, or the
 // summary, its evidence and the review buttons, or the approved pull requests Docket could not merge, or a
 // request of the agent and the way to end it. The color is the app's: the kind of call is a glyph and a word.
-// How the ticket got there unfolds on a button of its own, under the one that unfolded the row.
-// `first`: it is at the top of the list.
+// Three columns: whose it is and why, what it is about, then when, with the ticket's id as the way to it. The
+// title, what is asked and the text under them share one edge. How the ticket got there unfolds on a button of its
+// own, under the one that unfolded the row. `first`: it is at the top of the list.
 const props = defineProps<{ call: Call; first: boolean }>();
 
 const router = useRouter();
@@ -49,6 +50,11 @@ const open = computed(() => isOpen(key.value, props.first));
 const ask = computed(() => (pivot.value ? requestHeadline(pivot.value) : 'Its pull request could not be merged'));
 const steps = computed(() => backstory(props.call).length);
 const contextShown = ref(false);
+
+// A row the owner works in stays open when another call takes the top of the list.
+function stay(): void {
+  if (open.value) keepOpen(key.value);
+}
 
 function openArtifact(artifact: Artifact): void {
   if (artifact.kind === 'link' || artifact.kind === 'file') window.open(artifact.url, '_blank', 'noopener');
@@ -75,18 +81,32 @@ const BODY_LINES = 12;
 <template>
   <article :class="['call', { open }]" :style="{ '--app': app?.color }">
     <header class="head">
-      <span class="app">
-        <AppDot v-if="app" :color="app.color" :size="8" />
-        <span class="truncate">{{ app?.name ?? ticket.app }}</span>
-      </span>
-      <span class="ticket">
-        <RouterLink :to="`/t/${ticket.id}`" class="id num">{{ ticket.id }}</RouterLink>
-        <PriorityIcon v-if="ticket.priority === 'urgent'" priority="urgent" />
-        <span class="title">{{ injectNonBreakingSpaces(ticket.title) }}</span>
-      </span>
-      <span class="side">
-        <PrBadge v-if="kind === 'review'" :prs="ticket.prs" class="pr" />
-        <RelTime :at="waitingSince(call)" class="time" />
+      <div class="column">
+        <span class="app">
+          <AppDot v-if="app" :color="app.color" :size="8" />
+          <span class="truncate">{{ app?.name ?? ticket.app }}</span>
+        </span>
+        <span :class="['kind', `tone-${mode.tone}`]">
+          <RaisedHand v-if="kind === 'request'" class="hand" />
+          <StatusIcon v-else :status="ticket.status" :size="13" />
+          {{ mode.label }}
+        </span>
+      </div>
+
+      <div class="column">
+        <span class="subject">
+          <span class="title">{{ injectNonBreakingSpaces(ticket.title) }}</span>
+          <PriorityIcon v-if="ticket.priority === 'urgent'" priority="urgent" />
+        </span>
+        <p v-if="open && pivot" class="ask"><RequestHeadline :request="pivot" links /></p>
+        <p v-else-if="!open" class="ask truncate">{{ injectNonBreakingSpaces(ask) }}</p>
+      </div>
+
+      <div class="column side">
+        <span class="when">
+          <PrBadge v-if="kind === 'review'" :prs="ticket.prs" class="pr" />
+          <RelTime :at="waitingSince(call)" />
+        </span>
         <button
           type="button"
           class="toggle"
@@ -97,38 +117,29 @@ const BODY_LINES = 12;
         >
           <ChevronDown aria-hidden="true" />
         </button>
-      </span>
-
-      <span :class="['kind', `tone-${mode.tone}`]">
-        <RaisedHand v-if="kind === 'request'" class="hand" />
-        <StatusIcon v-else :status="ticket.status" :size="13" />
-        {{ mode.label }}
-      </span>
-      <div class="second">
-        <p v-if="open && pivot" class="ask"><RequestHeadline :request="pivot" links /></p>
-        <p v-else-if="!open" class="ask truncate">{{ injectNonBreakingSpaces(ask) }}</p>
-        <span v-if="open" class="actions" @focusin="keepOpen(key)">
-          <button
-            v-if="steps || ticket.body"
-            type="button"
-            class="btn btn-sm btn-ghost context-toggle"
-            :aria-expanded="contextShown"
-            @click="contextShown = !contextShown"
-          >
-            <History />
+        <RouterLink :to="`/t/${ticket.id}`" class="action" :aria-label="`Open ${ticket.id}`" @focus="stay">
+          <span class="num">{{ ticket.id }}</span>
+          <ArrowUpRight v-if="open" aria-hidden="true" />
+        </RouterLink>
+        <button
+          v-if="open && (steps || ticket.body)"
+          type="button"
+          class="action"
+          :aria-expanded="contextShown"
+          @focus="stay"
+          @click="contextShown = !contextShown"
+        >
+          <span>
             Context
             <span v-if="steps" class="num steps">{{ steps }}</span>
-          </button>
-          <RouterLink :to="`/t/${ticket.id}`" class="btn btn-sm btn-ghost">
-            Open ticket
-            <ArrowUpRight />
-          </RouterLink>
-        </span>
+          </span>
+          <History aria-hidden="true" />
+        </button>
       </div>
     </header>
 
     <Transition :css="false" @enter="unfold" @leave="foldAway">
-      <div v-if="open" class="body" @focusin="keepOpen(key)">
+      <div v-if="open" class="body" @focusin="stay">
         <Transition :css="false" @enter="unfold" @leave="foldAway">
           <CallContext v-if="contextShown" :call="call" />
         </Transition>
@@ -172,6 +183,7 @@ const BODY_LINES = 12;
 .call {
   --gutter: 112px;
   --gap: var(--s3);
+  --line-gap: 3px;
   position: relative;
   padding: 11px var(--s4) 12px var(--s5);
 }
@@ -197,12 +209,34 @@ const BODY_LINES = 12;
   background: color-mix(in srgb, var(--ink) 3%, transparent);
 }
 
+/* Folded, a row is two lines its three columns share. Open, each column stacks its own lines from the top: a
+   title on two lines pushes nothing in the others. */
 .head {
   position: relative;
   display: grid;
   grid-template-columns: var(--gutter) minmax(0, 1fr) auto;
-  gap: 3px var(--gap);
+  grid-template-rows: auto auto;
+  gap: var(--line-gap) var(--gap);
   align-items: baseline;
+}
+
+.column {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.open .head {
+  grid-template-rows: auto;
+}
+
+.open .column {
+  grid-row: auto;
+  grid-template-rows: none;
+  align-content: start;
+  row-gap: var(--line-gap);
 }
 
 .app {
@@ -220,33 +254,26 @@ const BODY_LINES = 12;
   font-weight: 600;
 }
 
-.ticket {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-}
-
-.id {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  color: var(--ink-3);
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 7px;
+  color: var(--tone);
   font-size: var(--text-sm);
   font-weight: 500;
 }
 
-.id:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.hand {
+  width: 13px;
+  height: 13px;
 }
 
-/* On the first line of a title that wraps. */
-.ticket .priority-icon {
-  flex: none;
-  align-self: flex-start;
-  margin-top: 4px;
+.subject {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
 }
 
 .title {
@@ -263,12 +290,43 @@ const BODY_LINES = 12;
   text-wrap: pretty;
 }
 
+/* On the first line of a title that wraps. */
+.subject .priority-icon {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.ask {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+/* Unfolded, the ask is read, and its links are followed: above the button. The title alone is bold. */
+.open .ask {
+  position: relative;
+  z-index: 1;
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* When, then the ways out of the row: their words end on one edge, their glyphs stack under the fold button. */
 .side {
+  grid-template-columns: auto 20px;
+  column-gap: 8px;
+  justify-items: end;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.when {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: var(--ink-3);
-  font-size: var(--text-sm);
 }
 
 .pr {
@@ -280,6 +338,7 @@ const BODY_LINES = 12;
 .toggle {
   display: grid;
   place-items: center;
+  align-self: center;
   width: 20px;
   height: 20px;
   padding: 0;
@@ -315,54 +374,54 @@ const BODY_LINES = 12;
   rotate: 180deg;
 }
 
-.kind {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 7px;
-  color: var(--tone);
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-
-.hand {
-  width: 13px;
-  height: 13px;
-}
-
-/* Under the title, which keeps the whole width: what is asked, then the actions of an open row. */
-.second {
-  grid-column: 2 / -1;
-  display: flex;
-  align-items: baseline;
-  gap: var(--s4);
-  min-width: 0;
-}
-
-.ask {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  color: var(--ink-3);
-  font-size: var(--text-sm);
-}
-
-/* Unfolded, the ask is read, and its links are followed: above the button. */
-.open .ask {
+/* A way out of the row, across the side on columns like its own: its word, then its glyph under the button. */
+.action {
   position: relative;
   z-index: 1;
-  color: var(--ink);
-  font-size: var(--text-md);
-  font-weight: 600;
-  line-height: 1.45;
-  text-wrap: pretty;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto 20px;
+  column-gap: 8px;
+  align-items: center;
+  margin: -1px 0 -1px -8px;
+  padding: 1px 0 1px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-3);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
 }
 
+.action:hover,
+.action[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+
+.action svg {
+  justify-self: center;
+  width: 14px;
+  height: 14px;
+}
+
+.steps {
+  margin-left: 2px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  font-size: var(--text-xs);
+}
+
+/* Under a rule: the head says what is asked, the body is what there is to read and to do about it. */
 .body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: 8px 0 4px calc(var(--gutter) + var(--gap));
+  margin: 10px 0 4px calc(var(--gutter) + var(--gap));
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .text {
@@ -375,64 +434,23 @@ const BODY_LINES = 12;
   overflow-x: auto;
 }
 
-/* Right under the button that unfolded the row, where the pointer already is: their right edge is its own,
-   and they add no height to the line. */
-.actions {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  flex: none;
-  gap: 2px;
-  margin: -3px -6px -3px auto;
-}
-
-.actions .btn {
-  color: var(--ink-3);
-  font-weight: 500;
-}
-
-.actions .btn:hover,
-.context-toggle[aria-expanded='true'] {
-  color: var(--ink);
-}
-
-.steps {
-  padding: 0 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-  font-size: var(--text-xs);
-}
-
 @media (max-width: 760px) {
   .call {
     --gutter: 96px;
-    --gap: var(--s3);
   }
 
   .body {
     margin-left: 0;
   }
 
-  /* An open row gives its title the whole width: the app and the side share the line above it. */
-  .open .side {
-    grid-area: 1 / 2 / auto / -1;
-    justify-self: end;
+  /* An open row gives its title the whole width: whose it is and the side share the line above it. */
+  .open .head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--s2);
   }
 
-  .open .kind {
-    grid-area: 2 / 1;
-  }
-
-  .open .ticket {
-    grid-area: 2 / 2 / auto / -1;
-  }
-
-  /* No room beside what is asked: the actions take the line above it, on the edge of the button. */
-  .open .second {
-    grid-area: 3 / 2 / auto / -1;
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: 4px;
+  .open .column:nth-child(2) {
+    grid-area: 2 / 1 / auto / -1;
   }
 }
 </style>
