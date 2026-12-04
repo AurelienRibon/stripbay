@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { GitPullRequest, User } from 'lucide-vue-next';
+import { User } from 'lucide-vue-next';
 import { computed, onMounted, onScopeDispose, ref, type Component } from 'vue';
 import type { Author, TicketEvent } from '../../../src/core/types';
+import BrandMark from '../components/BrandMark.vue';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
@@ -34,7 +35,7 @@ onScopeDispose(() => observer.disconnect());
 const WHO: Record<Author, { label: string; icon: Component }> = {
   user: { label: 'You', icon: User },
   agent: { label: 'Agent of another ticket', icon: ClaudeMark },
-  docket: { label: 'Docket', icon: GitPullRequest },
+  docket: { label: 'Docket', icon: BrandMark },
 };
 </script>
 
