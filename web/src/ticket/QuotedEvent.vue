@@ -7,7 +7,7 @@ import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
 import { entryMarkdown } from '../lib/entry';
 
-// One thing the agent was asked, as a message bubble under who asked and when: the words cut to their first lines,
+// One thing the agent was asked, as a message bubble over who asked and when: the words cut to their first lines,
 // with a button to read the rest in the bubble's corner. A comment reads whole, what Docket read on a pull request
 // by its title.
 const props = defineProps<{ event: TicketEvent }>();
@@ -40,11 +40,6 @@ const WHO: Record<Author, { label: string; icon: Component }> = {
 
 <template>
   <li :class="['quoted', { mine: event.author === 'user' }]">
-    <header class="who">
-      <component :is="who.icon" class="icon" aria-hidden="true" />
-      <span class="name">{{ who.label }}</span>
-      <RelTime :at="event.createdAt" />
-    </header>
     <div class="bubble">
       <div ref="box" :class="['text', { clamped: !expanded }]">
         <MarkdownView :source="source" :ticket-id="event.ticketId" small />
@@ -53,6 +48,11 @@ const WHO: Record<Author, { label: string; icon: Component }> = {
         {{ expanded ? 'Show less' : 'Show more' }}
       </button>
     </div>
+    <footer class="who">
+      <component :is="who.icon" class="icon" aria-hidden="true" />
+      <span class="name">{{ who.label }}</span>
+      <RelTime :at="event.createdAt" />
+    </footer>
   </li>
 </template>
 
