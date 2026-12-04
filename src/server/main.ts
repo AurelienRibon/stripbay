@@ -44,6 +44,7 @@ import { hookRoutes } from './hooks';
 import { errorResponse, type ServerContext } from './http';
 import { watchListeners } from './listeners';
 import { journaledNotifier, notifyHandovers, systemNotifier, type Notifier } from './notify';
+import { pinRoutes } from './pins';
 import { prRoutes, startPrSync, SYNC_EVERY_MS } from './prs';
 import { ROOT } from './spawn';
 import { STALLED_EVERY_MS, watchStalled } from './stalled';
@@ -163,6 +164,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...doctorRoutes(ctx),
       ...chatRoutes(ctx),
       ...artifactRoutes(ctx),
+      ...pinRoutes(ctx),
     },
     fetch: (req, srv) => serveStatic(ctx, req, srv),
     error: errorResponse, // anything a handler did not catch: a JSON message, never a stack or a path

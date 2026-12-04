@@ -10,6 +10,7 @@ import { edit, move, rm, status } from './edit';
 import { helpText } from './help';
 import { blocked, comment, done, log, request } from './journal';
 import { list } from './list';
+import { pin } from './pin';
 import { pr } from './pr';
 import { resolve } from './resolve';
 import { shot } from './shot';
@@ -35,6 +36,7 @@ const COMMANDS = new Map<string, Command>([
   ['status', status],
   ['edit', edit],
   ['comment', comment],
+  ['pin', pin],
   ['move', move],
   ['rm', rm],
   ['journal', journal],

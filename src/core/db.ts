@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 27;
+const SCHEMA_VERSION = 28;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -218,6 +218,23 @@ const UPGRADES: Record<number, string[]> = {
                      AND kind = 'comment')
        AND NOT EXISTS (SELECT 1 FROM events WHERE ticket_id = sessions.ticket_id AND session_id = sessions.session_id
                          AND kind != 'comment')`,
+  ],
+  28: [
+    `CREATE TABLE pins (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       app TEXT NOT NULL REFERENCES apps(key) ON DELETE CASCADE,
+       ticket_id TEXT REFERENCES tickets(id) ON DELETE SET NULL,
+       artifact_id INTEGER UNIQUE REFERENCES artifacts(id) ON DELETE SET NULL,
+       kind TEXT NOT NULL,
+       name TEXT NOT NULL,
+       caption TEXT NOT NULL DEFAULT '',
+       file TEXT,
+       link TEXT,
+       mime TEXT,
+       size INTEGER,
+       created_at TEXT NOT NULL
+     )`,
+    'CREATE INDEX pins_app ON pins(app, id)',
   ],
 };
 

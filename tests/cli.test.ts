@@ -210,6 +210,26 @@ describe.concurrent('CLI', () => {
     );
   }, 30_000);
 
+  test('pins artifacts of a ticket by their name, the latest of that name', async () => {
+    const home = tempDir();
+    const report = join(home, 'report.html');
+    writeFileSync(report, '<h1>v1</h1>');
+    await runCli(home, ['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC']);
+    await runCli(home, ['add', 'stoic', 'Benchmark']);
+    await runCli(home, ['log', 'STOIC-1', 'progress', 'First', '--attach', report]);
+    writeFileSync(report, '<h1>v2</h1>');
+    await runCli(home, ['log', 'STOIC-1', 'progress', 'Second', '--attach', report]);
+
+    const pinned = await runCli(home, ['pin', 'stoic-1', 'report.html']);
+    const copy = join(home, 'pins', 'stoic', 'report.html');
+    expect(pinned.stdout).toBe(`Pinned report.html to STOIC → ${copy}\n`);
+    expect(readFileSync(copy, 'utf8')).toBe('<h1>v2</h1>');
+
+    const unknown = await runCli(home, ['pin', 'STOIC-1', 'nope.html']);
+    expect(unknown.code).toBe(1);
+    expect(unknown.stderr).toContain('STOIC-1 has no artifact named "nope.html": report.html');
+  });
+
   test('prints the reference', async () => {
     const [help, claimHelp] = await Promise.all([runCli(tempDir(), ['help']), runCli(tempDir(), ['claim', '--help'])]);
     for (const command of [

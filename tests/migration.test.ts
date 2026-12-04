@@ -14,6 +14,7 @@ import { addEntry } from '../src/core/journal';
 import { handleRequest } from '../src/core/requests';
 import { ticketPrs } from '../src/core/prs';
 import { dueAgents } from '../src/core/pending-agent';
+import { appPins } from '../src/core/pins';
 import { pendingRewrites } from '../src/core/rewrite';
 import { prsToTidy } from '../src/core/tidy';
 import { listeningSince } from '../src/core/listeners';
@@ -22,7 +23,7 @@ import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 27;
+const CURRENT_VERSION = 28;
 const OLD_PR = 'https://github.com/acme/stoic/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -670,6 +671,31 @@ describe('schema upgrade', () => {
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     const sessions = ticketSessions(store, 'STOIC-1', new Map()).map((session) => session.sessionId);
     expect(sessions.sort()).toEqual(['holder', 'silent', 'worker']);
+  });
+
+  test('keeps the artifacts of a version 27 database, none of them pinned', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v27.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 27');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('stoic', 'STOIC', 'STOIC', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(
+      `INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+       VALUES ('STOIC-1', 'stoic', 1, 'bug', 'review', 'normal', 't', 'user', '2026-01-01T00:00:00Z',
+               '2026-01-01T00:00:00Z')`,
+    );
+    old.run(`INSERT INTO events (id, ticket_id, kind, author, title, created_at)
+             VALUES (1, 'STOIC-1', 'progress', 'agent', 'Report', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO artifacts (event_id, ticket_id, kind, name, file, mime, size, created_at)
+             VALUES (1, 'STOIC-1', 'html', 'report.html', '1-report.html', 'text/html', 9, '2026-01-01T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    const [event] = getTicketDetail(store, 'STOIC-1', new Map()).events.filter((entry) => entry.kind === 'progress');
+    expect(event?.artifacts).toMatchObject([{ name: 'report.html', pinId: null }]);
+    expect(appPins(store, 'stoic')).toEqual([]);
   });
 
   test.concurrent.each([1, 2, 3] as const)(

@@ -33,7 +33,8 @@ export async function serveStatic(ctx: ServerContext, req: Request, server: Dock
   const rejection = rejectForeign(req, server.port);
   if (rejection) return rejection;
   const { pathname } = new URL(req.url);
-  if (pathname.startsWith('/api/') || pathname.startsWith('/artifacts/')) return json({ error: 'Not found' }, 404);
+  if (['/api/', '/artifacts/', '/pins/'].some((root) => pathname.startsWith(root)))
+    return json({ error: 'Not found' }, 404);
   const index = ctx.web.file('index.html');
   if (!index || !(await index.exists())) return new Response(PLACEHOLDER, { headers: { 'Content-Type': 'text/html' } });
   const relative = safeDecode(pathname.slice(1));
