@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Author, EventKind, TicketEvent, TicketSession } from '../src/core/types';
 import { inReplyTo } from '../web/src/ticket/inReplyTo';
 
-describe('what a summary or a question answers', () => {
+describe('what a summary, a question or a request answers', () => {
   test('nothing for an agent that worked on its own', () => {
     const events = [system(1, 'Created', 'user'), agent(2, 'progress'), agent(3, 'summary')];
     expect(ids(events, 3)).toEqual([]);
@@ -24,6 +24,18 @@ describe('what a summary or a question answers', () => {
     const events = [comment(1, 'user'), agent(2, 'question'), comment(3, 'user'), agent(4, 'summary')];
     expect(ids(events, 4)).toEqual([3]);
     expect(ids(events, 2)).toEqual([1]);
+  });
+
+  test('a request answers what was asked since the last handover, and is no handover itself', () => {
+    const events = [
+      agent(1, 'summary'),
+      comment(2, 'user'),
+      agent(3, 'request'),
+      system(4, 'Request allowed: Allow the command: git push', 'user'),
+      agent(5, 'summary'),
+    ];
+    expect(ids(events, 3)).toEqual([2]);
+    expect(ids(events, 5)).toEqual([2]);
   });
 
   test("a peer's comment counts, the agent's own correction of its summary does not", () => {

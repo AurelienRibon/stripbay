@@ -1,10 +1,11 @@
 import { parsePrTitle } from '../../../src/core/pr-rules';
 import type { EventKind, PrEventKind, TicketDetail, TicketEvent } from '../../../src/core/types';
 
-// What a summary or a question of the agent answers, for the owner who lost the thread: what was asked of the
-// agent since it last handed the ticket over to him (since its creation for the first time). His own words, those
-// of an agent of another ticket, and what Docket read on its pull requests that calls for work. Empty when the
-// agent worked on its own: nothing to recall.
+// What the agent answers when it turns to the owner (a summary, a question, a request), for the owner who lost the
+// thread: what was asked of the agent since it last handed the ticket over to him with a summary or a question
+// (since its creation for the first time). His own words, those of an agent of another ticket, and what Docket read
+// on its pull requests that calls for work. Empty when the agent worked on its own: nothing to recall.
+// A request is no handover: the agent goes on with the rest, and what it was asked before still stands.
 export function inReplyTo(ticket: Pick<TicketDetail, 'events' | 'sessions'>, handover: TicketEvent): TicketEvent[] {
   const end = ticket.events.findIndex((event) => event.id === handover.id);
   const start = ticket.events.findLastIndex((event, index) => index < end && HANDOVERS.has(event.kind));

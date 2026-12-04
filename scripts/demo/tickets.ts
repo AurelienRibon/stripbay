@@ -374,6 +374,9 @@ export const DEMO_TICKETS: DemoTicket[] = [
         by: 'stoic-android',
         title: "Passage à expo-notifications 0.31, test du parcours d'autorisation en cours",
       },
+      comment(
+        "Dès que c'est corrigé, envoie un build de préversion à la QA : ils attendent pour valider la 2.4.1 avant ce soir.",
+      ),
       {
         do: 'denied',
         by: 'stoic-android',

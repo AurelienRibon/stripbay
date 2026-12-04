@@ -13,7 +13,6 @@ import { awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
 import { awaitedEvent } from './awaitedEvent';
 import { foldAway } from './fold';
-import { inReplyTo } from './inReplyTo';
 import InReplyTo from './InReplyTo.vue';
 import MergeStatus from './MergeStatus.vue';
 
@@ -30,7 +29,6 @@ const leave = useLeaveTicket();
 
 const blocked = computed(() => props.ticket.status === 'blocked');
 const pivot = computed(() => awaitedEvent(props.ticket));
-const asked = computed(() => (pivot.value ? inReplyTo(props.ticket, pivot.value) : []));
 const merging = computed(() => awaitingMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
 const blockers = computed(() => merging.value.filter((pr) => pr.mergeBlocker !== null));
 const stuck = computed(() => blockers.value.some((pr) => pr.fixingSince === null));
@@ -66,7 +64,7 @@ const merge = computed(() => {
       </header>
 
       <template v-if="pivot">
-        <InReplyTo v-if="asked.length" :events="asked" />
+        <InReplyTo :ticket="ticket" :handover="pivot" />
         <p v-if="blocked" class="title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
         <a v-else :href="`#e-${pivot.id}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
         <MarkdownView v-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small class="body" />

@@ -7,8 +7,9 @@ import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
 import { entryMarkdown } from '../lib/entry';
 
-// One thing the agent was asked, quoted: who asked and when, then the words, cut to their first lines with a
-// button to read the rest. A comment reads whole, what Docket read on a pull request by its title.
+// One thing the agent was asked, as a message bubble under who asked and when: the words cut to their first lines,
+// with a button to read the rest in the bubble's corner. A comment reads whole, what Docket read on a pull request
+// by its title.
 const props = defineProps<{ event: TicketEvent }>();
 
 const who = computed(() => WHO[props.event.author]);
@@ -38,27 +39,51 @@ const WHO: Record<Author, { label: string; icon: Component }> = {
 </script>
 
 <template>
-  <li class="quoted">
+  <li :class="['quoted', { mine: event.author === 'user' }]">
     <header class="who">
       <component :is="who.icon" class="icon" aria-hidden="true" />
       <span class="name">{{ who.label }}</span>
       <RelTime :at="event.createdAt" />
     </header>
-    <div ref="box" :class="['text', { clamped: !expanded }]">
-      <MarkdownView :source="source" :ticket-id="event.ticketId" small />
+    <div class="bubble">
+      <div ref="box" :class="['text', { clamped: !expanded }]">
+        <MarkdownView :source="source" :ticket-id="event.ticketId" small />
+      </div>
+      <button v-if="overflows" type="button" class="toggle" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? 'Show less' : 'Show more' }}
+      </button>
     </div>
-    <button v-if="overflows" type="button" class="toggle" :aria-expanded="expanded" @click="expanded = !expanded">
-      {{ expanded ? 'Show less' : 'Show more' }}
-    </button>
   </li>
 </template>
 
 <style scoped>
+/* The owner's messages on the right, as in a conversation, the others' on the left. */
 .quoted {
   display: flex;
   flex-direction: column;
+  align-self: flex-start;
   align-items: flex-start;
-  gap: 2px;
+  gap: 3px;
+  max-width: 82%;
+}
+
+.quoted.mine {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+/* The tail of the bubble points to its side. */
+.bubble {
+  display: flex;
+  flex-direction: column;
+  padding: 7px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--surface);
+}
+
+.mine .bubble {
+  border-radius: 14px 14px 4px 14px;
 }
 
 .who {
@@ -87,7 +112,6 @@ const WHO: Record<Author, { label: string; icon: Component }> = {
 }
 
 .text {
-  width: 100%;
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: 1.55;
@@ -109,7 +133,10 @@ const WHO: Record<Author, { label: string; icon: Component }> = {
   overflow: hidden;
 }
 
+/* Always in the bottom right corner of the bubble, whatever its side. */
 .toggle {
+  align-self: flex-end;
+  margin-top: 2px;
   padding: 0;
   border: 0;
   background: none;
