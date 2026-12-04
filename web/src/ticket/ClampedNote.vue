@@ -1,22 +1,13 @@
 <script setup lang="ts">
-import { onMounted, onScopeDispose, ref } from 'vue';
+import { ref } from 'vue';
+import { useOverflow } from '../composables/overflow';
 
 // A text cut to its first lines, with a button to read the rest. The button only shows when the text overflows.
 defineProps<{ text: string }>();
 
 const box = ref<HTMLElement>();
 const expanded = ref(false);
-const overflows = ref(false);
-
-// Measured while clamped only: once expanded, the button stays to fold it back.
-function measure(): void {
-  const el = box.value;
-  if (el && !expanded.value) overflows.value = el.scrollHeight > el.clientHeight + 1;
-}
-
-const observer = new ResizeObserver(measure);
-onMounted(() => box.value && observer.observe(box.value));
-onScopeDispose(() => observer.disconnect());
+const overflows = useOverflow(box, expanded);
 </script>
 
 <template>
