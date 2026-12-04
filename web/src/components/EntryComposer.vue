@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SquareTerminal } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { runsInTerminal } from '../../../src/core/resume-rules';
 import type { RequestVerdict, TicketDetail, TicketStatus } from '../../../src/core/types';
@@ -72,7 +73,8 @@ const answers = computed(() => props.then !== undefined || props.handles !== und
 const toWake = computed(() => (props.agentOf ? sessionToWake(props.agentOf) : null));
 const sendWakes = computed(() => (answers.value ? toWake.value : null));
 const reopens = computed(() => props.agentOf !== undefined && REOPENABLE.has(props.agentOf.status));
-// A session in a terminal is never woken up: the owner sits in front of it.
+// A session in a terminal is never woken up: the owner sits in front of it. That note stands out in amber, as the
+// terminal button of an agent that asks something there: it is where to go.
 const wakeNote = computed(() => {
   if (!props.agentOf || props.agentOf.sessions.some((session) => session.listening)) return null;
   if (toWake.value) return NOTE_WAKES;
@@ -182,7 +184,9 @@ function onFocusOut(event: FocusEvent): void {
         </WakeRing>
       </slot>
     </div>
-    <p v-if="wakeNote" v-show="expanded" class="wake-note">{{ wakeNote }}</p>
+    <p v-if="wakeNote" v-show="expanded" :class="['wake-note', { terminal: wakeNote === NOTE_TERMINAL }]">
+      <SquareTerminal v-if="wakeNote === NOTE_TERMINAL" />{{ wakeNote }}
+    </p>
   </form>
 </template>
 
@@ -261,6 +265,21 @@ function onFocusOut(event: FocusEvent): void {
   text-align: right;
   color: var(--ink-3);
   font-size: var(--text-xs);
+}
+
+.wake-note.terminal {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  color: var(--amber);
+  font-weight: 500;
+}
+
+.wake-note svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
 }
 
 .on-primary {
