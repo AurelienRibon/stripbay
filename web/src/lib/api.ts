@@ -48,6 +48,7 @@ export interface TicketQuery {
   search?: string;
   mergeBlocked?: boolean; // approved, with a pull request Docket could not merge and no agent is fixing
   requesting?: boolean; // with a request of its agent still calling for the owner
+  closedSince?: string; // closed at that time (ISO) or later
 }
 
 export type NewEntry = Pick<TicketEvent, 'kind' | 'title' | 'body'>;
@@ -75,6 +76,7 @@ export function fetchTickets(query: TicketQuery): Promise<TicketSummary[]> {
   if (query.search) params.set('q', query.search);
   if (query.mergeBlocked) params.set('merge', 'blocked');
   if (query.requesting) params.set('requests', 'open');
+  if (query.closedSince) params.set('closed-since', query.closedSince);
   return request('GET', `/api/tickets?${params}`);
 }
 

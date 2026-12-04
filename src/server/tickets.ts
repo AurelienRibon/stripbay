@@ -131,7 +131,7 @@ function journalFailure(ctx: ServerContext, ticketId: string, title: string): (e
     recordJournal(ctx.store, { source: 'prs', kind: 'problem', title, detail: failureDetail(error), ticketId });
 }
 
-// ?app=&status=a,b&type=&tag=&q=&open=1&merge=blocked&requests=open
+// ?app=&status=a,b&type=&tag=&q=&open=1&merge=blocked&requests=open&closed-since=<time>
 function ticketFilter(ctx: ServerContext, url: URL): TicketFilter {
   const param = (name: string) => url.searchParams.get(name) || undefined;
   const app = param('app');
@@ -147,7 +147,15 @@ function ticketFilter(ctx: ServerContext, url: URL): TicketFilter {
     openOnly: param('open') === '1',
     mergeBlocked: param('merge') === 'blocked',
     requesting: param('requests') === 'open',
+    closedSince: instant(param('closed-since')),
   };
+}
+
+// A time of the address as the database writes its own, so the two compare as text.
+function instant(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  if (Number.isNaN(Date.parse(value))) throw new DocketError('invalid', `"${value}" is not a time`);
+  return new Date(value).toISOString();
 }
 
 function ticketBrief(store: Store, ref: string): TicketBrief {

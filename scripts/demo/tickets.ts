@@ -179,6 +179,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
   },
   'card-scan': { name: 'cardslot-holo', app: 'cardslot', branch: 'fix/holo-glare' },
   'card-export': { name: 'cardslot-export', app: 'cardslot', branch: 'feat/collection-export' },
+  'card-prices': { name: 'cardslot-price-history', app: 'cardslot', branch: 'feat/price-history' },
   'art-checkout': {
     name: 'artizap-checkout',
     app: 'artizap',
@@ -188,6 +189,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     context: 420_000,
   },
   'art-deps': { name: 'artizap-deps', app: 'artizap', branch: 'chore/laravel-12' },
+  'art-gallery': { name: 'artizap-gallery', app: 'artizap', branch: 'feat/profile-gallery' },
   scout: { name: 'idea-scout', app: 'docket', branch: null },
 };
 
@@ -876,7 +878,29 @@ export const DEMO_TICKETS: DemoTicket[] = [
     tags: ['prices', 'charts', 'currency'],
     ageHours: 120,
     lastMinutesAgo: 100 * 60,
-    steps: [],
+    steps: [
+      claim('card-prices'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'card-prices',
+        title: 'Daily lowest and highest sale stored per card, backfilled over 365 days',
+      },
+      {
+        do: 'log',
+        kind: 'decision',
+        by: 'card-prices',
+        title: 'Currencies convert on the device from one EUR series, with the rate of each day',
+        body: 'Three series per card would triple the sync. The rates of a year weigh 9 kB.',
+      },
+      {
+        do: 'log',
+        kind: 'summary',
+        by: 'card-prices',
+        title: 'Price history shows 30, 90 and 365 days, and switches currency without a reload',
+        body: 'The lowest and highest sale are marked on the curve. Switching between EUR, USD and GBP redraws in 40 ms.',
+      },
+    ],
   },
   {
     app: 'cardslot',
@@ -987,9 +1011,48 @@ export const DEMO_TICKETS: DemoTicket[] = [
     type: 'feature',
     priority: 'normal',
     tags: ['profile'],
-    ageHours: 70,
-    lastMinutesAgo: 70 * 60,
-    steps: [],
+    body: 'Artisans want to show their past work on their profile: up to 30 photos, in the order they choose.',
+    ageHours: 190,
+    lastMinutesAgo: 125 * 60,
+    steps: [
+      claim('art-gallery'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'art-gallery',
+        title: 'Gallery grid on the profile, photos resized to 1600 px on upload',
+      },
+      {
+        do: 'log',
+        kind: 'question',
+        by: 'art-gallery',
+        title: 'Reorder by drag and drop only, or with arrows too for keyboards?',
+        body: 'Drag and drop alone takes a day less, and leaves out keyboard and screen reader users.',
+      },
+      comment('Both: arrows first, they are the ones that must work. Drag and drop on top if it is cheap.'),
+      status('todo'),
+      claim('art-gallery'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'art-gallery',
+        title: 'Arrows reorder the photos, the new order is announced to screen readers',
+      },
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'art-gallery',
+        title: 'Drag and drop fights the page scroll on Android Chrome',
+        body: 'A long press starts both the drag and the context menu of the image.',
+      },
+      {
+        do: 'log',
+        kind: 'question',
+        by: 'art-gallery',
+        title: 'Ship with arrows only on phones, or add a drag handle on each photo?',
+        body: 'A handle fixes Android and costs a column of 44 px on every photo. Arrows only: nothing more to build, and the grid stays clean.',
+      },
+    ],
   },
   {
     app: 'artizap',

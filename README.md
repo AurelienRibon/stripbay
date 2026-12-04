@@ -337,7 +337,7 @@ Artifact and pin files are not in the snapshots.
 
 | Page     | Path        | What it is for                                                     |
 | -------- | ----------- | ------------------------------------------------------------------ |
-| Overview | `/`         | Questions to answer, work to review, merges that failed, activity  |
+| Overview | `/`         | What waits on you in every app, the latest first, agents at work   |
 | Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step  |
 | App      | `/a/<key>`  | Pinned artifacts, tickets of one app by status, quick add, filters |
 | Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action    |

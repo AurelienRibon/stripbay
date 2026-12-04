@@ -48,6 +48,7 @@ export interface TicketFilter {
   openOnly?: boolean; // everything but done and dropped
   mergeBlocked?: boolean; // approved, with a pull request Docket could not merge and no agent is fixing
   requesting?: boolean; // with a request of its agent still calling for the owner
+  closedSince?: string; // closed at that time (ISO) or later
 }
 
 const CLOSED_STATUSES: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
@@ -344,6 +345,7 @@ function filterSql(filter: TicketFilter): { where: string; params: SQLQueryBindi
   if (filter.tag) add('EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ?)', filter.tag.trim().toLowerCase());
   if (filter.mergeBlocked) add(MERGE_BLOCKED_SQL);
   if (filter.requesting) add(`EXISTS (SELECT 1 FROM events r WHERE r.ticket_id = t.id AND ${openRequestSql('r')})`);
+  if (filter.closedSince) add('t.closed_at >= ?', filter.closedSince);
   return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
 }
 

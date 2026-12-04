@@ -12,8 +12,9 @@ import { KIND_META } from '../lib/meta';
 import { sessionPresence } from '../lib/presence';
 import { sessionLabel } from '../ticket/sessions';
 
-// A ticket in `doing`: who is on it, whether that session still runs and hears the owner, the last step
-// it logged, and a raised hand when it made a request the owner has not handled.
+// A ticket in `doing`, in two lines that fit a narrow column: the ticket, with a raised hand when its agent made
+// a request the owner has not handled, then whether its session still runs and hears the owner, and the last
+// step it logged.
 const props = defineProps<{ ticket: TicketSummary }>();
 
 const app = computed(() => appsByKey.value.get(props.ticket.app));
@@ -28,9 +29,10 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
       <span class="id num">{{ ticket.id }}</span>
       <RouterLink :to="`/t/${ticket.id}`" class="title truncate" data-nav>{{ ticket.title }}</RouterLink>
       <RaisedHand v-if="ticket.openRequests" class="hand" />
-      <span v-if="session" :class="['session', { gone: !session.live }]" v-tooltip="session.cwd">
+    </div>
+    <div class="line last">
+      <span v-if="session" :class="['session', { gone: !session.live }]" v-tooltip="sessionLabel(session)">
         <AgentDot v-if="presence" :presence="presence" />
-        <span class="session-name truncate">{{ sessionLabel(session) }}</span>
         <span
           v-if="session.live"
           :class="['session-status', { stalled: session.live.apiError }]"
@@ -40,8 +42,6 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
         </span>
         <span v-else class="session-status">ended</span>
       </span>
-    </div>
-    <div class="line last">
       <template v-if="ticket.lastEvent">
         <component
           :is="KIND_META[ticket.lastEvent.kind].icon"
@@ -51,7 +51,7 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
         <RelTime :at="ticket.lastEvent.createdAt" class="time" />
       </template>
       <template v-else>
-        <span>Nothing logged yet</span>
+        <span class="truncate">Nothing logged yet</span>
         <RelTime :at="ticket.updatedAt" class="time" />
       </template>
     </div>
@@ -115,9 +115,6 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
   flex: none;
   align-items: center;
   gap: 7px;
-  max-width: 40%;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
   font-weight: 500;
 }
 
@@ -134,9 +131,14 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
 }
 
 .last {
+  gap: 7px;
   padding-left: 18px;
   color: var(--ink-3);
   font-size: var(--text-sm);
+}
+
+.last .time {
+  padding-left: 3px;
 }
 
 .kind {
