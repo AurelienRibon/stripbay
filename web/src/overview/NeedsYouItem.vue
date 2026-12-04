@@ -32,7 +32,8 @@ import { isOpen, keepOpen, toggleCall } from './state';
 // it holds what he needs to act without opening the ticket: the agent's question and an answer box, or the
 // summary, its evidence and the review buttons, or the approved pull requests Docket could not merge, or a
 // request of the agent and the way to end it. The color is the app's: the kind of call is a glyph and a word.
-// How the ticket got there unfolds under it, on a button of its own. `first`: it is at the top of the list.
+// How the ticket got there unfolds on a button of its own, under the one that unfolded the row.
+// `first`: it is at the top of the list.
 const props = defineProps<{ call: Call; first: boolean }>();
 
 const router = useRouter();
@@ -103,12 +104,35 @@ const BODY_LINES = 12;
         <StatusIcon v-else :status="ticket.status" :size="13" />
         {{ mode.label }}
       </span>
-      <p v-if="open && pivot" class="ask"><RequestHeadline :request="pivot" links /></p>
-      <p v-else-if="!open" class="ask truncate">{{ injectNonBreakingSpaces(ask) }}</p>
+      <div class="second">
+        <p v-if="open && pivot" class="ask"><RequestHeadline :request="pivot" links /></p>
+        <p v-else-if="!open" class="ask truncate">{{ injectNonBreakingSpaces(ask) }}</p>
+        <span v-if="open" class="actions" @focusin="keepOpen(key)">
+          <button
+            v-if="steps || ticket.body"
+            type="button"
+            class="btn btn-sm btn-ghost context-toggle"
+            :aria-expanded="contextShown"
+            @click="contextShown = !contextShown"
+          >
+            <History />
+            Context
+            <span v-if="steps" class="num steps">{{ steps }}</span>
+          </button>
+          <RouterLink :to="`/t/${ticket.id}`" class="btn btn-sm btn-ghost">
+            Open ticket
+            <ArrowUpRight />
+          </RouterLink>
+        </span>
+      </div>
     </header>
 
     <Transition :css="false" @enter="unfold" @leave="foldAway">
       <div v-if="open" class="body" @focusin="keepOpen(key)">
+        <Transition :css="false" @enter="unfold" @leave="foldAway">
+          <CallContext v-if="contextShown" :call="call" />
+        </Transition>
+
         <MergeStatus v-if="kind === 'unmerged'" :ticket-id="ticket.id" :prs="unmerged" />
         <template v-else-if="pivot">
           <DeniedCall v-if="pivot.denied" :request="pivot" />
@@ -125,25 +149,6 @@ const BODY_LINES = 12;
             />
           </div>
         </template>
-
-        <div class="links">
-          <button
-            v-if="steps || ticket.body"
-            type="button"
-            class="btn btn-sm btn-ghost context-toggle"
-            :aria-expanded="contextShown"
-            @click="contextShown = !contextShown"
-          >
-            <History />
-            Context
-            <span v-if="steps" class="num steps">{{ steps }}</span>
-          </button>
-          <RouterLink :to="`/t/${ticket.id}`" class="btn btn-sm btn-ghost">
-            Open ticket
-            <ArrowUpRight />
-          </RouterLink>
-        </div>
-        <CallContext v-if="contextShown" :call="call" />
 
         <RequestReply v-if="call.request" :ticket="ticket" :request="call.request" />
         <EntryComposer
@@ -325,8 +330,18 @@ const BODY_LINES = 12;
   height: 13px;
 }
 
-.ask {
+/* Under the title, which keeps the whole width: what is asked, then the actions of an open row. */
+.second {
   grid-column: 2 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.ask {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   color: var(--ink-3);
   font-size: var(--text-sm);
@@ -360,20 +375,23 @@ const BODY_LINES = 12;
   overflow-x: auto;
 }
 
-/* Side by side under the button that unfolded the row: the pointer is on that edge already. */
-.links {
-  display: flex;
-  justify-content: flex-end;
-  gap: 4px;
-  margin: 0 -8px;
+/* Right under the button that unfolded the row, where the pointer already is: their right edge is its own,
+   and they add no height to the line. */
+.actions {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  margin: -3px -6px -3px auto;
 }
 
-.links .btn {
+.actions .btn {
   color: var(--ink-3);
   font-weight: 500;
 }
 
-.links .btn:hover,
+.actions .btn:hover,
 .context-toggle[aria-expanded='true'] {
   color: var(--ink);
 }
@@ -395,13 +413,26 @@ const BODY_LINES = 12;
     margin-left: 0;
   }
 
-  /* The title of an open row takes a line of its own, under the id. */
-  .open .ticket {
-    flex-wrap: wrap;
+  /* An open row gives its title the whole width: the app and the side share the line above it. */
+  .open .side {
+    grid-area: 1 / 2 / auto / -1;
+    justify-self: end;
   }
 
-  .open .title {
-    flex-basis: 100%;
+  .open .kind {
+    grid-area: 2 / 1;
+  }
+
+  .open .ticket {
+    grid-area: 2 / 2 / auto / -1;
+  }
+
+  /* No room beside what is asked: the actions take the line above it, on the edge of the button. */
+  .open .second {
+    grid-area: 3 / 2 / auto / -1;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 4px;
   }
 }
 </style>
