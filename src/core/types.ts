@@ -357,6 +357,22 @@ export interface Artifact {
   mime: string | null;
   size: number | null; // bytes, null for links
   createdAt: string;
+  pinId: number | null; // its copy on the page of its app, null while it is not pinned
+}
+
+// An artifact kept on the page of its app: a copy of its own, which outlives the ticket it came from.
+export interface Pin {
+  id: number;
+  app: string;
+  ticketId: string | null; // the ticket it came from, null once that ticket is deleted
+  artifactId: number | null; // the artifact it copies, null once its ticket is deleted
+  kind: ArtifactKind;
+  name: string;
+  caption: string;
+  url: string; // "/pins/<app>/<file>" for stored files, the external URL for links
+  mime: string | null;
+  size: number | null;
+  pinnedAt: string;
 }
 
 // A Claude Code session that worked on a ticket. `claude --resume <sessionId>` from `cwd` resumes it.

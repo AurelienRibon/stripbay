@@ -15,6 +15,7 @@ import type {
   AppWithCounts,
   EventBrief,
   JournalPage,
+  Pin,
   PrBrief,
   TicketBrief,
   TicketDetail,
@@ -864,6 +865,35 @@ describe('HTTP API', () => {
     expect(pdf?.headers.get('content-type')).toBe('application/pdf');
     expect(pdf?.headers.get('content-security-policy')).toBeNull();
     expect(archive?.headers.get('content-type')).toBe('application/octet-stream');
+  });
+
+  test('pins an artifact to its app, serves the copy sandboxed, and unpins it', async () => {
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Pins' });
+    const form = new FormData();
+    form.set('kind', 'comment');
+    form.set('title', 'Report');
+    form.append('files', new File(['<script>1</script>'], 'pinned.html'));
+    const response = await fetch(`${base}/api/tickets/${id}/events`, { method: 'POST', body: form });
+    const [report] = (JSON.parse(await response.text()) as TicketEvent).artifacts;
+
+    const pin = await api<Pin>('POST', `/api/artifacts/${report?.id}/pin`);
+    expect(pin).toMatchObject({ app: 'stoic', ticketId: id, artifactId: report?.id, url: '/pins/stoic/pinned.html' });
+    expect((await api<Pin[]>('GET', '/api/apps/STOIC/pins')).map((pinned) => pinned.id)).toContain(pin.id);
+    const ticket = await api<TicketDetail>('GET', `/api/tickets/${id}`);
+    expect(ticket.events.flatMap((event) => event.artifacts).map((artifact) => artifact.pinId)).toEqual([pin.id]);
+
+    const copy = await fetch(`${base}${pin.url}`);
+    expect(copy.headers.get('content-security-policy')).toBe('sandbox allow-scripts allow-popups');
+    expect(await copy.text()).toBe('<script>1</script>');
+    for (const path of ['/pins/stoic/..%2F..%2Fdocket.db', '/pins/..%2F/docket.db', '/pins/stoic/.x']) {
+      expect((await fetch(`${base}${path}`)).status).toBe(404);
+    }
+
+    expect(await api('DELETE', `/api/pins/${pin.id}`)).toEqual({ ok: true });
+    expect((await fetch(`${base}${pin.url}`)).status).toBe(404);
+    expect((await fetch(`${base}/api/pins/${pin.id}`, { method: 'DELETE' })).status).toBe(404);
+    expect((await fetch(`${base}/api/artifacts/x/pin`, { method: 'POST' })).status).toBe(400);
+    expect((await fetch(`${base}/api/apps/nope/pins`)).status).toBe(404);
   });
 
   test('serves the web UI with SPA fallback and no traversal', async () => {

@@ -79,7 +79,7 @@ export function storeAttachments(
 export function artifactsByEvent(store: Store, eventIds: number[]): Map<number, Artifact[]> {
   const rows = store.db
     .query<ArtifactRow, [string]>(
-      'SELECT * FROM artifacts WHERE event_id IN (SELECT value FROM json_each(?)) ORDER BY id',
+      `${SELECT_ARTIFACTS} WHERE a.event_id IN (SELECT value FROM json_each(?)) ORDER BY a.id`,
     )
     .all(JSON.stringify(eventIds));
   const byEvent = new Map<number, Artifact[]>();
@@ -89,9 +89,15 @@ export function artifactsByEvent(store: Store, eventIds: number[]): Map<number, 
 
 export function ticketArtifacts(store: Store, ticketId: string): Artifact[] {
   return store.db
-    .query<ArtifactRow, [string]>('SELECT * FROM artifacts WHERE ticket_id = ? ORDER BY id')
+    .query<ArtifactRow, [string]>(`${SELECT_ARTIFACTS} WHERE a.ticket_id = ? ORDER BY a.id`)
     .all(ticketId)
     .map(toArtifact);
+}
+
+export function getArtifact(store: Store, id: number): Artifact {
+  const row = store.db.query<ArtifactRow, [number]>(`${SELECT_ARTIFACTS} WHERE a.id = ?`).get(id);
+  if (!row) throw new DocketError('not_found', `Artifact ${id} not found`);
+  return toArtifact(row);
 }
 
 export function removeTicketArtifacts(store: Store, ticketId: string): void {
@@ -124,6 +130,9 @@ export function artifactMime(path: string): string {
   return opensInTab(type) || !isUtf8Text(path) ? type : PLAIN_TEXT;
 }
 
+// Each artifact with its pin, when it has one.
+const SELECT_ARTIFACTS = 'SELECT a.*, p.id AS pin_id FROM artifacts a LEFT JOIN pins p ON p.artifact_id = a.id';
+
 interface ArtifactRow {
   id: number;
   event_id: number;
@@ -136,6 +145,7 @@ interface ArtifactRow {
   mime: string | null;
   size: number | null;
   created_at: string;
+  pin_id: number | null;
 }
 
 // The columns of a new artifact row that depend on what is attached.
@@ -154,6 +164,7 @@ function toArtifact(row: ArtifactRow): Artifact {
     mime: row.mime,
     size: row.size,
     createdAt: row.created_at,
+    pinId: row.pin_id,
   };
 }
 
@@ -209,7 +220,7 @@ function insertArtifact(store: Store, ticketId: string, eventId: number, values:
 
 // Keeps stored names to a safe charset so they can be used verbatim on disk and in URLs. The extension
 // is cleaned on its own and always kept: it decides the type the file is served with.
-function sanitize(name: string): string {
+export function sanitize(name: string): string {
   const ext = extname(name);
   const clean = (part: string) => part.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+/, '');
   const stem = clean(name.slice(0, name.length - ext.length)).slice(0, 80) || 'file';
@@ -217,7 +228,7 @@ function sanitize(name: string): string {
   return suffix ? `${stem}.${suffix}` : stem;
 }
 
-function freeName(dir: string, wanted: string): string {
+export function freeName(dir: string, wanted: string): string {
   const ext = extname(wanted);
   const stem = wanted.slice(0, wanted.length - ext.length);
   let candidate = wanted;

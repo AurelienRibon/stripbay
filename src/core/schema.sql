@@ -76,6 +76,24 @@ CREATE TABLE IF NOT EXISTS artifacts (
 );
 CREATE INDEX IF NOT EXISTS artifacts_event ON artifacts(event_id);
 
+-- The artifacts the owner keeps on the page of their app, each a copy in <home>/pins/<app>/: it outlives its ticket.
+-- Unpinning one deletes that copy, the original stays in its ticket.
+CREATE TABLE IF NOT EXISTS pins (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  app         TEXT NOT NULL REFERENCES apps(key) ON DELETE CASCADE,
+  ticket_id   TEXT REFERENCES tickets(id) ON DELETE SET NULL,            -- the ticket it came from, NULL once deleted
+  artifact_id INTEGER UNIQUE REFERENCES artifacts(id) ON DELETE SET NULL, -- the artifact it copies, pinned once
+  kind        TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  caption     TEXT NOT NULL DEFAULT '',
+  file        TEXT,           -- file name inside <home>/pins/<app>/, NULL for links
+  link        TEXT,           -- external URL, NULL for stored files
+  mime        TEXT,
+  size        INTEGER,
+  created_at  TEXT NOT NULL   -- when it was pinned
+);
+CREATE INDEX IF NOT EXISTS pins_app ON pins(app, id);
+
 -- The tool calls the auto mode of Claude Code refused to the agents Docket launched, each with the request Docket
 -- made of it. One the owner allowed goes through when its session makes it again (denied.ts).
 CREATE TABLE IF NOT EXISTS denied_calls (

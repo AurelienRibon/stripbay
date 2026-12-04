@@ -300,6 +300,17 @@ const ENTRIES: HelpEntry[] = [
     ],
   },
   {
+    command: 'pin',
+    usage: ['docket pin <id> <artifact>...'],
+    about:
+      'Keep artifacts of a ticket on the page of its app, when the owner asks for it: each one by its name, as docket ' +
+      'show prints it (the latest of that name).',
+    notes: [
+      'Each is copied to <home>/pins/<app>/ and outlives its ticket. Pinning one twice keeps its pin. Only the owner',
+      'unpins, from the UI: it deletes the copy.',
+    ],
+  },
+  {
     command: 'move',
     usage: ['docket move <id> <app>'],
     about: 'Move a ticket created in the wrong app to the right one, as its next ticket there.',

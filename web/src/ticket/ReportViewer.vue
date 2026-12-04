@@ -3,8 +3,9 @@ import { ExternalLink, FileCode2, X } from 'lucide-vue-next';
 import type { Artifact } from '../../../src/core/types';
 import ModalDialog from '../components/ModalDialog.vue';
 
-// An HTML report in a large overlay. The server already sandboxes artifacts; the iframe does too.
-defineProps<{ report: Artifact | null }>();
+// An HTML report in a large overlay, an artifact of a ticket or a pin. The server already sandboxes them; the iframe
+// does too. The actions slot holds what the page does with it, in its bar.
+defineProps<{ report: Pick<Artifact, 'name' | 'caption' | 'url'> | null }>();
 const emit = defineEmits<{ close: [] }>();
 </script>
 
@@ -17,6 +18,7 @@ const emit = defineEmits<{ close: [] }>();
           <span class="title truncate">{{ report.caption || report.name }}</span>
           <span v-if="report.caption" class="name truncate">{{ report.name }}</span>
         </span>
+        <slot name="actions" />
         <a :href="report.url" target="_blank" rel="noopener" class="btn btn-sm">
           <ExternalLink />
           Open in new tab

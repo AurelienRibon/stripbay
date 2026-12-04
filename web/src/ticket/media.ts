@@ -25,7 +25,7 @@ export function artifactNames(events: TicketEvent[]): string[] {
   return events.flatMap((event) => event.artifacts.map((artifact) => artifact.name));
 }
 
-export function isMedia(artifact: Artifact): boolean {
+export function isMedia(artifact: Pick<Artifact, 'kind'>): boolean {
   return artifact.kind === 'image' || artifact.kind === 'video';
 }
 
