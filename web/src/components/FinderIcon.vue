@@ -9,9 +9,9 @@
     stroke-linejoin="round"
     aria-hidden="true"
   >
-    <rect x="3" y="3" width="18" height="18" rx="4" />
-    <path d="M12.5 3c-1.3 3.2-2.3 6.5-2.5 9.5h2.5c-.1 3 .1 5.8.6 8.5" />
-    <path d="M8 7.5v2M16 7.5v2" />
-    <path d="M7.5 16c2.8 1.8 6.2 1.8 9 0" />
+    <rect x="2" y="2" width="20" height="20" rx="5" />
+    <path d="M12.5 2c-1.1 3.3-2.1 6.7-2.3 10h2.3c0 3.3 0 6.7.5 10" />
+    <path d="M7.5 7.5v1.5M16.5 7.5v1.5" />
+    <path d="M7 16c3 1.6 7 1.6 10 0" />
   </svg>
 </template>
