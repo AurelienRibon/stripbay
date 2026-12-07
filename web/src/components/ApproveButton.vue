@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Check, CornerDownRight, GitMerge, type LucideIcon } from 'lucide-vue-next';
+import { Check, CornerDownRight, GitMerge, GitPullRequest, type LucideIcon } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { isUnmerged } from '../../../src/core/pr-rules';
-import type { TicketDetail, TicketSession } from '../../../src/core/types';
+import type { TicketDetail, TicketPatch, TicketSession } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
+import { useShiftHover } from '../composables/shiftHover';
 import { attempt } from '../composables/toast';
 import { wakeAgent } from '../composables/wake';
 import { updateTicket } from '../lib/api';
@@ -23,6 +24,8 @@ import WakeRing from './WakeRing.vue';
 // `followUp`: a comment is written. Its agent has something to do about it, so the button turns to Merge & continue:
 // the ticket goes back to doing, its pull requests approved, until the agent hands it back for review. Ringed when
 // that wakes the agent up.
+// Shift-click closes the ticket and leaves its pull requests open, for others to take on while the owner moves on:
+// Docket merges none, and in an app merged by hand it closes before the merge. Held over the button, Shift shows it.
 const props = defineProps<{
   ticket: Pick<TicketDetail, 'id' | 'app' | 'prs'>;
   short?: boolean;
@@ -36,25 +39,38 @@ const props = defineProps<{
 const SETTLE_MS = 500;
 
 const approving = ref(false);
+const { shifted, hover } = useShiftHover();
 
 const app = computed(() => appsByKey.value.get(props.ticket.app));
 const toMerge = computed(() => props.ticket.prs.filter(isUnmerged));
 const names = computed(() => toMerge.value.map((pr) => `PR #${pr.number}`).join(', '));
 const byHand = computed(() => app.value?.manualMerge === true && toMerge.value.length > 0);
 const merges = computed(() => mergesOnApproval(props.ticket, app.value));
-const look = computed(() => lookOf(merges.value, props.followUp === true, props.short === true));
-const wakesNow = computed(() => (props.followUp ? props.wakes : null));
+const leavesOpen = computed(() => shifted.value && toMerge.value.length > 0);
+const look = computed(() =>
+  leavesOpen.value
+    ? leaveOpenLook(toMerge.value.length, props.short === true)
+    : lookOf(merges.value, props.followUp === true, props.short === true),
+);
+const wakesNow = computed(() => (props.followUp && !leavesOpen.value ? props.wakes : null));
 const hint = computed(() => {
+  const many = toMerge.value.length > 1;
+  if (leavesOpen.value) return `Closes the ticket without merging: ${names.value} ${many ? 'stay' : 'stays'} open.`;
+  const shortcut = toMerge.value.length ? `Shift-click to close it and leave ${names.value} open.` : '';
+  return [approveHint.value, shortcut].filter(Boolean).join('\n') || undefined;
+});
+const approveHint = computed(() => {
   if (byHand.value) return `Merge ${names.value} on GitHub first: ${app.value?.name} is merged by hand.`;
   const merging = merges.value ? `Docket merges ${names.value}, as soon as it can be merged` : '';
   if (props.followUp) return `${merging ? `${merging}, then the` : 'The'} agent continues with your comment, in Doing.`;
-  return merging ? `${merging}.` : undefined;
+  return merging ? `${merging}.` : '';
 });
 
-async function approve(): Promise<void> {
+async function approve(event: MouseEvent): Promise<void> {
   const { id } = props.ticket;
+  const leaveOpen = event.shiftKey && toMerge.value.length > 0;
   const words = props.take?.() ?? null;
-  const toWake = words ? props.wakes : null;
+  const toWake = words && !leaveOpen ? props.wakes : null;
   approving.value = true;
   if (props.leave) {
     await props.leave();
@@ -62,7 +78,7 @@ async function approve(): Promise<void> {
   }
   const done = await attempt(async () => {
     await postWritten(id, words);
-    return updateTicket(id, words ? { status: 'doing', approve: true } : { status: 'done' });
+    return updateTicket(id, patchOf(words !== null, leaveOpen));
   });
   approving.value = false;
   if (!done) return;
@@ -83,11 +99,26 @@ function lookOf(merges: boolean, followUp: boolean, short: boolean): Look {
   if (followUp) return { label: `${merges ? 'Merge' : 'Approve'} & continue`, icon };
   return { label: merges && !short ? 'Approve & merge' : 'Approve', icon };
 }
+
+function leaveOpenLook(prs: number, short: boolean): Look {
+  return { label: short ? 'Close' : `Close, leave ${prs > 1 ? 'PRs' : 'PR'} open`, icon: GitPullRequest };
+}
+
+// Leaving the pull requests open closes the ticket, words or not: they go with it, for its agent to read.
+function patchOf(written: boolean, leaveOpen: boolean): TicketPatch {
+  if (leaveOpen) return { status: 'done', leavePrsOpen: true };
+  return written ? { status: 'doing', approve: true } : { status: 'done' };
+}
 </script>
 
 <template>
-  <WakeRing :wakes="wakesNow" :hint="hint">
-    <button type="button" class="btn btn-sm btn-approve" :disabled="approving || byHand" @click="approve">
+  <WakeRing :wakes="wakesNow" :hint="hint" v-on="hover">
+    <button
+      type="button"
+      class="btn btn-sm btn-approve"
+      :disabled="approving || (byHand && !leavesOpen)"
+      @click="approve"
+    >
       <component :is="look.icon" />
       {{ look.label }}
     </button>

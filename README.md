@@ -229,6 +229,11 @@ Cancel and close, next to Approve, drops the ticket: it goes to Closed, and Dock
 GitHub without merging, branches kept. So does dropping it from the status menu. A pull request another open ticket
 still covers stays open.
 
+Shift-click on Approve closes the ticket and leaves its open pull requests as they are, for a pull request others take
+on while you move on: Docket merges none of them, and in an app merged by hand it works before the merge. Holding
+Shift over the button turns it to "Close, leave PR open". The timeline marks it "PR left open", and the agent is told
+not to merge it.
+
 A summary to review comes with a comment field: what you write there leaves with the button you click. With Approve
 it tells the agent what to do next, once the pull request is merged (deploy it, check that the server starts). Send
 back needs one, Cancel and close takes it as the reason.
