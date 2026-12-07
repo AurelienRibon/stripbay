@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { AGENT_MODEL_NAMES, type AgentLaunch } from '../../../src/core/types';
 import CardPopover from '../components/CardPopover.vue';
+import { KEYS, keyTip } from '../composables/keyTip';
 import { vTooltip } from '../composables/tooltip';
 import { EFFORT_LABELS, modelTone, setupLabel } from '../lib/agent-setup';
 import AgentSetup from '../ticket/AgentSetup.vue';
@@ -12,6 +13,10 @@ const props = defineProps<{ agent: AgentLaunch }>();
 const emit = defineEmits<{ pick: [agent: AgentLaunch] }>();
 
 const draft = ref<AgentLaunch>({ ...props.agent });
+const tip = computed(() => {
+  const { model, effort } = props.agent;
+  return keyTip`Answers with ${AGENT_MODEL_NAMES[model]}, ${EFFORT_LABELS[effort]} effort. ${KEYS.click} to change.`;
+});
 
 function open(toggle: () => void): void {
   draft.value = { ...props.agent };
@@ -32,9 +37,7 @@ function pick(close: () => void): void {
         :class="['chip', 'toned', 'answers-with', modelTone(agent.model)]"
         aria-haspopup="dialog"
         :aria-expanded="shown"
-        v-tooltip="
-          `Answers with ${AGENT_MODEL_NAMES[agent.model]}, ${EFFORT_LABELS[agent.effort]} effort. Click to change.`
-        "
+        v-tooltip="tip"
         @click="open(toggle)"
       >
         {{ setupLabel(agent) }}

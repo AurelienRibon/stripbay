@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router';
 import type { ChatPage } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import { chat } from '../composables/chat';
+import { KEYS, keyTip } from '../composables/keyTip';
 import { overlayOpen } from '../composables/shortcuts';
 import { vTooltip } from '../composables/tooltip';
 import ChatAgentChip from './ChatAgentChip.vue';
@@ -15,6 +16,8 @@ import { usePageSelection, useSeenView } from './view';
 // The chat with an agent that is no ticket's, in a corner of every page: a button, then a panel that stays open
 // from page to page and never takes the page from the owner. The agent is told what he looks at, so "this ticket"
 // means the one on screen. One conversation, started over whenever he wants.
+const CLOSE_TIP = keyTip`Close ${KEYS.esc}: the conversation stays`;
+
 const route = useRoute();
 const panel = ref<HTMLElement>();
 const composer = ref<InstanceType<typeof ChatComposer>>();
@@ -108,7 +111,7 @@ defineExpose({ ask });
             type="button"
             class="btn btn-sm btn-ghost btn-icon"
             aria-label="Close the chat"
-            v-tooltip="'Close (Esc): the conversation stays'"
+            v-tooltip="CLOSE_TIP"
             @click="close"
           >
             <Minus />

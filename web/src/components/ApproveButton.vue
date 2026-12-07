@@ -1,17 +1,10 @@
 <script setup lang="ts">
-import {
-  ArrowBigUp,
-  Check,
-  CornerDownRight,
-  GitMerge,
-  GitPullRequest,
-  MousePointerClick,
-  type LucideIcon,
-} from 'lucide-vue-next';
+import { Check, CornerDownRight, GitMerge, GitPullRequest, type LucideIcon } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { isUnmerged } from '../../../src/core/pr-rules';
 import type { TicketDetail, TicketPatch, TicketSession } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
+import { KEYS } from '../composables/keyTip';
 import { requestRefresh } from '../composables/live';
 import { useShiftHover } from '../composables/shiftHover';
 import { attempt } from '../composables/toast';
@@ -20,6 +13,7 @@ import { updateTicket } from '../lib/api';
 import { postWritten, type WrittenComment } from '../lib/entry';
 import { mergesOnApproval } from '../lib/prs';
 import { sleep } from '../lib/time';
+import TipKey from './TipKey.vue';
 import WakeRing from './WakeRing.vue';
 
 // Approve closes the ticket and has Docket merge its pull requests. In an app merged by hand, it waits
@@ -134,14 +128,14 @@ function patchOf(written: boolean, leaveOpen: boolean): TicketPatch {
     <template v-if="hint || shortcut" #hint>
       {{ hint }}
       <span v-if="shortcut" :class="['shortcut', { below: hint }]"
-        ><kbd><ArrowBigUp />Shift</kbd> + <kbd><MousePointerClick />Click</kbd> {{ shortcut }}</span
+        ><TipKey :k="KEYS.shift" /> + <TipKey :k="KEYS.click" /> {{ shortcut }}</span
       >
     </template>
   </WakeRing>
 </template>
 
 <style scoped>
-/* Keys drawn on the dark bubble of the tooltip, in its own ink. */
+/* The keys of the Shift-click, under what the click does. */
 .shortcut {
   display: block;
 }
@@ -150,20 +144,5 @@ function patchOf(written: boolean, leaveOpen: boolean): TicketPatch {
   margin-top: 4px;
   padding-top: 5px;
   border-top: 1px solid color-mix(in srgb, var(--canvas) 18%, transparent);
-}
-
-.shortcut kbd {
-  display: inline-flex;
-  gap: 3px;
-  height: 17px;
-  vertical-align: middle;
-  border-color: color-mix(in srgb, var(--canvas) 32%, transparent);
-  background: color-mix(in srgb, var(--canvas) 10%, transparent);
-  color: var(--canvas);
-}
-
-.shortcut svg {
-  width: 11px;
-  height: 11px;
 }
 </style>
