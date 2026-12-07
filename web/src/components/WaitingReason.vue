@@ -38,14 +38,15 @@ const emit = defineEmits<{ edit: [] }>();
   color: var(--ink);
 }
 
-/* The corner, from under the start of the title. */
+/* The corner, from under the start of the title to the middle of the hourglass and the text: its stroke, 1.5px
+   thick, centered on the line. */
 .reason::before {
   content: '';
   position: absolute;
   top: -7px;
+  bottom: calc(50% - 0.75px);
   left: 5px;
   width: 9px;
-  height: 13px;
   border-bottom: 1.5px solid var(--ink-4);
   border-left: 1.5px solid var(--ink-4);
   border-bottom-left-radius: 6px;
