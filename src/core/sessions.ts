@@ -96,6 +96,19 @@ export function ticketSession(store: Store, ticketId: string, sessionId: string,
   return session;
 }
 
+// The ticket the session works on: the one in doing for it, else the last it worked on. Null for a session that
+// worked on none.
+export function currentTicket(store: Store, sessionId: string): string | null {
+  return (
+    store.db
+      .query<{ ticket_id: string }, [string]>(
+        `SELECT s.ticket_id FROM sessions s JOIN tickets t ON t.id = s.ticket_id WHERE s.session_id = ?
+         ORDER BY t.claimed_session IS s.session_id DESC, s.last_seen_at DESC, s.rowid DESC LIMIT 1`,
+      )
+      .get(sessionId)?.ticket_id ?? null
+  );
+}
+
 // Every running Claude Code session, with the tickets it worked on.
 export function listLiveSessions(store: Store, live: LiveMap): LiveSession[] {
   const rows = store.db

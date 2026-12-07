@@ -2,9 +2,19 @@ import { nextTick, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } 
 import type { TicketSummary } from '../../../src/core/types';
 import type { Tone } from '../lib/meta';
 import { sleep } from '../lib/time';
-import { leadOrder, placeFlyer } from './flight';
-import { GROUP_BY_KEY, type GroupKey } from './groups';
-import { diffPlacements, isMerge, outOfOrder, type Diff, type Move, type Placement, type Spot } from './placement';
+import { holdFlyer, leadOrder, steer, type Trip } from './flight';
+import { GROUP_BY_KEY, GROUPS, type GroupKey } from './groups';
+import {
+  diffPlacements,
+  isMerge,
+  outOfOrder,
+  placeRows,
+  type Diff,
+  type Move,
+  type Placement,
+  type Spot,
+  type SpotAt,
+} from './placement';
 import {
   beat,
   ensureGroup,
@@ -29,6 +39,7 @@ import {
 // closes. Sections grow in and shrink out, counts tick as rows lift off and land. A merged ticket says so
 // where it is before it goes, and folded Closed keeps what just closed in sight for a while before taking it
 // in. One change plays at a time: what the server says meanwhile plays next, compared with what is on screen.
+// A section draws a page of rows, then a Show more button: a row pushed past the page sinks into it.
 
 // Durations, in ms. The height animations of motion.ts take `open` and `close`.
 export const MS = {
@@ -41,6 +52,8 @@ export const MS = {
   hold: 700, // a row that landed keeps the color of its group
   recent: 30_000, // a closed ticket stays in sight under folded Closed
 };
+
+export const PAGE = 50; // the rows a section shows, then adds at each Show more
 
 export interface ListGroup {
   key: GroupKey;
@@ -60,6 +73,7 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
   let unfolded = false; // as the scene shows it: a fold waiting for its turn changes nothing yet
   const tickets = shallowRef(new Map<string, TicketSummary>()); // the rows leaving keep their last data
   const recent = new Map<string, number>(); // ticket → until when it stays in sight under folded Closed
+  const limits = new Map<GroupKey, number>(); // the rows a group shows after a Show more, as the scene shows them
   let shown: Placement = new Map(); // what the scene shows once its moves are over
   let context: string | null = null;
   let queue = Promise.resolve();
@@ -91,6 +105,7 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
       open.value = !open.value;
       queueJob(fold);
     },
+    showMore: (key: GroupKey) => queueJob(() => showMore(key)),
   };
 
   // The data changed: play the difference with what is on screen.
@@ -106,19 +121,29 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
       wave(s, [...diff.moves.filter((move) => !isMerge(move)), ...shifts], diff.enters, diff.exits, target),
       lingerThenGo(s, diff.moves.filter(isMerge), target),
     ]);
-    if (alive(s)) for (const group of s.groups) group.count = target.counts.get(group.key) ?? 0;
+    if (!alive(s)) return;
+    for (const group of s.groups) {
+      group.count = target.counts.get(group.key) ?? 0;
+      group.more = target.more.get(group.key) ?? 0;
+    }
   }
 
-  // Closed folds or unfolds: its rows shrink out or grow in, nothing flies.
+  // Closed folds or unfolds: its rows shrink out or grow in, nothing flies. Unfolded, it shows one page again.
   async function fold(): Promise<void> {
-    const s = scene.value;
     if (unfolded === open.value) return;
     unfolded = open.value;
     recent.clear();
-    const closed = [...shown].filter(([, spot]) => isFoldable(spot.group)).map(([id]) => id);
-    shown = new Map([...shown].map(([id, spot]) => [id, isFoldable(spot.group) ? { ...spot, row: unfolded } : spot]));
-    const group = s.groups.find((other) => isFoldable(other.key));
-    if (group) group.slots.splice(0, group.slots.length, ...(unfolded ? closed.map((id) => newSlot(id, 'row')) : []));
+    for (const { key } of GROUPS.filter((group) => isFoldable(group.key))) {
+      limits.delete(key);
+      repage(scene.value, key);
+    }
+    await sleep(MS.open);
+  }
+
+  // The next page of a group: its rows grow in below the ones on screen, nothing flies.
+  async function showMore(key: GroupKey): Promise<void> {
+    limits.set(key, limit(key) + PAGE);
+    repage(scene.value, key);
     await sleep(MS.open);
   }
 
@@ -129,15 +154,32 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
     settleQueued = false;
     recent.clear();
     clearTimeout(expiry);
+    limits.clear();
     unfolded = open.value;
     shown = new Map();
     const target = aim();
     shown = target.placement;
     const keys = keysOf(scene.value);
     scene.value = {
-      groups: [...target.counts].map(([key, count]) => newGroup(key, count, target.order.get(key) ?? [], keys)),
+      groups: [...target.counts].map(([key, count]) =>
+        newGroup(key, count, target.more.get(key) ?? 0, target.order.get(key) ?? [], keys),
+      ),
       flights: [],
     };
+  }
+
+  // The rows of a group follow its fold and its page, without flights: the rows it keeps stay as they are, the
+  // others grow in or shrink out.
+  function repage(s: Scene, key: GroupKey): void {
+    const ids = [...shown].filter(([, spot]) => spot.group === key).map(([id]) => id);
+    const placed = new Map(placeRows(ids, limit(key), isFolded(key), (id) => recent.has(id)));
+    shown = new Map([...shown].map(([id, spot]) => [id, { ...spot, at: placed.get(id) ?? spot.at }]));
+    const group = groupOfScene(s, key);
+    if (!group) return;
+    const kept = new Map(group.slots.map((slot) => [slot.id, slot]));
+    const rows = ids.filter((id) => placed.get(id) === 'row');
+    group.slots.splice(0, group.slots.length, ...rows.map((id) => kept.get(id) ?? newSlot(id, 'row')));
+    group.more = ids.filter((id) => placed.get(id) === 'more').length;
   }
 
   // One wave of changes: places open where rows land (and new sections), rows fly there, the gaps they left
@@ -172,15 +214,16 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
   // The row hands over to its flyer, drawn in the same place, and a place opens where it lands.
   function takeOff(s: Scene, move: Move, target: Target): Flight {
     const tone: Tone = isMerge(move) ? 'green' : GROUP_BY_KEY[move.to.group].tone;
-    const origin = move.from.row ? (slotOf(groupOfScene(s, move.from.group), move.id) ?? null) : null;
+    const origin = move.from.at === 'row' ? (slotOf(groupOfScene(s, move.from.group), move.id) ?? null) : null;
     if (origin) {
       origin.kind = 'hole';
       origin.tint = null;
     }
     const landing = ensureGroup(s, move.to.group);
-    const pad = move.to.row ? newSlot(move.id, 'pad', tone, freeKey(landing, move.id)) : null;
+    const pad = move.to.at === 'row' ? newSlot(move.id, 'pad', tone, freeKey(landing, move.id)) : null;
     if (pad) placeSlot(landing, pad, target.order.get(landing.key) ?? []);
-    else landing.aim = tone;
+    else if (move.to.at === 'head') landing.aim = tone;
+    else landing.more++;
     const flight = reactive<Flight>({
       id: move.id,
       from: move.from,
@@ -202,14 +245,16 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
     return new Promise((resolve) => {
       const start = performance.now();
       const airborne = new Set(order);
+      const trips = new Map<Flight, Trip | undefined>();
       const frame = (now: number): void => {
         if (!alive(s)) return resolve();
         order.forEach((flight, index) => {
           if (!airborne.has(flight)) return;
-          const progress = Math.min(1, (now - start - MS.open - index * MS.stagger) / MS.travel);
-          if (progress > 0 && !flight.lifted) liftOff(s, flight);
-          placeFlyer(element, flight, Math.max(0, progress));
-          if (progress < 1) return;
+          const liftAt = start + MS.open + index * MS.stagger;
+          if (now < liftAt) return holdFlyer(element, flight);
+          if (!flight.lifted) liftOff(s, flight);
+          trips.set(flight, steer(element, flight, trips.get(flight), liftAt, MS.travel, now));
+          if (now < liftAt + MS.travel) return;
           airborne.delete(flight);
           land(s, flight);
         });
@@ -239,27 +284,30 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
       fadeTint(flight.pad, MS.hold);
       return;
     }
-    group.aim = null;
-    beat(group, 'glow', flight.tone);
+    if (flight.to.at === 'head') {
+      group.aim = null;
+      beat(group, 'glow', flight.tone);
+    } else beat(group, 'moreGlow', flight.tone);
     if (joins) beat(group, 'bump', flight.tone);
   }
 
   // A new ticket: its place opens with the others, it fades in halfway.
   function arrive(s: Scene, id: string, to: Spot, target: Target): Arrival {
     const group = ensureGroup(s, to.group);
-    if (!to.row) return { group, slot: null };
+    if (to.at === 'more') group.more++;
+    if (to.at !== 'row') return { group, slot: null, at: to.at };
     const slot = newSlot(id, 'row', 'blue');
     slot.hidden = true;
     placeSlot(group, slot, target.order.get(group.key) ?? []);
-    return { group, slot };
+    return { group, slot, at: to.at };
   }
 
-  async function reveal(s: Scene, { group, slot }: Arrival): Promise<void> {
+  async function reveal(s: Scene, { group, slot, at }: Arrival): Promise<void> {
     await sleep(MS.open * 0.55);
     if (!alive(s)) return;
     group.count++;
     if (!slot) {
-      beat(group, 'glow', 'blue');
+      if (at === 'head') beat(group, 'glow', 'blue');
       beat(group, 'bump', 'blue');
       return;
     }
@@ -271,11 +319,16 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
 
   async function closeGaps(s: Scene, flights: Flight[], exits: Diff['exits'], target: Target): Promise<void> {
     if (!alive(s)) return;
-    for (const flight of flights) removeSlot(groupOfScene(s, flight.from.group), flight.origin);
+    for (const flight of flights) {
+      const group = groupOfScene(s, flight.from.group);
+      removeSlot(group, flight.origin);
+      if (group && flight.from.at === 'more') group.more--;
+    }
     for (const exit of exits) {
       const group = groupOfScene(s, exit.from.group);
       if (!group) continue;
       group.count--;
+      if (exit.from.at === 'more') group.more--;
       removeSlot(group, slotOf(group, exit.id));
     }
     const emptied = s.groups.filter((group) => !group.slots.length && !target.counts.has(group.key));
@@ -302,22 +355,30 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
   // its header for a while, then goes in.
   function aim(): Target {
     const groups = source.groups() ?? [];
-    const folded = source.foldable() && !unfolded;
-    keepRecent(groups, folded);
+    keepRecent(groups, source.foldable() && !unfolded);
     const placement = new Map<string, Spot>();
     const order = new Map<GroupKey, string[]>();
     const counts = new Map<GroupKey, number>();
+    const more = new Map<GroupKey, number>();
     for (const { key, tickets: members } of groups) {
-      const rows: string[] = [];
-      for (const ticket of members) {
-        const row = !folded || !isFoldable(key) || recent.has(ticket.id);
-        placement.set(ticket.id, { group: key, row, words: wordsOf(ticket), stuck: source.stuck(ticket) });
-        if (row) rows.push(ticket.id);
+      const placed = placeRows(members, limit(key), isFolded(key), (ticket) => recent.has(ticket.id));
+      for (const [ticket, at] of placed) {
+        placement.set(ticket.id, { group: key, at, words: wordsOf(ticket), stuck: source.stuck(ticket) });
       }
-      order.set(key, rows);
+      order.set(key, idsAt(placed, 'row'));
       counts.set(key, members.length);
+      more.set(key, idsAt(placed, 'more').length);
     }
-    return { placement, order, counts };
+    return { placement, order, counts, more };
+  }
+
+  function limit(key: GroupKey): number {
+    return limits.get(key) ?? PAGE;
+  }
+
+  // Not while filtering: Closed shows its matches.
+  function isFolded(key: GroupKey): boolean {
+    return source.foldable() && !unfolded && isFoldable(key);
   }
 
   function keepRecent(groups: ListGroup[], folded: boolean): void {
@@ -363,12 +424,14 @@ export function useGlide(source: GlideSource, root: Ref<HTMLElement | null>) {
 interface Target {
   placement: Placement;
   order: Map<GroupKey, string[]>; // the rows of each group, in order
-  counts: Map<GroupKey, number>; // the tickets of each non-empty group, rows or folded
+  counts: Map<GroupKey, number>; // the tickets of each non-empty group, rows or not
+  more: Map<GroupKey, number>; // the tickets in the Show more button of each group
 }
 
 interface Arrival {
   group: SceneGroup;
-  slot: Slot | null; // null: it goes into the folded header
+  slot: Slot | null; // null: it goes into the folded header or the Show more button
+  at: SpotAt;
 }
 
 const SHAKE: Keyframe[] = [
@@ -390,6 +453,10 @@ function shiftsIn(s: Scene, before: Placement, target: Target, edited: ReadonlyS
       return from && to ? [{ id, from, to }] : [];
     });
   });
+}
+
+function idsAt(placed: [TicketSummary, SpotAt][], at: SpotAt): string[] {
+  return placed.filter(([, spot]) => spot === at).map(([ticket]) => ticket.id);
 }
 
 function isFoldable(key: GroupKey): boolean {

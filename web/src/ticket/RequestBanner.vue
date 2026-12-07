@@ -7,12 +7,13 @@ import RaisedHand from '../components/RaisedHand.vue';
 import RelTime from '../components/RelTime.vue';
 import ArtifactList from './ArtifactList.vue';
 import DeniedCall from './DeniedCall.vue';
+import InReplyTo from './InReplyTo.vue';
 import { foldAway } from './fold';
 import RequestHeadline from './RequestHeadline.vue';
 import RequestReply from './RequestReply.vue';
 
 // The requests of the agent still calling for the owner, at the top of the ticket whatever its status: each
-// reads as in the timeline, with the way to end it. Renders nothing when there is none: the last one handled,
+// reads as in the timeline, under what the agent was asked, with the way to end it. Renders nothing when there is none: the last one handled,
 // it folds away rather than vanishing.
 const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
@@ -30,6 +31,7 @@ const requests = computed(() => props.ticket.events.filter(isOpenRequest));
           <span class="still">and goes on with the rest</span>
           <RelTime :at="request.createdAt" class="time" />
         </header>
+        <InReplyTo :ticket="ticket" :handover="request" />
         <a :href="`#e-${request.id}`" class="title"><RequestHeadline :request="request" /></a>
         <DeniedCall v-if="request.denied" :request="request" />
         <MarkdownView v-else-if="request.body" :source="request.body" :ticket-id="ticket.id" small class="body" />

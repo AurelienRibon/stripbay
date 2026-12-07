@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS tickets (
   claimed_session TEXT,      -- agent session that claimed the ticket, while it is in doing
   slug       TEXT,           -- English words for its branch name (chart-flicker-on-phones), from the rewrite
   pending_rewrite TEXT,      -- JSON array of the settings left to the model, until the server rewrote the new ticket
-  pending_agent TEXT,        -- JSON { model, effort } of the agent chosen with the new ticket, until it is launched
+  pending_agent TEXT,        -- JSON { model, effort } of the agent Docket launches by itself, until it does
+  start_at   TEXT,           -- when that agent starts, set by the owner: NULL starts it once the ticket is rewritten
   UNIQUE (app, seq)
 );
 CREATE INDEX IF NOT EXISTS tickets_app_status ON tickets(app, status);
@@ -74,6 +75,24 @@ CREATE TABLE IF NOT EXISTS artifacts (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS artifacts_event ON artifacts(event_id);
+
+-- The artifacts the owner keeps on the page of their app, each a copy in <home>/pins/<app>/: it outlives its ticket.
+-- Unpinning one deletes that copy, the original stays in its ticket.
+CREATE TABLE IF NOT EXISTS pins (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  app         TEXT NOT NULL REFERENCES apps(key) ON DELETE CASCADE,
+  ticket_id   TEXT REFERENCES tickets(id) ON DELETE SET NULL,            -- the ticket it came from, NULL once deleted
+  artifact_id INTEGER UNIQUE REFERENCES artifacts(id) ON DELETE SET NULL, -- the artifact it copies, pinned once
+  kind        TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  caption     TEXT NOT NULL DEFAULT '',
+  file        TEXT,           -- file name inside <home>/pins/<app>/, NULL for links
+  link        TEXT,           -- external URL, NULL for stored files
+  mime        TEXT,
+  size        INTEGER,
+  created_at  TEXT NOT NULL   -- when it was pinned
+);
+CREATE INDEX IF NOT EXISTS pins_app ON pins(app, id);
 
 -- The tool calls the auto mode of Claude Code refused to the agents Docket launched, each with the request Docket
 -- made of it. One the owner allowed goes through when its session makes it again (denied.ts).

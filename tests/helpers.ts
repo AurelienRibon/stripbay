@@ -117,8 +117,14 @@ export async function until(reached: () => boolean, timeoutMs = 5000): Promise<v
 }
 
 // A claim that looks for changes every few milliseconds, settles a comment in a blink and lives seconds, not
-// half an hour.
-export const QUICK_LISTENER: Omit<Listener, 'say' | 'liveSessions'> = { pollMs: 5, settleMs: 50, lifeMs: 20_000 };
+// half an hour. No server brings the owner's words: the claim tells them.
+export const QUICK_LISTENER: Omit<Listener, 'say' | 'liveSessions'> = {
+  pollMs: 5,
+  settleMs: 50,
+  holdMs: 5,
+  lifeMs: 20_000,
+  bring: async () => false,
+};
 
 // GitHub for tests: the pull requests it knows by URL, edited by the test as GitHub would change them.
 export interface FakePrHost extends PrHost {
@@ -141,10 +147,14 @@ export const OPEN_PR: PrSnapshot = {
   mergeable: 'mergeable',
   head: 'abc123',
   headBranch: 'fix/chart',
+  mergeCommit: null,
   failedChecks: [],
   feedback: [],
   threads: [],
 };
+
+// The commit the fake host's merges make.
+export const MERGE_COMMIT = '9d1e5b7c4a3f2e8d6b0a1c9e7f5d3b2a4c6e8f01';
 
 // What the brief of a pull request adds to its snapshot.
 const BRIEF = { author: 'octocat', createdAt: '2026-01-01T10:00:00.000Z', closedAt: null, additions: 12, deletions: 3 };
@@ -189,7 +199,7 @@ export function fakePrHost(): FakePrHost {
     async merge(pr, read) {
       if (host.mergeError) throw new Error(host.mergeError);
       if (prs.get(pr.url)?.head !== read.head) throw new Error('Head branch was modified');
-      host.set(pr.url, { state: 'merged' });
+      host.set(pr.url, { state: 'merged', mergeCommit: MERGE_COMMIT });
       host.merges.push(pr.url);
     },
     async close(pr) {
@@ -210,7 +220,8 @@ export function fakePrHost(): FakePrHost {
   return host;
 }
 
-// Claude Code for tests: starts nothing, remembers what it was asked and names the sessions s1, s2...
+// Claude Code for tests: starts nothing, remembers what it was asked and names the sessions s1, s2... A resumed
+// session gets the job id job-<session id>.
 export interface FakeLauncher extends AgentLauncher {
   requests: LaunchRequest[];
   stopped: string[]; // job ids, in order
@@ -243,6 +254,7 @@ export function fakeLauncher(): FakeLauncher {
     async resume(request) {
       if (launcher.error) throw new DocketError('failed', launcher.error);
       launcher.resumed.push(request);
+      return `job-${request.sessionId}`;
     },
     async remove(sessionId) {
       if (launcher.error) throw new DocketError('failed', launcher.error);

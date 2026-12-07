@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import type { GroupKey } from '../web/src/app/groups';
-import { diffPlacements, insertionIndex, isMerge, outOfOrder, type Spot } from '../web/src/app/placement';
+import { diffPlacements, insertionIndex, isMerge, outOfOrder, placeRows, type Spot } from '../web/src/app/placement';
 
 function spot(group: GroupKey, extra: Partial<Spot> = {}): Spot {
-  return { group, row: true, words: 'normal\nTitle\n', stuck: false, ...extra };
+  return { group, at: 'row', words: 'normal\nTitle\n', stuck: false, ...extra };
 }
 
 describe('list placement diff', () => {
@@ -20,10 +20,15 @@ describe('list placement diff', () => {
       ['A-2', spot('todo')],
     ]);
     const after = new Map([
-      ['A-1', spot('closed', { row: false })],
+      ['A-1', spot('closed', { at: 'head' })],
       ['A-2', spot('todo')],
     ]);
     expect(diffPlacements(before, after).moves.map((move) => move.id)).toEqual(['A-1']);
+  });
+
+  test('a row pushed past the page of its group is a move into its Show more button', () => {
+    const diff = diffPlacements(new Map([['A-1', spot('closed')]]), new Map([['A-1', spot('closed', { at: 'more' })]]));
+    expect(diff.moves.map((move) => move.to.at)).toEqual(['more']);
   });
 
   test('new and gone tickets enter and exit', () => {
@@ -64,5 +69,22 @@ describe('list placement diff', () => {
     expect(insertionIndex(['A-1', 'A-3'], 'A-2', ['A-1', 'A-2', 'A-3'])).toBe(1);
     expect(insertionIndex(['A-1', 'A-3'], 'A-0', ['A-0', 'A-1', 'A-3'])).toBe(0);
     expect(insertionIndex(['A-1', 'GONE'], 'A-2', ['A-1', 'A-2'])).toBe(2);
+  });
+});
+
+describe('list pages', () => {
+  const ids = ['A-1', 'A-2', 'A-3', 'A-4'];
+  const none = () => false;
+  const ats = (placed: [string, string][]) => placed.map(([, at]) => at);
+
+  test('a group shows its page of rows, the rest goes into its Show more button', () => {
+    expect(ats(placeRows(ids, 2, false, none))).toEqual(['row', 'row', 'more', 'more']);
+    expect(ats(placeRows(ids, 10, false, none))).toEqual(['row', 'row', 'row', 'row']);
+  });
+
+  test('folded, only what stays in sight is a row, within the page, and the header takes in the rest', () => {
+    const inSight = (id: string) => id !== 'A-2';
+    expect(ats(placeRows(ids, 2, true, inSight))).toEqual(['row', 'head', 'row', 'head']);
+    expect(ats(placeRows(ids, 2, true, none))).toEqual(['head', 'head', 'head', 'head']);
   });
 });

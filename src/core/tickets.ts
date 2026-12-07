@@ -14,7 +14,7 @@ import { insertEvent, listEvents } from './events';
 import type { LiveMap } from './live';
 import { openThreads } from './pr-threads';
 import { dropOrphanPrs, MERGE_BLOCKED_SQL, prsByTicket, setPrApproval, ticketPrs } from './prs';
-import { parsePendingAgent } from './pending-agent';
+import { dropSchedule, parsePendingAgent } from './pending-agent';
 import { endRequests, openRequestSql } from './requests';
 import { pendingRewriteOf } from './rewrite';
 import { recordAgent, sessionsByTicket, ticketSessions } from './sessions';
@@ -48,6 +48,7 @@ export interface TicketFilter {
   openOnly?: boolean; // everything but done and dropped
   mergeBlocked?: boolean; // approved, with a pull request Docket could not merge and no agent is fixing
   requesting?: boolean; // with a request of its agent still calling for the owner
+  closedSince?: string; // closed at that time (ISO) or later
 }
 
 const CLOSED_STATUSES: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
@@ -217,7 +218,7 @@ export function deleteTicket(store: Store, ref: string): void {
 
 // Applies the status rules: closedAt follows done/dropped, an agent moving the ticket to doing claims it,
 // leaving doing ends the claim, the owner's changes decide on the approval of the ticket's pull requests,
-// dropping the ticket ends its requests, and every change is journaled. Runs inside the caller's transaction.
+// dropping the ticket ends its requests, leaving todo ends its schedule, and every change is journaled. Runs inside the caller's transaction.
 // Does nothing when the status is unchanged.
 export function changeStatus(
   store: Store,
@@ -225,11 +226,11 @@ export function changeStatus(
   status: TicketStatus,
   caller: Caller,
   at: string,
-  { note = '', approve = false }: StatusExtras = {},
+  { note = '', approve = false, holder = callerSessionId(caller) }: StatusExtras = {},
 ): void {
   if (ticket.status === status) return;
   const closedAt = CLOSED_STATUSES.has(status) ? (ticket.closedAt ?? at) : null;
-  const claimedBy = status === 'doing' ? callerSessionId(caller) : null;
+  const claimedBy = status === 'doing' ? holder : null;
   store.db
     .query('UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ? WHERE id = ?')
     .run(status, closedAt, claimedBy, ticket.id);
@@ -238,13 +239,16 @@ export function changeStatus(
   if (status === 'dropped') endRequests(store, ticket.id, caller, at);
   const title = statusChangeTitle(ticket.status, status, approve && caller.author === 'user');
   insertEvent(store, ticket.id, { kind: 'system', title, body: note }, caller, at);
+  if (status !== 'todo') dropSchedule(store, ticket.id, caller, at);
 }
 
 // `note`: why, from `docket status --note`. `approve`, to doing: the owner approves the work, and its agent
-// follows up on his comment.
+// follows up on his comment. `holder`, to doing: the session it is in doing for, when not the caller's own (a
+// session waking the agent of another ticket).
 export interface StatusExtras {
   note?: string;
   approve?: boolean;
+  holder?: string | null;
 }
 
 // SQL expression ranking a priority column, most urgent first. Built from PRIORITIES so the order lives in one place.
@@ -274,6 +278,7 @@ interface TicketRow {
   slug: string | null;
   pending_rewrite: string | null;
   pending_agent: string | null;
+  start_at: string | null;
   created_by: Author;
   created_at: string;
   updated_at: string;
@@ -340,6 +345,7 @@ function filterSql(filter: TicketFilter): { where: string; params: SQLQueryBindi
   if (filter.tag) add('EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ?)', filter.tag.trim().toLowerCase());
   if (filter.mergeBlocked) add(MERGE_BLOCKED_SQL);
   if (filter.requesting) add(`EXISTS (SELECT 1 FROM events r WHERE r.ticket_id = t.id AND ${openRequestSql('r')})`);
+  if (filter.closedSince) add('t.closed_at >= ?', filter.closedSince);
   return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
 }
 
@@ -353,6 +359,7 @@ function foldText(text: string): string {
 }
 
 function toTicket(row: TicketRow): Ticket {
+  const pendingAgent = parsePendingAgent(row.pending_agent);
   return {
     id: row.id,
     app: row.app,
@@ -365,7 +372,8 @@ function toTicket(row: TicketRow): Ticket {
     tags: parseStringList(row.tags),
     branch: row.branch,
     slug: row.slug,
-    pendingAgent: parsePendingAgent(row.pending_agent),
+    pendingAgent,
+    startAt: pendingAgent ? row.start_at : null,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

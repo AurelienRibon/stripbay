@@ -6,11 +6,12 @@ import type { TicketDetail, TicketSession } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { attempt } from '../composables/toast';
-import { vTooltip } from '../composables/tooltip';
 import { wakeAgent } from '../composables/wake';
 import { updateTicket } from '../lib/api';
 import { postWritten, type WrittenComment } from '../lib/entry';
+import { mergesOnApproval } from '../lib/prs';
 import { sleep } from '../lib/time';
+import WakeRing from './WakeRing.vue';
 
 // Approve closes the ticket and has Docket merge its pull requests. In an app merged by hand, it waits
 // for the merge on GitHub. `short` keeps the label to one word, the icon and the tooltip tell the merge.
@@ -19,8 +20,9 @@ import { sleep } from '../lib/time';
 // `take`: the comment written next to it leaves with the approval, for the agent to do next. Taken at the
 // click, its composer may be gone by the time it is posted, right before the approval: a claim listening
 // tells both as one. `wakes`: no agent listens on the ticket, and this session is woken up to read that comment.
-// `followUp`: a comment is written. Its agent has something to do about it, so the button turns to Merge & follow
-// up: the ticket goes back to doing, its pull requests approved, until the agent hands it back for review.
+// `followUp`: a comment is written. Its agent has something to do about it, so the button turns to Merge & continue:
+// the ticket goes back to doing, its pull requests approved, until the agent hands it back for review. Ringed when
+// that wakes the agent up.
 const props = defineProps<{
   ticket: Pick<TicketDetail, 'id' | 'app' | 'prs'>;
   short?: boolean;
@@ -39,12 +41,13 @@ const app = computed(() => appsByKey.value.get(props.ticket.app));
 const toMerge = computed(() => props.ticket.prs.filter(isUnmerged));
 const names = computed(() => toMerge.value.map((pr) => `PR #${pr.number}`).join(', '));
 const byHand = computed(() => app.value?.manualMerge === true && toMerge.value.length > 0);
-const merges = computed(() => !byHand.value && toMerge.value.length > 0);
+const merges = computed(() => mergesOnApproval(props.ticket, app.value));
 const look = computed(() => lookOf(merges.value, props.followUp === true, props.short === true));
+const wakesNow = computed(() => (props.followUp ? props.wakes : null));
 const hint = computed(() => {
   if (byHand.value) return `Merge ${names.value} on GitHub first: ${app.value?.name} is merged by hand.`;
   const merging = merges.value ? `Docket merges ${names.value}, as soon as it can be merged` : '';
-  if (props.followUp) return `${merging ? `${merging}, and the` : 'The'} agent follows up on your comment, in Doing.`;
+  if (props.followUp) return `${merging ? `${merging}, then the` : 'The'} agent continues with your comment, in Doing.`;
   return merging ? `${merging}.` : undefined;
 });
 
@@ -72,33 +75,21 @@ async function approve(): Promise<void> {
 interface Look {
   label: string;
   icon: LucideIcon;
-  tone: 'btn-approve' | 'btn-agent';
 }
 
-// Approve closes the ticket, in green. Following up keeps it open for its agent, in another hue.
+// GitMerge whenever Docket merges: next to Continue, it is what tells Merge & continue apart.
 function lookOf(merges: boolean, followUp: boolean, short: boolean): Look {
-  if (followUp)
-    return { label: `${merges ? 'Merge' : 'Approve'} & follow up`, icon: CornerDownRight, tone: 'btn-agent' };
-  return {
-    label: merges && !short ? 'Approve & merge' : 'Approve',
-    icon: merges ? GitMerge : Check,
-    tone: 'btn-approve',
-  };
+  const icon = merges ? GitMerge : followUp ? CornerDownRight : Check;
+  if (followUp) return { label: `${merges ? 'Merge' : 'Approve'} & continue`, icon };
+  return { label: merges && !short ? 'Approve & merge' : 'Approve', icon };
 }
 </script>
 
 <template>
-  <!-- A disabled button shows no tooltip: the wrapper carries it. -->
-  <span class="approve" v-tooltip="hint">
-    <button type="button" :class="['btn', 'btn-sm', look.tone]" :disabled="approving || byHand" @click="approve">
+  <WakeRing :wakes="wakesNow" :hint="hint">
+    <button type="button" class="btn btn-sm btn-approve" :disabled="approving || byHand" @click="approve">
       <component :is="look.icon" />
       {{ look.label }}
     </button>
-  </span>
+  </WakeRing>
 </template>
-
-<style scoped>
-.approve {
-  display: inline-flex;
-}
-</style>

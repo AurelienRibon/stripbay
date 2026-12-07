@@ -149,6 +149,14 @@ describe('journal', () => {
     expect(sessions.find((session) => session.sessionId === 's1')).toMatchObject({ branch: 'fix/y', cwd: '/tmp' });
   });
 
+  test("a session that only comments is not one of the ticket's agents", () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
+    claimTicket(store, id, agent('s1', 'fix/x'), NO_LIVE);
+    addEntry(store, id, { kind: 'comment', title: 'from elsewhere' }, agent('s2', 'other/work'));
+    expect(getTicketDetail(store, id, NO_LIVE).sessions.map((session) => session.sessionId)).toEqual(['s1']);
+  });
+
   test('a stored file takes its type from its content: any text is plain text, a binary keeps its own', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);

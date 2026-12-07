@@ -13,6 +13,7 @@ export const NEW_PR: PrSnapshot = {
   mergeable: 'mergeable',
   head: '4f2a9c1',
   headBranch: 'demo',
+  mergeCommit: null,
   failedChecks: [],
   feedback: [],
   threads: [],
@@ -32,6 +33,7 @@ export const DEMO_PRS: Record<string, PrSnapshot> = {
     title: 'Store lease dates as plain dates',
     mergeable: 'conflicting',
   },
+  'https://github.com/deckbook/app/pull/88': { ...NEW_PR, title: 'Collection export to CSV and JSON' },
   'https://github.com/craftly/api/pull/88': { ...NEW_PR, title: 'Laravel 12', checks: 'pending' },
   'https://github.com/craftly/web/pull/92': {
     ...NEW_PR,

@@ -148,19 +148,32 @@ function originOf(agent: Agent): Origin | null {
   opacity: 0;
 }
 
+/* Lifted for the trip: its shadow, a layer of its own whose opacity fades, so the gliding row is never repainted. */
+.agent::after {
+  content: '';
+  position: absolute;
+  inset: -1px 0 0;
+  z-index: -1;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+}
+
 .landing {
   z-index: 1;
-  animation: lift v-bind(travel) var(--ease-out);
 }
 
 .landing::before {
   animation: tint-out 2400ms ease-in v-bind(held) backwards;
 }
 
+.landing::after {
+  animation: lift v-bind(travel) var(--ease-out);
+}
+
 @keyframes lift {
   from,
   80% {
-    box-shadow: var(--shadow-lg);
+    opacity: 1;
   }
 }
 

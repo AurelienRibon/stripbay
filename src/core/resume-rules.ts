@@ -31,6 +31,12 @@ export function resumeCommand(session: Pick<TicketSession, 'cwd' | 'sessionId'>)
   return `cd ${shellQuote(session.cwd)} && claude --resume ${shellQuote(session.sessionId)}`;
 }
 
+// The command that opens a session running in the background in a terminal, from its folder. It stays a background
+// session: closing the terminal leaves it running.
+export function attachCommand(cwd: string, jobId: string): string {
+  return `cd ${shellQuote(cwd)} && claude attach ${shellQuote(jobId)}`;
+}
+
 export function isMidTurn(live: Pick<LiveState, 'status'>): boolean {
   return MID_TURN.has(live.status);
 }

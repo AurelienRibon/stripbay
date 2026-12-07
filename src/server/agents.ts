@@ -6,20 +6,38 @@ import { ticketConversation } from '../core/conversation';
 import { deleteAgent } from '../core/delete-agent';
 import { failureDetail, recordJournal } from '../core/docket-journal';
 import { DocketError, JournaledError } from '../core/errors';
-import { launchAgent, removeAgents, stopAgent } from '../core/launch';
+import { launchAgent, removeAgents, stopAgent, type AgentLauncher, type LaunchOrigin } from '../core/launch';
 import { DOCKET, USER, type Caller } from '../core/context';
-import { dueAgents, failPendingAgent } from '../core/pending-agent';
-import { resumeAgent, sessionsToResumeOnBlockedMerge } from '../core/resume';
+import { dueAgents, failPendingAgent, nextStartAt, type DueAgent } from '../core/pending-agent';
+import { deliverWords, resumeAgent, sessionsToResumeOnBlockedMerge, sessionToWake, wakeForPeer } from '../core/resume';
+import { scheduledAgent, scheduleTicket, setScheduledAgent, unscheduleTicket } from '../core/schedule';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type JournalKind, type Ticket } from '../core/types';
 import { guarded, json, type ServerContext } from './http';
-import { parseAgentLaunch, parseAgentPresets } from './input';
+import { parseAgentLaunch, parseAgentPresets, parsePeerWake, parseTicketSchedule } from './input';
 
 export function agentRoutes(ctx: ServerContext) {
   return {
     '/api/settings/agent-presets': {
       GET: guarded(ctx, () => json(agentPresets(ctx.store))),
       PUT: guarded(ctx, async (req) => json(setAgentPresets(ctx.store, parseAgentPresets(await req.json())))),
+    },
+    // The agent a ticket scheduled from the CLI starts with: the owner picks one in the UI.
+    '/api/settings/scheduled-agent': {
+      GET: guarded(ctx, () => json(scheduledAgent(ctx.store.home))),
+      PUT: guarded(ctx, async (req) => json(setScheduledAgent(ctx.store.home, parseAgentLaunch(await req.json())))),
+    },
+    // Launched at that time by launchChosenAgents.
+    '/api/tickets/:id/schedule': {
+      PUT: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/schedule'>) => {
+        if (!ctx.launcher) throw new DocketError('invalid', 'This server launches no agent');
+        const { id } = scheduleTicket(ctx.store, req.params.id, parseTicketSchedule(await req.json()), USER);
+        return json(getTicketDetail(ctx.store, id, ctx.readLive()));
+      }),
+      DELETE: guarded(ctx, (req: BunRequest<'/api/tickets/:id/schedule'>) => {
+        const { id } = unscheduleTicket(ctx.store, req.params.id, USER);
+        return json(getTicketDetail(ctx.store, id, ctx.readLive()));
+      }),
     },
     '/api/tickets/:id/agent': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/agent'>) => {
@@ -47,6 +65,36 @@ export function agentRoutes(ctx: ServerContext) {
         const work = { done: `Agent resumed on ${id}`, failed: `Agent not resumed on ${id}` };
         await journaled(ctx, id, work, () => resumeOnce(ctx, id, req.params.sessionId, USER));
         return json(getTicketDetail(ctx.store, id, ctx.readLive()));
+      }),
+    },
+    // A session wakes the agent of the ticket with the comment it just wrote there: `docket comment --wake`.
+    '/api/tickets/:id/wake': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/wake'>) => {
+        const wake = parsePeerWake(await req.json());
+        const ticket = getTicket(ctx.store, req.params.id);
+        const { sessionId } = sessionToWake(ctx.store, ticket, wake.by.sessionId, ctx.readLive());
+        const work = { done: `Agent woken by a session on ${ticket.id}`, failed: `Agent not woken on ${ticket.id}` };
+        await journaled(ctx, ticket.id, work, () =>
+          onceAtATime(ctx, sessionId, (launcher) => wakeForPeer(ctx.store, launcher, ticket.id, wake, ctx.readLive)),
+        );
+        return json(getTicketDetail(ctx.store, ticket.id, ctx.readLive()));
+      }),
+    },
+    // The claim of a session that sits in the background hands it the owner's words: Docket brings them to it as
+    // his own message. Refused, the claim tells them itself.
+    '/api/tickets/:id/sessions/:sessionId/words': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/words'>) => {
+        const { id } = getTicket(ctx.store, req.params.id);
+        const work = {
+          done: `Owner's words brought to the agent on ${id}`,
+          failed: `Owner's words not brought on ${id}`,
+        };
+        await journaled(ctx, id, work, () =>
+          onceAtATime(ctx, req.params.sessionId, (launcher) =>
+            deliverWords(ctx.store, launcher, id, req.params.sessionId, ctx.readLive),
+          ),
+        );
+        return json({ ok: true });
       }),
     },
     '/api/tickets/:id/sessions/:sessionId': {
@@ -78,32 +126,49 @@ export async function removeTicketAgents(ctx: ServerContext, ref: string): Promi
   await journaled(ctx, id, work, () => removeAgents(ctx.store, launcher, id, ctx.readLive()));
 }
 
-// The agent chosen with a new ticket starts once the ticket is rewritten, at start for the tickets rewritten while
-// the server was down and after each change. One that fails to start leaves the reason in the timeline, and all the
-// tools said in the journal. Returns how to stop.
+// The agent chosen with a new ticket starts once the ticket is rewritten, the agent of a scheduled ticket at its
+// time: at start for those due while the server was down, after each change, and at the next time a schedule sets.
+// The wall clock is read again at least every 30 seconds: the timers of a Mac stand still while it sleeps. One that
+// fails to start leaves the reason in the timeline, and all the tools said in the journal. Returns how to stop.
 export function launchChosenAgents(ctx: ServerContext): () => void {
   if (!ctx.launcher) return () => {};
   const starting = new Set<string>(); // until the launch, or its failure, is written
+  let timer: Timer | undefined;
   const launchDue = () => {
-    for (const { ticketId, agent } of dueAgents(ctx.store)) {
-      if (starting.has(ticketId)) continue;
-      starting.add(ticketId);
-      const work = launchWork(ticketId, agent);
-      launchOnce(ctx, ticketId, agent)
-        .then(() => noteAgent(ctx, ticketId, 'action', work.done, `${work.detail}, chosen with the ticket`))
-        .catch((error: unknown) => {
-          noteAgent(ctx, ticketId, 'problem', work.failed, failureDetail(error));
-          failPendingAgent(ctx.store, ticketId, errorMessage(error));
-        })
-        .catch((error: unknown) => console.error(`Agent chosen with ${ticketId} not launched:`, errorMessage(error)))
-        .finally(() => {
-          starting.delete(ticketId);
-          ctx.changes.notify();
-        });
+    for (const due of dueAgents(ctx.store)) {
+      if (starting.has(due.ticketId)) continue;
+      starting.add(due.ticketId);
+      launchChosen(ctx, due).finally(() => {
+        starting.delete(due.ticketId);
+        ctx.changes.notify();
+      });
     }
+    clearTimeout(timer);
+    const next = nextStartAt(ctx.store);
+    if (next) timer = setTimeout(launchDue, Math.min(Math.max(Date.parse(next) - Date.now(), 0), RECHECK_MS));
   };
   launchDue();
-  return ctx.changes.subscribe(launchDue);
+  const unsubscribe = ctx.changes.subscribe(launchDue);
+  return () => {
+    unsubscribe();
+    clearTimeout(timer);
+  };
+}
+
+const RECHECK_MS = 30_000;
+
+function launchChosen(ctx: ServerContext, { ticketId, agent, startAt }: DueAgent): Promise<void> {
+  const work = launchWork(ticketId, agent);
+  const origin: LaunchOrigin = startAt ? { by: 'schedule', startAt } : { by: 'owner' };
+  const why = startAt ? 'by its schedule' : 'chosen with the ticket';
+  return launchOnce(ctx, ticketId, agent, origin)
+    .then(() => noteAgent(ctx, ticketId, 'action', work.done, `${work.detail}, ${why}`))
+    .catch((error: unknown) => {
+      noteAgent(ctx, ticketId, 'problem', work.failed, failureDetail(error));
+      failPendingAgent(ctx.store, ticketId, errorMessage(error));
+    })
+    .catch((error: unknown) => console.error(`Agent of ${ticketId} not launched:`, errorMessage(error)))
+    .then(() => {});
 }
 
 // Docket could not merge the pull request: the agents of its tickets that hear nothing are resumed to fix it.
@@ -157,26 +222,41 @@ function noteAgent(ctx: ServerContext, ticketId: string, kind: JournalKind, titl
 }
 
 // Starting a session takes a second or two: a second launch in the meantime would start another one.
-async function launchOnce(ctx: ServerContext, ref: string, options: AgentLaunch): Promise<Ticket> {
+async function launchOnce(
+  ctx: ServerContext,
+  ref: string,
+  options: AgentLaunch,
+  origin?: LaunchOrigin,
+): Promise<Ticket> {
   if (!ctx.launcher) throw new DocketError('invalid', 'This server launches no agent');
   const { id } = getTicket(ctx.store, ref);
   if (ctx.launching.has(id)) throw new DocketError('conflict', `An agent is already being launched on ${id}`);
   ctx.launching.add(id);
   try {
     await nameInEnglish(ctx, id);
-    return await launchAgent(ctx.store, ctx.launcher, id, options, ctx.readLive);
+    return await launchAgent(ctx.store, ctx.launcher, id, options, ctx.readLive, origin);
   } finally {
     ctx.launching.delete(id);
   }
 }
 
 // A session already being resumed is not resumed again meanwhile: the second one would be a copy.
-async function resumeOnce(ctx: ServerContext, ticketId: string, sessionId: string, caller: Caller): Promise<Ticket> {
+function resumeOnce(ctx: ServerContext, ticketId: string, sessionId: string, caller: Caller): Promise<Ticket> {
+  return onceAtATime(ctx, sessionId, (launcher) =>
+    resumeAgent(ctx.store, launcher, ticketId, sessionId, ctx.readLive, caller),
+  );
+}
+
+export async function onceAtATime<T>(
+  ctx: ServerContext,
+  sessionId: string,
+  resume: (launcher: AgentLauncher) => Promise<T>,
+): Promise<T> {
   if (!ctx.launcher) throw new DocketError('invalid', 'This server resumes no agent');
   if (ctx.resuming.has(sessionId)) throw new DocketError('conflict', 'This session is already being resumed');
   ctx.resuming.add(sessionId);
   try {
-    return await resumeAgent(ctx.store, ctx.launcher, ticketId, sessionId, ctx.readLive, caller);
+    return await resume(ctx.launcher);
   } finally {
     ctx.resuming.delete(sessionId);
   }

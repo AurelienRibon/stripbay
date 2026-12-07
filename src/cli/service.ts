@@ -2,18 +2,17 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { docketHome, docketPort } from '../core/config';
 import { DocketError } from '../core/errors';
-import { bootout, bootstrap, jobPid, plistPath, plistXml } from '../service/launchd';
+import { bootout, bootstrap, jobPid, plistPath, plistXml, SERVER_LABEL } from '../service/launchd';
 import { arg, expectPositionals, parseCommand } from './args';
 import { usageOf } from './help';
-import { ROOT, SERVER_MAIN } from '../server/spawn';
+import { serverCommand } from '../server/spawn';
 import { isUp } from './server';
 
-const DEFAULT_LABEL = 'dev.docket.server';
 const WAIT_MS = 10_000;
 
 // docket service install|uninstall|status [--label <label>]: the server as a macOS LaunchAgent.
 export async function service(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, { label: { type: 'string', default: DEFAULT_LABEL } });
+  const { values, positionals } = parseCommand(args, { label: { type: 'string', default: SERVER_LABEL } });
   expectPositionals('service', positionals, 1, 1);
   if (process.platform !== 'darwin') throw new DocketError('invalid', 'docket service needs macOS (launchd)');
   const action = arg(positionals, 0);
@@ -35,14 +34,15 @@ async function install(label: string): Promise<string> {
   }
   const path = plistPath(label);
   const log = join(docketHome(), 'server.log');
+  const command = serverCommand(docketHome());
   mkdirSync(dirname(path), { recursive: true });
   mkdirSync(docketHome(), { recursive: true });
   writeFileSync(
     path,
     plistXml({
       label,
-      program: [process.execPath, '--no-env-file', SERVER_MAIN],
-      workingDirectory: ROOT,
+      program: command.argv,
+      workingDirectory: command.cwd,
       logPath: log,
       env: passedEnv(),
     }),

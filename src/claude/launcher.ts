@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { z } from 'zod';
 import { DocketError } from '../core/errors';
@@ -45,13 +46,14 @@ export function claudeLauncher(serverUrl: string): AgentLauncher {
       const jobId = startedJob(await claude(args, request.cwd));
       return sessionIdOf(jobId, request.cwd);
     },
-    // A background session wakes up with the options it was started with, instructions included, and any option
-    // given starts a copy of it instead. One that only ran in a terminal has none saved, and goes on unattended
-    // like a launched one.
+    // A background session wakes up in the folder it was launched in, with the options it was started with,
+    // instructions included, and any option given starts a copy of it instead. One that only ran in a terminal has
+    // none saved, and goes on unattended like a launched one, in `cwd`. Without a prompt, it sits idle.
     async resume({ sessionId, cwd, prompt, instructions }) {
-      const options = (await isBackground(sessionId, cwd)) ? [] : unattended(instructions);
-      const jobId = startedJob(await claude(['--bg', '--resume', sessionId, ...options, '--', prompt], cwd));
-      if ((await sessionIdOf(jobId, cwd)) === sessionId) return;
+      const options = (await keptInBackground(sessionId, cwd)) ? [] : unattended(instructions);
+      const told = prompt === null ? [] : ['--', prompt];
+      const jobId = startedJob(await claude(['--bg', '--resume', sessionId, ...options, ...told], cwd));
+      if ((await sessionIdOf(jobId, cwd)) === sessionId) return jobId;
       await claude(['rm', jobId], homedir());
       throw new DocketError('failed', 'Claude Code started a copy of the session instead of resuming it: removed');
     },
@@ -86,9 +88,15 @@ async function exited(jobId: string, pid: number): Promise<void> {
   }
 }
 
-// Whether Claude Code has the session among its background ones, running or over.
-async function isBackground(sessionId: string, cwd: string): Promise<boolean> {
-  return (await listAgents(['--all'], cwd)).some((agent) => agent.sessionId === sessionId && agent.id !== undefined);
+// Whether Claude Code has the session among its background ones, running or over, to wake it up in the folder it
+// was launched in. Once that folder is gone (the worktree of a merged ticket), Claude Code refuses it as an untrusted
+// workspace: the session leaves the list, its conversation kept, and resumes as one of a terminal does, model included.
+async function keptInBackground(sessionId: string, cwd: string): Promise<boolean> {
+  const job = (await listAgents(['--all'], cwd)).find((agent) => agent.sessionId === sessionId && agent.id);
+  if (!job?.id) return false;
+  if (existsSync(job.cwd)) return true;
+  await claude(['rm', job.id], homedir());
+  return false;
 }
 
 // `claude --bg` prints a short job id; `claude agents --json` maps it to the session id, once the session
@@ -111,7 +119,7 @@ async function listAgents(options: string[], cwd: string): Promise<Agent[]> {
   return Agents.parse(JSON.parse(await claude(['agents', '--json', ...options], cwd)));
 }
 
-const Agents = z.array(z.object({ id: z.string().optional(), sessionId: z.string() }));
+const Agents = z.array(z.object({ id: z.string().optional(), sessionId: z.string(), cwd: z.string() }));
 type Agent = z.infer<typeof Agents>[number];
 
 // Rejects with Claude Code's own message ("Workspace not trusted. Run `claude` in ... once").

@@ -64,17 +64,6 @@
   background: color-mix(in srgb, var(--green) 88%, var(--ink));
 }
 
-/* Sets the agent of the ticket to work again (Approve & follow up, Comment & wake agent): always blue. */
-.btn-agent {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: light-dark(#fff, #10162b);
-}
-
-.btn-agent:hover {
-  background: color-mix(in srgb, var(--blue) 88%, var(--ink));
-}
-
 .btn-ghost {
   border-color: transparent;
   background: transparent;

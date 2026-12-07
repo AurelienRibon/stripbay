@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp } from '../src/core/apps';
 import { USER } from '../src/core/context';
@@ -9,6 +9,46 @@ import type { NewApp, TicketDetail } from '../src/core/types';
 import { runCli, tempDir } from './helpers';
 
 describe.concurrent('CLI', () => {
+  test('schedules a ticket to start its agent at a set time, in a zone it names', async () => {
+    const home = tempDir();
+    const env = { TZ: 'Europe/Paris' };
+    const run = (args: string[]) => runCli(home, args, { env });
+    await run(['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM']);
+    writeFileSync(join(home, '.env'), 'SCHEDULED_AGENT_MODEL=claude-sonnet-5-5\nSCHEDULED_AGENT_EFFORT=high\n');
+
+    const added = await run([
+      'add',
+      'storm',
+      'Check the T+1 decoding',
+      '--start-at',
+      '2099-11-30 18:00 America/New_York',
+    ]);
+    expect(added.stdout.split('\n')[1]).toBe(
+      'Its agent starts 2099-12-01 00:00 Europe/Paris, Sonnet 5.5 at high effort',
+    );
+    expect((await run(['list', 'storm'])).stdout).toContain(
+      'Check the T+1 decoding  starts 2099-12-01 00:00 Europe/Paris',
+    );
+    expect((await run(['show', 'STORM-1'])).stdout).toContain(
+      'scheduled: 2099-12-01 00:00 Europe/Paris, Sonnet 5.5 at high effort (Docket launches it then',
+    );
+    expect((await run(['next', 'storm'])).stdout).toBe(
+      'No todo ticket in storm. Not ready: STORM-1 (starts by itself 2099-12-01 00:00 Europe/Paris).\n',
+    );
+
+    const moved = await run(['edit', 'STORM-1', '--start-at', '2099-12-02 09:30']);
+    expect(moved.stdout.split('\n')[1]).toBe(
+      'Its agent starts 2099-12-02 09:30 Europe/Paris, Sonnet 5.5 at high effort',
+    );
+    expect((await run(['edit', 'STORM-1', '--start-at', 'none'])).stdout).toContain(
+      'STORM-1 starts no agent by itself anymore',
+    );
+    expect((await run(['add', 'storm', 'Too late', '--start-at', '2020-01-01 09:00'])).stderr).toBe(
+      'docket: 2020-01-01 09:00 Europe/Paris is past\n',
+    );
+    expect((await run(['list', 'storm'])).stdout).not.toContain('Too late');
+  });
+
   test('runs the agent workflow with compact text output', async () => {
     const home = tempDir();
     const repo = realpathSync(tempDir());
@@ -170,6 +210,26 @@ describe.concurrent('CLI', () => {
     );
   }, 30_000);
 
+  test('pins artifacts of a ticket by their name, the latest of that name', async () => {
+    const home = tempDir();
+    const report = join(home, 'report.html');
+    writeFileSync(report, '<h1>v1</h1>');
+    await runCli(home, ['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM']);
+    await runCli(home, ['add', 'storm', 'Benchmark']);
+    await runCli(home, ['log', 'STORM-1', 'progress', 'First', '--attach', report]);
+    writeFileSync(report, '<h1>v2</h1>');
+    await runCli(home, ['log', 'STORM-1', 'progress', 'Second', '--attach', report]);
+
+    const pinned = await runCli(home, ['pin', 'storm-1', 'report.html']);
+    const copy = join(home, 'pins', 'storm', 'report.html');
+    expect(pinned.stdout).toBe(`Pinned report.html to STORM → ${copy}\n`);
+    expect(readFileSync(copy, 'utf8')).toBe('<h1>v2</h1>');
+
+    const unknown = await runCli(home, ['pin', 'STORM-1', 'nope.html']);
+    expect(unknown.code).toBe(1);
+    expect(unknown.stderr).toContain('STORM-1 has no artifact named "nope.html": report.html');
+  });
+
   test('prints the reference', async () => {
     const [help, claimHelp] = await Promise.all([runCli(tempDir(), ['help']), runCli(tempDir(), ['claim', '--help'])]);
     for (const command of [
@@ -183,6 +243,29 @@ describe.concurrent('CLI', () => {
       expect(help.stdout).toContain(command);
     }
     expect(claimHelp.stdout).toContain('docket claim <id>... [--force]');
+  });
+
+  test('setup installs the skill, brings it up to date and leaves a linked one alone', async () => {
+    const home = tempDir();
+    const skill = join(home, 'skills/docket/SKILL.md');
+    const docketSkill = readFileSync(join(import.meta.dir, '../skill/SKILL.md'), 'utf8');
+
+    expect((await runCli(home, ['setup'])).stdout).toStartWith('Skill installed: ');
+    expect(readFileSync(skill, 'utf8')).toBe(docketSkill);
+    expect((await runCli(home, ['setup'])).stdout).toContain('is up to date');
+    writeFileSync(skill, 'an older skill');
+    expect((await runCli(home, ['setup'])).stdout).toStartWith('Skill updated: ');
+    expect(readFileSync(skill, 'utf8')).toBe(docketSkill);
+
+    const linked = tempDir();
+    mkdirSync(join(linked, 'skills'));
+    symlinkSync(tempDir(), join(linked, 'skills/docket'));
+    expect((await runCli(linked, ['setup'])).stdout).toContain('is a link, left as it is');
+    expect(existsSync(join(linked, 'skills/docket/SKILL.md'))).toBe(false);
+  });
+
+  test('--version says Docket runs from its sources', async () => {
+    expect((await runCli(tempDir(), ['--version'])).stdout).toMatch(/^docket \d+\.\d+\.\d+ \(from sources\)\n$/);
   });
 });
 

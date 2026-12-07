@@ -50,6 +50,8 @@ export type Step =
   | { do: 'handle'; by?: string; note?: string; verdict?: RequestVerdict }
   // Auto mode refused the session that command, and a language model explained it to the owner.
   | { do: 'denied'; by: string; command: string; reason: string; explanation: CallExplanation }
+  // What Docket read on a pull request and journals by itself: "PR #12: conflict with its base branch".
+  | { do: 'news'; title: string; url: string }
   | {
       do: 'log';
       kind: Exclude<EventKind, 'system'>;
@@ -177,6 +179,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
   },
   'deck-scan': { name: 'deckbook-holo', app: 'deckbook', branch: 'fix/holo-glare' },
   'deck-export': { name: 'deckbook-export', app: 'deckbook', branch: 'feat/collection-export' },
+  'card-prices': { name: 'deckbook-price-history', app: 'deckbook', branch: 'feat/price-history' },
   'craft-checkout': {
     name: 'craftly-checkout',
     app: 'craftly',
@@ -186,6 +189,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     context: 420_000,
   },
   'craft-deps': { name: 'craftly-deps', app: 'craftly', branch: 'chore/laravel-12' },
+  'art-gallery': { name: 'craftly-gallery', app: 'craftly', branch: 'feat/profile-gallery' },
   scout: { name: 'idea-scout', app: 'docket', branch: null },
 };
 
@@ -372,6 +376,9 @@ export const DEMO_TICKETS: DemoTicket[] = [
         by: 'storm-android',
         title: "Passage à expo-notifications 0.31, test du parcours d'autorisation en cours",
       },
+      comment(
+        "Dès que c'est corrigé, envoie un build de préversion à la QA : ils attendent pour valider la 2.4.1 avant ce soir.",
+      ),
       {
         do: 'denied',
         by: 'storm-android',
@@ -871,7 +878,29 @@ export const DEMO_TICKETS: DemoTicket[] = [
     tags: ['prices', 'charts', 'currency'],
     ageHours: 120,
     lastMinutesAgo: 100 * 60,
-    steps: [],
+    steps: [
+      claim('card-prices'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'card-prices',
+        title: 'Daily lowest and highest sale stored per card, backfilled over 365 days',
+      },
+      {
+        do: 'log',
+        kind: 'decision',
+        by: 'card-prices',
+        title: 'Currencies convert on the device from one EUR series, with the rate of each day',
+        body: 'Three series per card would triple the sync. The rates of a year weigh 9 kB.',
+      },
+      {
+        do: 'log',
+        kind: 'summary',
+        by: 'card-prices',
+        title: 'Price history shows 30, 90 and 365 days, and switches currency without a reload',
+        body: 'The lowest and highest sale are marked on the curve. Switching between EUR, USD and GBP redraws in 40 ms.',
+      },
+    ],
   },
   {
     app: 'deckbook',
@@ -895,6 +924,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
         by: 'deck-export',
         title: 'Prices are exported in EUR with 2 decimals, whatever the display currency',
       },
+      { do: 'pr', url: 'https://github.com/deckbook/app/pull/88', by: 'deck-export' },
       {
         do: 'log',
         kind: 'summary',
@@ -902,7 +932,40 @@ export const DEMO_TICKETS: DemoTicket[] = [
         title: 'Collections export to CSV and JSON from the settings screen',
         body: 'Sample export attached. Columns follow the import format, so an export can be re-imported.',
         files: [['export.csv', 'Sample export, 4 cards']],
-        links: [['https://github.com/deckbook/app/pull/88', 'PR #88']],
+      },
+      comment(
+        "Ça marche, mais dans Excel en français les prix arrivent avec un point au lieu d'une virgule, donc il les lit comme du texte et on ne peut pas faire de somme.",
+        "Mets le séparateur qui va avec la langue du téléphone. Et tant que tu y es, ajoute la date d'achat de chaque carte : les collectionneurs la demandent tout le temps pour suivre la valeur de leur collection. Juste la date, pas l'heure.",
+      ),
+      status('doing'),
+      claim('deck-export'),
+      { do: 'news', title: 'PR #88: conflict with its base branch', url: 'https://github.com/deckbook/app/pull/88' },
+      {
+        do: 'log',
+        kind: 'comment',
+        by: 'deck-scan',
+        title: 'Heads-up from the holo glare fix: each card now has a `scan_confidence` (0 to 1).',
+        body: 'Worth exporting: collectors could spot the prices read from a doubtful scan.',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'deck-export',
+        title: 'Rebased on main, the conflict in the card columns solved',
+      },
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'deck-export',
+        title: 'The CSV follows the phone language: semicolons and decimal commas in French',
+      },
+      {
+        do: 'log',
+        kind: 'summary',
+        by: 'deck-export',
+        title: 'The CSV opens right in Excel in every language, with purchase date and scan confidence',
+        body: '- **Separators**: semicolon and decimal comma when the phone is in French or German, comma and dot otherwise.\n- **New columns**: `purchased_on` (date only) and `scan_confidence`.\n\n**Verified**: opened in Excel FR and EN, sums work. Re-import of an export still passes.',
+        files: [['export.csv', 'Sample export, 4 cards']],
       },
     ],
   },
@@ -948,9 +1011,48 @@ export const DEMO_TICKETS: DemoTicket[] = [
     type: 'feature',
     priority: 'normal',
     tags: ['profile'],
-    ageHours: 70,
-    lastMinutesAgo: 70 * 60,
-    steps: [],
+    body: 'Artisans want to show their past work on their profile: up to 30 photos, in the order they choose.',
+    ageHours: 190,
+    lastMinutesAgo: 125 * 60,
+    steps: [
+      claim('art-gallery'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'art-gallery',
+        title: 'Gallery grid on the profile, photos resized to 1600 px on upload',
+      },
+      {
+        do: 'log',
+        kind: 'question',
+        by: 'art-gallery',
+        title: 'Reorder by drag and drop only, or with arrows too for keyboards?',
+        body: 'Drag and drop alone takes a day less, and leaves out keyboard and screen reader users.',
+      },
+      comment('Both: arrows first, they are the ones that must work. Drag and drop on top if it is cheap.'),
+      status('todo'),
+      claim('art-gallery'),
+      {
+        do: 'log',
+        kind: 'progress',
+        by: 'art-gallery',
+        title: 'Arrows reorder the photos, the new order is announced to screen readers',
+      },
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'art-gallery',
+        title: 'Drag and drop fights the page scroll on Android Chrome',
+        body: 'A long press starts both the drag and the context menu of the image.',
+      },
+      {
+        do: 'log',
+        kind: 'question',
+        by: 'art-gallery',
+        title: 'Ship with arrows only on phones, or add a drag handle on each photo?',
+        body: 'A handle fixes Android and costs a column of 44 px on every photo. Arrows only: nothing more to build, and the grid stays clean.',
+      },
+    ],
   },
   {
     app: 'craftly',

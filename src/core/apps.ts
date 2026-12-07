@@ -8,6 +8,7 @@ import { DocketError } from './errors';
 import { insertEvent } from './events';
 import { isListening } from './listeners';
 import { APP_COLORS, leastUsedColor } from './palette';
+import { movePins, removePins } from './pins';
 import { parsePrUrl } from './pr-rules';
 import { MERGE_BLOCKED_SQL } from './prs';
 import { openRequestSql } from './requests';
@@ -178,6 +179,7 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
     return { app, next, seqs };
   });
   for (const seq of seqs) moveTicketArtifacts(store.home, `${app.prefix}-${seq}`, `${next.prefix}-${seq}`);
+  if (next.key !== app.key) movePins(store.home, app.key, next.key);
   return next;
 }
 
@@ -189,6 +191,7 @@ export function deleteApp(store: Store, ref: string): void {
     .run(app.key, app.key);
   if (!changes)
     throw new DocketError('conflict', `App "${app.key}" still has tickets: only an empty app can be deleted`);
+  removePins(store.home, app.key); // their rows went with the app
 }
 
 // The tickets of the app follow its tags renamed and removed, and say so in their timeline. They follow its new

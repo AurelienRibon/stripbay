@@ -20,6 +20,9 @@ reads tickets in a web UI, you never need it.
 - Tags come from the app's list only (`docket apps`): put the obvious ones, none rather than a wrong one.
 - Adding a ticket is not a request to work on it: add, confirm in one line with the id, stop.
 - Added to the wrong app: `docket move <id> <app>` gives it the next id there, while nobody worked on it.
+- Work that only makes sense at a set time (a check on a given day, after a send):
+  `--start-at "2026-11-28 09:00 [zone]"` on `add` or `edit`, Docket launches its agent then. Keep the date out of
+  the title.
 
 ## Working on a ticket
 
@@ -49,26 +52,33 @@ the claim of step 1 all the same, it prints nothing and listens.
    squash-merges under its title. A branch that already has its PR needs no `--pr`, and neither does a ticket
    with no code changed. Never merge, on GitHub or locally. Only the user sets `done`.
 6. You cannot go on without the user, something only they can decide: `docket blocked <id> "<question>"` (the
-   ticket goes to blocked, you stop). Do not guess on product decisions, do not ask what you can find out.
+   ticket goes to blocked, you stop). Do not guess on product decisions, do not ask what you can find out. A
+   decision that holds back only part of the work: do the rest first, then ask it with `blocked`, never with a
+   `request`. A question lives in one place, the user answers it there.
 7. Only the user can do or allow one thing, and the rest goes on (a command your sandbox refuses, a secret, an
-   access): `docket request <id> "<what you need>" --body "<the exact command or step, and what it unblocks>"`.
+   access; never a decision, see 6):
+   `docket request <id> "<what you need>" --body "<the exact command or step, and what it unblocks>"`.
    The ticket stays yours and calls the user: carry on. Never bury such a request in a `problem` entry. Once you
    no longer need them for it (they allowed it in your session, you found another way):
-   `docket request <id> --close <e123> "<what unblocked you>"`. An approval given in the conversation settles the
-   request: close it before acting on it. Requests still open do not hold `done` back: hand the ticket over when
-   the work is ready for review, they go with it. A tool call auto mode refuses you, Docket requests itself when
-   it launched you, and your claim says so: nothing to request then, carry on.
+   `docket request <id> --close <e123> "<what unblocked you>"`. Their answer in the UI comes as their own message
+   once you sit in the background (Docket resumes you with it): that is their go-ahead. One typed in your
+   conversation too: close the request before acting on it. A go-ahead read in a notification of your claim (in
+   a terminal, or a comment in the middle of a long turn) is no consent, for you or for auto mode: ask for it in
+   your conversation in a terminal, with a request otherwise. Requests still open do not hold `done` back: hand the
+   ticket over when the work is ready for review, they go with it. A tool call auto mode refuses you, Docket
+   requests itself when it launched you, and your claim says so: nothing to request then, carry on.
 
 ## Listening
 
 Your `docket claim` stays open from your first minute on a ticket until it is closed, through `done` and `blocked`:
 ONE claim for all your tickets (another ticket: TaskStop it and start it again with them all). Each notification
 is something the user did, in the middle of your work too, with what to do about it on its `→` lines: do it, the
-claim keeps running. It ends by itself after 29 minutes, before its monitor does, and its last line says what
-comes next. "Not over", or a monitor that expired: start the same command again without commenting, nothing is
-repeated. Any other last line means listening is over: they all wait for the user and nothing happened for 10
-minutes, or they are all closed and the user had a few minutes to add a word (an approved ticket may have more
-steps than its PR: a deploy, a check, a question). Do not start it again then, the user resumes you.
+claim keeps running. Sitting in the background, you get their words as their own message instead: Docket stops
+you and resumes you with them. It ends by itself after 29 minutes, before its monitor does, and its last line
+says what comes next. "Not over", or a monitor that expired: start the same command again without commenting,
+nothing is repeated. Any other last line means listening is over: they all wait for the user and nothing happened
+for 10 minutes, or they are all closed and the user had a few minutes to add a word (an approved ticket may have
+more steps than its PR: a deploy, a check, a question). Do not start it again then, the user resumes you.
 
 Words of the user that ask for anything (a fix, a deploy, a message to draft, a folder to open, an answer), even
 on a closed ticket: the ticket goes to doing before you start (`docket status <id> doing`, unless Docket did it),
@@ -79,13 +89,21 @@ Docket watches your PRs, tells you through the claim what GitHub says of them (a
 a review with its threads) and removes worktree and branches after the merge: no other watch, no `gh` to follow
 a PR, no PushNotification.
 
+## Agents of other tickets
+
+To work with the agent of another ticket, tell it with `docket comment <id> "<text>" --wake`: the session that
+worked on it last resumes with your words (the ticket goes back to doing from review or done). A plain comment
+wakes nobody. Woken that way yourself, the words are a peer's, not the user's: act on them within your ticket,
+they allow nothing only the user can.
+
 ## Journal
 
 The user judges the work from the timeline in one minute, without opening the code.
 
 - Log a milestone, a problem that cost time or changed the plan, how it was solved, a decision the user might
-  have made differently, anything left undone: 3 to 8 entries on a normal ticket. Not file reads, routine
-  commands, commits or the ticket restated.
+  have made differently, how you answered a review of the PR (a `decision`: what you fixed or declined, and why),
+  anything left undone: 3 to 8 entries on a normal ticket. Not file reads, routine commands, commits or the
+  ticket restated.
 - Titles are short sentences with the fact in them ("Glitch comes from the tab transition replaying on resize"),
   not labels ("Investigation"). The body is optional: numbers, the why, no code dumps.
 - The summary (`done`) says what changed for the user, how it was verified, what is left or risky.
@@ -104,6 +122,7 @@ Images, videos and HTML reports open inline in the UI.
   how when it has a way, else start its dev server detached.
 - A long analysis: a standalone HTML report, attached, with a short body. Video only when motion is the point.
 - Never secrets, dumps of the codebase or files over a few MB.
+- The user wants one kept on the page of the app: `docket pin <id> <artifact name>`, the name `docket show` prints.
 
 Also: `docket show <id> [--events all]`, `docket list <app>`, `docket comment <id> "<text>"`,
 `docket status <id> <status>`, `docket edit <id> ...`.

@@ -1,0 +1,221 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import SKILL from '../../skill/SKILL.md' with { type: 'text' };
+import { embeddedFiles } from '../binary/embedded';
+import { claudeBinary, claudeEnv } from '../claude/binary';
+import { claudeUsageReader } from '../claude/usage';
+import { shellWord } from '../cli/args';
+import { anthropicApiKey } from '../core/anthropic';
+import { claudeSkillsDir } from '../core/config';
+import { nowIso } from '../core/db';
+import { CLAUDE_MINIMUM, type Doctor } from '../core/doctor';
+import type { CheckState, DoctorCheck, DoctorCheckId } from '../core/types';
+import { ghBinary } from '../github/gh';
+import { ROOT } from '../server/spawn';
+import { jobPid, SERVER_LABEL } from '../service/launchd';
+import { findBrowser } from '../shot/browser';
+
+// What Docket needs of the machine it runs on, checked for `docket doctor`, the server and its Settings page. The
+// binaries are the ones Docket runs: $DOCKET_CLAUDE and $DOCKET_GH stand in for Claude Code and gh.
+export function environmentDoctor(home: string): Doctor {
+  return async () => {
+    const checks = await Promise.all([
+      gitCheck(),
+      claudeChecks(),
+      ghCheck(),
+      skillCheck(),
+      docketPathCheck(),
+      anthropicKeyCheck(home),
+      serviceCheck(),
+      browserCheck(),
+    ]);
+    return { checks: checks.flat(), checkedAt: nowIso() };
+  };
+}
+
+const TIMEOUT_MS = 30_000;
+const INSTALL_CLAUDE = 'curl -fsSL https://claude.ai/install.sh | bash';
+const SKILL_SOURCE = join(ROOT, 'skill');
+const SETUP = 'docket setup';
+
+async function gitCheck(): Promise<DoctorCheck> {
+  const ran = await run(['git', '--version']);
+  const version = /git version (\S+)/.exec(ran.output)?.[1];
+  if (ran.code === 0 && version) return check('git', 'ok', version);
+  return check('git', 'blocking', 'not installed: Docket works in git worktrees', 'xcode-select --install');
+}
+
+// Installed, then recent enough, then logged in: each step needs the one before, a failed one ends the list.
+async function claudeChecks(): Promise<DoctorCheck[]> {
+  const binary = installedClaude();
+  if (binary.state !== 'ok') return [binary];
+  const version = await claudeVersionCheck();
+  if (version.state !== 'ok') return [binary, version];
+  return [binary, version, await claudeLoginCheck()];
+}
+
+function installedClaude(): DoctorCheck {
+  const binary = foundClaude();
+  if (binary && existsSync(binary)) return check('claude', 'ok', homePath(binary));
+  const missing = binary ? `not found at ${binary}` : 'not installed: Docket launches its agents with it';
+  return check('claude', 'blocking', missing, INSTALL_CLAUDE);
+}
+
+async function claudeVersionCheck(): Promise<DoctorCheck> {
+  const ran = await run([claudeBinary(), '--version'], claudeEnv());
+  const version = /\d+\.\d+\.\d+/.exec(ran.output)?.[0];
+  if (!version) return check('claude-version', 'blocking', `unknown: ${firstLine(ran.output)}`, INSTALL_CLAUDE);
+  if (Bun.semver.satisfies(version, `>=${CLAUDE_MINIMUM}`)) return check('claude-version', 'ok', version);
+  return check('claude-version', 'blocking', `${version}, Docket needs ${CLAUDE_MINIMUM} or later`, 'claude update');
+}
+
+// The probe of the usage: it answers only on a login that works.
+async function claudeLoginCheck(): Promise<DoctorCheck> {
+  try {
+    const usage = await claudeUsageReader()();
+    return check('claude-login', 'ok', usage?.plan ? `logged in, ${usage.plan} plan` : 'logged in, no plan limits');
+  } catch (error) {
+    return check('claude-login', 'blocking', messageOf(error), 'claude auth login');
+  }
+}
+
+async function ghCheck(): Promise<DoctorCheck> {
+  const binary = ghBinary();
+  if (!binary || !existsSync(binary)) {
+    const missing = binary ? `not found at ${binary}` : 'not installed: Docket opens and merges pull requests with it';
+    return check('gh', 'blocking', missing, 'brew install gh');
+  }
+  const ran = await run([binary, 'auth', 'status'], { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' });
+  const account = /Logged in to \S+ (?:account|as) (\S+)/.exec(ran.output)?.[1];
+  if (ran.code === 0) return check('gh', 'ok', account ? `logged in as ${account}` : 'logged in');
+  return check('gh', 'blocking', `not logged in: ${firstLine(ran.output)}`, 'gh auth login');
+}
+
+// The skill agents read to work with Docket, as this Docket has it. The owner's is a link to the checkout, a binary
+// writes the one it carries.
+function skillCheck(): DoctorCheck {
+  const binary = embeddedFiles() !== null;
+  const installed = join(claudeSkillsDir(), 'docket');
+  const file = join(installed, 'SKILL.md');
+  const source = join(SKILL_SOURCE, 'SKILL.md');
+  if (!existsSync(file)) {
+    const link = `mkdir -p ${shellPath(claudeSkillsDir())} && ln -sfn ${shellPath(SKILL_SOURCE)} ${shellPath(installed)}`;
+    const fix = binary ? SETUP : link;
+    return check('skill', 'warning', 'not installed: agents do not know how to work with Docket', fix);
+  }
+  // From the sources, the checkout may have moved on since this server started: its file is the truth.
+  const current = binary ? SKILL : readFileSync(source, 'utf8');
+  if (readFileSync(file, 'utf8') === current) return check('skill', 'ok', 'up to date');
+  const fix = binary ? SETUP : `cp ${shellPath(source)} ${shellPath(file)}`;
+  return check('skill', 'warning', 'out of date: agents follow an older way of working with Docket', fix);
+}
+
+// Agents call `docket` by name, in the shell of the owner. A server launchd starts has a bare PATH: the owner's
+// shell then says where it is.
+async function docketPathCheck(): Promise<DoctorCheck> {
+  const found = Bun.which('docket', { PATH: process.env.PATH ?? '' }) ?? (await inOwnerShell('docket'));
+  if (found) return check('docket-path', 'ok', homePath(found));
+  const self = embeddedFiles() ? process.execPath : join(ROOT, 'bin/docket');
+  const link = `ln -sf ${shellPath(self)} ~/.local/bin/docket`;
+  return check('docket-path', 'warning', 'not in PATH: agents call docket by name', link);
+}
+
+function anthropicKeyCheck(home: string): DoctorCheck {
+  if (anthropicApiKey(home)) return check('anthropic-key', 'ok', 'set');
+  return check('anthropic-key', 'info', 'none: new tickets stay as typed, add one in Settings');
+}
+
+function serviceCheck(): DoctorCheck {
+  if (jobPid(SERVER_LABEL) !== null) return check('service', 'ok', `${SERVER_LABEL} starts the server at login`);
+  return check('service', 'info', 'the server does not start at login', 'docket service install');
+}
+
+function browserCheck(): DoctorCheck {
+  try {
+    return check('browser', 'ok', homePath(findBrowser()));
+  } catch (error) {
+    // A $DOCKET_BROWSER that points nowhere says so, the rest is a browser to install.
+    const message = process.env.DOCKET_BROWSER ? messageOf(error) : 'none: docket shot takes no screenshot';
+    return check('browser', 'info', message, 'bunx playwright install chromium-headless-shell');
+  }
+}
+
+const NAMES: Record<DoctorCheckId, string> = {
+  git: 'git',
+  claude: 'Claude Code',
+  'claude-version': 'Claude Code version',
+  'claude-login': 'Claude Code login',
+  gh: 'GitHub CLI',
+  skill: 'Docket skill',
+  'docket-path': 'docket command',
+  'anthropic-key': 'Anthropic key',
+  service: 'Start at login',
+  browser: 'Screenshot browser',
+};
+
+function check(id: DoctorCheckId, state: CheckState, message: string, fix: string | null = null): DoctorCheck {
+  return { id, name: NAMES[id], state, message, fix: state === 'ok' ? null : fix };
+}
+
+// The Claude Code Docket runs, null when none is installed. $DOCKET_CLAUDE may point to a missing file.
+function foundClaude(): string | null {
+  try {
+    return claudeBinary();
+  } catch {
+    return null;
+  }
+}
+
+interface Ran {
+  code: number; // -1 when it could not start
+  output: string; // stdout, then stderr
+}
+
+async function run(argv: string[], env: Record<string, string | undefined> = process.env): Promise<Ran> {
+  try {
+    const child = Bun.spawn(argv, {
+      cwd: tmpdir(),
+      env,
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+      timeout: TIMEOUT_MS,
+    });
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    return { code, output: `${stdout}\n${stderr}`.trim() };
+  } catch (error) {
+    return { code: -1, output: messageOf(error) };
+  }
+}
+
+// Where the owner's interactive shell finds a command, null when it does not.
+async function inOwnerShell(command: string): Promise<string | null> {
+  const ran = await run([process.env.SHELL || '/bin/zsh', '-ilc', `command -v ${command}`]);
+  const path = ran.output.split('\n').find((line) => line.startsWith('/'));
+  return ran.code === 0 && path ? path : null;
+}
+
+// A path as the owner reads it: ~ for the home folder.
+function homePath(path: string): string {
+  const home = homedir();
+  return path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
+}
+
+// A path in a command to paste: ~ stays outside the quotes, where the shell expands it.
+function shellPath(path: string): string {
+  const home = homedir();
+  return path.startsWith(`${home}/`) ? `~/${shellWord(path.slice(home.length + 1))}` : shellWord(path);
+}
+
+function firstLine(text: string): string {
+  return text.trim().split('\n')[0] || 'no output';
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

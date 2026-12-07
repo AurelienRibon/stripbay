@@ -15,7 +15,7 @@ function docketTarget(): string {
 }
 
 function proxies(target: string): Record<string, ProxyOptions> {
-  return { '/api': docketProxy(target), '/artifacts': docketProxy(target) };
+  return { '/api': docketProxy(target), '/artifacts': docketProxy(target), '/pins': docketProxy(target) };
 }
 
 // The docket server refuses writes whose Origin is not its own. Requests from the Vite page get the

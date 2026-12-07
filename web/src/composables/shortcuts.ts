@@ -4,6 +4,7 @@ export interface ShortcutActions {
   newTicket: () => void;
   dictateTicket: () => void;
   focusSearch: () => void;
+  askAgent: () => void;
   goOverview: () => void;
   back: () => void;
 }
@@ -11,7 +12,7 @@ export interface ShortcutActions {
 const CHORD_MS = 1000;
 const BACK_KEYS = ['Escape', 'Backspace', 'Delete'];
 
-// Single-key shortcuts: c, d, /, j, k, Esc, Delete and the "g o" chord. They never fire while typing, and
+// Single-key shortcuts: c, d, a, /, j, k, Esc, Delete and the "g o" chord. They never fire while typing, and
 // Esc is left to an open dialog or menu, which closes itself. Delete (the Mac's ⌫, or ⌦) goes back like Esc.
 // Esc in a text field leaves it, unless a dictation or a completion running in it took the key first.
 export function useShortcuts(actions: ShortcutActions): void {
@@ -34,6 +35,7 @@ export function useShortcuts(actions: ShortcutActions): void {
     else if (event.key === 'c') run(event, actions.newTicket);
     else if (event.key === 'd') run(event, actions.dictateTicket);
     else if (event.key === '/') run(event, actions.focusSearch);
+    else if (event.key === 'a') run(event, actions.askAgent);
     else if (event.key === 'j') run(event, () => moveFocus(1));
     else if (event.key === 'k') run(event, () => moveFocus(-1));
   }
@@ -58,11 +60,12 @@ function moveFocus(step: number): void {
   target?.scrollIntoView({ block: 'nearest' });
 }
 
-function isTyping(target: EventTarget | null): target is HTMLElement {
+export function isTyping(target: EventTarget | null): target is HTMLElement {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
-function overlayOpen(): boolean {
-  return document.querySelector('dialog[open], :popover-open') !== null;
+// A dialog, a menu or a card is open: it closes on Esc by itself. A tooltip is a popover too, and takes no key.
+export function overlayOpen(): boolean {
+  return document.querySelector("dialog[open], :popover-open:not([role='tooltip'])") !== null;
 }

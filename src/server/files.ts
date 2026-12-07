@@ -1,13 +1,15 @@
 import type { BunFile, BunRequest } from 'bun';
-import { resolve, sep } from 'node:path';
 import { artifactMime, ticketArtifactsDir } from '../core/artifacts';
-import { guarded, json, rejectForeign, type DocketServer, type ServerContext } from './http';
+import { revealArtifact } from '../core/finder';
+import { guarded, json, numericId, rejectForeign, type DocketServer, type ServerContext } from './http';
+import { inside } from './web-ui';
 
 // Artifacts can be HTML or SVG written by an agent: sandboxing gives them an opaque origin, so they cannot
 // call the API even when opened directly. PDFs are left out because browsers refuse to render them sandboxed.
 const ARTIFACT_CSP = { 'Content-Security-Policy': 'sandbox allow-scripts allow-popups' };
 
 type ArtifactRequest = BunRequest<'/artifacts/:ticketId/:file'>;
+type RevealRequest = BunRequest<'/api/artifacts/:id/reveal'>;
 
 export function artifactRoutes(ctx: ServerContext) {
   const serveArtifact = guarded(ctx, async (req: ArtifactRequest) => {
@@ -15,13 +17,29 @@ export function artifactRoutes(ctx: ServerContext) {
     if (!/^[A-Z][A-Z0-9]*-\d+$/.test(ticketId) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(file)) {
       return json({ error: 'Not found' }, 404);
     }
-    const path = inside(ticketArtifactsDir(ctx.store.home, ticketId), file);
-    if (!path || !(await Bun.file(path).exists())) return json({ error: 'Not found' }, 404);
-    const type = artifactMime(path);
-    const sandbox = type.startsWith('application/pdf') ? {} : ARTIFACT_CSP;
-    return fileResponse(req, Bun.file(path), { 'Content-Type': type, ...sandbox });
+    return storedFile(req, inside(ticketArtifactsDir(ctx.store.home, ticketId), file));
   });
-  return { '/artifacts/:ticketId/:file': { GET: serveArtifact, HEAD: serveArtifact } };
+  // Shows the file in the Finder of this machine, to hand it over from there.
+  const reveal = guarded(
+    ctx,
+    async (req: RevealRequest) => {
+      await revealArtifact(ctx.store, ctx.finder, numericId(req.params.id));
+      return json({ ok: true });
+    },
+    { writes: false },
+  );
+  return {
+    '/artifacts/:ticketId/:file': { GET: serveArtifact, HEAD: serveArtifact },
+    '/api/artifacts/:id/reveal': { POST: reveal },
+  };
+}
+
+// A file an agent or the owner gave, served so that it cannot call the API. 404 without a path, or a file there.
+export async function storedFile(req: Request, path: string | null): Promise<Response> {
+  if (!path || !(await Bun.file(path).exists())) return json({ error: 'Not found' }, 404);
+  const type = artifactMime(path);
+  const sandbox = type.startsWith('application/pdf') ? {} : ARTIFACT_CSP;
+  return fileResponse(req, Bun.file(path), { 'Content-Type': type, ...sandbox });
 }
 
 // Everything that is not a route: the built web UI, with SPA fallback to index.html.
@@ -29,13 +47,13 @@ export async function serveStatic(ctx: ServerContext, req: Request, server: Dock
   const rejection = rejectForeign(req, server.port);
   if (rejection) return rejection;
   const { pathname } = new URL(req.url);
-  if (pathname.startsWith('/api/') || pathname.startsWith('/artifacts/')) return json({ error: 'Not found' }, 404);
-  const index = Bun.file(resolve(ctx.webDist, 'index.html'));
-  if (!(await index.exists())) return new Response(PLACEHOLDER, { headers: { 'Content-Type': 'text/html' } });
+  if (['/api/', '/artifacts/', '/pins/'].some((root) => pathname.startsWith(root)))
+    return json({ error: 'Not found' }, 404);
+  const index = ctx.web.file('index.html');
+  if (!index || !(await index.exists())) return new Response(PLACEHOLDER, { headers: { 'Content-Type': 'text/html' } });
   const relative = safeDecode(pathname.slice(1));
   if (relative === null) return json({ error: 'Not found' }, 404);
-  const path = inside(ctx.webDist, relative);
-  const asset = path ? Bun.file(path) : null;
+  const asset = ctx.web.file(relative);
   if (asset && (await asset.exists())) return fileResponse(req, asset, {});
   return new Response(index);
 }
@@ -63,14 +81,6 @@ function parseRange(header: string | null, size: number): { start: number; end: 
   const start = from ? Number(from) : Math.max(size - Number(to), 0);
   const end = from && to ? Math.min(Number(to), size - 1) : size - 1;
   return start > end || start >= size ? 'invalid' : { start, end };
-}
-
-// The absolute path of `relative` under `root`, or null when it would escape it.
-function inside(root: string, relative: string | null): string | null {
-  if (relative === null) return null;
-  const base = resolve(root);
-  const path = resolve(base, relative);
-  return path.startsWith(base + sep) ? path : null;
 }
 
 // The decoded path, or null when it is malformed or holds a NUL byte (which file APIs reject).

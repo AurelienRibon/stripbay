@@ -5,8 +5,9 @@ import type { PrChecks, PrThread } from '../../src/core/types';
 import { demoPrsFile, NEW_PR } from './prs';
 
 // The GitHub CLI of the demo: answers what Docket asks gh (src/github/gh.ts) from $DOCKET_HOME/demo-prs.json, so
-// Docket opens, reads, answers, merges and closes the demo pull requests without GitHub. Serve the demo with
-// DOCKET_GH pointing here. Edit the JSON file to play GitHub: a CI turning green, a conflict fixed, a new review.
+// Docket opens, reads, answers, merges and closes the demo pull requests without GitHub, and says it is logged in
+// to `docket doctor`. Serve the demo with DOCKET_GH pointing here. Edit the JSON file to play GitHub: a CI turning
+// green, a conflict fixed, a new review.
 
 const BRIEF_DELAY_MS = 1200;
 
@@ -22,6 +23,7 @@ else if (command === 'pr' && action === 'create') create();
 else if (command === 'pr' && action === 'edit') edit();
 else if (command === 'pr' && action === 'merge') merge();
 else if (command === 'pr' && action === 'close') close();
+else if (command === 'auth' && action === 'status') console.log('github.com\n  ✓ Logged in to github.com account demo');
 else fail(`unknown command "${args.slice(0, 2).join(' ')}"`);
 
 function graphql(): void {
@@ -116,7 +118,7 @@ function merge(): void {
   const url = `https://${repo}/pull/${args[2]}`;
   const pr = prs[url];
   if (pr?.state !== 'open') fail(`Pull request ${repo}#${args[2]} is not open`);
-  save(url, { ...pr, state: 'merged' });
+  save(url, { ...pr, state: 'merged', mergeCommit: new Bun.CryptoHasher('sha1').update(url).digest('hex') });
 }
 
 // gh pr close <n> --repo <host>/<owner>/<name>
@@ -157,6 +159,7 @@ function ghView(pr: PrSnapshot): object {
     reviewDecision: pr.review === 'none' ? null : pr.review.toUpperCase(),
     headRefOid: pr.head,
     headRefName: pr.headBranch,
+    mergeCommit: pr.mergeCommit ? { oid: pr.mergeCommit } : null,
     comments: { nodes: feedback.filter((item) => item.verdict === null) },
     reviews: {
       nodes: feedback

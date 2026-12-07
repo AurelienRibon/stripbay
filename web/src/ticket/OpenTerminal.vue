@@ -6,8 +6,9 @@ import WhyDisabled from '../components/WhyDisabled.vue';
 import { attempt } from '../composables/toast';
 import { openTerminal } from '../lib/api';
 
-// Opens the session's conversation in the terminal chosen in Settings, in its folder: the resume command, in one
-// click. Unlike Resume in background, it tells the agent nothing: the conversation waits for the owner.
+// Opens the session's conversation in the terminal chosen in Settings, in its folder, attached to it in the
+// background: closing the terminal leaves it running, and a comment still wakes it up. Unlike Resume in background,
+// it tells the agent nothing: the conversation waits for the owner.
 // `app` is null until the settings load, or where Docket opens no terminal. `answer`: the session waits on a
 // prompt only the terminal shows, the button stands out to say where to answer it.
 const props = defineProps<{
@@ -21,7 +22,7 @@ const name = computed(() => (props.app ? TERMINAL_APP_NAMES[props.app] : 'a term
 const hint = computed(() =>
   props.answer
     ? `The agent asks you something in its conversation: this opens it in ${name.value}, where you answer.`
-    : `Opens this conversation in ${name.value}, in its folder. It waits for you there: the agent and the ticket stay as they are.`,
+    : `Opens this conversation in ${name.value}, where it waits for you. It stays in the background: close the tab, it goes on, and a comment still wakes it up.`,
 );
 const label = computed(() => {
   if (opening.value) return `Opening ${name.value}…`;

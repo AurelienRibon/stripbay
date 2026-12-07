@@ -3,7 +3,6 @@ import { getApp } from '../core/apps';
 import { listActivity } from '../core/events';
 import { listLiveSessions } from '../core/sessions';
 import { guarded, json, type ServerContext } from './http';
-import { uiVersion } from './update';
 
 const HEARTBEAT_MS = 20_000;
 
@@ -45,7 +44,7 @@ function changeStream(ctx: ServerContext, req: Request): Response {
       };
       let sentVersion: string | null = null;
       const sendVersion = () => {
-        const version = uiVersion(ctx.webDist);
+        const version = ctx.web.version();
         if (version !== sentVersion) send(`event: version\ndata: ${version}\n\n`);
         sentVersion = version;
       };

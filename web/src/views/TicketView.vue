@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ArrowLeft, TriangleAlert } from 'lucide-vue-next';
+import { ArrowLeft } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter, type RouteLocationNormalized } from 'vue-router';
 import type { Artifact, TicketPatch } from '../../../src/core/types';
 import AppDot from '../components/AppDot.vue';
 import EntryComposer from '../components/EntryComposer.vue';
@@ -10,18 +10,22 @@ import StateMessage from '../components/StateMessage.vue';
 import StatusMenu from '../components/StatusMenu.vue';
 import TypeMenu from '../components/TypeMenu.vue';
 import { apps, appsByKey } from '../composables/apps';
+import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
 import { useLeaveTicket } from '../composables/leave';
 import { holdPage } from '../composables/pageReady';
+import { useLanded } from '../composables/pageTransition';
 import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
-import { useResource } from '../composables/resource';
+import { pageData } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { attempt } from '../composables/toast';
 import { addEntry, fetchTicket, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
+import PinToggle from '../pins/PinToggle.vue';
 import { provideAgentTicker } from '../ticket/agentTicker';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
+import { awaitedEvent } from '../ticket/awaitedEvent';
 import ContextPanel from '../ticket/ContextPanel.vue';
 import CopyableId from '../ticket/CopyableId.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
@@ -30,19 +34,20 @@ import LatestControl from '../ticket/LatestControl.vue';
 import { artifactsOf, isMedia, viewerItem } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
+import RevealInFinder from '../ticket/RevealInFinder.vue';
 import RequestBanner from '../ticket/RequestBanner.vue';
 import { TICKET_HEADER_ID } from '../ticket/revealEvent';
-import { sessionToWake } from '../ticket/sessions';
 import StatusBanner from '../ticket/StatusBanner.vue';
 import TagEditor from '../ticket/TagEditor.vue';
 import TicketTimeline from '../ticket/TicketTimeline.vue';
 
 const props = defineProps<{ ticketId: string }>();
 
-const detail = useResource(
-  () => fetchTicket(props.ticketId),
-  () => props.ticketId,
-);
+const COMMENT = 'Comment'; // the label of the comment box, which keeps its draft under it (EntryComposer)
+
+defineOptions({ beforeRouteEnter: prefetch, beforeRouteUpdate: prefetch });
+
+const detail = ticketData.use(() => props.ticketId);
 // A ticket of a hidden private app reads as missing, once the apps tell which ones are private.
 const ticket = computed(() => (detail.data.value && isVisible(detail.data.value) ? detail.data.value : undefined));
 const missing = computed(
@@ -50,6 +55,8 @@ const missing = computed(
 );
 const app = computed(() => (ticket.value ? appsByKey.value.get(ticket.value.app) : undefined));
 holdPage(() => !detail.loading.value);
+// The timeline, the longest part of a ticket, comes once the ticket has landed on screen.
+const landed = useLanded(() => props.ticketId);
 
 // An id the ticket had under a former prefix of its app finds it: the address takes its current one.
 const route = useRoute();
@@ -73,13 +80,13 @@ const media = computed(() => artifacts.value.filter((item) => isMedia(item.artif
 const report = computed(
   () => artifacts.value.find((item) => String(item.artifact.id) === reportOverlay.value.value)?.artifact ?? null,
 );
-// A comment reaches an agent through a session listening on the ticket: with none, it waits for the next claim.
-const noAgent = computed(() => !ticket.value?.sessions.some((session) => session.listening));
-// Unless it wakes the session that worked on the ticket last, when Docket can resume that one.
-const toWake = computed(() => (ticket.value ? sessionToWake(ticket.value) : null));
 const journalCount = computed(() => ticket.value?.events.filter((event) => event.kind !== 'system').length ?? 0);
 const missingApp = computed(() => visibleAppOfTicketId(props.ticketId));
 const retrying = ref(false);
+// The question or summary waiting for the owner carries its own box, at the top and in the timeline: the comment
+// box makes way. One being written when the agent hands over stays, to be sent.
+const awaited = computed(() => (ticket.value ? awaitedEvent(ticket.value) : null));
+const commentDraft = useDraft(() => ticket.value?.id ?? props.ticketId, COMMENT);
 // A comment just posted is followed: the page glides down to it and goes Live for the replies.
 const latest = ref<InstanceType<typeof LatestControl>>();
 // What the agent at work does now, at the bottom of the timeline and in its card, which takes the owner down there.
@@ -114,6 +121,14 @@ function openArtifact(artifact: Artifact): void {
   if (isMedia(artifact)) mediaOverlay.open(String(artifact.id));
   else if (artifact.kind === 'html') reportOverlay.open(String(artifact.id));
   else window.open(artifact.url, '_blank', 'noopener');
+}
+</script>
+
+<script lang="ts">
+const ticketData = pageData(fetchTicket);
+
+function prefetch(to: RouteLocationNormalized): Promise<void> {
+  return ticketData.prefetch(String(to.params.ticketId));
 }
 </script>
 
@@ -170,7 +185,7 @@ function openArtifact(artifact: Artifact): void {
             </RouterLink>
             <span class="sep">/</span>
             <CopyableId :id="ticket.id" />
-            <LatestControl ref="latest" class="to-end" />
+            <LatestControl ref="latest" :whole="landed" class="to-end" />
           </nav>
           <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
           <div class="fields">
@@ -195,30 +210,26 @@ function openArtifact(artifact: Artifact): void {
             :attach="attach"
           />
 
-          <section class="timeline">
-            <h2 class="timeline-head">
-              Timeline
-              <span v-if="journalCount" class="num"
-                >{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span
-              >
-            </h2>
-            <TicketTimeline :ticket="ticket" @media="openArtifact" @report="openArtifact" />
-            <EntryComposer
-              :ticket-id="ticket.id"
-              submit-label="Comment"
-              placeholder="Comment for the agents on this ticket. They read it before resuming."
-              :agent-of="ticket"
-              class="composer"
-              @done="latest?.goToEnd()"
-            />
-            <p v-if="noAgent" class="no-agent" role="note">
-              <TriangleAlert aria-hidden="true" />
-              <template v-if="toWake">
-                No agent is listening on this ticket: a comment waits until one claims it, unless it wakes the agent.
-              </template>
-              <template v-else>No agent is listening on this ticket: this comment waits until one claims it.</template>
-            </p>
-          </section>
+          <Transition name="landed">
+            <section v-if="landed" class="timeline">
+              <h2 class="timeline-head">
+                Timeline
+                <span v-if="journalCount" class="num"
+                  >{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span
+                >
+              </h2>
+              <TicketTimeline :ticket="ticket" @media="openArtifact" @report="openArtifact" />
+              <EntryComposer
+                v-if="!awaited || commentDraft"
+                :ticket-id="ticket.id"
+                :submit-label="COMMENT"
+                placeholder="Comment for the agents on this ticket. They read it before resuming."
+                :agent-of="ticket"
+                class="composer"
+                @done="latest?.goToEnd()"
+              />
+            </section>
+          </Transition>
         </div>
       </div>
 
@@ -232,7 +243,12 @@ function openArtifact(artifact: Artifact): void {
         @close="mediaOverlay.close()"
         @show="mediaOverlay.open($event)"
       />
-      <ReportViewer :report="report" @close="reportOverlay.close()" />
+      <ReportViewer :report="report" @close="reportOverlay.close()">
+        <template v-if="report" #actions>
+          <PinToggle :artifact="report" labelled class="btn btn-sm btn-ghost" />
+          <RevealInFinder :file="{ artifact: report.id }" labelled class="btn btn-sm btn-ghost" />
+        </template>
+      </ReportViewer>
     </template>
   </div>
 </template>
@@ -391,6 +407,14 @@ function openArtifact(artifact: Artifact): void {
   margin-top: var(--s4);
 }
 
+.landed-enter-active {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.landed-enter-from {
+  opacity: 0;
+}
+
 .timeline-head {
   display: flex;
   align-items: baseline;
@@ -421,22 +445,6 @@ function openArtifact(artifact: Artifact): void {
   left: -28.5px;
   width: 1px;
   background: var(--line);
-}
-
-.no-agent {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 8px 0 0 40px;
-  color: var(--amber);
-  font-size: var(--text-xs);
-  font-weight: 500;
-}
-
-.no-agent svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
 }
 
 .loading {

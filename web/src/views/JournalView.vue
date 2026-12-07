@@ -6,7 +6,7 @@ import type { JournalEntry } from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
 import { holdPage } from '../composables/pageReady';
 import { hidePrivate, visibleAppOfTicketId } from '../composables/privacy';
-import { useResource } from '../composables/resource';
+import { pageData } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import BackgroundLoops from '../journal/BackgroundLoops.vue';
 import JournalRow from '../journal/JournalRow.vue';
@@ -20,10 +20,13 @@ import { now } from '../lib/time';
 // The loops run without writing anything: their last runs are polled on top of live updates.
 const POLL_MS = 10_000;
 const SHOWN_AT_MOST = 500; // what the server sends: docket journal reads them all
+const LIT_MS = 2400; // a line that comes in live stays lit that long
+const litFor = `${LIT_MS}ms`;
 
 usePageTitle(() => 'Journal');
 
-const journal = useResource(fetchJournal);
+defineOptions({ beforeRouteEnter: () => journalData.prefetch(null) });
+const journal = journalData.use(() => null);
 holdPage(() => !journal.loading.value);
 const poll = setInterval(() => void journal.reload(), POLL_MS);
 onBeforeUnmount(() => clearInterval(poll));
@@ -68,6 +71,10 @@ const lines = computed(() =>
     now.value,
   ),
 );
+// Only the lines that come in live arrive: those a filter brings back were there already.
+const arriving = ref(false);
+watch(journal.data, () => (arriving.value = true));
+watch([problemsOnly, query, hidePrivate], () => (arriving.value = false));
 const today = computed(() => {
   const todays = entries.value.filter((entry) => new Date(entry.at).toDateString() === new Date().toDateString());
   const troubled = todays.filter((entry) => entry.kind === 'problem').length;
@@ -86,6 +93,10 @@ function isShown(entry: JournalEntry): boolean {
 function lineKey(line: JournalLine): string {
   return 'entry' in line ? String(line.entry.id) : `day ${line.heading}`;
 }
+</script>
+
+<script lang="ts">
+const journalData = pageData(fetchJournal);
 </script>
 
 <template>
@@ -120,7 +131,7 @@ function lineKey(line: JournalLine): string {
             </button>
           </div>
         </div>
-        <TransitionGroup tag="div" name="arrive" class="lines">
+        <TransitionGroup tag="div" name="arrive" :css="arriving" :duration="{ enter: LIT_MS, leave: 0 }" class="lines">
           <template v-for="line in lines" :key="lineKey(line)">
             <JournalRow
               v-if="'entry' in line"
@@ -270,10 +281,24 @@ function lineKey(line: JournalLine): string {
   margin-top: 52px;
 }
 
-/* A new entry fades in at the top, lit for a moment. */
+/* A new entry fades in at the top, lit for a moment: a tint under its text, a layer of its own that only fades. */
 .arrive-enter-active {
+  isolation: isolate;
   transition: opacity 400ms var(--ease-out);
-  animation: lit 2400ms var(--ease-out);
+}
+
+.arrive-enter-active:not(.day) {
+  position: relative; /* the day headings stick */
+}
+
+.arrive-enter-active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--accent-soft);
+  opacity: 0;
+  animation: lit v-bind(litFor) var(--ease-out);
 }
 
 .arrive-enter-from {
@@ -282,7 +307,7 @@ function lineKey(line: JournalLine): string {
 
 @keyframes lit {
   from {
-    background-color: var(--accent-soft);
+    opacity: 1;
   }
 }
 

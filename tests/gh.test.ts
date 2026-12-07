@@ -48,6 +48,7 @@ describe('gh', () => {
       mergeable: 'mergeable',
       head: 'abc123',
       headBranch: 'fix/chart',
+      mergeCommit: null,
       failedChecks: [],
       feedback: [],
       threads: [],

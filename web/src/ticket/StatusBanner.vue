@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Artifact, TicketDetail } from '../../../src/core/types';
-import EntryComposer from '../components/EntryComposer.vue';
+import AnswerBox from '../components/AnswerBox.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
@@ -11,12 +11,15 @@ import { useLeaveTicket } from '../composables/leave';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
+import { awaitedEvent } from './awaitedEvent';
 import { foldAway } from './fold';
+import InReplyTo from './InReplyTo.vue';
 import MergeStatus from './MergeStatus.vue';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
 // or see why an approved pull request is not merged yet. Renders nothing otherwise.
-// The question or summary reads here as in the timeline: title, body and artifacts.
+// The question or summary reads here as in the timeline: title, body and artifacts, under what it answers when the
+// agent was asked something since it last handed the ticket over.
 // Approving or cancelling ends the visit: back to the list the owner came from, for the next ticket. Approval
 // waits until the list is on screen, for the owner to see the ticket move.
 // Answering or sending back keeps the owner on the ticket: the banner folds away rather than vanishing.
@@ -25,9 +28,7 @@ const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artif
 const leave = useLeaveTicket();
 
 const blocked = computed(() => props.ticket.status === 'blocked');
-const pivot = computed(
-  () => props.ticket.events.findLast((event) => event.kind === (blocked.value ? 'question' : 'summary')) ?? null,
-);
+const pivot = computed(() => awaitedEvent(props.ticket));
 const merging = computed(() => awaitingMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
 const blockers = computed(() => merging.value.filter((pr) => pr.mergeBlocker !== null));
 const stuck = computed(() => blockers.value.some((pr) => pr.fixingSince === null));
@@ -63,6 +64,7 @@ const merge = computed(() => {
       </header>
 
       <template v-if="pivot">
+        <InReplyTo :ticket="ticket" :handover="pivot" />
         <p v-if="blocked" class="title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
         <a v-else :href="`#e-${pivot.id}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
         <MarkdownView v-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small class="body" />
@@ -74,17 +76,7 @@ const merge = computed(() => {
           @report="emit('report', $event)"
         />
       </template>
-      <EntryComposer
-        v-if="blocked"
-        :ticket-id="ticket.id"
-        submit-label="Answer"
-        placeholder="Your answer. The ticket goes back to todo so an agent can pick it up."
-        then="todo"
-        require-text
-        :rows="2"
-        :agent-of="ticket"
-        class="composer"
-      />
+      <AnswerBox v-if="blocked" :ticket="ticket" class="composer" />
       <ReviewActions v-else :ticket="ticket" :leave="leave" class="actions" />
     </section>
   </Transition>

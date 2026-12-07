@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify';
 import MarkdownIt, { type StateCore } from 'markdown-it';
 import { injectNonBreakingSpaces } from './format';
 import { refLinks, type RefSources } from './refs';
+import { tableFigures } from './table-figures';
 import { keepIndents } from './typed-text';
 
 // Markdown written by agents and by the user: raw HTML is not parsed, and the output is sanitised. Typed text
@@ -51,6 +52,7 @@ function markdownIt(options: { breaks: boolean }) {
   instance.core.ruler.after('inline', 'task-lists', taskLists);
   instance.core.ruler.push('ref-links', refLinks);
   instance.core.ruler.push('non-breaking-spaces', nonBreakingSpaces);
+  instance.core.ruler.push('table-figures', tableFigures);
   return instance;
 }
 

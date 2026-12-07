@@ -4,7 +4,7 @@ import type { TicketSummary } from '../../../src/core/types';
 import TicketRow from '../components/TicketRow.vue';
 import type { Flight } from './scene';
 
-// The rows in flight between two places of the list, above it. glide.ts places them every frame.
+// The rows in flight between two places of the list, above it. flight.ts plays their trips.
 const props = defineProps<{ flights: Flight[]; ticketOf: (id: string) => TicketSummary | undefined }>();
 
 const flyers = computed(() => props.flights.map((flight) => ({ flight, ticket: props.ticketOf(flight.id) })));
@@ -42,7 +42,7 @@ const flyers = computed(() => props.flights.map((flight) => ({ flight, ticket: p
   background: var(--tone-soft);
   box-shadow: inset 3px 0 0 var(--tone);
   transition: box-shadow 260ms var(--ease-out);
-  will-change: transform, width, height;
+  will-change: transform;
 }
 
 .flyer.lifted:not(.sinking) {

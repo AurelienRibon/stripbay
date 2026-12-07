@@ -14,6 +14,7 @@ import { addEntry } from '../src/core/journal';
 import { handleRequest } from '../src/core/requests';
 import { ticketPrs } from '../src/core/prs';
 import { dueAgents } from '../src/core/pending-agent';
+import { appPins } from '../src/core/pins';
 import { pendingRewrites } from '../src/core/rewrite';
 import { prsToTidy } from '../src/core/tidy';
 import { listeningSince } from '../src/core/listeners';
@@ -22,7 +23,7 @@ import { TAG_COLORS } from '../src/core/tag-rules';
 import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 25;
+const CURRENT_VERSION = 28;
 const OLD_PR = 'https://github.com/acme/storm/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -607,6 +608,94 @@ describe('schema upgrade', () => {
       ['pitch', 'gone'],
       [],
     ]);
+  });
+
+  test('leaves the tickets of a version 25 database unscheduled', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v25.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 25');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(
+      `INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at, pending_agent)
+       VALUES ('STORM-1', 'storm', 1, 'bug', 'todo', 'normal', 't', 'user', '2026-01-01T00:00:00Z',
+               '2026-01-01T00:00:00Z', '{"model":"claude-opus-5-5","effort":"high"}')`,
+    );
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(getTicket(store, 'STORM-1')).toMatchObject({ startAt: null, pendingAgent: { model: 'claude-opus-5-5' } });
+    expect(dueAgents(store)).toEqual([
+      { ticketId: 'STORM-1', agent: { model: 'claude-opus-5-5', effort: 'high' }, startAt: null },
+    ]);
+  });
+
+  test('drops the sessions of a version 26 database that only commented on a ticket, keeping its agents', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v26.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 26');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(
+      `INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at,
+                            claimed_session)
+       VALUES ('STORM-1', 'storm', 1, 'bug', 'doing', 'normal', 't', 'user', '2026-01-01T00:00:00Z',
+               '2026-01-01T00:00:00Z', 'holder')`,
+    );
+    // worker: logged then commented; commenter: only commented; holder: claimed, only commented; silent: no entry.
+    for (const [session, kind] of [
+      ['worker', 'progress'],
+      ['worker', 'comment'],
+      ['commenter', 'comment'],
+      ['holder', 'comment'],
+    ]) {
+      old.run(
+        `INSERT INTO events (ticket_id, kind, author, title, session_id, created_at)
+         VALUES ('STORM-1', ?, 'agent', 't', ?, '2026-01-01T00:00:00Z')`,
+        [kind ?? '', session ?? ''],
+      );
+    }
+    for (const session of ['worker', 'commenter', 'holder', 'silent']) {
+      old.run(
+        `INSERT INTO sessions (ticket_id, session_id, cwd, first_seen_at, last_seen_at)
+         VALUES ('STORM-1', ?, '/x', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
+        [session],
+      );
+    }
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    const sessions = ticketSessions(store, 'STORM-1', new Map()).map((session) => session.sessionId);
+    expect(sessions.sort()).toEqual(['holder', 'silent', 'worker']);
+  });
+
+  test('keeps the artifacts of a version 27 database, none of them pinned', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'docket.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v27.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 27');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(
+      `INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+       VALUES ('STORM-1', 'storm', 1, 'bug', 'review', 'normal', 't', 'user', '2026-01-01T00:00:00Z',
+               '2026-01-01T00:00:00Z')`,
+    );
+    old.run(`INSERT INTO events (id, ticket_id, kind, author, title, created_at)
+             VALUES (1, 'STORM-1', 'progress', 'agent', 'Report', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO artifacts (event_id, ticket_id, kind, name, file, mime, size, created_at)
+             VALUES (1, 'STORM-1', 'html', 'report.html', '1-report.html', 'text/html', 9, '2026-01-01T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    const [event] = getTicketDetail(store, 'STORM-1', new Map()).events.filter((entry) => entry.kind === 'progress');
+    expect(event?.artifacts).toMatchObject([{ name: 'report.html', pinId: null }]);
+    expect(appPins(store, 'storm')).toEqual([]);
   });
 
   test.concurrent.each([1, 2, 3] as const)(

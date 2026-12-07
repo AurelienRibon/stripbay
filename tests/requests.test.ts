@@ -199,9 +199,11 @@ describe.concurrent('an open request', () => {
     expect(second.stdout.split('\n').slice(2, -1)).toEqual(reminder);
     const [, rotate] = openRequests(store, id);
     const asked = await runCli(store.home, ['blocked', id, 'Blue or green?'], session);
+    // A request the question asks again is one to close: the owner answers a question in one place.
+    const afterQuestion = 'Asked again by your question, allowed in your session, or no longer needed: close it';
     expect(asked.stdout.split('\n').slice(1, -1)).toEqual([
-      ...reminder,
-      ...reminderLines(id, rotate?.id ?? 0, 'Rotate the key'),
+      ...reminderLines(id, request?.id ?? 0, 'Delete the old bucket by hand', afterQuestion),
+      ...reminderLines(id, rotate?.id ?? 0, 'Rotate the key', afterQuestion),
     ]);
 
     const byUser = await runCli(store.home, ['log', id, 'decision', 'Green']);
@@ -224,12 +226,14 @@ describe.concurrent('an open request', () => {
   }, 30_000);
 });
 
-function reminderLines(ticketId: string, requestId: number, title: string): string[] {
+function reminderLines(
+  ticketId: string,
+  requestId: number,
+  title: string,
+  hint = 'Allowed in your session, or no longer needed: close it before going on',
+): string[] {
   const close = `docket request ${ticketId} --close e${requestId} "<what unblocked you>"`;
-  return [
-    `${ticketId} open request e${requestId}: ${title}`,
-    `    → Allowed in your session, or no longer needed: close it before going on, ${close}`,
-  ];
+  return [`${ticketId} open request e${requestId}: ${title}`, `    → ${hint}, ${close}`];
 }
 
 // A ticket in doing for the agent.

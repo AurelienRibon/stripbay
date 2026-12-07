@@ -9,7 +9,7 @@ import { MS } from '../app/glide';
 import StateMessage from '../components/StateMessage.vue';
 import { holdPage } from '../composables/pageReady';
 import { isVisible, isVisibleSession } from '../composables/privacy';
-import { useResource } from '../composables/resource';
+import { pageData } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { fetchAgents } from '../lib/api';
 
@@ -25,7 +25,8 @@ const arrive = `${MS.arrive}ms`;
 
 usePageTitle(() => 'Agents');
 
-const agents = useResource(fetchAgents);
+defineOptions({ beforeRouteEnter: () => agentsData.prefetch(null) });
+const agents = agentsData.use(() => null);
 holdPage(() => !agents.loading.value);
 const poll = setInterval(() => void agents.reload(), POLL_MS);
 onBeforeUnmount(() => clearInterval(poll));
@@ -61,6 +62,8 @@ function toggle(group: Group): void {
 </script>
 
 <script lang="ts">
+const agentsData = pageData(fetchAgents);
+
 interface Row {
   agent: Agent;
   standing: Standing;

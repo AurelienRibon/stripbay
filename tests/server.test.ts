@@ -15,6 +15,7 @@ import type {
   AppWithCounts,
   EventBrief,
   JournalPage,
+  Pin,
   PrBrief,
   TicketBrief,
   TicketDetail,
@@ -28,6 +29,7 @@ import { push, repos } from './repos';
 
 const prHost = fakePrHost();
 const launcher = fakeLauncher();
+const revealed: string[] = []; // the files the server showed in the Finder
 let store: Store;
 let cli: Store; // a connection of its own, as a CLI process has: the server finds its writes the same way
 let webDist: string;
@@ -50,6 +52,7 @@ beforeAll(() => {
     prHost,
     launcher,
     namer: async () => 'for-an-agent',
+    finder: { reveal: async (path) => void revealed.push(path) },
     changesEveryMs: 10,
   });
   base = `http://127.0.0.1:${server.port}`;
@@ -75,6 +78,10 @@ describe('HTTP API', () => {
     expect(open).toEqual([]);
     const done = await api<TicketSummary[]>('GET', '/api/tickets?status=done,dropped');
     expect(done.map((ticket) => ticket.id)).toEqual(['STORM-1']);
+    const closedSince = (time: string) =>
+      api<TicketSummary[]>('GET', `/api/tickets?closed-since=${encodeURIComponent(time)}`);
+    expect((await closedSince(patched.createdAt)).map((ticket) => ticket.id)).toEqual(['STORM-1']);
+    expect(await closedSince(new Date(Date.now() + 60_000).toISOString())).toEqual([]);
 
     const apps = await api<AppWithCounts[]>('GET', '/api/apps');
     expect(apps[0]?.counts.done).toBe(1);
@@ -435,7 +442,7 @@ describe('HTTP API', () => {
     handOver(second.id, next, 's1');
     await api('PATCH', `/api/tickets/${second.id}`, { status: 'done' });
     const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
-    expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged', body: next });
+    expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged as 9d1e5b7', body: next });
 
     const followed = 'https://github.com/acme/storm/pull/35';
     prHost.set(followed, {});
@@ -570,6 +577,46 @@ describe('HTTP API', () => {
     expect(bad.status).toBe(400);
   });
 
+  test('launches the agent of a scheduled ticket at its time, by Docket', async () => {
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const agent = { model: 'claude-haiku-5-5', effort: 'low' };
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', {
+      app: 'storm',
+      title: 'Check at noon',
+      type: 'bug',
+    });
+    await waitForRewrite(id);
+    const startAt = new Date(Date.now() + 300).toISOString();
+    const scheduled = await api<TicketDetail>('PUT', `/api/tickets/${id}/schedule`, { startAt, agent });
+    expect(scheduled).toMatchObject({ status: 'todo', startAt, pendingAgent: agent });
+    const launched = await waitForTicket(id, (ticket) => ticket.status === 'doing');
+    expect(launched).toMatchObject({ startAt: null, pendingAgent: null });
+    expect(launched.events.find((event) => event.title.startsWith('Agent launched'))).toMatchObject({
+      author: 'docket',
+      title: 'Agent launched by its schedule: Haiku 5.5, low effort',
+      body: '',
+    });
+    expect(journalOf(id).at(-1)).toMatchObject({
+      title: `Agent launched on ${id}`,
+      detail: expect.stringContaining('by its schedule'),
+    });
+
+    const other = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Later', type: 'bug' });
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    await api<TicketDetail>('PUT', `/api/tickets/${other.id}/schedule`, { startAt: later, agent });
+    const removed = await api<TicketDetail>('DELETE', `/api/tickets/${other.id}/schedule`);
+    expect(removed).toMatchObject({ startAt: null, pendingAgent: null });
+    expect(removed.events.at(-1)?.title).toBe('Schedule removed');
+  });
+
+  test('keeps the agent scheduled tickets start with, Opus 5.5 at xhigh effort until one is set', async () => {
+    expect(await api('GET', '/api/settings/scheduled-agent')).toEqual({ model: 'claude-opus-5-5', effort: 'xhigh' });
+    const sonnet = { model: 'claude-sonnet-5-5', effort: 'high' };
+    expect(await api('PUT', '/api/settings/scheduled-agent', sonnet)).toEqual(sonnet);
+    expect(await api('GET', '/api/settings/scheduled-agent')).toEqual(sonnet);
+    await api('PUT', '/api/settings/scheduled-agent', { model: 'claude-opus-5-5', effort: 'xhigh' });
+  });
+
   test('serves the conversation of a session that worked on the ticket', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Talkative' });
@@ -657,6 +704,70 @@ describe('HTTP API', () => {
     expect(launcher.resumed.at(-1)).toMatchObject({ sessionId, prompt: expect.stringContaining(`docket claim ${id}`) });
     expect((await fetch(`${base}/api/tickets/${id}/sessions/other/resume`, { method: 'POST' })).status).toBe(404);
     expect(journalOf(id)[0]?.title).toBe(`Agent resumed on ${id}`);
+  });
+
+  test('wakes the agent of a ticket with the comment a session wrote there, never for that agent itself', async () => {
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Handed over' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    await api('PATCH', `/api/tickets/${id}`, { status: 'review' });
+    const by = agent('peer');
+    const comment = addEntry(cli, id, { kind: 'comment', title: 'Rebase on main' }, by);
+
+    const woken = await api<TicketDetail>('POST', `/api/tickets/${id}/wake`, { comment: comment.id, by });
+    expect(woken.status).toBe('doing');
+    expect(woken.events.at(-1)).toMatchObject({
+      author: 'agent',
+      sessionId: 'peer',
+      title: `Agent resumed: ${sessionId}, woken by another session`,
+    });
+    expect(launcher.resumed.at(-1)).toMatchObject({
+      sessionId,
+      prompt: expect.stringContaining(`\n\n${id} comment: Rebase on main`),
+    });
+    expect(journalOf(id)[0]?.title).toBe(`Agent woken by a session on ${id}`);
+
+    const self = agent(sessionId ?? '');
+    const own = addEntry(cli, id, { kind: 'comment', title: 'Me again' }, self);
+    const refused = await fetch(`${base}/api/tickets/${id}/wake`, {
+      method: 'POST',
+      body: JSON.stringify({ comment: own.id, by: self }),
+    });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: `You are the agent of ${id}: a session cannot wake itself` });
+  });
+
+  test('brings the owner words to a session sitting in the background, and leaves one in a terminal to its claim', async () => {
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Waits for a go-ahead' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    await api('POST', `/api/tickets/${id}/events`, { kind: 'comment', title: 'Go ahead, deploy' });
+    const wordsPath = `/api/tickets/${id}/sessions/${sessionId}/words`;
+    const previous = process.env.CLAUDE_CONFIG_DIR;
+    try {
+      const file = { pid: process.pid, sessionId, status: 'shell' };
+      process.env.CLAUDE_CONFIG_DIR = runningSession(file);
+      const refused = await fetch(`${base}${wordsPath}`, { method: 'POST' });
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toEqual({
+        error: `The session "${sessionId}" runs in a terminal, not in the background`,
+      });
+
+      process.env.CLAUDE_CONFIG_DIR = runningSession({ ...file, jobId: 'job-words' });
+      expect(await api('POST', wordsPath)).toEqual({ ok: true });
+      expect(launcher.stopped.at(-1)).toBe('job-words');
+      expect(launcher.resumed.at(-1)).toMatchObject({
+        sessionId,
+        prompt: expect.stringContaining(`${id} comment: Go ahead, deploy\n`),
+      });
+      expect(journalOf(id)[0]?.title).toBe(`Owner's words brought to the agent on ${id}`);
+      expect((await fetch(`${base}${wordsPath}`, { method: 'POST' })).status).toBe(409); // told already
+    } finally {
+      if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = previous;
+    }
   });
 
   test('resumes the agent of an approved ticket whose pull request has a conflict', async () => {
@@ -760,6 +871,53 @@ describe('HTTP API', () => {
     expect(pdf?.headers.get('content-type')).toBe('application/pdf');
     expect(pdf?.headers.get('content-security-policy')).toBeNull();
     expect(archive?.headers.get('content-type')).toBe('application/octet-stream');
+  });
+
+  test('pins an artifact to its app, serves the copy sandboxed, and unpins it', async () => {
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Pins' });
+    const form = new FormData();
+    form.set('kind', 'comment');
+    form.set('title', 'Report');
+    form.append('files', new File(['<script>1</script>'], 'pinned.html'));
+    const response = await fetch(`${base}/api/tickets/${id}/events`, { method: 'POST', body: form });
+    const [report] = (JSON.parse(await response.text()) as TicketEvent).artifacts;
+
+    const pin = await api<Pin>('POST', `/api/artifacts/${report?.id}/pin`);
+    expect(pin).toMatchObject({ app: 'storm', ticketId: id, artifactId: report?.id, url: '/pins/storm/pinned.html' });
+    expect((await api<Pin[]>('GET', '/api/apps/STORM/pins')).map((pinned) => pinned.id)).toContain(pin.id);
+    const ticket = await api<TicketDetail>('GET', `/api/tickets/${id}`);
+    expect(ticket.events.flatMap((event) => event.artifacts).map((artifact) => artifact.pinId)).toEqual([pin.id]);
+
+    const copy = await fetch(`${base}${pin.url}`);
+    expect(copy.headers.get('content-security-policy')).toBe('sandbox allow-scripts allow-popups');
+    expect(await copy.text()).toBe('<script>1</script>');
+    for (const path of ['/pins/storm/..%2F..%2Fdocket.db', '/pins/..%2F/docket.db', '/pins/storm/.x']) {
+      expect((await fetch(`${base}${path}`)).status).toBe(404);
+    }
+
+    expect(await api('DELETE', `/api/pins/${pin.id}`)).toEqual({ ok: true });
+    expect((await fetch(`${base}${pin.url}`)).status).toBe(404);
+    expect((await fetch(`${base}/api/pins/${pin.id}`, { method: 'DELETE' })).status).toBe(404);
+    expect((await fetch(`${base}/api/artifacts/x/pin`, { method: 'POST' })).status).toBe(400);
+    expect((await fetch(`${base}/api/apps/nope/pins`)).status).toBe(404);
+  });
+
+  test('shows the file of an artifact, or the copy of its pin, in the Finder', async () => {
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Reveal' });
+    const form = new FormData();
+    form.set('kind', 'comment');
+    form.set('title', 'Report');
+    form.append('files', new File(['<h1>1</h1>'], 'shared.html'));
+    const response = await fetch(`${base}/api/tickets/${id}/events`, { method: 'POST', body: form });
+    const [report] = (JSON.parse(await response.text()) as TicketEvent).artifacts;
+
+    expect(await api('POST', `/api/artifacts/${report?.id}/reveal`)).toEqual({ ok: true });
+    const pin = await api<Pin>('POST', `/api/artifacts/${report?.id}/pin`);
+    expect(await api('POST', `/api/pins/${pin.id}/reveal`)).toEqual({ ok: true });
+    expect(revealed).toEqual([report?.url, pin.url].map((url) => join(store.home, decodeURIComponent(url ?? ''))));
+    expect((await fetch(`${base}/api/artifacts/x/reveal`, { method: 'POST' })).status).toBe(400);
+    expect((await fetch(`${base}/api/artifacts/99999/reveal`, { method: 'POST' })).status).toBe(404);
+    expect((await fetch(`${base}/api/pins/99999/reveal`, { method: 'POST' })).status).toBe(404);
   });
 
   test('serves the web UI with SPA fallback and no traversal', async () => {

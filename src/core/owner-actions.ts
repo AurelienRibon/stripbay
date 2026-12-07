@@ -6,7 +6,7 @@ import type { LiveMap } from './live';
 import { parsePrTitle, splitNewsBody } from './pr-rules';
 import { hasPendingMerge } from './prs';
 import { endedRequest } from './request-rules';
-import { seenEventId } from './sessions';
+import { markSeen, seenEventId } from './sessions';
 import { parseStatusChange } from './status-rules';
 import { getTicket } from './tickets';
 import type { OwnerAction, OwnerActionKind, StatusChange, TicketEvent, TicketStatus } from './types';
@@ -16,7 +16,7 @@ export interface OwnerCheck {
   actions: OwnerAction[]; // ticket by ticket, in the given order, oldest first
   open: string[]; // given tickets that are not done or dropped, or approved with a pull request still to merge
   since: number; // cursor for the next look: the owner's events up to this id are reported
-  // The UI writes Send back and Answer as a comment, then the status change. A comment that ends the
+  // The UI writes Continue and Answer as a comment, then the status change. A comment that ends the
   // timeline of a ticket still in review or blocked may be the first half: look again shortly.
   unsettled: boolean;
 }
@@ -57,6 +57,15 @@ export function checkOwnerActions(
       }),
     };
   })();
+}
+
+// A session never told anything on a ticket reads the owner's actions from its last agent event, a point each of
+// its entries moves, past words its claim holds for the end of its turn or has not told it yet. A session that
+// listens keeps that point as what it was told.
+export function keepStart(store: Store, ticketIds: string[], sessionId: string): void {
+  for (const id of ticketIds) {
+    if (!seenEventId(store, id, sessionId)) markSeen(store, [id], sessionId, lastAgentEventId(store, id));
+  }
 }
 
 // The owner's words on a ticket that is not closed are work for the session listening on it: the ticket goes

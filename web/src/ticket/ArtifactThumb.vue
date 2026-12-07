@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { FileCode2, FileText, Link2, Play } from 'lucide-vue-next';
+import { FileCode2, FileText, Link2, Pin, Play } from 'lucide-vue-next';
 import type { Artifact } from '../../../src/core/types';
 import { vTooltip } from '../composables/tooltip';
 import { hostname } from '../lib/format';
 
-// A fixed-height preview of any artifact, for strips and the overview. Clicking it emits `open`.
+// A fixed-height preview of any artifact, for strips and the overview, with a pin once pinned to its app. Clicking it
+// emits `open`.
 defineProps<{ artifact: Artifact; height?: number }>();
 const emit = defineEmits<{ open: [artifact: Artifact] }>();
 </script>
@@ -30,6 +31,7 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
         artifact.kind === 'link' ? hostname(artifact.url) : artifact.caption || artifact.name
       }}</span>
     </span>
+    <span v-if="artifact.pinId !== null" class="pinned" aria-label="Pinned"><Pin /></span>
   </button>
 </template>
 
@@ -108,6 +110,26 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
 
 .kind-html .card svg {
   color: var(--violet);
+}
+
+.pinned {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--accent);
+}
+
+.pinned svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
 }
 
 .label {

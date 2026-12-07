@@ -7,6 +7,7 @@ import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
 import { listJournal } from '../src/core/docket-journal';
 import { addEntry } from '../src/core/journal';
+import { startListening, stopListening } from '../src/core/listeners';
 import { mergeVerdict, parsePrUrl } from '../src/core/pr-rules';
 import { closePr, syncPrs } from '../src/core/pr-sync';
 import { linkPr, prsToClose, prsToWatch, ticketPrs } from '../src/core/prs';
@@ -97,16 +98,30 @@ describe.concurrent('approving a ticket', () => {
 
     const check = checkOwnerActions(store, [id], null);
     expect(check.actions.map((action) => [action.kind, action.note]).sort()).toEqual([
-      ['merged', `PR #1 merged (${PR_1})`],
-      ['merged', `PR #2 merged (${PR_2})`],
+      ['merged', `PR #1 merged as 9d1e5b7 (${PR_1})`],
+      ['merged', `PR #2 merged as 9d1e5b7 (${PR_2})`],
     ]);
     expect(check.open).toEqual([]);
-    const merged = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.title.endsWith('merged'));
+    const merged = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.title.includes(' merged'));
     expect(merged.map((event) => [event.kind, event.author])).toEqual([
       ['system', 'docket'],
       ['system', 'docket'],
     ]);
-    expect(docketJournal(store).sort()).toEqual([`action prs ${id} PR #1 merged`, `action prs ${id} PR #2 merged`]);
+    expect(docketJournal(store).sort()).toEqual([
+      `action prs ${id} PR #1 merged as 9d1e5b7`,
+      `action prs ${id} PR #2 merged as 9d1e5b7`,
+    ]);
+  });
+
+  test('journals its merge without the commit when GitHub cannot be read again', async () => {
+    const { store, host } = setup(PR_1);
+    const id = inReview(store, 'Chart', PR_1);
+    setStatus(store, id, 'done', USER);
+    const view = host.view;
+    host.view = (pr) => (host.merges.length ? Promise.reject(new Error('HTTP 502: Bad Gateway')) : view(pr));
+    await sync(store, host);
+    expect(ticketPrs(store, id)[0]?.state).toBe('merged');
+    expect(journaled(store, id)).toEqual([['PR #1 merged', PR_1]]);
   });
 
   test('flags a conflicting pull request once, then merges it after the fix', async () => {
@@ -316,7 +331,10 @@ describe.concurrent('dropping a ticket', () => {
     await drop(store, host, id);
     expect(host.closes).toEqual([PR_1]);
     expect(ticketPrs(store, id).map((pr) => pr.state)).toEqual(['closed', 'merged']);
-    expect(journaled(store, id)).toEqual([['PR #1 closed', PR_1]]);
+    expect(journaled(store, id)).toEqual([
+      ['PR #2 merged', PR_2],
+      ['PR #1 closed', PR_1],
+    ]);
     expect(checkOwnerActions(store, [id], null).open).toEqual([]);
   });
 
@@ -342,20 +360,21 @@ describe.concurrent('dropping a ticket', () => {
 });
 
 describe.concurrent('an app merged by hand', () => {
-  test('is never merged by Docket, and a merge on GitHub leaves the ticket in review', async () => {
+  test('is never merged by Docket, and a merge on GitHub is journaled with its commit, ticket left in review', async () => {
     const { store, host } = setup(PR_1, PR_2);
     createApp(store, { key: 'manual', name: 'Manual', prefix: 'MAN', manualMerge: true });
     const manual = inReview(store, 'Chart', PR_1, 'manual');
     const auto = inReview(store, 'Legend', PR_2);
 
-    host.set(PR_1, { state: 'merged' });
-    host.set(PR_2, { state: 'merged' });
+    host.set(PR_1, { state: 'merged', mergeCommit: 'f00dfeed1234' });
+    host.set(PR_2, { state: 'merged', mergeCommit: 'beefcafe5678' });
     await sync(store, host);
+    await sync(store, host, [PR_1, PR_2]);
     for (const id of [manual, auto]) {
-      const detail = getTicketDetail(store, id, NO_LIVE);
-      expect(detail).toMatchObject({ status: 'review', prs: [{ state: 'merged' }] });
-      expect(detail.events.filter((event) => event.author === 'docket')).toEqual([]);
+      expect(getTicketDetail(store, id, NO_LIVE)).toMatchObject({ status: 'review', prs: [{ state: 'merged' }] });
     }
+    expect(journaled(store, manual)).toEqual([['PR #1 merged as f00dfee', PR_1]]);
+    expect(journaled(store, auto)).toEqual([['PR #2 merged as beefcaf', PR_2]]);
 
     const open = inReview(store, 'Axis', 'https://github.com/acme/storm/pull/3', 'manual');
     host.set('https://github.com/acme/storm/pull/3', {});
@@ -368,6 +387,47 @@ describe.concurrent('an app merged by hand', () => {
     updateApp(store, 'manual', { manualMerge: false });
     await sync(store, host, ['https://github.com/acme/storm/pull/3']);
     expect(host.merges).toEqual([]);
+  });
+
+  test('tells the agent following up on the approval of the merge on GitHub, with its commit', async () => {
+    const { store, host } = setup(PR_1);
+    createApp(store, { key: 'manual', name: 'Manual', prefix: 'MAN', manualMerge: true });
+    const id = inReview(store, 'Chart', PR_1, 'manual');
+    addEntry(store, id, { kind: 'comment', title: 'Deploy it after the merge' }, USER);
+    updateTicket(store, id, { status: 'doing', approve: true }, USER);
+    await listen(store, id);
+
+    host.set(PR_1, { state: 'merged', mergeCommit: 'f00dfeed1234' });
+    await sync(store, host);
+    expect(await listen(store, id)).toBe(
+      [
+        `${id}: PR #1 merged as f00dfee (${PR_1})`,
+        '    → Stop its preview. Docket removes the worktree and the branches of a merged PR by itself: leave them.',
+        "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
+        '',
+      ].join('\n'),
+    );
+  }, 30_000);
+
+  test('reads the pull request of an approved ticket for as long as its agent listens on it', async () => {
+    const { store, host } = setup(PR_1);
+    createApp(store, { key: 'manual', name: 'Manual', prefix: 'MAN', manualMerge: true });
+    const id = inReview(store, 'Chart', PR_1, 'manual');
+    setStatus(store, id, 'done', USER);
+    expect(prsToWatch(store)).toEqual([]);
+
+    startListening(store, [id], AGENT.sessionId, process.pid, nowIso());
+    expect(prsToWatch(store)).toEqual([PR_1]);
+    host.set(PR_1, { state: 'merged', mergeCommit: 'f00dfeed1234' });
+    await sync(store, host);
+    expect(journaled(store, id)).toEqual([['PR #1 merged as f00dfee', PR_1]]);
+    expect(prsToWatch(store)).toEqual([]);
+
+    const other = inReview(store, 'Legend', PR_2, 'manual');
+    setStatus(store, other, 'done', USER);
+    startListening(store, [other], AGENT.sessionId, process.pid, nowIso());
+    stopListening(store, AGENT.sessionId, process.pid, true);
+    expect(prsToWatch(store)).toEqual([]);
   });
 
   test('keeps a pull request it shares with an automatic app out of reach, without making agents wait', async () => {
@@ -548,11 +608,46 @@ describe.concurrent('what GitHub says of a pull request', () => {
           'hypothetical edge cases and speculative abstractions. Commit and push.',
         '    → Then docket resolve <thread>... "<two sentences at most, in English: what you did, or why not>": ' +
           'Docket signs the reply, gives none to a bot, and resolves the threads.',
+        '    → Then one docket log <id> decision for the whole review, in the language of the ticket: what you fixed ' +
+          'and declined in the title, why in the body. The owner reads it there, not in your conversation.',
         '    → A real design disagreement with a colleague: leave the thread open, docket blocked asks the owner.',
         '',
       ].join('\n'),
     );
     expect(await listen(store, id)).toBe('');
+  }, 30_000);
+
+  test('tells what it asked of a pull request merged or closed since in one line, with nothing to do', async () => {
+    const { store, host } = setup(PR_1, PR_2);
+    const id = inReview(store, 'Chart', PR_1, PR_2);
+    host.set(PR_1, {
+      checks: 'failing',
+      failedChecks: [{ name: 'test', url: 'https://ci/test' }],
+      feedback: [review('R1', 'changes_requested', 'Split this')],
+      threads: [
+        thread('T1', 'src/chart.ts', 12, said('R1', 'Here')),
+        thread('T2', 'src/axis.ts', null, said('R1', 'And')),
+      ],
+    });
+    host.set(PR_2, { mergeable: 'conflicting' });
+    await sync(store, host, [PR_1]);
+    await sync(store, host, [PR_2]);
+    host.set(PR_1, { state: 'merged', mergeCommit: 'f00dfeed1234' });
+    host.set(PR_2, { state: 'closed' });
+    await sync(store, host);
+
+    expect(await listen(store, id)).toBe(
+      [
+        `${id}: PR #1: CI failed on abc123: test (https://ci/test) [PR now merged: for information only]`,
+        `${id}: PR #1: review from ada (changes requested, 2 comments): Split this (${PR_1}#R1) ` +
+          '[PR now merged, 2 threads left open: for information only]',
+        `${id}: PR #2: conflict with its base branch (${PR_2}) [PR now closed: for information only]`,
+        `${id}: PR #1 merged as f00dfee (${PR_1})`,
+        '    → Stop its preview. Docket removes the worktree and the branches of a merged PR by itself: leave them.',
+        "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
+        '',
+      ].join('\n'),
+    );
   }, 30_000);
 
   test('says nothing of a pull request with nothing to repair when the agent starts listening again', async () => {

@@ -24,6 +24,11 @@ export function claudeProjectsDir(): string {
   return join(claudeConfigDir(), 'projects');
 }
 
+// Where Claude Code finds the skills of the owner: the docket skill tells agents how to work with Docket.
+export function claudeSkillsDir(): string {
+  return join(claudeConfigDir(), 'skills');
+}
+
 // The value of `NAME=value` in a .env file, without its quotes. Null when the file or the line is missing.
 export function envFileValue(path: string, name: string): string | null {
   if (!existsSync(path)) return null;

@@ -5,8 +5,12 @@ import type {
   App,
   AppPatch,
   AppWithCounts,
+  ChatPrompt,
+  ChatState,
+  ChatView,
   ClaudeUsage,
   ConversationEntry,
+  DoctorReport,
   EventBrief,
   AnthropicPatch,
   AnthropicSettings,
@@ -14,6 +18,7 @@ import type {
   LiveSession,
   NewApp,
   NewTicket,
+  Pin,
   PrBrief,
   RequestVerdict,
   SessionActivity,
@@ -25,6 +30,7 @@ import type {
   TicketEvent,
   TicketMove,
   TicketPatch,
+  TicketSchedule,
   TicketStatus,
   TicketSummary,
   UpdateStatus,
@@ -42,6 +48,7 @@ export interface TicketQuery {
   search?: string;
   mergeBlocked?: boolean; // approved, with a pull request Docket could not merge and no agent is fixing
   requesting?: boolean; // with a request of its agent still calling for the owner
+  closedSince?: string; // closed at that time (ISO) or later
 }
 
 export type NewEntry = Pick<TicketEvent, 'kind' | 'title' | 'body'>;
@@ -69,6 +76,7 @@ export function fetchTickets(query: TicketQuery): Promise<TicketSummary[]> {
   if (query.search) params.set('q', query.search);
   if (query.mergeBlocked) params.set('merge', 'blocked');
   if (query.requesting) params.set('requests', 'open');
+  if (query.closedSince) params.set('closed-since', query.closedSince);
   return request('GET', `/api/tickets?${params}`);
 }
 
@@ -110,6 +118,24 @@ export function deleteAgent(id: string, sessionId: string): Promise<TicketDetail
   return request('DELETE', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}`);
 }
 
+// Docket launches the agent on the ticket by itself, at that time.
+export function scheduleTicket(id: string, schedule: TicketSchedule): Promise<TicketDetail> {
+  return request('PUT', `${ticketPath(id)}/schedule`, JSON.stringify(schedule));
+}
+
+export function unscheduleTicket(id: string): Promise<TicketDetail> {
+  return request('DELETE', `${ticketPath(id)}/schedule`);
+}
+
+// The agent a ticket scheduled from the CLI starts with, chosen in Settings.
+export function fetchScheduledAgent(): Promise<AgentLaunch> {
+  return request('GET', '/api/settings/scheduled-agent');
+}
+
+export function updateScheduledAgent(agent: AgentLaunch): Promise<AgentLaunch> {
+  return request('PUT', '/api/settings/scheduled-agent', JSON.stringify(agent));
+}
+
 // The setups one click away on the launcher, chosen in Settings.
 export function fetchAgentPresets(): Promise<AgentLaunch[]> {
   return request('GET', '/api/settings/agent-presets');
@@ -130,6 +156,31 @@ export function fetchTicketBrief(id: string): Promise<TicketBrief> {
 // Every ticket of the app, newest first.
 export function fetchAppBriefs(key: string): Promise<TicketBrief[]> {
   return request('GET', `/api/apps/${encodeURIComponent(key)}/briefs`);
+}
+
+// The artifacts kept on the page of the app, the latest first.
+export function fetchPins(key: string): Promise<Pin[]> {
+  return request('GET', `/api/apps/${encodeURIComponent(key)}/pins`);
+}
+
+// Copies the artifact to the page of its app, or returns its pin when it has one.
+export function pinArtifact(artifactId: number): Promise<Pin> {
+  return request('POST', `/api/artifacts/${artifactId}/pin`);
+}
+
+// Deletes the pin and its copy, the original stays in its ticket.
+export function unpin(pinId: number): Promise<{ ok: boolean }> {
+  return request('DELETE', `/api/pins/${pinId}`);
+}
+
+// Shows the file of the artifact in the Finder, selected in its folder.
+export function revealArtifact(artifactId: number): Promise<{ ok: boolean }> {
+  return request('POST', `/api/artifacts/${artifactId}/reveal`);
+}
+
+// Shows the copy of the pin in the Finder, selected in its folder.
+export function revealPin(pinId: number): Promise<{ ok: boolean }> {
+  return request('POST', `/api/pins/${pinId}/reveal`);
 }
 
 export function fetchEventBrief(id: number): Promise<EventBrief> {
@@ -166,6 +217,16 @@ export function fetchUpdateStatus(): Promise<UpdateStatus | null> {
 // Null until the server has read it, and when the Claude login has no plan limits.
 export function fetchUsage(): Promise<ClaudeUsage | null> {
   return request('GET', '/api/usage');
+}
+
+// What the server found of the machine on its last check, null before its first one.
+export function fetchDoctor(): Promise<DoctorReport | null> {
+  return request('GET', '/api/doctor');
+}
+
+// Checks the machine again now: the owner just ran a fix.
+export function checkMachineAgain(): Promise<DoctorReport | null> {
+  return request('POST', '/api/doctor');
 }
 
 // The server turns the new ticket into a proper title and description shortly after it is created, and picks
@@ -235,6 +296,50 @@ export async function transcribe(audio: Blob): Promise<string> {
   form.set('audio', audio, recordingName(audio.type));
   const { text } = await request<{ text: string }>('POST', '/api/transcriptions', form, TRANSCRIBE_TIMEOUT_MS);
   return text;
+}
+
+// The conversation with the agent of the chat. The turn it works on comes from CHAT_STREAM.
+export function fetchChat(): Promise<ChatState> {
+  return request('GET', '/api/chat');
+}
+
+// Server-sent events, each a ChatEvent: the turn the agent works on, then its steps, until its end.
+export const CHAT_STREAM = '/api/chat/stream';
+
+export interface ChatMessage {
+  text: string;
+  view: ChatView | null; // what the owner has on screen, null to keep it from the agent
+  selection: string; // the text he selected on the page
+  files: File[];
+}
+
+// Starts a turn of the agent on the message. Resolves to the message as the conversation shows it.
+export function sendChatMessage(message: ChatMessage): Promise<ChatPrompt> {
+  const form = new FormData();
+  form.set('text', message.text);
+  form.set('selection', message.selection);
+  if (message.view) form.set('view', JSON.stringify(message.view));
+  for (const file of message.files) form.append('files', file);
+  return request('POST', '/api/chat/messages', form);
+}
+
+// Interrupts the turn the agent works on.
+export function stopChat(): Promise<ChatState> {
+  return request('POST', '/api/chat/stop');
+}
+
+// Starts a new conversation: the agent forgets the one before.
+export function startChatOver(): Promise<ChatState> {
+  return request('DELETE', '/api/chat');
+}
+
+export function updateChatAgent(agent: AgentLaunch): Promise<AgentLaunch> {
+  return request('PUT', '/api/chat/agent', JSON.stringify(agent));
+}
+
+// Where a file attached to a message of the chat is served.
+export function chatFileUrl(name: string): string {
+  return `/api/chat/files/${encodeURIComponent(name)}`;
 }
 
 // A request that hangs (server stuck, browser out of connections) fails instead of spinning forever.

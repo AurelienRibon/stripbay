@@ -141,7 +141,8 @@ export interface Ticket {
   tags: string[]; // names of tags of its app
   branch: string | null;
   slug: string | null; // a few English words naming it, for its branch: chart-flicker-on-phones
-  pendingAgent: AgentLaunch | null; // chosen as it was added, until the server launches it after the rewrite
+  pendingAgent: AgentLaunch | null; // the agent the server launches by itself: after the rewrite, or at startAt
+  startAt: string | null; // when its scheduled agent starts, null for a ticket not scheduled
   createdBy: Author;
   createdAt: string;
   updatedAt: string;
@@ -158,6 +159,12 @@ export interface NewTicket {
   body?: string;
   tags?: string[];
   agent?: AgentLaunch; // launched by the server once the new ticket is rewritten
+}
+
+// Body of PUT /api/tickets/:id/schedule: Docket launches the agent on the ticket at that time, by itself.
+export interface TicketSchedule {
+  startAt: string; // ISO 8601
+  agent: AgentLaunch;
 }
 
 // Body of PATCH /api/tickets/:id. Absent fields are left unchanged, null clears the branch.
@@ -350,6 +357,22 @@ export interface Artifact {
   mime: string | null;
   size: number | null; // bytes, null for links
   createdAt: string;
+  pinId: number | null; // its copy on the page of its app, null while it is not pinned
+}
+
+// An artifact kept on the page of its app: a copy of its own, which outlives the ticket it came from.
+export interface Pin {
+  id: number;
+  app: string;
+  ticketId: string | null; // the ticket it came from, null once that ticket is deleted
+  artifactId: number | null; // the artifact it copies, null once its ticket is deleted
+  kind: ArtifactKind;
+  name: string;
+  caption: string;
+  url: string; // "/pins/<app>/<file>" for stored files, the external URL for links
+  mime: string | null;
+  size: number | null;
+  pinnedAt: string;
 }
 
 // A Claude Code session that worked on a ticket. `claude --resume <sessionId>` from `cwd` resumes it.
@@ -425,6 +448,48 @@ export interface ConversationNotice {
   at: string;
   text: string;
 }
+
+// What the owner has on screen as he writes to the agent of the chat: the page, and what it is about.
+export type ChatView =
+  | { page: 'overview' | 'agents' | 'journal' | 'settings' }
+  | { page: 'app'; app: string } // App.key
+  | { page: 'ticket'; ticketId: string };
+
+export const CHAT_PAGES = ['overview', 'agents', 'journal', 'settings', 'app', 'ticket'] as const;
+export type ChatPage = (typeof CHAT_PAGES)[number];
+
+// A step of the conversation with the agent of the chat, read from its Claude Code transcript like any other.
+export type ChatEntry = ChatPrompt | ConversationReply | ConversationTool | ConversationNotice;
+
+// What the owner wrote to the agent of the chat, with what Docket told it of where he was.
+export interface ChatPrompt {
+  kind: 'prompt';
+  at: string;
+  text: string;
+  about: string | null; // what he had on screen, in a word: "STORM-69", "STORM", "Overview". Null when he sent none
+  files: string[]; // what he attached, by the name GET /api/chat/files/<name> serves
+}
+
+// GET /api/chat: the conversation with the agent of the chat. The turn the agent works on is not in `entries`:
+// it comes whole, then step by step, from GET /api/chat/stream.
+export interface ChatState {
+  enabled: boolean; // false when this server runs no agent
+  entries: ChatEntry[];
+  busy: boolean; // the agent works on a turn
+  error: string | null; // what its last turn failed on, until the next message
+  agent: AgentLaunch; // what the next turn runs on
+}
+
+// What GET /api/chat/stream sends of the turn the agent works on, as server-sent `data:` lines.
+// turn: the turn so far, the prompt of the owner first. entry: a new step. text: more of the reply being written,
+// its last step. result: what the tool at `index` in the turn returned. end: the turn is over, and the
+// conversation holds it.
+export type ChatEvent =
+  | { type: 'turn'; entries: ChatEntry[] }
+  | { type: 'entry'; entry: ChatEntry }
+  | { type: 'text'; text: string }
+  | { type: 'result'; index: number; output: string; error: boolean }
+  | { type: 'end' };
 
 // What a running session does now, read from the end of its transcript: the ticker at the bottom of a timeline.
 export interface SessionActivity {
@@ -639,6 +704,7 @@ export const JOURNAL_SOURCES = [
   'explain',
   'backup',
   'usage',
+  'doctor',
 ] as const;
 export type JournalSource = (typeof JOURNAL_SOURCES)[number];
 
@@ -685,3 +751,33 @@ export interface UsageWindow {
   startsAt: string | null; // ISO, with resetsAt: null when Claude Code does not say when the window resets
   resetsAt: string | null;
 }
+
+// What Docket found of the machine it runs on: one check per thing it needs, in a fixed order. A check whose
+// prerequisite failed is left out (no version of a Claude Code that is not installed).
+export interface DoctorReport {
+  checks: DoctorCheck[];
+  checkedAt: string;
+}
+
+export interface DoctorCheck {
+  id: DoctorCheckId;
+  name: string; // what is checked, as the owner knows it: "Claude Code", "GitHub CLI"
+  state: CheckState;
+  message: string; // what was found: a version, a path, or what is wrong
+  fix: string | null; // the shell command that repairs it, null when nothing is wrong or no command does
+}
+
+// blocking: Docket cannot work without it. warning: Docket works, its agents stumble. info: optional, and absent.
+export type CheckState = 'ok' | 'blocking' | 'warning' | 'info';
+
+export type DoctorCheckId =
+  | 'git'
+  | 'claude'
+  | 'claude-version'
+  | 'claude-login'
+  | 'gh'
+  | 'skill'
+  | 'docket-path'
+  | 'anthropic-key'
+  | 'service'
+  | 'browser';

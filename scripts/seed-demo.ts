@@ -5,11 +5,13 @@ import { setAgentPresets } from '../src/core/agent-presets';
 import { createApp } from '../src/core/apps';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
-import { USER, type AgentCaller, type Caller } from '../src/core/context';
+import { DOCKET, USER, type AgentCaller, type Caller } from '../src/core/context';
 import { nowIso, openStore, type Store } from '../src/core/db';
+import { insertEvent } from '../src/core/events';
 import { addEntry } from '../src/core/journal';
 import type { LiveMap } from '../src/core/live';
 import { syncPrs } from '../src/core/pr-sync';
+import { pinArtifact } from '../src/core/pins';
 import { linkPr } from '../src/core/prs';
 import { requestDenied } from '../src/core/denied';
 import { setExplanation } from '../src/core/explain';
@@ -47,6 +49,8 @@ const DEMO_PRESETS: AgentLaunch[] = [
   { model: 'claude-fable-5-2', effort: 'high' },
   { model: 'claude-fable-5-2', effort: 'max' },
 ];
+// What the owner kept on the pages of the apps, by artifact name: the latest of each, pinned as it was attached.
+const DEMO_PINS = ['anomaly-report.html', 'air-anomaly.png', 'storm-chart-after.png', 'chart-fix.mp4', 'PR #214'];
 const DEMO_GH = join(import.meta.dir, 'demo/gh.ts');
 const DEMO_CLAUDE = join(import.meta.dir, 'demo/claude.ts');
 
@@ -70,6 +74,7 @@ for (const action of actions) play(store, action, ids, asset);
 seedJournal(store); // backdated: before the pull requests read now journal anything
 await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
+pinDemoArtifacts(store);
 setAgentPresets(store, DEMO_PRESETS);
 writeLiveSessions(join(home, 'claude', 'sessions'));
 writeTranscripts(
@@ -120,6 +125,8 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
   else if (step.do === 'pr') linkPr(store, id, step.url, agent(step.by), nowIso());
   else if (step.do === 'handle') handleLastRequest(store, id, step);
   else if (step.do === 'denied') requestDeniedCommand(store, step);
+  else if (step.do === 'news')
+    insertEvent(store, id, { kind: 'system', title: step.title, body: step.url }, DOCKET, nowIso());
   else {
     const attachments: Attachment[] = [
       ...(step.files ?? []).map(([name, caption]): Attachment => ({ type: 'file', path: asset(name), caption })),
@@ -154,6 +161,18 @@ async function readDemoPrs(store: Store): Promise<void> {
   process.env.DOCKET_GH = DEMO_GH;
   process.env.DOCKET_HOME = store.home;
   await syncPrs(store, ghHost(), Object.keys(DEMO_PRS));
+}
+
+function pinDemoArtifacts(store: Store): void {
+  const artifacts = DEMO_PINS.map((name) => {
+    const row = store.db
+      .query<{ id: number }, [string]>('SELECT id FROM artifacts WHERE name = ? ORDER BY id DESC LIMIT 1')
+      .get(name);
+    if (!row) throw new Error(`No demo artifact named "${name}" to pin`);
+    return row.id;
+  });
+  for (const id of artifacts.sort((a, b) => a - b)) pinArtifact(store, id);
+  store.db.run('UPDATE pins SET created_at = (SELECT created_at FROM artifacts WHERE artifacts.id = pins.artifact_id)');
 }
 
 // The ticket, artifact and session dates follow the (backdated) events.
@@ -300,7 +319,7 @@ function demoHome(): string {
 }
 
 function reset(dir: string): void {
-  for (const name of ['docket.db', 'docket.db-wal', 'docket.db-shm', 'artifacts', 'claude', 'seed-assets']) {
+  for (const name of ['docket.db', 'docket.db-wal', 'docket.db-shm', 'artifacts', 'pins', 'claude', 'seed-assets']) {
     rmSync(join(dir, name), { recursive: true, force: true });
   }
 }

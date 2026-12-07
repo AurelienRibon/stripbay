@@ -4,13 +4,17 @@ import type { Store } from '../core/db';
 import { recordJournal } from '../core/docket-journal';
 import { DocketError, JournaledError, type ErrorKind } from '../core/errors';
 import type { CallExplainer } from '../core/explain';
+import type { Finder } from '../core/finder';
 import type { AgentLauncher } from '../core/launch';
 import type { LiveMap } from '../core/live';
 import type { PrHost } from '../core/pr-sync';
 import type { TicketRewriter } from '../core/rewrite';
 import type { TerminalHost } from '../core/terminal';
 import type { Transcriber } from '../core/voice';
+import type { WebUi } from './web-ui';
 import type { ChangeHub } from './changes';
+import type { ChatDesk } from './chat';
+import type { DoctorWatch } from './doctor';
 import type { LoopBoard } from './loops';
 import type { Updater } from '../update/updater';
 import type { PrSync } from './prs';
@@ -34,9 +38,12 @@ export interface ServerContext {
   updater: Updater | null; // null leaves the server on the code it started with
   transcriber: Transcriber | null; // null turns no dictation into text
   terminals: TerminalHost | null; // null opens no terminal
+  finder: Finder | null; // null shows no file in the Finder
   usage: UsageWatch | null; // null reads no usage of the owner's Claude plan
+  doctor: DoctorWatch | null; // null checks nothing of the machine
+  chat: ChatDesk | null; // null runs no agent to chat with
   loops: LoopBoard; // the work the server repeats on its own, and when it last ran
-  webDist: string;
+  web: WebUi;
 }
 
 export type DocketServer = Server<undefined>;
@@ -82,6 +89,12 @@ export function rejectForeign(req: Request, port: number | undefined): Response 
 
 export function json(data: unknown, status = 200): Response {
   return Response.json(data, { status });
+}
+
+// The id of a row, from its place in a route.
+export function numericId(value: string): number {
+  if (!/^\d+$/.test(value)) throw new DocketError('invalid', `"${value}" is not an id`);
+  return Number(value);
 }
 
 // `journal: <entry id>` names the entry of Docket's journal that tells the rest of the failure.

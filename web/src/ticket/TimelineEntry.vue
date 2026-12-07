@@ -3,7 +3,7 @@ import { Check, CheckCheck, LoaderCircle, User } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { eventRef } from '../../../src/core/event-refs';
 import { isOpenRequest } from '../../../src/core/request-rules';
-import type { Artifact, Author, TicketEvent } from '../../../src/core/types';
+import type { Artifact, Author, EventKind, TicketEvent } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
@@ -16,16 +16,20 @@ import RequestHeadline from './RequestHeadline.vue';
 import { sessionLabel, type Delivery } from './sessions';
 import SystemLine from './SystemLine.vue';
 
-// One journal entry on the timeline spine. Kinds differ by marker, color and weight; the summary is
-// a panel of its own, the user's comments read as messages, system events as one muted line. A request is
-// framed while it calls for the owner, and says who ended it once it is handled.
+// One journal entry on the timeline spine. Kinds differ by marker, color and weight; the user's comments read as
+// messages, system events as one muted line. What calls for the owner is framed: the question or summary the ticket
+// waits on (`awaited`), a request still open. Once he answered it, it reads as a muted step of the story, and a
+// request says who ended it.
 // `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them.
-// The default slot closes the entry's content: the review actions under the summary being reviewed.
-const props = defineProps<{ event: TicketEvent; delivery?: Delivery }>();
+// The default slot closes the entry's content: the review actions under the summary being reviewed, the answer
+// box under the question waiting for one, the reply to a request.
+const props = defineProps<{ event: TicketEvent; awaited?: boolean; delivery?: Delivery }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
 const meta = computed(() => KIND_META[props.event.kind]);
 const calling = computed(() => isOpenRequest(props.event));
+const framed = computed(() => props.awaited || calling.value);
+const answered = computed(() => !framed.value && CALLS.has(props.event.kind));
 const handledBy = computed(() => (props.event.handled ? HANDLERS[props.event.handled.by] : null));
 // The owner's verdict on a call auto mode refused, when he gave one.
 const ending = computed(() => {
@@ -46,6 +50,8 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
 <script lang="ts">
 // Who ended a request, as the owner reads it. Docket never does.
 const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', docket: 'Docket' };
+// The kinds by which the agent turns to the owner.
+const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
 </script>
 
 <template>
@@ -53,12 +59,7 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
   <li
     v-else
     :id="eventRef(event.id)"
-    :class="[
-      'entry',
-      `kind-${event.kind}`,
-      `tone-${handledBy ? 'muted' : meta.tone}`,
-      { 'by-agent': !byUser, calling },
-    ]"
+    :class="['entry', `kind-${event.kind}`, `tone-${answered ? 'muted' : meta.tone}`, { 'by-agent': !byUser, framed }]"
   >
     <span class="marker" aria-hidden="true"><component :is="markerIcon" /></span>
     <div class="content">
@@ -262,13 +263,20 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
   transform: translateY(-4px);
 }
 
-/* The summary is what the owner reads first: a panel, larger title. */
-.kind-summary .content {
+/* What calls for the owner is a panel across the column: the question he is to answer, a request still open. */
+.framed .content {
   max-width: none;
   margin-top: -2px;
-  padding: 14px var(--frame-inset) 16px;
-  border: 1px solid var(--violet-line);
+  padding: 10px var(--frame-inset) 12px;
+  border: 1px solid var(--amber-line);
   border-radius: var(--radius-md);
+  background: var(--amber-soft);
+}
+
+/* The summary is what the owner reads first: a violet panel while he reviews it, a larger title for good. */
+.kind-summary.framed .content {
+  padding: 14px var(--frame-inset) 16px;
+  border-color: var(--violet-line);
   background: var(--violet-soft);
 }
 
@@ -277,7 +285,7 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
   letter-spacing: -0.005em;
 }
 
-.kind-summary .body {
+.kind-summary.framed .body {
   color: var(--ink);
 }
 
@@ -285,26 +293,8 @@ const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', dock
   color: var(--ink);
 }
 
-.kind-question .content {
-  max-width: none;
-  margin-top: -2px;
-  padding: 10px var(--frame-inset) 12px;
-  border: 1px solid var(--amber-line);
-  border-radius: var(--radius-md);
-  background: var(--amber-soft);
-}
-
 .kind-problem .title {
   color: var(--ink);
-}
-
-.calling .content {
-  max-width: none;
-  margin-top: -2px;
-  padding: 10px var(--frame-inset) 12px;
-  border: 1px solid var(--amber-line);
-  border-radius: var(--radius-md);
-  background: var(--amber-soft);
 }
 
 .state {

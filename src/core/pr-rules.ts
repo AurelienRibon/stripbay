@@ -187,8 +187,9 @@ export function wantsReply(thread: PrThread): boolean {
 
 // Docket journals what it did with a pull request, and what it read about it, as system events with these
 // titles.
-export function mergedTitle(number: number): string {
-  return `PR #${number} merged`;
+// "PR #12 merged as 4f2a9c1": the commit the merge made, for what comes after it (a deploy, a pull).
+export function mergedTitle(number: number, commit: string | null): string {
+  return commit ? `PR #${number} merged as ${commit.slice(0, SHORT_SHA)}` : `PR #${number} merged`;
 }
 
 export function notMergedTitle(number: number, why: string): string {
@@ -204,11 +205,17 @@ export function notClosedTitle(number: number, why: string): string {
 }
 
 export function parsePrTitle(title: string): PrEventKind | null {
-  if (/^PR #\d+ merged$/.test(title)) return 'merged';
+  if (/^PR #\d+ merged( as [0-9a-f]+)?$/.test(title)) return 'merged';
   if (/^PR #\d+ not merged: /.test(title)) return 'merge blocked';
   if (/^PR #\d+: CI failed /.test(title)) return 'ci failed';
   if (/^PR #\d+: conflict /.test(title)) return 'conflict';
   return /^PR #\d+: (review|comment) from /.test(title) ? 'feedback' : null;
+}
+
+// The number of the pull request an event of Docket is about ("PR #12 merged"), null for any other title.
+export function parsePrNumber(title: string): number | null {
+  const match = /^PR #(\d+)\b/.exec(title);
+  return match ? Number(match[1]) : null;
 }
 
 export const SHORT_SHA = 7; // how much of a commit sha is shown

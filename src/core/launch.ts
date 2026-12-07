@@ -2,15 +2,16 @@ import { existsSync } from 'node:fs';
 import { getApp } from './apps';
 import { branchName } from './branch-name';
 import { claimedSession, claimTicket, runningHolder } from './claim';
-import { USER, type AgentCaller } from './context';
+import { DOCKET, USER, type AgentCaller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
-import { insertEvent } from './events';
+import { insertEvent, type EventInput } from './events';
 import { isLaunchable } from './launch-rules';
 import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
 import { clearPendingAgent } from './pending-agent';
 import { ticketSession, ticketSessions } from './sessions';
+import { formatStartAt } from './start-time';
 import { DEFAULT_EVENTS, formatTicketDetail } from './ticket-text';
 import { changeStatus, getTicket, getTicketDetail } from './tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket, type TicketDetail } from './types';
@@ -24,8 +25,9 @@ export interface AgentLauncher {
   launch(request: LaunchRequest): Promise<string>;
   // Stops a running background session, by its job id, once its process `pid` is gone. Its conversation is kept.
   stop(jobId: string, pid: number): Promise<void>;
-  // Continues a session that is not running, in the background and on the prompt, under the id it has.
-  resume(request: ResumeRequest): Promise<void>;
+  // Continues a session that is not running, in the background and on the prompt, under the id it has: in the folder
+  // it was launched in, or in `cwd` when it ran in a terminal or that folder is gone. Resolves to its job id.
+  resume(request: ResumeRequest): Promise<string>;
   // Takes a session out of Claude Code's background sessions, stopping it if it still runs. Its conversation
   // is kept, and resumes as before. Nothing to do for a session no longer listed.
   remove(sessionId: string): Promise<void>;
@@ -45,9 +47,14 @@ export interface LaunchRequest extends AgentLaunch {
 export interface ResumeRequest {
   sessionId: string;
   cwd: string;
-  prompt: string;
+  prompt: string | null; // null: it sits idle until the owner attaches to it
   instructions: string; // for a session that starts unattended there: one already unattended keeps its own
 }
+
+// Who starts the agent: the owner, or the schedule of the ticket, at the time it was set for.
+export type LaunchOrigin = { by: 'owner' } | { by: 'schedule'; startAt: string };
+
+const BY_OWNER: LaunchOrigin = { by: 'owner' };
 
 // Starts an agent on the ticket, in a worktree of its own when the folder of its app is in a git repository,
 // and claims the ticket for it: the session shows on the ticket at once, and no other agent picks the ticket
@@ -58,9 +65,11 @@ export async function launchAgent(
   ref: string,
   options: AgentLaunch,
   readLive: () => LiveMap,
+  origin: LaunchOrigin = BY_OWNER,
 ): Promise<Ticket> {
   const ticket = getTicket(store, ref);
-  checkLaunchable(store, ticket, readLive());
+  checkLaunchable(store, ticket, readLive(), origin);
+  const event = launchEvent(options, origin);
   const folder = appFolder(store, ticket);
   const worktree = await launcher.worktree(folder, ticket.id.toLowerCase(), branchName(ticket));
   const cwd = worktree?.cwd ?? folder;
@@ -73,8 +82,7 @@ export async function launchAgent(
   const live = readLive();
   return writeTx(store, () => {
     const at = nowIso();
-    const title = `Agent launched: ${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`;
-    insertEvent(store, ticket.id, { kind: 'system', title }, USER, at);
+    insertEvent(store, ticket.id, event, origin.by === 'owner' ? USER : DOCKET, at);
     recordLaunchedSession(store, sessionId, at);
     clearPendingAgent(store, ticket.id);
     return claimTicket(store, ticket.id, agent, live);
@@ -129,13 +137,30 @@ export function agentPrompt(ticket: TicketDetail, inWorktree: boolean, home: str
   return `${brief}\n\n${formatTicketDetail(ticket, home, DEFAULT_EVENTS)}`;
 }
 
-function checkLaunchable(store: Store, ticket: Ticket, live: LiveMap): void {
+// A scheduled ticket starts from todo only: one taken in the meantime is not started a second time.
+function checkLaunchable(store: Store, ticket: Ticket, live: LiveMap, origin: LaunchOrigin): void {
   if (!isLaunchable(ticket.status)) {
     throw new DocketError('conflict', `${ticket.id} is in ${ticket.status}: an agent starts on a ticket still to do`);
+  }
+  if (origin.by === 'schedule' && ticket.status !== 'todo') {
+    throw new DocketError('conflict', `${ticket.id} is in ${ticket.status}: its schedule starts it from todo only`);
   }
   const holder = runningHolder(store, ticket, live);
   if (holder) throw new DocketError('conflict', `${ticket.id} is held by the running session ${holder}`);
 }
+
+// The timeline says who launched it, and when a scheduled one starts late, how late: the server was not running at
+// its time, or the Mac was asleep.
+function launchEvent(options: AgentLaunch, origin: LaunchOrigin): EventInput {
+  const setup = `${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`;
+  if (origin.by === 'owner') return { kind: 'system', title: `Agent launched: ${setup}` };
+  const late = Date.now() - Date.parse(origin.startAt) > LATE_MS;
+  const body = late ? `It was due ${formatStartAt(origin.startAt)}: Docket was not running then.` : '';
+  return { kind: 'system', title: `Agent launched by its schedule: ${setup}`, body };
+}
+
+// Later than this, a scheduled start is late: the server checks the time far more often.
+const LATE_MS = 60_000;
 
 function appFolder(store: Store, ticket: Ticket): string {
   const app = getApp(store, ticket.app);

@@ -6,9 +6,13 @@ import type { Artifact } from '../../../src/core/types';
 import { prTipOf } from '../composables/prTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname, injectNonBreakingSpaces } from '../lib/format';
+import PinToggle from '../pins/PinToggle.vue';
+import RevealInFinder from './RevealInFinder.vue';
 
 // The evidence attached to one journal entry, rendered where it belongs: pictures to look at,
-// videos to play, reports to open, files to show in a tab or download, links to follow (a pull request tells more on hover).
+// videos to play, reports to open or show in the Finder, files to show in a tab or download, links to follow (a pull
+// request tells more on hover).
+// Each one pins to the page of the app: its pin shows once pinned, and on hover before.
 const props = defineProps<{ artifacts: Artifact[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
@@ -47,15 +51,21 @@ function downloads(item: Artifact): boolean {
         :style="widthStyle(image)"
         v-tooltip="image.caption || `Open ${image.name}`"
       >
-        <button type="button" class="frame" @click="emit('media', image)">
-          <img :src="image.url" :alt="image.caption || image.name" loading="lazy" @load="measure(image, $event)" />
-        </button>
+        <div class="framed">
+          <button type="button" class="frame" @click="emit('media', image)">
+            <img :src="image.url" :alt="image.caption || image.name" loading="lazy" @load="measure(image, $event)" />
+          </button>
+          <PinToggle :artifact="image" class="corner" />
+        </div>
         <figcaption v-if="image.caption">{{ injectNonBreakingSpaces(image.caption) }}</figcaption>
       </figure>
     </div>
 
     <figure v-for="video in videos" :key="video.id" class="video">
-      <video :src="video.url" controls preload="metadata" playsinline />
+      <div class="framed">
+        <video :src="video.url" controls preload="metadata" playsinline />
+        <PinToggle :artifact="video" class="corner" />
+      </div>
       <figcaption v-if="video.caption">{{ injectNonBreakingSpaces(video.caption) }}</figcaption>
     </figure>
 
@@ -67,6 +77,7 @@ function downloads(item: Artifact): boolean {
           HTML report<template v-if="report.size">, {{ formatBytes(report.size) }}</template>
         </span>
       </span>
+      <PinToggle :artifact="report" class="btn btn-sm btn-ghost btn-icon report-pin" />
       <button type="button" class="btn btn-sm" @click="emit('report', report)">Open</button>
       <a
         :href="report.url"
@@ -78,6 +89,7 @@ function downloads(item: Artifact): boolean {
       >
         <ExternalLink />
       </a>
+      <RevealInFinder :file="{ artifact: report.id }" class="btn btn-sm btn-ghost btn-icon" />
     </div>
 
     <ul v-if="others.length" class="others">
@@ -98,6 +110,7 @@ function downloads(item: Artifact): boolean {
             item.kind === 'link' ? hostname(item.url) : item.size !== null ? formatBytes(item.size) : ''
           }}</span>
         </a>
+        <PinToggle :artifact="item" class="btn btn-sm btn-ghost btn-icon other-pin" />
       </li>
     </ul>
   </div>
@@ -129,6 +142,55 @@ figcaption {
 
 .image {
   max-width: 320px;
+}
+
+/* The pin of a picture or a video, in its corner: shown on hover, and for good once pinned. */
+.framed {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.artifacts :deep(.corner) {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.artifacts :deep(.corner svg) {
+  width: 13px;
+  height: 13px;
+}
+
+.artifacts :deep(.corner:not(.pinned)) {
+  color: var(--ink-2);
+}
+
+.artifacts :deep(.corner:not(.pinned):hover) {
+  color: var(--ink);
+}
+
+.artifacts :deep(.corner:not(.pinned)),
+.artifacts :deep(.other-pin:not(.pinned)) {
+  opacity: 0;
+  transition: opacity 150ms var(--ease-out);
+}
+
+.framed:hover :deep(.corner),
+.artifacts :deep(.corner:focus-visible),
+.others li:hover :deep(.other-pin),
+.artifacts :deep(.other-pin:focus-visible) {
+  opacity: 1;
 }
 
 .image figcaption {
@@ -221,6 +283,13 @@ figcaption {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.others li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
 }
 
 .other {

@@ -48,8 +48,11 @@ function restingY(entry: HTMLElement): number {
   return window.scrollY + box.top - covered - Math.max(GAP_PX, spare / 2);
 }
 
-// The glow of an entry that just came in (TicketTimeline). It holds while the page glides there, then fades.
+// The glow of an entry that just came in: its light (TicketTimeline) holds while the page glides there, then fades.
 function flash(element: Element): void {
-  const glow = { backgroundColor: 'var(--accent-soft)', boxShadow: '0 0 0 6px var(--accent-soft)' };
-  element.animate([glow, { ...glow, offset: HELD, easing: 'ease-out' }, {}], FLASH_MS);
+  const lit = { opacity: 1 };
+  element.animate([lit, { ...lit, offset: HELD, easing: 'ease-out' }, {}], {
+    duration: FLASH_MS,
+    pseudoElement: '::after',
+  });
 }

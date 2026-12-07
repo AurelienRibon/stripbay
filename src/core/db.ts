@@ -1,7 +1,8 @@
 import { Database, SQLiteError } from 'bun:sqlite';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { docketHome } from './config';
+import SCHEMA from './schema.sql' with { type: 'text' };
 import { TAG_COLORS } from './tag-rules';
 
 // Everything the core library needs: the database and the data dir holding artifact files.
@@ -10,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 25;
+const SCHEMA_VERSION = 28;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -208,6 +209,33 @@ const UPGRADES: Record<number, string[]> = {
              FROM json_each(tickets.tags) AS ticket_tag))
      WHERE tags != '[]'`,
   ],
+  26: ['ALTER TABLE tickets ADD COLUMN start_at TEXT'],
+  // A comment made its session one of the agents of the ticket: a session that only commented on it is none.
+  27: [
+    `DELETE FROM sessions
+     WHERE session_id IS NOT (SELECT claimed_session FROM tickets WHERE id = sessions.ticket_id)
+       AND EXISTS (SELECT 1 FROM events WHERE ticket_id = sessions.ticket_id AND session_id = sessions.session_id
+                     AND kind = 'comment')
+       AND NOT EXISTS (SELECT 1 FROM events WHERE ticket_id = sessions.ticket_id AND session_id = sessions.session_id
+                         AND kind != 'comment')`,
+  ],
+  28: [
+    `CREATE TABLE pins (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       app TEXT NOT NULL REFERENCES apps(key) ON DELETE CASCADE,
+       ticket_id TEXT REFERENCES tickets(id) ON DELETE SET NULL,
+       artifact_id INTEGER UNIQUE REFERENCES artifacts(id) ON DELETE SET NULL,
+       kind TEXT NOT NULL,
+       name TEXT NOT NULL,
+       caption TEXT NOT NULL DEFAULT '',
+       file TEXT,
+       link TEXT,
+       mime TEXT,
+       size INTEGER,
+       created_at TEXT NOT NULL
+     )`,
+    'CREATE INDEX pins_app ON pins(app, id)',
+  ],
 };
 
 export function openStore(home: string = docketHome()): Store {
@@ -267,7 +295,7 @@ function migrate(db: Database): void {
   if (schemaVersion(db) >= SCHEMA_VERSION) return;
   db.transaction(() => {
     const version = schemaVersion(db);
-    const statements = version === 0 ? [readFileSync(join(import.meta.dir, 'schema.sql'), 'utf8')] : upgrades(version);
+    const statements = version === 0 ? [SCHEMA] : upgrades(version);
     for (const sql of statements) db.run(sql);
     db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   }).immediate();

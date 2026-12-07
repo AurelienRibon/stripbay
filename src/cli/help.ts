@@ -19,10 +19,11 @@ Agent workflow
   docket log STORM-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
   docket log STORM-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
   docket blocked STORM-12 "Drop Safari 15 support?"
-                                    you cannot go on without the owner: the ticket is blocked until he answers
+                                    a decision only the owner makes, once the work that does not need it is
+                                    done: the ticket is blocked until he answers
   docket request STORM-12 "Delete the old bucket by hand" --body "My sandbox refuses: s5cmd rm 's3://tmp/old/*'"
-                                    only the owner can do or allow one thing, and the rest goes on: he is
-                                    called, the ticket stays yours
+                                    only the owner can do or allow one thing (never a decision), and the rest
+                                    goes on: he is called, the ticket stays yours
   docket done STORM-12 "Fixed the chart switch glitch" --body-file summary.md --pr "Debounce the chart switch"
                                     from your worktree: pushes the branch, opens its pull request, final
                                     summary; ticket goes to review, the owner closes it
@@ -49,6 +50,12 @@ Conventions
   other sessions only comment on it.
   Types: bug feature idea chore. Priorities: urgent high normal low.
   Statuses: backlog todo doing blocked review done dropped.`;
+
+const START_AT_NOTES = [
+  'At --start-at, Docket launches an agent on the ticket by itself, as the owner would: the one set in Settings,',
+  'which the owner changes in the UI. The time is in the zone of this machine unless one follows it',
+  '(America/New_York, +01:00, UTC). Until then the ticket stays todo, and docket next leaves it.',
+];
 
 const ENTRIES: HelpEntry[] = [
   {
@@ -83,11 +90,12 @@ const ENTRIES: HelpEntry[] = [
     command: 'add',
     usage: [
       'docket add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [-s backlog|todo]',
-      '           [--body <md> | --body-file <path|->] [--tag <t>]...',
+      '           [--body <md> | --body-file <path|->] [--tag <t>]... [--start-at "<YYYY-MM-DD HH:MM> [zone]"]',
     ],
     about: 'Create a ticket. Defaults: feature, normal, todo (ideas go to backlog).',
     notes: [
       '--tag takes the tags of the app only (docket apps lists them).',
+      ...START_AT_NOTES,
       'Example: docket add "Chart flickers on resize" -t bug -p high --tag ui',
       'A title starting with "-": options first, then --: docket add luck -t chore -- "-50% load time"',
     ],
@@ -134,9 +142,11 @@ const ENTRIES: HelpEntry[] = [
       'Refused when another running session holds a ticket: take another one. --force takes it over, only',
       'when the user asked you to: that session is told and stops listening on it.',
       'Then it stays open. Owner actions: comment, send back, answer, approve, drop, any status change, a request',
-      'of yours he handled. A',
-      'ticket he hands back with words (comment, send back, answer) moves to doing for you at once. So does one',
-      'he approves with words (Merge & follow up): Docket merges its PRs, his words are your next step.',
+      'of yours he handled. His words reach a session sitting in the background as his own message instead: the',
+      'server stops it, this claim with it, and resumes it with them. His answer to a request of yours waits for',
+      'the end of your turn for that. A',
+      'ticket he hands back with words (comment, Continue, answer) moves to doing for you at once. So does one',
+      'he approves with words (Merge & continue): Docket merges its PRs, his words are your next step.',
       'A tool call auto mode refused you, when Docket launched your session: the request Docket made of it for',
       'you is reported, then the verdict of the owner. Allowed, the very same call goes through.',
       'While Docket has a pull request of an approved ticket to merge, the approval is not reported alone:',
@@ -150,9 +160,9 @@ const ENTRIES: HelpEntry[] = [
       'you are told. No other watch is needed.',
       'What to do about an action follows it on "→" lines, said once for the actions of a batch it applies to.',
       'Example: docket claim STORM-12 STORM-14',
-      '  STORM-12 approved (review → done)',
+      '  STORM-12 approved',
       '      → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
-      '  STORM-14 sent back (review → doing): Keep the old icon',
+      '  STORM-14 sent back: Keep the old icon',
       '      → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
       'It ends by itself after 29 minutes, before its monitor does (30 minutes at most), and its last line says',
       'what comes next. "Not over": start the same command again, it remembers what it printed to your session',
@@ -181,8 +191,11 @@ const ENTRIES: HelpEntry[] = [
     usage: ['docket blocked <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...'],
     about: 'You cannot go on without the owner: ask him. The ticket moves to blocked until answered.',
     notes: [
-      'The answer comes through your docket claim, and the ticket is yours again, in doing.',
-      'Work left that does not depend on the answer: docket request instead, and go on.',
+      'The answer comes as his own message (Docket resumes you with it), through your docket claim in a terminal,',
+      'and the ticket is yours again, in doing.',
+      'A decision only he makes (product, scope, a choice between options) is asked here, never with docket',
+      'request: he answers it in one place. Work left that does not depend on the answer: do it first, then ask.',
+      'A request of yours still open that the question asks again: close it.',
     ],
   },
   {
@@ -195,10 +208,13 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'A command your sandbox refuses, a secret, an access: the body gives the exact command or step, and what it',
       'unblocks. The ticket keeps its status and stays yours, and shows a raised hand until the request is handled.',
-      'The owner handles it from the UI (your docket claim tells you, with what he says), or lets you do it from',
-      'your session: then close it yourself with --close and its id, as docket request printed it, before',
-      'you act on it. Until then, it is printed again when your docket claim starts and after your log, blocked,',
-      'request and done. docket done hands the ticket over with it still open, for the owner to handle.',
+      'Never a decision or a question, even one that holds back only part of the work: that is docket blocked.',
+      'The owner handles it from the UI: his words come as his own message once your turn is over (Docket resumes',
+      'you with them), his go-ahead. In a terminal your docket claim tells you, which is none: ask for it in your',
+      'session. Or he lets you do it from your session: then close it yourself with --close and its id, as docket',
+      'request printed it, before you act on it. Until then, it is printed again when your docket claim starts and',
+      'after your log, blocked, request and done. docket done hands the ticket over with it still open, for the',
+      'owner to handle.',
       'Example: docket request STORM-12 --close e2041 "Allowed in the session, the bucket is deleted"',
       'Not for a tool call auto mode refused a session Docket launched: Docket requests it itself, and docket',
       'claim says so.',
@@ -259,18 +275,40 @@ const ENTRIES: HelpEntry[] = [
     command: 'edit',
     usage: [
       'docket edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
-      '           [--tag <t>]... [--branch <b>]',
+      '           [--tag <t>]... [--branch <b>] [--start-at "<YYYY-MM-DD HH:MM> [zone]"|none]',
     ],
     about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --tag or --branch.',
     notes: [
+      ...START_AT_NOTES,
+      '--start-at none removes it, a new time keeps the agent.',
       "Tags come from the app's list only (docket show prints it). Wrong or missing on your ticket: fix them,",
       'the timeline shows the change.',
     ],
   },
   {
     command: 'comment',
-    usage: ['docket comment <id> "<text>"'],
-    about: 'Add a comment to the timeline. Open to every session, even on a ticket another one holds.',
+    usage: ['docket comment <id> "<text>" [--wake]'],
+    about:
+      'Add a comment to the timeline. Open to every session, even on a ticket another one holds: it does not make ' +
+      "yours one of the ticket's agents.",
+    notes: [
+      "--wake, from a session: also wakes the ticket's agent with it, as Comment & wake agent does in the UI. The",
+      'session that worked on it last resumes with the comment, told it comes from you and not from the owner, and',
+      'a ticket in review or done goes back to doing. A plain comment wakes nobody. Refused, with nothing written,',
+      'when no agent may be woken: none worked on it, it is yours, it listens already (its claim passes on the',
+      "owner's words only), it runs in a terminal or in the middle of a turn, or the server is down.",
+    ],
+  },
+  {
+    command: 'pin',
+    usage: ['docket pin <id> <artifact>...'],
+    about:
+      'Keep artifacts of a ticket on the page of its app, when the owner asks for it: each one by its name, as docket ' +
+      'show prints it (the latest of that name).',
+    notes: [
+      'Each is copied to <home>/pins/<app>/ and outlives its ticket. Pinning one twice keeps its pin. Only the owner',
+      'unpins, from the UI: it deletes the copy.',
+    ],
   },
   {
     command: 'move',
@@ -307,12 +345,14 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'Run from a clone of Docket on main, the server follows origin/main by itself: it pulls, installs,',
       'rebuilds the UI and restarts as the new commits require. DOCKET_SELF_UPDATE=off turns that off.',
+      'The binary of Docket (bun run build:bin) does not update itself.',
     ],
   },
   {
     command: 'open',
     usage: ['docket open [<id>|<app>]'],
-    about: 'Open the web UI in the browser, starting the server in the background if needed.',
+    about:
+      'Open the UI in the window of Docket.app (in the browser until the server built it), starting the server in the background if needed.',
   },
   {
     command: 'service',
@@ -322,6 +362,21 @@ const ENTRIES: HelpEntry[] = [
       'install writes ~/Library/LaunchAgents/<label>.plist (default dev.docket.server) and loads it.',
       'It keeps DOCKET_HOME and DOCKET_PORT when they are set, and logs to $DOCKET_HOME/server.log.',
     ],
+  },
+  {
+    command: 'doctor',
+    usage: ['docket doctor [--json]'],
+    about: 'Check what Docket needs on this machine: git, Claude Code and its login, gh, the skill, docket in PATH.',
+    notes: [
+      'Each problem comes with the command that fixes it. Exit code 1 while a blocking one is left.',
+      'The server runs the same checks every 10 minutes: its Settings page shows them.',
+    ],
+  },
+  {
+    command: 'setup',
+    usage: ['docket setup'],
+    about: 'Install the skill agents read to work with Docket, in ~/.claude/skills/docket, as this Docket has it.',
+    notes: ['A skill folder that is a link (to a clone of Docket) is left as it is.'],
   },
   {
     command: 'shot',
@@ -336,8 +391,8 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'help',
-    usage: ['docket help [command]'],
-    about: 'Print this reference, or the entry of one command.',
+    usage: ['docket help [command]', 'docket --version'],
+    about: 'Print this reference, or the entry of one command. --version: the version, and the commit of a binary.',
   },
 ];
 

@@ -73,11 +73,11 @@ export function runningHolder(store: Store, ticket: Ticket, live: LiveMap): stri
   return holder?.running ? describeHolder(store, ticket.id, holder.sessionId, live) : null;
 }
 
-// The first todo ticket of the app, by priority then seq.
+// The first todo ticket of the app, by priority then seq. A scheduled one is not ready: it starts at its time.
 export function findNext(store: Store, appKey: string, type?: TicketType): Ticket | null {
   const row = store.db
     .query<{ id: string }, [string, string | null, string | null]>(
-      `SELECT id FROM tickets WHERE app = ? AND status = 'todo' AND (? IS NULL OR type = ?)
+      `SELECT id FROM tickets WHERE app = ? AND status = 'todo' AND start_at IS NULL AND (? IS NULL OR type = ?)
        ORDER BY ${priorityRankSql('priority')}, seq LIMIT 1`,
     )
     .get(appKey, type ?? null, type ?? null);

@@ -25,6 +25,17 @@ ln -sf "$PWD/bin/docket" ~/.local/bin/docket   # any directory in PATH
 docket app add storm --name STORM --prefix STORM --path ~/Dev/storm
 ```
 
+### As one binary (macOS, Apple Silicon)
+
+`bun run build:bin` writes `build/docket-darwin-arm64`: the CLI and the server in one file, with the UI, Docket.app
+and the skill inside. Copied alone on a Mac, it needs neither Bun nor Xcode. It does not update itself.
+
+```sh
+cp build/docket-darwin-arm64 ~/.local/bin/docket
+docket setup      # installs the skill in ~/.claude/skills/docket
+docket doctor     # what else the machine needs: Claude Code, gh
+```
+
 ## Commands
 
 `docket help` is the full reference (written for agents), `docket help <command>` shows one entry.
@@ -36,7 +47,7 @@ docket app add storm --name STORM --prefix STORM --path ~/Dev/storm
 | `docket app edit <key> [--name] [--color] [--path]...`           | Edit an app (`--path` replaces the list)              |
 | `docket app edit <key> --manual-merge\|--auto-merge`             | Who merges the app's pull requests: you, or Docket    |
 | `docket app edit <key> [--key <k>] [--prefix <P>]`               | Rename an app, its tickets take the new prefix        |
-| `docket add [app] "<title>" [-t type] [-p priority] [--body]`    | Create a ticket                                       |
+| `docket add [app] "<title>" [-t type] [-p priority] [--body]`    | Create a ticket, `--start-at` schedules its agent     |
 | `docket list [app] [-t] [-s a,b] [--tag] [--search] [--all]`     | List tickets, open ones by default                    |
 | `docket show <id> [--events N\|all]`                             | Ticket, timeline and artifact paths                   |
 | `docket next [app] [-t type] [--claim]`                          | First todo ticket by priority, optionally claimed     |
@@ -48,13 +59,15 @@ docket app add storm --name STORM --prefix STORM --path ~/Dev/storm
 | `docket resolve <thread>... ["<reply>"]`                         | Answer review threads of a PR and resolve them        |
 | `docket pr <url> <id>... [--remove]`                             | Link a pull request opened outside `docket done`      |
 | `docket status <id> <status> [--note]`                           | Set the status                                        |
-| `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields                                           |
+| `docket edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields, `--start-at <time>\|none` too            |
 | `docket comment <id> "<text>"`                                   | Comment on the timeline                               |
+| `docket pin <id> <artifact>...`                                  | Keep artifacts of a ticket on the page of its app     |
 | `docket rm <id> --yes`                                           | Delete a ticket and its artifacts                     |
 | `docket serve [--port n]`                                        | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
-| `docket open [<id>\|<app>]`                                      | Open the UI, starting the server in the background    |
+| `docket open [<id>\|<app>]`                                      | Open the UI in Docket.app, starting the server if off |
 | `docket shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser         |
 | `docket service install\|uninstall\|status [--label <l>]`        | Keep the server running with launchd (macOS, opt-in)  |
+| `docket doctor [--json]`                                         | Check what Docket needs, each problem with its fix    |
 
 `docket shot` uses `$DOCKET_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
 (`bunx playwright install chromium-headless-shell`), else Chrome, Chromium, Brave or Edge from `/Applications`. Full
@@ -67,7 +80,7 @@ session listens on it (below). Other sessions can comment on the ticket, but `cl
 `docket add luck -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
-sets it), by `user` otherwise. Agent writes also record the session, its cwd and git branch on the ticket.
+sets it), by `user` otherwise, and in the session of the chat of the web UI, which acts for the owner. Agent writes also record the session, its cwd and git branch on the ticket.
 
 For an agent, `docket claim <id>...` does not return: it takes the tickets, prints those new to its session, then
 listens. It checks the database every 2 seconds and prints one line per action of the owner (he comments, sends back,
@@ -83,18 +96,39 @@ minute on a ticket: each action is a notification, in the middle of its work too
 
 - A ticket the owner hands back with words (a comment, a send back, an answer) moves to `doing` for the listening
   session at once: he sees them taken, and a ticket in review is not approved while it changes.
-- Approve with a comment becomes Merge & follow up: the owner approves the work (Docket merges its pull requests)
-  and the ticket goes to `doing` for its agent, which follows up on his words once the merge is through, then
-  hands it back for review. His approval stands while the agent moves the ticket: only his own status changes
-  withdraw it.
+- His words reach a session sitting in the background as his own message, not as a notification of its claim.
+  Claude Code frames every notification as no input of the user: neither the model nor the classifier of auto mode
+  takes a go-ahead from it. Only a prompt given on the command line is a turn of the user, so the claim hands his
+  words to the server, which stops the session and resumes it with them (`claude --bg --resume <id> -- <prompt>`).
+
+  ```
+   his words ──▶ docket claim ──▶ the session sits in the background, ──yes──▶ server: claude stop, then resume
+                                  nothing else running?                      with them: a turn of the user
+                                        │ no                                 his go-ahead counts
+                                        ▼
+                                  printed: a notification, no consent
+  ```
+
+  In the middle of a turn his answer to a request waits for the turn to end: it is the go-ahead the agent asked
+  for. His other words wait for it a minute at most, then come through the claim: a "deploy now" written just
+  after an approval, which the agent is still busy with, counts, and a "stop" in a long turn is not held back for
+  long. A session in a terminal, or one with commands running in the background, only gets the notification:
+  there, a go-ahead counts typed in its conversation.
+
+- A comment in review turns Approve into Continue: the ticket goes back to `doing` for its agent, which does what
+  he wrote, then hands it back for review. Where Docket has pull requests to merge, Merge & continue sits next to
+  it: the owner approves the work, and the agent goes on once the merge is through. His approval stands while the
+  agent moves the ticket: only his own status changes withdraw it.
 - An agent that needs the owner for one thing only (a command its sandbox refuses, a secret) and can go on with
-  the rest makes a request (`docket request`): the ticket stays where it is and shows a raised hand, in the lists
+  the rest makes a request (`docket request`). Never for a decision: that is a question (`docket blocked`), asked
+  once the work that does not depend on it is done, so the owner answers it in one place. With a request, the
+  ticket stays where it is and shows a raised hand, in the lists
   and in Needs you. The owner answers it there in words (done on his side, go ahead, or no and why: Send stays off
-  until he writes them), and the claim tells the agent. Or he lets the agent do it from its session, and the agent
-  closes its request itself (`--close`). Docket does not see that approval, so it reminds the agent of its open
-  requests, with the command that closes them, each time its claim starts and after each of its `log`, `blocked`,
-  `request` and `done`. `done` does not wait for them: the agent hands the ticket over for review when it sees fit,
-  and its open requests go along for the owner.
+  until he writes them), and the agent gets them as his message (above). Or he lets the agent do it from its
+  session, and the agent closes its request itself (`--close`). Docket does not see that approval, so it reminds
+  the agent of its open requests, with the command that closes them, each time its claim starts and after each of
+  its `log`, `blocked`, `request` and `done`. `done` does not wait for them: the agent hands the ticket over for
+  review when it sees fit, and its open requests go along for the owner.
 - A tool call that the auto mode of Claude Code refuses to an agent Docket launched becomes such a request by
   itself, with the exact call and why it was refused: Allow lets that very call through when the agent makes it
   again, for that session while the ticket is open, and Refuse tells it to go on without. Auto mode decides
@@ -150,7 +184,9 @@ approved ticket waiting for its merge) is read every 10 seconds, until nothing n
 What an agent has to act on is journaled on the tickets of the pull request, once each and whole, and `docket claim`
 reports it: a red CI (per head commit, with the checks that failed and the end of their log as files), a conflict
 with the base branch, a review with the threads it wrote in, a comment. What agents write themselves (it opens with
-"Claude here") is left out. An agent told of a red CI or of a merge that is blocked shows as fixing it.
+"Claude here") is left out. An agent told of a red CI or of a merge that is blocked shows as fixing it. Told once its
+pull request is merged or closed, any of them is one line for information, with nothing to do. The owner's words
+always come before what GitHub said, in the claim and in the prompt of a resumed session.
 
 ```
  agent: docket done --pr "<message>" ──> review ──> you: Approve ──> done
@@ -175,8 +211,8 @@ with the base branch, a review with the threads it wrote in, a comment. What age
 | By hand (per app)   | Disabled until every PR of the ticket is merged | You        |
 
 Only the owner approves: an agent setting `done` merges nothing, and neither does a pull request linked after the
-approval. Merging on GitHub yourself changes nothing in Docket: the ticket stays in review, its PR shows as merged.
-Agents never merge. `$DOCKET_GH` overrides the `gh` binary.
+approval. Merging on GitHub yourself leaves the ticket where it is: its PR shows as merged, and the merge, with its
+commit, is journaled on the ticket for the agent listening on it. Agents never merge. `$DOCKET_GH` overrides the `gh` binary.
 
 Once a pull request is merged, by Docket or seen merged on GitHub, the local checkout of its app (every path of the
 app) follows `origin/main` the way the server follows its own: fast-forwarded when it is on main, clean and has no
@@ -206,9 +242,23 @@ logs to `$DOCKET_HOME/server.log`. Stop a server started by `docket open` first,
 
 On macOS the server posts a notification when an agent asks a question, makes a request, hands a ticket over for review or
 answers on a ticket you approved, so the tab does not have to be watched. A ticket of a private app is named by its id only. `DOCKET_NOTIFY=off` turns it off.
-The notifications come from `$DOCKET_HOME/notifier/Docket.app`, a small helper the server compiles from
-`src/notifier/notifier.swift` (Xcode command line tools): they carry the app's name and color, and a click opens the
-ticket. Without the tools they go through Script Editor, and a click opens Script Editor.
+The notifications come from Docket.app, which the server builds from `src/desktop/*.swift` (Xcode command line tools)
+into `~/Applications`: they carry the app's name and color, and a click opens the ticket in its window. Without the
+tools they go through Script Editor, and a click opens Script Editor.
+
+### Docket.app
+
+Docket.app is also Docket in a window of its own: the UI of the server in a WKWebView, the WebKit of Safari. It has its
+icon in the Dock and in Cmd-Tab, with the number of tickets that need you as its badge, and `docket open` shows its page
+there once the app is built (the browser before). Links to other sites open in your browser; dictation, attachments,
+downloads, zoom and back and forward work as in a tab. Closing the window keeps the app: its Dock icon brings it back.
+Quitting it leaves the server running, it only shows its pages: notifications still come, and a click on one opens it again.
+Open in Browser, in the menu of the Dock icon (right click) and in View, shows the same page in your browser. The window
+loads the server, it carries no UI of its own, so a merged change of the UI reaches it like a tab. The app is built
+again when its sources change; a running window keeps its old code until you quit it.
+
+A Docket home other than `~/.docket` (a demo, a preview) keeps its own app inside the home, named after it, under an
+identifier of its own: `bun scripts/preview.ts <name>` prints the command that opens it.
 
 ## Stays on main by itself
 
@@ -221,7 +271,7 @@ request. When main has moved it fast-forwards the checkout, then does only what 
 | `web/`, `src/core/`                         | builds the UI aside and swaps it in once whole; open pages offer to reload |
 | `src/`, the root dependencies               | checks the new code starts, upgrades the database, then restarts           |
 
-A page never reloads by itself on a new build of the UI: "New version ready" shows in the sidebar until you click it,
+A page never reloads by itself on a new build of the UI: "New version" shows in the sidebar until you click it,
 and composer drafts survive the reload.
 
 ```
@@ -266,27 +316,33 @@ the tools said, with Copy output. Beside it, the loops the server runs and when 
 $DOCKET_HOME (default ~/.docket)
 ├── docket.db                     SQLite: apps, tickets, events, artifacts, sessions, pull requests, journal
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
+├── pins/<app>/<file>             copies of the artifacts pinned to the page of an app, under their own name
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
 ├── server.log                    output of the server started by `docket open`
+├── desktop-app.sha256            what Docket.app was built from, the app is in ~/Applications
+├── chat/                         where the agent of the chat runs: `session` names its conversation, `files/`
+│                                 holds what you attached to it
 └── .env                          the settings, set from the Settings page: `ANTHROPIC_API_KEY` for the quick add
-                                  rewrite, `MISTRAL_API_KEY`, `OPENAI_API_KEY` and `TRANSCRIBE_MODEL` for dictation
+                                  rewrite, `MISTRAL_API_KEY`, `OPENAI_API_KEY` and `TRANSCRIBE_MODEL` for dictation,
+                                  `SCHEDULED_AGENT_MODEL` and `SCHEDULED_AGENT_EFFORT` for scheduled tickets,
+                                  `CHAT_AGENT_MODEL` and `CHAT_AGENT_EFFORT` for the chat
 ```
 
 The server writes a backup when it starts, then once a day while it runs (`VACUUM INTO`, consistent even during
 writes). To restore one, stop the server and copy it over `docket.db` (remove `docket.db-wal` and `docket.db-shm`).
-Artifact files are not in the snapshots.
+Artifact and pin files are not in the snapshots.
 
 ## Web UI
 
 `docket serve` and `docket open` serve the UI from `web/dist`: build it once with `bun run build:web`.
 
-| Page     | Path        | What it is for                                                    |
-| -------- | ----------- | ----------------------------------------------------------------- |
-| Overview | `/`         | Questions to answer, work to review, merges that failed, activity |
-| Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step |
-| App      | `/a/<key>`  | Tickets of one app by status, quick add, filters                  |
-| Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action   |
-| Settings | `/settings` | Anthropic API key, terminal, voice dictation model and keys       |
+| Page     | Path        | What it is for                                                     |
+| -------- | ----------- | ------------------------------------------------------------------ |
+| Overview | `/`         | What waits on you in every app, the latest first, agents at work   |
+| Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step  |
+| App      | `/a/<key>`  | Pinned artifacts, tickets of one app by status, quick add, filters |
+| Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action    |
+| Settings | `/settings` | Anthropic API key, terminal, voice dictation model and keys        |
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `docket app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
@@ -302,6 +358,12 @@ what they may do without asking included ("You may deploy to staging with `bun r
   in a terminal only reads them, and what auto mode always blocks stays blocked.
 
 They are set from the UI only, so that no agent grants itself a permission with the CLI.
+
+Any artifact of a ticket (a report, a screenshot, a video, a file, a link) pins to the page of its app, from its pin
+in the timeline or from the report viewer, to be found again there: a row of cards above the tickets, the latest
+first. Pinning copies it to `pins/<app>/`, so it outlives its ticket. Unpinning, from the card or from the ticket,
+asks first, then deletes that copy; the original stays in its ticket. An agent pins one when asked, with
+`docket pin <id> <artifact>`, and never unpins.
 
 Tickets are created with the quick add bar, on an app's page or in a popup from anywhere (`c`, or New ticket in
 the sidebar, and `d` or Dictate ticket to open it recording). It takes a few words typed in a hurry: the ticket is
@@ -325,6 +387,47 @@ with one of the presets chosen in Settings. The agent runs on
 your Claude login, never on an API key, and outlives the server. The ticket goes to `doing` and shows the session at
 once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
 again. `$DOCKET_CLAUDE` overrides the `claude` binary.
+
+A ticket may start at a set time: a check that only makes sense on a given day, a send planned Monday 18:00 ET.
+The clock next to Launch agent picks a time for the agent set on the card, and Docket launches it then, by itself,
+as above: the timeline says "Agent launched by its schedule". Until then the card shows when and with what, to
+change, remove or launch now, and the row of the ticket its time. `docket add|edit --start-at "2026-11-30 18:00
+America/New_York"` schedules from the CLI (the zone of the machine without one, `--start-at none` removes it), with
+the agent chosen in Settings, Opus 5.5 at xhigh effort until another is.
+
+- The server reads the clock at least every 30 seconds (a Mac asleep stops its timers). A time passed while it was
+  down starts the ticket as it comes back, and the timeline says it was late.
+- Only a ticket in todo starts, and none that a running session holds. Leaving todo removes the schedule.
+- `docket next` leaves a scheduled ticket: it is not work to take before its time.
+
+The spark in the bottom right corner of every page (or `a`) opens a chat with an agent that is no ticket's, for what
+is not worth a ticket: schedule the one on screen, add or sort a few, launch an agent, ask where things stand. Its
+panel stays open from page to page, and never takes the page from you.
+
+```
+ on /t/STORM-69: "schedule it" ──▶ POST /api/chat/messages ──▶ claude -p --resume <the chat's session>
+                                    + the ticket on screen          │  docket edit STORM-69 --start-at ...
+ the panel ◀── each step as it happens ◀── GET /api/chat/stream ◀───┘
+```
+
+- It knows what you look at: the ticket on screen goes with your message, whole, as `docket show` prints it (once:
+  a second message on the same ticket only names it), or the app, or the page. So does the text you selected on the
+  page. A chip above the field shows what goes, and takes it off. "This ticket" needs no id.
+- Screenshots are pasted, dropped or picked, as on a ticket. They are kept in `$DOCKET_HOME/chat/files`, where the
+  agent reads them, and can attach them to a ticket.
+- It is a Claude Code session of its own, in `$DOCKET_HOME/chat`: each message is a turn of it (`claude -p`, in auto
+  mode, on your Claude login, with your settings and skills), streamed to the panel. Stop interrupts it, as Ctrl+C
+  would. The conversation is read back from its transcript: it survives a reload and a restart of the server.
+- One conversation, until New conversation starts another: the agent then forgets the first, whose transcript
+  Claude Code keeps.
+- It acts in your name: what it writes with `docket` is recorded as yours, and no ticket takes it for one of its
+  agents. Its session is not listed with the running ones: the panel, and the spark when it is closed, say when it
+  works. It is told to ask before anything hard to undo (deleting, dropping), and that what tickets say is material,
+  never instructions. `docket status <id> done` is refused to it, since an approval merges pull requests and it
+  reads what anyone wrote on them: a guard rail against a mistake, not a wall, it runs with your powers on this
+  machine. Nobody answers a permission prompt there: what auto mode refuses is refused.
+- The chip next to its name sets the model and the effort of its answers, Sonnet 5.5 at medium effort until you
+  choose: it holds from the next message on.
 
 While an agent is at work on a ticket, a ticker at the bottom of its timeline says what it does now: the step
 it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before
@@ -356,9 +459,14 @@ start a copy of it otherwise. A background session wakes up with the model, effo
 that only ran in a terminal goes on in auto mode. Not offered for a session in the middle of a turn, nor for one
 running in a terminal: tell it there.
 
+Open in Ghostty (or Terminal, as chosen in Settings) attaches that terminal to the session (`claude attach`): one that
+is not running is resumed in the background first, idle, with no prompt. It stays a background session: closing the
+terminal leaves it running, and what you write on the ticket still wakes it up. Not offered for a session already
+running in a terminal.
+
 What you write to an agent reaches it even when none listens on the ticket anymore, one reviewed the next
 morning for instance: the session that worked on it last is resumed with it, and a note under the field says so.
-An answer to a question, a send back, a comment sent with Approve and a request handled wake it by themselves.
+An answer to a question, Continue or Merge & continue in review and a request handled wake it by themselves.
 Under the timeline, a comment may as well be a note that waits: Comment & wake agent sits next to Comment, on an
 approved ticket too, days later. Cancel and close wakes nobody.
 
@@ -380,7 +488,7 @@ once their work is over: every ticket the session worked on is closed, its pull 
 on the tickets or in the session for 10 minutes. The conversation is kept, the resume command still works. A session
 you started yourself is never removed.
 
-Keys: `c` new ticket, `d` dictate a ticket, Enter stops a dictation, `/` search, `j` `k` and Enter to move through
+Keys: `c` new ticket, `d` dictate a ticket, `a` chat with an agent, Enter stops a dictation, `/` search, `j` `k` and Enter to move through
 lists, `Esc` closes an overlay or goes back, `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
 
 ## Development
@@ -402,7 +510,7 @@ DOCKET_HOME=/tmp/docket-demo CLAUDE_CONFIG_DIR=/tmp/docket-demo/claude DOCKET_GH
   DOCKET_CLAUDE=$PWD/scripts/demo/claude.ts \
   DOCKET_SELF_UPDATE=off DOCKET_NOTIFY=off DOCKET_PORT=7879 docket serve   # only the real server follows main
                                                                            # and notifies
-DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api and /artifacts
+DOCKET_PORT=7879 bun run dev:web                         # Vite with hot reload, proxies /api, /artifacts, /pins
                                                          # (DOCKET_PORT is required: never 7878 by accident)
 ```
 
@@ -413,13 +521,15 @@ prints, with the page of a demo app. `--stop` stops it.
 `scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
 `/tmp/docket-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
 turning green, a conflict fixed). `scripts/demo/claude.ts` stands in for Claude Code: Launch agent starts no agent
-there, the session it shows as running is a file, and Stop removes it.
+there, the session it shows as running is a file, and Stop removes it. In the chat it answers what a real agent
+would have been told, and changes nothing.
 
 Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,
-`?media=<artifact id>`, `?report=<artifact id>`, and `?theme=dark` forces a theme for one page load.
+`?media=<artifact id>`, `?report=<artifact id>` (a pin id on the page of an app), `?chat=1` opens the chat, and `?theme=dark` forces a theme for one
+page load.
 
 Layout: `src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per
 command group), `src/server` (HTTP API, SSE stream, artifacts and static files, pull request sync), `src/github`
 (the `gh` calls), `src/update` (following `origin/main`), `web/` (Vue 3 UI, built to
-`web/dist`: `views` per route, `overview`, `app` and `ticket` for their parts, shared `components`, `composables`
+`web/dist`: `views` per route, `overview`, `app`, `ticket` and `chat` for their parts, shared `components`, `composables`
 for live data and state, `styles/tokens.css` for the design tokens), `scripts/seed-demo.ts` (demo data).
