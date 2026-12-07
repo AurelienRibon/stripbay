@@ -12,6 +12,8 @@ import { pageReady } from './pageReady';
 // A ticket coming in is captured light, for its motion to start sooner and play whole: its pictures show once it
 // has landed (page-transition.css), and so does what lies below its first screen when it opens at its top
 // (useLanded).
+// While the new page gets ready, WebKit shows a still picture of the old one, and moves it with the window's
+// scroll: the scroll of the navigation lands as the new page is captured (landScroll), not before.
 
 type Kind = 'open' | 'close' | 'switch';
 
@@ -21,6 +23,7 @@ const MAX_WAIT_MS = 600; // a navigation that never lands does not freeze the sc
 let current: ViewTransition | null = null;
 let ticketAtTop = false; // `current` brings a ticket in at its top
 let swiped = false; // the browser animated the Back or Forward under way itself
+let takeScroll: ((scroll: () => void) => void) | null = null; // a transition waits for the scroll of its navigation
 
 export function installPageTransitions(router: Router): void {
   // A Back or Forward the browser animated itself (a swipe) keeps the cut, made at once: WebKit lifts its picture
@@ -41,6 +44,14 @@ export function installPageTransitions(router: Router): void {
 // nothing.
 export function swiping(): boolean {
   return swiped;
+}
+
+// The scroll a navigation ends with (router.ts): made at once, or by its page transition as the new page is captured.
+// Made sooner, the still picture of the old page would jump, or leave the screen blank when a ticket opens far down
+// on one of its events.
+export function landScroll(scroll: () => void): void {
+  if (takeScroll) takeScroll(scroll);
+  else scroll();
 }
 
 // Resolves once the page transition under way, if any, is over: what a navigation starts plays after it.
@@ -85,11 +96,14 @@ function play(
     setTitle(source, false);
     root.toggleAttribute('data-ticket-arriving', kind !== 'close');
     const landed = nextNavigation(router);
+    const scrolled = nextScroll();
     proceed();
-    await Promise.race([landed, sleep(MAX_WAIT_MS)]);
+    const through = await Promise.race([landed, sleep(MAX_WAIT_MS).then(() => false)]);
     await nextTick();
     await pageReady();
-    await sleep(0); // the scroll restored on Back lands
+    const scroll = through ? await Promise.race([scrolled.scroll, sleep(MAX_WAIT_MS).then(() => noScroll)]) : noScroll;
+    scrolled.release();
+    scroll(); // nothing is painted from here to the capture of the new page
     if (kind === 'close') setTitle((landing = titleLink(from)), true);
   });
   current = transition;
@@ -171,12 +185,28 @@ function inSight(element: HTMLElement): boolean {
   return box.width > 0 && box.bottom > 0 && box.top < window.innerHeight;
 }
 
-// `afterEach` runs for every navigation, cancelled or failed ones too.
-function nextNavigation(router: Router): Promise<void> {
+// True once the next navigation has gone through, false when it was cancelled or failed: `afterEach` runs for those
+// too.
+function nextNavigation(router: Router): Promise<boolean> {
   return new Promise((resolve) => {
-    const stop = router.afterEach(() => {
+    const stop = router.afterEach((_to, _from, failure) => {
       stop();
-      resolve();
+      resolve(!failure);
     });
   });
 }
+
+// The scroll the router hands over for the navigation under way (landScroll). Released, the next one is made at once.
+function nextScroll(): { scroll: Promise<() => void>; release: () => void } {
+  let take!: (scroll: () => void) => void;
+  const scroll = new Promise<() => void>((resolve) => (take = resolve));
+  takeScroll = take;
+  return {
+    scroll,
+    release: () => {
+      if (takeScroll === take) takeScroll = null; // a later transition may wait for its own already
+    },
+  };
+}
+
+function noScroll(): void {}

@@ -34,27 +34,35 @@ main img {
   transform-origin: 0 0; /* scaled from its corner (pageTransition.ts) */
 }
 
-:root[data-page-transition='open']::view-transition-old(root) {
+/* A title on one page only (its ticket was not in sight in the list) moves with that page: alone on its layer, it
+   would show before its page did, over the one leaving. */
+:root[data-page-transition='open']::view-transition-old(root),
+:root[data-page-transition='open']::view-transition-old(ticket-title):only-child {
   animation: page-fade-out 90ms linear both;
 }
 
-:root[data-page-transition='open']::view-transition-new(root) {
+:root[data-page-transition='open']::view-transition-new(root),
+:root[data-page-transition='open']::view-transition-new(ticket-title):only-child {
   animation: page-rise-in 280ms var(--ease-out) 120ms both;
 }
 
-:root[data-page-transition='close']::view-transition-old(root) {
+:root[data-page-transition='close']::view-transition-old(root),
+:root[data-page-transition='close']::view-transition-old(ticket-title):only-child {
   animation: page-sink-out 120ms ease-in both;
 }
 
-:root[data-page-transition='close']::view-transition-new(root) {
+:root[data-page-transition='close']::view-transition-new(root),
+:root[data-page-transition='close']::view-transition-new(ticket-title):only-child {
   animation: page-fade-in 240ms ease-out 100ms both;
 }
 
-:root[data-page-transition='switch']::view-transition-old(root) {
+:root[data-page-transition='switch']::view-transition-old(root),
+:root[data-page-transition='switch']::view-transition-old(ticket-title):only-child {
   animation: page-fade-out 90ms linear both;
 }
 
-:root[data-page-transition='switch']::view-transition-new(root) {
+:root[data-page-transition='switch']::view-transition-new(root),
+:root[data-page-transition='switch']::view-transition-new(ticket-title):only-child {
   animation: page-fade-in 220ms ease-out 70ms both;
 }
 
