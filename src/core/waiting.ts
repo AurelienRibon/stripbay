@@ -4,14 +4,11 @@ import { DocketError } from './errors';
 import { insertEvent } from './events';
 import { isWaitingStatus } from './status-rules';
 import { getTicket } from './tickets';
-import type { Ticket } from './types';
+import { WAITING_REASON_MAX, type Ticket } from './types';
 
 // The owner sets a ticket in review or blocked aside while it waits on someone else: a colleague's review of its
 // pull request, an answer from outside. It keeps its status and its agent is told nothing: it only stops calling
 // for him, until he takes it back or its status changes (changeStatus, tickets.ts).
-
-// What it waits for is read in the list at a glance: one short line.
-export const WAITING_REASON_MAX = 120;
 
 const NO_LONGER_WAITING = 'No longer waiting';
 

@@ -4,7 +4,8 @@ import { USER } from '../src/core/context';
 import { listEvents } from '../src/core/events';
 import { checkOwnerActions } from '../src/core/owner-actions';
 import { createTicket, getTicket, setStatus } from '../src/core/tickets';
-import { setWaiting, stopWaiting, WAITING_REASON_MAX } from '../src/core/waiting';
+import { WAITING_REASON_MAX } from '../src/core/types';
+import { setWaiting, stopWaiting } from '../src/core/waiting';
 import { agent, runCli, testStore } from './helpers';
 
 // A ticket of the "stoic" app in that status.

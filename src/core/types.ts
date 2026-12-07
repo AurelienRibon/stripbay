@@ -18,6 +18,9 @@ export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export const WAITING_STATUSES = ['review', 'blocked'] as const satisfies readonly TicketStatus[];
 export type WaitingStatus = (typeof WAITING_STATUSES)[number];
 
+// What it waits for is read in the list at a glance: one short line.
+export const WAITING_REASON_MAX = 120;
+
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 

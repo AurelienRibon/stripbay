@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Hourglass, Undo2 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Artifact, TicketDetail } from '../../../src/core/types';
 import AnswerBox from '../components/AnswerBox.vue';
@@ -6,8 +7,12 @@ import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
 import StatusIcon from '../components/StatusIcon.vue';
+import WaitingField from '../components/WaitingField.vue';
+import WaitingReason from '../components/WaitingReason.vue';
 import { appsByKey } from '../composables/apps';
 import { useLeaveTicket } from '../composables/leave';
+import { vTooltip } from '../composables/tooltip';
+import { useWaiting } from '../composables/waiting';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
@@ -23,15 +28,27 @@ import MergeStatus from './MergeStatus.vue';
 // Approving or cancelling ends the visit: back to the list the owner came from, for the next ticket. Approval
 // waits until the list is on screen, for the owner to see the ticket move.
 // Answering or sending back keeps the owner on the ticket: the banner folds away rather than vanishing.
+// Wait sets the ticket aside while it waits on someone else: the banner says what for, the work to review or the
+// question still there for when it comes back, and Back has it call for the owner again.
 const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 const leave = useLeaveTicket();
+const waiting = useWaiting(() => props.ticket);
+const { asking, saving } = waiting;
 
 const blocked = computed(() => props.ticket.status === 'blocked');
 const pivot = computed(() => awaitedEvent(props.ticket));
 const merging = computed(() => awaitingMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
 const blockers = computed(() => merging.value.filter((pr) => pr.mergeBlocker !== null));
 const stuck = computed(() => blockers.value.some((pr) => pr.fixingSince === null));
+const tone = computed(() => {
+  if (props.ticket.waiting) return 'tone-teal';
+  return blocked.value ? 'tone-amber' : 'tone-violet';
+});
+const label = computed(() => {
+  if (props.ticket.waiting) return 'Waiting on others';
+  return blocked.value ? 'Waiting for your answer' : 'Ready for your review';
+});
 const merge = computed(() => {
   if (stuck.value) return { label: 'Approved, not merged', tone: 'tone-red' };
   if (blockers.value.length) return { label: 'Approved, an agent is fixing the merge', tone: 'tone-amber' };
@@ -53,15 +70,39 @@ const merge = computed(() => {
       </p>
     </section>
 
-    <section
-      v-else-if="blocked || ticket.status === 'review'"
-      :class="['banner', blocked ? 'tone-amber' : 'tone-violet']"
-    >
+    <section v-else-if="blocked || ticket.status === 'review'" :class="['banner', tone]">
       <header class="head">
         <StatusIcon :status="ticket.status" />
-        <span class="label">{{ blocked ? 'Waiting for your answer' : 'Ready for your review' }}</span>
-        <RelTime v-if="pivot" :at="pivot.createdAt" class="time" />
+        <span class="label">{{ label }}</span>
+        <RelTime v-if="ticket.waiting" :at="ticket.waiting.since" class="time" />
+        <RelTime v-else-if="pivot" :at="pivot.createdAt" class="time" />
+        <button
+          v-if="ticket.waiting"
+          type="button"
+          class="btn btn-sm aside"
+          v-tooltip="'It calls for you again'"
+          @click="waiting.takeBack"
+        >
+          <Undo2 />Back
+        </button>
+        <button
+          v-else-if="!asking"
+          type="button"
+          class="btn btn-sm aside"
+          v-tooltip="'Set it aside: it waits on someone else'"
+          @click="waiting.ask"
+        >
+          <Hourglass />Wait
+        </button>
       </header>
+      <WaitingField
+        v-if="asking"
+        :reason="ticket.waiting?.reason ?? ''"
+        :busy="saving"
+        @save="waiting.wait"
+        @cancel="waiting.cancel"
+      />
+      <WaitingReason v-else-if="ticket.waiting" :reason="ticket.waiting.reason" class="reason" @edit="waiting.ask" />
 
       <template v-if="pivot">
         <InReplyTo :ticket="ticket" :handover="pivot" />
@@ -108,6 +149,20 @@ const merge = computed(() => {
 .time {
   margin-left: auto;
   color: var(--ink-3);
+}
+
+.aside {
+  margin-left: auto;
+}
+
+.time + .aside {
+  margin-left: 4px;
+}
+
+/* What it waits for, a line under the header, and the work to review or the question below, set apart. */
+.reason {
+  align-self: start;
+  margin-bottom: 6px;
 }
 
 .title {

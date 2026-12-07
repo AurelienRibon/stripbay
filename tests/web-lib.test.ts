@@ -137,10 +137,16 @@ describe('merge progress', () => {
     expect(mergesOnApproval({ prs: [] }, STOIC)).toBe(false);
   });
 
-  test('work to review and work blocked on the owner sit in groups of their own, review first', () => {
+  test('work to review and work blocked on the owner sit in groups of their own, under what waits on others', () => {
     expect(groupOf(summaryOf('STOIC-1', 'review'), STOIC)).toBe('review');
     expect(groupOf(summaryOf('STOIC-1', 'blocked'), STOIC)).toBe('blocked');
-    expect(GROUPS.map((group) => group.key).slice(0, 2)).toEqual(['review', 'blocked']);
+    expect(GROUPS.map((group) => group.key).slice(0, 3)).toEqual(['waiting', 'review', 'blocked']);
+  });
+
+  test('a ticket set aside waits on others in a group of its own, whatever its status', () => {
+    const waiting = { reason: 'A review of the pull request by a colleague', since: '2026-01-02T10:00:00Z' };
+    expect(groupOf({ ...summaryOf('STOIC-1', 'review'), waiting }, STOIC)).toBe('waiting');
+    expect(groupOf({ ...summaryOf('STOIC-1', 'blocked'), waiting }, STOIC)).toBe('waiting');
   });
 
   test('a conflict GitHub checks again after a push is not shown as still there', () => {
