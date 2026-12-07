@@ -276,11 +276,15 @@ const ENTRIES: HelpEntry[] = [
     usage: [
       'docket edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
       '           [--tag <t>]... [--branch <b>] [--start-at "<YYYY-MM-DD HH:MM> [zone]"|none]',
+      '           [--waiting "<reason>"|none]',
     ],
     about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --tag or --branch.',
     notes: [
       ...START_AT_NOTES,
       '--start-at none removes it, a new time keeps the agent.',
+      "--waiting, for the owner only: a ticket in review or blocked waits on someone else (a colleague's review,",
+      'an answer from outside), the reason in one short line. It keeps its status and stops calling for him until',
+      '--waiting none, or until its status changes.',
       "Tags come from the app's list only (docket show prints it). Wrong or missing on your ticket: fix them,",
       'the timeline shows the change.',
     ],

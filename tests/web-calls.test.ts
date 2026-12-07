@@ -132,6 +132,7 @@ function ticket(id: string, status: TicketStatus, updatedAt: string, events: Tic
     slug: null,
     pendingAgent: null,
     startAt: null,
+    waiting: null,
     createdBy: 'user',
     createdAt: updatedAt,
     updatedAt,

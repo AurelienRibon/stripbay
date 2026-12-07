@@ -57,7 +57,13 @@ export function prLines(detail: Pick<TicketDetail, 'id' | 'prs' | 'threads'>): s
 // The title, then one fact per line.
 function factsSection(detail: TicketDetail): string {
   const lines = [`# ${detail.id} [${detail.type} · ${detail.priority} · ${detail.status}] ${detail.title}`, ''];
-  lines.push(fieldsLine(detail), ...scheduleLines(detail), ...prLines(detail), ...requestLines(detail));
+  lines.push(
+    fieldsLine(detail),
+    ...scheduleLines(detail),
+    ...waitingLines(detail),
+    ...prLines(detail),
+    ...requestLines(detail),
+  );
   lines.push(datesLine(detail));
   if (detail.sessions.length) lines.push(`sessions: ${detail.sessions.map(sessionLabel).join(' · ')}`);
   return lines.join('\n');
@@ -137,6 +143,14 @@ function fieldsLine(detail: TicketDetail): string {
 function scheduleLines(detail: TicketDetail): string[] {
   const label = scheduleLabel(detail);
   return label ? [`scheduled: ${label} (Docket launches it then, docket next leaves it)`] : [];
+}
+
+// "waiting since 12-07 11:00: Paul's review of the PR": the owner set it aside, it calls for nobody meanwhile.
+function waitingLines({ waiting }: TicketDetail): string[] {
+  if (!waiting) return [];
+  return [
+    `waiting since ${shortDate(waiting.since)}${waiting.reason ? `: ${waiting.reason}` : ''} (set aside by the owner)`,
+  ];
 }
 
 // "pr: #12 open · CI passing · review approved · 2 threads to resolve · https://github.com/o/r/pull/12"

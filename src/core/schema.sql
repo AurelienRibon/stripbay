@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS tickets (
   pending_rewrite TEXT,      -- JSON array of the settings left to the model, until the server rewrote the new ticket
   pending_agent TEXT,        -- JSON { model, effort } of the agent Docket launches by itself, until it does
   start_at   TEXT,           -- when that agent starts, set by the owner: NULL starts it once the ticket is rewritten
+  waiting    TEXT,           -- in review or blocked, what it waits for outside (one line, may be ''): NULL calls for the owner
+  waiting_since TEXT,        -- when the owner set it aside as waiting
   UNIQUE (app, seq)
 );
 CREATE INDEX IF NOT EXISTS tickets_app_status ON tickets(app, status);
