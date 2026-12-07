@@ -6,7 +6,7 @@ import RelTime from '../components/RelTime.vue';
 import { vTooltip } from '../composables/tooltip';
 import { now, shortDate } from '../lib/time';
 import BlockHead from './BlockHead.vue';
-import { closingDays, HISTORY_DAYS, latestClosed, weekCounts, type ClosingDay } from './closings';
+import { closedOn, closingDays, HISTORY_DAYS, latestClosed, weekCounts, type ClosingDay } from './closings';
 import { settleIn, useHeightGlide } from './motion';
 import RollingCount from './RollingCount.vue';
 
@@ -52,16 +52,12 @@ function choose(day: ClosingDay): void {
 <script lang="ts">
 const LATEST = 5;
 
-function closedOn(day: ClosingDay): number {
-  return day.done.length + day.dropped.length;
-}
-
+// "Sat 5 Dec · 2 done, 1 dropped"
 function dayTip(day: ClosingDay): string {
   const date = new Date(day.start).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  const counts = [
-    day.done.length && `${day.done.length} done`,
-    day.dropped.length && `${day.dropped.length} dropped`,
-  ].filter(Boolean);
+  const counts: string[] = [];
+  if (day.done.length) counts.push(`${day.done.length} done`);
+  if (day.dropped.length) counts.push(`${day.dropped.length} dropped`);
   return `${date} · ${counts.join(', ') || 'nothing closed'}`;
 }
 </script>

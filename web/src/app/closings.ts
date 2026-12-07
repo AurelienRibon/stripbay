@@ -32,8 +32,12 @@ export function closingDays(tickets: TicketSummary[], at: number): ClosingDay[] 
 
 // Closed in the last seven days, and in the seven before.
 export function weekCounts(days: ClosingDay[]): { current: number; previous: number } {
-  const count = (week: ClosingDay[]) => week.reduce((sum, day) => sum + day.done.length + day.dropped.length, 0);
+  const count = (week: ClosingDay[]) => week.reduce((sum, day) => sum + closedOn(day), 0);
   return { current: count(days.slice(-WEEK)), previous: count(days.slice(-2 * WEEK, -WEEK)) };
+}
+
+export function closedOn(day: ClosingDay): number {
+  return day.done.length + day.dropped.length;
 }
 
 // The tickets closed last, the latest first.
