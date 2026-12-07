@@ -34,6 +34,7 @@ import LatestControl from '../ticket/LatestControl.vue';
 import { artifactsOf, isMedia, viewerItem } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
+import RevealInFinder from '../ticket/RevealInFinder.vue';
 import RequestBanner from '../ticket/RequestBanner.vue';
 import { TICKET_HEADER_ID } from '../ticket/revealEvent';
 import StatusBanner from '../ticket/StatusBanner.vue';
@@ -245,6 +246,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
       <ReportViewer :report="report" @close="reportOverlay.close()">
         <template v-if="report" #actions>
           <PinToggle :artifact="report" labelled class="btn btn-sm btn-ghost" />
+          <RevealInFinder :artifact="report" labelled class="btn btn-sm btn-ghost" />
         </template>
       </ReportViewer>
     </template>

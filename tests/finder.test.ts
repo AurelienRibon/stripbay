@@ -1,0 +1,57 @@
+import { describe, expect, test } from 'bun:test';
+import { readFileSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { Attachment } from '../src/core/artifacts';
+import { USER } from '../src/core/context';
+import type { Store } from '../src/core/db';
+import { revealArtifact, type Finder } from '../src/core/finder';
+import { addEntry } from '../src/core/journal';
+import { createTicket } from '../src/core/tickets';
+import type { Artifact } from '../src/core/types';
+import { testStore } from './helpers';
+
+describe('reveal in the Finder', () => {
+  test('shows the stored file of an artifact, selected in its folder', async () => {
+    const store = testStore();
+    const finder = fakeFinder();
+    const { report } = evidence(store);
+    await revealArtifact(store, finder, report.id);
+    const [revealed = ''] = finder.revealed;
+    expect(finder.revealed).toHaveLength(1);
+    expect(dirname(revealed)).toBe(join(store.home, 'artifacts', 'STOIC-1'));
+    expect(revealed).toEndWith('report.html');
+    expect(readFileSync(revealed, 'utf8')).toBe('<h1>Benchmark</h1>');
+  });
+
+  test('says why it shows nothing: a link, no Finder, an unknown artifact, a file gone', async () => {
+    const store = testStore();
+    const finder = fakeFinder();
+    const { report, link } = evidence(store);
+    await expect(revealArtifact(store, finder, link.id)).rejects.toThrow('is a link, it has no file to show');
+    await expect(revealArtifact(store, null, report.id)).rejects.toThrow(
+      'Docket shows no file in the Finder on this machine',
+    );
+    await expect(revealArtifact(store, finder, 999)).rejects.toThrow('Artifact 999 not found');
+    rmSync(join(store.home, 'artifacts', 'STOIC-1'), { recursive: true });
+    await expect(revealArtifact(store, finder, report.id)).rejects.toThrow(`The file of artifact ${report.id} is gone`);
+    expect(finder.revealed).toEqual([]);
+  });
+});
+
+// A report and a link, attached to STOIC-1.
+function evidence(store: Store): { report: Artifact; link: Artifact } {
+  createTicket(store, { app: 'stoic', title: 'Benchmark' }, USER);
+  const attachments: Attachment[] = [
+    { type: 'bytes', name: 'report.html', data: new TextEncoder().encode('<h1>Benchmark</h1>'), caption: '' },
+    { type: 'link', url: 'https://github.com/acme/stoic/pull/7', label: 'PR' },
+  ];
+  const entry = addEntry(store, 'STOIC-1', { kind: 'progress', title: 'Evidence', attachments }, USER);
+  const [report, link] = entry.artifacts;
+  if (!report || !link) throw new Error('Nothing attached');
+  return { report, link };
+}
+
+function fakeFinder(): Finder & { revealed: string[] } {
+  const revealed: string[] = [];
+  return { revealed, reveal: async (path) => void revealed.push(path) };
+}

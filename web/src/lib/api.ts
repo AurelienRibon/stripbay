@@ -173,6 +173,11 @@ export function unpin(pinId: number): Promise<{ ok: boolean }> {
   return request('DELETE', `/api/pins/${pinId}`);
 }
 
+// Shows the file of the artifact in the Finder, selected in its folder.
+export function revealArtifact(artifactId: number): Promise<{ ok: boolean }> {
+  return request('POST', `/api/artifacts/${artifactId}/reveal`);
+}
+
 export function fetchEventBrief(id: number): Promise<EventBrief> {
   return request('GET', `/api/events/${id}/brief`);
 }

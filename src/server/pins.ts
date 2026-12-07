@@ -1,9 +1,8 @@
 import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
-import { DocketError } from '../core/errors';
 import { appPins, pinArtifact, pinsDir, unpin } from '../core/pins';
 import { storedFile } from './files';
-import { guarded, json, type ServerContext } from './http';
+import { guarded, json, numericId, type ServerContext } from './http';
 import { inside } from './web-ui';
 
 type AppPinsRequest = BunRequest<'/api/apps/:key/pins'>;
@@ -36,9 +35,4 @@ export function pinRoutes(ctx: ServerContext) {
     },
     '/pins/:app/:file': { GET: servePin, HEAD: servePin },
   };
-}
-
-function numericId(value: string): number {
-  if (!/^\d+$/.test(value)) throw new DocketError('invalid', `"${value}" is not an id`);
-  return Number(value);
 }

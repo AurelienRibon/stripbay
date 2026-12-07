@@ -29,6 +29,7 @@ import { push, repos } from './repos';
 
 const prHost = fakePrHost();
 const launcher = fakeLauncher();
+const revealed: string[] = []; // the files the server showed in the Finder
 let store: Store;
 let cli: Store; // a connection of its own, as a CLI process has: the server finds its writes the same way
 let webDist: string;
@@ -51,6 +52,7 @@ beforeAll(() => {
     prHost,
     launcher,
     namer: async () => 'for-an-agent',
+    finder: { reveal: async (path) => void revealed.push(path) },
     changesEveryMs: 10,
   });
   base = `http://127.0.0.1:${server.port}`;
@@ -898,6 +900,21 @@ describe('HTTP API', () => {
     expect((await fetch(`${base}/api/pins/${pin.id}`, { method: 'DELETE' })).status).toBe(404);
     expect((await fetch(`${base}/api/artifacts/x/pin`, { method: 'POST' })).status).toBe(400);
     expect((await fetch(`${base}/api/apps/nope/pins`)).status).toBe(404);
+  });
+
+  test('shows the file of an artifact in the Finder', async () => {
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Reveal' });
+    const form = new FormData();
+    form.set('kind', 'comment');
+    form.set('title', 'Report');
+    form.append('files', new File(['<h1>1</h1>'], 'shared.html'));
+    const response = await fetch(`${base}/api/tickets/${id}/events`, { method: 'POST', body: form });
+    const [report] = (JSON.parse(await response.text()) as TicketEvent).artifacts;
+
+    expect(await api('POST', `/api/artifacts/${report?.id}/reveal`)).toEqual({ ok: true });
+    expect(revealed).toEqual([join(store.home, decodeURIComponent(report?.url ?? ''))]);
+    expect((await fetch(`${base}/api/artifacts/x/reveal`, { method: 'POST' })).status).toBe(400);
+    expect((await fetch(`${base}/api/artifacts/99999/reveal`, { method: 'POST' })).status).toBe(404);
   });
 
   test('serves the web UI with SPA fallback and no traversal', async () => {
