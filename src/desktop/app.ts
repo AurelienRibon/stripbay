@@ -2,15 +2,20 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { embeddedFiles } from '../binary/embedded';
+import { serverCommand, serverLog } from '../server/spawn';
+import { plistXml } from '../service/plist';
 import { run } from '../update/run';
 
-// Docket.app: Docket in a window of its own, on the UI of its server, and the notifications of macOS under
-// Docket's name and icon. Built again when its executable changes: the binary carries it compiled, the sources
-// compile it with the Xcode command line tools. The owner's Docket installs it in ~/Applications, where Spotlight
-// and Launchpad find it; another Docket home (a demo, a preview) keeps its own inside the home, under an identifier
-// of its own. macOS only lets an app it has indexed notify: not under /tmp.
+// Docket.app: Docket in the menu bar, where it keeps its server running, in a window of its own on the UI of that
+// server, and the notifications of macOS under Docket's name and icon. Built again when its executable changes:
+// the binary carries it compiled, the sources compile it with the Xcode command line tools. The owner's Docket
+// installs it in ~/Applications, where Spotlight and Launchpad find it; another Docket home (a demo, a preview)
+// keeps its own inside the home, under an identifier of its own. macOS only lets an app it has indexed notify:
+// not under /tmp.
 
-const SOURCES = ['main.swift', 'window.swift', 'notifier.swift'].map((file) => join(import.meta.dir, file));
+const SOURCES = ['main.swift', 'host.swift', 'server.swift', 'menubar.swift', 'window.swift', 'notifier.swift'].map(
+  (file) => join(import.meta.dir, file),
+);
 const EXECUTABLE = 'Docket';
 const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
@@ -21,13 +26,22 @@ export interface AppPlace {
   name: string;
 }
 
+// The server the app hosts: where its window opens, and how the app starts it when it does not answer.
+export interface HostedServer {
+  url: string;
+  command: string[]; // absolute executable, then its arguments
+  directory: string;
+  environment: Record<string, string>; // on top of the app's own
+  log: string; // stdout and stderr
+}
+
 // Builds Docket.app when missing or stale, for the server on this port, and returns its executable. Throws when
 // it cannot be built.
 export async function installDesktopApp(home: string, port: number): Promise<string> {
   const place = appPlace(home);
   const executable = join(place.bundle, 'Contents', 'MacOS', EXECUTABLE);
-  const stamp = join(home, 'desktop-app.sha256'); // outside the bundle, which its signature seals
-  const plist = infoPlist(place, `http://localhost:${port}`);
+  const stamp = appStamp(home);
+  const plist = infoPlist(place, hostedServer(home, port), stamp);
   const hash = sourceHash(plist);
   if (existsSync(executable) && readOrNull(stamp) === hash) return executable;
   rmSync(stamp, { force: true });
@@ -53,39 +67,51 @@ export function appPlace(home: string): AppPlace {
   return { bundle: join(home, 'Docket.app'), identifier, name: `Docket (${basename(home)})` };
 }
 
+// What the app was built from, written once it is whole: a running app that reads another one starts again.
+// Outside the bundle, which its signature seals.
+export function appStamp(home: string): string {
+  return join(home, 'desktop-app.sha256');
+}
+
+// A server like this one: same code, same home and port, same stand-ins for the tools it drives (a demo keeps
+// away from GitHub and from real agents however its server is started).
+export function hostedServer(home: string, port: number): HostedServer {
+  const { argv, cwd } = serverCommand(home);
+  const kept = Object.entries(process.env).flatMap(([name, value]): [string, string][] =>
+    value !== undefined && (name.startsWith('DOCKET_') || name === 'CLAUDE_CONFIG_DIR') ? [[name, value]] : [],
+  );
+  const environment = { ...Object.fromEntries(kept), DOCKET_HOME: home, DOCKET_PORT: String(port) };
+  return {
+    url: `http://localhost:${port}`,
+    command: argv,
+    directory: cwd,
+    environment: Object.fromEntries(Object.entries(environment).sort(([a], [b]) => a.localeCompare(b))),
+    log: serverLog(home),
+  };
+}
+
 // The command that compiles the executable of Docket.app, here or for the binary to carry it.
 export function compileCommand(executable: string): string[] {
   return ['swiftc', '-O', '-swift-version', '5', ...SOURCES, '-o', executable];
 }
 
-// What macOS reads of the app, and the server its window opens on. A background app by default: the notifier
-// shows no Dock icon, the window gives itself one.
-export function infoPlist(place: AppPlace, serverUrl: string): string {
-  const entries: [string, string][] = [
-    ['CFBundleIdentifier', place.identifier],
-    ['CFBundleName', place.name],
-    ['CFBundleDisplayName', place.name],
-    ['CFBundleExecutable', EXECUTABLE],
-    ['CFBundleIconFile', 'AppIcon'],
-    ['CFBundlePackageType', 'APPL'],
-    ['CFBundleShortVersionString', '1.0'],
-    ['CFBundleVersion', '1'],
-    ['NSMicrophoneUsageDescription', 'Docket listens to your voice while you dictate a ticket.'],
-    ['DocketServerURL', serverUrl],
-  ];
-  const lines = entries.map(([key, value]) => `    <key>${key}</key>\n    <string>${escapeXml(value)}</string>`);
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
-    '<plist version="1.0">',
-    '  <dict>',
-    ...lines,
-    '    <key>LSUIElement</key>',
-    '    <true/>',
-    '  </dict>',
-    '</plist>',
-    '',
-  ].join('\n');
+// What macOS reads of the app, and what the app reads of its server. A background app: it lives in the menu bar,
+// the notifier shows no Dock icon, and the window gives itself one while it is open.
+export function infoPlist(place: AppPlace, server: HostedServer, stamp: string): string {
+  return plistXml({
+    CFBundleIdentifier: place.identifier,
+    CFBundleName: place.name,
+    CFBundleDisplayName: place.name,
+    CFBundleExecutable: EXECUTABLE,
+    CFBundleIconFile: 'AppIcon',
+    CFBundlePackageType: 'APPL',
+    CFBundleShortVersionString: '1.0',
+    CFBundleVersion: '1',
+    NSMicrophoneUsageDescription: 'Docket listens to your voice while you dictate a ticket.',
+    DocketServer: { ...server },
+    DocketAppStamp: stamp,
+    LSUIElement: true,
+  });
 }
 
 async function build(bundle: string, executable: string, plist: string): Promise<void> {
@@ -131,8 +157,4 @@ function readOrNull(path: string): string | null {
   } catch {
     return null;
   }
-}
-
-function escapeXml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

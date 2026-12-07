@@ -990,6 +990,10 @@ describe('HTTP API', () => {
     expect(await api('GET', '/api/update')).toBeNull();
   });
 
+  test('tells Docket.app which process it is and where it stands with main', async () => {
+    expect(await api('GET', '/api/health')).toMatchObject({ ok: true, pid: process.pid, update: null });
+  });
+
   test('lists activity, newest first', async () => {
     const activity = await api<{ title: string; ticketTitle: string }[]>('GET', '/api/activity?limit=2&app=storm');
     expect(activity).toHaveLength(2);

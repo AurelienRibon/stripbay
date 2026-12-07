@@ -361,10 +361,11 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'service',
     usage: ['docket service install|uninstall|status [--label <label>]'],
-    about: 'Run the server as a macOS LaunchAgent: up after login, restarted if it stops (opt-in).',
+    about: 'Open Docket.app at login, in the menu bar, where it keeps the server running (macOS, opt-in).',
     notes: [
-      'install writes ~/Library/LaunchAgents/<label>.plist (default dev.docket.server) and loads it.',
-      'It keeps DOCKET_HOME and DOCKET_PORT when they are set, and logs to $DOCKET_HOME/server.log.',
+      'install writes ~/Library/LaunchAgents/<label>.plist (default dev.docket.app), which launchd reads at the',
+      'next login, and opens Docket.app in the menu bar now. The app starts the server when none answers, and',
+      'again if it is gone; quitting it from the menu bar stops the server.',
     ],
   },
   {

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { appPlace, infoPlist, installDesktopApp, installedApp } from '../src/desktop/app';
+import { appPlace, appStamp, hostedServer, infoPlist, installDesktopApp, installedApp } from '../src/desktop/app';
 import { run } from '../src/update/run';
 import { tempDir } from './helpers';
 
@@ -28,15 +28,44 @@ describe('Docket.app', () => {
     expect(appPlace(join(tempDir(), 'other')).identifier).not.toBe(place.identifier);
   });
 
-  test('names the server its window opens on, and stays a background app for the notifier', () => {
-    const plist = infoPlist(
-      { bundle: '/x/Docket.app', identifier: 'dev.docket.notifier', name: 'A & B' },
-      'http://localhost:7900',
-    );
-    expect(plist).toContain('<key>DocketServerURL</key>\n    <string>http://localhost:7900</string>');
+  test('names the server it hosts and how to start it, and stays a background app', () => {
+    const server = {
+      url: 'http://localhost:7900',
+      command: ['/bin/bun', '--no-env-file', '/repo/src/server/main.ts'],
+      directory: '/repo',
+      environment: { DOCKET_HOME: '/data', DOCKET_PORT: '7900' },
+      log: '/data/server.log',
+    };
+    const place = { bundle: '/x/Docket.app', identifier: 'dev.docket.notifier', name: 'A & B' };
+    const plist = infoPlist(place, server, '/data/desktop-app.sha256');
+    expect(plist).toContain('<key>url</key>\n      <string>http://localhost:7900</string>');
+    expect(plist).toContain('<array>\n        <string>/bin/bun</string>\n        <string>--no-env-file</string>');
+    expect(plist).toContain('<key>DOCKET_PORT</key>\n        <string>7900</string>');
+    expect(plist).toContain('<key>DocketAppStamp</key>\n    <string>/data/desktop-app.sha256</string>');
     expect(plist).toContain('<string>A &amp; B</string>');
     expect(plist).toContain('<key>NSMicrophoneUsageDescription</key>');
     expect(plist).toContain('<key>LSUIElement</key>\n    <true/>');
+  });
+
+  test('hosts a server like the one that builds it: its home, its port, its stand-ins for the tools', () => {
+    const before = { ...process.env };
+    Object.assign(process.env, { DOCKET_GH: '/demo/gh.ts', CLAUDE_CONFIG_DIR: '/demo/claude', DOCKET_PORT: '1' });
+    try {
+      const server = hostedServer('/data', 7900);
+      expect(server.url).toBe('http://localhost:7900');
+      expect(server.log).toBe('/data/server.log');
+      expect(server.environment).toMatchObject({
+        CLAUDE_CONFIG_DIR: '/demo/claude',
+        DOCKET_GH: '/demo/gh.ts',
+        DOCKET_HOME: '/data',
+        DOCKET_PORT: '7900',
+      });
+      expect(Object.keys(server.environment)).toEqual(Object.keys(server.environment).sort());
+      expect(Object.keys(server.environment).every((name) => /^(DOCKET_|CLAUDE_CONFIG_DIR$)/.test(name))).toBe(true);
+    } finally {
+      for (const name of Object.keys(process.env)) if (!(name in before)) delete process.env[name];
+      Object.assign(process.env, before);
+    }
   });
 
   test('is what docket open uses once its executable is there', () => {
@@ -63,6 +92,7 @@ describe('Docket.app', () => {
         expect(statSync(executable).mtimeMs).toBe(built);
         await installDesktopApp(home, 7901);
         expect(await Bun.file(join(home, 'Docket.app', 'Contents', 'Info.plist')).text()).toContain('localhost:7901');
+        expect(existsSync(appStamp(home))).toBe(true);
       } finally {
         await run([LSREGISTER, '-u', join(home, 'Docket.app')], home);
       }

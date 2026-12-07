@@ -66,7 +66,7 @@ docket doctor     # what else the machine needs: Claude Code, gh
 | `docket serve [--port n]`                                        | Run the web UI and API (port 7878 or `$DOCKET_PORT`)  |
 | `docket open [<id>\|<app>]`                                      | Open the UI in Docket.app, starting the server if off |
 | `docket shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser         |
-| `docket service install\|uninstall\|status [--label <l>]`        | Keep the server running with launchd (macOS, opt-in)  |
+| `docket service install\|uninstall\|status [--label <l>]`        | Open Docket.app at login, in the menu bar (opt-in)    |
 | `docket doctor [--json]`                                         | Check what Docket needs, each problem with its fix    |
 
 `docket shot` uses `$DOCKET_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
@@ -235,10 +235,9 @@ back needs one, Cancel and close takes it as the reason.
 
 ## Keep the UI up
 
-`docket service install` registers the server as a macOS LaunchAgent (`~/Library/LaunchAgents/dev.docket.server.plist`):
-it starts at login and launchd restarts it if it stops. It keeps `DOCKET_HOME` and `DOCKET_PORT` when they are set and
-logs to `$DOCKET_HOME/server.log`. Stop a server started by `docket open` first, install refuses a busy port.
-`docket service status` tells whether it is loaded and answering, `docket service uninstall` removes it.
+On macOS, Docket.app lives in the menu bar and keeps the server running (below). `docket service install` opens it at
+login, in the menu bar only (`~/Library/LaunchAgents/dev.docket.app.plist`). `docket service status` tells whether it
+is installed, running and answering, `docket service uninstall` removes it.
 
 On macOS the server posts a notification when an agent asks a question, makes a request, hands a ticket over for review or
 answers on a ticket you approved, so the tab does not have to be watched. A ticket of a private app is named by its id only. `DOCKET_NOTIFY=off` turns it off.
@@ -248,14 +247,32 @@ tools they go through Script Editor, and a click opens Script Editor.
 
 ### Docket.app
 
-Docket.app is also Docket in a window of its own: the UI of the server in a WKWebView, the WebKit of Safari. It has its
-icon in the Dock and in Cmd-Tab, with the number of tickets that need you as its badge, and `docket open` shows its page
-there once the app is built (the browser before). Links to other sites open in your browser; dictation, attachments,
-downloads, zoom and back and forward work as in a tab. Closing the window keeps the app: its Dock icon brings it back.
-Quitting it leaves the server running, it only shows its pages: notifications still come, and a click on one opens it again.
-Open in Browser, in the menu of the Dock icon (right click) and in View, shows the same page in your browser. The window
-loads the server, it carries no UI of its own, so a merged change of the UI reaches it like a tab. The app is built
-again when its sources change; a running window keeps its old code until you quit it.
+Docket.app is Docket as a Mac app: an icon in the menu bar that hosts the server, and the UI in a window of its own.
+
+```
+ launched from Spotlight, the Dock, docket open ──▶ menu bar icon + server + window
+ launched at login (docket service install)     ──▶ menu bar icon + server
+ Cmd-Q, or Quit on the Dock icon                ──▶ the window and its Dock icon go, the rest stays
+ Quit Docket and Its Server, in the menu bar    ──▶ everything stops
+```
+
+- **The server.** The app starts one when none answers on the port, starts it again within seconds if it is gone, and
+  stops it when you quit from the menu bar. One already running (`docket serve`, `docket open`) is taken as it is. The
+  app starts the server the way the one that built it was started: same code, home, port and `DOCKET_*` settings.
+  macOS keeps treating that server as a program of its own, so what you allowed it and its agents (folders,
+  automation) is not asked again under the name of the app.
+- **The menu bar icon** tells how the server is doing: its dot blinks while the server starts or updates itself, a `!`
+  marks an update that is blocked or failed (the menu says why), a `×` on a dimmed icon a server that does not
+  answer.
+- **The window** is the UI of the server in a WKWebView, the WebKit of Safari. While it is open Docket has its icon
+  in the Dock and in Cmd-Tab, with the number of tickets that need you as its badge. `docket open` shows its page
+  there once the app is built (the browser before). Links to other sites open in your browser; dictation,
+  attachments, downloads, zoom and back and forward work as in a tab. Closing the window keeps its page for the next
+  time; Cmd-Q drops it. Open in Browser, in the menus of the menu bar icon and of the Dock icon and in View, shows
+  the same page in your browser. The window loads the server, it carries no UI of its own, so a merged change of the
+  UI reaches it like a tab.
+- The app is built again when its sources change, and the one in the menu bar starts again by itself on the new
+  build, as soon as no page is left open in it (after Cmd-Q). The server keeps running meanwhile.
 
 A Docket home other than `~/.docket` (a demo, a preview) keeps its own app inside the home, named after it, under an
 identifier of its own: `bun scripts/preview.ts <name>` prints the command that opens it.
@@ -318,7 +335,7 @@ $DOCKET_HOME (default ~/.docket)
 ├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
 ├── pins/<app>/<file>             copies of the artifacts pinned to the page of an app, under their own name
 ├── backups/docket-<date>.db      daily snapshots of docket.db, the 7 most recent
-├── server.log                    output of the server started by `docket open`
+├── server.log                    output of the server started by Docket.app or `docket open`
 ├── desktop-app.sha256            what Docket.app was built from, the app is in ~/Applications
 ├── chat/                         where the agent of the chat runs: `session` names its conversation, `files/`
 │                                 holds what you attached to it

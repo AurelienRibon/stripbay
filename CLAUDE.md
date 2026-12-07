@@ -47,6 +47,6 @@ Only when the server does not follow main (`null`, or no answer), do it by hand 
 1. `git pull --ff-only`. If the main checkout is dirty or not on `main`, do not force it: tell the user.
 2. `bun install` (root and `web/`) if dependencies changed.
 3. `bun run build:web` if `web/` changed (the server serves `web/dist`).
-4. Restart the server if `src/` changed. `docket service status` says whether a LaunchAgent runs it: if so
-   `launchctl kickstart -k gui/$(id -u)/dev.docket.server`, otherwise kill the process listening on 7878 and
-   run `nohup docket serve >> ~/.docket/server.log 2>&1 &`.
+4. Restart the server if `src/` changed: kill the process listening on 7878. Docket.app, when it is in the menu
+   bar (`docket service status`), starts it again within seconds; otherwise run
+   `nohup docket serve >> ~/.docket/server.log 2>&1 &`.

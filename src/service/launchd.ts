@@ -1,59 +1,23 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DocketError } from '../core/errors';
+import { plistXml } from './plist';
 
-// The label `docket service install` gives the server's job by default.
-export const SERVER_LABEL = 'dev.docket.server';
+// The label `docket service install` gives the job that opens Docket.app at login.
+export const LOGIN_LABEL = 'dev.docket.app';
 
-// A per-user macOS LaunchAgent, managed with launchctl in the gui/<uid> domain.
-export interface LaunchAgent {
+// A per-user macOS LaunchAgent that runs once at login: launchd reads it from ~/Library/LaunchAgents.
+export interface LoginAgent {
   label: string;
   program: string[]; // absolute executable, then its arguments
-  workingDirectory: string;
-  logPath: string; // stdout and stderr
-  env: Record<string, string>;
 }
 
-// Started at login, restarted whenever it exits.
-export function plistXml(agent: LaunchAgent): string {
-  const env = Object.entries(agent.env).map(
-    ([key, value]) => `      ${tag('key', key)}\n      ${tag('string', value)}`,
-  );
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-  <dict>
-    <key>Label</key>
-    ${tag('string', agent.label)}
-    <key>ProgramArguments</key>
-    <array>
-${agent.program.map((arg) => `      ${tag('string', arg)}`).join('\n')}
-    </array>
-    <key>WorkingDirectory</key>
-    ${tag('string', agent.workingDirectory)}
-    <key>EnvironmentVariables</key>
-    <dict>
-${env.join('\n')}
-    </dict>
-    <key>RunAtLoad</key>
-    <true/>
-    <key>KeepAlive</key>
-    <true/>
-    <key>StandardOutPath</key>
-    ${tag('string', agent.logPath)}
-    <key>StandardErrorPath</key>
-    ${tag('string', agent.logPath)}
-  </dict>
-</plist>
-`;
+export function loginAgentPlist(agent: LoginAgent): string {
+  return plistXml({ Label: agent.label, ProgramArguments: agent.program, RunAtLoad: true });
 }
 
 export function plistPath(label: string): string {
   return join(homedir(), 'Library/LaunchAgents', `${label}.plist`);
-}
-
-export function bootstrap(path: string): void {
-  launchctl('bootstrap', domain(), path);
 }
 
 export function bootout(label: string): void {
@@ -84,9 +48,4 @@ function launchctl(...args: string[]): void {
 function domain(): string {
   if (!process.getuid) throw new DocketError('invalid', 'docket service needs macOS');
   return `gui/${process.getuid()}`;
-}
-
-function tag(name: string, value: string): string {
-  const escaped = value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  return `<${name}>${escaped}</${name}>`;
 }

@@ -11,7 +11,12 @@ type BriefsRequest = BunRequest<'/api/apps/:key/briefs'>;
 
 export function appRoutes(ctx: ServerContext) {
   return {
-    '/api/health': { GET: guarded(ctx, () => json({ ok: true, version: pkg.version })) },
+    // What Docket.app shows in the menu bar, and the process it stops when it quits.
+    '/api/health': {
+      GET: guarded(ctx, () =>
+        json({ ok: true, version: pkg.version, pid: process.pid, update: ctx.updater?.status() ?? null }),
+      ),
+    },
     '/api/apps': {
       GET: guarded(ctx, () => json(listAppsWithCounts(ctx.store, workingByApp(ctx.store, ctx.live())))),
       POST: guarded(ctx, async (req) => json(createApp(ctx.store, parseNewApp(await req.json())), 201)),
