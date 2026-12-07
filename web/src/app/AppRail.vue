@@ -28,7 +28,7 @@ const activityHead = useId();
   <aside class="rail" :aria-label="`About ${app.name}`">
     <PinShelf :app="app" railed />
     <Transition :css="false" @enter="growIn" @leave="shrinkOut">
-      <ClosedHistory v-if="closedAny" :tickets="tickets" />
+      <ClosedHistory v-if="closedAny" :app-key="app.key" :tickets="tickets" />
     </Transition>
     <Transition name="activity">
       <section v-if="journal.length" class="activity" :aria-labelledby="activityHead">

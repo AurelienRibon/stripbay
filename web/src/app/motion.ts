@@ -8,6 +8,7 @@ import { MS } from './glide';
 
 const EASE = 'cubic-bezier(0.45, 0, 0.2, 1)';
 const SETTLE_MS = 200;
+const RISE_STAGGER_MS = 4;
 
 export function growIn(el: Element, done: () => void): void {
   const box = el.getBoundingClientRect();
@@ -53,6 +54,20 @@ export function settleIn(el: HTMLElement): void {
       easing: 'cubic-bezier(0.16, 1, 0.3, 1)', // --ease-out
     },
   );
+}
+
+// Parts of a chart drawn anew rise from under their baseline (they sit in a clipping box), one after the other.
+export function riseIn(parts: Element[]): void {
+  if (still()) return;
+  parts.forEach((part, index) => {
+    const to = getComputedStyle(part).transform;
+    part.animate([{ transform: 'translateY(100%)' }, { transform: to }], {
+      duration: MS.open,
+      delay: index * RISE_STAGGER_MS,
+      easing: EASE,
+      fill: 'backwards',
+    });
+  });
 }
 
 function inSight(box: DOMRect): boolean {
