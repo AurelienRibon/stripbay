@@ -5,7 +5,7 @@ import type { BranchNamer } from '../core/branch-name';
 import { withoutChatSession, type ChatAgent } from '../core/chat';
 import { docketPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
-import { recordJournal } from '../core/docket-journal';
+import { failureDetail, recordJournal } from '../core/docket-journal';
 import type { Doctor } from '../core/doctor';
 import type { CallExplainer } from '../core/explain';
 import { macFinder, type Finder } from '../core/finder';
@@ -45,6 +45,7 @@ import { hookRoutes } from './hooks';
 import { errorResponse, type ServerContext } from './http';
 import { watchListeners } from './listeners';
 import { journaledNotifier, notifyHandovers, systemNotifier, type Notifier } from './notify';
+import { takeOwnerShellEnv } from './owner-shell';
 import { pinRoutes } from './pins';
 import { prRoutes, startPrSync, SYNC_EVERY_MS } from './prs';
 import { ROOT } from './spawn';
@@ -251,6 +252,10 @@ if (import.meta.main) {
 
 // The server of the owner, with all it reaches on this machine: Claude Code, gh, Terminal, notifications.
 export async function startDocket(store: Store, port: number): Promise<RunningServer> {
+  await takeOwnerShellEnv().catch((error: unknown) => {
+    const title = 'Could not read the PATH of your shell: agents may not find docket, bun or gh';
+    recordJournal(store, { source: 'server', kind: 'problem', title, detail: failureDetail(error) });
+  });
   const url = `http://127.0.0.1:${port}`;
   return startServer({
     store,

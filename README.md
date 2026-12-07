@@ -259,6 +259,8 @@ Docket.app is Docket as a Mac app: an icon in the menu bar that hosts the server
 - **The server.** The app starts one when none answers on the port, starts it again within seconds if it is gone, and
   stops it when you quit from the menu bar. One already running (`docket serve`, `docket open`) is taken as it is. The
   app starts the server the way the one that built it was started: same code, home, port and `DOCKET_*` settings.
+  macOS gives an app a bare environment, so a server started outside a shell takes the `PATH` and the locale of
+  your interactive shell: the agents it launches find `docket`, `bun` and `gh` as in your terminal.
   macOS keeps treating that server as a program of its own, so what you allowed it and its agents (folders,
   automation) is not asked again under the name of the app.
 - **The menu bar icon** tells how the server is doing: its dot blinks while the server starts or updates itself, a `!`
