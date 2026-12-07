@@ -30,8 +30,8 @@ function inMinutes(minutes: number): string {
 
 function scheduledStore() {
   const store = testStore();
-  updateApp(store, 'stoic', { paths: [tempDir()] });
-  const { id } = createTicket(store, { app: 'stoic', title: 'Check the T+1 decoding' }, USER);
+  updateApp(store, 'storm', { paths: [tempDir()] });
+  const { id } = createTicket(store, { app: 'storm', title: 'Check the T+1 decoding' }, USER);
   finishRewrite(store, id);
   return { store, id };
 }
@@ -110,7 +110,7 @@ describe('schedule', () => {
     scheduleTicket(store, id, { startAt, agent: SONNET }, USER);
     expect(dueAgents(store)).toEqual([]);
     expect(nextStartAt(store)).toBe(startAt);
-    expect(findNext(store, 'stoic')).toBeNull();
+    expect(findNext(store, 'storm')).toBeNull();
     expect(dueAgents(store, inMinutes(3))).toEqual([{ ticketId: id, agent: SONNET, startAt }]);
     expect(nextStartAt(store, inMinutes(3))).toBeNull();
   });

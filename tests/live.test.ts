@@ -57,7 +57,7 @@ function apiError(text: string, fields: object = {}): object {
 describe('live sessions', () => {
   test('only keep well-formed files of running processes', () => {
     const dir = tempDir();
-    sessionFile(dir, process.pid, { sessionId: 'alive', name: 'stoic - glitch' });
+    sessionFile(dir, process.pid, { sessionId: 'alive', name: 'storm - glitch' });
     sessionFile(dir, 99_999_999, { sessionId: 'dead' });
     writeFileSync(join(dir, 'sessions', '1.json'), '{not json');
     writeFileSync(join(dir, 'sessions', '2.json'), JSON.stringify({ pid: 'x' }));
@@ -65,7 +65,7 @@ describe('live sessions', () => {
     expect([...live.keys()]).toEqual(['alive']);
     expect(live.get('alive')).toMatchObject({
       pid: process.pid,
-      name: 'stoic - glitch',
+      name: 'storm - glitch',
       status: 'idle',
       jobId: null,
       setup: null,
@@ -87,16 +87,16 @@ describe('live sessions', () => {
   test('fill TicketSession.live and list the tickets of each running session', () => {
     const store = testStore();
     const dir = tempDir();
-    sessionFile(dir, process.pid, { sessionId: 's1', name: 'stoic - glitch', status: 'busy', jobId: 'job1' });
+    sessionFile(dir, process.pid, { sessionId: 's1', name: 'storm - glitch', status: 'busy', jobId: 'job1' });
     const live = readLive(dir);
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s1'));
     addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s2'));
     const sessions = getTicketDetail(store, id, live).sessions;
     expect(sessions.find((session) => session.sessionId === 's1')?.live).toEqual({
       pid: process.pid,
       status: 'busy',
-      name: 'stoic - glitch',
+      name: 'storm - glitch',
       jobId: 'job1',
       setup: null,
       context: null,
@@ -108,7 +108,7 @@ describe('live sessions', () => {
 
   test('say in the ticket text that a running session stopped on an API error', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s1'));
     const failed = { message: 'API Error: 500', at: '2026-11-13T09:48:16.521Z' };
     const live = liveMap({ sessionId: 's1', status: 'shell', apiError: failed });
@@ -118,7 +118,7 @@ describe('live sessions', () => {
 
   test('read the model and effort of the last answer of the main conversation', () => {
     const dir = tempDir();
-    const cwd = '/Users/me/stoic/.claude/worktrees/dock-1';
+    const cwd = '/Users/me/storm/.claude/worktrees/dock-1';
     sessionFile(dir, process.pid, { sessionId: 's1', cwd });
     transcript(dir, cwd, 's1', [
       answer('claude-opus-5-5', 'xhigh'),

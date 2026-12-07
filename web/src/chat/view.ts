@@ -6,7 +6,7 @@ import { apps } from '../composables/apps';
 // What the owner has on screen, as the agent of the chat is told with each message.
 export interface SeenView {
   view: ChatView;
-  label: string; // "STOIC-69", "STOIC", "Overview"
+  label: string; // "STORM-69", "STORM", "Overview"
 }
 
 const PAGE_LABELS: Record<Exclude<ChatPage, 'app' | 'ticket'>, string> = {

@@ -19,7 +19,7 @@ describe('reveal in the Finder', () => {
     await revealArtifact(store, finder, report.id);
     const [revealed = ''] = finder.revealed;
     expect(finder.revealed).toHaveLength(1);
-    expect(dirname(revealed)).toBe(join(store.home, 'artifacts', 'STOIC-1'));
+    expect(dirname(revealed)).toBe(join(store.home, 'artifacts', 'STORM-1'));
     expect(revealed).toEndWith('report.html');
     expect(readFileSync(revealed, 'utf8')).toBe('<h1>Benchmark</h1>');
   });
@@ -33,7 +33,7 @@ describe('reveal in the Finder', () => {
       'Docket shows no file in the Finder on this machine',
     );
     await expect(revealArtifact(store, finder, 999)).rejects.toThrow('Artifact 999 not found');
-    rmSync(join(store.home, 'artifacts', 'STOIC-1'), { recursive: true });
+    rmSync(join(store.home, 'artifacts', 'STORM-1'), { recursive: true });
     await expect(revealArtifact(store, finder, report.id)).rejects.toThrow(`Artifact ${report.id} has no file left`);
     expect(finder.revealed).toEqual([]);
   });
@@ -44,21 +44,21 @@ describe('reveal in the Finder', () => {
     const { report, link } = evidence(store);
     const pinnedReport = pinArtifact(store, report.id);
     const pinnedLink = pinArtifact(store, link.id);
-    deleteTicket(store, 'STOIC-1');
+    deleteTicket(store, 'STORM-1');
     await revealPin(store, finder, pinnedReport.id);
-    expect(finder.revealed).toEqual([join(store.home, 'pins', 'stoic', 'report.html')]);
+    expect(finder.revealed).toEqual([join(store.home, 'pins', 'storm', 'report.html')]);
     await expect(revealPin(store, finder, pinnedLink.id)).rejects.toThrow('is a link');
   });
 });
 
-// A report and a link, attached to STOIC-1.
+// A report and a link, attached to STORM-1.
 function evidence(store: Store): { report: Artifact; link: Artifact } {
-  createTicket(store, { app: 'stoic', title: 'Benchmark' }, USER);
+  createTicket(store, { app: 'storm', title: 'Benchmark' }, USER);
   const attachments: Attachment[] = [
     { type: 'bytes', name: 'report.html', data: new TextEncoder().encode('<h1>Benchmark</h1>'), caption: '' },
-    { type: 'link', url: 'https://github.com/acme/stoic/pull/7', label: 'PR' },
+    { type: 'link', url: 'https://github.com/acme/storm/pull/7', label: 'PR' },
   ];
-  const entry = addEntry(store, 'STOIC-1', { kind: 'progress', title: 'Evidence', attachments }, USER);
+  const entry = addEntry(store, 'STORM-1', { kind: 'progress', title: 'Evidence', attachments }, USER);
   const [report, link] = entry.artifacts;
   if (!report || !link) throw new Error('Nothing attached');
   return { report, link };

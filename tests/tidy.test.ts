@@ -17,9 +17,9 @@ import { agent, fakePrHost, liveMap, NO_LIVE, tempDir, testStore, type FakePrHos
 import { commitAsync, gitAsync, repos } from './repos';
 
 const AGENT = agent('s1');
-const GITHUB = 'https://github.com/acme/stoic';
+const GITHUB = 'https://github.com/acme/storm';
 const PR = `${GITHUB}/pull/1`;
-const BRANCH = 'stoic-1-chart';
+const BRANCH = 'storm-1-chart';
 
 interface Workshop {
   store: Store;
@@ -45,10 +45,10 @@ async function workshop(): Promise<Workshop> {
   await gitAsync(worktree, 'push', '--quiet', 'origin', BRANCH);
 
   const store = testStore();
-  updateApp(store, 'stoic', { paths: [checkout] });
+  updateApp(store, 'storm', { paths: [checkout] });
   const host = fakePrHost();
   host.set(PR, { head, headBranch: BRANCH });
-  const { id } = createTicket(store, { app: 'stoic', title: 'Chart' }, USER);
+  const { id } = createTicket(store, { app: 'storm', title: 'Chart' }, USER);
   claimTicket(store, id, AGENT, NO_LIVE);
   writeTx(store, () => linkPr(store, id, PR, AGENT, nowIso()));
   addEntry(store, id, { kind: 'summary', title: 'Done' }, AGENT);
@@ -201,7 +201,7 @@ describe.concurrent('tidying up after a pull request', () => {
     const sitting = liveMap({ sessionId: 'terminal', cwd: shop.worktree, status: 'idle' });
     for (let n = 2; n <= 8; n++) {
       const url = `${GITHUB}/pull/${n}`;
-      shop.host.set(url, { state: 'merged', headBranch: `stoic-1-other-${n}` });
+      shop.host.set(url, { state: 'merged', headBranch: `storm-1-other-${n}` });
       writeTx(shop.store, () => linkPr(shop.store, shop.id, url, AGENT, nowIso()));
     }
     await syncPrs(

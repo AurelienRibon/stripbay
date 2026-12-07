@@ -13,15 +13,15 @@ import { AFTERWORD_MS } from '../src/cli/listen';
 import { CLEANUP_EVERY_MS } from '../src/server/cleanup';
 import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
 
-const PR = 'https://github.com/acme/stoic/pull/1';
+const PR = 'https://github.com/acme/storm/pull/1';
 const MINUTE = 60_000;
 
 // A ticket with the agent Docket launched on it, the session s1.
 async function launched(): Promise<{ store: Store; launcher: FakeLauncher; id: string }> {
   const store = testStore();
-  updateApp(store, 'stoic', { paths: [tempDir()] });
+  updateApp(store, 'storm', { paths: [tempDir()] });
   const launcher = fakeLauncher();
-  const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart' }, USER);
+  const { id } = createTicket(store, { app: 'storm', title: 'Fix the chart' }, USER);
   await launchAgent(store, launcher, id, { model: 'claude-opus-5-5', effort: 'high' }, () => NO_LIVE);
   return { store, launcher, id };
 }
@@ -83,7 +83,7 @@ describe('a session Docket launched', () => {
 
   test('stays while another ticket it worked on is open', async () => {
     const { store, id } = await launched();
-    const other = createTicket(store, { app: 'stoic', title: 'Fix the legend' }, USER);
+    const other = createTicket(store, { app: 'storm', title: 'Fix the legend' }, USER);
     claimTicket(store, other.id, agent('s1'), NO_LIVE);
     setStatus(store, id, 'done', USER);
     expect(finishedSessions(store, NO_LIVE, inAWhile())).toEqual([]);
@@ -103,7 +103,7 @@ describe('a session Docket launched', () => {
 
   test('is removed from Claude Code once, a session the owner started never', async () => {
     const { store, launcher, id } = await launched();
-    const mine = createTicket(store, { app: 'stoic', title: 'Fix the legend' }, USER);
+    const mine = createTicket(store, { app: 'storm', title: 'Fix the legend' }, USER);
     claimTicket(store, mine.id, agent('mine'), NO_LIVE);
     for (const ticket of [id, mine.id]) setStatus(store, ticket, 'done', USER);
     backdateEvents(store);

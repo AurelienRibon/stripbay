@@ -175,12 +175,12 @@ const PLACEHOLDER = [
   'You may deploy to staging with bun run deploy:staging.',
 ].join('\n');
 
-// What the server keeps of a prefix: "stoic " gives STOIC.
+// What the server keeps of a prefix: "storm " gives STORM.
 function plainPrefix(value: string): string {
   return value.trim().toUpperCase();
 }
 
-// The first word, in capitals: "Stoic mobile" gives STOIC.
+// The first word, in capitals: "Storm mobile" gives STORM.
 function prefixOf(name: string): string {
   const word = plain(name).split(/\s+/).find(Boolean) ?? '';
   return word
@@ -215,12 +215,12 @@ function plain(text: string): string {
         <div :class="['panel', { away: tab !== 'general' }]" :inert="tab !== 'general'">
           <label class="row">
             <span class="label">Name</span>
-            <input ref="nameField" v-model="name" class="field" placeholder="Stoic" />
+            <input ref="nameField" v-model="name" class="field" placeholder="Storm" />
           </label>
 
           <label class="row">
             <span class="label">Ticket prefix</span>
-            <input v-model="prefix" class="field mono" placeholder="STOIC" />
+            <input v-model="prefix" class="field mono" placeholder="STORM" />
             <template v-if="key">
               <span v-if="renamedIds" class="hint">
                 Tickets become <code>{{ renamedIds.to }}-1</code>, <code>{{ renamedIds.to }}-2</code>…, their
@@ -258,7 +258,7 @@ function plain(text: string): string {
 
           <label class="row">
             <span class="label">Directories</span>
-            <textarea v-model="paths" class="field mono paths" rows="2" placeholder="~/Dev/stoic" />
+            <textarea v-model="paths" class="field mono paths" rows="2" placeholder="~/Dev/storm" />
             <span class="hint">One per line. Agents working inside them file tickets to this app.</span>
           </label>
 

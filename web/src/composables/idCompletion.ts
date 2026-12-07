@@ -22,7 +22,7 @@ import { visibleApps } from './privacy';
 
 // One way to complete what is typed.
 export interface IdOption {
-  text: string; // what it writes: "STOIC-", then "STOIC-12"
+  text: string; // what it writes: "STORM-", then "STORM-12"
   app: AppWithCounts;
   ticket?: TicketBrief; // the ticket it names, once the prefix is written
 }

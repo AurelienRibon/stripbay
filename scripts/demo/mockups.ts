@@ -11,17 +11,17 @@ const BASE = `<meta charset="utf-8"><style>
 </style>`;
 
 export const MOCKUPS = {
-  'stoic-chart-before.png': { size: '390,844', html: stoicChart(true) },
-  'stoic-chart-after.png': { size: '390,844', html: stoicChart(false) },
-  'stoic-export.png': { size: '390,844', html: stoicExport() },
+  'storm-chart-before.png': { size: '390,844', html: stormChart(true) },
+  'storm-chart-after.png': { size: '390,844', html: stormChart(false) },
+  'storm-export.png': { size: '390,844', html: stormExport() },
   'air-dashboard.png': { size: '1440,900', html: airDashboard() },
   'air-anomaly.png': { size: '1200,640', html: airAnomaly() },
   'card-scanner.png': { size: '960,640', html: cardScanner() },
-  'loto-stats.png': { size: '1280,800', html: lotoStats() },
-  'art-checkout.png': { size: '1280,760', html: artCheckout() },
+  'luck-stats.png': { size: '1280,800', html: luckStats() },
+  'craft-checkout.png': { size: '1280,760', html: craftCheckout() },
 } satisfies Record<string, Mockup>;
 
-function stoicChart(glitch: boolean): string {
+function stormChart(glitch: boolean): string {
   const points = [62, 48, 70, 55, 78, 66, 84];
   const line = points.map((value, index) => `${20 + index * 52},${230 - value * 2}`).join(' ');
   const ghost = glitch
@@ -52,7 +52,7 @@ function stoicChart(glitch: boolean): string {
   </div></body>`;
 }
 
-function stoicExport(): string {
+function stormExport(): string {
   const option = (title: string, detail: string, checked: boolean) =>
     `<div class="row" style="background:#fff;border-radius:14px;padding:14px 16px;margin-top:10px;box-shadow:0 1px 3px #0001">
       <span style="width:20px;height:20px;border-radius:50%;border:2px solid ${checked ? '#7c6cf2' : '#ccc'};display:grid;place-items:center">${checked ? '<span style="width:10px;height:10px;border-radius:50%;background:#7c6cf2"></span>' : ''}</span>
@@ -117,7 +117,7 @@ function cardScanner(): string {
     <div style="margin-top:4px;font-size:13px;opacity:.7">Reflets holo détectés sur 38 % de la carte</div></div></body>`;
 }
 
-function lotoStats(): string {
+function luckStats(): string {
   const cells = Array.from({ length: 49 }, (_, index) => {
     const count = 140 + ((index * 37) % 61);
     const heat = (count - 140) / 60;
@@ -128,10 +128,10 @@ function lotoStats(): string {
   <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:10px;max-width:900px">${cells}</div></body>`;
 }
 
-function artCheckout(): string {
+function craftCheckout(): string {
   const line = (label: string, value: string, style = '') =>
     `<div class="row" style="justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee;${style}"><span>${label}</span><span>${value}</span></div>`;
-  return `${BASE}<body style="padding:40px 80px;background:#faf8f5"><b style="font-size:22px;color:#8f6ae8">artizap</b>
+  return `${BASE}<body style="padding:40px 80px;background:#faf8f5"><b style="font-size:22px;color:#8f6ae8">craftly</b>
   <div class="row" style="align-items:flex-start;gap:40px;margin-top:30px">
   <div style="flex:1.4;background:#fff;border-radius:14px;padding:24px;border:1px solid #eee"><h2 style="font-size:20px">Adresse de livraison</h2>
     ${['12 rue des Potiers', '69002 Lyon', 'France'].map((value) => `<div style="margin-top:12px;border:1px solid #ddd;border-radius:8px;padding:12px">${value}</div>`).join('')}</div>

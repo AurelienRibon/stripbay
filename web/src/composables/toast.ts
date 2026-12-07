@@ -20,7 +20,7 @@ export function showToast(message: string, tone: Toast['tone'] = 'info', to?: st
   add({ id: nextId++, message, tone, to });
 }
 
-// "STOIC-8 added": opens the ticket, and replaces the toast already showing for it rather than stacking.
+// "STORM-8 added": opens the ticket, and replaces the toast already showing for it rather than stacking.
 export function showTicketToast(ticketId: string, what: string): void {
   const known = toasts.value.find((toast) => toast.ticketId === ticketId);
   const toast: Toast = { id: known?.id ?? nextId++, message: what, tone: 'info', to: `/t/${ticketId}`, ticketId };

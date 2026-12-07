@@ -3,7 +3,7 @@ import { splitRefs, type RefSources } from '../web/src/lib/refs';
 import { eventLocation, eventOfHash } from '../web/src/ticket/eventAddress';
 
 const PULLS = 'https://github.com/acme/docket/pull';
-const SOURCES: RefSources = { ticketPrefixes: ['DOCK', 'ST', 'STOIC'], pullsUrl: PULLS };
+const SOURCES: RefSources = { ticketPrefixes: ['DOCK', 'ST', 'STORM'], pullsUrl: PULLS };
 
 function refs(text: string, sources: RefSources = SOURCES): string[] {
   return splitRefs(text, sources).flatMap((piece) => (piece.ref ? [piece.text] : []));
@@ -11,12 +11,12 @@ function refs(text: string, sources: RefSources = SOURCES): string[] {
 
 describe('ticket ids in a text', () => {
   test('split the text around each id, nothing lost', () => {
-    const pieces = splitRefs('Comme DOCK-57, puis (STOIC-3).', SOURCES);
+    const pieces = splitRefs('Comme DOCK-57, puis (STORM-3).', SOURCES);
     expect(pieces).toEqual([
       { text: 'Comme ' },
       { text: 'DOCK-57', ref: { kind: 'ticket', href: '/t/DOCK-57' } },
       { text: ', puis (' },
-      { text: 'STOIC-3', ref: { kind: 'ticket', href: '/t/STOIC-3' } },
+      { text: 'STORM-3', ref: { kind: 'ticket', href: '/t/STORM-3' } },
       { text: ').' },
     ]);
     expect(splitRefs('DOCK-1', SOURCES)).toEqual([{ text: 'DOCK-1', ref: { kind: 'ticket', href: '/t/DOCK-1' } }]);
@@ -24,7 +24,7 @@ describe('ticket ids in a text', () => {
 
   test('only carry a known prefix, typed in capitals', () => {
     expect(refs('UTF-8, SHA-256, ISO-8601, dock-12')).toEqual([]);
-    expect(refs('ST-4 and STOIC-12, not STO-1')).toEqual(['ST-4', 'STOIC-12']);
+    expect(refs('ST-4 and STORM-12, not STO-1')).toEqual(['ST-4', 'STORM-12']);
   });
 
   test('stand alone: glued to a word or a dash, they are part of something else', () => {

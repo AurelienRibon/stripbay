@@ -65,7 +65,7 @@ describe('agent standing', () => {
       group: 'ended',
     });
     expect(standingOf(agent(null, [ticket('doing', { claimed: true })]))).toMatchObject({
-      detail: 'gone while it held STOIC-1',
+      detail: 'gone while it held STORM-1',
       trouble: true,
       group: 'attention',
     });
@@ -79,15 +79,15 @@ describe('agent standing', () => {
 describe('agent order', () => {
   test('is by app then name, the agents of no app last, whatever they were last seen', () => {
     const named = (name: string, app: string | null): Agent => ({ ...agent('idle', []), sessionId: name, name, app });
-    const sorted = [named('b', 'stoic'), named('z', null), named('a', 'stoic'), named('c', 'air')].sort(compareAgents);
+    const sorted = [named('b', 'storm'), named('z', null), named('a', 'storm'), named('c', 'air')].sort(compareAgents);
     expect(sorted.map((each) => each.name)).toEqual(['c', 'a', 'b', 'z']);
   });
 });
 
 describe('path tail', () => {
   test('keeps a short path whole and the end of a long one', () => {
-    expect(pathTail('/Users/me/Dev/stoic')).toBe('~/Dev/stoic');
-    expect(pathTail('/Users/me/Dev/stoic/.claude/worktrees/dock-7')).toBe('…/worktrees/dock-7');
+    expect(pathTail('/Users/me/Dev/storm')).toBe('~/Dev/storm');
+    expect(pathTail('/Users/me/Dev/storm/.claude/worktrees/dock-7')).toBe('…/worktrees/dock-7');
     expect(pathTail('/tmp')).toBe('/tmp');
   });
 });
@@ -100,7 +100,7 @@ function agent(status: string | null, tickets: AgentTicket[], error: string | nu
     sessionId: 's1',
     name: null,
     cwd: '/x',
-    app: 'stoic',
+    app: 'storm',
     branch: null,
     live,
     launched: false,
@@ -111,5 +111,5 @@ function agent(status: string | null, tickets: AgentTicket[], error: string | nu
 }
 
 function ticket(status: TicketStatus, standing: Partial<Pick<AgentTicket, 'claimed' | 'listening'>> = {}): AgentTicket {
-  return { id: 'STOIC-1', app: 'stoic', title: 't', status, claimed: false, listening: false, prs: [], ...standing };
+  return { id: 'STORM-1', app: 'storm', title: 't', status, claimed: false, listening: false, prs: [], ...standing };
 }
