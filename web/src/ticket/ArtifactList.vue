@@ -7,9 +7,11 @@ import { prTipOf } from '../composables/prTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname, injectNonBreakingSpaces } from '../lib/format';
 import PinToggle from '../pins/PinToggle.vue';
+import RevealInFinder from './RevealInFinder.vue';
 
 // The evidence attached to one journal entry, rendered where it belongs: pictures to look at,
-// videos to play, reports to open, files to show in a tab or download, links to follow (a pull request tells more on hover).
+// videos to play, reports to open or show in the Finder, files to show in a tab or download, links to follow (a pull
+// request tells more on hover).
 // Each one pins to the page of the app: its pin shows once pinned, and on hover before.
 const props = defineProps<{ artifacts: Artifact[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
@@ -87,6 +89,7 @@ function downloads(item: Artifact): boolean {
       >
         <ExternalLink />
       </a>
+      <RevealInFinder :file="{ artifact: report.id }" class="btn btn-sm btn-ghost btn-icon" />
     </div>
 
     <ul v-if="others.length" class="others">
