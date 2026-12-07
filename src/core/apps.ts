@@ -12,8 +12,17 @@ import { movePins, removePins } from './pins';
 import { parsePrUrl } from './pr-rules';
 import { MERGE_BLOCKED_SQL } from './prs';
 import { openRequestSql } from './requests';
+import { isWaitingStatus } from './status-rules';
 import { colorTags, inAppOrder, retagApp, tagChangeTitle, tagNames, type Retag } from './tag-rules';
-import { type App, type AppPatch, type AppTag, type AppWithCounts, type NewApp, type TicketStatus } from './types';
+import {
+  type App,
+  type AppPatch,
+  type AppTag,
+  type AppWithCounts,
+  type NewApp,
+  type TicketStatus,
+  type WaitingStatus,
+} from './types';
 import { isRecord, parseStringList, requireText } from './validate';
 
 export function listApps(store: Store): App[] {
@@ -23,8 +32,8 @@ export function listApps(store: Store): App[] {
 // `working` holds how many agents work in each app, by key (workingByApp).
 export function listAppsWithCounts(store: Store, working: ReadonlyMap<string, number>): AppWithCounts[] {
   const rows = store.db
-    .query<{ app: string; status: TicketStatus; n: number }, []>(
-      'SELECT app, status, count(*) AS n FROM tickets GROUP BY app, status',
+    .query<{ app: string; status: TicketStatus; n: number; waiting: number }, []>(
+      'SELECT app, status, count(*) AS n, count(waiting) AS waiting FROM tickets GROUP BY app, status',
     )
     .all();
   const unmerged = new Map(
@@ -55,12 +64,17 @@ export function listAppsWithCounts(store: Store, working: ReadonlyMap<string, nu
   const pullsUrls = latestPullsUrls(store);
   return listApps(store).map((app) => {
     const counts = emptyCounts();
-    for (const row of rows) if (row.app === app.key) counts[row.status] = row.n;
+    const waiting: Record<WaitingStatus, number> = { review: 0, blocked: 0 };
+    for (const row of rows.filter((row) => row.app === app.key)) {
+      counts[row.status] = row.n;
+      if (isWaitingStatus(row.status)) waiting[row.status] = row.waiting;
+    }
     const formerPrefixes = former.filter((row) => row.app === app.key).map((row) => row.prefix);
     const tagCounts = Object.fromEntries(tagged.filter((row) => row.app === app.key).map((row) => [row.tag, row.n]));
     return {
       ...app,
       counts,
+      waiting,
       unmerged: unmerged.get(app.key) ?? 0,
       requests: requests.get(app.key) ?? 0,
       working: working.get(app.key) ?? 0,

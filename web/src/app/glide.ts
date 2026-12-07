@@ -464,7 +464,7 @@ function isFoldable(key: GroupKey): boolean {
 }
 
 function wordsOf(ticket: TicketSummary): string {
-  return `${ticket.priority}\n${ticket.title}\n${ticket.body}`;
+  return `${ticket.priority}\n${ticket.title}\n${ticket.body}\n${ticket.waiting?.reason ?? ''}`;
 }
 
 function byId(ticket: TicketSummary): [string, TicketSummary] {

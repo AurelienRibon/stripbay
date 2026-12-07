@@ -37,7 +37,8 @@ function ticketLine(ticket: TicketSummary, idWidth: number): string {
     ticket.status.padEnd(7),
   ];
   const starts = ticket.startAt ? `  starts ${formatStartAt(ticket.startAt)}` : '';
-  return `${columns.join('  ')}  ${ticket.title}${suffix}${starts}`;
+  const waits = ticket.waiting ? `  waiting${ticket.waiting.reason ? `: ${ticket.waiting.reason}` : ''}` : '';
+  return `${columns.join('  ')}  ${ticket.title}${suffix}${starts}${waits}`;
 }
 
 function appLine(app: AppWithCounts, keyWidth: number, prefixWidth: number): string {

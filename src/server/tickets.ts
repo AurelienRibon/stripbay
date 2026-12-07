@@ -29,9 +29,10 @@ import {
   type TicketEvent,
 } from '../core/types';
 import { parseEnum } from '../core/validate';
+import { setWaiting, stopWaiting } from '../core/waiting';
 import { removeTicketAgents } from './agents';
 import { guarded, json, type ServerContext } from './http';
-import { parseNewEntry, parseNewTicketRequest, parseTicketMove, parseTicketPatch } from './input';
+import { parseNewEntry, parseNewTicketRequest, parseTicketMove, parseTicketPatch, parseWaiting } from './input';
 
 type TicketRequest = BunRequest<'/api/tickets/:id'>;
 
@@ -64,6 +65,17 @@ export function ticketRoutes(ctx: ServerContext) {
         if (new URL(req.url).searchParams.get('agents') === 'remove') await removeTicketAgents(ctx, req.params.id);
         deleteTicket(store, req.params.id);
         return json({ ok: true });
+      }),
+    },
+    // The owner sets a ticket in review or blocked aside while it waits on someone else, or takes it back.
+    '/api/tickets/:id/waiting': {
+      PUT: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/waiting'>) => {
+        const { id } = setWaiting(store, req.params.id, parseWaiting(await req.json()).reason, USER);
+        return json(getTicketDetail(store, id, ctx.live()));
+      }),
+      DELETE: guarded(ctx, (req: BunRequest<'/api/tickets/:id/waiting'>) => {
+        const { id } = stopWaiting(store, req.params.id, USER);
+        return json(getTicketDetail(store, id, ctx.live()));
       }),
     },
     '/api/tickets/:id/brief': {

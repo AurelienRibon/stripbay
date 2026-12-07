@@ -52,6 +52,8 @@ export type Step =
   | { do: 'denied'; by: string; command: string; reason: string; explanation: CallExplanation }
   // What Docket read on a pull request and journals by itself: "PR #12: conflict with its base branch".
   | { do: 'news'; title: string; url: string }
+  // The owner sets the ticket in review or blocked aside, waiting on someone else.
+  | { do: 'wait'; reason: string }
   | {
       do: 'log';
       kind: Exclude<EventKind, 'system'>;
@@ -217,6 +219,7 @@ export function projectDir(app: string): string {
 const claim = (by: string): Step => ({ do: 'claim', by });
 const status = (value: TicketStatus, note?: string): Step => ({ do: 'status', status: value, note });
 const comment = (title: string, body?: string): Step => ({ do: 'log', kind: 'comment', title, body });
+const wait = (reason: string): Step => ({ do: 'wait', reason });
 
 export const DEMO_TICKETS: DemoTicket[] = [
   {
@@ -900,6 +903,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
         title: 'Price history shows 30, 90 and 365 days, and switches currency without a reload',
         body: 'The lowest and highest sale are marked on the curve. Switching between EUR, USD and GBP redraws in 40 ms.',
       },
+      wait('A review of the pull request by the mobile team'),
     ],
   },
   {
@@ -1052,6 +1056,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
         title: 'Ship with arrows only on phones, or add a drag handle on each photo?',
         body: 'A handle fixes Android and costs a column of 44 px on every photo. Arrows only: nothing more to build, and the grid stays clean.',
       },
+      wait('Three artisans try both on their phones this week'),
     ],
   },
   {

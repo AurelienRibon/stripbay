@@ -18,6 +18,7 @@ import { setExplanation } from '../src/core/explain';
 import { handleRequest, openRequests } from '../src/core/requests';
 import { finishRewrite } from '../src/core/rewrite';
 import { createTicket, setStatus } from '../src/core/tickets';
+import { setWaiting } from '../src/core/waiting';
 import type { AgentLaunch } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { makeAssets, type AssetName } from './demo/assets';
@@ -116,7 +117,9 @@ function play(store: Store, action: Action, ids: Map<DemoTicket, string>, asset:
     if (!id) throw new Error(`"${spec.title}" has a step before its creation`);
     runStep(store, id, step, asset);
   }
-  store.db.run('UPDATE events SET created_at = ? WHERE id > ?', [new Date(action.at).toISOString(), before]);
+  const at = new Date(action.at).toISOString();
+  store.db.run('UPDATE events SET created_at = ? WHERE id > ?', [at, before]);
+  if (step?.do === 'wait') store.db.run('UPDATE tickets SET waiting_since = ? WHERE id = ?', [at, ids.get(spec) ?? '']);
 }
 
 function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) => string): void {
@@ -125,6 +128,7 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
   else if (step.do === 'pr') linkPr(store, id, step.url, agent(step.by), nowIso());
   else if (step.do === 'handle') handleLastRequest(store, id, step);
   else if (step.do === 'denied') requestDeniedCommand(store, step);
+  else if (step.do === 'wait') setWaiting(store, id, step.reason, USER);
   else if (step.do === 'news')
     insertEvent(store, id, { kind: 'system', title: step.title, body: step.url }, DOCKET, nowIso());
   else {

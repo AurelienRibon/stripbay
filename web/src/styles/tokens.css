@@ -30,6 +30,9 @@
   --radius-md: 9px;
   --radius-lg: 14px;
 
+  /* A row of a ticket list is 40px. One waiting on someone else adds a line below its title: what it waits for. */
+  --waiting-row-height: 64px;
+
   /* The reading width of prose, and of a journal step: its title wraps with its text. A frame around such text keeps
      it: the measure, plus the same inset and a 1px border on each side. The question and the summary, which call for
      the owner, span the column instead, text included. ch resolves where it is used: in a frame and its text alike. */

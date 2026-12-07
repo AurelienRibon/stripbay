@@ -5,6 +5,9 @@ import { reactive, ref } from 'vue';
 // Whether the calls that fold behind the fresh ones are shown.
 export const olderShown = ref(false);
 
+// Whether the tickets waiting on someone else are shown.
+export const onOthersShown = ref(false);
+
 const opened = reactive(new Set<string>()); // those the owner unfolded, or works in
 const folded = reactive(new Set<string>()); // those he folded himself
 

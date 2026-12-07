@@ -217,8 +217,9 @@ export function deleteTicket(store: Store, ref: string): void {
 }
 
 // Applies the status rules: closedAt follows done/dropped, an agent moving the ticket to doing claims it,
-// leaving doing ends the claim, the owner's changes decide on the approval of the ticket's pull requests,
-// dropping the ticket ends its requests, leaving todo ends its schedule, and every change is journaled. Runs inside the caller's transaction.
+// leaving doing ends the claim, any change ends its wait on someone else (waiting.ts), the owner's changes decide
+// on the approval of the ticket's pull requests, dropping the ticket ends its requests, leaving todo ends its
+// schedule, and every change is journaled. Runs inside the caller's transaction.
 // Does nothing when the status is unchanged.
 export function changeStatus(
   store: Store,
@@ -232,7 +233,9 @@ export function changeStatus(
   const closedAt = CLOSED_STATUSES.has(status) ? (ticket.closedAt ?? at) : null;
   const claimedBy = status === 'doing' ? holder : null;
   store.db
-    .query('UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ? WHERE id = ?')
+    .query(
+      'UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ?, waiting = NULL, waiting_since = NULL WHERE id = ?',
+    )
     .run(status, closedAt, claimedBy, ticket.id);
   const approves = status === 'done' || approve;
   if (caller.author === 'user') decideApproval(store, ticket, approves, at);
@@ -279,6 +282,8 @@ interface TicketRow {
   pending_rewrite: string | null;
   pending_agent: string | null;
   start_at: string | null;
+  waiting: string | null;
+  waiting_since: string | null;
   created_by: Author;
   created_at: string;
   updated_at: string;
@@ -374,6 +379,7 @@ function toTicket(row: TicketRow): Ticket {
     slug: row.slug,
     pendingAgent,
     startAt: pendingAgent ? row.start_at : null,
+    waiting: row.waiting !== null && row.waiting_since ? { reason: row.waiting, since: row.waiting_since } : null,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

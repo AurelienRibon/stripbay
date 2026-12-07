@@ -32,7 +32,6 @@ interface Pose {
   sinking: boolean; // gone into the folded header: no more shadow
 }
 
-const ROW_HEIGHT = 40;
 const SAMPLES = 32; // keyframes along the path: between two of them, a straight line
 
 // Before it lifts off, the flyer covers the place it leaves, wherever the list pushes it.
@@ -79,8 +78,9 @@ export function leadOrder(root: HTMLElement, flights: Flight[]): Flight[] {
   return flights.toSorted((a, b) => lead(a) - lead(b));
 }
 
-// The whole trip as keyframes, timed from `start`. Only a trip into or out of a folded header changes the size
-// of the flyer and the opacity of its row; the size is the one part the main thread plays.
+// The whole trip as keyframes, timed from `start`. Only a trip into or out of a folded header changes the opacity
+// of its row; the size of the flyer changes on that trip too, and between rows of two heights (a row waiting on
+// someone else is taller): the size is the one part the main thread plays.
 function play(flyer: HTMLElement, from: Box, to: Box, start: number, duration: number): Animation[] {
   const poses = Array.from({ length: SAMPLES + 1 }, (_, index) => poseAt(from, to, index / SAMPLES));
   const timing: KeyframeAnimationOptions = { duration, fill: 'forwards' };
@@ -91,13 +91,15 @@ function play(flyer: HTMLElement, from: Box, to: Box, start: number, duration: n
       timing,
     ),
   ];
-  if (from.pill || to.pill) {
+  if (from.pill || to.pill || from.h !== to.h) {
     animations.push(
       flyer.animate(
         poses.map((pose) => ({ width: `${pose.w}px`, height: `${pose.h}px` })),
         timing,
       ),
     );
+  }
+  if (from.pill || to.pill) {
     const row = flyer.firstElementChild;
     if (row)
       animations.push(
@@ -116,7 +118,7 @@ function poseAt(start: Box, end: Box, progress: number): Pose {
   const p = easeInOut(progress);
   let x = lerp(start.x, end.x, p);
   let w = lerp(start.w, end.w, p);
-  let h = ROW_HEIGHT;
+  let h = lerp(start.h, end.h, p);
   let morph = 0; // 1: the row has become the header it goes into
   let scale = 1;
   if (start.pill || end.pill) {
@@ -124,7 +126,7 @@ function poseAt(start: Box, end: Box, progress: number): Pose {
     const [row, pill] = end.pill ? [start, end] : [end, start];
     x = lerp(row.x, pill.x, morph);
     w = lerp(row.w, pill.w, morph);
-    h = lerp(ROW_HEIGHT, pill.h, morph);
+    h = lerp(row.h, pill.h, morph);
   } else {
     const arc = Math.sin(Math.PI * p); // a slight curve and lift halfway
     x += arc * 8;

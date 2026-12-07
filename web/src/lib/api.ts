@@ -36,6 +36,7 @@ import type {
   UpdateStatus,
   VoicePatch,
   VoiceSettings,
+  WaitingInput,
 } from '../../../src/core/types';
 import { ApiError } from './api-error';
 import { recordingName } from './dictation';
@@ -237,6 +238,17 @@ export function createTicket(input: NewTicket, files: File[] = []): Promise<Tick
 
 export function updateTicket(id: string, patch: TicketPatch): Promise<TicketDetail> {
   return request('PATCH', ticketPath(id), JSON.stringify(patch));
+}
+
+// Sets a ticket in review or blocked aside as waiting on someone else, or changes what it waits for.
+export function setWaiting(id: string, reason: string): Promise<TicketDetail> {
+  const input: WaitingInput = { reason };
+  return request('PUT', `${ticketPath(id)}/waiting`, JSON.stringify(input));
+}
+
+// The ticket calls for the owner again.
+export function stopWaiting(id: string): Promise<TicketDetail> {
+  return request('DELETE', `${ticketPath(id)}/waiting`);
 }
 
 // Moves a ticket nobody worked on to another app, where it takes the next id.

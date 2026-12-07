@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight, Ellipsis, GitMerge } from 'lucide-vue-next';
+import { ChevronRight, Ellipsis, GitMerge, Hourglass } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import RaisedHand from '../components/RaisedHand.vue';
@@ -53,6 +53,7 @@ function beatClass(name: string, beat: Beat | null): string[] {
       <ChevronRight v-if="foldable" :class="['chevron', { open }]" />
       <span :class="['icon', ...beatClass('ping', group.ping)]">
         <GitMerge v-if="meta.icon === 'merging'" class="merging tone-violet" />
+        <Hourglass v-else-if="meta.icon === 'waiting'" class="waiting tone-teal" />
         <StatusIcon v-else :status="meta.icon" />
       </span>
       <span class="label">{{ meta.label }}</span>
@@ -170,7 +171,8 @@ function beatClass(name: string, beat: Beat | null): string[] {
   height: 12px;
 }
 
-.merging {
+.merging,
+.waiting {
   flex: none;
   width: 14px;
   height: 14px;
@@ -233,6 +235,11 @@ function beatClass(name: string, beat: Beat | null): string[] {
 .hole,
 .trail {
   height: 40px;
+}
+
+/* Its rows tell what they wait for on a line of their own. */
+[data-group='waiting'] :is(.pad, .hole, .trail) {
+  height: var(--waiting-row-height);
 }
 
 /* Where a row in flight lands, in the color of its group; then the place it left, until it closes. */

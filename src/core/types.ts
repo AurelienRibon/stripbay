@@ -13,6 +13,14 @@ export type TicketType = (typeof TICKET_TYPES)[number];
 export const TICKET_STATUSES = ['backlog', 'todo', 'doing', 'blocked', 'review', 'done', 'dropped'] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
+// The statuses in which the owner may set a ticket aside as waiting on someone else (a colleague's review, an
+// answer from outside): it keeps its status, and calls for nobody until it stops waiting.
+export const WAITING_STATUSES = ['review', 'blocked'] as const satisfies readonly TicketStatus[];
+export type WaitingStatus = (typeof WAITING_STATUSES)[number];
+
+// What it waits for is read in the list at a glance: one short line.
+export const WAITING_REASON_MAX = 120;
+
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
@@ -88,6 +96,7 @@ export interface AppTag {
 
 export interface AppWithCounts extends App {
   counts: Record<TicketStatus, number>;
+  waiting: Record<WaitingStatus, number>; // of those counts, the tickets set aside as waiting on someone else
   unmerged: number; // approved tickets with a pull request Docket could not merge and no agent is fixing
   requests: number; // requests of agents still calling for the owner, on its tickets
   working: number; // agents working on a turn right now, as counted by workingByApp
@@ -143,10 +152,22 @@ export interface Ticket {
   slug: string | null; // a few English words naming it, for its branch: chart-flicker-on-phones
   pendingAgent: AgentLaunch | null; // the agent the server launches by itself: after the rewrite, or at startAt
   startAt: string | null; // when its scheduled agent starts, null for a ticket not scheduled
+  waiting: TicketWaiting | null; // set aside by the owner as waiting on someone else, null while it calls for him
   createdBy: Author;
   createdAt: string;
   updatedAt: string;
   closedAt: string | null;
+}
+
+// A ticket in review or blocked the owner set aside: what it waits for, in one line, and since when.
+export interface TicketWaiting {
+  reason: string; // "the colleague's review of the PR", empty when the owner gave none
+  since: string;
+}
+
+// Body of PUT /api/tickets/:id/waiting: the ticket waits on someone else, for that reason.
+export interface WaitingInput {
+  reason: string; // one line, may be empty
 }
 
 // Body of POST /api/tickets.
