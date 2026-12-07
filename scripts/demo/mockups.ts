@@ -14,8 +14,8 @@ export const MOCKUPS = {
   'storm-chart-before.png': { size: '390,844', html: stormChart(true) },
   'storm-chart-after.png': { size: '390,844', html: stormChart(false) },
   'storm-export.png': { size: '390,844', html: stormExport() },
-  'air-dashboard.png': { size: '1440,900', html: airDashboard() },
-  'air-anomaly.png': { size: '1200,640', html: airAnomaly() },
+  'brick-dashboard.png': { size: '1440,900', html: brickDashboard() },
+  'brick-anomaly.png': { size: '1200,640', html: brickAnomaly() },
   'card-scanner.png': { size: '960,640', html: cardScanner() },
   'luck-stats.png': { size: '1280,800', html: luckStats() },
   'craft-checkout.png': { size: '1280,760', html: craftCheckout() },
@@ -65,7 +65,7 @@ function stormExport(): string {
   <div style="position:fixed;left:20px;right:20px;bottom:40px;background:#7c6cf2;color:#fff;text-align:center;padding:16px;border-radius:14px;font-weight:600">Créer le PDF</div></body>`;
 }
 
-function airDashboard(): string {
+function brickDashboard(): string {
   const buildings: [string, number, boolean][] = [
     ['Les Tilleuls', 182, false],
     ['Quai Ouest', 240, false],
@@ -85,14 +85,14 @@ function airDashboard(): string {
   const card = (label: string, value: string, note: string) =>
     `<div style="flex:1;background:#fff;border:1px solid #e6e9ed;border-radius:12px;padding:16px"><div class="muted" style="font-size:13px">${label}</div><div style="font-size:28px;font-weight:700;margin-top:4px">${value}</div><div style="font-size:13px;color:#e5484d">${note}</div></div>`;
   return `${BASE}<body class="row" style="align-items:stretch;height:100vh">
-  <aside style="width:220px;background:#10232b;color:#cfe3e8;padding:24px 18px"><b style="color:#fff;font-size:18px">AirBuilding</b>
+  <aside style="width:220px;background:#10232b;color:#cfe3e8;padding:24px 18px"><b style="color:#fff;font-size:18px">Brickwise</b>
     ${['Tableau de bord', 'Bâtiments', 'Locataires', 'Maintenance', 'Énergie', 'Rapports'].map((item) => `<div style="margin-top:18px;${item === 'Énergie' ? 'color:#fff;font-weight:600' : ''}">${item}</div>`).join('')}</aside>
   <main style="flex:1;padding:28px 36px"><h1 style="font-size:24px">Énergie, octobre 2026</h1>
   <div class="row" style="gap:16px;margin:20px 0">${card('Consommation totale', '1 431 MWh', '+6,2 % vs sept.')}${card('Coût estimé', '214 650 €', '+4,1 %')}${card('Anomalies', '1 bâtiment', 'Rue Pasteur 12')}</div>
   <div style="background:#fff;border:1px solid #e6e9ed;border-radius:12px;padding:20px 24px"><b>Consommation par bâtiment</b>${bars}</div></main></body>`;
 }
 
-function airAnomaly(): string {
+function brickAnomaly(): string {
   const values = [12, 13, 12, 14, 13, 12, 13, 14, 13, 12, 13, 21, 24, 23, 22, 14, 13, 12, 13, 14, 13, 12, 13, 13];
   const points = values.map((value, index) => `${60 + index * 46},${520 - value * 18}`).join(' ');
   return `${BASE}<body style="background:#fff;padding:28px 36px"><h2>Rue Pasteur 12, consommation journalière (MWh)</h2>
