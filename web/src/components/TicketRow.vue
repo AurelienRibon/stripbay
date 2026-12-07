@@ -73,11 +73,14 @@ const requestsHint = computed(() =>
 );
 
 // The quick action takes the empty end of the title column; a title that fills it leaves it the time's place.
-// Measured as the row is pointed at, when the action shows.
+// Measured as the row is pointed at, when the action shows. Wait always takes the time's place: it stays put from
+// one row to the next.
 const main = ref<HTMLElement>();
 const quick = ref<HTMLElement>();
 const tags = ref<InstanceType<typeof RowTags>>();
 const roomy = ref(true);
+const offersWait = computed(() => waits.value && !props.ticket.waiting);
+const inTitle = computed(() => roomy.value && !offersWait.value);
 
 function measure(): void {
   if (main.value && quick.value) roomy.value = hasRoom(main.value, quick.value);
@@ -99,7 +102,11 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 </script>
 
 <template>
-  <div :class="['row', { closed, roomy, tall: ticket.waiting || asking }]" @pointerenter="measure" @focusin="measure">
+  <div
+    :class="['row', { closed, roomy: inTitle, tall: ticket.waiting || asking }]"
+    @pointerenter="measure"
+    @focusin="measure"
+  >
     <PriorityMenu class="control" :priority="ticket.priority" @select="setPriority" />
     <span class="id num">{{ ticket.id }}</span>
     <StatusMenu class="control" :status="ticket.status" @select="setStatus" />
@@ -170,7 +177,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
         <Undo2 /><span class="label">Take back</span>
       </button>
       <button
-        v-else-if="waits"
+        v-else-if="offersWait"
         type="button"
         class="btn btn-sm"
         v-tooltip="'Set it aside: it waits on someone else (w)'"
@@ -397,7 +404,8 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 }
 
 /* The quick action shows while the row is pointed at: launch an agent on a ticket to do or send it back to the
-   backlog, move one of the backlog to Todo. It sits at the end of the title column, over the time when the title leaves no room there. */
+   backlog, move one of the backlog to Todo. It sits at the end of the title column, over the time when the title
+   leaves no room there. Wait always sits over the time. */
 .quick {
   position: absolute;
   inset: 0 12px auto auto;
