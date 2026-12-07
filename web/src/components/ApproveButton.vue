@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { Check, CornerDownRight, GitMerge, GitPullRequest, type LucideIcon } from 'lucide-vue-next';
+import {
+  ArrowBigUp,
+  Check,
+  CornerDownRight,
+  GitMerge,
+  GitPullRequest,
+  MousePointerClick,
+  type LucideIcon,
+} from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { isUnmerged } from '../../../src/core/pr-rules';
 import type { TicketDetail, TicketPatch, TicketSession } from '../../../src/core/types';
@@ -25,7 +33,8 @@ import WakeRing from './WakeRing.vue';
 // the ticket goes back to doing, its pull requests approved, until the agent hands it back for review. Ringed when
 // that wakes the agent up.
 // Shift-click closes the ticket and leaves its pull requests open, for others to take on while the owner moves on:
-// Docket merges none, and in an app merged by hand it closes before the merge. Held over the button, Shift shows it.
+// Docket merges none, and in an app merged by hand it closes before the merge. Its tooltip tells the keys, and Shift
+// held over the button shows what it does.
 const props = defineProps<{
   ticket: Pick<TicketDetail, 'id' | 'app' | 'prs'>;
   short?: boolean;
@@ -43,7 +52,7 @@ const { shifted, hover } = useShiftHover();
 
 const app = computed(() => appsByKey.value.get(props.ticket.app));
 const toMerge = computed(() => props.ticket.prs.filter(isUnmerged));
-const names = computed(() => toMerge.value.map((pr) => `PR #${pr.number}`).join(', '));
+const names = computed(() => toMerge.value.map((pr) => `PR\u00a0#${pr.number}`).join(', ')); // never broken apart
 const byHand = computed(() => app.value?.manualMerge === true && toMerge.value.length > 0);
 const merges = computed(() => mergesOnApproval(props.ticket, app.value));
 const leavesOpen = computed(() => shifted.value && toMerge.value.length > 0);
@@ -56,15 +65,15 @@ const wakesNow = computed(() => (props.followUp && !leavesOpen.value ? props.wak
 const hint = computed(() => {
   const many = toMerge.value.length > 1;
   if (leavesOpen.value) return `Closes the ticket without merging: ${names.value} ${many ? 'stay' : 'stays'} open.`;
-  const shortcut = toMerge.value.length ? `Shift-click to close it and leave ${names.value} open.` : '';
-  return [approveHint.value, shortcut].filter(Boolean).join('\n') || undefined;
-});
-const approveHint = computed(() => {
   if (byHand.value) return `Merge ${names.value} on GitHub first: ${app.value?.name} is merged by hand.`;
   const merging = merges.value ? `Docket merges ${names.value}, as soon as it can be merged` : '';
   if (props.followUp) return `${merging ? `${merging}, then the` : 'The'} agent continues with your comment, in Doing.`;
   return merging ? `${merging}.` : '';
 });
+// What the Shift-click does, told under the hint until Shift is held.
+const shortcut = computed(() =>
+  toMerge.value.length && !leavesOpen.value ? `to close it and leave ${names.value} open.` : '',
+);
 
 async function approve(event: MouseEvent): Promise<void> {
   const { id } = props.ticket;
@@ -112,7 +121,7 @@ function patchOf(written: boolean, leaveOpen: boolean): TicketPatch {
 </script>
 
 <template>
-  <WakeRing :wakes="wakesNow" :hint="hint" v-on="hover">
+  <WakeRing :wakes="wakesNow" v-on="hover">
     <button
       type="button"
       class="btn btn-sm btn-approve"
@@ -122,5 +131,39 @@ function patchOf(written: boolean, leaveOpen: boolean): TicketPatch {
       <component :is="look.icon" />
       {{ look.label }}
     </button>
+    <template v-if="hint || shortcut" #hint>
+      {{ hint }}
+      <span v-if="shortcut" :class="['shortcut', { below: hint }]"
+        ><kbd><ArrowBigUp />Shift</kbd> + <kbd><MousePointerClick />Click</kbd> {{ shortcut }}</span
+      >
+    </template>
   </WakeRing>
 </template>
+
+<style scoped>
+/* Keys drawn on the dark bubble of the tooltip, in its own ink. */
+.shortcut {
+  display: block;
+}
+
+.below {
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px solid color-mix(in srgb, var(--canvas) 18%, transparent);
+}
+
+.shortcut kbd {
+  display: inline-flex;
+  gap: 3px;
+  height: 17px;
+  vertical-align: middle;
+  border-color: color-mix(in srgb, var(--canvas) 32%, transparent);
+  background: color-mix(in srgb, var(--canvas) 10%, transparent);
+  color: var(--canvas);
+}
+
+.shortcut svg {
+  width: 11px;
+  height: 11px;
+}
+</style>
