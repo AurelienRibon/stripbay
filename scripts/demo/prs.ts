@@ -22,13 +22,13 @@ export const NEW_PR: PrSnapshot = {
 export const DEMO_PRS: Record<string, PrSnapshot> = {
   'https://github.com/storm-app/storm/pull/214': { ...NEW_PR, title: 'Keep the mood chart points between tabs' },
   'https://github.com/storm-app/storm/pull/209': { ...NEW_PR, title: 'Expo SDK 54', state: 'merged' },
-  'https://github.com/airbuilding/app/pull/1187': {
+  'https://github.com/brickwise/app/pull/1187': {
     ...NEW_PR,
     title: 'Energy dashboard: consumption and cost per building',
     review: 'approved',
   },
-  'https://github.com/airbuilding/app/pull/1191': { ...NEW_PR, title: 'Energy dashboard: anomaly detection' },
-  'https://github.com/airbuilding/app/pull/1175': {
+  'https://github.com/brickwise/app/pull/1191': { ...NEW_PR, title: 'Energy dashboard: anomaly detection' },
+  'https://github.com/brickwise/app/pull/1175': {
     ...NEW_PR,
     title: 'Store lease dates as plain dates',
     mergeable: 'conflicting',

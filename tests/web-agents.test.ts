@@ -79,7 +79,9 @@ describe('agent standing', () => {
 describe('agent order', () => {
   test('is by app then name, the agents of no app last, whatever they were last seen', () => {
     const named = (name: string, app: string | null): Agent => ({ ...agent('idle', []), sessionId: name, name, app });
-    const sorted = [named('b', 'storm'), named('z', null), named('a', 'storm'), named('c', 'air')].sort(compareAgents);
+    const sorted = [named('b', 'storm'), named('z', null), named('a', 'storm'), named('c', 'brick')].sort(
+      compareAgents,
+    );
     expect(sorted.map((each) => each.name)).toEqual(['c', 'a', 'b', 'z']);
   });
 });

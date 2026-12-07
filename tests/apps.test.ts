@@ -27,10 +27,10 @@ const PR = 'https://github.com/acme/storm/pull/7';
 describe('apps', () => {
   test('are found by key or prefix, case-insensitive', () => {
     const store = openStore(tempDir());
-    createApp(store, { key: 'Air', name: 'AirBuilding', prefix: 'ab' });
-    expect(getApp(store, 'air').prefix).toBe('AB');
-    expect(getApp(store, 'AB').key).toBe('air');
-    expect(getApp(store, 'ab').key).toBe('air');
+    createApp(store, { key: 'Brick', name: 'Brickwise', prefix: 'bw' });
+    expect(getApp(store, 'brick').prefix).toBe('BW');
+    expect(getApp(store, 'BW').key).toBe('brick');
+    expect(getApp(store, 'bw').key).toBe('brick');
     expect(() => getApp(store, 'nope')).toThrow('Unknown app "nope"');
   });
 
@@ -153,10 +153,10 @@ describe('apps', () => {
 
   test('keep the instructions for their agents, which come with their tickets', () => {
     const store = openStore(tempDir());
-    expect(createApp(store, { key: 'air', name: 'Air', prefix: 'AB' }).agentInstructions).toBe('');
-    expect(updateApp(store, 'air', { agentInstructions: '  Use bun.\n' }).agentInstructions).toBe('Use bun.');
-    expect(updateApp(store, 'air', { name: 'Air 2' }).agentInstructions).toBe('Use bun.');
-    const { id } = createTicket(store, { app: 'air', title: 't' }, USER);
+    expect(createApp(store, { key: 'brick', name: 'Brick', prefix: 'BW' }).agentInstructions).toBe('');
+    expect(updateApp(store, 'brick', { agentInstructions: '  Use bun.\n' }).agentInstructions).toBe('Use bun.');
+    expect(updateApp(store, 'brick', { name: 'Brick 2' }).agentInstructions).toBe('Use bun.');
+    const { id } = createTicket(store, { app: 'brick', title: 't' }, USER);
     expect(getTicketDetail(store, id, NO_LIVE).agentInstructions).toBe('Use bun.');
   });
 

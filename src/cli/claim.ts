@@ -121,7 +121,7 @@ const NOT_READY: Partial<Record<TicketStatus, string>> = {
   doing: 'doing',
 };
 
-// "No todo bug in airbuilding. Not ready: AIR-4 (blocked, waiting for the user), AIR-7 (review)."
+// "No todo bug in brickwise. Not ready: BRICK-4 (blocked, waiting for the user), BRICK-7 (review)."
 // A ticket to do that is scheduled comes last: it starts by itself.
 function nothingNext(store: Store, appKey: string, type: TicketType | undefined, live: LiveMap): string {
   const statuses: TicketStatus[] = ['blocked', 'review', 'doing', 'todo'];
