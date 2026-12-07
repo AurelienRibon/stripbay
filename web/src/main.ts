@@ -9,6 +9,7 @@ import './styles/prose.css';
 import './styles/page-transition.css';
 import { createApp } from 'vue';
 import App from './App.vue';
+import { turnOffAutocorrect } from './lib/autocorrect';
 import { startChat } from './composables/chat';
 import { startLiveUpdates } from './composables/live';
 import { installPageTransitions } from './composables/pageTransition';
@@ -16,6 +17,7 @@ import { applyTheme } from './composables/theme';
 import { router } from './router';
 
 applyTheme();
+turnOffAutocorrect();
 startLiveUpdates();
 startChat();
 installPageTransitions(router);
