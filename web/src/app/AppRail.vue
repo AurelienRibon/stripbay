@@ -56,6 +56,11 @@ const activityHead = useId();
   scrollbar-width: thin;
 }
 
+/* Too tall for the window, the column scrolls: its blocks never shrink, not even clipped while they glide. */
+.rail > :deep(*) {
+  flex-shrink: 0;
+}
+
 /* The rest of the height, never less than a few entries: the column scrolls past the blocks above instead. */
 .activity {
   display: flex;

@@ -221,8 +221,10 @@ function describe(pin: Pin): string {
   overflow: hidden;
 }
 
+/* One track the size of the tile, for the picture to fit in whole. */
 .shape-thumb .tile {
   position: relative;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   width: auto;
   height: 112px;
   padding: 8px;
