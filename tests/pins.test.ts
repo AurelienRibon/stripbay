@@ -14,21 +14,21 @@ import { testStore } from './helpers';
 describe('pins', () => {
   test('keep a copy of an artifact on the page of its app, the latest first, once each', () => {
     const store = testStore();
-    const report = attach(store, 'STOIC-1', html('report.html', 'Benchmark'));
-    const link = attach(store, 'STOIC-1', prLink());
+    const report = attach(store, 'STORM-1', html('report.html', 'Benchmark'));
+    const link = attach(store, 'STORM-1', prLink());
     const pinned = pinArtifact(store, report.id);
     expect(pinned).toMatchObject({
-      app: 'stoic',
-      ticketId: 'STOIC-1',
+      app: 'storm',
+      ticketId: 'STORM-1',
       artifactId: report.id,
       kind: 'html',
       name: 'report.html',
       caption: 'Benchmark',
-      url: '/pins/stoic/report.html',
+      url: '/pins/storm/report.html',
       mime: report.mime,
       size: report.size,
     });
-    expect(pinPath(store.home, pinned)).toBe(join(store.home, 'pins', 'stoic', 'report.html'));
+    expect(pinPath(store.home, pinned)).toBe(join(store.home, 'pins', 'storm', 'report.html'));
     expect(readFileSync(pinPath(store.home, pinned) ?? '', 'utf8')).toBe('<h1>Benchmark</h1>');
     expect(getArtifact(store, report.id).pinId).toBe(pinned.id);
 
@@ -36,24 +36,24 @@ describe('pins', () => {
     expect(pinnedLink).toMatchObject({ kind: 'link', url: link.url, name: 'PR', size: null });
     expect(pinPath(store.home, pinnedLink)).toBeNull();
     expect(pinArtifact(store, report.id).id).toBe(pinned.id);
-    expect(appPins(store, 'stoic').map((pin) => pin.id)).toEqual([pinnedLink.id, pinned.id]);
+    expect(appPins(store, 'storm').map((pin) => pin.id)).toEqual([pinnedLink.id, pinned.id]);
   });
 
   test('name copies of the same name apart', () => {
     const store = testStore();
-    const first = attach(store, 'STOIC-1', html('report.html', 'v1'));
-    const second = attach(store, 'STOIC-2', html('report.html', 'v2'));
+    const first = attach(store, 'STORM-1', html('report.html', 'v1'));
+    const second = attach(store, 'STORM-2', html('report.html', 'v2'));
     const urls = [first, second].map((artifact) => pinArtifact(store, artifact.id).url);
-    expect(urls).toEqual(['/pins/stoic/report.html', '/pins/stoic/report-2.html']);
+    expect(urls).toEqual(['/pins/storm/report.html', '/pins/storm/report-2.html']);
   });
 
   test('unpinning deletes the copy, never the original', () => {
     const store = testStore();
-    const report = attach(store, 'STOIC-1', html('report.html', 'Benchmark'));
+    const report = attach(store, 'STORM-1', html('report.html', 'Benchmark'));
     const pinned = pinArtifact(store, report.id);
     unpin(store, pinned.id);
     expect(existsSync(pinPath(store.home, pinned) ?? '')).toBe(false);
-    expect(appPins(store, 'stoic')).toEqual([]);
+    expect(appPins(store, 'storm')).toEqual([]);
     expect(getArtifact(store, report.id).pinId).toBeNull();
     expect(existsSync(artifactPath(store.home, report) ?? '')).toBe(true);
     expect(() => unpin(store, pinned.id)).toThrow(`Pin ${pinned.id} not found`);
@@ -61,18 +61,18 @@ describe('pins', () => {
 
   test('outlive their ticket', () => {
     const store = testStore();
-    const report = attach(store, 'STOIC-1', html('report.html', 'Benchmark'));
+    const report = attach(store, 'STORM-1', html('report.html', 'Benchmark'));
     const pinned = pinArtifact(store, report.id);
-    deleteTicket(store, 'STOIC-1');
-    expect(appPins(store, 'stoic')).toEqual([{ ...pinned, ticketId: null, artifactId: null }]);
+    deleteTicket(store, 'STORM-1');
+    expect(appPins(store, 'storm')).toEqual([{ ...pinned, ticketId: null, artifactId: null }]);
     expect(existsSync(pinPath(store.home, pinned) ?? '')).toBe(true);
   });
 
   test('follow their app renamed, and go with it once it is deleted', () => {
     const store = testStore();
-    const report = attach(store, 'STOIC-1', html('report.html', 'Benchmark'));
+    const report = attach(store, 'STORM-1', html('report.html', 'Benchmark'));
     pinArtifact(store, report.id);
-    updateApp(store, 'stoic', { key: 'pitch', prefix: 'PITCH' });
+    updateApp(store, 'storm', { key: 'pitch', prefix: 'PITCH' });
     expect(appPins(store, 'pitch')).toMatchObject([
       { app: 'pitch', ticketId: 'PITCH-1', url: '/pins/pitch/report.html' },
     ]);
@@ -87,7 +87,7 @@ describe('pins', () => {
 
 // Attaches the file to a new entry of the ticket, created when missing, and returns its artifact.
 function attach(store: Store, ticketId: string, attachment: Attachment): Artifact {
-  while (!existsTicket(store, ticketId)) createTicket(store, { app: 'stoic', title: 't' }, USER);
+  while (!existsTicket(store, ticketId)) createTicket(store, { app: 'storm', title: 't' }, USER);
   const [artifact] = addEntry(
     store,
     ticketId,
@@ -107,5 +107,5 @@ function html(name: string, title: string): Attachment {
 }
 
 function prLink(): Attachment {
-  return { type: 'link', url: 'https://github.com/acme/stoic/pull/7', label: 'PR' };
+  return { type: 'link', url: 'https://github.com/acme/storm/pull/7', label: 'PR' };
 }

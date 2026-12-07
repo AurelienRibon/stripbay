@@ -49,24 +49,24 @@ exit "$code"
 
 function request(instructions = ''): LaunchRequest {
   const cwd = realpathSync(tempDir());
-  return { cwd, prompt: 'Work on STOIC-1', model: 'claude-sonnet-5-5', effort: 'low', instructions };
+  return { cwd, prompt: 'Work on STORM-1', model: 'claude-sonnet-5-5', effort: 'low', instructions };
 }
 
 describe('claude', () => {
   test('starts a background session in the folder and returns its session id', async () => {
-    const dir = fakeClaude('backgrounded · ab12cd34 · stoic-1\n  claude attach ab12cd34    open in this terminal\n');
+    const dir = fakeClaude('backgrounded · ab12cd34 · storm-1\n  claude attach ab12cd34    open in this terminal\n');
     const asked = request();
     expect(await claudeLauncher(SERVER).launch(asked)).toBe(SESSION);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
       `--bg --model claude-sonnet-5-5 --effort low --permission-mode auto --settings ${sessionSettings(SERVER, '')} ` +
         '--disallowedTools AskUserQuestion ScheduleWakeup Workflow ReportFindings SendFeedback PushNotification ' +
-        '-- Work on STOIC-1\nagents --json\n',
+        '-- Work on STORM-1\nagents --json\n',
     );
     expect(readFileSync(join(dir, 'cwd'), 'utf8').split('\n')[0]).toBe(asked.cwd);
   });
 
   test('gives auto mode the instructions of the app as a rule of its own, after its default ones', async () => {
-    const dir = fakeClaude('backgrounded · ab12cd34 · stoic-1\n');
+    const dir = fakeClaude('backgrounded · ab12cd34 · storm-1\n');
     await claudeLauncher(SERVER).launch(request('You may deploy staging with bun run deploy:staging.'));
     const args = readFileSync(join(dir, 'args'), 'utf8');
     const settings: unknown = JSON.parse(args.slice(args.indexOf('{'), args.indexOf(' --disallowedTools')));
@@ -100,7 +100,7 @@ describe('claude', () => {
 
   test('keeps an API key of the server away from Claude Code', async () => {
     process.env.ANTHROPIC_API_KEY = 'sk-test';
-    const dir = fakeClaude('backgrounded · ab12cd34 · stoic-1\n');
+    const dir = fakeClaude('backgrounded · ab12cd34 · storm-1\n');
     await claudeLauncher(SERVER).launch(request());
     expect(readFileSync(join(dir, 'env'), 'utf8')).toBe('key=\nkey=\n');
   });
@@ -120,7 +120,7 @@ describe('claude', () => {
   });
 
   test('wakes a background session up without any option, under the id it has', async () => {
-    const dir = fakeClaude('note: woke session ab12cd34 with its saved options\nbackgrounded · ab12cd34 · stoic-1\n');
+    const dir = fakeClaude('note: woke session ab12cd34 with its saved options\nbackgrounded · ab12cd34 · storm-1\n');
     const cwd = realpathSync(tempDir());
     await claudeLauncher(SERVER).resume({ sessionId: SESSION, cwd, prompt: 'Listen again', instructions: 'Deploy' });
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(

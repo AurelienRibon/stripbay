@@ -152,11 +152,11 @@ describe.concurrent('docket request', () => {
 
   test('docket ask still blocks the ticket, under its new name docket blocked', async () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Replay 2022' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Replay 2022' }, USER);
 
     for (const command of ['ask', 'blocked']) {
       const asked = await runCli(store.home, [command, id, 'Blue or green?'], { sessionId: 's1' });
-      expect(asked.stdout).toMatch(/^Asked on STOIC-1 \(e\d+\), the ticket is blocked until the owner answers\n$/);
+      expect(asked.stdout).toMatch(/^Asked on STORM-1 \(e\d+\), the ticket is blocked until the owner answers\n$/);
       expect(getTicket(store, id).status).toBe('blocked');
       setStatus(store, id, 'todo', USER);
     }
@@ -207,7 +207,7 @@ describe.concurrent('an open request', () => {
     ]);
 
     const byUser = await runCli(store.home, ['log', id, 'decision', 'Green']);
-    expect(byUser.stdout).toMatch(/^Logged decision e\d+ on STOIC-1\n$/);
+    expect(byUser.stdout).toMatch(/^Logged decision e\d+ on STORM-1\n$/);
   }, 30_000);
 
   test('lets docket done hand the ticket over with its requests open, and reminds them', async () => {
@@ -238,7 +238,7 @@ function reminderLines(
 
 // A ticket in doing for the agent.
 function claimed(store: Store, title: string): string {
-  const { id } = createTicket(store, { app: 'stoic', title }, USER);
+  const { id } = createTicket(store, { app: 'storm', title }, USER);
   claimTicket(store, id, AGENT, NO_LIVE);
   return id;
 }

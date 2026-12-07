@@ -13,12 +13,12 @@ describe.concurrent('CLI', () => {
     const home = tempDir();
     const env = { TZ: 'Europe/Paris' };
     const run = (args: string[]) => runCli(home, args, { env });
-    await run(['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC']);
+    await run(['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM']);
     writeFileSync(join(home, '.env'), 'SCHEDULED_AGENT_MODEL=claude-sonnet-5-5\nSCHEDULED_AGENT_EFFORT=high\n');
 
     const added = await run([
       'add',
-      'stoic',
+      'storm',
       'Check the T+1 decoding',
       '--start-at',
       '2099-11-30 18:00 America/New_York',
@@ -26,27 +26,27 @@ describe.concurrent('CLI', () => {
     expect(added.stdout.split('\n')[1]).toBe(
       'Its agent starts 2099-12-01 00:00 Europe/Paris, Sonnet 5.5 at high effort',
     );
-    expect((await run(['list', 'stoic'])).stdout).toContain(
+    expect((await run(['list', 'storm'])).stdout).toContain(
       'Check the T+1 decoding  starts 2099-12-01 00:00 Europe/Paris',
     );
-    expect((await run(['show', 'STOIC-1'])).stdout).toContain(
+    expect((await run(['show', 'STORM-1'])).stdout).toContain(
       'scheduled: 2099-12-01 00:00 Europe/Paris, Sonnet 5.5 at high effort (Docket launches it then',
     );
-    expect((await run(['next', 'stoic'])).stdout).toBe(
-      'No todo ticket in stoic. Not ready: STOIC-1 (starts by itself 2099-12-01 00:00 Europe/Paris).\n',
+    expect((await run(['next', 'storm'])).stdout).toBe(
+      'No todo ticket in storm. Not ready: STORM-1 (starts by itself 2099-12-01 00:00 Europe/Paris).\n',
     );
 
-    const moved = await run(['edit', 'STOIC-1', '--start-at', '2099-12-02 09:30']);
+    const moved = await run(['edit', 'STORM-1', '--start-at', '2099-12-02 09:30']);
     expect(moved.stdout.split('\n')[1]).toBe(
       'Its agent starts 2099-12-02 09:30 Europe/Paris, Sonnet 5.5 at high effort',
     );
-    expect((await run(['edit', 'STOIC-1', '--start-at', 'none'])).stdout).toContain(
-      'STOIC-1 starts no agent by itself anymore',
+    expect((await run(['edit', 'STORM-1', '--start-at', 'none'])).stdout).toContain(
+      'STORM-1 starts no agent by itself anymore',
     );
-    expect((await run(['add', 'stoic', 'Too late', '--start-at', '2020-01-01 09:00'])).stderr).toBe(
+    expect((await run(['add', 'storm', 'Too late', '--start-at', '2020-01-01 09:00'])).stderr).toBe(
       'docket: 2020-01-01 09:00 Europe/Paris is past\n',
     );
-    expect((await run(['list', 'stoic'])).stdout).not.toContain('Too late');
+    expect((await run(['list', 'storm'])).stdout).not.toContain('Too late');
   });
 
   test('runs the agent workflow with compact text output', async () => {
@@ -56,55 +56,55 @@ describe.concurrent('CLI', () => {
     const run = (args: string[], sessionId?: string) => runCli(home, args, { cwd: join(repo, 'src'), sessionId });
 
     expect(
-      (await run(['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC', '--path', repo, '--tag', 'ui'])).code,
+      (await run(['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM', '--path', repo, '--tag', 'ui'])).code,
     ).toBe(0);
     expect((await run(['add', 'Fix chart glitch', '-t', 'bug', '-p', 'high', '--tag', 'ui'])).stdout).toBe(
-      'Created STOIC-1 (bug, high, todo) http://localhost:7878/t/STOIC-1\n',
+      'Created STORM-1 (bug, high, todo) http://localhost:7878/t/STORM-1\n',
     );
-    createTicket(openStore(home), { app: 'stoic', title: 'Save charts' }, USER);
+    createTicket(openStore(home), { app: 'storm', title: 'Save charts' }, USER);
 
     const claimed = await run(['next', '--claim'], 'session-1');
-    expect(claimed.stdout.split('\n')[0]).toBe('# STOIC-1 [bug · high · doing] Fix chart glitch');
+    expect(claimed.stdout.split('\n')[0]).toBe('# STORM-1 [bug · high · doing] Fix chart glitch');
 
     writeFileSync(join(repo, 'src', 'shot.png'), 'png');
-    const logged = await run(['log', 'stoic-1', 'progress', 'Reproduced', '--attach', 'shot.png::before'], 'session-1');
-    expect(logged.stdout).toMatch(/^Logged progress e\d+ on STOIC-1, 1 artifact\n$/);
+    const logged = await run(['log', 'storm-1', 'progress', 'Reproduced', '--attach', 'shot.png::before'], 'session-1');
+    expect(logged.stdout).toMatch(/^Logged progress e\d+ on STORM-1, 1 artifact\n$/);
 
-    const [list, shown] = await Promise.all([run(['list']), run(['show', 'STOIC-1'])]);
+    const [list, shown] = await Promise.all([run(['list']), run(['show', 'STORM-1'])]);
     expect(list.stdout).toBe(
       [
-        'STOIC-1  bug      high    doing    Fix chart glitch  (1 event, 1 artifact)',
-        'STOIC-2  feature  normal  todo     Save charts',
+        'STORM-1  bug      high    doing    Fix chart glitch  (1 event, 1 artifact)',
+        'STORM-2  feature  normal  todo     Save charts',
         '',
       ].join('\n'),
     );
-    expect(shown.stdout).toContain('app: stoic · branch: - · tags: ui (app tags: ui)');
+    expect(shown.stdout).toContain('app: storm · branch: - · tags: ui (app tags: ui)');
     expect(shown.stdout).toContain('progress (agent) Reproduced');
-    expect(shown.stdout).toContain(`artifact: shot.png (image) "before" → ${join(home, 'artifacts', 'STOIC-1')}/`);
+    expect(shown.stdout).toContain(`artifact: shot.png (image) "before" → ${join(home, 'artifacts', 'STORM-1')}/`);
 
-    const done = await run(['done', 'STOIC-1', 'Fixed', '--body', '- debounced\n- tested'], 'session-1');
+    const done = await run(['done', 'STORM-1', 'Fixed', '--body', '- debounced\n- tested'], 'session-1');
     expect(done.stdout).toMatch(
-      /^STOIC-1 handed over for review \(e\d+\) http:\/\/localhost:7878\/t\/STOIC-1\nNo pull request: /,
+      /^STORM-1 handed over for review \(e\d+\) http:\/\/localhost:7878\/t\/STORM-1\nNo pull request: /,
     );
 
-    const detail: TicketDetail = JSON.parse((await run(['show', 'STOIC-1', '--json'])).stdout);
+    const detail: TicketDetail = JSON.parse((await run(['show', 'STORM-1', '--json'])).stdout);
     expect(detail.sessions[0]?.sessionId).toBe('session-1');
     expect(detail.events.at(-2)).toMatchObject({ kind: 'summary', body: '- debounced\n- tested' });
     expect(detail.status).toBe('review');
   }, 30_000);
 
   test('reads the body from stdin and reports errors on one line with exit code 1', async () => {
-    const { home } = storeWith(LOTO);
-    await runCli(home, ['add', 'loto', 'From stdin', '--body-file', '-'], { stdin: '# Title\nbody' });
+    const { home } = storeWith(LUCK);
+    await runCli(home, ['add', 'luck', 'From stdin', '--body-file', '-'], { stdin: '# Title\nbody' });
     const [shown, missing, noApp, badKind] = await Promise.all([
-      runCli(home, ['show', 'loto-1']),
-      runCli(home, ['show', 'LOTO-9']),
+      runCli(home, ['show', 'luck-1']),
+      runCli(home, ['show', 'LUCK-9']),
       runCli(home, ['add', 'No app here']),
-      runCli(home, ['log', 'LOTO-1', 'progres', 'x']),
+      runCli(home, ['log', 'LUCK-1', 'progres', 'x']),
     ]);
     expect(shown.stdout).toContain('# Title\nbody');
 
-    expect(missing).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket LOTO-9 not found\n' });
+    expect(missing).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket LUCK-9 not found\n' });
     expect(noApp.code).toBe(1);
     expect(noApp.stderr).toStartWith('docket: No app is registered for');
     expect(badKind.stderr).toBe(
@@ -113,19 +113,19 @@ describe.concurrent('CLI', () => {
   }, 30_000);
 
   test('keeps tickets to the tags of their app, which only the app settings change', async () => {
-    const store = storeWith({ key: 'stoic', name: 'STOIC', prefix: 'STOIC', tags: ['ingest', 'health'] });
-    createTicket(store, { app: 'stoic', title: 'Alerts', tags: ['health'] }, USER);
+    const store = storeWith({ key: 'storm', name: 'STORM', prefix: 'STORM', tags: ['ingest', 'health'] });
+    createTicket(store, { app: 'storm', title: 'Alerts', tags: ['health'] }, USER);
     const run = (args: string[]) => runCli(store.home, args);
 
-    const refused = await run(['edit', 'STOIC-1', '--tag', 'inconnu']);
+    const refused = await run(['edit', 'STORM-1', '--tag', 'inconnu']);
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toContain('Unknown tag "inconnu" for stoic, its tags: ingest, health');
+    expect(refused.stderr).toContain('Unknown tag "inconnu" for storm, its tags: ingest, health');
 
-    expect((await run(['app', 'edit', 'stoic', '--rename-tag', 'health:alerts'])).code).toBe(0);
+    expect((await run(['app', 'edit', 'storm', '--rename-tag', 'health:alerts'])).code).toBe(0);
     const [apps, shown, badRename] = await Promise.all([
       run(['apps']),
-      run(['show', 'STOIC-1']),
-      run(['app', 'edit', 'stoic', '--rename-tag', 'nope:x']),
+      run(['show', 'STORM-1']),
+      run(['app', 'edit', 'storm', '--rename-tag', 'nope:x']),
     ]);
     expect(apps.stdout).toContain('tags: ingest, alerts');
     expect(shown.stdout).toContain('tags: alerts (app tags: ingest, alerts)');
@@ -134,49 +134,49 @@ describe.concurrent('CLI', () => {
     );
   });
 
-  // `add -h` prints the help and creates nothing: the next ticket is LOTO-2.
+  // `add -h` prints the help and creates nothing: the next ticket is LUCK-2.
   test('treats only real flags as help, and values after -- as positionals', async () => {
-    const { home } = storeWith(LOTO);
-    expect((await runCli(home, ['add', 'loto', 'Help body', '--body', '-h'])).stdout).toStartWith('Created LOTO-1');
+    const { home } = storeWith(LUCK);
+    expect((await runCli(home, ['add', 'luck', 'Help body', '--body', '-h'])).stdout).toStartWith('Created LUCK-1');
     const [shown, help, bogus] = await Promise.all([
-      runCli(home, ['show', 'loto-1']),
-      runCli(home, ['add', 'loto', '-h']),
+      runCli(home, ['show', 'luck-1']),
+      runCli(home, ['add', 'luck', '-h']),
       runCli(home, ['list', '--bogus']),
     ]);
     expect(shown.stdout).toContain('\n-h\n');
     expect(help.stdout).toStartWith('  docket add [app]');
     expect(bogus.stderr).toBe('docket: Unknown option "--bogus"\n');
-    expect((await runCli(home, ['add', 'loto', '--', '-5% load time'])).stdout).toStartWith('Created LOTO-2');
+    expect((await runCli(home, ['add', 'luck', '--', '-5% load time'])).stdout).toStartWith('Created LUCK-2');
   }, 30_000);
 
   test('marks private apps in the app list and edits the flag', async () => {
-    const { home } = storeWith({ key: 'stoic', name: 'STOIC', prefix: 'STOIC' });
-    await runCli(home, ['app', 'add', 'loto', '--name', 'Loto', '--prefix', 'LOTO', '--private']);
+    const { home } = storeWith({ key: 'storm', name: 'STORM', prefix: 'STORM' });
+    await runCli(home, ['app', 'add', 'luck', '--name', 'Luck', '--prefix', 'LUCK', '--private']);
     const [apps, both] = await Promise.all([
       runCli(home, ['apps']),
-      runCli(home, ['app', 'edit', 'loto', '--private', '--public']),
+      runCli(home, ['app', 'edit', 'luck', '--private', '--public']),
     ]);
     expect(apps.stdout).toBe(
       [
-        'loto   LOTO   Loto (no open ticket)  private  no path',
-        'stoic  STOIC  STOIC (no open ticket)  no path',
+        'luck   LUCK   Luck (no open ticket)  private  no path',
+        'storm  STORM  STORM (no open ticket)  no path',
         '',
       ].join('\n'),
     );
     expect(both.stderr).toBe('docket: Use either --private or --public, not both\n');
 
-    await runCli(home, ['app', 'edit', 'loto', '--public']);
+    await runCli(home, ['app', 'edit', 'luck', '--public']);
     expect((await runCli(home, ['apps'])).stdout).not.toContain('private');
   }, 30_000);
 
   test('renames an app and its tickets, which answer to their former id', async () => {
-    const store = storeWith({ key: 'pitch', name: 'STOIC Pitch', prefix: 'STOIC' });
+    const store = storeWith({ key: 'pitch', name: 'STORM Pitch', prefix: 'STORM' });
     createTicket(store, { app: 'pitch', title: 'Deck' }, USER);
     expect((await runCli(store.home, ['app', 'edit', 'pitch', '--key', 'stpi', '--prefix', 'stpi'])).stdout).toBe(
       'Updated app stpi, tickets are now STPI-1, STPI-2...\n',
     );
     const [shown, listed] = await Promise.all([
-      runCli(store.home, ['show', 'STOIC-1']),
+      runCli(store.home, ['show', 'STORM-1']),
       runCli(store.home, ['list', 'stpi']),
     ]);
     expect(shown.stdout).toContain('STPI-1 [feature');
@@ -184,12 +184,12 @@ describe.concurrent('CLI', () => {
   }, 30_000);
 
   test('splits a link from its label on the last "::" and validates PR URLs', async () => {
-    const store = storeWith(LOTO);
-    createTicket(store, { app: 'loto', title: 'Links' }, USER);
+    const store = storeWith(LUCK);
+    createTicket(store, { app: 'luck', title: 'Links' }, USER);
     const [linked, badPr] = await Promise.all([
       runCli(store.home, [
         'log',
-        'LOTO-1',
+        'LUCK-1',
         'progress',
         'Dev server up',
         '--link',
@@ -197,10 +197,10 @@ describe.concurrent('CLI', () => {
         '--link',
         'http://[::1]:5173/',
       ]),
-      runCli(store.home, ['pr', 'javascript:alert(1)', 'LOTO-1']),
+      runCli(store.home, ['pr', 'javascript:alert(1)', 'LUCK-1']),
     ]);
     expect(linked.stderr).toBe('');
-    const detail: TicketDetail = JSON.parse((await runCli(store.home, ['show', 'LOTO-1', '--json'])).stdout);
+    const detail: TicketDetail = JSON.parse((await runCli(store.home, ['show', 'LUCK-1', '--json'])).stdout);
     expect(detail.events.at(-1)?.artifacts.map((artifact) => [artifact.url, artifact.name])).toEqual([
       ['http://[::1]:5173/', 'Dev server'],
       ['http://[::1]:5173/', 'http://[::1]:5173/'],
@@ -214,20 +214,20 @@ describe.concurrent('CLI', () => {
     const home = tempDir();
     const report = join(home, 'report.html');
     writeFileSync(report, '<h1>v1</h1>');
-    await runCli(home, ['app', 'add', 'stoic', '--name', 'STOIC', '--prefix', 'STOIC']);
-    await runCli(home, ['add', 'stoic', 'Benchmark']);
-    await runCli(home, ['log', 'STOIC-1', 'progress', 'First', '--attach', report]);
+    await runCli(home, ['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM']);
+    await runCli(home, ['add', 'storm', 'Benchmark']);
+    await runCli(home, ['log', 'STORM-1', 'progress', 'First', '--attach', report]);
     writeFileSync(report, '<h1>v2</h1>');
-    await runCli(home, ['log', 'STOIC-1', 'progress', 'Second', '--attach', report]);
+    await runCli(home, ['log', 'STORM-1', 'progress', 'Second', '--attach', report]);
 
-    const pinned = await runCli(home, ['pin', 'stoic-1', 'report.html']);
-    const copy = join(home, 'pins', 'stoic', 'report.html');
-    expect(pinned.stdout).toBe(`Pinned report.html to STOIC → ${copy}\n`);
+    const pinned = await runCli(home, ['pin', 'storm-1', 'report.html']);
+    const copy = join(home, 'pins', 'storm', 'report.html');
+    expect(pinned.stdout).toBe(`Pinned report.html to STORM → ${copy}\n`);
     expect(readFileSync(copy, 'utf8')).toBe('<h1>v2</h1>');
 
-    const unknown = await runCli(home, ['pin', 'STOIC-1', 'nope.html']);
+    const unknown = await runCli(home, ['pin', 'STORM-1', 'nope.html']);
     expect(unknown.code).toBe(1);
-    expect(unknown.stderr).toContain('STOIC-1 has no artifact named "nope.html": report.html');
+    expect(unknown.stderr).toContain('STORM-1 has no artifact named "nope.html": report.html');
   });
 
   test('prints the reference', async () => {
@@ -269,7 +269,7 @@ describe.concurrent('CLI', () => {
   });
 });
 
-const LOTO: NewApp = { key: 'loto', name: 'Loto', prefix: 'LOTO' };
+const LUCK: NewApp = { key: 'luck', name: 'Luck', prefix: 'LUCK' };
 
 // A fresh data dir holding one app, as `docket app add` leaves it.
 function storeWith(app: NewApp): Store {

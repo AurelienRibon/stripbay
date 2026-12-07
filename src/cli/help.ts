@@ -12,19 +12,19 @@ interface HelpEntry {
 const INTRO = `docket: local ticket tracker shared by the owner (web UI) and Claude Code agents (this CLI).
 
 Agent workflow
-  docket claim STOIC-12             under a monitor: take the ticket, print it, then stay open and print what
+  docket claim STORM-12             under a monitor: take the ticket, print it, then stay open and print what
                                     the owner does on it (comments, sends back, answers, approves) as he does
                                     it, from your first minute of work until it is closed
   docket next --claim               or reserve the most urgent todo ticket of this app, then docket claim it
-  docket log STOIC-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
-  docket log STOIC-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
-  docket blocked STOIC-12 "Drop Safari 15 support?"
+  docket log STORM-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
+  docket log STORM-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
+  docket blocked STORM-12 "Drop Safari 15 support?"
                                     a decision only the owner makes, once the work that does not need it is
                                     done: the ticket is blocked until he answers
-  docket request STOIC-12 "Delete the old bucket by hand" --body "My sandbox refuses: s5cmd rm 's3://tmp/old/*'"
+  docket request STORM-12 "Delete the old bucket by hand" --body "My sandbox refuses: s5cmd rm 's3://tmp/old/*'"
                                     only the owner can do or allow one thing (never a decision), and the rest
                                     goes on: he is called, the ticket stays yours
-  docket done STOIC-12 "Fixed the chart switch glitch" --body-file summary.md --pr "Debounce the chart switch"
+  docket done STORM-12 "Fixed the chart switch glitch" --body-file summary.md --pr "Debounce the chart switch"
                                     from your worktree: pushes the branch, opens its pull request, final
                                     summary; ticket goes to review, the owner closes it
   docket resolve t41 t42 "Moved the export out, in 4f2a9c1."
@@ -39,13 +39,13 @@ Attach evidence: screenshots, videos, HTML reports (--attach copies the file), l
 
 Conventions
   [app]: app key or prefix; when omitted, inferred from the current directory.
-  <id>: ticket id, case-insensitive (stoic-12). Read commands accept --json.
+  <id>: ticket id, case-insensitive (storm-12). Read commands accept --json.
   You act as an agent when CLAUDE_CODE_SESSION_ID is set (Claude Code sets it), else as the user.
   --body <md|-> | --body-file <path|-> markdown body, "-" reads stdin.
   --attach <path>[::<caption>]         copy a file into the ticket (repeatable).
   --link <url>[::<label>]              attach a link (repeatable).
   A value starting with "-" goes last, after the options and --:
-                                       docket add loto -t chore -- "-50% load time"
+                                       docket add luck -t chore -- "-50% load time"
   A ticket belongs to the session that claimed it, while it is in doing or that session listens on it:
   other sessions only comment on it.
   Types: bug feature idea chore. Priorities: urgent high normal low.
@@ -78,12 +78,12 @@ const ENTRIES: HelpEntry[] = [
       '--tag sets the only tags the tickets of the app may carry, each with a color of its own. edit --tag replaces',
       'the list (an empty value clears it): a tag left out comes off the tickets that carried it. --rename-tag',
       'renames one on its tickets too, it keeps its color.',
-      'edit --prefix renames the tickets (STOIC-12 becomes ST-12), their former ids still find them. It waits until',
+      'edit --prefix renames the tickets (STORM-12 becomes ST-12), their former ids still find them. It waits until',
       'no agent listens on a ticket of the app.',
       '--private: the web UI leaves the app out while the owner hides private apps. The CLI shows it as usual.',
       '--manual-merge: the owner merges the pull requests on GitHub himself, and approves a ticket once they',
       'are merged. Default (--auto-merge): approving a ticket makes Docket merge its pull requests.',
-      'Example: docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic',
+      'Example: docket app add storm --name STORM --prefix STORM --path ~/Dev/storm',
     ],
   },
   {
@@ -97,7 +97,7 @@ const ENTRIES: HelpEntry[] = [
       '--tag takes the tags of the app only (docket apps lists them).',
       ...START_AT_NOTES,
       'Example: docket add "Chart flickers on resize" -t bug -p high --tag ui',
-      'A title starting with "-": options first, then --: docket add loto -t chore -- "-50% load time"',
+      'A title starting with "-": options first, then --: docket add luck -t chore -- "-50% load time"',
     ],
   },
   {
@@ -150,19 +150,19 @@ const ENTRIES: HelpEntry[] = [
       'A tool call auto mode refused you, when Docket launched your session: the request Docket made of it for',
       'you is reported, then the verdict of the owner. Allowed, the very same call goes through.',
       'While Docket has a pull request of an approved ticket to merge, the approval is not reported alone:',
-      'one line tells it with the merge ("STOIC-12 approved, PR #214 merged"), or with why the merge is blocked',
-      '("STOIC-12 approved, PR #214 not merged: conflict"), to fix on the branch and push. An approval the',
+      'one line tells it with the merge ("STORM-12 approved, PR #214 merged"), or with why the merge is blocked',
+      '("STORM-12 approved, PR #214 not merged: conflict"), to fix on the branch and push. An approval the',
       'owner wrote something with is reported at once.',
       'What the server reads on GitHub about the pull requests of a ticket is reported too, once each and whole:',
-      'a red CI ("STOIC-12: PR #214: CI failed on 4f2a9c1: test") with the end of the log of the failed jobs as',
+      'a red CI ("STORM-12: PR #214: CI failed on 4f2a9c1: test") with the end of the log of the failed jobs as',
       'files, a conflict, a comment, a review with the threads it wrote in, each under the name docket resolve',
       'takes ("[t41] src/chart.ts:12"). The owner sees you repairing a red CI or a blocked merge from the moment',
       'you are told. No other watch is needed.',
       'What to do about an action follows it on "→" lines, said once for the actions of a batch it applies to.',
-      'Example: docket claim STOIC-12 STOIC-14',
-      '  STOIC-12 approved',
+      'Example: docket claim STORM-12 STORM-14',
+      '  STORM-12 approved',
       '      → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
-      '  STOIC-14 sent back: Keep the old icon',
+      '  STORM-14 sent back: Keep the old icon',
       '      → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
       'It ends by itself after 29 minutes, before its monitor does (30 minutes at most), and its last line says',
       'what comes next. "Not over": start the same command again, it remembers what it printed to your session',
@@ -181,7 +181,7 @@ const ENTRIES: HelpEntry[] = [
     ],
     about: 'Journal a major step, with its evidence.',
     notes: [
-      'Example: docket log STOIC-12 problem "Safari ignores the resize event" --attach safari.mov',
+      'Example: docket log STORM-12 problem "Safari ignores the resize event" --attach safari.mov',
       'log, blocked, request, done, status and pr are refused on a ticket another running session holds:',
       'comment instead. docket claim --force takes it over, only if the user asked you to.',
     ],
@@ -215,7 +215,7 @@ const ENTRIES: HelpEntry[] = [
       'request printed it, before you act on it. Until then, it is printed again when your docket claim starts and',
       'after your log, blocked, request and done. docket done hands the ticket over with it still open, for the',
       'owner to handle.',
-      'Example: docket request STOIC-12 --close e2041 "Allowed in the session, the bucket is deleted"',
+      'Example: docket request STORM-12 --close e2041 "Allowed in the session, the bucket is deleted"',
       'Not for a tool call auto mode refused a session Docket launched: Docket requests it itself, and docket',
       'claim says so.',
     ],
@@ -252,7 +252,7 @@ const ENTRIES: HelpEntry[] = [
       'Approving a ticket makes Docket merge its open pull requests (squashed into one commit named after the',
       'pull request, branch deleted), each one once all its tickets are approved and its CI is green. Linked',
       'after the approval, it is not merged.',
-      '--remove unlinks it. Example: docket pr https://github.com/acme/stoic/pull/214 STOIC-12 STOIC-14',
+      '--remove unlinks it. Example: docket pr https://github.com/acme/storm/pull/214 STORM-12 STORM-14',
     ],
   },
   {
@@ -320,7 +320,7 @@ const ENTRIES: HelpEntry[] = [
     about: 'Move a ticket created in the wrong app to the right one, as its next ticket there.',
     notes: [
       'Only a ticket nobody worked on yet moves: no agent session, no pull request. Its id changes',
-      '(DOCK-111 becomes STOIC-46) and the former one finds nothing anymore. Tags the app lacks are dropped.',
+      '(DOCK-111 becomes STORM-46) and the former one finds nothing anymore. Tags the app lacks are dropped.',
     ],
   },
   {

@@ -105,7 +105,7 @@ export function resolveApp(store: Store, ref: string | undefined, cwd: string): 
   return app;
 }
 
-// ", apps: loto, stoic" for error messages, or how to register the first one.
+// ", apps: luck, storm" for error messages, or how to register the first one.
 function knownApps(store: Store): string {
   const keys = listApps(store).map((app) => app.key);
   if (!keys.length) return ', no app is registered yet (docket app add)';
@@ -248,7 +248,7 @@ function renameApp(store: Store, from: App, to: App): number[] {
   return seqs;
 }
 
-// STOIC-12 becomes STC-12 in every row that holds it. The former prefix stays the app's while tickets carried it.
+// STORM-12 becomes STC-12 in every row that holds it. The former prefix stays the app's while tickets carried it.
 function renameTickets(store: Store, app: App, prefix: string): number[] {
   checkNoListener(store, app);
   const seqs = store.db

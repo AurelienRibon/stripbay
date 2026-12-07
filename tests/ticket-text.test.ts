@@ -12,7 +12,7 @@ import { DEFAULT_EVENTS, formatTicketDetail } from '../src/core/ticket-text';
 import { createTicket, getTicketDetail, setStatus, updateTicket } from '../src/core/tickets';
 import { agent, fakeLauncher, NO_LIVE, tempDir, testStore } from './helpers';
 
-const PR = 'https://github.com/me/stoic/pull/4';
+const PR = 'https://github.com/me/storm/pull/4';
 const REWRITE: TicketRewrite = {
   title: 'Chart switch glitches on phones',
   body: 'Switching tabs replays the transition.',
@@ -40,9 +40,9 @@ function said(lines: string[]): string[] {
 describe('ticket text', () => {
   test('tells an agent what people wrote, without the events Docket records', async () => {
     const store = testStore();
-    updateApp(store, 'stoic', { paths: [tempDir()] });
+    updateApp(store, 'storm', { paths: [tempDir()] });
     const launcher = fakeLauncher();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Fix the chart' }, USER);
     await launchAgent(store, launcher, id, { model: 'claude-opus-5-5', effort: 'high' }, () => NO_LIVE);
     addEntry(store, id, { kind: 'progress', title: 'Reproduced' }, agent('s1'));
     writeTx(store, () => linkPr(store, id, PR, agent('s1'), nowIso()));
@@ -81,7 +81,7 @@ describe('ticket text', () => {
 
   test('counts the entries it cuts a long timeline to, and says how to read every event', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Fix the chart' }, USER);
     for (const title of ['One', 'Two', 'Three']) addEntry(store, id, { kind: 'progress', title }, agent('s1'));
     expect(said(timelineOf(store, id, 2))).toEqual([
       `## Timeline (last 2 of 3 entries; ${everyEvent(id)})`,
@@ -93,14 +93,14 @@ describe('ticket text', () => {
 
   test('says there is no timeline on a ticket nobody wrote on yet', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Fix the chart' }, USER);
     expect(timelineOf(store, id)).toEqual(['## Timeline', 'No entries yet.']);
     expect(said(timelineOf(store, id, 'all'))).toEqual(['## Timeline', 'system (user) Created']);
   });
 
   test('leaves out the rewrite of a ticket and the tags it picked, printed only with every event', () => {
     const store = testStore();
-    const typed = createTicket(store, { app: 'stoic', title: 'chart glitches when switching tabs on phone' }, USER);
+    const typed = createTicket(store, { app: 'storm', title: 'chart glitches when switching tabs on phone' }, USER);
     applyRewrite(store, typed, REWRITE, { title: false, type: false, priority: false });
     expect(timelineOf(store, typed.id)).toEqual(['## Timeline', 'No entries yet.']);
     expect(said(timelineOf(store, typed.id, 'all')).slice(-4)).toEqual([
@@ -113,13 +113,13 @@ describe('ticket text', () => {
 
   test('nests the headings people wrote under the section that holds them, fenced code aside', () => {
     const store = testStore();
-    updateApp(store, 'stoic', { agentInstructions: '# Deploys\nStaging only.' });
+    updateApp(store, 'storm', { agentInstructions: '# Deploys\nStaging only.' });
     const body = '# Repro\nOpen it.\n```sh\n# a comment\n```\n###### Deep';
-    const { id } = createTicket(store, { app: 'stoic', title: 'Fix the chart', body }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Fix the chart', body }, USER);
     addEntry(store, id, { kind: 'summary', title: 'Fixed', body: '## Changes\nOne.' }, agent('s1'));
     const text = formatTicketDetail(getTicketDetail(store, id, NO_LIVE), store.home, DEFAULT_EVENTS);
     expect(text).toContain('## Description\n\n### Repro\nOpen it.\n```sh\n# a comment\n```\n###### Deep');
-    expect(text).toContain('## Instructions of the owner for every stoic ticket\n\n### Deploys\nStaging only.');
+    expect(text).toContain('## Instructions of the owner for every storm ticket\n\n### Deploys\nStaging only.');
     expect(text).toMatch(/### e\d+ .* summary \(agent\) Fixed\n\n##### Changes\nOne\.$/);
   });
 });

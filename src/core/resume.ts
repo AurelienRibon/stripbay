@@ -295,7 +295,7 @@ function peerComment(store: Store, ticketId: string, { comment, by }: PeerWake):
   return event;
 }
 
-// `the session "stoic - chart" (<id>) of STOIC-7`: its name, and the ticket it works on, to look it up.
+// `the session "storm - chart" (<id>) of STORM-7`: its name, and the ticket it works on, to look it up.
 function peerLabel(store: Store, peer: AgentCaller): string {
   const named = peer.name ? `"${peer.name}" (${peer.sessionId})` : peer.sessionId;
   const ticket = currentTicket(store, peer.sessionId);
@@ -309,7 +309,7 @@ function wokenBy(store: Store, peer: AgentCaller): string {
   return ticket ? `woken by the agent of ${ticket}` : 'woken by another session';
 }
 
-// "STOIC-7 comment: <title>", then its body and the paths of its files, indented, as the claim prints words.
+// "STORM-7 comment: <title>", then its body and the paths of its files, indented, as the claim prints words.
 function commentLines(comment: TicketEvent, home: string): string[] {
   const body = comment.body.trim();
   const lines = [...(body ? body.split('\n') : []), ...comment.artifacts.map((each) => artifactLine(each, home))];

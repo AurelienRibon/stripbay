@@ -120,33 +120,33 @@ describe('merge progress', () => {
 
   test('a ticket its agent follows up on stays in Doing, its row telling the merge; in review the owner acts first', () => {
     const approved = { ...approvedPr('', null), mergeBlocker: null };
-    const at = (status: TicketStatus) => ({ ...summaryOf('STOIC-1', status), prs: [approved] });
-    expect(groupOf(at('done'), STOIC)).toBe('merging');
-    expect(groupOf(at('doing'), STOIC)).toBe('doing');
-    expect(ticketMergeProgress(at('doing'), STOIC)).toEqual({ label: 'Merging', tone: 'violet' });
-    expect(ticketMergeProgress(at('review'), STOIC)).toBeNull();
-    expect(ticketMergeProgress(at('doing'), { ...STOIC, manualMerge: true })).toBeNull();
+    const at = (status: TicketStatus) => ({ ...summaryOf('STORM-1', status), prs: [approved] });
+    expect(groupOf(at('done'), STORM)).toBe('merging');
+    expect(groupOf(at('doing'), STORM)).toBe('doing');
+    expect(ticketMergeProgress(at('doing'), STORM)).toEqual({ label: 'Merging', tone: 'violet' });
+    expect(ticketMergeProgress(at('review'), STORM)).toBeNull();
+    expect(ticketMergeProgress(at('doing'), { ...STORM, manualMerge: true })).toBeNull();
   });
 
   test('approving has Docket merge the open pull requests, none in an app merged by hand', () => {
     const open: PullRequest = { ...approvedPr('', null), mergeBlocker: null };
-    expect(mergesOnApproval({ prs: [open] }, STOIC)).toBe(true);
+    expect(mergesOnApproval({ prs: [open] }, STORM)).toBe(true);
     expect(mergesOnApproval({ prs: [open] }, undefined)).toBe(true);
-    expect(mergesOnApproval({ prs: [open] }, { ...STOIC, manualMerge: true })).toBe(false);
-    expect(mergesOnApproval({ prs: [{ ...open, state: 'merged' }] }, STOIC)).toBe(false);
-    expect(mergesOnApproval({ prs: [] }, STOIC)).toBe(false);
+    expect(mergesOnApproval({ prs: [open] }, { ...STORM, manualMerge: true })).toBe(false);
+    expect(mergesOnApproval({ prs: [{ ...open, state: 'merged' }] }, STORM)).toBe(false);
+    expect(mergesOnApproval({ prs: [] }, STORM)).toBe(false);
   });
 
   test('work to review and work blocked on the owner sit in groups of their own, under what waits on others', () => {
-    expect(groupOf(summaryOf('STOIC-1', 'review'), STOIC)).toBe('review');
-    expect(groupOf(summaryOf('STOIC-1', 'blocked'), STOIC)).toBe('blocked');
+    expect(groupOf(summaryOf('STORM-1', 'review'), STORM)).toBe('review');
+    expect(groupOf(summaryOf('STORM-1', 'blocked'), STORM)).toBe('blocked');
     expect(GROUPS.map((group) => group.key).slice(0, 3)).toEqual(['waiting', 'review', 'blocked']);
   });
 
   test('a ticket set aside waits on others in a group of its own, whatever its status', () => {
     const waiting = { reason: 'A review of the pull request by a colleague', since: '2026-01-02T10:00:00Z' };
-    expect(groupOf({ ...summaryOf('STOIC-1', 'review'), waiting }, STOIC)).toBe('waiting');
-    expect(groupOf({ ...summaryOf('STOIC-1', 'blocked'), waiting }, STOIC)).toBe('waiting');
+    expect(groupOf({ ...summaryOf('STORM-1', 'review'), waiting }, STORM)).toBe('waiting');
+    expect(groupOf({ ...summaryOf('STORM-1', 'blocked'), waiting }, STORM)).toBe('waiting');
   });
 
   test('a conflict GitHub checks again after a push is not shown as still there', () => {
@@ -319,7 +319,7 @@ describe('tooltip spot', () => {
 function ticketSession(sessionId: string, seenEventId: number): TicketSession {
   const at = '2026-01-01T00:00:00.000Z';
   return {
-    ticketId: 'STOIC-1',
+    ticketId: 'STORM-1',
     sessionId,
     cwd: '/x',
     branch: null,
@@ -340,13 +340,13 @@ function running(status: string, apiError: ApiError | null = null): LiveState {
 
 function event(id: number, kind: EventKind, author: Author = 'user'): TicketEvent {
   const blank = { title: '', body: '', sessionId: null, artifacts: [], createdAt: '', handled: null, denied: null };
-  return { id, ticketId: 'STOIC-1', kind, author, ...blank };
+  return { id, ticketId: 'STORM-1', kind, author, ...blank };
 }
 
-const STOIC: App = {
-  key: 'stoic',
-  name: 'Stoic',
-  prefix: 'STOIC',
+const STORM: App = {
+  key: 'storm',
+  name: 'Storm',
+  prefix: 'STORM',
   color: '#0284c7',
   paths: [],
   private: false,
@@ -359,7 +359,7 @@ const STOIC: App = {
 function summaryOf(id: string, status: TicketStatus): TicketSummary {
   return {
     id,
-    app: 'stoic',
+    app: 'storm',
     seq: 1,
     type: 'feature',
     status,
@@ -388,14 +388,14 @@ function summaryOf(id: string, status: TicketStatus): TicketSummary {
 
 function approvedPr(mergeBlocker: string, fixingSince: string | null): PullRequest {
   return {
-    url: 'https://github.com/acme/stoic/pull/1',
+    url: 'https://github.com/acme/storm/pull/1',
     number: 1,
     title: 'Chart',
     state: 'open',
     checks: 'passing',
     review: 'none',
     mergeable: mergeBlocker === 'conflict' ? 'conflicting' : 'mergeable',
-    links: [{ ticketId: 'STOIC-1', approved: true }],
+    links: [{ ticketId: 'STORM-1', approved: true }],
     mergeBlocker,
     fixingSince,
     ciFixingSince: null,

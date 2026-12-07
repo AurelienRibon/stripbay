@@ -51,7 +51,7 @@ const DEMO_PRESETS: AgentLaunch[] = [
   { model: 'claude-fable-5-2', effort: 'max' },
 ];
 // What the owner kept on the pages of the apps, by artifact name: the latest of each, pinned as it was attached.
-const DEMO_PINS = ['anomaly-report.html', 'air-anomaly.png', 'stoic-chart-after.png', 'chart-fix.mp4', 'PR #214'];
+const DEMO_PINS = ['anomaly-report.html', 'air-anomaly.png', 'storm-chart-after.png', 'chart-fix.mp4', 'PR #214'];
 const DEMO_GH = join(import.meta.dir, 'demo/gh.ts');
 const DEMO_CLAUDE = join(import.meta.dir, 'demo/claude.ts');
 

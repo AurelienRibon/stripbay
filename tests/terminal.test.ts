@@ -29,7 +29,7 @@ function fakeTerminals(installed: TerminalApp[] = ['ghostty', 'terminal']): Term
 
 function ticketWorkedOn(cwd = '/tmp') {
   const store = testStore();
-  const { id } = createTicket(store, { app: 'stoic', title: 'Chart' }, USER);
+  const { id } = createTicket(store, { app: 'storm', title: 'Chart' }, USER);
   claimTicket(store, id, { ...agent('s1', 'fix/chart'), cwd }, NO_LIVE);
   return { store, id };
 }

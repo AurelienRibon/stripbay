@@ -2,7 +2,7 @@ import type { App, TicketBrief } from '../../../src/core/types';
 import type { Box, Size } from './popover-spot';
 
 // A ticket id being typed in a text field completes in two steps: capitals into the prefix of an app ("S" gives
-// "STOIC-"), then its digits into one of the app's tickets ("STOIC-1" gives "STOIC-12").
+// "STORM-"), then its digits into one of the app's tickets ("STORM-1" gives "STORM-12").
 
 export interface PrefixStep {
   kind: 'prefix';
@@ -15,7 +15,7 @@ export interface NumberStep {
   kind: 'number';
   start: number;
   end: number;
-  prefix: string; // "STOIC"
+  prefix: string; // "STORM"
   digits: string; // "1", empty right after the dash
 }
 

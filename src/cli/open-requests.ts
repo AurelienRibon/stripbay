@@ -13,7 +13,7 @@ const CLOSE_HINT = 'Allowed in your session, or no longer needed: close it befor
 const CLOSE_AFTER_QUESTION_HINT =
   'Asked again by your question, allowed in your session, or no longer needed: close it';
 
-// "STOIC-24 open request e2458: <title>", then the command that closes it. `except`: a request just made, whose
+// "STORM-24 open request e2458: <title>", then the command that closes it. `except`: a request just made, whose
 // command was printed with it. `hint`: when to close it.
 export function requestReminders(
   store: Store,

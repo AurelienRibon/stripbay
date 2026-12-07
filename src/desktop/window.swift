@@ -85,7 +85,7 @@ final class DocketWindow: NSObject, NSApplicationDelegate, UNUserNotificationCen
     NSApp.activate(ignoringOtherApps: true)
   }
 
-  // The title of the page, "(3) STOIC-12 … | Docket": what needs the owner becomes the badge of the Dock icon.
+  // The title of the page, "(3) STORM-12 … | Docket": what needs the owner becomes the badge of the Dock icon.
   private func show(title: String) {
     window.title = title
     let count = title.hasPrefix("(") ? title.dropFirst().prefix { $0.isNumber } : ""

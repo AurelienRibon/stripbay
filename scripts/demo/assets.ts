@@ -28,8 +28,8 @@ export async function makeAssets(dir: string): Promise<(name: AssetName) => stri
 // Before and after frames of the chart fix, cross-faded: a 4 second "screen recording".
 function videoArgs(dir: string): string[] {
   return [
-    ...['-loop', '1', '-t', '2.2', '-i', join(dir, 'stoic-chart-before.png')],
-    ...['-loop', '1', '-t', '2.2', '-i', join(dir, 'stoic-chart-after.png')],
+    ...['-loop', '1', '-t', '2.2', '-i', join(dir, 'storm-chart-before.png')],
+    ...['-loop', '1', '-t', '2.2', '-i', join(dir, 'storm-chart-after.png')],
     '-filter_complex',
     '[0][1]xfade=transition=slideleft:duration=0.5:offset=1.7,scale=390:-2,format=yuv420p',
     ...['-c:v', 'libx264', '-movflags', '+faststart', '-r', '30'],
@@ -38,8 +38,8 @@ function videoArgs(dir: string): string[] {
 
 function gifArgs(dir: string): string[] {
   return [
-    ...['-loop', '1', '-t', '1.5', '-i', join(dir, 'stoic-chart-before.png')],
-    ...['-loop', '1', '-t', '1.5', '-i', join(dir, 'stoic-chart-after.png')],
+    ...['-loop', '1', '-t', '1.5', '-i', join(dir, 'storm-chart-before.png')],
+    ...['-loop', '1', '-t', '1.5', '-i', join(dir, 'storm-chart-after.png')],
     '-filter_complex',
     '[0][1]xfade=transition=fade:duration=0.4:offset=1.1,scale=240:-1,fps=12,split[a][b];[a]palettegen[p];[b][p]paletteuse',
   ];

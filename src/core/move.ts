@@ -12,7 +12,7 @@ import { inAppOrder, tagChangeTitle } from './tag-rules';
 import { allocateSeq, getTicket } from './tickets';
 import type { App, Ticket } from './types';
 
-// Moves a ticket created in the wrong app to the right one, as its next ticket there: DOCK-111 becomes STOIC-46,
+// Moves a ticket created in the wrong app to the right one, as its next ticket there: DOCK-111 becomes STORM-46,
 // with its timeline and files. The former id finds nothing anymore, and no ticket gets it again. The tags the
 // app does not have are dropped, the others take its order.
 export function moveTicket(store: Store, ref: string, appRef: string, caller: Caller): Ticket {

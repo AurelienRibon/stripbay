@@ -34,8 +34,8 @@ export function refLinks(state: StateCore): void {
   }
 }
 
-// "See STOIC-12 and #4." gives "See ", STOIC-12 as a ticket, " and ", #4 as a pull request, ".". References glued
-// to a word or a dash (a branch name such as STOIC-12-fix, an anchor such as page#4, 1e10) are not references.
+// "See STORM-12 and #4." gives "See ", STORM-12 as a ticket, " and ", #4 as a pull request, ".". References glued
+// to a word or a dash (a branch name such as STORM-12-fix, an anchor such as page#4, 1e10) are not references.
 export function splitRefs(text: string, sources: RefSources): TextPiece[] {
   const pieces: TextPiece[] = [];
   let last = 0;

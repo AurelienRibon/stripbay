@@ -3,8 +3,8 @@ import { monitorParts } from '../src/cli/monitor-output';
 
 describe('monitor output', () => {
   test('leaves a short text as it is', () => {
-    expect(monitorParts('STOIC-1 comment: Keep the old icon\n    → Do it')).toEqual([
-      'STOIC-1 comment: Keep the old icon\n    → Do it',
+    expect(monitorParts('STORM-1 comment: Keep the old icon\n    → Do it')).toEqual([
+      'STORM-1 comment: Keep the old icon\n    → Do it',
     ]);
   });
 

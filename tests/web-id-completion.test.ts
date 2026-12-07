@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { TicketBrief } from '../src/core/types';
 import { appsStarting, dropSpot, idStepAt, ticketsNumbered, windowStart } from '../web/src/lib/id-completion';
 
-const PREFIXES = ['DOCK', 'ST', 'STOIC'];
+const PREFIXES = ['DOCK', 'ST', 'STORM'];
 
 // The caret is at the end of the text, or where "|" stands.
 function step(typed: string) {
@@ -18,7 +18,7 @@ describe('a ticket id being typed', () => {
   test('starts with capitals that start the prefix of an app', () => {
     expect(step('See S')).toEqual({ kind: 'prefix', start: 4, end: 5, typed: 'S' });
     expect(step('DOC')).toEqual({ kind: 'prefix', start: 0, end: 3, typed: 'DOC' });
-    expect(step('(STOIC')).toEqual({ kind: 'prefix', start: 1, end: 6, typed: 'STOIC' });
+    expect(step('(STORM')).toEqual({ kind: 'prefix', start: 1, end: 6, typed: 'STORM' });
     expect(step('See X')).toBeNull();
     expect(step('See s')).toBeNull();
     expect(step('Do')).toBeNull();
@@ -47,13 +47,13 @@ describe('what completes it', () => {
   const apps = [
     { key: 'docket', prefix: 'DOCK' },
     { key: 'st', prefix: 'ST' },
-    { key: 'stoic', prefix: 'STOIC' },
+    { key: 'storm', prefix: 'STORM' },
   ];
 
   test('the apps whose prefix starts as typed, the app on screen first', () => {
-    expect(appsStarting('S', apps, null).map((app) => app.prefix)).toEqual(['ST', 'STOIC']);
-    expect(appsStarting('S', apps, 'stoic').map((app) => app.prefix)).toEqual(['STOIC', 'ST']);
-    expect(appsStarting('STO', apps, 'docket').map((app) => app.prefix)).toEqual(['STOIC']);
+    expect(appsStarting('S', apps, null).map((app) => app.prefix)).toEqual(['ST', 'STORM']);
+    expect(appsStarting('S', apps, 'storm').map((app) => app.prefix)).toEqual(['STORM', 'ST']);
+    expect(appsStarting('STO', apps, 'docket').map((app) => app.prefix)).toEqual(['STORM']);
     expect(appsStarting('X', apps, null)).toEqual([]);
   });
 

@@ -145,7 +145,8 @@ function scheduleLines(detail: TicketDetail): string[] {
   return label ? [`scheduled: ${label} (Docket launches it then, docket next leaves it)`] : [];
 }
 
-// "waiting since 12-07 11:00: Paul's review of the PR": the owner set it aside, it calls for nobody meanwhile.
+// "waiting since 12-07 11:00: the colleague's review of the PR": the owner set it aside, it calls for nobody
+// meanwhile.
 function waitingLines({ waiting }: TicketDetail): string[] {
   if (!waiting) return [];
   return [

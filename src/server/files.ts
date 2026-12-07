@@ -1,6 +1,7 @@
 import type { BunFile, BunRequest } from 'bun';
 import { artifactMime, ticketArtifactsDir } from '../core/artifacts';
-import { guarded, json, rejectForeign, type DocketServer, type ServerContext } from './http';
+import { revealArtifact } from '../core/finder';
+import { guarded, json, numericId, rejectForeign, type DocketServer, type ServerContext } from './http';
 import { inside } from './web-ui';
 
 // Artifacts can be HTML or SVG written by an agent: sandboxing gives them an opaque origin, so they cannot
@@ -8,6 +9,7 @@ import { inside } from './web-ui';
 const ARTIFACT_CSP = { 'Content-Security-Policy': 'sandbox allow-scripts allow-popups' };
 
 type ArtifactRequest = BunRequest<'/artifacts/:ticketId/:file'>;
+type RevealRequest = BunRequest<'/api/artifacts/:id/reveal'>;
 
 export function artifactRoutes(ctx: ServerContext) {
   const serveArtifact = guarded(ctx, async (req: ArtifactRequest) => {
@@ -17,7 +19,19 @@ export function artifactRoutes(ctx: ServerContext) {
     }
     return storedFile(req, inside(ticketArtifactsDir(ctx.store.home, ticketId), file));
   });
-  return { '/artifacts/:ticketId/:file': { GET: serveArtifact, HEAD: serveArtifact } };
+  // Shows the file in the Finder of this machine, to hand it over from there.
+  const reveal = guarded(
+    ctx,
+    async (req: RevealRequest) => {
+      await revealArtifact(ctx.store, ctx.finder, numericId(req.params.id));
+      return json({ ok: true });
+    },
+    { writes: false },
+  );
+  return {
+    '/artifacts/:ticketId/:file': { GET: serveArtifact, HEAD: serveArtifact },
+    '/api/artifacts/:id/reveal': { POST: reveal },
+  };
 }
 
 // A file an agent or the owner gave, served so that it cannot call the API. 404 without a path, or a file there.

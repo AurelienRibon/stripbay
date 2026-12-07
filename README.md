@@ -22,7 +22,7 @@ Requires [Bun](https://bun.sh) 1.3.
 ```sh
 bun install
 ln -sf "$PWD/bin/docket" ~/.local/bin/docket   # any directory in PATH
-docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic
+docket app add storm --name STORM --prefix STORM --path ~/Dev/storm
 ```
 
 ### As one binary (macOS, Apple Silicon)
@@ -77,7 +77,7 @@ that hangs is killed after 20 seconds.
 A ticket belongs to the session that claimed it, while it is in `doing` and that session runs, or while that
 session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `done`,
 `status` and `pr` are refused (`docket claim --force` takes the ticket over, for when the user asks for it). The user is never refused. A value starting with `-` goes last, after the options and `--`:
-`docket add loto -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
+`docket add luck -t chore -- "-50% load time"`. `--body -` reads the body from stdin.
 
 Read commands accept `--json`. Writes are authored by `agent` when `CLAUDE_CODE_SESSION_ID` is set (Claude Code
 sets it), by `user` otherwise, and in the session of the chat of the web UI, which acts for the owner. Agent writes also record the session, its cwd and git branch on the ticket.
@@ -301,7 +301,7 @@ the tools said, with Copy output. Beside it, the loops the server runs and when 
 14:33:08  agents   Agent not launched on DOCK-106                        DOCK-106  ▸
                    git made no worktree for the agent: error: cannot lock ref 'refs/remotes/origin/main' ...
                    [Copy output]
-14:51:02  checkouts ~/Dev/stoic not pulled: uncommitted changes  x3
+14:51:02  checkouts ~/Dev/storm not pulled: uncommitted changes  x3
 ```
 
 - A problem repeated with nothing else from its source in between stays one entry, counted (x3).
@@ -405,8 +405,8 @@ is not worth a ticket: schedule the one on screen, add or sort a few, launch an 
 panel stays open from page to page, and never takes the page from you.
 
 ```
- on /t/STOIC-69: "schedule it" ──▶ POST /api/chat/messages ──▶ claude -p --resume <the chat's session>
-                                    + the ticket on screen          │  docket edit STOIC-69 --start-at ...
+ on /t/STORM-69: "schedule it" ──▶ POST /api/chat/messages ──▶ claude -p --resume <the chat's session>
+                                    + the ticket on screen          │  docket edit STORM-69 --start-at ...
  the panel ◀── each step as it happens ◀── GET /api/chat/stream ◀───┘
 ```
 

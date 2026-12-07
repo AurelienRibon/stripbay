@@ -82,13 +82,13 @@ function system(id: number, title: string, author: Author): TicketEvent {
 
 function event(id: number, kind: EventKind, author: Author, title: string, sessionId: string | null): TicketEvent {
   const blank = { body: '', artifacts: [], createdAt: '', handled: null, denied: null };
-  return { id, ticketId: 'STOIC-1', kind, author, title, sessionId, ...blank };
+  return { id, ticketId: 'STORM-1', kind, author, title, sessionId, ...blank };
 }
 
 function session(sessionId: string): TicketSession {
   const at = '2026-01-01T00:00:00.000Z';
   return {
-    ticketId: 'STOIC-1',
+    ticketId: 'STORM-1',
     sessionId,
     cwd: '/x',
     branch: null,

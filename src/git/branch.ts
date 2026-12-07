@@ -60,7 +60,7 @@ export async function pushBranch(branch: WorkBranch): Promise<void> {
   }
 }
 
-// Reads https://github.com/acme/stoic.git, git@github.com:acme/stoic.git and ssh://git@github.com/acme/stoic.
+// Reads https://github.com/acme/storm.git, git@github.com:acme/storm.git and ssh://git@github.com/acme/storm.
 // Null for a path or anything else that names no <owner>/<repo> on a host.
 export function parseRemoteUrl(url: string): RemoteRepo | null {
   const match = /^(?:https?:\/\/|ssh:\/\/)?(?:[^@/\s]+@)?([^/:\s]+)[/:]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(

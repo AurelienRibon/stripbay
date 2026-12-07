@@ -41,7 +41,7 @@ export function stopWaiting(store: Store, ref: string, caller: Caller): Ticket {
   });
 }
 
-// "Waiting: Paul's review of the PR", or "Waiting" when the owner gave no reason.
+// "Waiting: the colleague's review of the PR", or "Waiting" when the owner gave no reason.
 function waitingTitle(reason: string): string {
   return reason ? `Waiting: ${reason}` : 'Waiting';
 }

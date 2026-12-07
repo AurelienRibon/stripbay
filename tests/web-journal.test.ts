@@ -27,7 +27,7 @@ describe('the Journal page', () => {
     expect(matchesQuery(fetchFailed, '')).toBe(true);
     expect(matchesQuery(fetchFailed, 'dock-106 GITHUB')).toBe(true);
     expect(matchesQuery(fetchFailed, 'update')).toBe(true);
-    expect(matchesQuery(fetchFailed, 'stoic')).toBe(false);
+    expect(matchesQuery(fetchFailed, 'storm')).toBe(false);
   });
 
   test('says how often a loop runs', () => {

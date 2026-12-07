@@ -66,11 +66,11 @@ describe('voice settings', () => {
   test('keep the keywords on one line, each once, a pasted list split into terms', () => {
     const home = tempDir();
     const saved = updateVoiceSettings(home, {
-      keywords: ['Docket', '  Claude   Code ', 'voxtral; Cardslot,\nSTOIC', 'docket', ''],
+      keywords: ['Docket', '  Claude   Code ', 'voxtral; Deckbook,\nSTORM', 'docket', ''],
     });
-    expect(saved.keywords).toEqual(['Docket', 'Claude Code', 'voxtral', 'Cardslot', 'STOIC']);
+    expect(saved.keywords).toEqual(['Docket', 'Claude Code', 'voxtral', 'Deckbook', 'STORM']);
     expect(readFileSync(join(home, '.env'), 'utf8')).toBe(
-      'TRANSCRIBE_KEYWORDS=Docket, Claude Code, voxtral, Cardslot, STOIC\n',
+      'TRANSCRIBE_KEYWORDS=Docket, Claude Code, voxtral, Deckbook, STORM\n',
     );
     expect(updateVoiceSettings(home, { model: 'gpt-transcribe' }).keywords).toHaveLength(5);
     expect(updateVoiceSettings(home, { keywords: [] }).keywords).toEqual([]);
@@ -137,12 +137,12 @@ describe('voice transcriber', () => {
   };
 
   test('sends the recording as it is to Mistral with its key, the vocabulary as context bias', async () => {
-    expect(await transcribe('voxtral-mini-transcribe-3', 'dictation.webm', ['STOIC', 'Cardslot'])).toBe(
+    expect(await transcribe('voxtral-mini-transcribe-3', 'dictation.webm', ['STORM', 'Deckbook'])).toBe(
       'Bonjour Docket.',
     );
     const last = received.at(-1);
     expect(last).toMatchObject({ provider: 'mistral', auth: 'Bearer mistral-key', model: 'voxtral-mini-transcribe-3' });
-    expect(last).toMatchObject({ contextBias: ['STOIC', 'Cardslot'], keywords: [] });
+    expect(last).toMatchObject({ contextBias: ['STORM', 'Deckbook'], keywords: [] });
     expect(last?.file instanceof File && [last.file.name, await last.file.text()]).toEqual(['dictation.webm', 'OPUS']);
   });
 
@@ -153,12 +153,12 @@ describe('voice transcriber', () => {
   });
 
   test('sends GPT Transcribe to OpenAI with its key, the vocabulary as keywords it accepts', async () => {
-    expect(await transcribe('gpt-transcribe', 'dictation.webm', ['STOIC', 'a<b', 'two\nlines', 'Cardslot'])).toBe(
+    expect(await transcribe('gpt-transcribe', 'dictation.webm', ['STORM', 'a<b', 'two\nlines', 'Deckbook'])).toBe(
       'Bonjour Docket.',
     );
     const last = received.at(-1);
     expect(last).toMatchObject({ provider: 'openai', auth: 'Bearer openai-key', model: 'gpt-transcribe' });
-    expect(last).toMatchObject({ keywords: ['STOIC', 'Cardslot'], contextBias: [] });
+    expect(last).toMatchObject({ keywords: ['STORM', 'Deckbook'], contextBias: [] });
   });
 
   test("says why a provider turned the recording down, in the provider's words", async () => {
@@ -240,8 +240,8 @@ describe('voice routes', () => {
     await call('PATCH', '/api/settings/voice', JSON.stringify({ keywords: ['Voxtral', 'ui'] }));
     await call('POST', '/api/transcriptions', form);
     expect(heard).toEqual([
-      { name: 'dictation.webm', vocabulary: ['STOIC', 'ui', 'charts'] },
-      { name: 'dictation.webm', vocabulary: ['Voxtral', 'ui', 'STOIC', 'charts'] },
+      { name: 'dictation.webm', vocabulary: ['STORM', 'ui', 'charts'] },
+      { name: 'dictation.webm', vocabulary: ['Voxtral', 'ui', 'STORM', 'charts'] },
     ]);
     const empty = await fetch(`${base}/api/transcriptions`, { method: 'POST', body: new FormData() });
     expect(empty.status).toBe(400);

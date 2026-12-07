@@ -10,12 +10,12 @@ import { testStore } from './helpers';
 describe('daily backup', () => {
   test('writes a readable snapshot once a day', () => {
     const store = testStore();
-    createTicket(store, { app: 'stoic', title: 'Kept safe' }, USER);
+    createTicket(store, { app: 'storm', title: 'Kept safe' }, USER);
     const day = new Date(2026, 10, 11, 9, 30);
 
     const path = backupToday(store, day);
     expect(path).toBe(join(store.home, 'backups', 'docket-2026-11-11.db'));
-    createTicket(store, { app: 'stoic', title: 'After the backup' }, USER);
+    createTicket(store, { app: 'storm', title: 'After the backup' }, USER);
     expect(backupToday(store, new Date(2026, 10, 11, 23, 59))).toBeNull();
 
     const copy = new Database(path ?? '', { readonly: true });
