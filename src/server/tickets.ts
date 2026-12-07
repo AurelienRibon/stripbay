@@ -56,7 +56,7 @@ export function ticketRoutes(ctx: ServerContext) {
       PATCH: guarded(ctx, async (req: TicketRequest) => {
         const patch = parseTicketPatch(await req.json());
         const ticket = updateTicket(store, req.params.id, patch, USER);
-        if (patch.status === 'done' || patch.approve) mergeInBackground(ctx, ticket.id);
+        if ((patch.status === 'done' && !patch.leavePrsOpen) || patch.approve) mergeInBackground(ctx, ticket.id);
         if (patch.status === 'dropped') closeInBackground(ctx, ticket.id);
         return json(getTicketDetail(store, ticket.id, ctx.live()));
       }),

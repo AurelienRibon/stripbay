@@ -12,6 +12,7 @@ import { nowIso, writeTx, type Store } from './db';
 import { DocketError } from './errors';
 import { insertEvent, listEvents } from './events';
 import type { LiveMap } from './live';
+import { isUnmerged } from './pr-rules';
 import { openThreads } from './pr-threads';
 import { dropOrphanPrs, MERGE_BLOCKED_SQL, prsByTicket, setPrApproval, ticketPrs } from './prs';
 import { dropSchedule, parsePendingAgent } from './pending-agent';
@@ -192,7 +193,11 @@ export function updateTicket(store: Store, ref: string, patch: TicketPatch, call
     if (patch.approve && patch.status !== 'doing') {
       throw new DocketError('invalid', 'approve goes with status doing: done approves by itself');
     }
-    if (patch.status) changeStatus(store, ticket, patch.status, caller, at, { approve: patch.approve });
+    if (patch.leavePrsOpen && patch.status !== 'done') {
+      throw new DocketError('invalid', 'leavePrsOpen goes with status done');
+    }
+    const { approve, leavePrsOpen } = patch;
+    if (patch.status) changeStatus(store, ticket, patch.status, caller, at, { approve, leavePrsOpen });
     return getTicket(store, ticket.id);
   });
 }
@@ -227,7 +232,7 @@ export function changeStatus(
   status: TicketStatus,
   caller: Caller,
   at: string,
-  { note = '', approve = false, holder = callerSessionId(caller) }: StatusExtras = {},
+  { note = '', approve = false, leavePrsOpen = false, holder = callerSessionId(caller) }: StatusExtras = {},
 ): void {
   if (ticket.status === status) return;
   const closedAt = CLOSED_STATUSES.has(status) ? (ticket.closedAt ?? at) : null;
@@ -237,20 +242,24 @@ export function changeStatus(
       'UPDATE tickets SET status = ?, closed_at = ?, claimed_session = ?, waiting = NULL, waiting_since = NULL WHERE id = ?',
     )
     .run(status, closedAt, claimedBy, ticket.id);
-  const approves = status === 'done' || approve;
-  if (caller.author === 'user') decideApproval(store, ticket, approves, at);
+  const byOwner = caller.author === 'user';
+  const approves = (status === 'done' && !leavePrsOpen) || approve;
+  if (byOwner) decideApproval(store, ticket, approves, at);
   if (status === 'dropped') endRequests(store, ticket.id, caller, at);
-  const title = statusChangeTitle(ticket.status, status, approve && caller.author === 'user');
-  insertEvent(store, ticket.id, { kind: 'system', title, body: note }, caller, at);
+  const prsLeftOpen = byOwner && leavePrsOpen && ticketPrs(store, ticket.id).some(isUnmerged);
+  const change = { from: ticket.status, to: status, approved: approve && byOwner, prsLeftOpen };
+  insertEvent(store, ticket.id, { kind: 'system', title: statusChangeTitle(change), body: note }, caller, at);
   if (status !== 'todo') dropSchedule(store, ticket.id, caller, at);
 }
 
 // `note`: why, from `docket status --note`. `approve`, to doing: the owner approves the work, and its agent
-// follows up on his comment. `holder`, to doing: the session it is in doing for, when not the caller's own (a
-// session waking the agent of another ticket).
+// follows up on his comment. `leavePrsOpen`, to done: the owner closes the ticket without approving its pull
+// requests. `holder`, to doing: the session it is in doing for, when not the caller's own (a session waking the
+// agent of another ticket).
 export interface StatusExtras {
   note?: string;
   approve?: boolean;
+  leavePrsOpen?: boolean;
   holder?: string | null;
 }
 
