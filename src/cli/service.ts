@@ -1,18 +1,19 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { docketHome, docketPort } from '../core/config';
 import { DocketError } from '../core/errors';
-import { bootout, bootstrap, jobPid, plistPath, plistXml, SERVER_LABEL } from '../service/launchd';
+import { appPlace, installDesktopApp, installedApp, type AppPlace } from '../desktop/app';
+import { bootout, jobPid, loginAgentPlist, LOGIN_LABEL, plistPath } from '../service/launchd';
 import { arg, expectPositionals, parseCommand } from './args';
 import { usageOf } from './help';
-import { serverCommand } from '../server/spawn';
 import { isUp } from './server';
 
 const WAIT_MS = 10_000;
 
-// docket service install|uninstall|status [--label <label>]: the server as a macOS LaunchAgent.
+// docket service install|uninstall|status [--label <label>]: Docket.app in the menu bar from login on, where it
+// keeps the server running.
 export async function service(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, { label: { type: 'string', default: SERVER_LABEL } });
+  const { values, positionals } = parseCommand(args, { label: { type: 'string', default: LOGIN_LABEL } });
   expectPositionals('service', positionals, 1, 1);
   if (process.platform !== 'darwin') throw new DocketError('invalid', 'docket service needs macOS (launchd)');
   const action = arg(positionals, 0);
@@ -22,71 +23,48 @@ export async function service(args: string[]): Promise<string> {
   throw new DocketError('invalid', usageOf('service'));
 }
 
-// Reinstalling replaces the running job, so it also applies a new DOCKET_HOME or DOCKET_PORT.
+// launchd reads the job at the next login. Docket.app goes to the menu bar now, unless it is there already. The
+// app a server built stays as it is: it starts that server again, with the tools it was given.
 async function install(label: string): Promise<string> {
   const port = docketPort();
-  if (jobPid(label) !== null) await stopJob(label, port);
-  if (await isUp(port)) {
-    throw new DocketError(
-      'conflict',
-      `A server already answers on port ${port}: stop it first (docket open starts one)`,
-    );
-  }
+  if (!installedApp(docketHome())) await installDesktopApp(docketHome(), port);
+  const place = appPlace(docketHome());
   const path = plistPath(label);
-  const log = join(docketHome(), 'server.log');
-  const command = serverCommand(docketHome());
   mkdirSync(dirname(path), { recursive: true });
-  mkdirSync(docketHome(), { recursive: true });
-  writeFileSync(
-    path,
-    plistXml({
-      label,
-      program: command.argv,
-      workingDirectory: command.cwd,
-      logPath: log,
-      env: passedEnv(),
-    }),
-  );
-  bootstrap(path);
+  writeFileSync(path, loginAgentPlist({ label, program: openInMenuBar(place) }));
+  if (!appRuns(place)) Bun.spawn(openInMenuBar(place), { stdout: 'ignore', stderr: 'ignore' });
   const answering = await waitFor(() => isUp(port));
-  const where = answering ? `http://localhost:${port} is up` : `the server does not answer yet, see ${log}`;
-  return `Installed ${label}: ${where}. It starts at login and restarts if it stops.`;
+  const where = answering ? `http://localhost:${port} is up` : `the server does not answer yet`;
+  return `Installed ${label}: ${where}. Docket.app opens in the menu bar at login and keeps the server running.`;
 }
 
-async function uninstall(label: string): Promise<string> {
+function uninstall(label: string): string {
   const path = plistPath(label);
-  const loaded = jobPid(label) !== null;
-  if (!loaded && !existsSync(path)) return `${label} is not installed.`;
-  if (loaded) await stopJob(label, docketPort());
-  rmSync(path, { force: true });
-  return `Uninstalled ${label}, the server is stopped.`;
+  if (!existsSync(path)) return `${label} is not installed.`;
+  if (jobPid(label) !== null) bootout(label);
+  rmSync(path);
+  return `Uninstalled ${label}: Docket.app no longer opens at login. Quit it from the menu bar to stop the server.`;
 }
 
 async function status(label: string): Promise<string> {
-  const pid = jobPid(label);
-  const installed = existsSync(plistPath(label));
-  const job =
-    pid === null
-      ? `${label}: ${installed ? 'installed but not loaded' : 'not installed'}`
-      : `${label}: loaded, ${pid ? `running (pid ${pid})` : 'not running'}`;
   const port = docketPort();
-  const server = `http://localhost:${port}: ${(await isUp(port)) ? 'answering' : 'not answering'}`;
-  return `${job}\n${server}`;
+  return [
+    `${label}: ${existsSync(plistPath(label)) ? 'installed, Docket.app opens at login' : 'not installed'}`,
+    `Docket.app: ${appRuns(appPlace(docketHome())) ? 'running' : 'not running'}`,
+    `http://localhost:${port}: ${(await isUp(port)) ? 'answering' : 'not answering'}`,
+  ].join('\n');
 }
 
-async function stopJob(label: string, port: number): Promise<void> {
-  bootout(label);
-  await waitFor(async () => jobPid(label) === null && !(await isUp(port)));
+// Without its window, and without taking the front.
+function openInMenuBar(place: AppPlace): string[] {
+  return ['/usr/bin/open', '-g', place.bundle, '--args', '--background'];
 }
 
-// Only what the caller set explicitly: the job then follows the defaults, like the CLI.
-function passedEnv(): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const name of ['DOCKET_HOME', 'DOCKET_PORT']) {
-    const value = process.env[name];
-    if (value) env[name] = value;
-  }
-  return env;
+// Asking does not launch it.
+function appRuns(place: AppPlace): boolean {
+  const script = `application id "${place.identifier}" is running`;
+  const result = Bun.spawnSync(['/usr/bin/osascript', '-e', script], { stdout: 'pipe', stderr: 'ignore' });
+  return result.stdout.toString().trim() === 'true';
 }
 
 async function waitFor(check: () => Promise<boolean>): Promise<boolean> {

@@ -276,11 +276,15 @@ const ENTRIES: HelpEntry[] = [
     usage: [
       'docket edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
       '           [--tag <t>]... [--branch <b>] [--start-at "<YYYY-MM-DD HH:MM> [zone]"|none]',
+      '           [--waiting "<reason>"|none]',
     ],
     about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --tag or --branch.',
     notes: [
       ...START_AT_NOTES,
       '--start-at none removes it, a new time keeps the agent.',
+      "--waiting, for the owner only: a ticket in review or blocked waits on someone else (a colleague's review,",
+      'an answer from outside), the reason in one short line. It keeps its status and stops calling for him until',
+      '--waiting none, or until its status changes.',
       "Tags come from the app's list only (docket show prints it). Wrong or missing on your ticket: fix them,",
       'the timeline shows the change.',
     ],
@@ -357,10 +361,11 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'service',
     usage: ['docket service install|uninstall|status [--label <label>]'],
-    about: 'Run the server as a macOS LaunchAgent: up after login, restarted if it stops (opt-in).',
+    about: 'Open Docket.app at login, in the menu bar, where it keeps the server running (macOS, opt-in).',
     notes: [
-      'install writes ~/Library/LaunchAgents/<label>.plist (default dev.docket.server) and loads it.',
-      'It keeps DOCKET_HOME and DOCKET_PORT when they are set, and logs to $DOCKET_HOME/server.log.',
+      'install writes ~/Library/LaunchAgents/<label>.plist (default dev.docket.app), which launchd reads at the',
+      'next login, and opens Docket.app in the menu bar now. The app starts the server when none answers, and',
+      'again if it is gone; quitting it from the menu bar stops the server.',
     ],
   },
   {

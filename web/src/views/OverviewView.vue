@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ChevronDown } from 'lucide-vue-next';
 import { computed, onBeforeUnmount } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
@@ -13,10 +12,12 @@ import { now, relativeTime, startOfDay } from '../lib/time';
 import ActivityFeed from '../overview/ActivityFeed.vue';
 import { callKey, callsOf, splitByAge, waitingSince, type Call } from '../overview/calls';
 import FirstLaunch from '../overview/FirstLaunch.vue';
+import FoldLine from '../overview/FoldLine.vue';
 import LiveSessions from '../overview/LiveSessions.vue';
 import NeedsYouItem from '../overview/NeedsYouItem.vue';
 import SituationHeader from '../overview/SituationHeader.vue';
 import { olderShown } from '../overview/state';
+import WaitingOnOthers from '../overview/WaitingOnOthers.vue';
 import WorkingRow from '../overview/WorkingRow.vue';
 
 // Sessions start and stop without touching the database, so they are polled on top of live updates.
@@ -37,7 +38,8 @@ holdPage(() => [needsYou, working, done, sessions, activity].every((resource) =>
 const poll = setInterval(() => void sessions.reload(), SESSION_POLL_MS);
 onBeforeUnmount(() => clearInterval(poll));
 
-const waiting = computed(() => (needsYou.data.value ?? []).filter((call) => isVisible(call.ticket)));
+const waiting = computed(() => (needsYou.data.value?.calls ?? []).filter((call) => isVisible(call.ticket)));
+const onOthers = computed(() => (needsYou.data.value?.onOthers ?? []).filter(isVisible));
 const byAge = computed(() => splitByAge(waiting.value, now.value));
 const oldest = computed(() => byAge.value.older.map(waitingSince).sort()[0]);
 const workingSorted = computed(() =>
@@ -73,16 +75,23 @@ async function prefetch(): Promise<void> {
   ]);
 }
 
-// The tickets that wait by their status, and those whose agent made a request it still needs.
-async function loadNeedsYou(): Promise<Call[]> {
+interface NeedsYou {
+  calls: Call[];
+  onOthers: TicketSummary[]; // set aside by the owner, waiting on someone else
+}
+
+// The tickets that wait by their status, unless the owner set them aside, and those whose agent made a request it
+// still needs.
+async function loadNeedsYou(): Promise<NeedsYou> {
   const [waiting, unmerged, requesting] = await Promise.all([
     fetchTickets({ statuses: ['blocked', 'review'] }),
     fetchTickets({ mergeBlocked: true }),
     fetchTickets({ requesting: true }),
   ]);
-  const byStatus = new Set([...waiting, ...unmerged].map((ticket) => ticket.id));
+  const onOthers = waiting.filter((ticket) => ticket.waiting);
+  const byStatus = new Set([...waiting, ...unmerged].filter((ticket) => !ticket.waiting).map((ticket) => ticket.id));
   const ids = new Set([...byStatus, ...requesting.map((ticket) => ticket.id)]);
-  return callsOf(await Promise.all([...ids].map(fetchTicket)), byStatus);
+  return { calls: callsOf(await Promise.all([...ids].map(fetchTicket)), byStatus), onOthers };
 }
 
 function lastMove(ticket: TicketSummary): string {
@@ -112,29 +121,31 @@ function lastMove(ticket: TicketSummary): string {
             {{ needsYou.error.value }}
           </StateMessage>
           <div v-else-if="needsYou.loading.value" class="skeleton block" style="height: 180px" />
-          <p v-else-if="!waiting.length" class="quiet">
-            Nothing waits on you. Agent questions and requests, finished work to review and pull requests that could not
-            be merged show up here.
-          </p>
           <template v-else>
-            <div class="panel">
-              <NeedsYouItem
-                v-for="(call, index) in byAge.fresh"
-                :key="callKey(call)"
-                :call="call"
-                :first="index === 0"
-              />
-            </div>
-            <template v-if="byAge.older.length">
-              <button type="button" class="older" :aria-expanded="olderShown" @click="olderShown = !olderShown">
-                <span class="older-count num">{{ byAge.older.length }} waiting for more than 3 days</span>
-                <span v-if="oldest" class="num">the oldest since {{ relativeTime(oldest, now) }}</span>
-                <ChevronDown aria-hidden="true" />
-              </button>
-              <div v-if="olderShown" class="panel">
-                <NeedsYouItem v-for="call in byAge.older" :key="callKey(call)" :call="call" :first="false" />
+            <p v-if="!waiting.length" class="quiet">
+              Nothing waits on you. Agent questions and requests, finished work to review and pull requests that could
+              not be merged show up here.
+            </p>
+            <template v-else>
+              <div class="panel">
+                <NeedsYouItem
+                  v-for="(call, index) in byAge.fresh"
+                  :key="callKey(call)"
+                  :call="call"
+                  :first="index === 0"
+                />
               </div>
+              <template v-if="byAge.older.length">
+                <FoldLine :open="olderShown" class="older" @toggle="olderShown = !olderShown">
+                  <span class="older-count num">{{ byAge.older.length }} waiting for more than 3 days</span>
+                  <span v-if="oldest" class="num">the oldest since {{ relativeTime(oldest, now) }}</span>
+                </FoldLine>
+                <div v-if="olderShown" class="panel">
+                  <NeedsYouItem v-for="call in byAge.older" :key="callKey(call)" :call="call" :first="false" />
+                </div>
+              </template>
             </template>
+            <WaitingOnOthers v-if="onOthers.length" :tickets="onOthers" />
           </template>
         </section>
 
@@ -216,37 +227,7 @@ function lastMove(ticket: TicketSummary): string {
 
 /* The calls folded for their age: how many, and since when, always in sight. */
 .older {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
   margin-top: var(--s3);
-  padding: 9px var(--s4);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--ink-3);
-  font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
-}
-
-.older:hover {
-  border-style: solid;
-  color: var(--ink-2);
-}
-
-/* Its chevron under those of the rows: one edge to unfold anything in the list. */
-.older svg {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 0 2px 0 auto;
-  transition: rotate 200ms var(--ease-out);
-}
-
-.older[aria-expanded='true'] svg {
-  rotate: 180deg;
 }
 
 .older-count {

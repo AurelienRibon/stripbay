@@ -1,12 +1,23 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, CalendarClock, LoaderCircle, Paperclip, TriangleAlert } from 'lucide-vue-next';
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarClock,
+  Hourglass,
+  LoaderCircle,
+  Paperclip,
+  TriangleAlert,
+  Undo2,
+} from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { isWaitingStatus } from '../../../src/core/status-rules';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useRetypedTitle } from '../composables/retype';
 import { attempt } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
+import { useWaiting } from '../composables/waiting';
 import { updateTicket } from '../lib/api';
 import { CLOSED } from '../lib/meta';
 import { ticketPresence } from '../lib/presence';
@@ -24,6 +35,8 @@ import RelTime from './RelTime.vue';
 import StatusMenu from './StatusMenu.vue';
 import RowTags from './RowTags.vue';
 import TypeIcon from './TypeIcon.vue';
+import WaitingField from './WaitingField.vue';
+import WaitingReason from './WaitingReason.vue';
 
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
 // priority change in place, a ticket in review is approved from here, an agent is launched on one to do or it goes back
@@ -33,6 +46,9 @@ import TypeIcon from './TypeIcon.vue';
 // A spinner before the title says a language model is rewriting it, then a caret retypes it. Its tags open a
 // checklist to add or remove some, so does `t` on the row. `merged`: its merge just finished, it says so a
 // moment before it leaves for Closed.
+// A ticket in review or blocked is set aside as waiting on someone else from its row (Wait, or `w`): a field opens
+// below its title, where what it waits for then shows. Its first line stays as every row's; Take back has it call
+// for the owner again.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean; merged?: boolean }>();
 
 const retyped = useRetypedTitle(() => props.ticket);
@@ -48,6 +64,8 @@ const closed = computed(
     !awaitingMerge(props.ticket, app.value).length &&
     !props.ticket.openRequests,
 );
+const waits = computed(() => isWaitingStatus(props.ticket.status));
+const { asking, saving, ask, wait, takeBack, cancel } = useWaiting(() => props.ticket);
 const requestsHint = computed(() =>
   props.ticket.openRequests === 1
     ? 'Its agent made a request and works on: open the ticket to handle it'
@@ -81,7 +99,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 </script>
 
 <template>
-  <div :class="['row', { closed, roomy }]" @pointerenter="measure" @focusin="measure">
+  <div :class="['row', { closed, roomy, tall: ticket.waiting || asking }]" @pointerenter="measure" @focusin="measure">
     <PriorityMenu class="control" :priority="ticket.priority" @select="setPriority" />
     <span class="id num">{{ ticket.id }}</span>
     <StatusMenu class="control" :status="ticket.status" @select="setStatus" />
@@ -97,6 +115,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
         :aria-label="retyped === null ? undefined : ticket.title"
         data-nav
         @keydown.t.exact.prevent="tags?.open()"
+        @keydown.w.exact.prevent="ask"
         >{{ retyped ?? ticket.title }}</RouterLink
       >
       <span v-if="retyped !== null" class="caret" />
@@ -126,9 +145,40 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
       <ApproveButton v-if="ticket.status === 'review'" :ticket="ticket" short class="control" />
     </span>
 
-    <RelTime :at="ticket.updatedAt" class="time" />
-    <span v-if="ticket.status === 'todo' || ticket.status === 'backlog'" ref="quick" class="quick">
-      <template v-if="ticket.status === 'todo'">
+    <RelTime :at="ticket.waiting?.since ?? ticket.updatedAt" class="time" />
+    <WaitingField
+      v-if="asking"
+      :reason="ticket.waiting?.reason ?? ''"
+      :busy="saving"
+      class="below"
+      @save="wait"
+      @cancel="cancel"
+    />
+    <WaitingReason v-else-if="ticket.waiting" :reason="ticket.waiting.reason" class="below" @edit="ask" />
+    <span
+      v-if="ticket.status === 'todo' || ticket.status === 'backlog' || (waits && !asking)"
+      ref="quick"
+      class="quick"
+    >
+      <button
+        v-if="ticket.waiting"
+        type="button"
+        class="btn btn-sm"
+        v-tooltip="'It calls for you again'"
+        @click="takeBack"
+      >
+        <Undo2 /><span class="label">Take back</span>
+      </button>
+      <button
+        v-else-if="waits"
+        type="button"
+        class="btn btn-sm"
+        v-tooltip="'Set it aside: it waits on someone else (w)'"
+        @click="ask"
+      >
+        <Hourglass /><span class="label">Wait</span>
+      </button>
+      <template v-else-if="ticket.status === 'todo'">
         <button type="button" class="btn btn-sm" v-tooltip="'Move it back to Backlog'" @click="setStatus('backlog')">
           <ArrowDown /><span class="label">Backlog</span>
         </button>
@@ -156,6 +206,24 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 
 .row:hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+/* Its first line as every row's, what it waits for on the line below, from the start of the title. */
+.tall {
+  grid-template-rows: 40px 1fr;
+  row-gap: 0;
+  height: var(--waiting-row-height);
+}
+
+.below {
+  grid-area: 2 / 5 / 3 / 7;
+  align-self: start;
+  justify-self: start;
+}
+
+.below.field {
+  grid-column-end: 8;
+  justify-self: stretch;
 }
 
 .row:has(.link:focus-visible) {
@@ -332,7 +400,8 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
    backlog, move one of the backlog to Todo. It sits at the end of the title column, over the time when the title leaves no room there. */
 .quick {
   position: absolute;
-  inset: 0 12px 0 auto;
+  inset: 0 12px auto auto;
+  height: 40px;
   z-index: 1;
   display: flex;
   align-items: center;

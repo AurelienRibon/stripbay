@@ -2,7 +2,15 @@
 import { Bot, LayoutGrid, Mic, Pencil, Plus, ScrollText, Settings, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { appOfTicketId, apps, needsYouCount, openCount, stuckCount } from '../composables/apps';
+import {
+  appOfTicketId,
+  apps,
+  needsYouCount,
+  openCount,
+  reviewCount,
+  stuckCount,
+  waitingCount,
+} from '../composables/apps';
 import { anthropicKeyMissing } from '../composables/anthropic';
 import { machineCall, type SettingsCall } from '../composables/doctor';
 import { connected } from '../composables/live';
@@ -104,11 +112,8 @@ const litApp = computed(() =>
           <span class="item-name truncate">{{ app.name }}</span>
           <span v-if="app.counts.doing" class="marker doing" v-tooltip="`${app.counts.doing} in progress`" />
           <span v-if="stuckCount(app)" class="marker" v-tooltip="`${stuckCount(app)} need you`" />
-          <span
-            v-if="app.counts.review"
-            class="marker finished"
-            v-tooltip="`${app.counts.review} finished, to review`"
-          />
+          <span v-if="reviewCount(app)" class="marker finished" v-tooltip="`${reviewCount(app)} finished, to review`" />
+          <span v-if="waitingCount(app)" class="marker waiting" v-tooltip="`${waitingCount(app)} waiting on others`" />
           <RaisedHand
             v-if="app.requests"
             class="hand"
@@ -355,6 +360,10 @@ const litApp = computed(() =>
 
 .marker.finished {
   background: var(--violet);
+}
+
+.marker.waiting {
+  background: var(--teal);
 }
 
 .hand {

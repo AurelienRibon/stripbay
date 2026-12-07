@@ -13,7 +13,7 @@ import { CLAUDE_MINIMUM, type Doctor } from '../core/doctor';
 import type { CheckState, DoctorCheck, DoctorCheckId } from '../core/types';
 import { ghBinary } from '../github/gh';
 import { ROOT } from '../server/spawn';
-import { jobPid, SERVER_LABEL } from '../service/launchd';
+import { LOGIN_LABEL, plistPath } from '../service/launchd';
 import { findBrowser } from '../shot/browser';
 
 // What Docket needs of the machine it runs on, checked for `docket doctor`, the server and its Settings page. The
@@ -127,7 +127,7 @@ function anthropicKeyCheck(home: string): DoctorCheck {
 }
 
 function serviceCheck(): DoctorCheck {
-  if (jobPid(SERVER_LABEL) !== null) return check('service', 'ok', `${SERVER_LABEL} starts the server at login`);
+  if (existsSync(plistPath(LOGIN_LABEL))) return check('service', 'ok', 'Docket.app starts the server at login');
   return check('service', 'info', 'the server does not start at login', 'docket service install');
 }
 

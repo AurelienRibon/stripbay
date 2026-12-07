@@ -318,6 +318,28 @@ describe('HTTP API', () => {
     await api('DELETE', '/api/apps/there');
   });
 
+  test('sets a ticket in review aside as waiting on someone else, counted apart, and takes it back', async () => {
+    await api('POST', '/api/apps', { key: 'waits', name: 'Waits', prefix: 'WAITS' });
+    await api('POST', '/api/tickets', { app: 'waits', title: 'Reviewed by a colleague' });
+    const todo = await fetch(`${base}/api/tickets/WAITS-1/waiting`, { method: 'PUT', body: '{"reason":"Sam"}' });
+    expect(todo.status).toBe(409);
+    await api('PATCH', '/api/tickets/WAITS-1', { status: 'review' });
+
+    const waiting = await api<TicketDetail>('PUT', '/api/tickets/WAITS-1/waiting', { reason: "Sam's review" });
+    expect(waiting).toMatchObject({ status: 'review', waiting: { reason: "Sam's review" } });
+    const counted = (await api<AppWithCounts[]>('GET', '/api/apps')).find((app) => app.key === 'waits');
+    expect(counted).toMatchObject({ counts: { review: 1 }, waiting: { review: 1, blocked: 0 } });
+    const listed = await api<TicketSummary[]>('GET', '/api/tickets?app=waits');
+    expect(listed[0]?.waiting?.reason).toBe("Sam's review");
+
+    const back = await api<TicketDetail>('DELETE', '/api/tickets/WAITS-1/waiting');
+    expect(back.waiting).toBeNull();
+    expect(back.events.map((event) => event.title).slice(-2)).toEqual(["Waiting: Sam's review", 'No longer waiting']);
+
+    await api('DELETE', '/api/tickets/WAITS-1');
+    await api('DELETE', '/api/apps/waits');
+  });
+
   test('asks the owner about the call auto mode refused a session, and lets it through once he allowed it', async () => {
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'With a refused call' });
     addEntry(store, id, { kind: 'progress', title: 'Started' }, agent('hooked'));
@@ -966,6 +988,10 @@ describe('HTTP API', () => {
 
   test('does not follow main unless asked to', async () => {
     expect(await api('GET', '/api/update')).toBeNull();
+  });
+
+  test('tells Docket.app which process it is and where it stands with main', async () => {
+    expect(await api('GET', '/api/health')).toMatchObject({ ok: true, pid: process.pid, update: null });
   });
 
   test('lists activity, newest first', async () => {

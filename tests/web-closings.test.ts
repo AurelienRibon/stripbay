@@ -84,6 +84,7 @@ function closed(id: string, status: TicketStatus, closedAt: string | null): Tick
     createdAt: '2026-11-01T10:00:00Z',
     updatedAt: '2026-11-01T10:00:00Z',
     closedAt,
+    waiting: null,
     eventCount: 0,
     artifactCount: 0,
     lastEvent: null,

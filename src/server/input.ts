@@ -27,6 +27,7 @@ import {
   type TicketSchedule,
   type VoicePatch,
   type VoiceProvider,
+  type WaitingInput,
 } from '../core/types';
 import { isRecord, parseEnum, parseStringList } from '../core/validate';
 
@@ -111,6 +112,10 @@ export function parseTicketSchedule(body: unknown): TicketSchedule {
   const startAt = text(fields, 'startAt');
   if (Number.isNaN(Date.parse(startAt))) throw new DocketError('invalid', `"${startAt}" is not a time`);
   return { startAt: new Date(startAt).toISOString(), agent: parseAgentLaunch(fields.agent) };
+}
+
+export function parseWaiting(body: unknown): WaitingInput {
+  return { reason: text(asFields(body), 'reason') };
 }
 
 // `{ comment, by }`: the comment, and the session that wrote it as `docket` reads it (readCaller).

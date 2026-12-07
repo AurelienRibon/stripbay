@@ -6,7 +6,7 @@ import type { GroupKey } from './groups';
 export interface Spot {
   group: GroupKey;
   at: SpotAt;
-  words: string; // priority, title, description: the row flashes when they change
+  words: string; // priority, title, description, what it waits for: the row flashes when they change
   stuck: boolean; // its merge waits for the owner
 }
 

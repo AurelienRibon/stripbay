@@ -16,9 +16,11 @@ import {
   type TicketStatus,
 } from '../core/types';
 import { parseEnum } from '../core/validate';
+import { setWaiting, stopWaiting } from '../core/waiting';
 import { arg, BODY_OPTIONS, expectPositionals, parseCommand, readBody } from './args';
 
 // docket edit <id> [--title] [--body|--body-file] [-t] [-p] [--tag]... [--branch] [--start-at <time>|none]
+//   [--waiting "<reason>"|none]
 export async function edit(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, {
     title: { type: 'string' },
@@ -27,6 +29,7 @@ export async function edit(args: string[]): Promise<string> {
     tag: { type: 'string', multiple: true },
     branch: { type: 'string' },
     'start-at': { type: 'string' },
+    waiting: { type: 'string' },
     ...BODY_OPTIONS,
   });
   expectPositionals('edit', positionals, 1, 1);
@@ -39,8 +42,12 @@ export async function edit(args: string[]): Promise<string> {
     branch: values.branch,
   };
   const changed = Object.entries(patch).filter(([, value]) => value !== undefined);
-  const startAt = values['start-at'];
-  const fields = [...changed.map(([field]) => field), ...(startAt === undefined ? [] : ['start-at'])];
+  const { 'start-at': startAt, waiting } = values;
+  const fields = [
+    ...changed.map(([field]) => field),
+    ...(startAt === undefined ? [] : ['start-at']),
+    ...(waiting === undefined ? [] : ['waiting']),
+  ];
   if (!fields.length) throw new DocketError('invalid', 'Nothing to edit, see "docket help edit"');
   const store = openStore();
   const caller = readCaller();
@@ -48,6 +55,7 @@ export async function edit(args: string[]): Promise<string> {
   if (changed.length) updateTicket(store, ticket.id, patch, caller);
   const lines = [`Updated ${ticket.id}: ${fields.join(', ')}`];
   if (startAt !== undefined) lines.push(reschedule(store, ticket, startAt, caller));
+  if (waiting !== undefined) lines.push(setAside(store, ticket, waiting, caller));
   return lines.join('\n');
 }
 
@@ -61,6 +69,17 @@ function reschedule(store: Store, ticket: Ticket, startAt: string, caller: Calle
   const agent = ticket.pendingAgent ?? scheduledAgent(store.home);
   const scheduled = scheduleTicket(store, ticket.id, { startAt: parseStartAt(startAt), agent }, caller);
   return `Its agent starts ${scheduleLabel(scheduled)}`;
+}
+
+// A reason sets the ticket aside as waiting on someone else, or changes what it waits for. "none", or nothing,
+// has it call for the owner again.
+function setAside(store: Store, ticket: Ticket, reason: string, caller: Caller): string {
+  if (!reason.trim() || reason.trim().toLowerCase() === 'none') {
+    stopWaiting(store, ticket.id, caller);
+    return `${ticket.id} does not wait anymore: it calls for the owner again`;
+  }
+  const { waiting } = setWaiting(store, ticket.id, reason, caller);
+  return `${ticket.id} waits on someone else: ${waiting?.reason}`;
 }
 
 // docket status <id> <status> [--note <text>]

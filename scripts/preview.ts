@@ -11,7 +11,7 @@ import { DEMO_APPS } from './demo/tickets';
 //   bun scripts/preview.ts <name>          starts it (again) and prints its URL: put it on the ticket. The
 //                                          page of a demo app is printed too, as one to look at or capture,
 //                                          and on macOS the command that opens its Docket.app window
-//   bun scripts/preview.ts <name> --stop   stops it, and quits its window
+//   bun scripts/preview.ts <name> --stop   stops it, and quits its Docket.app
 // <name> is the ticket (dock-7). The preview never reaches GitHub, starts no real agent, follows no branch,
 // notifies nobody.
 
@@ -32,7 +32,7 @@ if (!name || !/^[a-z0-9-]+$/i.test(name) || (flag !== undefined && flag !== '--s
 const home = `/tmp/docket-preview-${name.toLowerCase()}`;
 const stateFile = join(home, 'preview.json');
 
-stop();
+await stop();
 if (flag === '--stop') console.log(`Preview ${name} stopped`);
 else console.log(await start());
 
@@ -71,14 +71,29 @@ function demoAppLine(url: string): string[] {
   return app ? [`Demo app: ${url}/a/${app.key}`] : [];
 }
 
-function stop(): void {
+// Docket.app first: it would start the server again. Then the server it may have started since, and the one
+// the preview started.
+async function stop(): Promise<void> {
   Bun.spawnSync(['pkill', '-f', join(appPlace(home).bundle, 'Contents')]);
   if (!existsSync(stateFile)) return;
   const preview: Preview = JSON.parse(readFileSync(stateFile, 'utf8'));
+  for (const pid of [await answeringPid(preview.port), preview.pid]) {
+    try {
+      if (pid) process.kill(pid);
+    } catch {
+      // already gone
+    }
+  }
+}
+
+async function answeringPid(port: number): Promise<number | null> {
   try {
-    process.kill(preview.pid);
+    const response = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(500) });
+    const health: unknown = await response.json();
+    const answers = typeof health === 'object' && health !== null && 'pid' in health;
+    return answers && typeof health.pid === 'number' ? health.pid : null;
   } catch {
-    // already gone
+    return null;
   }
 }
 

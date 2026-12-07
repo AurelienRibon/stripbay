@@ -1,89 +1,63 @@
 import AppKit
-import UserNotifications
 import WebKit
 
-// The window of Docket: the UI of its server in a WKWebView. The Dock shows how many tickets need the owner, a
-// closed window comes back from the Dock, and a click on a notification or `docket open` shows its page here.
-final class DocketWindow: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+// The window of Docket: the UI of its server in a WKWebView. While it is open Docket has its Dock icon, with how
+// many tickets need the owner as its badge. Closed, it keeps its page for the next time it is shown.
+final class DocketWindow: NSObject, NSWindowDelegate {
+  var onClose: () -> Void = {}
+  private(set) var isOpen = false
   private let pages: PagePolicy
-  private var window: NSWindow!
-  private var web: WKWebView!
+  private let web: WKWebView
+  private let window: NSWindow
   private var titleWatch: NSKeyValueObservation?
 
   init(server: URL) {
     pages = PagePolicy(server: server)
-  }
-
-  // Built before launching ends: the URL or the notification click that launches the app arrives in between.
-  func applicationWillFinishLaunching(_ notification: Notification) {
-    NSApp.setActivationPolicy(.regular)
-    NSApp.mainMenu = mainMenu()
-    UNUserNotificationCenter.current().delegate = self
-    web = makeWebView()
+    web = makeWebView(pages)
     window = makeWindow(showing: web)
+    super.init()
+    window.delegate = self
     titleWatch = web.observe(\.title) { [weak self] web, _ in self?.show(title: web.title ?? "") }
   }
 
-  func applicationDidFinishLaunching(_ notification: Notification) {
-    if web.url == nil { web.load(URLRequest(url: pages.server)) }
-    present()
+  // The page of the server it is on.
+  var page: URL? {
+    web.url.flatMap { pages.isServer($0) ? $0 : nil }
   }
 
-  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-    present()
-    return true
-  }
-
-  // `docket open` hands over the page to show: open -a Docket.app <url>.
-  func application(_ application: NSApplication, open urls: [URL]) {
-    guard let url = urls.last, pages.isServer(url) else { return }
-    web.load(URLRequest(url: url))
-    present()
-  }
-
-  // A click on a notification: its ticket.
-  func userNotificationCenter(
-    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
-    withCompletionHandler done: @escaping () -> Void
-  ) {
-    let link = response.notification.request.content.userInfo["url"] as? String
-    if let url = link.flatMap(URL.init(string:)), pages.isServer(url) { web.load(URLRequest(url: url)) }
-    present()
-    done()
-  }
-
-  // Shown while Docket is in front too: the notice may be about another ticket.
-  func userNotificationCenter(
-    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-    withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
-  ) {
-    done([.banner, .list])
-  }
-
-  // A right click on the Dock icon: the page in the browser too, for what WebKit renders worse than a browser.
-  func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-    let menu = NSMenu()
-    let open = item("Open in Browser", "openInBrowser:")
-    open.target = self
-    menu.addItem(open)
-    return menu
-  }
-
-  @objc func openInBrowser(_ sender: Any?) {
-    let page = web.url.flatMap { pages.isServer($0) ? $0 : nil } ?? pages.server
-    NSWorkspace.shared.open(page)
-  }
-
-  @objc func zoomIn(_ sender: Any?) { setZoom(web.pageZoom * 1.1) }
-  @objc func zoomOut(_ sender: Any?) { setZoom(web.pageZoom / 1.1) }
-  @objc func actualSize(_ sender: Any?) { setZoom(1) }
-
-  // Docket.app is a background app (LSUIElement), for the notifier: macOS launches it behind the app in front, from
-  // Spotlight too, and turns down a plain activate().
-  private func present() {
+  // In front, on this page of the server, else on the one it was on, or the home the first time. Docket.app is a
+  // background app (LSUIElement), which macOS launches behind the app in front, from Spotlight too, and whose
+  // plain activate() it turns down: the window takes a Dock icon and the front by force.
+  func present(_ page: URL? = nil) {
+    if let page, pages.isServer(page) {
+      web.load(URLRequest(url: page))
+    } else if web.url == nil {
+      web.load(URLRequest(url: pages.server))
+    }
+    isOpen = true
+    NSApp.setActivationPolicy(.regular)
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
+
+  func close() {
+    window.close()
+  }
+
+  // The page that waits for the server comes back at once.
+  func serverAnswers() {
+    pages.retry(in: web)
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    isOpen = false
+    onClose()
+  }
+
+  // The actions of the View menu reach the delegate of the window in front.
+  @objc func zoomIn(_ sender: Any?) { setZoom(web.pageZoom * 1.1) }
+  @objc func zoomOut(_ sender: Any?) { setZoom(web.pageZoom / 1.1) }
+  @objc func actualSize(_ sender: Any?) { setZoom(1) }
 
   // The title of the page, "(3) STORM-12 … | Docket": what needs the owner becomes the badge of the Dock icon.
   private func show(title: String) {
@@ -92,35 +66,35 @@ final class DocketWindow: NSObject, NSApplicationDelegate, UNUserNotificationCen
     NSApp.dockTile.badgeLabel = count.isEmpty ? nil : String(count)
   }
 
-  private func makeWebView() -> WKWebView {
-    let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
-    web.navigationDelegate = pages
-    web.uiDelegate = pages
-    web.allowsBackForwardNavigationGestures = true
-    web.isInspectable = true
-    let zoom = UserDefaults.standard.double(forKey: "pageZoom")
-    web.pageZoom = zoom > 0 ? zoom : 1
-    return web
-  }
-
-  // Closing it hides it: the app stays, and a click on its Dock icon brings it back where it was.
-  private func makeWindow(showing web: WKWebView) -> NSWindow {
-    let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-    window.contentView = web
-    window.contentMinSize = NSSize(width: 720, height: 480)
-    window.isReleasedWhenClosed = false
-    window.tabbingMode = .disallowed
-    window.center()
-    window.setFrameAutosaveName("Docket")
-    return window
-  }
-
   private func setZoom(_ zoom: CGFloat) {
     web.pageZoom = min(3, max(0.5, zoom))
     UserDefaults.standard.set(Double(web.pageZoom), forKey: "pageZoom")
   }
+}
+
+private func makeWebView(_ pages: PagePolicy) -> WKWebView {
+  let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+  web.navigationDelegate = pages
+  web.uiDelegate = pages
+  web.allowsBackForwardNavigationGestures = true
+  web.isInspectable = true
+  let zoom = UserDefaults.standard.double(forKey: "pageZoom")
+  web.pageZoom = zoom > 0 ? zoom : 1
+  return web
+}
+
+// Closing it hides it: the page stays for the next time it is shown.
+private func makeWindow(showing web: WKWebView) -> NSWindow {
+  let window = NSWindow(
+    contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
+    styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+  window.contentView = web
+  window.contentMinSize = NSSize(width: 720, height: 480)
+  window.isReleasedWhenClosed = false
+  window.tabbingMode = .disallowed
+  window.center()
+  window.setFrameAutosaveName("Docket")
+  return window
 }
 
 // What a page may do in the window. Docket's own pages stay, those of other hosts open in the default browser;
@@ -208,6 +182,11 @@ final class PagePolicy: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownload
     if let url = webView.url, isServer(url) { unreachable = nil }
   }
 
+  // Loads the page that failed again, without waiting for its turn.
+  func retry(in webView: WKWebView) {
+    if let unreachable { webView.load(URLRequest(url: unreachable)) }
+  }
+
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
     webView.reload()
   }
@@ -286,7 +265,7 @@ func mainMenu() -> NSMenu {
     item("About Docket", "orderFrontStandardAboutPanel:"), .separator(),
     item("Hide Docket", "hide:", "h"), item("Hide Others", "hideOtherApplications:", "h", [.command, .option]),
     item("Show All", "unhideAllApplications:"), .separator(),
-    item("Quit Docket", "terminate:", "q"),
+    item("Quit Docket", "quitUI:", "q"),
   ])
   bar.add("Edit", [
     item("Undo", "undo:", "z"), item("Redo", "redo:", "z", [.command, .shift]), .separator(),

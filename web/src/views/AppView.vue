@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pencil, Search } from 'lucide-vue-next';
+import { Hourglass, Pencil, Search } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import type { RouteLocationNormalized } from 'vue-router';
 import type { TicketSummary, TicketType } from '../../../src/core/types';
@@ -15,7 +15,7 @@ import StatusGroup from '../app/StatusGroup.vue';
 import AppDot from '../components/AppDot.vue';
 import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
-import { apps, openCount, stuckCount, ticketCount } from '../composables/apps';
+import { apps, openCount, reviewCount, stuckCount, ticketCount, waitingCount } from '../composables/apps';
 import { useMediaQuery } from '../composables/mediaQuery';
 import { useOverlay } from '../composables/overlay';
 import { holdPage } from '../composables/pageReady';
@@ -138,8 +138,9 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
           </div>
           <div v-if="app" class="summary num">
             <span>{{ openCount(app) }} open</span>
-            <span v-if="app.counts.review" class="to-review">{{ app.counts.review }} in review</span>
+            <span v-if="reviewCount(app)" class="to-review">{{ reviewCount(app) }} in review</span>
             <span v-if="stuckCount(app)" class="attention">{{ stuckCount(app) }} need you</span>
+            <span v-if="waitingCount(app)" class="waiting"><Hourglass />{{ waitingCount(app) }} waiting</span>
             <button type="button" class="btn btn-ghost btn-sm" @click="editApp.open(app.key)">
               <Pencil />
               Edit app
@@ -276,6 +277,18 @@ h1 {
 
 .attention {
   color: var(--amber);
+}
+
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--teal);
+}
+
+.waiting svg {
+  width: 13px;
+  height: 13px;
 }
 
 .filters {
