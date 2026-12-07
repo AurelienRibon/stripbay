@@ -59,7 +59,7 @@ final class DocketWindow: NSObject, NSWindowDelegate {
   @objc func zoomOut(_ sender: Any?) { setZoom(web.pageZoom / 1.1) }
   @objc func actualSize(_ sender: Any?) { setZoom(1) }
 
-  // The title of the page, "(3) STOIC-12 … | Docket": what needs the owner becomes the badge of the Dock icon.
+  // The title of the page, "(3) STORM-12 … | Docket": what needs the owner becomes the badge of the Dock icon.
   private func show(title: String) {
     window.title = title
     let count = title.hasPrefix("(") ? title.dropFirst().prefix { $0.isNumber } : ""

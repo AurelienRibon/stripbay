@@ -9,8 +9,8 @@ interface DemoNote extends JournalNote {
   repeats?: number; // the same problem again, a minute apart each time
 }
 
-const stoic = homePath(projectDir('stoic'));
-const loto = homePath(projectDir('loto'));
+const storm = homePath(projectDir('storm'));
+const luck = homePath(projectDir('luck'));
 
 const NOTES: DemoNote[] = [
   {
@@ -67,23 +67,23 @@ const NOTES: DemoNote[] = [
     minutesAgo: 300,
     source: 'notify',
     kind: 'action',
-    title: 'Notified: STOIC-4 needs your answer',
+    title: 'Notified: STORM-4 needs your answer',
     detail: 'Faut-il inclure les photos dans l’export PDF ?',
-    ticketId: 'STOIC-4',
+    ticketId: 'STORM-4',
   },
   {
     minutesAgo: 262,
     source: 'agents',
     kind: 'action',
-    title: 'Agent stopped on LOTO-4',
-    ticketId: 'LOTO-4',
+    title: 'Agent stopped on LUCK-4',
+    ticketId: 'LUCK-4',
   },
   {
     minutesAgo: 240,
     source: 'agents',
     kind: 'action',
-    title: 'Agent resumed on STOIC-6',
-    ticketId: 'STOIC-6',
+    title: 'Agent resumed on STORM-6',
+    ticketId: 'STORM-6',
   },
   {
     minutesAgo: 140,
@@ -92,7 +92,7 @@ const NOTES: DemoNote[] = [
     kind: 'problem',
     title: 'PR #92 not read: HTTP 502: Bad Gateway (https://api.github.com/graphql)',
     detail: 'HTTP 502: Bad Gateway (https://api.github.com/graphql)',
-    ticketId: 'ART-3',
+    ticketId: 'CRAFT-3',
   },
   {
     minutesAgo: 112,
@@ -108,50 +108,50 @@ const NOTES: DemoNote[] = [
     source: 'cleanup',
     kind: 'action',
     title: 'Removed the finished session 57e32161-4b1d-4a7e-9f0c-2d1e8a6b3c90',
-    ticketId: 'STOIC-2',
+    ticketId: 'STORM-2',
   },
   {
     minutesAgo: 40,
     source: 'checkouts',
     kind: 'action',
-    title: `${stoic} not pulled: the main checkout has uncommitted changes`,
+    title: `${storm} not pulled: the main checkout has uncommitted changes`,
   },
   {
     minutesAgo: 52,
     source: 'tidy',
     kind: 'action',
-    title: `Tidied up after PR #9: removed the worktree ${stoic}/.claude/worktrees/stoic-2-expo-54, the branch stoic-2-expo-54`,
-    detail: 'https://github.com/aurelienribon/stoic/pull/9',
-    ticketId: 'STOIC-2',
+    title: `Tidied up after PR #9: removed the worktree ${storm}/.claude/worktrees/storm-2-expo-54, the branch storm-2-expo-54`,
+    detail: 'https://github.com/acme/storm/pull/9',
+    ticketId: 'STORM-2',
   },
   {
     minutesAgo: 34,
     source: 'agents',
     kind: 'action',
-    title: 'Agent launched on STOIC-7',
+    title: 'Agent launched on STORM-7',
     detail: 'Fable 5.2, high effort',
-    ticketId: 'STOIC-7',
+    ticketId: 'STORM-7',
   },
   {
     minutesAgo: 22,
     source: 'rewrite',
     kind: 'action',
-    title: 'Rewrote LOTO-3 with a model',
-    ticketId: 'LOTO-3',
+    title: 'Rewrote LUCK-3 with a model',
+    ticketId: 'LUCK-3',
   },
   {
     minutesAgo: 9,
     source: 'prs',
     kind: 'action',
     title: 'PR #12 merged',
-    detail: 'https://github.com/aurelienribon/loto/pull/12',
-    ticketId: 'LOTO-1',
+    detail: 'https://github.com/acme/luck/pull/12',
+    ticketId: 'LUCK-1',
   },
   {
     minutesAgo: 9,
     source: 'checkouts',
     kind: 'action',
-    title: `Pulled ${loto} to 0c4d2e1`,
+    title: `Pulled ${luck} to 0c4d2e1`,
     detail: '0c4d2e1 Replace Moment.js with date-fns (#12)',
   },
   {

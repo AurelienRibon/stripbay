@@ -7,14 +7,14 @@ import { addEntry } from '../src/core/journal';
 import { createTicket } from '../src/core/tickets';
 import { agent, tempDir, testStore } from './helpers';
 
-const CWD = '/repo/.claude/worktrees/stoic-1';
+const CWD = '/repo/.claude/worktrees/storm-1';
 
 describe('conversation', () => {
   test('keep what was asked, said and done, skip what Claude Code injected', () => {
     const dir = transcript('s1', [
       user(
         { origin: { kind: 'human' } },
-        '<command-name>/docket</command-name>\n<command-args>Work on STOIC-1</command-args>',
+        '<command-name>/docket</command-name>\n<command-args>Work on STORM-1</command-args>',
       ),
       user({ isMeta: true }, [{ type: 'text', text: 'Base directory for this skill: ...' }]),
       { type: 'attachment', attachment: { type: 'skill_listing', content: '...' } },
@@ -25,7 +25,7 @@ describe('conversation', () => {
       user({}, [{ type: 'tool_result', tool_use_id: 't1', content: 'x'.repeat(2500) }]),
       user({}, [{ type: 'tool_result', tool_use_id: 't2', content: 'No such file', is_error: true }]),
       { type: 'api-request', body: '...' },
-      user({ origin: { kind: 'task-notification' } }, '<task-notification><summary>Monitor event: "STOIC-1"</summary>'),
+      user({ origin: { kind: 'task-notification' } }, '<task-notification><summary>Monitor event: "STORM-1"</summary>'),
       attachment({ origin: { kind: 'human' }, prompt: [{ type: 'text', text: 'Also the legend' }] }),
       user({ isSidechain: true, origin: { kind: 'human' } }, 'a subagent prompt'),
       user({ isCompactSummary: true }, 'This session is being continued...'),
@@ -42,11 +42,11 @@ describe('conversation', () => {
       'notice',
       'tool',
     ]);
-    expect(entries[0]).toMatchObject({ text: '/docket Work on STOIC-1', at: '2026-11-13T10:00:00.000Z' });
+    expect(entries[0]).toMatchObject({ text: '/docket Work on STORM-1', at: '2026-11-13T10:00:00.000Z' });
     expect(entries[2]).toMatchObject({ name: 'Bash', summary: 'List files', input: 'ls', error: false });
     expect(entries[2]?.kind === 'tool' && entries[2].output).toEndWith('\n… 500 more characters');
     expect(entries[3]).toMatchObject({ summary: 'src/chart.ts', output: 'No such file', error: true });
-    expect(entries[4]).toMatchObject({ text: 'Monitor event: "STOIC-1"' });
+    expect(entries[4]).toMatchObject({ text: 'Monitor event: "STORM-1"' });
     expect(entries[5]).toMatchObject({ text: 'Also the legend' });
     expect(entries[6]).toMatchObject({ text: 'Context compacted' });
     expect(entries[7]).toMatchObject({ name: 'Edit', output: null }); // still running
@@ -80,7 +80,7 @@ describe('conversation', () => {
 
   test('only open the sessions that worked on the ticket', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s3'));
     const previous = process.env.CLAUDE_CONFIG_DIR;
     process.env.CLAUDE_CONFIG_DIR = join(transcript('s3', [assistant({ type: 'text', text: 'Done' })]), '..');

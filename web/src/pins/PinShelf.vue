@@ -7,6 +7,7 @@ import { holdPage } from '../composables/pageReady';
 import { isMedia, type ViewerItem } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
+import RevealInFinder from '../ticket/RevealInFinder.vue';
 import PinCard from './PinCard.vue';
 import { appPins, removePin } from './pinning';
 import UnpinDialog from './UnpinDialog.vue';
@@ -85,6 +86,7 @@ function viewerItem(pin: Pin): ViewerItem {
         <PinOff />
         Unpin
       </button>
+      <RevealInFinder :file="{ pin: report.id }" labelled class="btn btn-sm btn-ghost" />
     </template>
   </ReportViewer>
   <MediaViewer

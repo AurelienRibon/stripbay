@@ -8,6 +8,7 @@ import { openStore, type Store } from '../core/db';
 import { recordJournal } from '../core/docket-journal';
 import type { Doctor } from '../core/doctor';
 import type { CallExplainer } from '../core/explain';
+import { macFinder, type Finder } from '../core/finder';
 import type { AgentLauncher } from '../core/launch';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import type { PrHost } from '../core/pr-sync';
@@ -71,6 +72,7 @@ export interface ServerOptions {
   notifier?: Notifier | null; // tells the owner when an agent hands a ticket over or stops on an error, off when absent
   transcriber?: Transcriber | null; // turns voice dictation into text, off when absent
   terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
+  finder?: Finder | null; // shows the file of an artifact in the Finder, off when absent
   usage?: UsageReader | null; // reads how much of the owner's Claude plan is used, off when absent
   doctor?: Doctor | null; // checks what Docket needs of the machine, off when absent
   chat?: ChatAgent | null; // runs the agent the owner chats with, off when absent
@@ -125,6 +127,7 @@ export function startServer(options: ServerOptions): RunningServer {
     updater,
     transcriber: options.transcriber ?? null,
     terminals: options.terminals ?? null,
+    finder: options.finder ?? null,
     usage: options.usage
       ? watchUsage(
           store,
@@ -262,6 +265,7 @@ export async function startDocket(store: Store, port: number): Promise<RunningSe
     notifier: systemNotifier(store, port),
     transcriber: voiceTranscriber(store.home),
     terminals: macTerminals(),
+    finder: macFinder(),
     usage: claudeUsageReader(),
     doctor: environmentDoctor(store.home),
   });

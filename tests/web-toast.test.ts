@@ -20,29 +20,29 @@ describe('toasts', () => {
   });
 
   test('a toast about a ticket already showing updates it in place and starts its time again', () => {
-    showTicketToast('STOIC-8', 'added');
+    showTicketToast('STORM-8', 'added');
     showToast('Nothing was heard');
     const [added] = toasts.value;
     jest.advanceTimersByTime(4000);
-    showTicketToast('STOIC-8', 'agent launched');
+    showTicketToast('STORM-8', 'agent launched');
     expect(toasts.value.map((t) => [t.ticketId, t.message])).toEqual([
-      ['STOIC-8', 'agent launched'],
+      ['STORM-8', 'agent launched'],
       [undefined, 'Nothing was heard'],
     ]);
     expect(toasts.value[0]?.id).toBe(added?.id ?? -1);
-    expect(toasts.value[0]?.to).toBe('/t/STOIC-8');
+    expect(toasts.value[0]?.to).toBe('/t/STORM-8');
     jest.advanceTimersByTime(4000);
     expect(toasts.value.map((t) => t.message)).toEqual(['agent launched']);
   });
 
   test('a failure told in full in the journal opens its entry, any other failure opens nothing', async () => {
-    await attempt(() => Promise.reject(new ApiError('Agent not launched on STOIC-8', 502, 2290)));
+    await attempt(() => Promise.reject(new ApiError('Agent not launched on STORM-8', 502, 2290)));
     await attempt(() => Promise.reject(new ApiError('Internal error', 500, null)));
-    await attempt(() => Promise.reject(new ApiError('STOIC-8 is held', 409)));
+    await attempt(() => Promise.reject(new ApiError('STORM-8 is held', 409)));
     expect(toasts.value.map((t) => [t.message, t.tone, t.to])).toEqual([
-      ['Agent not launched on STOIC-8', 'error', '/journal#2290'],
+      ['Agent not launched on STORM-8', 'error', '/journal#2290'],
       ['Internal error', 'error', '/journal'],
-      ['STOIC-8 is held', 'error', undefined],
+      ['STORM-8 is held', 'error', undefined],
     ]);
   });
 

@@ -5,11 +5,11 @@ import CopyButton from '../components/CopyButton.vue';
 const STEPS = [
   {
     title: 'Register an app, from a terminal',
-    command: 'docket app add stoic --name STOIC --prefix STOIC --path ~/Dev/stoic',
+    command: 'docket app add storm --name STORM --prefix STORM --path ~/Dev/storm',
   },
   {
     title: 'Ask a Claude Code session to work through Docket',
-    command: 'Use the docket skill: take the next ticket for stoic.',
+    command: 'Use the docket skill: take the next ticket for storm.',
   },
 ];
 </script>

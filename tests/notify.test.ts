@@ -13,7 +13,7 @@ import { agent, liveMap, testStore } from './helpers';
 describe('notifications', () => {
   test('tell the owner when an agent asks a question or hands a ticket over, once each', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Chart glitch' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart glitch' }, USER);
     addEntry(store, id, { kind: 'question', title: 'Asked before the server started' }, agent('s1'));
     const { hub, notices } = watch(store);
 
@@ -39,7 +39,7 @@ describe('notifications', () => {
 
   test('tell the owner when an agent answers on a ticket he approved, not when it comments on an open one', async () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Chart glitch' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart glitch' }, USER);
     const { hub, notices } = watch(store);
     addEntry(store, id, { kind: 'comment', title: 'A note for the next session' }, agent('s1'));
     hub.notify();
@@ -57,20 +57,20 @@ describe('notifications', () => {
 
   test('show the app, its color, and open the ticket on a click', () => {
     const store = testStore();
-    createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO', color: '#0ea5e9' });
-    const { id } = createTicket(store, { app: 'loto', title: 'Draw' }, USER);
+    createApp(store, { key: 'luck', name: 'Luck', prefix: 'LUCK', color: '#0ea5e9' });
+    const { id } = createTicket(store, { app: 'luck', title: 'Draw' }, USER);
     const { hub, notices } = watch(store);
     addEntry(store, id, { kind: 'summary', title: 'Drawn' }, agent('s1'));
     hub.notify();
     expect(notices).toEqual([
       {
-        ticketId: 'LOTO-1',
-        title: 'Loto',
-        subtitle: 'LOTO-1 is ready for review',
+        ticketId: 'LUCK-1',
+        title: 'Luck',
+        subtitle: 'LUCK-1 is ready for review',
         body: 'Drawn',
         color: '#0ea5e9',
         badge: 'L',
-        path: '/t/LOTO-1',
+        path: '/t/LUCK-1',
       },
     ]);
   });
@@ -89,7 +89,7 @@ describe('notifications', () => {
 
   test('are journaled, about their ticket', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Chart glitch' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart glitch' }, USER);
     const sent: Notice[] = [];
     const hub = changeHub();
     notifyHandovers(
@@ -117,7 +117,7 @@ describe('sessions stopped on an API error', () => {
 
   test('tell the owner once when the agent of a ticket stops, and again only after it answered', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Chart glitch' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart glitch' }, USER);
     addEntry(store, id, { kind: 'progress', title: 'Reproduced' }, agent('s1'));
     const { check, notices, sessions } = watchSessions(store);
 
@@ -132,7 +132,7 @@ describe('sessions stopped on an API error', () => {
     expect(notices).toEqual([
       {
         ticketId: id,
-        title: 'STOIC',
+        title: 'STORM',
         subtitle: `${id} agent stopped on an error`,
         body: '',
         color: expect.any(String),
@@ -167,7 +167,7 @@ describe('sessions stopped on an API error', () => {
   test('name the open ticket of the session, and keep quiet about one stopped before the server started', () => {
     const store = testStore();
     createApp(store, { key: 'secret', name: 'Secret', prefix: 'SEC', private: true });
-    const closed = createTicket(store, { app: 'stoic', title: 'Old' }, USER);
+    const closed = createTicket(store, { app: 'storm', title: 'Old' }, USER);
     const open = createTicket(store, { app: 'secret', title: 'Hush' }, USER);
     addEntry(store, open.id, { kind: 'progress', title: 'p' }, agent('s1'));
     addEntry(store, closed.id, { kind: 'progress', title: 'p' }, agent('s1'));

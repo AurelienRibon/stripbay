@@ -8,7 +8,7 @@ describe('event references', () => {
 
   test('are read back as written, as a bare number or with a #', () => {
     expect(['e2651', 'E2651', '2651', '#2651', ' e2651 '].map(parseEventRef)).toEqual([2651, 2651, 2651, 2651, 2651]);
-    expect(['', 'e', 'ex12', '12a', 'STOIC-12', 'e-12'].map(parseEventRef)).toEqual([
+    expect(['', 'e', 'ex12', '12a', 'STORM-12', 'e-12'].map(parseEventRef)).toEqual([
       null,
       null,
       null,

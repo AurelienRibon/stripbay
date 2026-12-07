@@ -18,7 +18,7 @@ const ALL = { limit: 100 };
 describe('docket journal', () => {
   test('lists the latest first, with the title of the ticket concerned', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 'Chart flickers' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart flickers' }, USER);
     recordJournal(store, { source: 'update', kind: 'action', title: 'Restarted' }, '2026-11-16T10:00:00.000Z');
     recordJournal(
       store,
@@ -88,9 +88,9 @@ describe('docket journal', () => {
 
   test('keeps an entry whose ticket is deleted, about no ticket, and one about a ticket that does not exist', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     recordJournal(store, { source: 'agents', kind: 'action', title: 'Launched', ticketId: id });
-    recordJournal(store, { source: 'agents', kind: 'action', title: 'Stopped', ticketId: 'STOIC-99' });
+    recordJournal(store, { source: 'agents', kind: 'action', title: 'Stopped', ticketId: 'STORM-99' });
     deleteTicket(store, id);
     expect(listJournal(store, ALL).map((entry) => entry.ticketId)).toEqual([null, null]);
   });
@@ -118,7 +118,7 @@ describe('docket journal', () => {
       'git failed\n\nfatal: no\nmore',
     );
     expect(failureDetail(new Error('plain'))).toBe('plain');
-    expect(homePath(`${homedir()}/Dev/stoic`)).toBe('~/Dev/stoic');
+    expect(homePath(`${homedir()}/Dev/storm`)).toBe('~/Dev/storm');
     expect(homePath('/opt/x')).toBe('/opt/x');
   });
 });

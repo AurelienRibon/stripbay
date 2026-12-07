@@ -4,7 +4,7 @@ import type { PrChecks } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { fakeGh as sharedFakeGh, OPEN_PR, tempDir, type FakeGh } from './helpers';
 
-const PR = { url: 'https://github.com/acme/stoic/pull/7', host: 'github.com', repo: 'acme/stoic', number: 7 };
+const PR = { url: 'https://github.com/acme/storm/pull/7', host: 'github.com', repo: 'acme/storm', number: 7 };
 const VIEW = {
   title: 'Fix the chart',
   state: 'OPEN',
@@ -54,7 +54,7 @@ describe('gh', () => {
       threads: [],
     });
     expect(gh.calls()[0]).toStartWith(
-      'api graphql --hostname github.com -f owner=acme -f name=stoic -F number=7 -f query=query(',
+      'api graphql --hostname github.com -f owner=acme -f name=storm -F number=7 -f query=query(',
     );
   });
 
@@ -170,7 +170,7 @@ describe('gh', () => {
     const gh = fakeGh({ data: { repository: { pullRequest: view } } });
     expect(await ghHost().brief(PR)).toEqual({
       url: PR.url,
-      repo: 'acme/stoic',
+      repo: 'acme/storm',
       number: 7,
       title: 'Fix the chart',
       state: 'merged',
@@ -183,7 +183,7 @@ describe('gh', () => {
       additions: 120,
       deletions: 34,
     });
-    expect(gh.calls()[0]).toStartWith('api graphql --hostname github.com -f owner=acme -f name=stoic -F number=7');
+    expect(gh.calls()[0]).toStartWith('api graphql --hostname github.com -f owner=acme -f name=storm -F number=7');
     expect(gh.calls()[0]).not.toContain('reviewThreads');
   });
 
@@ -208,7 +208,7 @@ describe('gh', () => {
     const gh = fakeGh('');
     await ghHost().merge(PR, { ...OPEN_PR, title: 'Fix the chart', head: 'abc123' });
     expect(gh.calls()).toEqual([
-      'pr merge 7 --repo github.com/acme/stoic --squash --subject Fix the chart (#7) --delete-branch --match-head-commit abc123',
+      'pr merge 7 --repo github.com/acme/storm --squash --subject Fix the chart (#7) --delete-branch --match-head-commit abc123',
     ]);
     expect(gh.cwd()).not.toBe(process.cwd());
   });
@@ -216,7 +216,7 @@ describe('gh', () => {
   test('closes without deleting the branch, away from any checkout', async () => {
     const gh = fakeGh('');
     await ghHost().close(PR);
-    expect(gh.calls()).toEqual(['pr close 7 --repo github.com/acme/stoic']);
+    expect(gh.calls()).toEqual(['pr close 7 --repo github.com/acme/storm']);
     expect(gh.cwd()).not.toBe(process.cwd());
   });
 
@@ -228,12 +228,12 @@ describe('gh', () => {
       '2026-01-01T10:00:03.1234567Z Post job cleanup.',
     ].join('\n');
     const gh = fakeGh(log);
-    const check = { name: 'test', url: 'https://github.com/acme/stoic/actions/runs/7731/job/21544' };
+    const check = { name: 'test', url: 'https://github.com/acme/storm/actions/runs/7731/job/21544' };
     expect(await ghHost().failedLog(PR, check)).toBe(
       '##[group]Run bun test\nexpect(received).toBe(expected)\n##[error]Process completed with exit code 1.',
     );
     expect(gh.calls()).toEqual([
-      'api --hostname github.com --allow-escape-sequences repos/acme/stoic/actions/jobs/21544/logs',
+      'api --hostname github.com --allow-escape-sequences repos/acme/storm/actions/jobs/21544/logs',
     ]);
     expect(await ghHost().failedLog(PR, { name: 'deploy', url: 'https://ci.example.com/42' })).toBeNull();
     expect(await ghHost().failedLog(PR, { name: 'lint', url: null })).toBeNull();

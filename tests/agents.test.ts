@@ -19,8 +19,8 @@ const DAY_MS = 24 * 3_600_000;
 describe('agents', () => {
   test('list a running session with its tickets, the open ones first', () => {
     const store = testStore();
-    const closed = createTicket(store, { app: 'stoic', title: 'Closed' }, USER).id;
-    const open = createTicket(store, { app: 'stoic', title: 'Open' }, USER).id;
+    const closed = createTicket(store, { app: 'storm', title: 'Closed' }, USER).id;
+    const open = createTicket(store, { app: 'storm', title: 'Open' }, USER).id;
     claimTicket(store, open, agent('s1', 'fix/open'), NO_LIVE);
     claimTicket(store, closed, agent('s1', 'fix/closed'), NO_LIVE);
     setStatus(store, closed, 'done', USER);
@@ -28,7 +28,7 @@ describe('agents', () => {
     const apiError = { message: 'API Error: 403', at: '2026-01-01T00:00:00.000Z' };
     const live = liveMap({
       sessionId: 's1',
-      name: 'stoic - open',
+      name: 'storm - open',
       cwd: '/work',
       status: 'idle',
       jobId: 'job1',
@@ -39,11 +39,11 @@ describe('agents', () => {
     expect(others).toEqual([]);
     expect(found).toMatchObject({
       sessionId: 's1',
-      name: 'stoic - open',
+      name: 'storm - open',
       cwd: '/work',
-      app: 'stoic',
+      app: 'storm',
       branch: 'fix/closed', // the last one it told
-      live: { pid: process.pid, status: 'idle', name: 'stoic - open', jobId: 'job1', setup: null, apiError },
+      live: { pid: process.pid, status: 'idle', name: 'storm - open', jobId: 'job1', setup: null, apiError },
       launched: false,
       lastEntry: null,
     });
@@ -55,12 +55,12 @@ describe('agents', () => {
 
   test('tell what a session last journaled, its pull requests, and whether it listens and was launched', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     claimTicket(store, id, agent('s1'), NO_LIVE);
     addEntry(store, id, { kind: 'progress', title: 'First step' }, agent('s1'));
     addEntry(store, id, { kind: 'problem', title: 'It broke' }, agent('s1'));
     addEntry(store, id, { kind: 'comment', title: 'A word of the owner' }, USER);
-    linkPr(store, id, 'https://github.com/me/stoic/pull/4', agent('s1'), nowIso());
+    linkPr(store, id, 'https://github.com/me/storm/pull/4', agent('s1'), nowIso());
     startListening(store, [id], 's1', process.pid, nowIso());
     recordLaunchedSession(store, 's1', nowIso());
 
@@ -78,22 +78,22 @@ describe('agents', () => {
   test('list a running session no ticket knows, under the app of its folder', () => {
     const store = testStore();
     const folder = tempDir();
-    updateApp(store, 'stoic', { paths: [folder] });
+    updateApp(store, 'storm', { paths: [folder] });
     const live = liveMap(
       { sessionId: 'inside', cwd: folder, updatedAt: '2026-01-02T00:00:00.000Z' },
       { sessionId: 'elsewhere', cwd: '/nowhere', updatedAt: '2026-01-01T00:00:00.000Z' },
     );
 
     expect(listAgents(store, live)).toMatchObject([
-      { sessionId: 'inside', app: 'stoic', branch: null, tickets: [], activeAt: '2026-01-02T00:00:00.000Z' },
+      { sessionId: 'inside', app: 'storm', branch: null, tickets: [], activeAt: '2026-01-02T00:00:00.000Z' },
       { sessionId: 'elsewhere', app: null, tickets: [] },
     ]);
   });
 
   test('keep a session that ended for a day, and for as long as it holds a ticket', () => {
     const store = testStore();
-    const held = createTicket(store, { app: 'stoic', title: 'Held' }, USER).id;
-    const handed = createTicket(store, { app: 'stoic', title: 'Handed over' }, USER).id;
+    const held = createTicket(store, { app: 'storm', title: 'Held' }, USER).id;
+    const handed = createTicket(store, { app: 'storm', title: 'Handed over' }, USER).id;
     claimTicket(store, held, agent('holder'), NO_LIVE);
     claimTicket(store, handed, agent('finished'), NO_LIVE);
     setStatus(store, handed, 'review', agent('finished'));
@@ -107,9 +107,9 @@ describe('agents', () => {
   test('count the agents working on a turn in each app, under the app the page shows them in', () => {
     const store = testStore();
     const folder = tempDir();
-    createApp(store, { key: 'loto', name: 'Loto', prefix: 'LOTO', paths: [folder] });
-    const open = createTicket(store, { app: 'stoic', title: 'Open' }, USER).id;
-    const closed = createTicket(store, { app: 'loto', title: 'Closed' }, USER).id;
+    createApp(store, { key: 'luck', name: 'Luck', prefix: 'LUCK', paths: [folder] });
+    const open = createTicket(store, { app: 'storm', title: 'Open' }, USER).id;
+    const closed = createTicket(store, { app: 'luck', title: 'Closed' }, USER).id;
     claimTicket(store, open, agent('ticketed'), NO_LIVE);
     claimTicket(store, closed, agent('ticketed'), NO_LIVE);
     setStatus(store, closed, 'done', USER);
@@ -123,16 +123,16 @@ describe('agents', () => {
 
     expect(workingByApp(store, live)).toEqual(
       new Map([
-        ['stoic', 1],
-        ['loto', 1],
+        ['storm', 1],
+        ['luck', 1],
       ]),
     );
-    expect(listAgents(store, live).find((each) => each.sessionId === 'ticketed')?.app).toBe('stoic');
+    expect(listAgents(store, live).find((each) => each.sessionId === 'ticketed')?.app).toBe('storm');
   });
 
   test('tell the pages whenever the number of agents at work in an app changes', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     claimTicket(store, id, agent('s1'), NO_LIVE);
     let live = liveMap({ sessionId: 's1', status: 'idle' });
     let changes = 0;
@@ -152,7 +152,7 @@ describe('agents', () => {
 
   test('are served on /api/agents', async () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     claimTicket(store, id, agent('s1'), NO_LIVE);
     const server = startServer({ store, port: 0 });
     try {
@@ -160,7 +160,7 @@ describe('agents', () => {
       const response = await fetch(`${server.url}/api/agents`);
       const mine = expect.objectContaining({
         sessionId: 's1',
-        app: 'stoic',
+        app: 'storm',
         tickets: [expect.objectContaining({ id })],
       });
       expect(await response.json()).toEqual(expect.arrayContaining([mine]));

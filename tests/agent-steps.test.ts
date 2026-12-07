@@ -9,7 +9,7 @@ import { createTicket } from '../src/core/tickets';
 import { transcriptPath } from '../src/core/transcript-tail';
 import { agent, liveMap, tempDir, testStore } from './helpers';
 
-const CWD = '/repo/.claude/worktrees/stoic-1';
+const CWD = '/repo/.claude/worktrees/storm-1';
 
 describe('agent steps', () => {
   test('read tools and long thoughts from the end of the transcript, ended or running', () => {
@@ -76,7 +76,7 @@ describe('agent steps', () => {
 
   test('follow only a running session that worked on the ticket', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s1'));
     const projects = join(tempDir(), 'projects');
     write(transcriptPath(projects, 's1', CWD), [tool('t0', 'Bash', { description: 'Run the tests' }, '10:00:00')]);
@@ -138,7 +138,7 @@ describe('background shells', () => {
   });
 
   test('read back to the start of the process, past a bulky end', () => {
-    const start = { type: 'user', timestamp: at('09:59:00'), message: { role: 'user', content: 'Work on STOIC-1' } };
+    const start = { type: 'user', timestamp: at('09:59:00'), message: { role: 'user', content: 'Work on STORM-1' } };
     const bulky = { type: 'attachment', attachment: { type: 'note', content: 'x'.repeat(200_000) } };
     expect(ids([start, ...started, bulky])).toEqual(['t0', 't1']);
     expect(readBackgroundShells(join(tempDir(), 'missing.jsonl'), PROCESS_START)).toEqual([]);
@@ -146,7 +146,7 @@ describe('background shells', () => {
 
   test('read them for the ticker only while Claude Code says a background command runs', () => {
     const store = testStore();
-    const { id } = createTicket(store, { app: 'stoic', title: 't' }, USER);
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     addEntry(store, id, { kind: 'progress', title: 'p' }, agent('s1'));
     const projects = join(tempDir(), 'projects');
     write(transcriptPath(projects, 's1', CWD), started);
@@ -217,7 +217,7 @@ function result(id: string, time: string, error = false): object {
 // What opens a turn: a prompt, or a notification that wakes the session up.
 function prompt(time: string): object {
   const turnPosition = { promptIndex: 1, turnIndex: 1 };
-  return { type: 'user', timestamp: at(time), turnPosition, message: { role: 'user', content: 'Work on STOIC-1' } };
+  return { type: 'user', timestamp: at(time), turnPosition, message: { role: 'user', content: 'Work on STORM-1' } };
 }
 
 function turnEnd(time: string): object {
