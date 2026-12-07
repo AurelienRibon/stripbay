@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized, type RouteLocationRaw } from 'vue-router';
 import { apps } from './composables/apps';
 import { pageReady } from './composables/pageReady';
+import { landScroll } from './composables/pageTransition';
 import { hidePrivate, visibleAppOfTicketId } from './composables/privacy';
 import { fetchEventBrief } from './lib/api';
 import { eventLocation, eventOfHash } from './ticket/eventAddress';
@@ -29,16 +30,22 @@ export const router = createRouter({
   ],
   // Back to a list, its scroll waits for its rows: the page is too short to scroll into before. An event named in
   // the address (/t/DOCK-160#e2838) comes into view once its ticket shows, gliding there from the same ticket.
-  // The router asks again on a link to the address already open: the event comes back into view.
+  // The router asks again on a link to the address already open: the event comes back into view. A page transition
+  // makes the scroll itself, as it captures the new page.
   scrollBehavior: async (to, from, saved) => {
-    const samePage = to.path === from.path;
-    const event = eventOfHash(to.hash);
-    if (saved || event !== null) await pageReady();
-    if (saved) return saved;
-    if (event !== null && revealEvent(event, { glide: samePage })) return false;
-    return samePage ? false : { top: 0 };
+    if (saved || eventOfHash(to.hash) !== null) await pageReady();
+    landScroll(() => placePage(to, from, saved));
   },
 });
+
+// Where the page lands: where it was left (Back, Forward), on the event named in its address, else at its top.
+function placePage(to: RouteLocationNormalized, from: RouteLocationNormalized, saved: ScrollToOptions | null): void {
+  const samePage = to.path === from.path;
+  const event = eventOfHash(to.hash);
+  if (saved) window.scrollTo(saved);
+  else if (event !== null && revealEvent(event, { glide: samePage })) return;
+  else if (!samePage) window.scrollTo({ top: 0 });
+}
 
 // /e/2838 is how a text links to an event, whose ticket it does not know: the address of the event on its ticket
 // takes its place. From that very ticket, no history entry is added: Back still leaves the ticket. An event with
