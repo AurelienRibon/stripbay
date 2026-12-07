@@ -192,8 +192,11 @@ export function fetchPrBrief(url: string): Promise<PrBrief> {
   return request('GET', `/api/prs/brief?url=${encodeURIComponent(url)}`);
 }
 
-export function fetchActivity(limit: number): Promise<ActivityItem[]> {
-  return request('GET', `/api/activity?limit=${limit}`);
+// The latest journal entries of every app, or of one.
+export function fetchActivity(limit: number, app?: string): Promise<ActivityItem[]> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (app) params.set('app', app);
+  return request('GET', `/api/activity?${params}`);
 }
 
 export function fetchLiveSessions(): Promise<LiveSession[]> {

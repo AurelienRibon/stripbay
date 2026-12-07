@@ -4,16 +4,19 @@ import { computed, ref, watch } from 'vue';
 import type { RouteLocationNormalized } from 'vue-router';
 import type { TicketSummary, TicketType } from '../../../src/core/types';
 import QuickAdd from '../components/QuickAdd.vue';
+import AppRail from '../app/AppRail.vue';
 import DeleteApp from '../app/DeleteApp.vue';
 import FlightLayer from '../app/FlightLayer.vue';
 import { useGlide } from '../app/glide';
 import { GROUP_BY_KEY, GROUPS, groupOf, inGroup, isStuck } from '../app/groups';
 import { growIn, shrinkOut } from '../app/motion';
+import { appActivity, RAIL_QUERY } from '../app/rail';
 import StatusGroup from '../app/StatusGroup.vue';
 import AppDot from '../components/AppDot.vue';
 import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
 import { apps, openCount, stuckCount, ticketCount } from '../composables/apps';
+import { useMediaQuery } from '../composables/mediaQuery';
 import { useOverlay } from '../composables/overlay';
 import { holdPage } from '../composables/pageReady';
 import { visibleAppsByKey } from '../composables/privacy';
@@ -25,8 +28,8 @@ import { appPins } from '../pins/pinning';
 import PinShelf from '../pins/PinShelf.vue';
 
 const props = defineProps<{ appKey: string }>();
-// The navigation waits for the tickets and pins (pageData). Another app keeps this page: its list, already whole,
-// replaces the one on screen in place and glides from it.
+// The navigation waits for the tickets, pins and activity (pageData). Another app keeps this page: its list, already
+// whole, replaces the one on screen in place and glides from it.
 defineOptions({ beforeRouteEnter: prefetch, beforeRouteUpdate: prefetch });
 
 const tickets = appTickets.use(() => props.appKey);
@@ -35,6 +38,9 @@ const app = computed(() => visibleAppsByKey.value.get(props.appKey));
 usePageTitle(() => app.value?.name ?? props.appKey);
 const unknownApp = computed(() => !apps.loading.value && !app.value);
 holdPage(() => !tickets.loading.value && !apps.loading.value);
+
+// A wide window gives the list a column on its right, which takes the pins (rail.ts).
+const railed = useMediaQuery(RAIL_QUERY);
 
 const typeFilter = ref<TicketType | 'all'>('all');
 const textFilter = ref('');
@@ -110,99 +116,107 @@ function plural(type: TicketType): string {
 
 async function prefetch(to: RouteLocationNormalized): Promise<void> {
   const app = String(to.params.appKey);
-  await Promise.all([appTickets.prefetch(app), appPins.prefetch(app)]);
+  await Promise.all([appTickets.prefetch(app), appPins.prefetch(app), appActivity.prefetch(app)]);
 }
 </script>
 
 <template>
-  <div class="page">
+  <div :class="['page', { railed }]">
     <StateMessage v-if="unknownApp" title="This app does not exist" tone="error">
       There is no app with the key <code>{{ appKey }}</code>. <code>docket apps</code> lists them.
     </StateMessage>
 
     <template v-else>
-      <header class="head">
-        <div v-if="apps.loading.value" class="name">
-          <span class="skeleton" style="width: 180px; height: 22px" />
-        </div>
-        <div v-else class="name">
-          <AppDot v-if="app" :color="app.color" :size="12" />
-          <h1>{{ app?.name ?? appKey }}</h1>
-        </div>
-        <div v-if="app" class="summary num">
-          <span>{{ openCount(app) }} open</span>
-          <span v-if="app.counts.review" class="to-review">{{ app.counts.review }} in review</span>
-          <span v-if="stuckCount(app)" class="attention">{{ stuckCount(app) }} need you</span>
-          <button type="button" class="btn btn-ghost btn-sm" @click="editApp.open(app.key)">
-            <Pencil />
-            Edit app
-          </button>
-          <DeleteApp v-if="!ticketCount(app)" :app="app" />
-        </div>
-      </header>
-
-      <PinShelf v-if="app" :app="app" />
-      <QuickAdd :app-key="appKey" />
-
-      <div class="filters">
-        <div class="segmented" role="group" aria-label="Filter by type">
-          <button
-            v-for="filter in TYPE_FILTERS"
-            :key="filter.value"
-            type="button"
-            :aria-pressed="typeFilter === filter.value"
-            @click="typeFilter = filter.value"
-          >
-            <TypeIcon v-if="filter.value !== 'all'" :type="filter.value" />
-            {{ filter.label }}
-          </button>
-        </div>
-        <label class="text-filter">
-          <Search />
-          <input
-            v-model="textFilter"
-            placeholder="Filter"
-            aria-label="Filter tickets by text"
-            @keydown.esc="textFilter = ''"
-          />
-        </label>
-      </div>
-
-      <div ref="list" class="list">
-        <StateMessage v-if="tickets.error.value && !tickets.data.value" title="Could not load the tickets" tone="error">
-          {{ tickets.error.value }}
-        </StateMessage>
-        <div v-else-if="tickets.loading.value || !app" class="skeletons" aria-label="Loading">
-          <div v-for="n in 7" :key="n" class="skeleton-row">
-            <span class="skeleton" style="width: 60px; height: 10px" />
-            <span class="skeleton" :style="{ width: `${30 + ((n * 17) % 40)}%`, height: '10px' }" />
+      <div class="board">
+        <header class="head">
+          <div v-if="apps.loading.value" class="name">
+            <span class="skeleton" style="width: 180px; height: 22px" />
           </div>
-        </div>
-        <StateMessage v-else-if="!tickets.data.value?.length" :title="`No tickets in ${app?.name ?? appKey} yet`">
-          Type a title above and press Enter. Agents add tickets with
-          <code>docket add {{ appKey }} "Title" -t bug</code>.
-        </StateMessage>
-        <StateMessage v-else-if="!groups.length" title="No ticket matches these filters">
-          <button type="button" class="btn btn-sm" @click="clearFilters">Clear filters</button>
-        </StateMessage>
-        <template v-else>
-          <TransitionGroup tag="div" :css="false" @enter="growIn" @leave="shrinkOut">
-            <StatusGroup
-              v-for="group in scene.groups"
-              :key="group.key"
-              :group="group"
-              :ticket-of="ticketOf"
-              :foldable="!filtering && GROUP_BY_KEY[group.key].collapsible === true"
-              :open="open"
-              :note="group.key === 'merging' && stuckMerges ? `${stuckMerges} stuck` : undefined"
-              :calls="callsByGroup.get(group.key)"
-              @toggle="toggleFold"
-              @more="showMore(group.key)"
+          <div v-else class="name">
+            <AppDot v-if="app" :color="app.color" :size="12" />
+            <h1>{{ app?.name ?? appKey }}</h1>
+          </div>
+          <div v-if="app" class="summary num">
+            <span>{{ openCount(app) }} open</span>
+            <span v-if="app.counts.review" class="to-review">{{ app.counts.review }} in review</span>
+            <span v-if="stuckCount(app)" class="attention">{{ stuckCount(app) }} need you</span>
+            <button type="button" class="btn btn-ghost btn-sm" @click="editApp.open(app.key)">
+              <Pencil />
+              Edit app
+            </button>
+            <DeleteApp v-if="!ticketCount(app)" :app="app" />
+          </div>
+        </header>
+
+        <PinShelf v-if="app && !railed" :key="app.key" :app="app" />
+        <QuickAdd :app-key="appKey" />
+
+        <div class="filters">
+          <div class="segmented" role="group" aria-label="Filter by type">
+            <button
+              v-for="filter in TYPE_FILTERS"
+              :key="filter.value"
+              type="button"
+              :aria-pressed="typeFilter === filter.value"
+              @click="typeFilter = filter.value"
+            >
+              <TypeIcon v-if="filter.value !== 'all'" :type="filter.value" />
+              {{ filter.label }}
+            </button>
+          </div>
+          <label class="text-filter">
+            <Search />
+            <input
+              v-model="textFilter"
+              placeholder="Filter"
+              aria-label="Filter tickets by text"
+              @keydown.esc="textFilter = ''"
             />
-          </TransitionGroup>
-          <FlightLayer :flights="scene.flights" :ticket-of="ticketOf" />
-        </template>
+          </label>
+        </div>
+
+        <div ref="list" class="list">
+          <StateMessage
+            v-if="tickets.error.value && !tickets.data.value"
+            title="Could not load the tickets"
+            tone="error"
+          >
+            {{ tickets.error.value }}
+          </StateMessage>
+          <div v-else-if="tickets.loading.value || !app" class="skeletons" aria-label="Loading">
+            <div v-for="n in 7" :key="n" class="skeleton-row">
+              <span class="skeleton" style="width: 60px; height: 10px" />
+              <span class="skeleton" :style="{ width: `${30 + ((n * 17) % 40)}%`, height: '10px' }" />
+            </div>
+          </div>
+          <StateMessage v-else-if="!tickets.data.value?.length" :title="`No tickets in ${app?.name ?? appKey} yet`">
+            Type a title above and press Enter. Agents add tickets with
+            <code>docket add {{ appKey }} "Title" -t bug</code>.
+          </StateMessage>
+          <StateMessage v-else-if="!groups.length" title="No ticket matches these filters">
+            <button type="button" class="btn btn-sm" @click="clearFilters">Clear filters</button>
+          </StateMessage>
+          <template v-else>
+            <TransitionGroup tag="div" :css="false" @enter="growIn" @leave="shrinkOut">
+              <StatusGroup
+                v-for="group in scene.groups"
+                :key="group.key"
+                :group="group"
+                :ticket-of="ticketOf"
+                :foldable="!filtering && GROUP_BY_KEY[group.key].collapsible === true"
+                :open="open"
+                :note="group.key === 'merging' && stuckMerges ? `${stuckMerges} stuck` : undefined"
+                :calls="callsByGroup.get(group.key)"
+                @toggle="toggleFold"
+                @more="showMore(group.key)"
+              />
+            </TransitionGroup>
+            <FlightLayer :flights="scene.flights" :ticket-of="ticketOf" />
+          </template>
+        </div>
       </div>
+
+      <AppRail v-if="railed && app" :key="app.key" :app="app" :tickets="tickets.data.value ?? []" />
     </template>
   </div>
 </template>
@@ -211,6 +225,21 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
 .page {
   max-width: 1240px;
   padding: var(--s8) var(--s10) var(--s12);
+}
+
+/* The list keeps its width up to 1160 px, the column on its right 360 px: neither depends on what they show. */
+.railed {
+  display: grid;
+  grid-template-columns: minmax(0, 1160px) 360px;
+  column-gap: var(--s12);
+  align-items: start;
+  max-width: none;
+}
+
+/* The toasts center on the list, not on the whole page with its column (App.vue). */
+.board {
+  min-width: 0;
+  anchor-name: --page;
 }
 
 .head {
