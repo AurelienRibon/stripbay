@@ -1,7 +1,8 @@
-// Docket.app: one executable, two roles.
+// Docket.app: one executable, three roles.
 //
-//   Docket                    the window of Docket on the server its Info.plist names: what the Dock, Spotlight,
-//                             `docket open` and a click on a notification launch (window.swift)
+//   Docket                    Docket in the menu bar, with its server and its window: what the Dock, Spotlight,
+//                             `docket open` and a click on a notification launch (host.swift)
+//   Docket --background       the same without the window: at login, and when the app starts again by itself
 //   Docket '<notice json>'    posts the notice and exits (notifier.swift)
 //   Docket --icon <path>      writes the app icon (.icns), at build time
 
@@ -17,13 +18,28 @@ let role: NSApplicationDelegate
 if let notice {
   role = Notifier(notice: notice)
 } else {
-  role = DocketWindow(server: serverURL())
+  role = DocketApp(setup: readSetup(), opensWindow: !args.contains("--background"))
 }
 NSApplication.shared.delegate = role
 NSApplication.shared.run()
 
-// Written into Info.plist when the server builds the app.
-func serverURL() -> URL {
-  let written = Bundle.main.object(forInfoDictionaryKey: "DocketServerURL") as? String
-  return written.flatMap(URL.init(string:)) ?? URL(string: "http://localhost:7878")!
+// What the server wrote into Info.plist when it built the app.
+struct Setup: Decodable {
+  let server: ServerPlan
+  let stamp: String  // the file that tells what the app was built from
+
+  enum CodingKeys: String, CodingKey {
+    case server = "DocketServer"
+    case stamp = "DocketAppStamp"
+  }
+}
+
+func readSetup() -> Setup {
+  let plist = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")
+  do {
+    return try PropertyListDecoder().decode(Setup.self, from: Data(contentsOf: plist))
+  } catch {
+    FileHandle.standardError.write(Data("Docket.app: \(plist.path) does not name its server: \(error)\n".utf8))
+    exit(1)
+  }
 }
