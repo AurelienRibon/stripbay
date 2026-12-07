@@ -89,7 +89,7 @@ function downloads(item: Artifact): boolean {
       >
         <ExternalLink />
       </a>
-      <RevealInFinder :artifact="report" class="btn btn-sm btn-ghost btn-icon" />
+      <RevealInFinder :file="{ artifact: report.id }" class="btn btn-sm btn-ghost btn-icon" />
     </div>
 
     <ul v-if="others.length" class="others">

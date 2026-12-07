@@ -178,6 +178,11 @@ export function revealArtifact(artifactId: number): Promise<{ ok: boolean }> {
   return request('POST', `/api/artifacts/${artifactId}/reveal`);
 }
 
+// Shows the copy of the pin in the Finder, selected in its folder.
+export function revealPin(pinId: number): Promise<{ ok: boolean }> {
+  return request('POST', `/api/pins/${pinId}/reveal`);
+}
+
 export function fetchEventBrief(id: number): Promise<EventBrief> {
   return request('GET', `/api/events/${id}/brief`);
 }

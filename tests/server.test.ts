@@ -902,7 +902,7 @@ describe('HTTP API', () => {
     expect((await fetch(`${base}/api/apps/nope/pins`)).status).toBe(404);
   });
 
-  test('shows the file of an artifact in the Finder', async () => {
+  test('shows the file of an artifact, or the copy of its pin, in the Finder', async () => {
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'stoic', title: 'Reveal' });
     const form = new FormData();
     form.set('kind', 'comment');
@@ -912,9 +912,12 @@ describe('HTTP API', () => {
     const [report] = (JSON.parse(await response.text()) as TicketEvent).artifacts;
 
     expect(await api('POST', `/api/artifacts/${report?.id}/reveal`)).toEqual({ ok: true });
-    expect(revealed).toEqual([join(store.home, decodeURIComponent(report?.url ?? ''))]);
+    const pin = await api<Pin>('POST', `/api/artifacts/${report?.id}/pin`);
+    expect(await api('POST', `/api/pins/${pin.id}/reveal`)).toEqual({ ok: true });
+    expect(revealed).toEqual([report?.url, pin.url].map((url) => join(store.home, decodeURIComponent(url ?? ''))));
     expect((await fetch(`${base}/api/artifacts/x/reveal`, { method: 'POST' })).status).toBe(400);
     expect((await fetch(`${base}/api/artifacts/99999/reveal`, { method: 'POST' })).status).toBe(404);
+    expect((await fetch(`${base}/api/pins/99999/reveal`, { method: 'POST' })).status).toBe(404);
   });
 
   test('serves the web UI with SPA fallback and no traversal', async () => {

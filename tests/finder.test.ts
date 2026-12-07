@@ -4,9 +4,10 @@ import { dirname, join } from 'node:path';
 import type { Attachment } from '../src/core/artifacts';
 import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
-import { revealArtifact, type Finder } from '../src/core/finder';
+import { revealArtifact, revealPin, type Finder } from '../src/core/finder';
 import { addEntry } from '../src/core/journal';
-import { createTicket } from '../src/core/tickets';
+import { pinArtifact } from '../src/core/pins';
+import { createTicket, deleteTicket } from '../src/core/tickets';
 import type { Artifact } from '../src/core/types';
 import { testStore } from './helpers';
 
@@ -33,8 +34,20 @@ describe('reveal in the Finder', () => {
     );
     await expect(revealArtifact(store, finder, 999)).rejects.toThrow('Artifact 999 not found');
     rmSync(join(store.home, 'artifacts', 'STOIC-1'), { recursive: true });
-    await expect(revealArtifact(store, finder, report.id)).rejects.toThrow(`The file of artifact ${report.id} is gone`);
+    await expect(revealArtifact(store, finder, report.id)).rejects.toThrow(`Artifact ${report.id} has no file left`);
     expect(finder.revealed).toEqual([]);
+  });
+
+  test('shows the copy of a pin under its own name, after its ticket is gone too', async () => {
+    const store = testStore();
+    const finder = fakeFinder();
+    const { report, link } = evidence(store);
+    const pinnedReport = pinArtifact(store, report.id);
+    const pinnedLink = pinArtifact(store, link.id);
+    deleteTicket(store, 'STOIC-1');
+    await revealPin(store, finder, pinnedReport.id);
+    expect(finder.revealed).toEqual([join(store.home, 'pins', 'stoic', 'report.html')]);
+    await expect(revealPin(store, finder, pinnedLink.id)).rejects.toThrow('is a link');
   });
 });
 

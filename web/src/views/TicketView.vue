@@ -246,7 +246,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
       <ReportViewer :report="report" @close="reportOverlay.close()">
         <template v-if="report" #actions>
           <PinToggle :artifact="report" labelled class="btn btn-sm btn-ghost" />
-          <RevealInFinder :artifact="report" labelled class="btn btn-sm btn-ghost" />
+          <RevealInFinder :file="{ artifact: report.id }" labelled class="btn btn-sm btn-ghost" />
         </template>
       </ReportViewer>
     </template>
