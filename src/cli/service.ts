@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { docketHome, docketPort } from '../core/config';
 import { DocketError } from '../core/errors';
-import { appPlace, installDesktopApp, type AppPlace } from '../desktop/app';
+import { appPlace, installDesktopApp, installedApp, type AppPlace } from '../desktop/app';
 import { bootout, jobPid, loginAgentPlist, LOGIN_LABEL, plistPath } from '../service/launchd';
 import { arg, expectPositionals, parseCommand } from './args';
 import { usageOf } from './help';
@@ -23,10 +23,11 @@ export async function service(args: string[]): Promise<string> {
   throw new DocketError('invalid', usageOf('service'));
 }
 
-// launchd reads the job at the next login. Docket.app goes to the menu bar now, unless it is there already.
+// launchd reads the job at the next login. Docket.app goes to the menu bar now, unless it is there already. The
+// app a server built stays as it is: it starts that server again, with the tools it was given.
 async function install(label: string): Promise<string> {
   const port = docketPort();
-  await installDesktopApp(docketHome(), port);
+  if (!installedApp(docketHome())) await installDesktopApp(docketHome(), port);
   const place = appPlace(docketHome());
   const path = plistPath(label);
   mkdirSync(dirname(path), { recursive: true });

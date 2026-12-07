@@ -25,7 +25,8 @@ enum ServerState: Equatable {
 // silent is replaced.
 final class ServerHost {
   static let checkEvery = 2.0
-  static let silentChecks = 3  // an update restarts the server in less
+  static let checkEveryWhileStarting = 0.5
+  static let silence = 6.0  // an update restarts the server in less
   static let startEvery = 10.0
 
   let plan: ServerPlan
@@ -34,12 +35,12 @@ final class ServerHost {
     didSet { if state != oldValue { onChange(state) } }
   }
   private var pid: pid_t?  // the server that answered last, or the one just started
-  private var answered = false
-  private var silent = 0  // checks in a row without an answer
+  private var lastAnswer: Date?
   private var starts = 0  // since the last answer
   private var startedAt = Date.distantPast
   private var childExit: DispatchSourceProcess?
-  private var timer: Timer?
+  private var nextCheck: Timer?
+  private var stopped = false
   private let session = URLSession(configuration: .ephemeral)
 
   init(plan: ServerPlan) {
@@ -48,19 +49,17 @@ final class ServerHost {
 
   func watch() {
     check()
-    timer = Timer.scheduledTimer(withTimeInterval: ServerHost.checkEvery, repeats: true) { [weak self] _ in
-      self?.check()
-    }
   }
 
   func stop() {
-    timer?.invalidate()
+    stopped = true
+    nextCheck?.invalidate()
     if let pid { kill(pid, SIGTERM) }
   }
 
   private func check() {
     var request = URLRequest(url: plan.address.appendingPathComponent("api/health"))
-    request.timeoutInterval = ServerHost.checkEvery * 0.75
+    request.timeoutInterval = ServerHost.checkEvery
     session.dataTask(with: request) { [weak self] data, _, _ in
       let health = data.flatMap { try? JSONDecoder().decode(Health.self, from: $0) }
       DispatchQueue.main.async { self?.took(health) }
@@ -68,9 +67,14 @@ final class ServerHost {
   }
 
   private func took(_ health: Health?) {
-    guard let health else { return missed() }
-    answered = true
-    silent = 0
+    guard !stopped else { return }
+    if let health { answered(health) } else { missed() }
+    let wait = state == .starting ? ServerHost.checkEveryWhileStarting : ServerHost.checkEvery
+    nextCheck = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { [weak self] _ in self?.check() }
+  }
+
+  private func answered(_ health: Health) {
+    lastAnswer = Date()
     starts = 0
     pid = health.pid
     state = health.state
@@ -79,11 +83,10 @@ final class ServerHost {
   // A server that is busy still has its process: it is left alone. Down is one that stays silent, or that had to
   // be started twice.
   private func missed() {
-    silent += 1
     let gone = pid.map { kill($0, 0) != 0 } ?? true
-    let waited = silent >= (answered ? ServerHost.silentChecks : 1)
+    let waited = lastAnswer.map { Date().timeIntervalSince($0) >= ServerHost.silence } ?? true
     if gone, waited, sinceStart() >= ServerHost.startEvery { start() }
-    let patient = silent < ServerHost.silentChecks || sinceStart() < ServerHost.startEvery
+    let patient = !waited || sinceStart() < ServerHost.startEvery
     state = patient && starts <= 1 ? .starting : .down
   }
 
