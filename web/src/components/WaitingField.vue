@@ -48,7 +48,7 @@ function cancel(): void {
   align-items: center;
   gap: 8px;
   height: 26px;
-  margin-top: -4px;
+  margin-top: -3px;
   padding: 0 8px 0 10px;
   border: 1.5px solid var(--teal);
   border-radius: 7px;

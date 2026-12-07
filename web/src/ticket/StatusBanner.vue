@@ -29,7 +29,7 @@ import MergeStatus from './MergeStatus.vue';
 // waits until the list is on screen, for the owner to see the ticket move.
 // Answering or sending back keeps the owner on the ticket: the banner folds away rather than vanishing.
 // Wait sets the ticket aside while it waits on someone else: the banner says what for, the work to review or the
-// question still there for when it comes back, and Back has it call for the owner again.
+// question still there for when it comes back, and Take back has it call for the owner again.
 const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 const leave = useLeaveTicket();
@@ -83,7 +83,7 @@ const merge = computed(() => {
           v-tooltip="'It calls for you again'"
           @click="waiting.takeBack"
         >
-          <Undo2 />Back
+          <Undo2 />Take back
         </button>
         <button
           v-else-if="!asking"

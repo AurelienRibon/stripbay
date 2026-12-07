@@ -47,8 +47,8 @@ import WaitingReason from './WaitingReason.vue';
 // checklist to add or remove some, so does `t` on the row. `merged`: its merge just finished, it says so a
 // moment before it leaves for Closed.
 // A ticket in review or blocked is set aside as waiting on someone else from its row (Wait, or `w`): a field opens
-// below its title, where what it waits for then shows. Its first line stays as every row's; Back has it call for
-// the owner again.
+// below its title, where what it waits for then shows. Its first line stays as every row's; Take back has it call
+// for the owner again.
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean; merged?: boolean }>();
 
 const retyped = useRetypedTitle(() => props.ticket);
@@ -167,7 +167,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
         v-tooltip="'It calls for you again'"
         @click="takeBack"
       >
-        <Undo2 /><span class="label">Back</span>
+        <Undo2 /><span class="label">Take back</span>
       </button>
       <button
         v-else-if="waits"
@@ -211,6 +211,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 /* Its first line as every row's, what it waits for on the line below, from the start of the title. */
 .tall {
   grid-template-rows: 40px 1fr;
+  row-gap: 0;
   height: var(--waiting-row-height);
 }
 

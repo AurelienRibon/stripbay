@@ -25,7 +25,7 @@ const emit = defineEmits<{ edit: [] }>();
   gap: 6px;
   max-width: 100%;
   min-width: 0;
-  margin-top: -4px;
+  margin-top: 2px;
   padding: 0 0 0 20px;
   border: 0;
   background: none;
