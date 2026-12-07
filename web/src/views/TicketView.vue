@@ -256,22 +256,24 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
 <style scoped>
 .page {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 288px;
+  grid-template-columns: minmax(0, 820px) minmax(288px, 1fr);
   grid-template-areas:
     'stale stale'
     'main side';
   grid-template-rows: auto 1fr;
   column-gap: var(--s12);
-  max-width: 1240px;
   padding: 0 var(--s10) var(--s12);
 }
 
-/* The header sticks across the whole column: a grid item would only stick within its own cell. */
+/* The main column takes its 820 px first, the context panel what is left, from 288 up to 360 px: both depend on
+   the window only. The toasts center on this column, not on the page (App.vue). The header sticks across the
+   whole column: a grid item would only stick within its own cell. */
 .main {
   grid-area: main;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  anchor-name: --page;
 }
 
 .stale {
@@ -337,6 +339,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   align-self: start;
   position: sticky;
   top: var(--s6);
+  max-width: 360px;
   padding-top: 34px;
   container-type: inline-size;
 }
@@ -475,6 +478,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
 
   .main {
     display: contents;
+    anchor-name: none;
   }
 
   .content {
@@ -484,6 +488,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   .side {
     align-self: stretch;
     position: static;
+    max-width: none;
     padding: var(--s4) 0 var(--s5);
     margin-bottom: var(--s6);
     border-block: 1px solid var(--line);

@@ -6,6 +6,7 @@ import { apps } from '../composables/apps';
 import { holdPage } from '../composables/pageReady';
 import { isVisible, isVisibleSession, visibleApps } from '../composables/privacy';
 import { pageData } from '../composables/resource';
+import { isJournaled } from '../lib/activity';
 import { fetchActivity, fetchLiveSessions, fetchTicket, fetchTickets } from '../lib/api';
 import { now, relativeTime, startOfDay } from '../lib/time';
 import ActivityFeed from '../overview/ActivityFeed.vue';
@@ -48,11 +49,8 @@ const doneToday = computed(() => (done.data.value ?? []).filter(isVisible));
 const untracked = computed(() =>
   (sessions.data.value ?? []).filter((session) => !session.ticketIds.length && isVisibleSession(session)),
 );
-// What the agents and Docket journaled: the owner knows what he wrote himself.
 const journal = computed(() =>
-  (activity.data.value ?? [])
-    .filter((item) => item.kind !== 'system' && item.author !== 'user' && isVisible(item))
-    .slice(0, ACTIVITY_SHOWN),
+  (activity.data.value ?? []).filter((item) => isJournaled(item) && isVisible(item)).slice(0, ACTIVITY_SHOWN),
 );
 const firstLaunch = computed(() => !apps.loading.value && !visibleApps.value.length);
 </script>

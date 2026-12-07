@@ -73,7 +73,8 @@ function currentAppKey(): string | null {
   min-width: 0;
 }
 
-/* The page shown, which stops at its own max width: the toasts center on it. */
+/* The page shown, which stops at its own max width: the toasts center on it. A page with a column on its right
+   gives the name to the part on its left too, which wins: the last element of the name in the tree does. */
 .main > :deep(*) {
   anchor-name: --page;
 }
