@@ -24,7 +24,6 @@ const route = useRoute();
 const panel = ref<HTMLElement>();
 const composer = ref<InstanceType<typeof ChatComposer>>();
 const log = ref<InstanceType<typeof ChatLog>>();
-const launcher = ref<HTMLButtonElement>();
 
 const seen = useSeenView();
 const selection = usePageSelection(panel);
@@ -61,10 +60,19 @@ async function ask(): Promise<void> {
   composer.value?.focus();
 }
 
-async function close(): Promise<void> {
+// The focus it held goes back to the page, where the keys of its shortcuts work again: not to the button, which
+// would wear the ring of the keyboard after an Esc.
+function close(): void {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && panel.value?.contains(focused)) focused.blur();
   chat.hide();
-  await nextTick();
-  launcher.value?.focus();
+}
+
+// Esc from the page closes the panel before it leaves the page. Says whether it was open.
+function dismiss(): boolean {
+  if (!enabled.value || !open.value) return false;
+  close();
+  return true;
 }
 
 async function startOver(): Promise<void> {
@@ -90,10 +98,10 @@ function onSent(): void {
 function onEscape(event: KeyboardEvent): void {
   if (event.defaultPrevented || overlayOpen()) return;
   event.preventDefault();
-  void close();
+  close();
 }
 
-defineExpose({ ask });
+defineExpose({ ask, dismiss });
 </script>
 
 <template>
@@ -160,7 +168,6 @@ defineExpose({ ask });
     <Transition name="launcher">
       <button
         v-if="!open"
-        ref="launcher"
         type="button"
         :class="['launcher', { busy }]"
         aria-label="Chat with an agent"
@@ -186,8 +193,8 @@ defineExpose({ ask });
   position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
   border: 1px solid var(--line-strong);
   border-radius: 50%;
   background: var(--surface);
@@ -205,23 +212,36 @@ defineExpose({ ask });
 }
 
 .launcher svg {
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
+}
+
+/* While the agent works, an arc runs around the button and the spark turns. */
+.launcher.busy::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(transparent 30%, var(--claude));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  animation: spin 1.2s linear infinite;
 }
 
 .launcher.busy svg {
-  animation: breathe 1.6s ease-in-out infinite;
+  animation: spin 6s linear infinite;
 }
 
+/* An answer to read: a dot that pulses as the live dots of the agents do. */
 .unread {
   position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--surface);
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid var(--surface);
   border-radius: 50%;
   background: var(--accent);
+  animation: ping 1.8s var(--ease-out) infinite;
 }
 
 /* It opens from the button it replaces. */
@@ -297,14 +317,26 @@ defineExpose({ ask });
   color: var(--ink);
 }
 
-@keyframes breathe {
-  50% {
-    opacity: 0.4;
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* A halo out of the white edge of the dot, which stays crisp. */
+@keyframes ping {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .launcher.busy svg {
+  .launcher.busy::before,
+  .launcher.busy svg,
+  .unread {
     animation: none;
   }
 
