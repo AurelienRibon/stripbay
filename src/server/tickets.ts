@@ -63,7 +63,7 @@ export function ticketRoutes(ctx: ServerContext) {
       // ?agents=remove: its agents in the background are stopped and removed first.
       DELETE: guarded(ctx, async (req: TicketRequest) => {
         if (new URL(req.url).searchParams.get('agents') === 'remove') await removeTicketAgents(ctx, req.params.id);
-        deleteTicket(store, req.params.id);
+        deleteTicket(store, req.params.id, USER);
         return json({ ok: true });
       }),
     },

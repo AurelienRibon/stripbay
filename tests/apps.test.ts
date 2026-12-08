@@ -133,7 +133,7 @@ describe('apps', () => {
     const ticket = createTicket(store, { app: 'storm', title: 'a' }, USER);
     expect(() => deleteApp(store, 'storm')).toThrow('still has tickets');
     expect(() => deleteApp(store, 'nope')).toThrow('Unknown app "nope"');
-    deleteTicket(store, ticket.id);
+    deleteTicket(store, ticket.id, USER);
     deleteApp(store, 'STORM');
     expect(listApps(store)).toEqual([]);
   });

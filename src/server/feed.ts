@@ -1,10 +1,15 @@
+import type { BunRequest } from 'bun';
 import { listAgents } from '../core/agents';
 import { getApp } from '../core/apps';
-import { listActivity, listOwnerMoves } from '../core/events';
+import { listActivity } from '../core/events';
+import { listOwnerMoves } from '../core/owner-moves';
 import { listLiveSessions } from '../core/sessions';
 import { guarded, json, type ServerContext } from './http';
 
+type AppMovesRequest = BunRequest<'/api/apps/:key/moves'>;
+
 const HEARTBEAT_MS = 20_000;
+const MOVES_LISTED = 40; // tickets: more than the page of an app shows without scrolling far
 
 export function feedRoutes(ctx: ServerContext) {
   return {
@@ -16,12 +21,11 @@ export function feedRoutes(ctx: ServerContext) {
         return json(listActivity(ctx.store, { limit, app: app ? getApp(ctx.store, app).key : undefined }));
       }),
     },
-    // What the owner did last, for the chat to remind him: "which ticket did I just approve?"
-    '/api/moves': {
-      GET: guarded(ctx, (req) => {
-        const limit = Math.min(Math.max(Number(new URL(req.url).searchParams.get('limit')) || 3, 1), 50);
-        return json(listOwnerMoves(ctx.store, limit));
-      }),
+    // What the owner last did on the tickets of an app, for its page to remind him.
+    '/api/apps/:key/moves': {
+      GET: guarded(ctx, (req: AppMovesRequest) =>
+        json(listOwnerMoves(ctx.store, getApp(ctx.store, req.params.key).key, MOVES_LISTED)),
+      ),
     },
     '/api/live-sessions': { GET: guarded(ctx, () => json(listLiveSessions(ctx.store, ctx.live()))) },
     '/api/agents': { GET: guarded(ctx, () => json(listAgents(ctx.store, ctx.live()))) },

@@ -10,7 +10,8 @@ import { WAITING_REASON_MAX, type Ticket } from './types';
 // pull request, an answer from outside. It keeps its status and its agent is told nothing: it only stops calling
 // for him, until he takes it back or its status changes (changeStatus, tickets.ts).
 
-const NO_LONGER_WAITING = 'No longer waiting';
+const WAITING = 'Waiting';
+export const NO_LONGER_WAITING = 'No longer waiting';
 
 // Sets the ticket aside, or changes what it waits for: it waits since the first time all the same.
 export function setWaiting(store: Store, ref: string, reason: string, caller: Caller): Ticket {
@@ -41,9 +42,16 @@ export function stopWaiting(store: Store, ref: string, caller: Caller): Ticket {
   });
 }
 
+// What the title of a system event says the ticket waits for since then, empty when the owner gave no reason:
+// null for any other title.
+export function waitingSince(title: string): string | null {
+  if (title === WAITING) return '';
+  return title.startsWith(`${WAITING}: `) ? title.slice(WAITING.length + 2) : null;
+}
+
 // "Waiting: the colleague's review of the PR", or "Waiting" when the owner gave no reason.
 function waitingTitle(reason: string): string {
-  return reason ? `Waiting: ${reason}` : 'Waiting';
+  return reason ? `${WAITING}: ${reason}` : WAITING;
 }
 
 // A reminder of the owner's own: an agent asks with `blocked`, and hands its work over with `done`.

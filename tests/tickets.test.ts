@@ -144,7 +144,7 @@ describe('tickets', () => {
       USER,
     );
     expect(existsSync(join(store.home, 'artifacts', id))).toBe(true);
-    deleteTicket(store, id);
+    deleteTicket(store, id, USER);
     expect(existsSync(join(store.home, 'artifacts', id))).toBe(false);
     expect(store.db.query('SELECT count(*) AS n FROM events').get()).toEqual({ n: 0 });
   });

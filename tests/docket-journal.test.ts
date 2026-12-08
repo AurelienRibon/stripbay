@@ -91,7 +91,7 @@ describe('docket journal', () => {
     const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
     recordJournal(store, { source: 'agents', kind: 'action', title: 'Launched', ticketId: id });
     recordJournal(store, { source: 'agents', kind: 'action', title: 'Stopped', ticketId: 'STORM-99' });
-    deleteTicket(store, id);
+    deleteTicket(store, id, USER);
     expect(listJournal(store, ALL).map((entry) => entry.ticketId)).toEqual([null, null]);
   });
 
