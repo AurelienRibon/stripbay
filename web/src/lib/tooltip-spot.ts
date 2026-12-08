@@ -1,8 +1,9 @@
 import type { Box, Size } from './popover-spot';
 
 // Where a tooltip sits next to its target: on the side asked for, centred on the target, or else on the first
-// side with room, the opposite one first, then those across. With room nowhere, the side asked for. It stays inside the viewport along the target's edge, its caret still on
-// the middle of the target.
+// side with room, the opposite one first, then those across. A side another bubble of the same target holds already
+// is out. With room nowhere, the side asked for. It stays inside the viewport along the target's edge, its caret
+// still on the middle of the target.
 
 export type TooltipSide = 'top' | 'bottom' | 'left' | 'right';
 
@@ -24,8 +25,15 @@ const FALLBACKS: Record<TooltipSide, TooltipSide[]> = {
   right: ['right', 'left', 'top', 'bottom'],
 };
 
-export function tooltipSpot(target: Box, tip: Size, viewport: Size, wanted: TooltipSide): TooltipSpot {
-  const side = FALLBACKS[wanted].find((candidate) => fits(candidate, target, tip, viewport)) ?? wanted;
+export function tooltipSpot(
+  target: Box,
+  tip: Size,
+  viewport: Size,
+  wanted: TooltipSide,
+  taken?: TooltipSide,
+): TooltipSpot {
+  const free = FALLBACKS[wanted].filter((candidate) => candidate !== taken);
+  const side = free.find((candidate) => fits(candidate, target, tip, viewport)) ?? wanted;
   const middleX = (target.left + target.right) / 2;
   const middleY = (target.top + target.bottom) / 2;
   const centredLeft = clamp(middleX - tip.width / 2, MARGIN, viewport.width - tip.width - MARGIN);

@@ -1,4 +1,6 @@
 import type { Artifact, TicketEvent } from '../../../src/core/types';
+import { artifactFile } from '../composables/finderTip';
+import type { StoredFile } from '../lib/api';
 import { KIND_META } from '../lib/meta';
 
 // An artifact with the journal step it belongs to.
@@ -15,6 +17,7 @@ export interface ViewerItem {
   video: boolean;
   caption: string;
   step: string | null; // the journal step it belongs to
+  file: StoredFile | null; // the copy Docket keeps, none for a file about to be sent
 }
 
 export function artifactsOf(events: TicketEvent[]): MediaItem[] {
@@ -37,5 +40,6 @@ export function viewerItem({ artifact, event }: MediaItem): ViewerItem {
     video: artifact.kind === 'video',
     caption: artifact.caption,
     step: `${KIND_META[event.kind].label}: ${event.title}`,
+    file: artifactFile(artifact),
   };
 }

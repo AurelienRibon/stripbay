@@ -17,6 +17,10 @@ export interface ShownTooltip {
 
 export const shownTooltip = shallowRef<ShownTooltip | null>(null);
 
+// Where the bubble landed once placed, the side asked for or another one with room: the Finder tip of the same
+// anchor keeps off it.
+export const placedTooltip = shallowRef<{ anchor: HTMLElement; side: TooltipSide } | null>(null);
+
 // No value (null, undefined, '') puts no tooltip: `v-tooltip="blocked ? undefined : 'Stop it'"`.
 export const vTooltip: Directive<HTMLElement, TooltipContent | null | undefined> = {
   mounted(el, binding) {

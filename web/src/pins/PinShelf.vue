@@ -4,6 +4,7 @@ import { computed, ref, useId } from 'vue';
 import type { App, Pin } from '../../../src/core/types';
 import BlockHead from '../app/BlockHead.vue';
 import { growIn, shrinkOut, useHeightGlide } from '../app/motion';
+import { pinFile } from '../composables/finderTip';
 import { useOverlay } from '../composables/overlay';
 import { holdPage } from '../composables/pageReady';
 import { isMedia, type ViewerItem } from '../ticket/media';
@@ -75,6 +76,7 @@ function viewerItem(pin: Pin): ViewerItem {
     video: pin.kind === 'video',
     caption: pin.caption,
     step: pin.ticketId && `Pinned from ${pin.ticketId}`,
+    file: pinFile(pin),
   };
 }
 

@@ -3,13 +3,14 @@ import { FileCode2, FileText, Link2, PinOff, Play } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Pin } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
+import { pinFile, vFinderTip } from '../composables/finderTip';
 import { ticketTipOf } from '../composables/ticketTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname } from '../lib/format';
 
 // A pin on the page of its app: what it is, the ticket it came from, when it was pinned. The whole card opens it,
-// its corner unpins it. A card above the list; beside it, a thumbnail for an image or a video, one line for the
-// rest.
+// its corner unpins it, its file shows in the Finder from the bubble under it. A card above the list; beside it, a
+// thumbnail for an image or a video, one line for the rest.
 const props = withDefaults(defineProps<{ pin: Pin; shape?: 'card' | 'thumb' | 'line' }>(), { shape: 'card' });
 const emit = defineEmits<{ open: []; unpin: [] }>();
 
@@ -28,7 +29,7 @@ function describe(pin: Pin): string {
 </script>
 
 <template>
-  <article :class="['pin', `shape-${shape}`, `kind-${pin.kind}`]">
+  <article :class="['pin', `shape-${shape}`, `kind-${pin.kind}`]" v-finder-tip="pinFile(pin)">
     <span class="tile">
       <img v-if="pin.kind === 'image'" :src="pin.url" alt="" loading="lazy" />
       <video v-else-if="pin.kind === 'video'" :src="`${pin.url}#t=0.1`" preload="metadata" muted playsinline />

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import ChatDock from './chat/ChatDock.vue';
 import AppDialog from './components/AppDialog.vue';
 import AppSidebar from './components/AppSidebar.vue';
+import FinderTipLayer from './components/FinderTipLayer.vue';
 import IdCompleter from './components/IdCompleter.vue';
 import NewTicketDialog from './components/NewTicketDialog.vue';
 import StateMessage from './components/StateMessage.vue';
@@ -59,6 +60,7 @@ function currentAppKey(): string | null {
   <ChatDock ref="chatDock" />
   <ToastStack />
   <TooltipLayer />
+  <FinderTipLayer />
   <IdCompleter :app-key="currentAppKey()" />
 </template>
 

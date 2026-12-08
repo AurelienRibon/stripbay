@@ -18,7 +18,9 @@ const images = computed(() => props.items.flatMap(viewerItemOf));
 // Images only: the other files have no preview to open.
 function viewerItemOf(item: PendingFile): ViewerItem[] {
   if (!item.preview) return [];
-  return [{ id: String(item.id), url: item.preview, name: item.file.name, video: false, caption: '', step: null }];
+  return [
+    { id: String(item.id), url: item.preview, name: item.file.name, video: false, caption: '', step: null, file: null },
+  ];
 }
 </script>
 

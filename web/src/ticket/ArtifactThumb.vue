@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { FileCode2, FileText, Link2, Pin, Play } from 'lucide-vue-next';
 import type { Artifact } from '../../../src/core/types';
+import { artifactFile, vFinderTip } from '../composables/finderTip';
 import { vTooltip } from '../composables/tooltip';
 import { hostname } from '../lib/format';
 
 // A fixed-height preview of any artifact, for strips and the overview, with a pin once pinned to its app. Clicking it
-// emits `open`.
+// emits `open`; its file shows in the Finder from the bubble under it.
 defineProps<{ artifact: Artifact; height?: number }>();
 const emit = defineEmits<{ open: [artifact: Artifact] }>();
 </script>
@@ -16,6 +17,7 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
     :class="['thumb', `kind-${artifact.kind}`]"
     :style="{ '--h': `${height ?? 72}px` }"
     v-tooltip="artifact.caption || artifact.name"
+    v-finder-tip="artifactFile(artifact)"
     @click="emit('open', artifact)"
   >
     <img v-if="artifact.kind === 'image'" :src="artifact.url" :alt="artifact.caption || artifact.name" loading="lazy" />

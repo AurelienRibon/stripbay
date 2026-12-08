@@ -3,16 +3,17 @@ import { Download, ExternalLink, FileCode2, FileText, Link2 } from 'lucide-vue-n
 import { computed, reactive } from 'vue';
 import { opensInTab } from '../../../src/core/artifact-rules';
 import type { Artifact } from '../../../src/core/types';
+import { artifactFile, vFinderTip } from '../composables/finderTip';
 import { prTipOf } from '../composables/prTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname, injectNonBreakingSpaces } from '../lib/format';
 import PinToggle from '../pins/PinToggle.vue';
-import RevealInFinder from './RevealInFinder.vue';
 
 // The evidence attached to one journal entry, rendered where it belongs: pictures to look at,
-// videos to play, reports to open or show in the Finder, files to show in a tab or download, links to follow (a pull
-// request tells more on hover).
-// Each one pins to the page of the app: its pin shows once pinned, and on hover before.
+// videos to play, reports to open, files to show in a tab or download, links to follow (a pull request tells more on
+// hover).
+// Each one pins to the page of the app: its pin shows once pinned, and on hover before. Each file shows in the Finder
+// from the bubble under it on hover.
 const props = defineProps<{ artifacts: Artifact[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
@@ -50,6 +51,7 @@ function downloads(item: Artifact): boolean {
         class="image"
         :style="widthStyle(image)"
         v-tooltip="image.caption || `Open ${image.name}`"
+        v-finder-tip="artifactFile(image)"
       >
         <div class="framed">
           <button type="button" class="frame" @click="emit('media', image)">
@@ -61,7 +63,7 @@ function downloads(item: Artifact): boolean {
       </figure>
     </div>
 
-    <figure v-for="video in videos" :key="video.id" class="video">
+    <figure v-for="video in videos" :key="video.id" v-finder-tip="artifactFile(video)" class="video">
       <div class="framed">
         <video :src="video.url" controls preload="metadata" playsinline />
         <PinToggle :artifact="video" class="corner" />
@@ -69,7 +71,7 @@ function downloads(item: Artifact): boolean {
       <figcaption v-if="video.caption">{{ injectNonBreakingSpaces(video.caption) }}</figcaption>
     </figure>
 
-    <div v-for="report in reports" :key="report.id" class="report">
+    <div v-for="report in reports" :key="report.id" v-finder-tip="artifactFile(report)" class="report">
       <span class="report-icon"><FileCode2 /></span>
       <span class="report-text">
         <span class="report-name truncate">{{ report.caption || report.name }}</span>
@@ -89,7 +91,6 @@ function downloads(item: Artifact): boolean {
       >
         <ExternalLink />
       </a>
-      <RevealInFinder :file="{ artifact: report.id }" class="btn btn-sm btn-ghost btn-icon" />
     </div>
 
     <ul v-if="others.length" class="others">
@@ -101,6 +102,7 @@ function downloads(item: Artifact): boolean {
           :download="downloads(item) ? item.name : undefined"
           class="other"
           v-tooltip="item.kind === 'link' ? prTipOf(item.url) : undefined"
+          v-finder-tip="artifactFile(item)"
         >
           <Link2 v-if="item.kind === 'link'" />
           <Download v-else-if="downloads(item)" />

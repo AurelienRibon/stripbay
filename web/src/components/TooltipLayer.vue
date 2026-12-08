@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, shallowRef, useId, watch, type VNode } from 'vue';
-import { hideTooltip, shownTooltip, type ShownTooltip, type TooltipContent } from '../composables/tooltip';
+import {
+  hideTooltip,
+  placedTooltip,
+  shownTooltip,
+  type ShownTooltip,
+  type TooltipContent,
+} from '../composables/tooltip';
 import { tooltipSpot } from '../lib/tooltip-spot';
 
 // The bubble of every tooltip, mounted once: its caret points at the element it is shown for. It sits in the
@@ -36,6 +42,7 @@ function open(): void {
 }
 
 function close(): void {
+  placedTooltip.value = null;
   window.removeEventListener('scroll', hideTooltip, { capture: true });
   if (tip.value?.matches(':popover-open')) tip.value.hidePopover();
 }
@@ -53,6 +60,9 @@ function place(shown: ShownTooltip): void {
   el.style.top = `${spot.top}px`;
   el.style.left = `${spot.left}px`;
   el.style.setProperty('--caret', `${spot.caret}px`);
+  if (placedTooltip.value?.anchor !== shown.anchor || placedTooltip.value.side !== spot.side) {
+    placedTooltip.value = { anchor: shown.anchor, side: spot.side };
+  }
 }
 </script>
 
