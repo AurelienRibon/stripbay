@@ -39,7 +39,8 @@ export async function clip(args: string[]): Promise<string> {
     before: values.before,
     waitMs: values.wait === undefined ? DEFAULT_WAIT_MS : parseWait(values.wait),
   });
-  const size = `${result.width}x${result.height}, ${result.frames} frames, ${Math.ceil(result.bytes / 1024)} KB`;
+  const frames = `${result.frames} frame${result.frames === 1 ? '' : 's'}`;
+  const size = `${result.width}x${result.height}, ${frames}, ${Math.ceil(result.bytes / 1024)} KB`;
   return `Saved ${result.path} (${size})`;
 }
 

@@ -76,6 +76,35 @@ describe.skipIf(!hasBrowser())('docket clip', () => {
   );
 
   test.concurrent(
+    'scrolls the element into view, in each scheme',
+    async () => {
+      // Below the fold: scrolled up to the bottom of the viewport, at (100, 100), 24px into the area.
+      const page = `<style>body { margin: 0; height: 2000px; background: #fff }
+      div { position: absolute; left: 100px; top: 600px; width: 20px; height: 20px; background: #f00 }
+      @media (prefers-color-scheme: dark) { body { background: #000 } }</style><div></div>`;
+      await withPage(page, async (url, dir) => {
+        const args = [
+          '--size',
+          '200x120',
+          '--selector',
+          'div',
+          '--schemes',
+          'both',
+          '--duration',
+          '40',
+          '--scale',
+          '1',
+        ];
+        const result = await runCli(dir, ['clip', url, 'below.gif', ...args, '--wait', '0']);
+        expect(result.stdout).toStartWith(`Saved ${join(dir, 'below.gif')} (136x44, 1 frame, `);
+        const [first] = playedFrames(new GifReader(readFileSync(join(dir, 'below.gif'))));
+        expect([pixel(first, 136, 30, 30), pixel(first, 136, 68 + 30, 30)]).toEqual([RED, RED]);
+      });
+    },
+    30_000,
+  );
+
+  test.concurrent(
     'fails on one line when no element matches the selector',
     async () => {
       await withPage('<p>Nothing to film</p>', async (url, dir) => {

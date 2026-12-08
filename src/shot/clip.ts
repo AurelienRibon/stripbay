@@ -67,7 +67,8 @@ export async function takeClip(options: ClipOptions): Promise<Clip> {
   return { path: options.out, width: film.width, height: film.height, frames: film.count, bytes: gif.length };
 }
 
-// One reel per scheme, all of the same area: the one found in the first scheme, in device pixels.
+// One reel per scheme, all of the same area: the one found in the first scheme, in device pixels. It is looked for
+// in each scheme all the same, as that scrolls the element into view.
 async function filmSchemes(
   page: HeadlessPage,
   options: ClipOptions,
@@ -79,7 +80,8 @@ async function filmSchemes(
     await loadPage(page, { ...options, dark: scheme === 'dark' });
     if (options.before) await evaluate(page, options.before);
     await installPlayer(page);
-    if (area === undefined) area = await areaToFilm(page, options, times);
+    const found = await areaToFilm(page, options, times);
+    if (area === undefined) area = found;
     reels.push(await film(page, times, area && inDevicePixels(area, options.scale)));
   }
   const viewport = { width: options.width * options.scale, height: options.height * options.scale };
