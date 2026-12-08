@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { Minus, SquarePen } from 'lucide-vue-next';
+import { History, Minus, SquarePen } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import type { ChatPage } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import { chat } from '../composables/chat';
 import { KEYS, keyTip } from '../composables/keyTip';
@@ -10,12 +9,15 @@ import { overlayOpen } from '../composables/shortcuts';
 import { vTooltip } from '../composables/tooltip';
 import ChatAgentChip from './ChatAgentChip.vue';
 import ChatComposer from './ChatComposer.vue';
+import ChatConversations from './ChatConversations.vue';
 import ChatLog from './ChatLog.vue';
+import ChatWelcome from './ChatWelcome.vue';
 import { usePageSelection, useSeenView } from './view';
 
 // The chat with an agent that is no ticket's, in a corner of every page: a button, then a panel that stays open
 // from page to page and never takes the page from the owner. The agent is told what he looks at, so "this ticket"
-// means the one on screen. One conversation, started over whenever he wants.
+// means the one on screen. One conversation at a time, started over whenever he wants: the ones before wait in a
+// list, to pick up again.
 const CLOSE_TIP = keyTip([{ keys: [KEYS.esc], action: 'Close the chat, the conversation stays' }]);
 
 const route = useRoute();
@@ -28,17 +30,17 @@ const seen = useSeenView();
 const selection = usePageSelection(panel);
 const { open, unread, busy, entries, error, agent, enabled } = chat;
 
-// What a first message could be, from where the owner is.
-const SUGGESTIONS: Record<ChatPage, string[]> = {
-  ticket: ['Schedule this ticket', 'Sum up where it stands', 'What is left to do on it?'],
-  app: ['What should I look at first?', 'What is blocked, and on what?'],
-  overview: ['What needs me right now?', 'What happened since yesterday?'],
-  agents: ['What are the agents doing right now?'],
-  journal: ['Any problem I should know about?'],
-  settings: ['What needs me right now?'],
-};
-const suggestions = computed(() => (seen.value ? SUGGESTIONS[seen.value.view.page] : []));
 const started = computed(() => entries.value.length > 0 || error.value !== null);
+const browsing = ref(false); // the list of the conversations takes the place of the one shown
+
+// What the panel offers to go back to is read again each time it shows it.
+watch(
+  () => open.value && (browsing.value || !started.value),
+  (offered) => {
+    if (offered) void chat.loadConversations();
+  },
+  { immediate: true },
+);
 
 // ?chat=1 opens it, as the other overlays: handy for a screenshot.
 watch(
@@ -66,8 +68,21 @@ async function close(): Promise<void> {
 }
 
 async function startOver(): Promise<void> {
+  browsing.value = false;
   await chat.startOver();
   composer.value?.focus();
+}
+
+// The conversation shown needs no picking up: the list just gives it back its place.
+async function resume(sessionId: string): Promise<void> {
+  if (sessionId === chat.sessionId.value || (await chat.resume(sessionId))) browsing.value = false;
+  await nextTick();
+  composer.value?.focus();
+}
+
+function onSent(): void {
+  browsing.value = false;
+  log.value?.follow();
 }
 
 // Esc closes the panel from inside it, unless something took the key first (a dictation) or closes on it (the
@@ -99,9 +114,19 @@ defineExpose({ ask });
           <span class="space" />
           <button
             type="button"
+            :class="['btn btn-sm btn-ghost btn-icon', { on: browsing }]"
+            aria-label="Conversations"
+            :aria-pressed="browsing"
+            v-tooltip="browsing ? 'Back to the conversation' : 'Conversations: pick one up again'"
+            @click="browsing = !browsing"
+          >
+            <History />
+          </button>
+          <button
+            type="button"
             class="btn btn-sm btn-ghost btn-icon"
             aria-label="New conversation"
-            v-tooltip="'New conversation: the agent forgets this one'"
+            v-tooltip="'New conversation: this one waits in the list'"
             :disabled="!started && !busy"
             @click="startOver"
           >
@@ -118,26 +143,15 @@ defineExpose({ ask });
           </button>
         </header>
 
-        <ChatLog v-if="started" ref="log" :entries="entries" :busy="busy" :error="error" />
-        <div v-else class="welcome">
-          <p class="lead">It sees the page you are on, and works Docket for you.</p>
-          <p class="more">
-            Schedule a ticket, add or sort a few, launch an agent, or ask where things stand. One conversation, that
-            follows you from page to page.
-          </p>
-          <ul v-if="suggestions.length" class="suggestions">
-            <li v-for="suggestion in suggestions" :key="suggestion">
-              <button type="button" class="suggestion" @click="composer?.send(suggestion)">{{ suggestion }}</button>
-            </li>
-          </ul>
-          <p class="key"><kbd>A</kbd> opens the chat from any page</p>
-        </div>
+        <ChatConversations v-if="browsing" @resume="resume" />
+        <ChatLog v-else-if="started" ref="log" :entries="entries" :busy="busy" :error="error" />
+        <ChatWelcome v-else :seen="seen" @resume="resume" @browse="browsing = true" @suggest="composer?.send($event)" />
 
         <ChatComposer
           ref="composer"
           :seen="seen"
           :selection="selection"
-          @sent="log?.follow()"
+          @sent="onSent"
           @drop-selection="selection = ''"
         />
       </section>
@@ -278,63 +292,9 @@ defineExpose({ ask });
   flex: 1;
 }
 
-.welcome {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: var(--s2);
-  min-height: 0;
-  padding: var(--s4);
-  overflow-y: auto;
-}
-
-.lead {
+.on {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--ink);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  text-wrap: balance;
-}
-
-.more {
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-}
-
-.suggestions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  margin: var(--s3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.suggestion {
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 150ms var(--ease-out),
-    background-color 150ms var(--ease-out);
-}
-
-.suggestion:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-2);
-  color: var(--ink);
-}
-
-.key {
-  margin-top: var(--s3);
-  color: var(--ink-3);
-  font-size: var(--text-xs);
 }
 
 @keyframes breathe {
