@@ -51,7 +51,8 @@ const quoted = computed(() => {
   return line.length > SELECTION_SHOWN ? `${line.slice(0, SELECTION_SHOWN)}…` : line;
 });
 
-async function send(words = text.value): Promise<void> {
+async function send(): Promise<void> {
+  const words = text.value;
   if (!free.value || (!words.trim() && !files.value.length)) return;
   focus(); // the button that sends leaves the page: the keys stay in the field
   sending.value = true;
@@ -78,7 +79,7 @@ function focus(): void {
   field.value?.focus();
 }
 
-defineExpose({ focus, send });
+defineExpose({ focus });
 
 // Enter that confirms an input method neither sends nor breaks the line.
 function onEnter(event: KeyboardEvent): void {

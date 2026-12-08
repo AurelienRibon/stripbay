@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { parseStatusChange } from '../../../src/core/status-rules';
-import type { ChatConversation, ChatPage } from '../../../src/core/types';
+import type { ChatConversation } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import RelTime from '../components/RelTime.vue';
 import StatusIcon from '../components/StatusIcon.vue';
@@ -12,22 +12,12 @@ import ConversationItem from './ConversationItem.vue';
 import type { SeenView } from './view';
 
 // What the chat offers before a conversation, without asking the agent anything: the last one to continue, the
-// ones before (on a ticket, those written from it first), the tickets the owner just acted on, and a few first
-// messages for the page he is on.
+// ones before (on a ticket, those written from it first), and the tickets the owner just acted on.
 const props = defineProps<{ seen: SeenView | null }>();
-const emit = defineEmits<{ resume: [sessionId: string]; browse: []; suggest: [text: string] }>();
+const emit = defineEmits<{ resume: [sessionId: string]; browse: [] }>();
 
 const CONTINUE_WITHIN_MS = 24 * 3600_000;
 const RECENT_SHOWN = 3;
-
-const SUGGESTIONS: Record<ChatPage, string[]> = {
-  ticket: ['Schedule this ticket', 'Sum up where it stands', 'What is left to do on it?', 'What happened on it?'],
-  app: ['What should I look at first?', 'What is blocked, and on what?'],
-  overview: ['What needs me right now?', 'What happened since yesterday?'],
-  agents: ['What are the agents doing right now?'],
-  journal: ['Any problem I should know about?'],
-  settings: ['What needs me right now?'],
-};
 
 const all = computed(() => chat.conversations.value ?? []);
 const latest = computed(() => {
@@ -43,7 +33,6 @@ const recent = computed(() => {
 const more = computed(() => all.value.length > recent.value.length + (latest.value ? 1 : 0));
 // Each with the status it moved the ticket to, none for an agent launched or resumed.
 const moves = computed(() => chat.moves.value.map((move) => ({ move, to: parseStatusChange(move.title)?.to ?? null })));
-const suggestions = computed(() => (props.seen ? SUGGESTIONS[props.seen.view.page] : []));
 // Nothing to go back to yet: what the chat is for.
 const firstTime = computed(() => chat.conversations.value?.length === 0 && moves.value.length === 0);
 </script>
@@ -89,11 +78,6 @@ const firstTime = computed(() => chat.conversations.value?.length === 0 && moves
       </RouterLink>
     </section>
 
-    <ul v-if="suggestions.length" class="suggestions">
-      <li v-for="suggestion in suggestions" :key="suggestion">
-        <button type="button" class="suggestion" @click="emit('suggest', suggestion)">{{ suggestion }}</button>
-      </li>
-    </ul>
     <p v-if="firstTime" class="key"><kbd>A</kbd> opens the chat from any page</p>
   </div>
 </template>
@@ -224,35 +208,6 @@ const firstTime = computed(() => chat.conversations.value?.length === 0 && moves
   padding-top: 2px;
   color: var(--ink-3);
   font-size: var(--text-xs);
-}
-
-.suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: var(--s3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.suggestion {
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 150ms var(--ease-out),
-    background-color 150ms var(--ease-out);
-}
-
-.suggestion:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-2);
-  color: var(--ink);
 }
 
 .key {

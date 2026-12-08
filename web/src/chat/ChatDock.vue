@@ -145,7 +145,7 @@ defineExpose({ ask });
 
         <ChatConversations v-if="browsing" @resume="resume" />
         <ChatLog v-else-if="started" ref="log" :entries="entries" :busy="busy" :error="error" />
-        <ChatWelcome v-else :seen="seen" @resume="resume" @browse="browsing = true" @suggest="composer?.send($event)" />
+        <ChatWelcome v-else :seen="seen" @resume="resume" @browse="browsing = true" />
 
         <ChatComposer
           ref="composer"
