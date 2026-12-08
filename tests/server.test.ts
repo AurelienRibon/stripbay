@@ -15,6 +15,7 @@ import type {
   AppWithCounts,
   EventBrief,
   JournalPage,
+  OwnerMove,
   Pin,
   PrBrief,
   TicketBrief,
@@ -1004,6 +1005,22 @@ describe('HTTP API', () => {
 
   test('tells Docket.app which process it is and where it stands with main', async () => {
     expect(await api('GET', '/api/health')).toMatchObject({ ok: true, pid: process.pid, update: null });
+  });
+
+  test('lists what the owner last did on the tickets of an app, one he deleted too', async () => {
+    await api('POST', '/api/apps', { key: 'moves', name: 'Moves', prefix: 'MOVES' });
+    await api('POST', '/api/tickets', { app: 'moves', title: 'Dropped' });
+    await api('POST', '/api/tickets', { app: 'moves', title: 'Deleted' });
+    await api('PATCH', '/api/tickets/MOVES-1', { status: 'dropped' });
+    await api('DELETE', '/api/tickets/MOVES-2');
+    const moves = await api<OwnerMove[]>('GET', '/api/apps/moves/moves');
+    expect(moves.sort((a, b) => a.ticketId.localeCompare(b.ticketId))).toMatchObject([
+      { kind: 'dropped', ticketId: 'MOVES-1', ticketTitle: 'Dropped', status: 'dropped' },
+      { kind: 'deleted', ticketId: 'MOVES-2', ticketTitle: 'Deleted', status: null },
+    ]);
+    expect((await fetch(`${base}/api/apps/nope/moves`)).status).toBe(404);
+    await api('DELETE', '/api/tickets/MOVES-1');
+    await api('DELETE', '/api/apps/moves');
   });
 
   test('lists activity, newest first', async () => {

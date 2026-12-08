@@ -1,0 +1,88 @@
+import {
+  CalendarClock,
+  CalendarX2,
+  Hand,
+  Hourglass,
+  Import,
+  MessageSquare,
+  Trash2,
+  Undo2,
+  type LucideIcon,
+} from 'lucide-vue-next';
+import type { OwnerMove, OwnerMoveKind } from '../../../src/core/types';
+import { STATUS_META, type Tone } from '../lib/meta';
+
+// How a move of the owner reads on the page of its app: a few words, and the mark of what he did.
+
+// status: the glyph of the status he moved the ticket to, when that is all the move is. agent: the mark of Claude.
+export type MoveMark = { icon: LucideIcon; tone: Tone } | 'status' | 'agent';
+
+export function moveLabel(move: OwnerMove): string {
+  if (move.kind === 'approved') return approvalLabel(move);
+  if (move.kind === 'status' && move.change) return `Moved to ${STATUS_META[move.change.to].label}`;
+  return LABELS[move.kind];
+}
+
+export function moveMark(move: OwnerMove): MoveMark {
+  return MARKS[move.kind];
+}
+
+// What the row says under its label: what he wrote, else what the label leaves untold.
+export function moveDetail(move: OwnerMove): string {
+  if (move.words) return move.words;
+  return move.kind === 'moved' ? `From ${move.about}` : move.about;
+}
+
+// Done approves by itself; approved to doing, its agent follows up on what he wrote.
+function approvalLabel({ change }: OwnerMove): string {
+  if (change?.prsLeftOpen) return 'Closed, PR left open';
+  return change?.to === 'doing' ? 'Approved, sent back' : 'Approved';
+}
+
+const LABELS: Record<OwnerMoveKind, string> = {
+  approved: 'Approved',
+  'sent back': 'Sent back',
+  answered: 'Answered',
+  dropped: 'Dropped',
+  status: 'Moved',
+  commented: 'Commented',
+  handled: 'Handled a request',
+  allowed: 'Allowed a request',
+  refused: 'Refused a request',
+  waiting: 'Set aside, waiting',
+  'took back': 'Took back from waiting',
+  launched: 'Launched an agent',
+  resumed: 'Resumed its agent',
+  stopped: 'Stopped its agent',
+  'agent deleted': 'Deleted its agent',
+  scheduled: 'Scheduled its start',
+  unscheduled: 'Removed its schedule',
+  moved: 'Moved here',
+  deleted: 'Deleted',
+};
+
+const WORDS: MoveMark = { icon: MessageSquare, tone: 'muted' };
+const REQUEST: MoveMark = { icon: Hand, tone: 'amber' };
+const WAIT: MoveMark = { icon: Hourglass, tone: 'teal' };
+
+const MARKS: Record<OwnerMoveKind, MoveMark> = {
+  approved: 'status',
+  'sent back': { icon: Undo2, tone: 'muted' },
+  answered: WORDS,
+  dropped: 'status',
+  status: 'status',
+  commented: WORDS,
+  handled: REQUEST,
+  allowed: REQUEST,
+  refused: REQUEST,
+  waiting: WAIT,
+  'took back': { icon: Hourglass, tone: 'muted' },
+  launched: 'agent',
+  resumed: 'agent',
+  stopped: 'agent',
+  'agent deleted': 'agent',
+  scheduled: { icon: CalendarClock, tone: 'muted' },
+  unscheduled: { icon: CalendarX2, tone: 'muted' },
+  moved: { icon: Import, tone: 'muted' },
+  deleted: { icon: Trash2, tone: 'muted' },
+};

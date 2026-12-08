@@ -28,7 +28,9 @@ export function endedTitle(request: TicketEvent, ending: RequestEnding): string 
 }
 
 // The request an event says ended, and how. Null for any other event.
-export function endedRequest(event: TicketEvent): { title: string; ending: RequestEnding } | null {
+export function endedRequest(
+  event: Pick<TicketEvent, 'kind' | 'title'>,
+): { title: string; ending: RequestEnding } | null {
   if (event.kind !== 'system') return null;
   for (const ending of ['handled', 'allowed', 'refused'] as const) {
     const prefix = ENDINGS[ending];

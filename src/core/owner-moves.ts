@@ -1,0 +1,194 @@
+import type { Store } from './db';
+import { deletedTickets, type DeletedTicket } from './deleted-tickets';
+import { actionKind } from './owner-actions';
+import { SCHEDULE_REMOVED } from './pending-agent';
+import { endedRequest } from './request-rules';
+import { parseStatusChange } from './status-rules';
+import type { EventKind, OwnerMove, OwnerMoveKind, StatusChange, TicketStatus } from './types';
+import { NO_LONGER_WAITING, waitingSince } from './waiting';
+
+// What the owner last did on the tickets of an app, for its page to remind him: the ticket he answered last, the
+// one he approved, set aside, or deleted. One move per ticket, his latest gesture on it. A gesture often writes
+// several events (sending a ticket back: his comment, the change of status, its agent resumed): those of a
+// ticket that follow each other within GESTURE_MS are one move, named after what matters most in it.
+// What Docket writes in his name without him acting on the ticket is no move: its creation, its rewrite, its tags.
+
+const GESTURE_MS = 10_000;
+const WORDS_MAX = 280;
+const EVENTS_READ = 500; // at a time
+
+// Newest first.
+export function listOwnerMoves(store: Store, app: string, limit: number): OwnerMove[] {
+  const moves = [
+    ...lastGestures(store, app, limit).map(gestureMove),
+    ...deletedTickets(store, app, limit).map(deletedMove),
+  ];
+  return moves.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
+}
+
+// What names a gesture: the first of these lines it holds, and on a line what he did last. A change of status
+// that follows from what he did with the agent (one he stopped leaves its ticket to do) does not name it.
+const NAMES_IT: OwnerMoveKind[][] = [
+  ['approved', 'dropped', 'sent back', 'answered'],
+  ['allowed', 'refused', 'handled'],
+  ['launched', 'resumed', 'stopped', 'agent deleted'],
+  ['scheduled'],
+  ['waiting', 'took back'],
+  ['status'],
+  ['moved'],
+  ['commented'],
+  ['unscheduled'],
+];
+
+// How the timeline titles what the owner does with an agent, each followed by what tells it apart: launch.ts,
+// resume.ts, delete-agent.ts, schedule.ts. Only the setup of a launch and the time of a schedule are worth telling.
+const AGENT_TITLES: { prefix: string; kind: OwnerMoveKind; told: boolean }[] = [
+  { prefix: 'Agent launched: ', kind: 'launched', told: true },
+  { prefix: 'Agent resumed: ', kind: 'resumed', told: false },
+  { prefix: 'Agent stopped: ', kind: 'stopped', told: false },
+  { prefix: 'Agent deleted: ', kind: 'agent deleted', told: false },
+  { prefix: 'Agent scheduled for ', kind: 'scheduled', told: true },
+];
+const MOVED = 'Moved from '; // move.ts
+
+interface OwnerEventRow {
+  id: number;
+  ticket_id: string;
+  kind: EventKind;
+  title: string;
+  body: string;
+  created_at: string;
+  ticket_title: string;
+  status: TicketStatus;
+}
+
+// The events of one gesture, newest first.
+interface Gesture {
+  rows: OwnerEventRow[];
+  from: number; // when its first event was written
+  whole: boolean; // an older event of the ticket came too long before: it is of another gesture
+}
+
+// What an event of a gesture tells of it.
+interface Told {
+  kind: OwnerMoveKind;
+  row: OwnerEventRow;
+  change: StatusChange | null;
+  about: string;
+}
+
+// The latest gesture of the owner on each of the tickets he acted on last. His events are read newest first, and
+// no further than those gestures need.
+function lastGestures(store: Store, app: string, limit: number): Gesture[] {
+  const gestures = new Map<string, Gesture>();
+  let oldest = Infinity; // when the oldest event kept was written
+  for (const row of ownerEvents(store, app)) {
+    const at = Date.parse(row.created_at);
+    if (gestures.size === limit && oldest - at > GESTURE_MS) break;
+    if (!isWords(row) && !told(row, false)) continue;
+    const known = gestures.get(row.ticket_id);
+    if (!known && gestures.size === limit) continue;
+    const gesture = known ?? { rows: [], from: at, whole: false };
+    gesture.whole ||= gesture.from - at > GESTURE_MS;
+    if (gesture.whole) continue;
+    gesture.rows.push(row);
+    gesture.from = at;
+    gestures.set(row.ticket_id, gesture);
+    oldest = Math.min(oldest, at);
+  }
+  return [...gestures.values()];
+}
+
+// Page by page: the moves asked for seldom need more than the first.
+function* ownerEvents(store: Store, app: string): Generator<OwnerEventRow> {
+  const page = store.db.query<OwnerEventRow, [string, number, number]>(
+    `SELECT e.id, e.ticket_id, e.kind, e.title, e.body, e.created_at, t.title AS ticket_title, t.status
+     FROM events e JOIN tickets t ON t.id = e.ticket_id
+     WHERE t.app = ? AND e.author = 'user' AND e.id < ? ORDER BY e.id DESC LIMIT ?`,
+  );
+  for (let before = Number.MAX_SAFE_INTEGER; ;) {
+    const rows = page.all(app, before, EVENTS_READ);
+    yield* rows;
+    const last = rows.at(-1);
+    if (!last || rows.length < EVENTS_READ) return;
+    before = last.id;
+  }
+}
+
+function gestureMove({ rows }: Gesture): OwnerMove {
+  const [last] = rows;
+  if (!last) throw new Error('A gesture holds an event');
+  const said = rows.find(isWords);
+  const named = rows
+    .flatMap((row) => told(row, said !== undefined) ?? [])
+    .sort((a, b) => rank(a.kind) - rank(b.kind))[0];
+  return {
+    kind: named?.kind ?? 'commented',
+    ticketId: last.ticket_id,
+    ticketTitle: last.ticket_title,
+    status: last.status,
+    eventId: (said ?? named?.row ?? last).id,
+    change: named?.change ?? null,
+    words: said ? excerpt(said) : '',
+    about: named?.about ?? '',
+    at: last.created_at,
+  };
+}
+
+function deletedMove(ticket: DeletedTicket): OwnerMove {
+  return {
+    kind: 'deleted',
+    ticketId: ticket.ticketId,
+    ticketTitle: ticket.title,
+    status: null,
+    eventId: null,
+    change: null,
+    words: '',
+    about: '',
+    at: ticket.deletedAt,
+  };
+}
+
+// What a system event tells of the gesture it is part of, null when nothing. `withWords`: the owner wrote
+// something with it, which says what a change of status is.
+function told(row: OwnerEventRow, withWords: boolean): Told | null {
+  if (row.kind !== 'system') return null;
+  const tell = (kind: OwnerMoveKind, about = '', change: StatusChange | null = null): Told => ({
+    kind,
+    row,
+    change,
+    about,
+  });
+  const change = parseStatusChange(row.title);
+  if (change) return tell(statusKind(change, withWords), '', change);
+  const ended = endedRequest(row);
+  if (ended) return tell(ended.ending, ended.title);
+  const reason = waitingSince(row.title);
+  if (reason !== null) return tell('waiting', reason);
+  if (row.title === NO_LONGER_WAITING) return tell('took back');
+  if (row.title === SCHEDULE_REMOVED) return tell('unscheduled');
+  if (row.title.startsWith(MOVED)) return tell('moved', row.title.slice(MOVED.length));
+  const agent = AGENT_TITLES.find(({ prefix }) => row.title.startsWith(prefix));
+  return agent ? tell(agent.kind, agent.told ? row.title.slice(agent.prefix.length) : '') : null;
+}
+
+function rank(kind: OwnerMoveKind): number {
+  return NAMES_IT.findIndex((line) => line.includes(kind));
+}
+
+// As the agent of the ticket is told it (owner-actions.ts).
+function statusKind(change: StatusChange, withWords: boolean): OwnerMoveKind {
+  const kind = actionKind(change, withWords);
+  return kind === 'approved' || kind === 'dropped' || kind === 'sent back' || kind === 'answered' ? kind : 'status';
+}
+
+// A comment, or any journal entry the owner wrote himself.
+function isWords(row: OwnerEventRow): boolean {
+  return row.kind !== 'system';
+}
+
+// What he wrote on one line, its start when it is long.
+function excerpt(row: OwnerEventRow): string {
+  const line = `${row.title} ${row.body}`.replace(/\s+/g, ' ').trim();
+  return line.length > WORDS_MAX ? `${line.slice(0, WORDS_MAX).trimEnd()}…` : line;
+}

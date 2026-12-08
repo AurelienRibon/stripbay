@@ -9,6 +9,7 @@ import {
 } from './artifacts';
 import { callerSessionId, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
+import { rememberDeleted } from './deleted-tickets';
 import { DocketError } from './errors';
 import { insertEvent, listEvents } from './events';
 import type { LiveMap } from './live';
@@ -212,9 +213,11 @@ export function setStatus(store: Store, ref: string, status: TicketStatus, calle
   });
 }
 
-export function deleteTicket(store: Store, ref: string): void {
+// Deleted by the owner, the ticket leaves what it was called behind (deleted-tickets.ts).
+export function deleteTicket(store: Store, ref: string, caller: Caller): void {
   const ticket = getTicket(store, ref);
   writeTx(store, () => {
+    if (caller.author === 'user') rememberDeleted(store, ticket, nowIso());
     store.db.query('DELETE FROM tickets WHERE id = ?').run(ticket.id); // events, artifacts, sessions, PR links cascade
     dropOrphanPrs(store);
   });
