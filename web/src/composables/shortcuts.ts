@@ -5,6 +5,7 @@ export interface ShortcutActions {
   dictateTicket: () => void;
   focusSearch: () => void;
   askAgent: () => void;
+  closeChat: () => boolean; // whether it was open
   goOverview: () => void;
   back: () => void;
 }
@@ -14,7 +15,8 @@ const BACK_KEYS = ['Escape', 'Backspace', 'Delete'];
 
 // Single-key shortcuts: c, d, a, /, j, k, Esc, Delete and the "g o" chord. They never fire while typing, and
 // Esc is left to an open dialog or menu, which closes itself. Delete (the Mac's ⌫, or ⌦) goes back like Esc.
-// Esc in a text field leaves it, unless a dictation or a completion running in it took the key first.
+// Esc in a text field leaves it, unless a dictation or a completion running in it took the key first. Anywhere
+// else, Esc closes the chat when it is open, and only then goes back.
 export function useShortcuts(actions: ShortcutActions): void {
   let chordAt = 0;
 
@@ -22,9 +24,11 @@ export function useShortcuts(actions: ShortcutActions): void {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (BACK_KEYS.includes(event.key)) {
       const target = event.target;
+      const escape = event.key === 'Escape';
       if (overlayOpen()) return;
-      if (!isTyping(target)) actions.back();
-      else if (event.key === 'Escape') run(event, () => target.blur());
+      if (isTyping(target)) {
+        if (escape) run(event, () => target.blur());
+      } else if (!escape || !actions.closeChat()) actions.back();
       return;
     }
     if (isTyping(event.target) || overlayOpen()) return;

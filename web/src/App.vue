@@ -29,6 +29,7 @@ useShortcuts({
   dictateTicket: () => newTicket.dictate(currentAppKey()),
   focusSearch: () => document.getElementById('global-search')?.focus(),
   askAgent: () => void chatDock.value?.ask(),
+  closeChat: () => chatDock.value?.dismiss() ?? false,
   goOverview: () => void router.push('/'),
   back: useLeaveTicket(),
 });
