@@ -44,7 +44,7 @@ describe('reveal in the Finder', () => {
     const { report, link } = evidence(store);
     const pinnedReport = pinArtifact(store, report.id);
     const pinnedLink = pinArtifact(store, link.id);
-    deleteTicket(store, 'STORM-1');
+    deleteTicket(store, 'STORM-1', USER);
     await revealPin(store, finder, pinnedReport.id);
     expect(finder.revealed).toEqual([join(store.home, 'pins', 'storm', 'report.html')]);
     await expect(revealPin(store, finder, pinnedLink.id)).rejects.toThrow('is a link');

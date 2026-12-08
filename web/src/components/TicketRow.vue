@@ -14,6 +14,7 @@ import { isWaitingStatus } from '../../../src/core/status-rules';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
+import { isLaunching } from '../composables/launches';
 import { useRetypedTitle } from '../composables/retype';
 import { attempt } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
@@ -40,9 +41,9 @@ import WaitingReason from './WaitingReason.vue';
 
 // One dense line per ticket, the title cut with an ellipsis. The whole row opens the ticket; status and
 // priority change in place, a ticket in review is approved from here, an agent is launched on one to do or it goes back
-// to the backlog, and one in the backlog is moved to Todo. A scheduled one says when its agent starts. An agent
-// stopped on an API error says so in words, in red: the owner has to step in. So does one that made a request and
-// works on, a raised hand in amber.
+// to the backlog (not once its agent starts), and one in the backlog is moved to Todo. A scheduled one says when its
+// agent starts. An agent stopped on an API error says so in words, in red: the owner has to step in. So does one
+// that made a request and works on, a raised hand in amber.
 // A spinner before the title says a language model is rewriting it, then a caret retypes it. Its tags open a
 // checklist to add or remove some, so does `t` on the row. `merged`: its merge just finished, it says so a
 // moment before it leaves for Closed.
@@ -65,6 +66,7 @@ const closed = computed(
     !props.ticket.openRequests,
 );
 const waits = computed(() => isWaitingStatus(props.ticket.status));
+const launching = computed(() => isLaunching(props.ticket));
 const { asking, saving, ask, wait, takeBack, cancel } = useWaiting(() => props.ticket);
 const requestsHint = computed(() =>
   props.ticket.openRequests === 1
@@ -186,9 +188,17 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
         <Hourglass /><span class="label">Wait</span>
       </button>
       <template v-else-if="ticket.status === 'todo'">
-        <button type="button" class="btn btn-sm" v-tooltip="'Move it back to Backlog'" @click="setStatus('backlog')">
-          <ArrowDown /><span class="label">Backlog</span>
-        </button>
+        <Transition name="step-aside">
+          <button
+            v-if="!launching"
+            type="button"
+            class="btn btn-sm"
+            v-tooltip="'Move it back to Backlog'"
+            @click="setStatus('backlog')"
+          >
+            <ArrowDown /><span class="label">Backlog</span>
+          </button>
+        </Transition>
         <QuickLaunch :ticket="ticket" />
       </template>
       <button v-else type="button" class="btn btn-sm" v-tooltip="'Move it to Todo'" @click="setStatus('todo')">
@@ -428,6 +438,17 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
   inset: auto;
   grid-area: 1 / 5;
   justify-self: end;
+}
+
+/* Backlog fades out as an agent starts: Launching… stays alone, in place at the end of the row. */
+.step-aside-enter-active,
+.step-aside-leave-active {
+  transition: opacity 160ms var(--ease-out);
+}
+
+.step-aside-enter-from,
+.step-aside-leave-to {
+  opacity: 0;
 }
 
 /* Child combinators: the list around the rows is a `.row` too. */

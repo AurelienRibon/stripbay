@@ -14,9 +14,7 @@ import CardPopover from './CardPopover.vue';
 // the card says when its agent starts, and changes it.
 const props = defineProps<{ ticket: Pick<Ticket, 'id' | 'pendingAgent' | 'startAt'> }>();
 
-const launching = computed(
-  () => isLaunching(props.ticket.id) || (props.ticket.pendingAgent !== null && props.ticket.startAt === null),
-);
+const launching = computed(() => isLaunching(props.ticket));
 
 onMounted(() => forgetLaunched(props.ticket.id));
 onBeforeUnmount(() => forgetLaunched(props.ticket.id));

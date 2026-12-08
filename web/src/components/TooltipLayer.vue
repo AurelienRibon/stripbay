@@ -2,8 +2,8 @@
 import { nextTick, onMounted, ref, shallowRef, useId, watch, type VNode } from 'vue';
 import {
   hideTooltip,
-  holdTooltip,
-  releaseTooltip,
+  leaveTooltipBubble,
+  setTooltipBubble,
   shownTooltip,
   type ShownTooltip,
   type TooltipContent,
@@ -33,6 +33,7 @@ watch(shownTooltip, async (shown, previous) => {
 
 onMounted(() => {
   if (!tip.value) return;
+  setTooltipBubble(tip.value);
   new ResizeObserver(() => shownTooltip.value && place(shownTooltip.value)).observe(tip.value);
 });
 
@@ -73,8 +74,7 @@ function place(shown: ShownTooltip): void {
     popover="manual"
     role="tooltip"
     :class="['tooltip', { interactive }]"
-    @mouseenter="interactive && holdTooltip()"
-    @mouseleave="interactive && releaseTooltip()"
+    @mouseleave="leaveTooltipBubble"
   >
     <template v-if="typeof content === 'string'">{{ content }}</template>
     <SlotContent v-else :render="content" />
@@ -116,10 +116,13 @@ function place(shown: ShownTooltip): void {
   max-width: 360px;
 }
 
-/* Buttons in it: it takes the pointer, and they bring their own spacing. */
+/* Buttons in it: they bring their own spacing. It takes the pointer, but not while it fades out. */
 .interactive {
   padding: 4px;
   white-space: normal;
+}
+
+.interactive:popover-open {
   pointer-events: auto;
 }
 

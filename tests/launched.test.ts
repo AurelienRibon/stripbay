@@ -50,7 +50,7 @@ describe('a session Stripbay launched', () => {
     setStatus(dropped.store, dropped.id, 'dropped', USER);
     expect(finishedSessions(dropped.store, NO_LIVE, inAWhile())).toEqual(['s1']);
     const deleted = await launched();
-    deleteTicket(deleted.store, deleted.id);
+    deleteTicket(deleted.store, deleted.id, USER);
     expect(finishedSessions(deleted.store, NO_LIVE, inAWhile())).toEqual(['s1']);
   });
 

@@ -766,7 +766,7 @@ describe.concurrent('reading GitHub', () => {
     await sync(store, host);
     expect(ticketPrs(store, closed)[0]?.state).toBe('unknown');
 
-    deleteTicket(store, open);
+    deleteTicket(store, open, USER);
     expect(prsToWatch(store)).toEqual([]);
     expect(store.db.query('SELECT url FROM pull_requests').all()).toEqual([{ url: PR_2 }]);
   });

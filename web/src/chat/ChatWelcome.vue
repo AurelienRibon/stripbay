@@ -1,23 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { parseStatusChange } from '../../../src/core/status-rules';
 import type { ChatConversation } from '../../../src/core/types';
-import ClaudeMark from '../components/ClaudeMark.vue';
-import RelTime from '../components/RelTime.vue';
-import StatusIcon from '../components/StatusIcon.vue';
 import { chat } from '../composables/chat';
-import { moveLabel } from '../lib/activity';
 import { now } from '../lib/time';
 import ConversationItem from './ConversationItem.vue';
 import type { SeenView } from './view';
 
-// What the chat offers before a conversation, without asking the agent anything: the last one to continue, the
-// ones before (on a ticket, those written from it first), and the tickets the owner just acted on.
+// What the chat offers before a conversation, without asking the agent anything: the last one to continue and the
+// ones before (on a ticket, those written from it first), five in all, then the way to the others.
 const props = defineProps<{ seen: SeenView | null }>();
 const emit = defineEmits<{ resume: [sessionId: string]; browse: [] }>();
 
 const CONTINUE_WITHIN_MS = 24 * 3600_000;
-const RECENT_SHOWN = 3;
+const SHOWN = 5;
 
 const all = computed(() => chat.conversations.value ?? []);
 const latest = computed(() => {
@@ -28,13 +23,12 @@ const recent = computed(() => {
   const rest = all.value.filter((conversation) => conversation !== latest.value);
   const ticket = props.seen?.view.page === 'ticket' ? props.seen.view.ticketId : null;
   const aboutIt = (conversation: ChatConversation) => ticket !== null && conversation.pages.includes(ticket);
-  return [...rest.filter(aboutIt), ...rest.filter((conversation) => !aboutIt(conversation))].slice(0, RECENT_SHOWN);
+  const sorted = [...rest.filter(aboutIt), ...rest.filter((conversation) => !aboutIt(conversation))];
+  return sorted.slice(0, SHOWN - (latest.value ? 1 : 0));
 });
 const more = computed(() => all.value.length > recent.value.length + (latest.value ? 1 : 0));
-// Each with the status it moved the ticket to, none for an agent launched or resumed.
-const moves = computed(() => chat.moves.value.map((move) => ({ move, to: parseStatusChange(move.title)?.to ?? null })));
 // Nothing to go back to yet: what the chat is for.
-const firstTime = computed(() => chat.conversations.value?.length === 0 && moves.value.length === 0);
+const firstTime = computed(() => chat.conversations.value?.length === 0);
 </script>
 
 <template>
@@ -62,20 +56,6 @@ const firstTime = computed(() => chat.conversations.value?.length === 0 && moves
         @pick="emit('resume', conversation.sessionId)"
       />
       <button v-if="more" type="button" class="link" @click="emit('browse')">All conversations</button>
-    </section>
-
-    <section v-if="moves.length" class="group" aria-labelledby="chat-moves">
-      <h3 id="chat-moves" class="heading">Your last moves</h3>
-      <RouterLink v-for="{ move, to } in moves" :key="move.id" :to="`/t/${move.ticketId}`" class="move">
-        <StatusIcon v-if="to" :status="to" class="move-icon" />
-        <ClaudeMark v-else class="move-icon agent" />
-        <span class="text">
-          <span class="label">{{ moveLabel(move) }}</span>
-          <span class="num">{{ move.ticketId }}</span>
-          <span class="truncate">{{ move.ticketTitle }}</span>
-        </span>
-        <RelTime :at="move.createdAt" class="when" />
-      </RouterLink>
     </section>
 
     <p v-if="firstTime" class="key"><kbd>A</kbd> opens the chat from any page</p>
@@ -155,59 +135,6 @@ const firstTime = computed(() => chat.conversations.value?.length === 0 && moves
 
 .link:hover {
   color: var(--ink);
-}
-
-.move {
-  display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto;
-  gap: 10px;
-  width: calc(100% + 16px);
-  margin: 0 -8px;
-  padding: 7px 8px;
-  border-radius: var(--radius-sm);
-  transition: background-color 120ms var(--ease-out);
-}
-
-.move:hover {
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
-}
-
-.move-icon {
-  width: 14px;
-  height: 14px;
-  margin-top: 2px;
-}
-
-.agent {
-  color: var(--claude);
-}
-
-/* On one line: what he did, then the ticket, its title cut short. */
-.text {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-}
-
-.label {
-  flex: none;
-  color: var(--ink);
-  font-size: var(--text-sm);
-  line-height: 1.4;
-}
-
-.num {
-  flex: none;
-  font-weight: 500;
-}
-
-.when {
-  padding-top: 2px;
-  color: var(--ink-3);
-  font-size: var(--text-xs);
 }
 
 .key {

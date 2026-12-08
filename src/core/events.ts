@@ -68,24 +68,6 @@ export function listActivity(store: Store, filter: ActivityFilter): ActivityItem
   return withArtifacts(store, rows, toActivityItem);
 }
 
-// What the owner last did on tickets, newest first: an approval or another change of status, an agent launched or
-// resumed. One per ticket, the latest: sending a ticket back moves it to doing and resumes its agent, one gesture.
-export function listOwnerMoves(store: Store, limit: number): ActivityItem[] {
-  const rows = store.db
-    .query<ActivityRow, [number]>(
-      `SELECT ${EVENT_COLUMNS}, t.title AS ticket_title, t.app AS app
-       FROM ${EVENTS} JOIN tickets t ON t.id = e.ticket_id
-       WHERE e.id IN (
-         SELECT max(id) FROM events
-         WHERE kind = 'system' AND author = 'user'
-           AND (title LIKE 'Status: %' OR title LIKE 'Agent launched: %' OR title LIKE 'Agent resumed: %')
-         GROUP BY ticket_id)
-       ORDER BY e.id DESC LIMIT ?`,
-    )
-    .all(limit);
-  return withArtifacts(store, rows, toActivityItem);
-}
-
 // Each event with the call auto mode refused, when it is the request Stripbay made of one.
 const EVENT_COLUMNS = `e.*, d.tool AS denied_tool, d.action AS denied_action, d.allowed AS denied_allowed,
   d.explanation AS denied_explanation, d.explaining AS denied_explaining`;

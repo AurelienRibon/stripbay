@@ -66,7 +66,7 @@ describe('quick add rewrite', () => {
     expect(applyRewrite(store, described, REWRITE, CHOSEN)).toBe(false);
 
     const deleted = createTicket(store, { app: 'storm', title: 'c' }, USER);
-    deleteTicket(store, deleted.id);
+    deleteTicket(store, deleted.id, USER);
     expect(applyRewrite(store, deleted, REWRITE, AUTO)).toBe(false);
   });
 

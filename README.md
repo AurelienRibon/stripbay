@@ -360,13 +360,13 @@ Artifact and pin files are not in the snapshots.
 
 `stripbay serve` and `stripbay open` serve the UI from `web/dist`: build it once with `bun run build:web`.
 
-| Page     | Path        | What it is for                                                     |
-| -------- | ----------- | ------------------------------------------------------------------ |
-| Overview | `/`         | What waits on you in every app, the latest first, agents at work   |
-| Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step  |
-| App      | `/a/<key>`  | Pinned artifacts, tickets of one app by status, quick add, filters |
-| Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action    |
-| Settings | `/settings` | Anthropic API key, terminal, voice dictation model and keys        |
+| Page     | Path        | What it is for                                                    |
+| -------- | ----------- | ----------------------------------------------------------------- |
+| Overview | `/`         | What waits on you in every app, the latest first, agents at work  |
+| Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step |
+| App      | `/a/<key>`  | Pinned artifacts, tickets of one app by status, your last moves   |
+| Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action   |
+| Settings | `/settings` | Anthropic API key, terminal, voice dictation model and keys       |
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `stripbay app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
@@ -388,6 +388,12 @@ in the timeline or from the report viewer, to be found again there: a row of car
 first. Pinning copies it to `pins/<app>/`, so it outlives its ticket. Unpinning, from the card or from the ticket,
 asks first, then deletes that copy; the original stays in its ticket. An agent pins one when asked, with
 `stripbay pin <id> <artifact>`, and never unpins.
+
+On a wide window (1692 px and more), the page of an app has a column on the right of its list, Your last moves: the
+tickets you acted on last, one row each, with what you did (answered, sent back, approved, set aside, launched an
+agent), the start of what you wrote with it (whole on hover), and where the ticket stands now. A row opens the ticket on that entry. What
+agents and Stripbay do is left out, as are the creation of a ticket and its tags. A ticket you delete stays there by
+its name, the only thing kept of it.
 
 Tickets are created with the quick add bar, on an app's page or in a popup from anywhere (`c`, or New ticket in
 the sidebar, and `d` or Dictate ticket to open it recording). It takes a few words typed in a hurry: the ticket is

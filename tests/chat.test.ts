@@ -30,8 +30,7 @@ import { applyChatStep, type ChatStep } from '../src/core/chat-rules';
 import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
 import { listJournal } from '../src/core/stripbay-journal';
-import { insertEvent, listOwnerMoves } from '../src/core/events';
-import { createTicket, setStatus } from '../src/core/tickets';
+import { createTicket } from '../src/core/tickets';
 import type {
   ChatConversation,
   ChatEntry,
@@ -262,27 +261,6 @@ describe('chat conversations', () => {
     ]);
     expect(chatSession(store.home)).toBe(SESSION_A);
     expect(existsSync(join(chatDir(store.home), 'conversations.json'))).toBe(true);
-  });
-});
-
-describe("the owner's last moves", () => {
-  test('are his changes of status and the agents he launched or resumed, the latest of each ticket', () => {
-    const store = testStore();
-    for (const title of ['Approved', 'Launched', 'Sent back']) createTicket(store, { app: 'storm', title }, USER);
-    setStatus(store, 'STORM-1', 'review', agentCaller('agent-1'));
-    setStatus(store, 'STORM-1', 'done', USER);
-    insertEvent(store, 'STORM-2', { kind: 'system', title: 'Agent launched: Opus 5.5, high effort' }, USER, NOW);
-    setStatus(store, 'STORM-3', 'doing', USER);
-    insertEvent(store, 'STORM-3', { kind: 'system', title: 'Agent resumed: storm - sent back' }, USER, NOW);
-    insertEvent(store, 'STORM-1', { kind: 'comment', title: 'Thanks' }, USER, NOW);
-    setStatus(store, 'STORM-2', 'doing', agentCaller('agent-2'));
-    const moves = listOwnerMoves(store, 3).map((move) => [move.ticketId, move.title, move.ticketTitle]);
-    expect(moves).toEqual([
-      ['STORM-3', 'Agent resumed: storm - sent back', 'Sent back'],
-      ['STORM-2', 'Agent launched: Opus 5.5, high effort', 'Launched'],
-      ['STORM-1', 'Status: review → done', 'Approved'],
-    ]);
-    expect(listOwnerMoves(store, 1)).toHaveLength(1);
   });
 });
 

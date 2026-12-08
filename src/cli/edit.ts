@@ -115,7 +115,7 @@ export function rm(args: string[]): string {
   if (!values.yes) throw new StripbayError('invalid', 'Deleting is permanent: add --yes to confirm');
   const store = openStore();
   const ticket = getTicket(store, arg(positionals, 0));
-  deleteTicket(store, ticket.id);
+  deleteTicket(store, ticket.id, readCaller());
   return `Deleted ${ticket.id}`;
 }
 

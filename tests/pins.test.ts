@@ -63,7 +63,7 @@ describe('pins', () => {
     const store = testStore();
     const report = attach(store, 'STORM-1', html('report.html', 'Benchmark'));
     const pinned = pinArtifact(store, report.id);
-    deleteTicket(store, 'STORM-1');
+    deleteTicket(store, 'STORM-1', USER);
     expect(appPins(store, 'storm')).toEqual([{ ...pinned, ticketId: null, artifactId: null }]);
     expect(existsSync(pinPath(store.home, pinned) ?? '')).toBe(true);
   });
@@ -78,7 +78,7 @@ describe('pins', () => {
     ]);
     expect(readFileSync(join(store.home, 'pins', 'pitch', 'report.html'), 'utf8')).toBe('<h1>Benchmark</h1>');
 
-    deleteTicket(store, 'PITCH-1');
+    deleteTicket(store, 'PITCH-1', USER);
     deleteApp(store, 'pitch');
     expect(appPins(store, 'pitch')).toEqual([]);
     expect(existsSync(join(store.home, 'pins', 'pitch'))).toBe(false);

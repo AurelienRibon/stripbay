@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 30;
+const SCHEMA_VERSION = 31;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -237,8 +237,19 @@ const UPGRADES: Record<number, string[]> = {
     'CREATE INDEX pins_app ON pins(app, id)',
   ],
   29: ['ALTER TABLE tickets ADD COLUMN waiting TEXT', 'ALTER TABLE tickets ADD COLUMN waiting_since TEXT'],
-  // The journal and the events of the server go under the name of the product.
+  // The tickets deleted so far left nothing to tell: only those deleted from now on are remembered.
   30: [
+    `CREATE TABLE deleted_tickets (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       ticket_id TEXT NOT NULL,
+       app TEXT NOT NULL REFERENCES apps(key) ON DELETE CASCADE,
+       title TEXT NOT NULL,
+       deleted_at TEXT NOT NULL
+     )`,
+    'CREATE INDEX deleted_tickets_app ON deleted_tickets(app, id)',
+  ],
+  // The journal and the events of the server go under the name of the product.
+  31: [
     'ALTER TABLE docket_journal RENAME TO stripbay_journal',
     'DROP INDEX docket_journal_at',
     'CREATE INDEX stripbay_journal_at ON stripbay_journal(at)',

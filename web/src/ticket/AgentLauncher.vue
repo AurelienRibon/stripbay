@@ -30,9 +30,7 @@ const startAt = ref('');
 const saving = ref(false);
 // While the request runs (the list's button shows it, the card being gone by then), and while the agent chosen
 // with the new ticket waits for its rewrite.
-const launching = computed(
-  () => isLaunching(props.ticket.id) || (props.ticket.pendingAgent !== null && props.ticket.startAt === null),
-);
+const launching = computed(() => isLaunching(props.ticket));
 const schedule = computed(() =>
   props.ticket.startAt && props.ticket.pendingAgent
     ? { startAt: props.ticket.startAt, agent: props.ticket.pendingAgent }

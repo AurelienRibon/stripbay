@@ -13,6 +13,7 @@ import { pendingExplanations } from '../src/core/explain';
 import { addEntry } from '../src/core/journal';
 import { handleRequest } from '../src/core/requests';
 import { ticketPrs } from '../src/core/prs';
+import { listOwnerMoves } from '../src/core/owner-moves';
 import { dueAgents } from '../src/core/pending-agent';
 import { appPins } from '../src/core/pins';
 import { pendingRewrites } from '../src/core/rewrite';
@@ -20,11 +21,11 @@ import { prsToTidy } from '../src/core/tidy';
 import { listeningSince } from '../src/core/listeners';
 import { seenEventId, ticketSessions } from '../src/core/sessions';
 import { TAG_COLORS } from '../src/core/tag-rules';
-import { createTicket, getTicket, getTicketDetail } from '../src/core/tickets';
+import { createTicket, deleteTicket, getTicket, getTicketDetail } from '../src/core/tickets';
 import { setWaiting } from '../src/core/waiting';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 30;
+const CURRENT_VERSION = 31;
 const OLD_PR = 'https://github.com/acme/storm/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -721,11 +722,34 @@ describe('schema upgrade', () => {
     );
   });
 
-  test('upgrades a version 29 database: the journal and the events of the server take the name Stripbay', () => {
+  test('upgrades a version 29 database, where the tickets deleted so far left nothing', () => {
     const home = tempDir();
     const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v29.sql'), 'utf8'));
     old.run('PRAGMA user_version = 29');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(
+      `INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+       VALUES ('STORM-1', 'storm', 1, 'bug', 'todo', 'normal', 'Old ticket', 'user', '2026-01-01T00:00:00Z',
+               '2026-01-01T00:00:00Z')`,
+    );
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(listOwnerMoves(store, 'storm', 10)).toEqual([]);
+    deleteTicket(store, 'STORM-1', USER);
+    expect(listOwnerMoves(store, 'storm', 10)).toMatchObject([
+      { kind: 'deleted', ticketId: 'STORM-1', ticketTitle: 'Old ticket' },
+    ]);
+  });
+
+  test('upgrades a version 30 database: the journal and the events of the server take the name Stripbay', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v30.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 30');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
              VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(

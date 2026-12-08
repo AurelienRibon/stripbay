@@ -63,6 +63,16 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_ticket ON events(ticket_id, id);
 
+-- The tickets the owner deleted: nothing else is left of them (deleted-tickets.ts).
+CREATE TABLE IF NOT EXISTS deleted_tickets (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_id  TEXT NOT NULL,   -- the id it had: no ticket gets it again
+  app        TEXT NOT NULL REFERENCES apps(key) ON DELETE CASCADE,
+  title      TEXT NOT NULL,
+  deleted_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS deleted_tickets_app ON deleted_tickets(app, id);
+
 CREATE TABLE IF NOT EXISTS artifacts (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   event_id   INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,

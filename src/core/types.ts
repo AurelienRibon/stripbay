@@ -721,6 +721,46 @@ export interface StatusChange {
   prsLeftOpen: boolean;
 }
 
+// What the owner did on a ticket, as the page of its app reminds him (owner-moves.ts).
+// approved, sent back, answered, dropped, status: as an OwnerActionKind. commented: his words alone.
+// handled / allowed / refused: he ended a request of its agent. waiting / took back: he set it aside as waiting on
+// someone else, or took it back. launched / resumed / stopped / agent deleted: what he did with its agent.
+// scheduled / unscheduled: its start at a set time. moved: he brought it from another app. deleted: it is gone.
+export type OwnerMoveKind =
+  | 'approved'
+  | 'sent back'
+  | 'answered'
+  | 'dropped'
+  | 'status'
+  | 'commented'
+  | 'handled'
+  | RequestVerdict
+  | 'waiting'
+  | 'took back'
+  | 'launched'
+  | 'resumed'
+  | 'stopped'
+  | 'agent deleted'
+  | 'scheduled'
+  | 'unscheduled'
+  | 'moved'
+  | 'deleted';
+
+// The last thing the owner did on a ticket: one gesture, whatever the events it wrote.
+export interface OwnerMove {
+  kind: OwnerMoveKind;
+  ticketId: string;
+  ticketTitle: string;
+  status: TicketStatus | null; // where the ticket stands now, null once deleted
+  eventId: number | null; // the entry of its timeline that tells it, his words when he wrote some: null once deleted
+  change: StatusChange | null; // the change of status he made with it
+  words: string; // what he wrote with it, cut short: empty when he wrote nothing
+  // What the kind leaves untold, may be empty: what the ticket waits for, the request he ended, the agent he
+  // launched, when it starts, where it was moved from.
+  about: string;
+  at: string;
+}
+
 // Stripbay's own journal: what it does in the background, and the problems it meets on the way.
 // server: the server itself (start, internal errors). update: following origin/main. prs: reading, merging
 // and closing pull requests. checkouts: the apps' checkouts pulled after a merge. tidy: worktrees and branches

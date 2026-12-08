@@ -144,7 +144,8 @@ function stripbayAction(ticketId: string, event: TicketEvent): OwnerAction | nul
   return { ticketId, kind, change: null, comment: null, note, journaled: event };
 }
 
-function actionKind(change: StatusChange | null, withWords: boolean): OwnerActionKind {
+// What a change of status by the owner is, with or without words of his: null tells his words alone.
+export function actionKind(change: StatusChange | null, withWords: boolean): OwnerActionKind {
   if (!change) return 'comment';
   if (change.to === 'dropped') return 'dropped';
   if (change.approved || (change.from === 'review' && change.to === 'done')) return 'approved';
