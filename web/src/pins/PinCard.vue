@@ -1,20 +1,31 @@
 <script setup lang="ts">
 import { FileCode2, FileText, Link2 } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { pinTitle } from '../../../src/core/pin-rules';
 import type { Pin } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
 import { ticketTipOf } from '../composables/ticketTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname } from '../lib/format';
 import { pinTip } from '../ticket/artifactTip';
+import PinTitleField from './PinTitleField.vue';
 
 // A pin on the page of its app: what it is, the ticket it came from, when it was pinned. The whole card opens it,
-// its tooltip holds the rest: open in a new tab, unpin, show in the Finder.
-const props = defineProps<{ pin: Pin }>();
+// its tooltip holds the rest: open in a new tab, show in the Finder, rename it in place, unpin.
+const props = defineProps<{ pin: Pin; rename: (title: string) => Promise<boolean> }>();
 const emit = defineEmits<{ open: []; unpin: [] }>();
 
-const title = computed(() => props.pin.caption || props.pin.name);
+const renaming = ref(false);
 const what = computed(() => describe(props.pin));
+const tip = computed(() =>
+  renaming.value
+    ? undefined
+    : pinTip(props.pin, {
+        open: () => emit('open'),
+        rename: () => (renaming.value = true),
+        unpin: () => emit('unpin'),
+      }),
+);
 </script>
 
 <script lang="ts">
@@ -28,16 +39,7 @@ function describe(pin: Pin): string {
 </script>
 
 <template>
-  <article
-    :class="['pin', `kind-${pin.kind}`]"
-    v-tooltip.interactive="
-      pinTip(
-        pin,
-        () => emit('open'),
-        () => emit('unpin'),
-      )
-    "
-  >
+  <article :class="['pin', `kind-${pin.kind}`]" v-tooltip.interactive="tip">
     <span class="tile">
       <img v-if="pin.kind === 'image'" :src="pin.url" alt="" loading="lazy" />
       <video v-else-if="pin.kind === 'video'" :src="`${pin.url}#t=0.1`" preload="metadata" muted playsinline />
@@ -46,7 +48,8 @@ function describe(pin: Pin): string {
       <FileText v-else />
     </span>
     <span class="text">
-      <button type="button" class="open" @click="emit('open')">{{ title }}</button>
+      <PinTitleField v-if="renaming" :pin="pin" :save="rename" @close="renaming = false" />
+      <button v-else type="button" class="open" @click="emit('open')">{{ pinTitle(pin) }}</button>
       <span class="meta truncate">
         {{ what }}
         <template v-if="pin.ticketId">

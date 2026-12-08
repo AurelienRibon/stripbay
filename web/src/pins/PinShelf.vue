@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowUpRight, Pin as PinIcon, PinOff } from 'lucide-vue-next';
 import { computed, ref, useId } from 'vue';
+import { pinTitle } from '../../../src/core/pin-rules';
 import type { App, Pin } from '../../../src/core/types';
 import BlockHead from '../app/BlockHead.vue';
 import { growIn, shrinkOut, useHeightGlide } from '../app/motion';
@@ -11,7 +12,7 @@ import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
 import RevealInFinder from '../ticket/RevealInFinder.vue';
 import PinCard from './PinCard.vue';
-import { appPins, removePin } from './pinning';
+import { appPins, namePin, removePin } from './pinning';
 import UnpinDialog from './UnpinDialog.vue';
 
 // The artifacts kept on the page of the app, the latest first: hidden while there are none. They open as in a
@@ -44,6 +45,14 @@ function open(pin: Pin): void {
   if (isMedia(pin)) mediaOverlay.open(String(pin.id));
   else if (pin.kind === 'html') reportOverlay.open(String(pin.id));
   else window.open(pin.url, '_blank', 'noopener');
+}
+
+// The card shows its new name at once, before the pins reload.
+async function rename(pin: Pin, title: string): Promise<boolean> {
+  const renamed = await namePin(pin.id, title);
+  if (!renamed) return false;
+  pins.data.value = list.value.map((each) => (each.id === renamed.id ? renamed : each));
+  return true;
 }
 
 async function confirmUnpin(): Promise<void> {
@@ -92,13 +101,18 @@ function holdPlace(el: Element): void {
       <BlockHead :id="headId" :icon="PinIcon" :note="list.length">Pinned</BlockHead>
       <TransitionGroup tag="ul" name="pin" class="grid" @before-leave="holdPlace">
         <li v-for="pin in list" :key="pin.id">
-          <PinCard :pin="pin" @open="open(pin)" @unpin="unpinning = pin" />
+          <PinCard
+            :pin="pin"
+            :rename="(title: string) => rename(pin, title)"
+            @open="open(pin)"
+            @unpin="unpinning = pin"
+          />
         </li>
       </TransitionGroup>
     </section>
   </Transition>
 
-  <ReportViewer :report="report" @close="reportOverlay.close()">
+  <ReportViewer :report="report" :title="report ? pinTitle(report) : undefined" @close="reportOverlay.close()">
     <template v-if="report" #actions>
       <RouterLink v-if="report.ticketId" :to="`/t/${report.ticketId}`" class="btn btn-sm btn-ghost">
         {{ report.ticketId }}
@@ -119,7 +133,7 @@ function holdPlace(el: Element): void {
   />
   <UnpinDialog
     :open="unpinning !== null"
-    :title="unpinning ? unpinning.caption || unpinning.name : ''"
+    :title="unpinning ? pinTitle(unpinning) : ''"
     :app-name="app.name"
     :original="unpinning?.ticketId ?? null"
     :busy="busy"
