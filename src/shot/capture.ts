@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { findBrowser } from './browser';
 import { openHeadlessPage, type HeadlessPage } from './page';
 
@@ -53,7 +53,7 @@ async function capture(page: HeadlessPage, options: ShotOptions): Promise<Buffer
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
   const loaded = page.nextEvent('Page.loadEventFired');
   const { errorText } = await page.send('Page.navigate', { url: options.url });
-  if (errorText) throw new DocketError('invalid', `Cannot load ${options.url}: ${errorText}`);
+  if (errorText) throw new StripbayError('invalid', `Cannot load ${options.url}: ${errorText}`);
   await loaded;
   await Bun.sleep(options.waitMs);
   const { data } = await page.send('Page.captureScreenshot', { format: 'png', ...(await fullPageClip(page, options)) });
@@ -72,7 +72,7 @@ function pngSize(png: Buffer): { width: number; height: number } {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
 }
 
-function timedOut(binary: string, waitMs: number): DocketError {
+function timedOut(binary: string, waitMs: number): StripbayError {
   const seconds = Math.round((TIMEOUT_MS + waitMs) / 1000);
-  return new DocketError('conflict', `Screenshot timed out after ${seconds}s, browser killed (${binary})`);
+  return new StripbayError('conflict', `Screenshot timed out after ${seconds}s, browser killed (${binary})`);
 }

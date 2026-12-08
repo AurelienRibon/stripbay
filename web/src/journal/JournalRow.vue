@@ -8,7 +8,7 @@ import { vTooltip } from '../composables/tooltip';
 import { absoluteTime } from '../lib/time';
 import { clockSeconds } from './lines';
 
-// One entry of Docket's journal on a line: its time, its source, what happened, the ticket. A click unfolds what
+// One entry of Stripbay's journal on a line: its time, its source, what happened, the ticket. A click unfolds what
 // the tools said, to read or copy.
 defineProps<{ entry: JournalEntry; open: boolean; linked?: boolean }>();
 defineEmits<{ toggle: [] }>();

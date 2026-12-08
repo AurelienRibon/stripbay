@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { artifactPath, getArtifact } from './artifacts';
 import type { Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { getPin, pinPath } from './pins';
 
 // Shows a stored file in the Finder, selected in its folder: from there, the owner hands it to anyone.
@@ -12,7 +12,7 @@ export interface Finder {
   reveal(path: string): Promise<void>;
 }
 
-// The copy of the artifact Docket keeps in <home>/artifacts/<ticket>/.
+// The copy of the artifact Stripbay keeps in <home>/artifacts/<ticket>/.
 export async function revealArtifact(store: Store, finder: Finder | null, artifactId: number): Promise<void> {
   const artifact = getArtifact(store, artifactId);
   await revealFile(finder, artifactPath(store.home, artifact), `Artifact ${artifactId}`);
@@ -32,9 +32,9 @@ export function macFinder(): Finder | null {
 
 // `path` is null for a link. `what` names its owner in the errors.
 async function revealFile(finder: Finder | null, path: string | null, what: string): Promise<void> {
-  if (!path) throw new DocketError('invalid', `${what} is a link, it has no file to show`);
-  if (!finder) throw new DocketError('invalid', 'Docket shows no file in the Finder on this machine');
-  if (!existsSync(path)) throw new DocketError('not_found', `${what} has no file left: ${path}`);
+  if (!path) throw new StripbayError('invalid', `${what} is a link, it has no file to show`);
+  if (!finder) throw new StripbayError('invalid', 'Stripbay shows no file in the Finder on this machine');
+  if (!existsSync(path)) throw new StripbayError('not_found', `${what} has no file left: ${path}`);
   await finder.reveal(path);
 }
 
@@ -49,6 +49,6 @@ async function openRevealing(path: string): Promise<void> {
   });
   const [stderr, code] = await Promise.all([new Response(child.stderr).text(), child.exited]);
   if (code === 0) return;
-  if (child.signalCode) throw new DocketError('failed', 'The Finder did not answer in time');
-  throw new DocketError('failed', `The Finder did not open: ${stderr.trim() || `open failed with code ${code}`}`);
+  if (child.signalCode) throw new StripbayError('failed', 'The Finder did not answer in time');
+  throw new StripbayError('failed', `The Finder did not open: ${stderr.trim() || `open failed with code ${code}`}`);
 }

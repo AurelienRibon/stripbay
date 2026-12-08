@@ -1,7 +1,7 @@
 import { workingByApp } from '../core/agents';
 import { createApp, getApp, listAppsWithCounts, updateApp } from '../core/apps';
 import { openStore } from '../core/db';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { readLiveSessions } from '../core/live';
 import type { App, TagEdit } from '../core/types';
 import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
@@ -30,7 +30,7 @@ export function apps(args: string[]): string {
   return values.json ? toJson(list) : formatApps(list);
 }
 
-// docket app add|edit <key> ...
+// stripbay app add|edit <key> ...
 export function app(args: string[]): string {
   const { values, positionals } = parseCommand(args, {
     key: { type: 'string' },
@@ -50,11 +50,11 @@ export function app(args: string[]): string {
   const key = arg(positionals, 1);
   if (action === 'add') return addApp(key, values);
   if (action === 'edit') return editApp(key, values);
-  throw new DocketError('invalid', usageOf('app'));
+  throw new StripbayError('invalid', usageOf('app'));
 }
 
 function addApp(key: string, flags: AppFlags): string {
-  if (flags.key !== undefined) throw new DocketError('invalid', 'The key of a new app is its first argument');
+  if (flags.key !== undefined) throw new StripbayError('invalid', 'The key of a new app is its first argument');
   const created = createApp(openStore(), {
     key,
     name: flags.name ?? '',
@@ -89,7 +89,7 @@ function editApp(key: string, flags: AppFlags): string {
 // is given.
 function tagEditsOf(flags: AppFlags, app: App): TagEdit[] | undefined {
   const renames = flags['rename-tag'];
-  if (flags.tag && renames) throw new DocketError('invalid', 'Use either --tag or --rename-tag, not both');
+  if (flags.tag && renames) throw new StripbayError('invalid', 'Use either --tag or --rename-tag, not both');
   if (flags.tag) return flags.tag.map((name) => ({ name }));
   if (!renames) return undefined;
   const edits = app.tags.map((tag): TagEdit => ({ name: tag.name, from: tag.name }));
@@ -97,7 +97,7 @@ function tagEditsOf(flags: AppFlags, app: App): TagEdit[] | undefined {
     const [from = '', name = '', ...rest] = rename.split(':').map((part) => part.trim().toLowerCase());
     const edit = edits.find((candidate) => candidate.from === from);
     if (!edit || !name || rest.length) {
-      throw new DocketError(
+      throw new StripbayError(
         'invalid',
         `Invalid --rename-tag "${rename}": expected <tag>:<new name>, tags: ${tagList(app)}`,
       );
@@ -114,7 +114,7 @@ function tagList(app: App): string {
 // --manual-merge or --auto-merge, undefined when neither is given.
 function manualMergeOf(flags: AppFlags): boolean | undefined {
   if (flags['manual-merge'] && flags['auto-merge']) {
-    throw new DocketError('invalid', 'Use either --manual-merge or --auto-merge, not both');
+    throw new StripbayError('invalid', 'Use either --manual-merge or --auto-merge, not both');
   }
   if (flags['manual-merge']) return true;
   return flags['auto-merge'] ? false : undefined;
@@ -122,7 +122,7 @@ function manualMergeOf(flags: AppFlags): boolean | undefined {
 
 // --private or --public, undefined when neither is given.
 function privacyOf(flags: AppFlags): boolean | undefined {
-  if (flags.private && flags.public) throw new DocketError('invalid', 'Use either --private or --public, not both');
+  if (flags.private && flags.public) throw new StripbayError('invalid', 'Use either --private or --public, not both');
   if (flags.private) return true;
   return flags.public ? false : undefined;
 }

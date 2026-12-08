@@ -30,7 +30,7 @@ describe('reveal in the Finder', () => {
     const { report, link } = evidence(store);
     await expect(revealArtifact(store, finder, link.id)).rejects.toThrow('is a link, it has no file to show');
     await expect(revealArtifact(store, null, report.id)).rejects.toThrow(
-      'Docket shows no file in the Finder on this machine',
+      'Stripbay shows no file in the Finder on this machine',
     );
     await expect(revealArtifact(store, finder, 999)).rejects.toThrow('Artifact 999 not found');
     rmSync(join(store.home, 'artifacts', 'STORM-1'), { recursive: true });

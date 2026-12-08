@@ -1,27 +1,27 @@
 import { getApp } from '../core/apps';
-import { docketPort } from '../core/config';
+import { stripbayPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { getTicket } from '../core/tickets';
 import { installedApp } from '../desktop/app';
-import { startDocket } from '../server/main';
+import { startStripbay } from '../server/main';
 import { serverLog, spawnServer } from '../server/spawn';
 import { expectPositionals, parseCommand } from './args';
 import { uiUrl } from './format';
 
 const STARTUP_TIMEOUT_MS = 5000;
 
-// docket serve [--port <n>]
+// stripbay serve [--port <n>]
 export async function serve(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, { port: { type: 'string' } });
   expectPositionals('serve', positionals, 0, 0);
-  const port = values.port === undefined ? docketPort() : Number(values.port);
-  if (!Number.isInteger(port) || port <= 0) throw new DocketError('invalid', `Invalid port "${values.port}"`);
-  const server = await startDocket(openStore(), port);
-  return `Docket listening on ${server.url}`;
+  const port = values.port === undefined ? stripbayPort() : Number(values.port);
+  if (!Number.isInteger(port) || port <= 0) throw new StripbayError('invalid', `Invalid port "${values.port}"`);
+  const server = await startStripbay(openStore(), port);
+  return `Stripbay listening on ${server.url}`;
 }
 
-// docket open [<id>|<app>]: in the window of Docket.app once the server has built it, in the browser before or
+// stripbay open [<id>|<app>]: in the window of Stripbay.app once the server has built it, in the browser before or
 // without it. Starts the server in the background when it does not answer.
 export async function open(args: string[]): Promise<string> {
   const { positionals } = parseCommand(args, {});
@@ -31,7 +31,7 @@ export async function open(args: string[]): Promise<string> {
   if (!(await isUp())) await startInBackground(store);
   const app = installedApp(store.home);
   Bun.spawn(app ? ['open', '-a', app, url] : ['open', url], { stdout: 'ignore', stderr: 'ignore' });
-  return `Opened ${url}${app ? ' in Docket.app' : ''}`;
+  return `Opened ${url}${app ? ' in Stripbay.app' : ''}`;
 }
 
 // The UI route of a ticket (/t/<id>) or of an app (/a/<key>).
@@ -41,16 +41,16 @@ function targetPath(store: Store, target: string): string {
 }
 
 async function startInBackground(store: Store): Promise<void> {
-  spawnServer(store.home, docketPort());
+  spawnServer(store.home, stripbayPort());
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
   while (Date.now() < deadline) {
     if (await isUp()) return;
     await Bun.sleep(100);
   }
-  throw new DocketError('conflict', `The server did not start, see ${serverLog(store.home)}`);
+  throw new StripbayError('conflict', `The server did not start, see ${serverLog(store.home)}`);
 }
 
-export async function isUp(port: number = docketPort()): Promise<boolean> {
+export async function isUp(port: number = stripbayPort()): Promise<boolean> {
   try {
     const response = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(500) });
     return response.ok;

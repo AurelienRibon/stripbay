@@ -5,7 +5,7 @@ import { findBrowser, type BrowserSearch } from '../src/shot/browser';
 import { runCli, tempDir } from './helpers';
 
 describe('browser discovery', () => {
-  test('prefers DOCKET_BROWSER, then the newest headless shell, then the installed apps in order', () => {
+  test('prefers STRIPBAY_BROWSER, then the newest headless shell, then the installed apps in order', () => {
     const root = tempDir();
     const search: BrowserSearch = {
       override: undefined,
@@ -30,11 +30,11 @@ describe('browser discovery', () => {
 
     const custom = touch(root, 'bin/my-chrome');
     expect(findBrowser({ ...search, override: custom })).toBe(custom);
-    expect(() => findBrowser({ ...search, override: join(root, 'missing') })).toThrow('DOCKET_BROWSER points to');
+    expect(() => findBrowser({ ...search, override: join(root, 'missing') })).toThrow('STRIPBAY_BROWSER points to');
   });
 });
 
-describe.skipIf(!hasBrowser())('docket shot', () => {
+describe.skipIf(!hasBrowser())('stripbay shot', () => {
   test.concurrent(
     'captures the viewport, the full page and the dark scheme',
     async () => {
@@ -63,7 +63,7 @@ describe.skipIf(!hasBrowser())('docket shot', () => {
     async () => {
       const result = await runCli(tempDir(), ['shot', 'http://127.0.0.1:9/', 'x.png']);
       expect(result).toMatchObject({ code: 1, stdout: '' });
-      expect(result.stderr).toStartWith('docket: Cannot load http://127.0.0.1:9/: net::');
+      expect(result.stderr).toStartWith('stripbay: Cannot load http://127.0.0.1:9/: net::');
     },
     30_000,
   );

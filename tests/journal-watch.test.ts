@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { recordJournal } from '../src/core/docket-journal';
+import { recordJournal } from '../src/core/stripbay-journal';
 import type { ChangeHub } from '../src/server/changes';
 import { watchJournal } from '../src/server/journal';
 import { testStore } from './helpers';

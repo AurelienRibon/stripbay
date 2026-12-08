@@ -2,7 +2,7 @@
 import { Sparkles } from 'lucide-vue-next';
 </script>
 
-<!-- A setting left for Docket to pick. -->
+<!-- A setting left for Stripbay to pick. -->
 <template>
   <Sparkles class="auto-icon" aria-label="Auto" role="img" />
 </template>

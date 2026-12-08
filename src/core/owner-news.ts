@@ -12,7 +12,7 @@ import { getTicket } from './tickets';
 import type { OwnerAction, OwnerActionKind, PullRequest, TicketEvent, TicketStatus } from './types';
 
 // What a session is told of the owner's actions on its tickets, with what to do about each: by its claim as
-// they come, or in the prompt of Docket resuming it. The owner's words come first, before what GitHub said of the
+// they come, or in the prompt of Stripbay resuming it. The owner's words come first, before what GitHub said of the
 // pull requests meanwhile: they are what he wants now.
 export function newsLines(store: Store, ids: string[], actions: OwnerAction[]): string[] {
   const told = {
@@ -85,7 +85,7 @@ function formatActions(actions: OwnerAction[], home: string, told: Told): string
 
 // The owner's words on a ticket he approved are not the instruction they are on an open one: the agent
 // judges whether they reopen it. Unless he sent the ticket back to doing with them: they are work to follow up.
-// Where Docket merges the pull requests, his words never ask the agent to. A pull request merged or closed since
+// Where Stripbay merges the pull requests, his words never ask the agent to. A pull request merged or closed since
 // GitHub asked for work on it asks for none anymore. One he left open stays as it is.
 function hintsOf(action: OwnerAction, told: Told): string[] {
   const { closed, byHand } = told;
@@ -111,10 +111,10 @@ function actionLines(action: OwnerAction, home: string, told: Told): string[] {
   return [comment ? `${head}: ${comment.title}` : head, ...[...texts, ...artifacts].map(indent)];
 }
 
-// What Docket journaled of a pull request: one line, then what was written on GitHub, whole, and the files
-// Docket attached, indented. Work it asked for on a pull request merged or closed since: that one line alone.
+// What Stripbay journaled of a pull request: one line, then what was written on GitHub, whole, and the files
+// Stripbay attached, indented. Work it asked for on a pull request merged or closed since: that one line alone.
 function journaledLines(action: OwnerAction, event: TicketEvent, home: string, told: Told): string[] {
-  // Docket merges for approved tickets only: the outcome of the merge tells the approval too. A pull request
+  // Stripbay merges for approved tickets only: the outcome of the merge tells the approval too. A pull request
   // merged on GitHub does not approve its ticket.
   const approved = action.kind === 'merge blocked' || (action.kind === 'merged' && told.approved.has(action.ticketId));
   const head = `${action.ticketId}${approved ? ' approved, ' : ': '}${action.note}`;
@@ -163,7 +163,7 @@ function actionLabel({ kind, change }: OwnerAction): string {
   return change?.prsLeftOpen ? `${kind}, PR left open` : kind;
 }
 
-// What Docket tells the owner an agent is repairing, as soon as the agent is told.
+// What Stripbay tells the owner an agent is repairing, as soon as the agent is told.
 const REPAIRS: ReadonlySet<OwnerActionKind> = new Set(['ci failed', 'merge blocked']);
 
 // What GitHub says of a pull request that asks for work on it: none once it is merged or closed.
@@ -175,28 +175,30 @@ const CLOSED: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 const NO_HINT: string[] = [];
 const MERGE_YOURSELF =
   'Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.';
-const OWNER_WORDS = ['The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.'];
-const TIDIED = 'Docket removes the worktree and the branches of a merged PR by itself';
+const OWNER_WORDS = [
+  'The text is an instruction, and the ticket is yours again, in doing: do it, stripbay done again.',
+];
+const TIDIED = 'Stripbay removes the worktree and the branches of a merged PR by itself';
 const APPROVED = [
-  'Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
+  'Accepted. A PR that Stripbay has to merge comes next, merged or not: wait for it.',
   `No such PR: stop its preview. ${TIDIED}: remove your worktree only if it never had a PR.`,
 ];
 // Whatever the owner asks on a closed ticket, he learns it is over from the ticket: it goes back to doing, then to
 // review with a new summary. Only words that ask nothing leave it where it is.
 const MORE_TO_DO = [
-  'He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): docket status ' +
-    '<id> doing before you start, do it, then docket done <id> with a new summary, so he knows it is over. ' +
-    'Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+  'He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): stripbay status ' +
+    '<id> doing before you start, do it, then stripbay done <id> with a new summary, so he knows it is over. ' +
+    'Code to change: on a new branch cut from the up-to-date default branch, stripbay done opens its PR.',
   'He asks for nothing (thanks, goodbye, a fact to note): leave the ticket as it is.',
 ];
 const FOLLOW_UP = [
-  'Accepted, and what he wrote is your next step: the ticket is yours again, in doing. A PR that Docket has to ' +
+  'Accepted, and what he wrote is your next step: the ticket is yours again, in doing. A PR that Stripbay has to ' +
     'merge comes next, merged or not: wait for it before you act on his words.',
-  'Then do it, and docket done <id> with a new summary: the ticket goes back to review, he knows it is over. ' +
-    'Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+  'Then do it, and stripbay done <id> with a new summary: the ticket goes back to review, he knows it is over. ' +
+    'Code to change: on a new branch cut from the up-to-date default branch, stripbay done opens its PR.',
 ];
 const LEFT_OPEN = [
-  'Accepted without its PR: it stays open for others to take on, Docket does not merge it and neither do you.',
+  'Accepted without its PR: it stays open for others to take on, Stripbay does not merge it and neither do you.',
   'Stop its preview, leave the worktree and the branches: the PR still needs them.',
 ];
 const APPROVED_WITH_WORDS = [
@@ -206,7 +208,7 @@ const APPROVED_WITH_WORDS = [
 ];
 const LEFT_OPEN_WITH_WORDS = [...LEFT_OPEN, ...MORE_TO_DO];
 const WORDS_ON_CLOSED = [
-  'The ticket is closed and his words are still for you, once Docket has merged its PR if it has not yet.',
+  'The ticket is closed and his words are still for you, once Stripbay has merged its PR if it has not yet.',
   ...MORE_TO_DO,
 ];
 // The hints of the owner's words, in an app whose pull requests are merged by hand.
@@ -221,42 +223,42 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
     "Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
   ],
   'merge blocked': [
-    'Never merge it yourself. Repair it on the branch of the PR and push: Docket retries within seconds.',
-    'A conflict: merge the default branch in. Only the user can lift it: docket comment it once, keep waiting.',
+    'Never merge it yourself. Repair it on the branch of the PR and push: Stripbay retries within seconds.',
+    'A conflict: merge the default branch in. Only the user can lift it: stripbay comment it once, keep waiting.',
   ],
   'ci failed': [
     'The end of the log of each failed job is attached. Fix the cause on the branch of the PR and push.',
     'A job that only reports another failure: skip it. A flake unrelated to your diff: gh run rerun <run> ' +
-      '--failed once, docket blocked if it fails again.',
+      '--failed once, stripbay blocked if it fails again.',
   ],
   conflict: ['Merge the default branch into the branch of the PR, resolve and push.'],
   feedback: [
     'Each point is a hypothesis: check it against the code. Fix what is right the simplest way, decline ' +
       'hypothetical edge cases and speculative abstractions. Commit and push.',
-    'Then docket resolve <thread>... "<two sentences at most, in English: what you did, or why not>": Docket ' +
+    'Then stripbay resolve <thread>... "<two sentences at most, in English: what you did, or why not>": Stripbay ' +
       'signs the reply, gives none to a bot, and resolves the threads.',
-    'Then one docket log <id> decision for the whole review, in the language of the ticket: what you fixed and ' +
+    'Then one stripbay log <id> decision for the whole review, in the language of the ticket: what you fixed and ' +
       'declined in the title, why in the body. The owner reads it there, not in your conversation.',
-    'A real design disagreement with a colleague: leave the thread open, docket blocked asks the owner.',
+    'A real design disagreement with a colleague: leave the thread open, stripbay blocked asks the owner.',
   ],
   'sent back': OWNER_WORDS,
   answered: OWNER_WORDS,
   handled: [
     'His words say whether he did it, lets you go ahead, or refuses: act on them and carry on.',
-    'It changes work you already handed over: docket status <id> doing, then docket done again.',
+    'It changes work you already handed over: stripbay status <id> doing, then stripbay done again.',
   ],
   requested: [
-    'Auto mode refused you that call, and Docket asked the owner to allow it: no docket request of your own.',
+    'Auto mode refused you that call, and Stripbay asked the owner to allow it: no stripbay request of your own.',
     'Carry on with the rest. His verdict comes here: never make the call another way in the meantime.',
   ],
   allowed: [
-    'The owner allowed it in Docket: make the very same call again, unchanged.',
-    'A hook of Docket lets it through for your session on this ticket, whatever auto mode said of it before.',
+    'The owner allowed it in Stripbay: make the very same call again, unchanged.',
+    'A hook of Stripbay lets it through for your session on this ticket, whatever auto mode said of it before.',
   ],
-  refused: ['Do not make that call, nor a variant of it. Go on without it, or docket blocked if you cannot.'],
+  refused: ['Do not make that call, nor a variant of it. Go on without it, or stripbay blocked if you cannot.'],
   comment: OWNER_WORDS,
   dropped: [
-    'Stop working on it and stop its preview. Docket removes the worktree of its closed PR and keeps the ' +
+    'Stop working on it and stop its preview. Stripbay removes the worktree of its closed PR and keeps the ' +
       'branch: remove your worktree only if it never had a PR.',
   ],
 };

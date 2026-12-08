@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Store } from './db';
-import { failureDetail, recordJournal } from './docket-journal';
+import { failureDetail, recordJournal } from './stripbay-journal';
 
-// Daily snapshots of the database in $DOCKET_HOME/backups, the 7 most recent kept.
+// Daily snapshots of the database in $STRIPBAY_HOME/backups, the 7 most recent kept.
 
 const KEEP = 7;
 export const BACKUP_EVERY_MS = 60 * 60 * 1000;
-const BACKUP_NAME = /^docket-\d{4}-\d{2}-\d{2}\.db$/;
+const BACKUP_NAME = /^stripbay-\d{4}-\d{2}-\d{2}\.db$/;
 
 // Backs up now, then checks every hour, so a server running for days (or waking from sleep) still
 // writes one snapshot a day. Returns a function that stops the checks.
@@ -30,7 +30,7 @@ export function scheduleBackups(store: Store, onRun: () => void = () => {}): () 
 // Writes today's snapshot unless it exists, then prunes old ones. Returns the path written, or null.
 export function backupToday(store: Store, now: Date = new Date()): string | null {
   const dir = join(store.home, 'backups');
-  const path = join(dir, `docket-${localDate(now)}.db`);
+  const path = join(dir, `stripbay-${localDate(now)}.db`);
   if (existsSync(path)) return null;
   mkdirSync(dir, { recursive: true });
   // VACUUM INTO writes a consistent copy even while other processes write. Through a temporary name,

@@ -7,7 +7,7 @@ import { transcriptsFolder } from '../../src/core/transcript-tail';
 import type { ChatView } from '../../src/core/types';
 
 // The conversations of the chat before the demo starts, for its welcome and its list: each one a transcript in the
-// chat's folder, as the demo claude writes them, dated by its last message. Docket finds them there on its first
+// chat's folder, as the demo claude writes them, dated by its last message. Stripbay finds them there on its first
 // look, as it found the owner's own when it began to keep an index of them.
 
 interface DemoConversation {

@@ -55,7 +55,7 @@ const retyped = useRetypedTitle(() => props.ticket);
 const presence = computed(() => ticketPresence(props.ticket.status, props.ticket.sessions));
 const apiError = computed(() => props.ticket.sessions.find((session) => session.live?.apiError)?.live?.apiError);
 const app = computed(() => appsByKey.value.get(props.ticket.app));
-// Approved work Docket has not merged yet is not over, nor is a ticket whose agent still needs the owner: they
+// Approved work Stripbay has not merged yet is not over, nor is a ticket whose agent still needs the owner: they
 // do not fade out like closed tickets.
 const closed = computed(
   () =>

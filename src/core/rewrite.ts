@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { getApp } from './apps';
 import { artifactPath, ticketArtifacts } from './artifacts';
 import { slugify } from './branch-name';
-import { DOCKET, USER } from './context';
+import { STRIPBAY, USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent, type EventInput } from './events';
 import { inAppOrder, tagChangeTitle, tagNames } from './tag-rules';
@@ -11,7 +11,7 @@ import type { App, Author, NewTicket, Priority, Ticket, TicketType } from './typ
 import { parseStringList } from './validate';
 
 // A new ticket, to turn into a proper one: most often a few words typed in a hurry in the quick add bar,
-// sometimes a ticket an agent wrote with `docket add`.
+// sometimes a ticket an agent wrote with `stripbay add`.
 export interface TicketDraft {
   text: string; // empty when the author pasted images alone, the ticket is what they show
   type: TicketType | null; // null when its creator left it on auto
@@ -155,7 +155,7 @@ function reword(store: Store, typed: Ticket, rewrite: TicketRewrite, auto: AutoF
     .query('UPDATE tickets SET title = ?, body = ? WHERE id = ? AND title = ? AND body = ?')
     .run(title, body, typed.id, typed.title, typed.body);
   if (!changes) return false;
-  insertEvent(store, typed.id, rewordedEvent(typed, auto), typed.createdBy === 'user' ? USER : DOCKET, at);
+  insertEvent(store, typed.id, rewordedEvent(typed, auto), typed.createdBy === 'user' ? USER : STRIPBAY, at);
   return true;
 }
 
@@ -189,14 +189,14 @@ function tag(store: Store, typed: Ticket, tags: string[], at: string): boolean {
     .query(`UPDATE tickets SET tags = ? WHERE id = ? AND tags = '[]'`)
     .run(JSON.stringify(picked), typed.id);
   if (!changes) return false;
-  insertEvent(store, typed.id, { kind: 'system', title: tagChangeTitle([], picked), body: PICKED }, DOCKET, at);
+  insertEvent(store, typed.id, { kind: 'system', title: tagChangeTitle([], picked), body: PICKED }, STRIPBAY, at);
   return true;
 }
 
 // An idea waits in the backlog, as when a ticket is created as one. Not one an agent is about to start on.
 function shelveIdea(store: Store, id: string, at: string): void {
   const ticket = getTicket(store, id);
-  if (ticket.status === 'todo') changeStatus(store, ticket, 'backlog', DOCKET, at);
+  if (ticket.status === 'todo') changeStatus(store, ticket, 'backlog', STRIPBAY, at);
 }
 
 // The UI appends "by you" to the first two.

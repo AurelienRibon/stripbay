@@ -39,7 +39,7 @@ const RECHECKING: Fact = { label: 'Checking for conflicts', tone: 'amber', worki
 const FIXING_CI: Fact = { label: 'Fixing CI', tone: 'amber', working: true };
 
 // CI, reviews and conflicts of a pull request still to merge. Nothing once it is merged or closed. A brief read
-// from GitHub (PrBrief) has them too, without what Docket knows of an agent fixing its CI.
+// from GitHub (PrBrief) has them too, without what Stripbay knows of an agent fixing its CI.
 export function prFacts(pr: PrStanding): Fact[] {
   if (pr.state !== 'open' && pr.state !== 'draft') return [];
   const facts: Fact[] = [];
@@ -70,20 +70,20 @@ export function prSentence(pr: PullRequest): string {
   return `PR #${pr.number}, ${facts.join(', ').toLowerCase()}`;
 }
 
-// What keeps Docket from merging an approved pull request, for one that has a blocker. A conflict GitHub is
+// What keeps Stripbay from merging an approved pull request, for one that has a blocker. A conflict GitHub is
 // checking again is not announced as still there.
 export function blockerNote(pr: PullRequest): Fact {
   if (isRecheckingConflict(pr)) return RECHECKING;
   return { label: `Not merged: ${pr.mergeBlocker}`, tone: 'red' };
 }
 
-// Approving the ticket has Docket merge pull requests of it: some are still open, and the app is not merged by
-// hand. An app not loaded yet is taken as merged by Docket, the common case.
+// Approving the ticket has Stripbay merge pull requests of it: some are still open, and the app is not merged by
+// hand. An app not loaded yet is taken as merged by Stripbay, the common case.
 export function mergesOnApproval(ticket: Pick<TicketDetail, 'prs'>, app: App | undefined): boolean {
   return app?.manualMerge !== true && ticket.prs.some(isUnmerged);
 }
 
-// Pull requests the owner approved with the ticket and that Docket has not merged yet: the ticket is closed, or
+// Pull requests the owner approved with the ticket and that Stripbay has not merged yet: the ticket is closed, or
 // back in doing for its agent to follow up.
 export function awaitingMerge(
   ticket: Pick<TicketDetail, 'id' | 'status' | 'prs'>,

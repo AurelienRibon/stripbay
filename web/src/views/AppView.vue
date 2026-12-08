@@ -117,7 +117,7 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
 <template>
   <div class="page">
     <StateMessage v-if="unknownApp" title="This app does not exist" tone="error">
-      There is no app with the key <code>{{ appKey }}</code>. <code>docket apps</code> lists them.
+      There is no app with the key <code>{{ appKey }}</code>. <code>stripbay apps</code> lists them.
     </StateMessage>
 
     <template v-else>
@@ -181,7 +181,7 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
         </div>
         <StateMessage v-else-if="!tickets.data.value?.length" :title="`No tickets in ${app?.name ?? appKey} yet`">
           Type a title above and press Enter. Agents add tickets with
-          <code>docket add {{ appKey }} "Title" -t bug</code>.
+          <code>stripbay add {{ appKey }} "Title" -t bug</code>.
         </StateMessage>
         <StateMessage v-else-if="!groups.length" title="No ticket matches these filters">
           <button type="button" class="btn btn-sm" @click="clearFilters">Clear filters</button>

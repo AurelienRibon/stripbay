@@ -9,7 +9,9 @@ describe('code blocks', () => {
     expect(md.render('```yaml\nname: STOIC\n```')).toBe(
       '<div class="code-block"><pre><code class="language-yaml">name: STOIC\n</code></pre></div>\n',
     );
-    expect(md.render('    docket list')).toBe('<div class="code-block"><pre><code>docket list\n</code></pre></div>\n');
+    expect(md.render('    stripbay list')).toBe(
+      '<div class="code-block"><pre><code>stripbay list\n</code></pre></div>\n',
+    );
   });
 
   test('copy as written, without the line break that ends them', () => {

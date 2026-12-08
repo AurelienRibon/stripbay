@@ -1,6 +1,6 @@
 import { listApps } from '../core/apps';
 import type { Store } from '../core/db';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { updateVoiceSettings, voiceKeywords, voiceSettings } from '../core/voice';
 import { guarded, json, type ServerContext } from './http';
 import { parseRecording, parseVoicePatch } from './input';
@@ -22,7 +22,7 @@ export function voiceRoutes(ctx: ServerContext) {
 }
 
 function transcribe(ctx: ServerContext, audio: File): Promise<string> {
-  if (!ctx.transcriber) throw new DocketError('invalid', 'Voice dictation is off on this server');
+  if (!ctx.transcriber) throw new StripbayError('invalid', 'Voice dictation is off on this server');
   return ctx.transcriber(audio, vocabulary(ctx.store));
 }
 

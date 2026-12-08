@@ -29,7 +29,7 @@ export function sessionBlockers(
 // A session in a terminal is in front of its owner already: a second terminal would run a copy of it.
 export function terminalBlocker(session: TicketSession, terminal: TerminalSettings | undefined): string | null {
   if (runsInTerminal(session)) return 'It runs in a terminal already: go on there.';
-  if (terminal?.chosen === null) return 'Docket can open no terminal on this machine.';
+  if (terminal?.chosen === null) return 'Stripbay can open no terminal on this machine.';
   return null;
 }
 

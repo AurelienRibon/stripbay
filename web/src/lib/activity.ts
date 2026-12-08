@@ -2,7 +2,7 @@ import { parseStatusChange } from '../../../src/core/status-rules';
 import type { ActivityItem } from '../../../src/core/types';
 import { STATUS_META } from './meta';
 
-// What the agents and Docket journaled, system lines aside: the owner knows what he wrote himself.
+// What the agents and Stripbay journaled, system lines aside: the owner knows what he wrote himself.
 export function isJournaled(item: ActivityItem): boolean {
   return item.kind !== 'system' && item.author !== 'user';
 }

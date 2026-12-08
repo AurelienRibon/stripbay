@@ -11,8 +11,8 @@ import { uiUrl } from './format';
 
 const NEW_STATUSES = ['backlog', 'todo'] as const;
 
-// docket add [app] "<title>" [-t type] [-p priority] [-s backlog|todo] [--body|--body-file] [--tag t]...
-//            [--start-at <time>]
+// stripbay add [app] "<title>" [-t type] [-p priority] [-s backlog|todo] [--body|--body-file] [--tag t]...
+//              [--start-at <time>]
 // A ticket scheduled from here starts with the agent set in Settings: the owner changes it in the UI.
 export async function add(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, {

@@ -8,14 +8,14 @@ import {
   journalSignature,
   listJournal,
   recordJournal,
-} from '../src/core/docket-journal';
-import { DocketError } from '../src/core/errors';
+} from '../src/core/stripbay-journal';
+import { StripbayError } from '../src/core/errors';
 import { createTicket, deleteTicket } from '../src/core/tickets';
 import { testStore } from './helpers';
 
 const ALL = { limit: 100 };
 
-describe('docket journal', () => {
+describe('stripbay journal', () => {
   test('lists the latest first, with the title of the ticket concerned', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'storm', title: 'Chart flickers' }, USER);
@@ -76,7 +76,7 @@ describe('docket journal', () => {
     const store = testStore();
     store.db.run(
       `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 5001)
-       INSERT INTO docket_journal (source, kind, title, first_at, at)
+       INSERT INTO stripbay_journal (source, kind, title, first_at, at)
        SELECT 'notify', 'action', 'Notified ' || i, strftime('%Y-%m-%dT%H:%M:%fZ', '2026-11-16', '+' || i || ' seconds'),
               strftime('%Y-%m-%dT%H:%M:%fZ', '2026-11-16', '+' || i || ' seconds') FROM n`,
     );
@@ -114,7 +114,7 @@ describe('docket journal', () => {
   });
 
   test('tells a failure with all its tool said, and a folder from the home directory', () => {
-    expect(failureDetail(new DocketError('failed', 'git failed', 'fatal: no\nmore'))).toBe(
+    expect(failureDetail(new StripbayError('failed', 'git failed', 'fatal: no\nmore'))).toBe(
       'git failed\n\nfatal: no\nmore',
     );
     expect(failureDetail(new Error('plain'))).toBe('plain');

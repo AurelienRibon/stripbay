@@ -14,13 +14,13 @@ import { z } from 'zod';
 import { chatDir, splitPrompt } from './chat';
 import { claudeProjectsDir } from './config';
 import { conversationAt } from './conversation';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import type { LiveMap } from './live';
 import { transcriptsFolder } from './transcript-tail';
 import type { ChatConversation, ChatPrompt } from './types';
 
 // The conversations of the chat, kept so the owner finds them again and picks one up. Claude Code keeps their
-// transcripts, Docket an index of them (<home>/chat/conversations.json: how each began, when it was last active)
+// transcripts, Stripbay an index of them (<home>/chat/conversations.json: how each began, when it was last active)
 // and which one is current (<home>/chat/session): the next message continues it. One left idle for half an hour
 // is parked: the chat shows it no more, and the next message opens a new one. Claude Code deletes transcripts
 // after a while (cleanupPeriodDays, 30 days by default): a conversation without one is listed no more.
@@ -50,7 +50,7 @@ export function shownConversation(home: string, now: number): string | null {
 export function conversationFor(home: string, sessionId: string | null): string {
   if (sessionId === null) return crypto.randomUUID();
   if (!readIndex(home).some((known) => known.sessionId === sessionId)) {
-    throw new DocketError('not_found', `The chat has no conversation ${sessionId}`);
+    throw new StripbayError('not_found', `The chat has no conversation ${sessionId}`);
   }
   return sessionId;
 }
@@ -142,7 +142,7 @@ function writeIndex(home: string, index: ChatConversation[]): ChatConversation[]
   return index;
 }
 
-// The conversations held before Docket kept an index: each transcript in the chat's folder is one.
+// The conversations held before Stripbay kept an index: each transcript in the chat's folder is one.
 function importIndex(home: string): ChatConversation[] {
   const folder = chatTranscriptsDir(home);
   const index = [...keptTranscripts(home)].flatMap((sessionId) =>

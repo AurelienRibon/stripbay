@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { JournalNote } from '../src/core/docket-journal';
-import { DocketError } from '../src/core/errors';
+import type { JournalNote } from '../src/core/stripbay-journal';
+import { StripbayError } from '../src/core/errors';
 import { headOf, pullMain, selfUpdateRoot } from '../src/update/checkout';
 import { startUpdater, type Updater, type UpdateSteps } from '../src/update/updater';
 import { tempDir } from './helpers';
@@ -234,7 +234,7 @@ function start(checkout: string) {
     },
     async buildWeb() {
       calls.push('build');
-      if (fail.build) throw new DocketError('failed', fail.build, `vite build\n${fail.build}`);
+      if (fail.build) throw new StripbayError('failed', fail.build, `vite build\n${fail.build}`);
       return 'built';
     },
     preflight: async () => void calls.push('preflight'),

@@ -9,7 +9,7 @@ import {
 } from './artifacts';
 import { callerSessionId, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { insertEvent, listEvents } from './events';
 import type { LiveMap } from './live';
 import { isUnmerged } from './pr-rules';
@@ -47,7 +47,7 @@ export interface TicketFilter {
   tag?: string;
   search?: string;
   openOnly?: boolean; // everything but done and dropped
-  mergeBlocked?: boolean; // approved, with a pull request Docket could not merge and no agent is fixing
+  mergeBlocked?: boolean; // approved, with a pull request Stripbay could not merge and no agent is fixing
   requesting?: boolean; // with a request of its agent still calling for the owner
   closedSince?: string; // closed at that time (ISO) or later
 }
@@ -117,12 +117,12 @@ export function getTicket(store: Store, ref: string): Ticket {
   if (!parts) {
     const fixed = /^([A-Z]+)(\d+)$/.exec(id);
     const example = fixed ? `${fixed[1]}-${fixed[2]}` : 'STORM-12';
-    throw new DocketError('not_found', `"${ref.trim()}" is not a ticket id, ids look like ${example}`);
+    throw new StripbayError('not_found', `"${ref.trim()}" is not a ticket id, ids look like ${example}`);
   }
   const row =
     store.db.query<TicketRow, [string]>('SELECT * FROM tickets WHERE id = ?').get(id) ??
     ticketByFormerId(store, parts[1] ?? '', Number(parts[2]));
-  if (!row) throw new DocketError('not_found', `Ticket ${id} not found`);
+  if (!row) throw new StripbayError('not_found', `Ticket ${id} not found`);
   return toTicket(row);
 }
 
@@ -191,10 +191,10 @@ export function updateTicket(store: Store, ref: string, patch: TicketPatch, call
       insertEvent(store, ticket.id, { kind: 'system', title: tagChangeTitle(ticket.tags, next.tags) }, caller, at);
     }
     if (patch.approve && patch.status !== 'doing') {
-      throw new DocketError('invalid', 'approve goes with status doing: done approves by itself');
+      throw new StripbayError('invalid', 'approve goes with status doing: done approves by itself');
     }
     if (patch.leavePrsOpen && patch.status !== 'done') {
-      throw new DocketError('invalid', 'leavePrsOpen goes with status done');
+      throw new StripbayError('invalid', 'leavePrsOpen goes with status done');
     }
     const { approve, leavePrsOpen } = patch;
     if (patch.status) changeStatus(store, ticket, patch.status, caller, at, { approve, leavePrsOpen });
@@ -252,7 +252,7 @@ export function changeStatus(
   if (status !== 'todo') dropSchedule(store, ticket.id, caller, at);
 }
 
-// `note`: why, from `docket status --note`. `approve`, to doing: the owner approves the work, and its agent
+// `note`: why, from `stripbay status --note`. `approve`, to doing: the owner approves the work, and its agent
 // follows up on his comment. `leavePrsOpen`, to done: the owner closes the ticket without approving its pull
 // requests. `holder`, to doing: the session it is in doing for, when not the caller's own (a session waking the
 // agent of another ticket).
@@ -314,7 +314,7 @@ export function allocateSeq(store: Store, appKey: string): number {
       'UPDATE apps SET next_seq = next_seq + 1 WHERE key = ? RETURNING next_seq - 1 AS seq',
     )
     .get(appKey);
-  if (!row) throw new DocketError('not_found', `Unknown app "${appKey}"`);
+  if (!row) throw new StripbayError('not_found', `Unknown app "${appKey}"`);
   return row.seq;
 }
 
@@ -338,7 +338,10 @@ function allowedTags(app: App, values: string[]): string[] {
   if (!unknown.length) return inAppOrder(names, app.tags);
   const which = unknown.map((name) => `"${name}"`).join(', ');
   const valid = allowed.length ? `its tags: ${allowed.join(', ')}` : 'it has none yet, the owner sets them';
-  throw new DocketError('invalid', `Unknown ${unknown.length > 1 ? 'tags' : 'tag'} ${which} for ${app.key}, ${valid}`);
+  throw new StripbayError(
+    'invalid',
+    `Unknown ${unknown.length > 1 ? 'tags' : 'tag'} ${which} for ${app.key}, ${valid}`,
+  );
 }
 
 function sameTags(before: string[], after: string[]): boolean {

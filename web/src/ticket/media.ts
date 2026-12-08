@@ -16,7 +16,7 @@ export interface ViewerItem {
   video: boolean;
   caption: string;
   step: string | null; // the journal step it belongs to
-  file: StoredFile | null; // the copy Docket keeps, none for a file about to be sent
+  file: StoredFile | null; // the copy Stripbay keeps, none for a file about to be sent
 }
 
 export function artifactsOf(events: TicketEvent[]): MediaItem[] {
@@ -31,7 +31,7 @@ export function isMedia(artifact: Pick<Artifact, 'kind'>): boolean {
   return artifact.kind === 'image' || artifact.kind === 'video';
 }
 
-// The file Docket keeps of an artifact or a pin: a link has none.
+// The file Stripbay keeps of an artifact or a pin: a link has none.
 export function artifactFile(artifact: Pick<Artifact, 'id' | 'kind'>): StoredFile | null {
   return artifact.kind === 'link' ? null : { artifact: artifact.id };
 }

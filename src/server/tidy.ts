@@ -1,5 +1,5 @@
 import type { Store } from '../core/db';
-import { failureDetail, recordJournal } from '../core/docket-journal';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
 import type { LiveMap } from '../core/live';
 import { parsePrUrl, type PrRef } from '../core/pr-rules';
 import type { PrHost } from '../core/pr-sync';
@@ -72,7 +72,7 @@ export async function tidyOnce(
   return tidied > 0;
 }
 
-// A pull request Docket knew before it kept what it merges is read once more.
+// A pull request Stripbay knew before it kept what it merges is read once more.
 async function withHead(store: Store, host: PrHost, ref: PrRef, pr: PrToTidy): Promise<PrToTidy> {
   if (pr.headBranch !== null) return pr;
   const { head, headBranch } = await host.view(ref);
@@ -82,7 +82,7 @@ async function withHead(store: Store, host: PrHost, ref: PrRef, pr: PrToTidy): P
 
 // False when a session still sits in the worktree: it is left for a later round. What git refuses stays, with
 // its reason. A branch that is not named after a ticket of the pull request (develop, a fork's main) is not
-// work Docket knows: nothing of it is touched.
+// work Stripbay knows: nothing of it is touched.
 async function tidyPr(store: Store, ref: PrRef, pr: PrToTidy, live: LiveMap, stopIn: FolderStopper): Promise<boolean> {
   const tidied: Tidied = { removed: [], kept: [] };
   const branch = pr.headBranch ?? '';

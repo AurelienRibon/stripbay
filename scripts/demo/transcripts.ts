@@ -13,7 +13,7 @@ import type { DemoCommand } from './tickets';
 // up by the owner's comments. Written where Claude Code writes them: <projects>/<folder of cwd>/<id>.jsonl.
 
 const MINUTE = 60_000;
-// Docket reads only that a record opens a turn, not which one.
+// Stripbay reads only that a record opens a turn, not which one.
 const TURN = { promptIndex: 1, turnIndex: 1 };
 // The context of a session before a word of its own (system prompt, tools, CLAUDE.md), and about what each record
 // of its conversation adds to it.
@@ -138,14 +138,14 @@ function transcript(
   const records = [
     prompt(
       start,
-      `<command-name>/docket</command-name>\n<command-args>Work on ${id} (${session.title}). It is already claimed for you.</command-args>`,
+      `<command-name>/stripbay</command-name>\n<command-args>Work on ${id} (${session.title}). It is already claimed for you.</command-args>`,
     ),
     skill(start),
     reply(start + 5_000, 'Je lis le ticket et sa timeline avant de toucher au code.'),
     ...tool(
       start + 10_000,
       'Bash',
-      { command: `docket show ${id}`, description: 'Show the ticket and its timeline' },
+      { command: `stripbay show ${id}`, description: 'Show the ticket and its timeline' },
       `${id} ${session.title}\n…`,
     ),
     ...tool(
@@ -221,7 +221,7 @@ function eventRecords(id: string, event: EventRow, sessionId: string): JsonRecor
     return [notification(at + 20_000, `Monitor event: "${id} answer from the owner"`)];
   }
   if (event.session_id !== sessionId || event.kind === 'system') return [];
-  const command = `docket ${event.kind === 'summary' ? 'done' : 'log'} ${id} ${event.kind} "${event.title}"`;
+  const command = `stripbay ${event.kind === 'summary' ? 'done' : 'log'} ${id} ${event.kind} "${event.title}"`;
   const said = event.body ? `${event.title}.\n\n${event.body}` : `${event.title}.`;
   return [
     reply(at - 30_000, said),
@@ -247,7 +247,7 @@ function prompt(at: number, text: string): JsonRecord {
 
 // Text Claude Code injects, which the panel skips.
 function skill(at: number): JsonRecord {
-  const content = [{ type: 'text', text: 'Base directory for this skill: ~/.claude/skills/docket' }];
+  const content = [{ type: 'text', text: 'Base directory for this skill: ~/.claude/skills/stripbay' }];
   return { type: 'user', timestamp: iso(at), isMeta: true, message: { role: 'user', content } };
 }
 

@@ -2,7 +2,7 @@ import { allowCall, BEFORE_CALL_PATH, DENIED_CALL_PATH, parseDenial, parseToolCa
 import { isAllowed, requestDenied } from '../core/denied';
 import { guarded, json, type ServerContext } from './http';
 
-// Where the Claude Code sessions Docket launched post their tool calls (claude/hooks.ts). An empty answer leaves
+// Where the Claude Code sessions Stripbay launched post their tool calls (claude/hooks.ts). An empty answer leaves
 // the call to auto mode.
 export function hookRoutes(ctx: ServerContext) {
   const { store } = ctx;

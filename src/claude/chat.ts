@@ -10,9 +10,9 @@ import { turnReader } from './chat-stream';
 // Runs the chat's agent with Claude Code: each turn is a print session (`claude -p`) that continues the same
 // conversation and streams what the agent does. Like the agents of the tickets it runs on the owner's Claude
 // login, in auto mode, with his settings and skills. Unlike them it ends with its turn, and acts for the owner:
-// its `docket` writes on the data of this server, in his name.
+// its `stripbay` writes on the data of this server, in his name.
 
-// Tools of no use in a panel of the web UI, as for the agents Docket launches (launcher.ts).
+// Tools of no use in a panel of the web UI, as for the agents Stripbay launches (launcher.ts).
 const UNUSED_TOOLS = [
   'AskUserQuestion',
   'ScheduleWakeup',
@@ -21,7 +21,7 @@ const UNUSED_TOOLS = [
   'SendFeedback',
   'PushNotification',
 ];
-const SESSION_NAME = 'Docket chat';
+const SESSION_NAME = 'Stripbay chat';
 
 // `serverUrl`: where the agent reaches the HTTP API of this server.
 export function claudeChat(serverUrl: string): ChatAgent {
@@ -33,7 +33,7 @@ export function claudeChat(serverUrl: string): ChatAgent {
         stdin: new Blob([request.prompt]),
         stdout: 'pipe',
         stderr: 'pipe',
-        env: { ...claudeEnv(), DOCKET_HOME: request.home, [FOR_OWNER]: '1' },
+        env: { ...claudeEnv(), STRIPBAY_HOME: request.home, [FOR_OWNER]: '1' },
       });
       let stopped = false;
       return {

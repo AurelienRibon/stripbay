@@ -1,10 +1,10 @@
-import { DOCKET, type Caller } from './context';
+import { STRIPBAY, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { insertEvent } from './events';
 import { AGENT_EFFORTS, AGENT_MODELS, type AgentLaunch } from './types';
 import { isRecord } from './validate';
 
-// The agent Docket launches on a ticket by itself. The one chosen with a new ticket starts once the language model
+// The agent Stripbay launches on a ticket by itself. The one chosen with a new ticket starts once the language model
 // has rewritten it: on the ticket as it reads then, its branch named from the rewrite. The one of a scheduled ticket
 // starts at its time (schedule.ts). The choice stays on the ticket until an agent is launched on it.
 
@@ -56,7 +56,7 @@ export function failPendingAgent(store: Store, ticketId: string, reason: string)
     if (!row) return;
     clearPendingAgent(store, ticketId);
     const title = row.start_at === null ? NOT_LAUNCHED : NOT_STARTED;
-    insertEvent(store, ticketId, { kind: 'system', title, body: reason }, DOCKET, nowIso());
+    insertEvent(store, ticketId, { kind: 'system', title, body: reason }, STRIPBAY, nowIso());
   });
 }
 

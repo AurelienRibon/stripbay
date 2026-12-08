@@ -1,6 +1,6 @@
 import { userInfo } from 'node:os';
 
-// A server that Docket.app or launchd starts gets the bare environment of macOS: no bun, no Homebrew, no `docket`
+// A server that Stripbay.app or launchd starts gets the bare environment of macOS: no bun, no Homebrew, no `stripbay`
 // in PATH, no locale, and the agents it launches inherit it. Started outside a shell, the server takes the PATH
 // and the locale of the owner's interactive shell. Rejects when the shell does not tell them: the environment
 // stays as it is.
@@ -36,7 +36,7 @@ export function shellEnv(output: string): ShellEnv {
 type ShellEnv = Partial<Record<(typeof TAKEN)[number], string>>;
 
 const TAKEN = ['PATH', 'LANG'] as const;
-const MARK = '__docket_env__';
+const MARK = '__stripbay_env__';
 const TIMEOUT_MS = 5000;
 
 function ownerShell(env: NodeJS.ProcessEnv): string {

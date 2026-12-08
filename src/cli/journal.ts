@@ -1,7 +1,7 @@
 import { checkNotHeld } from '../core/claim';
 import { readCaller } from '../core/context';
 import { nowIso, openStore, writeTx } from '../core/db';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { eventRef, parseEventRef } from '../core/event-refs';
 import { addEntry } from '../core/journal';
 import { readLiveSessions } from '../core/live';
@@ -23,7 +23,7 @@ const ENTRY_OPTIONS = { ...BODY_OPTIONS, ...ATTACH_OPTIONS } as const;
 const PR_OPTIONS = { pr: { type: 'string' }, 'pr-file': { type: 'string' } } as const;
 const REQUEST_OPTIONS = { ...ENTRY_OPTIONS, close: { type: 'string' } } as const;
 
-// docket log <id> <kind> "<title>" [--body|--body-file] [--attach]... [--link]...
+// stripbay log <id> <kind> "<title>" [--body|--body-file] [--attach]... [--link]...
 export async function log(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, ENTRY_OPTIONS);
   expectPositionals('log', positionals, 3, 3);
@@ -32,7 +32,7 @@ export async function log(args: string[]): Promise<string> {
   return withReminders(`Logged ${kind} ${eventRef(event.id)} on ${event.ticketId}${artifactNote(event)}`, event);
 }
 
-// docket blocked <id> "<question>" ...
+// stripbay blocked <id> "<question>" ...
 export async function blocked(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, ENTRY_OPTIONS);
   expectPositionals('blocked', positionals, 2, 2);
@@ -43,8 +43,8 @@ export async function blocked(args: string[]): Promise<string> {
   );
 }
 
-// docket request <id> "<what you need>" ...
-// docket request <id> --close <request> ["<what unblocked it>"]
+// stripbay request <id> "<what you need>" ...
+// stripbay request <id> --close <request> ["<what unblocked it>"]
 export async function request(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, REQUEST_OPTIONS);
   if (values.close !== undefined) {
@@ -60,7 +60,7 @@ export async function request(args: string[]): Promise<string> {
   return withReminders(requested.join('\n'), event);
 }
 
-// docket done <id> "<summary>" ... [--pr "<title>\n\n<description>" | --pr-file <path|->]
+// stripbay done <id> "<summary>" ... [--pr "<title>\n\n<description>" | --pr-file <path|->]
 // Pushes the branch the caller stands on and opens its pull request first: the ticket only goes to review
 // with the work delivered. The agent hands it over when it sees fit: its open requests go along, reminded.
 export async function done(args: string[]): Promise<string> {
@@ -74,7 +74,7 @@ export async function done(args: string[]): Promise<string> {
   return withReminders(`${handedOver}\n${delivery.said}`, event);
 }
 
-// docket comment <id> "<text>" [--wake]: open to every session, holder or not. With --wake, a session wakes the
+// stripbay comment <id> "<text>" [--wake]: open to every session, holder or not. With --wake, a session wakes the
 // agent of the ticket with it: nothing is written when it cannot.
 export async function comment(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, { ...ENTRY_OPTIONS, wake: { type: 'boolean' } });
@@ -125,7 +125,7 @@ function closeRequest(id: string, ref: string, note: string): string {
   const request = open.find((event) => event.id === parseEventRef(ref));
   if (!request) {
     const listed = open.map((event) => `${eventRef(event.id)} "${event.title}"`).join(', ');
-    throw new DocketError('invalid', `${ref} is not an open request of ${ticket.id}: ${listed || 'it has none'}`);
+    throw new StripbayError('invalid', `${ref} is not an open request of ${ticket.id}: ${listed || 'it has none'}`);
   }
   handleRequest(store, request.id, caller, note);
   return `Request ${eventRef(request.id)} of ${ticket.id} closed`;

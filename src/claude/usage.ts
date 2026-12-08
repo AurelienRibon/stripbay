@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { z } from 'zod';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import type { ClaudeUsage, UsageWindow } from '../core/types';
 import type { UsageReader } from '../core/usage';
 import { claudeBinary, claudeEnv } from './binary';
@@ -39,7 +39,7 @@ const REQUEST = {
   request: { subtype: 'get_usage', skip_behaviors: true },
 };
 
-// The parts of the answer Docket shows. A limit the plan does not have is null.
+// The parts of the answer Stripbay shows. A limit the plan does not have is null.
 const Window = z.object({ utilization: z.number().nullable(), resets_at: z.string().nullable() });
 const Answer = z.object({
   subscription_type: z.string().nullable(),
@@ -79,10 +79,10 @@ async function askUsage(): Promise<Answer> {
     .find((response) => response !== null);
   if (!answer) {
     const said = firstLine(stderr) || firstLine(stdout) || `claude failed with code ${code}`;
-    throw new DocketError('failed', `Claude Code did not tell its usage: ${said}`, `${stdout}\n${stderr}`.trim());
+    throw new StripbayError('failed', `Claude Code did not tell its usage: ${said}`, `${stdout}\n${stderr}`.trim());
   }
   if (answer.subtype === 'error')
-    throw new DocketError('failed', `Claude Code did not tell its usage: ${answer.error}`);
+    throw new StripbayError('failed', `Claude Code did not tell its usage: ${answer.error}`);
   return answer.response;
 }
 

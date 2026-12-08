@@ -3,9 +3,9 @@ import type { Store } from './db';
 import type { CallExplanation, ConversationEntry } from './types';
 
 // What a call auto mode refused does, told to the owner by a language model before he allows it: a command of
-// several lines says little by itself. The model reads the request Docket made of the call and the last messages
+// several lines says little by itself. The model reads the request Stripbay made of the call and the last messages
 // of the session, the agent writes nothing more for it. The server explains what waits (server/explain.ts), and
-// the request reads as Docket wrote it until then, and for good when no model answers.
+// the request reads as Stripbay wrote it until then, and for good when no model answers.
 
 // What the model reads.
 export interface CallBrief {

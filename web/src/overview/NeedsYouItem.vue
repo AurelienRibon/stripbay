@@ -29,7 +29,7 @@ import { isOpen, keepOpen, toggleCall } from './state';
 
 // A call for the owner, as a row of the list: whose app it is, the ticket, what waits and since when. Unfolded,
 // it holds what he needs to act without opening the ticket: the agent's question and an answer box, or the
-// summary, its evidence and the review buttons, or the approved pull requests Docket could not merge, or a
+// summary, its evidence and the review buttons, or the approved pull requests Stripbay could not merge, or a
 // request of the agent and the way to end it. The color is the app's: the kind of call is a glyph and a word.
 // Three columns: whose it is and why, what it is about, then which ticket and since when. The title, what is
 // asked and the text under them share one edge. Unfolded, the last column stacks the ways out under the button

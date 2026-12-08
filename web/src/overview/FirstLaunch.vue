@@ -1,23 +1,23 @@
 <script setup lang="ts">
 import CopyButton from '../components/CopyButton.vue';
 
-// Shown while no app is registered: how to get from an empty Docket to tickets on this page.
+// Shown while no app is registered: how to get from an empty Stripbay to tickets on this page.
 const STEPS = [
   {
     title: 'Register an app, from a terminal',
-    command: 'docket app add storm --name STORM --prefix STORM --path ~/Dev/storm',
+    command: 'stripbay app add storm --name STORM --prefix STORM --path ~/Dev/storm',
   },
   {
-    title: 'Ask a Claude Code session to work through Docket',
-    command: 'Use the docket skill: take the next ticket for storm.',
+    title: 'Ask a Claude Code session to work through Stripbay',
+    command: 'Use the stripbay skill: take the next ticket for storm.',
   },
 ];
 </script>
 
 <template>
   <section class="first-launch">
-    <h2>Set up Docket</h2>
-    <p class="lead">Docket follows what your Claude Code sessions do, app by app.</p>
+    <h2>Set up Stripbay</h2>
+    <p class="lead">Stripbay follows what your Claude Code sessions do, app by app.</p>
     <ol class="steps">
       <li v-for="step in STEPS" :key="step.title" class="step">
         <p class="step-title">{{ step.title }}</p>

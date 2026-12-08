@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { parsePrMessage, parsePrUrl, type PrMessage } from '../core/pr-rules';
 import type { PrHost } from '../core/pr-sync';
 import { pushBranch, readWorkBranch, uncommittedPaths } from '../git/branch';
 
-// What `docket done` does with the work before it hands the ticket over: the branch the agent stands on is
+// What `stripbay done` does with the work before it hands the ticket over: the branch the agent stands on is
 // pushed, and gets its pull request.
 
 // What became of the work: the pull request to link to the ticket, or why there is none.
@@ -27,19 +27,19 @@ export async function deliver(
 ): Promise<Delivery> {
   const branch = await readWorkBranch(cwd, merged);
   if ('why' in branch) {
-    if (message) throw new DocketError('invalid', `--pr has no pull request to open: ${branch.why}`);
+    if (message) throw new StripbayError('invalid', `--pr has no pull request to open: ${branch.why}`);
     return { url: null, said: `No pull request: ${branch.why}.` };
   }
   refuseUncommitted(branch.root, await uncommittedPaths(branch.root));
   const existing = await host.find(branch.remote, branch.name);
-  if (!existing && !message) throw new DocketError('invalid', missingMessage(branch.name));
+  if (!existing && !message) throw new StripbayError('invalid', missingMessage(branch.name));
   await pushBranch(branch);
   if (!existing && message) {
     const url = await host.open(branch.remote, branch.name, message);
     return { url, said: `PR #${numberOf(url)} opened: ${url}` };
   }
   const pr = parsePrUrl(existing ?? '');
-  if (!pr) throw new DocketError('failed', `GitHub gave no pull request URL for ${branch.name}: ${existing}`);
+  if (!pr) throw new StripbayError('failed', `GitHub gave no pull request URL for ${branch.name}: ${existing}`);
   if (message) await host.edit(pr, message);
   return {
     url: pr.url,
@@ -50,14 +50,17 @@ export async function deliver(
 // --pr "<title>\n\n<description>" or --pr-file <path|->: the pull request, written like a commit message.
 export async function readPrMessage(values: { pr?: string; 'pr-file'?: string }): Promise<PrMessage | null> {
   if (values.pr !== undefined && values['pr-file'] !== undefined) {
-    throw new DocketError('invalid', 'Use either --pr or --pr-file, not both');
+    throw new StripbayError('invalid', 'Use either --pr or --pr-file, not both');
   }
   const text = values['pr-file'] === undefined ? values.pr : await readFile(values['pr-file']);
   if (text === undefined) return null;
   const message = parsePrMessage(text);
-  if (!message) throw new DocketError('invalid', 'The pull request needs a title: the first line of --pr');
+  if (!message) throw new StripbayError('invalid', 'The pull request needs a title: the first line of --pr');
   if (parsePrUrl(message.title)) {
-    throw new DocketError('invalid', '--pr takes the title and description of the pull request, docket done opens it');
+    throw new StripbayError(
+      'invalid',
+      '--pr takes the title and description of the pull request, stripbay done opens it',
+    );
   }
   return message;
 }
@@ -65,7 +68,7 @@ export async function readPrMessage(values: { pr?: string; 'pr-file'?: string })
 async function readFile(path: string): Promise<string> {
   if (path === '-') return Bun.stdin.text();
   const source = Bun.file(resolve(path));
-  if (!(await source.exists())) throw new DocketError('invalid', `Cannot read --pr-file ${path}`);
+  if (!(await source.exists())) throw new StripbayError('invalid', `Cannot read --pr-file ${path}`);
   return source.text();
 }
 
@@ -74,10 +77,10 @@ function refuseUncommitted(root: string, paths: string[]): void {
   if (!paths.length) return;
   const named = paths.slice(0, PATHS_NAMED).join(', ');
   const more = paths.length > PATHS_NAMED ? ` and ${paths.length - PATHS_NAMED} more` : '';
-  throw new DocketError(
+  throw new StripbayError(
     'invalid',
     `Uncommitted changes in ${root}: ${named}${more}. Commit them, or remove what is not part of the work, ` +
-      'then docket done again',
+      'then stripbay done again',
   );
 }
 
@@ -85,7 +88,7 @@ function missingMessage(branch: string): string {
   return (
     `The branch ${branch} has no pull request yet: give its title and description with ` +
     '--pr "<title>\\n\\n<description>" or --pr-file <path>, written like a commit message, in English. ' +
-    'Docket squash-merges under that title'
+    'Stripbay squash-merges under that title'
   );
 }
 

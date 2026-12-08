@@ -1,12 +1,12 @@
 import { openStore, type Store } from '../core/db';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import { DEFAULT_EVENTS, formatTicketDetail } from '../core/ticket-text';
 import { getTicketDetail } from '../core/tickets';
 import { arg, expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { toJson } from './format';
 
-// docket show <id> [--events N|all]
+// stripbay show <id> [--events N|all]
 export function show(args: string[]): string {
   const { values, positionals } = parseCommand(args, { events: { type: 'string' }, ...JSON_OPTION });
   expectPositionals('show', positionals, 1, 1);
@@ -32,6 +32,6 @@ function parseEventLimit(value: string | undefined): number | 'all' {
   if (value === undefined) return DEFAULT_EVENTS;
   if (value === 'all') return 'all';
   const limit = Number(value);
-  if (!Number.isInteger(limit) || limit < 0) throw new DocketError('invalid', '--events expects a number or "all"');
+  if (!Number.isInteger(limit) || limit < 0) throw new StripbayError('invalid', '--events expects a number or "all"');
   return limit;
 }

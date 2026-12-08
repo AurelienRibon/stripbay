@@ -1,11 +1,11 @@
 import type { Store } from '../core/db';
 import { problemsLine, problemsOf, type Doctor } from '../core/doctor';
-import { failureDetail, recordJournal } from '../core/docket-journal';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
 import type { DoctorReport } from '../core/types';
 import type { ChangeHub } from './changes';
 import { guarded, json, type ServerContext } from './http';
 
-// GET: what the last check of the machine found, null until the first one is over or when Docket checks nothing.
+// GET: what the last check of the machine found, null until the first one is over or when Stripbay checks nothing.
 // POST: checks again now, for the owner who just ran a fix.
 export function doctorRoutes(ctx: ServerContext) {
   return {

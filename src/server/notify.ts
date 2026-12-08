@@ -1,5 +1,5 @@
 import type { Store } from '../core/db';
-import { failureDetail, recordJournal } from '../core/docket-journal';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
 import { handoversAfter, lastEventId, type Handover } from '../core/handovers';
 import type { StalledTicket } from '../core/stalled';
 import { installDesktopApp } from '../desktop/app';
@@ -19,7 +19,7 @@ export interface Notice {
 export type Notifier = (notice: Notice) => void;
 
 // Notifies the owner when an agent asks a question, makes a request, hands a ticket over for review or answers
-// on one he approved, so the Docket tab does not have to be watched. Returns how to stop.
+// on one he approved, so the Stripbay tab does not have to be watched. Returns how to stop.
 export function notifyHandovers(store: Store, changes: ChangeHub, notify: Notifier): () => void {
   let seen = lastEventId(store);
   return changes.subscribe(() => {
@@ -29,16 +29,16 @@ export function notifyHandovers(store: Store, changes: ChangeHub, notify: Notifi
   });
 }
 
-// The notification center of macOS, through Docket.app once it is built (a click opens the ticket in its window),
+// The notification center of macOS, through Stripbay.app once it is built (a click opens the ticket in its window),
 // through Script Editor before or without it (a click there opens Script Editor). Null elsewhere, and with
-// DOCKET_NOTIFY=off (a demo server).
+// STRIPBAY_NOTIFY=off (a demo server).
 export function systemNotifier(store: Store, port: number): Notifier | null {
-  if (process.platform !== 'darwin' || process.env.DOCKET_NOTIFY === 'off') return null;
+  if (process.platform !== 'darwin' || process.env.STRIPBAY_NOTIFY === 'off') return null;
   let app: string | null = null;
   installDesktopApp(store.home, port).then(
     (executable) => (app = executable),
     (error) => {
-      const title = 'Docket.app not built: notifications go through Script Editor, docket open through the browser';
+      const title = 'Stripbay.app not built: notifications go through Script Editor, stripbay open through the browser';
       recordJournal(store, { source: 'notify', kind: 'problem', title, detail: failureDetail(error) });
     },
   );
@@ -79,7 +79,7 @@ const CALLS: Record<Handover['kind'], string> = {
 function ticketNotice(ticketId: string, app: Handover['app'], what: string): Notice {
   return {
     ticketId,
-    title: app.private ? 'Docket' : app.name,
+    title: app.private ? 'Stripbay' : app.name,
     subtitle: `${ticketId} ${what}`,
     body: '',
     color: app.color,

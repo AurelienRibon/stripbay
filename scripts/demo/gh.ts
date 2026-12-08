@@ -4,15 +4,15 @@ import type { PrSnapshot } from '../../src/core/prs';
 import type { PrChecks, PrThread } from '../../src/core/types';
 import { demoPrsFile, NEW_PR } from './prs';
 
-// The GitHub CLI of the demo: answers what Docket asks gh (src/github/gh.ts) from $DOCKET_HOME/demo-prs.json, so
-// Docket opens, reads, answers, merges and closes the demo pull requests without GitHub, and says it is logged in
-// to `docket doctor`. Serve the demo with DOCKET_GH pointing here. Edit the JSON file to play GitHub: a CI turning
+// The GitHub CLI of the demo: answers what Stripbay asks gh (src/github/gh.ts) from $STRIPBAY_HOME/demo-prs.json, so
+// Stripbay opens, reads, answers, merges and closes the demo pull requests without GitHub, and says it is logged in
+// to `stripbay doctor`. Serve the demo with STRIPBAY_GH pointing here. Edit the JSON file to play GitHub: a CI turning
 // green, a conflict fixed, a new review.
 
 const BRIEF_DELAY_MS = 1200;
 
 const args = Bun.argv.slice(2);
-const file = demoPrsFile(process.env.DOCKET_HOME ?? '');
+const file = demoPrsFile(process.env.STRIPBAY_HOME ?? '');
 const prs: Record<string, PrSnapshot> = JSON.parse(readFileSync(file, 'utf8'));
 const [command, action] = args;
 

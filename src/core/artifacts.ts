@@ -14,7 +14,7 @@ import {
 import { basename, extname, join } from 'node:path';
 import { opensInTab, PLAIN_TEXT } from './artifact-rules';
 import type { Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import type { Artifact, ArtifactKind } from './types';
 import { isHttpUrl } from './validate';
 
@@ -36,10 +36,10 @@ const KIND_BY_EXTENSION: ReadonlyMap<string, ArtifactKind> = new Map([
 export function checkAttachments(attachments: Attachment[]): void {
   for (const attachment of attachments) {
     if (attachment.type === 'file' && !isFile(attachment.path)) {
-      throw new DocketError('invalid', `Cannot attach ${attachment.path}: not a readable file`);
+      throw new StripbayError('invalid', `Cannot attach ${attachment.path}: not a readable file`);
     }
     if (attachment.type === 'link' && !isHttpUrl(attachment.url)) {
-      throw new DocketError('invalid', `Invalid link "${attachment.url}": expected an http(s) URL`);
+      throw new StripbayError('invalid', `Invalid link "${attachment.url}": expected an http(s) URL`);
     }
   }
 }
@@ -96,7 +96,7 @@ export function ticketArtifacts(store: Store, ticketId: string): Artifact[] {
 
 export function getArtifact(store: Store, id: number): Artifact {
   const row = store.db.query<ArtifactRow, [number]>(`${SELECT_ARTIFACTS} WHERE a.id = ?`).get(id);
-  if (!row) throw new DocketError('not_found', `Artifact ${id} not found`);
+  if (!row) throw new StripbayError('not_found', `Artifact ${id} not found`);
   return toArtifact(row);
 }
 

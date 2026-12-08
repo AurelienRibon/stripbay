@@ -1,5 +1,5 @@
 import { recentConversation } from '../core/conversation';
-import { failureDetail, recordJournal } from '../core/docket-journal';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
 import { pendingExplanations, setExplanation, type PendingExplanation } from '../core/explain';
 import type { JournalKind } from '../core/types';
 import type { ServerContext } from './http';
@@ -19,7 +19,7 @@ export function explainDeniedCalls(ctx: ServerContext): () => void {
   return ctx.changes.subscribe(explainWaiting);
 }
 
-// Explains a denied call without making anything wait for the model. A failure leaves the request as Docket
+// Explains a denied call without making anything wait for the model. A failure leaves the request as Stripbay
 // wrote it, and is journaled. Without an explainer, the request stays as written too.
 function explainInBackground(ctx: ServerContext, pending: PendingExplanation): void {
   const { eventId, sessionId, ...call } = pending;

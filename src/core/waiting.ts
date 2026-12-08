@@ -1,6 +1,6 @@
 import type { Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { insertEvent } from './events';
 import { isWaitingStatus } from './status-rules';
 import { getTicket } from './tickets';
@@ -50,7 +50,7 @@ function waitingTitle(reason: string): string {
 function checkCanWait(ticket: Ticket, caller: Caller): void {
   checkOwner(caller);
   if (!isWaitingStatus(ticket.status)) {
-    throw new DocketError(
+    throw new StripbayError(
       'conflict',
       `${ticket.id} is in ${ticket.status}: only a ticket in review or blocked waits on someone else`,
     );
@@ -59,7 +59,7 @@ function checkCanWait(ticket: Ticket, caller: Caller): void {
 
 function checkOwner(caller: Caller): void {
   if (caller.author !== 'user') {
-    throw new DocketError('invalid', 'Only the owner sets a ticket aside as waiting: tell him what it waits for');
+    throw new StripbayError('invalid', 'Only the owner sets a ticket aside as waiting: tell him what it waits for');
   }
 }
 
@@ -67,7 +67,7 @@ function checkOwner(caller: Caller): void {
 function waitingReason(reason: string): string {
   const line = reason.replace(/\s+/g, ' ').trim();
   if (line.length > WAITING_REASON_MAX) {
-    throw new DocketError(
+    throw new StripbayError(
       'invalid',
       `Say what it waits for in one short line, ${WAITING_REASON_MAX} characters at most`,
     );

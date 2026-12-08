@@ -5,14 +5,14 @@ import { isOpenRequest } from './request-rules';
 import { scheduleLabel } from './schedule';
 import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
 
-// A ticket as plain text meant to be read by LLM agents: what `docket show` prints, and what an agent
+// A ticket as plain text meant to be read by LLM agents: what `stripbay show` prints, and what an agent
 // launched by the server gets in its prompt.
 
 // The entries `claim` and `show` print by default: the end of the timeline.
 export const DEFAULT_EVENTS = 10;
 
 // A markdown document: the ticket's facts under its title, then a section for its description, the instructions of
-// its app and its timeline. `eventLimit`: the last entries people wrote, without the events Docket records (status
+// its app and its timeline. `eventLimit`: the last entries people wrote, without the events Stripbay records (status
 // and tag changes, the text the ticket was rewritten from, its pull requests and sessions): noise to an agent.
 // 'all': every event.
 export function formatTicketDetail(detail: TicketDetail, home: string, eventLimit: number | 'all'): string {
@@ -77,7 +77,7 @@ function descriptionSection(detail: TicketDetail, shown: TicketEvent[], home: st
   return section('## Description', parts);
 }
 
-// What the owner tells every agent on the tickets of the app: whoever reads the ticket, launched by Docket or
+// What the owner tells every agent on the tickets of the app: whoever reads the ticket, launched by Stripbay or
 // told in a terminal to take it, learns them with it.
 function instructionsSection(detail: Pick<TicketDetail, 'app' | 'agentInstructions'>): string | null {
   const heading = `## Instructions of the owner for every ${detail.app} ticket`;
@@ -90,7 +90,7 @@ function timelineSection(id: string, shown: TicketEvent[], told: number, whole: 
   const cut = shown.length < told ? `last ${shown.length} of ${told} entries; ` : '';
   const heading = whole
     ? '## Timeline'
-    : `## Timeline (${cut}every event, status and tag changes too: docket show ${id} --events all)`;
+    : `## Timeline (${cut}every event, status and tag changes too: stripbay show ${id} --events all)`;
   return [heading, ...shown.map((event) => eventSection(event, home))].join('\n\n');
 }
 
@@ -139,10 +139,10 @@ function fieldsLine(detail: TicketDetail): string {
   return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · tags: ${tags}${allowed}`;
 }
 
-// "scheduled: 2026-11-28 09:00 Europe/Paris, Opus 5.5 at xhigh effort": Docket launches that agent then.
+// "scheduled: 2026-11-28 09:00 Europe/Paris, Opus 5.5 at xhigh effort": Stripbay launches that agent then.
 function scheduleLines(detail: TicketDetail): string[] {
   const label = scheduleLabel(detail);
-  return label ? [`scheduled: ${label} (Docket launches it then, docket next leaves it)`] : [];
+  return label ? [`scheduled: ${label} (Stripbay launches it then, stripbay next leaves it)`] : [];
 }
 
 // "waiting since 12-07 11:00: the colleague's review of the PR": the owner set it aside, it calls for nobody

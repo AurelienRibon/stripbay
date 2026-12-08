@@ -45,9 +45,9 @@ function currentAppKey(): string | null {
   <div class="shell">
     <AppSidebar />
     <main class="main">
-      <!-- Every page needs the apps: without them, say so rather than show an empty Docket. -->
+      <!-- Every page needs the apps: without them, say so rather than show an empty Stripbay. -->
       <div v-if="apps.error.value && !apps.data.value" class="unreachable">
-        <StateMessage title="Could not load Docket" tone="error">
+        <StateMessage title="Could not load Stripbay" tone="error">
           {{ apps.error.value }}
           <button type="button" class="btn btn-sm" @click="apps.reload()">Retry</button>
         </StateMessage>

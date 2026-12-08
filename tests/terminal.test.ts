@@ -52,7 +52,7 @@ describe('terminal settings', () => {
     expect(terminalSettings(home, fakeTerminals()).chosen).toBe('ghostty');
   });
 
-  test('refuse a terminal this machine does not have, and choose none where Docket opens none', () => {
+  test('refuse a terminal this machine does not have, and choose none where Stripbay opens none', () => {
     expect(() => updateTerminalSettings(tempDir(), fakeTerminals(['terminal']), { chosen: 'ghostty' })).toThrow(
       'Ghostty is not installed on this machine',
     );
@@ -92,13 +92,13 @@ describe('open in terminal', () => {
 
   test('says why it opens nothing: the folder gone, no terminal, a session that did not work on the ticket', async () => {
     const launcher = fakeLauncher();
-    const gone = ticketWorkedOn('/tmp/docket-no-such-folder');
+    const gone = ticketWorkedOn('/tmp/stripbay-no-such-folder');
     await expect(openInTerminal(gone.store, fakeTerminals(), launcher, gone.id, 's1', notRunning)).rejects.toThrow(
-      'The folder the session "s1" worked in is gone: /tmp/docket-no-such-folder',
+      'The folder the session "s1" worked in is gone: /tmp/stripbay-no-such-folder',
     );
     const { store, id } = ticketWorkedOn();
     await expect(openInTerminal(store, null, launcher, id, 's1', notRunning)).rejects.toThrow(
-      'Docket opens no terminal on this machine',
+      'Stripbay opens no terminal on this machine',
     );
     await expect(openInTerminal(store, fakeTerminals(), launcher, id, 's2', notRunning)).rejects.toThrow(
       `No session s2 worked on ${id}`,

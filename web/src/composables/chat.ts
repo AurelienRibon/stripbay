@@ -26,7 +26,7 @@ import { attempt } from './toast';
 // the conversation, and streams the turn the agent works on, which this page follows while it is visible. It keeps
 // the conversations before, to pick one up again.
 
-const OPEN_KEY = 'docket-chat-open';
+const OPEN_KEY = 'stripbay-chat-open';
 const MOVES_SHOWN = 3;
 
 const state = shallowRef<ChatState | null>(null);

@@ -14,8 +14,8 @@ import {
 // keys, the model and the owner's keywords live in <home>/.env, next to the Anthropic key and out of the database
 // backups. They are read at each use, so a change applies at once.
 
-// Turns a recording into text, or throws a DocketError that says why it could not. The vocabulary lists words to
-// spell right: the names Docket knows that no dictionary does.
+// Turns a recording into text, or throws a StripbayError that says why it could not. The vocabulary lists words to
+// spell right: the names Stripbay knows that no dictionary does.
 export type Transcriber = (audio: File, vocabulary: string[]) => Promise<string>;
 
 // Fast, cheap and good at French.
@@ -25,7 +25,7 @@ const KEYS: Record<VoiceProvider, string> = { mistral: 'MISTRAL_API_KEY', openai
 const MODEL = 'TRANSCRIBE_MODEL';
 // Where the model was kept while only Mistral transcribed: still read, and dropped once a model is chosen again.
 const MISTRAL_MODEL = 'MISTRAL_TRANSCRIBE_MODEL';
-// The owner's keywords, on one line: `TRANSCRIBE_KEYWORDS=Docket, Voxtral, Claude Code`.
+// The owner's keywords, on one line: `TRANSCRIBE_KEYWORDS=Stripbay, Voxtral, Claude Code`.
 const KEYWORDS = 'TRANSCRIBE_KEYWORDS';
 const KEYWORD_SEPARATORS = /[,;\r\n]/;
 

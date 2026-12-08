@@ -1,7 +1,7 @@
 import { storeAttachments, type BytesAttachment } from './artifacts';
-import { DOCKET } from './context';
+import { STRIPBAY } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { failureDetail, recordJournal } from './docket-journal';
+import { failureDetail, recordJournal } from './stripbay-journal';
 import { insertEvent } from './events';
 import {
   ciNewsKey,
@@ -21,7 +21,7 @@ import {
 } from './pr-rules';
 import { prThreads } from './pr-threads';
 import {
-  docketMayMerge,
+  stripbayMayMerge,
   getPr,
   isReported,
   markClosed,
@@ -65,7 +65,7 @@ export interface PrHost {
 // The failed checks whose log is attached to a red CI: the first ones tell what broke.
 const LOGS_ATTACHED = 3;
 
-// Reads the pull requests again, then merges those Docket may merge and that are ready. One it cannot
+// Reads the pull requests again, then merges those Stripbay may merge and that are ready. One it cannot
 // merge is journaled on its tickets, once per reason, and retried at every sync. So are a red CI with the end
 // of its log, a conflict, a review with its threads and a comment, once each and whole: the agents watching the
 // tickets need no watch of their own on GitHub.
@@ -106,7 +106,7 @@ async function syncPr(store: Store, host: PrHost, url: string): Promise<void> {
   const failure = await host.merge(pr, snapshot).then(() => null, hostFailure);
   if (failure === null) return recordMerge(store, host, pr);
   writeTx(store, () => {
-    if (docketMayMerge(store, pr.url)) recordBlocker(store, pr, failure, 'problem'); // unless the approval was withdrawn meanwhile
+    if (stripbayMayMerge(store, pr.url)) recordBlocker(store, pr, failure, 'problem'); // unless the approval was withdrawn meanwhile
   });
 }
 
@@ -115,9 +115,9 @@ function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot, logs: Byt
   const wasMerged = getPr(store, pr.url)?.state === 'merged';
   savePrSnapshot(store, pr.url, snapshot, nowIso());
   journalNews(store, pr, snapshot, logs);
-  // Merged on GitHub without Docket, whether it may merge it or not: the agents of its tickets go on from there.
+  // Merged on GitHub without Stripbay, whether it may merge it or not: the agents of its tickets go on from there.
   if (snapshot.state === 'merged' && !wasMerged) journal(store, pr, mergedTitle(pr.number, snapshot.mergeCommit));
-  if (!docketMayMerge(store, pr.url)) {
+  if (!stripbayMayMerge(store, pr.url)) {
     setMergeBlocker(store, pr.url, null);
     return false;
   }
@@ -130,7 +130,7 @@ function recordSnapshot(store: Store, pr: PrRef, snapshot: PrSnapshot, logs: Byt
   return verdict.action === 'merge';
 }
 
-// Docket merged it: GitHub is read again for the commit the merge made. A merge whose read fails is journaled
+// Stripbay merged it: GitHub is read again for the commit the merge made. A merge whose read fails is journaled
 // all the same, without it.
 async function recordMerge(store: Store, host: PrHost, pr: PrRef): Promise<void> {
   const read = await host.view(pr).catch(() => null);
@@ -140,10 +140,10 @@ async function recordMerge(store: Store, host: PrHost, pr: PrRef): Promise<void>
   });
 }
 
-// A conflict Docket is about to flag as what keeps it from merging is not told twice.
+// A conflict Stripbay is about to flag as what keeps it from merging is not told twice.
 function journalNews(store: Store, pr: PrRef, snapshot: PrSnapshot, logs: BytesAttachment[]): void {
   const ci = ciNewsKey(snapshot.head);
-  const flagged = docketMayMerge(store, pr.url) ? conflictNewsKey(snapshot.head) : null;
+  const flagged = stripbayMayMerge(store, pr.url) ? conflictNewsKey(snapshot.head) : null;
   const news = prNews(pr, snapshot, prThreads(store, pr.url)).filter((item) => item.key !== flagged);
   const fresh = markReported(
     store,
@@ -163,8 +163,8 @@ function recordBlocker(store: Store, pr: PrRef, why: string, kind: JournalKind):
   if (setMergeBlocker(store, pr.url, why)) journal(store, pr, notMergedTitle(pr.number, why), { kind });
 }
 
-// On every ticket of the pull request: `docket claim` reports it to the agents listening on them. In Docket's
-// journal too, about the first of them: a problem when Docket could not do what it tried.
+// On every ticket of the pull request: `stripbay claim` reports it to the agents listening on them. In Stripbay's
+// journal too, about the first of them: a problem when Stripbay could not do what it tried.
 function journal(
   store: Store,
   pr: PrRef,
@@ -174,7 +174,7 @@ function journal(
   const at = nowIso();
   const links = getPr(store, pr.url)?.links ?? [];
   for (const { ticketId } of links) {
-    const eventId = insertEvent(store, ticketId, { kind: 'system', title, body }, DOCKET, at);
+    const eventId = insertEvent(store, ticketId, { kind: 'system', title, body }, STRIPBAY, at);
     storeAttachments(store, ticketId, eventId, files, at);
   }
   recordJournal(store, { source: 'prs', kind, title, detail: body, ticketId: links[0]?.ticketId }, at);

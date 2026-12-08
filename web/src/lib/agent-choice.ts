@@ -2,7 +2,7 @@ import { AGENT_EFFORTS, AGENT_MODELS, type AgentLaunch } from '../../../src/core
 
 // The model and effort chosen last to launch an agent: the launchers start from it, on any ticket.
 
-const STORAGE_KEY = 'docket-agent';
+const STORAGE_KEY = 'stripbay-agent';
 const DEFAULT: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
 
 // The default when there is none, or when it names a model or an effort that is gone.

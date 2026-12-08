@@ -74,13 +74,13 @@ function answer(asked: ReturnType<typeof splitPrompt>): string {
   const wrote = asked.text ? `\n\nYou wrote: "${asked.text}"` : '';
   return (
     `This is the demo: no real agent runs here, and nothing was changed.\n\n` +
-    `A real one reads ${seen}${files}, then works Docket for you with its CLI: ` +
+    `A real one reads ${seen}${files}, then works Stripbay for you with its CLI: ` +
     `schedule a ticket, add or sort a few, launch an agent.${wrote}`
   );
 }
 
 function reading(ticketId: string): JsonRecord {
-  return { command: `docket show ${ticketId}`, description: `Read ${ticketId}` };
+  return { command: `stripbay show ${ticketId}`, description: `Read ${ticketId}` };
 }
 
 function said(role: 'user' | 'assistant', content: string | JsonRecord[]): JsonRecord {

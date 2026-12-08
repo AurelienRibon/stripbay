@@ -4,9 +4,9 @@ import { getEvent } from './events';
 import { addEntry } from './journal';
 import type { TicketEvent } from './types';
 
-// A call the auto mode of Claude Code refuses to an agent becomes a request on its ticket, made by Docket for the
+// A call the auto mode of Claude Code refuses to an agent becomes a request on its ticket, made by Stripbay for the
 // agent: the owner allows or refuses it there. Allowed, the same call goes through when the session makes it
-// again, while its ticket is open. Docket hears of the calls from the hooks of the sessions it launches
+// again, while its ticket is open. Stripbay hears of the calls from the hooks of the sessions it launches
 // (claude/hooks.ts). Each request waits for a language model to tell the owner what the call does (explain.ts).
 
 // A tool call of a session, as Claude Code describes it to a hook.

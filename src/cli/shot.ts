@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { takeShot } from '../shot/capture';
 import { arg, expectPositionals, parseCommand } from './args';
 
 const DEFAULT_WAIT_MS = 1000;
 
-// docket shot <url> <out.png> [--size WxH] [--full] [--dark] [--wait <ms>]
+// stripbay shot <url> <out.png> [--size WxH] [--full] [--dark] [--wait <ms>]
 export async function shot(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, {
     size: { type: 'string', default: '1440x900' },
@@ -38,12 +38,12 @@ function parseSize(size: string): { width: number; height: number } {
   const match = /^(\d+)x(\d+)$/.exec(size);
   const width = Number(match?.[1]);
   const height = Number(match?.[2]);
-  if (!match || width < 1 || height < 1) throw new DocketError('invalid', `Invalid --size "${size}", expected WxH`);
+  if (!match || width < 1 || height < 1) throw new StripbayError('invalid', `Invalid --size "${size}", expected WxH`);
   return { width, height };
 }
 
 function parseWait(wait: string): number {
   const ms = Number(wait);
-  if (!Number.isInteger(ms) || ms < 0) throw new DocketError('invalid', `Invalid --wait "${wait}", expected ms`);
+  if (!Number.isInteger(ms) || ms < 0) throw new StripbayError('invalid', `Invalid --wait "${wait}", expected ms`);
   return ms;
 }

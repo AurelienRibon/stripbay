@@ -5,7 +5,7 @@ import { request } from 'node:http';
 import { updateApp } from '../src/core/apps';
 import { USER } from '../src/core/context';
 import { nowIso, openStore, writeTx, type Store } from '../src/core/db';
-import { listJournal, recordJournal } from '../src/core/docket-journal';
+import { listJournal, recordJournal } from '../src/core/stripbay-journal';
 import type { CallExplainer } from '../src/core/explain';
 import { addEntry } from '../src/core/journal';
 import { linkPr } from '../src/core/prs';
@@ -230,7 +230,7 @@ describe('HTTP API', () => {
     const rewritten = await waitForTicket(id, (ticket) => ticket.title !== written);
     expect(rewritten).toMatchObject({ title: 'Short title', type: 'feature', priority: 'high' });
     expect(rewritten.body).toBe(`About STORM, a feature, by agent: ${written}`);
-    expect(rewritten.events.at(-1)).toMatchObject({ kind: 'system', author: 'docket', body: written });
+    expect(rewritten.events.at(-1)).toMatchObject({ kind: 'system', author: 'stripbay', body: written });
   }, 15_000);
 
   test('lists a new ticket as rewriting until the model answers', async () => {
@@ -464,7 +464,7 @@ describe('HTTP API', () => {
     handOver(second.id, next, 's1');
     await api('PATCH', `/api/tickets/${second.id}`, { status: 'done' });
     const done = await waitForTicket(second.id, (ticket) => ticket.prs[0]?.state === 'merged');
-    expect(done.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #32 merged as 9d1e5b7', body: next });
+    expect(done.events.at(-1)).toMatchObject({ author: 'stripbay', title: 'PR #32 merged as 9d1e5b7', body: next });
 
     const followed = 'https://github.com/acme/storm/pull/35';
     prHost.set(followed, {});
@@ -514,7 +514,7 @@ describe('HTTP API', () => {
     await api('PATCH', `/api/tickets/${id}`, { status: 'dropped' });
     const closed = await waitForTicket(id, (ticket) => ticket.prs[0]?.state === 'closed');
     expect(closed.status).toBe('dropped');
-    expect(closed.events.at(-1)).toMatchObject({ author: 'docket', title: 'PR #33 closed', body: url });
+    expect(closed.events.at(-1)).toMatchObject({ author: 'stripbay', title: 'PR #33 closed', body: url });
     expect(prHost.closes).toEqual([url]);
   }, 30_000);
 
@@ -583,7 +583,7 @@ describe('HTTP API', () => {
       body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
     });
     expect(refused.status).toBe(400);
-    expect(journalOf(id)).toHaveLength(2); // Docket's own refusal is the owner's to read, no news for the journal
+    expect(journalOf(id)).toHaveLength(2); // Stripbay's own refusal is the owner's to read, no news for the journal
   });
 
   test('launches the agent chosen with a new ticket once it is rewritten, or says why it could not', async () => {
@@ -602,7 +602,7 @@ describe('HTTP API', () => {
     const failed = await waitForTicket(failing.id, (ticket) => ticket.pendingAgent === null);
     launcher.error = null;
     expect(failed.status).toBe('todo');
-    expect(failed.events.at(-1)).toMatchObject({ author: 'docket', body: 'Workspace not trusted' });
+    expect(failed.events.at(-1)).toMatchObject({ author: 'stripbay', body: 'Workspace not trusted' });
 
     const bad = await fetch(`${base}/api/tickets`, {
       method: 'POST',
@@ -611,7 +611,7 @@ describe('HTTP API', () => {
     expect(bad.status).toBe(400);
   });
 
-  test('launches the agent of a scheduled ticket at its time, by Docket', async () => {
+  test('launches the agent of a scheduled ticket at its time, by Stripbay', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const agent = { model: 'claude-haiku-5-5', effort: 'low' };
     const { id } = await api<TicketDetail>('POST', '/api/tickets', {
@@ -626,7 +626,7 @@ describe('HTTP API', () => {
     const launched = await waitForTicket(id, (ticket) => ticket.status === 'doing');
     expect(launched).toMatchObject({ startAt: null, pendingAgent: null });
     expect(launched.events.find((event) => event.title.startsWith('Agent launched'))).toMatchObject({
-      author: 'docket',
+      author: 'stripbay',
       title: 'Agent launched by its schedule: Haiku 5.5, low effort',
       body: '',
     });
@@ -735,7 +735,10 @@ describe('HTTP API', () => {
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const resumed = await api<TicketDetail>('POST', `/api/tickets/${id}/sessions/${sessionId}/resume`);
     expect(resumed.events.at(-1)?.title).toBe(`Agent resumed: ${sessionId}`);
-    expect(launcher.resumed.at(-1)).toMatchObject({ sessionId, prompt: expect.stringContaining(`docket claim ${id}`) });
+    expect(launcher.resumed.at(-1)).toMatchObject({
+      sessionId,
+      prompt: expect.stringContaining(`stripbay claim ${id}`),
+    });
     expect((await fetch(`${base}/api/tickets/${id}/sessions/other/resume`, { method: 'POST' })).status).toBe(404);
     expect(journalOf(id)[0]?.title).toBe(`Agent resumed on ${id}`);
   });
@@ -815,11 +818,14 @@ describe('HTTP API', () => {
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
     const resumed = await waitForTicket(id, (ticket) => ticket.events.at(-1)?.title === 'Fixing PR #34: conflict');
     expect(resumed.events.slice(-3).map(({ author, title }) => [author, title])).toEqual([
-      ['docket', 'PR #34 not merged: conflict'],
-      ['docket', `Agent resumed: ${sessionId}`],
+      ['stripbay', 'PR #34 not merged: conflict'],
+      ['stripbay', `Agent resumed: ${sessionId}`],
       ['agent', 'Fixing PR #34: conflict'],
     ]);
-    expect(launcher.resumed.at(-1)).toMatchObject({ sessionId, prompt: expect.stringContaining(`docket claim ${id}`) });
+    expect(launcher.resumed.at(-1)).toMatchObject({
+      sessionId,
+      prompt: expect.stringContaining(`stripbay claim ${id}`),
+    });
     const count = launcher.resumed.length;
     await api('POST', `/api/tickets/${id}/prs/refresh`);
     expect(launcher.resumed).toHaveLength(count);
@@ -881,7 +887,11 @@ describe('HTTP API', () => {
     expect(html.headers.get('content-security-policy')).toBe('sandbox allow-scripts allow-popups');
     expect(html.headers.get('content-type')).toStartWith('text/html');
 
-    for (const path of [`/artifacts/${id}/..%2F..%2Fdocket.db`, '/artifacts/..%2F/docket.db', `/artifacts/${id}/.x`]) {
+    for (const path of [
+      `/artifacts/${id}/..%2F..%2Fstripbay.db`,
+      '/artifacts/..%2F/stripbay.db',
+      `/artifacts/${id}/.x`,
+    ]) {
       expect((await fetch(`${base}${path}`)).status).toBe(404);
     }
   });
@@ -925,7 +935,7 @@ describe('HTTP API', () => {
     const copy = await fetch(`${base}${pin.url}`);
     expect(copy.headers.get('content-security-policy')).toBe('sandbox allow-scripts allow-popups');
     expect(await copy.text()).toBe('<script>1</script>');
-    for (const path of ['/pins/storm/..%2F..%2Fdocket.db', '/pins/..%2F/docket.db', '/pins/storm/.x']) {
+    for (const path of ['/pins/storm/..%2F..%2Fstripbay.db', '/pins/..%2F/stripbay.db', '/pins/storm/.x']) {
       expect((await fetch(`${base}${path}`)).status).toBe(404);
     }
 
@@ -1002,7 +1012,7 @@ describe('HTTP API', () => {
     expect(await api('GET', '/api/update')).toBeNull();
   });
 
-  test('tells Docket.app which process it is and where it stands with main', async () => {
+  test('tells Stripbay.app which process it is and where it stands with main', async () => {
     expect(await api('GET', '/api/health')).toMatchObject({ ok: true, pid: process.pid, update: null });
   });
 
@@ -1117,15 +1127,15 @@ async function readUntil(stream: ReadableStream<Uint8Array>, marker: string | Re
   return text;
 }
 
-// An agent links the pull request it works in to the ticket, then hands the ticket over: what `docket pr` and
-// `docket done` write, run as runCli runs them.
+// An agent links the pull request it works in to the ticket, then hands the ticket over: what `stripbay pr` and
+// `stripbay done` write, run as runCli runs them.
 function handOver(id: string, url: string, sessionId: string | undefined): void {
   const caller = sessionId === undefined ? USER : { ...agent(sessionId), cwd: realpathSync(store.home) };
   writeTx(cli, () => linkPr(cli, id, url, caller, nowIso()));
   addEntry(cli, id, { kind: 'summary', title: 'Shipped' }, caller);
 }
 
-// What Docket's journal says of a ticket, the latest first.
+// What Stripbay's journal says of a ticket, the latest first.
 function journalOf(ticketId: string): { kind: string; title: string; detail: string }[] {
   return listJournal(store, { limit: 500 })
     .filter((entry) => entry.ticketId === ticketId)

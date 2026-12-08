@@ -8,7 +8,7 @@ const MAX_SLUG_LENGTH = 40;
 export type BranchNamer = (ticket: Pick<Ticket, 'title' | 'body'>) => Promise<string | null>;
 
 // The branch, and worktree, of an agent launched on the ticket: its id then what it is about, so that it reads
-// on GitHub (dock-40-readable-branch-names). The words come from the rewrite or the namer, else from the title.
+// on GitHub (bay-40-readable-branch-names). The words come from the rewrite or the namer, else from the title.
 export function branchName(ticket: Pick<Ticket, 'id' | 'title' | 'slug'>): string {
   const id = ticket.id.toLowerCase();
   const words = ticket.slug ?? slugify(ticket.title);

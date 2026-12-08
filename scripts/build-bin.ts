@@ -7,8 +7,8 @@ import { compileCommand } from '../src/desktop/app';
 import { ROOT } from '../src/server/spawn';
 import { run } from '../src/update/run';
 
-// Docket as one executable for macOS on Apple Silicon: `bun run build:bin [--out <file>]`, by default
-// build/docket-darwin-arm64. It carries the UI built, Docket.app compiled and the skill: copied alone on a Mac,
+// Stripbay as one executable for macOS on Apple Silicon: `bun run build:bin [--out <file>]`, by default
+// build/stripbay-darwin-arm64. It carries the UI built, Stripbay.app compiled and the skill: copied alone on a Mac,
 // it runs the CLI and the server. Everything it is made of is built aside: web/dist, the UI the sources serve,
 // stays as it is.
 
@@ -16,8 +16,8 @@ const BUN = process.execPath;
 const WEB = join(ROOT, 'web');
 
 const { values } = parseArgs({ options: { out: { type: 'string' } } });
-const out = values.out ?? join(ROOT, 'build', 'docket-darwin-arm64');
-const work = mkdtempSync(join(tmpdir(), 'docket-bin-'));
+const out = values.out ?? join(ROOT, 'build', 'stripbay-darwin-arm64');
+const work = mkdtempSync(join(tmpdir(), 'stripbay-bin-'));
 try {
   await buildBinary(out, work);
 } finally {
@@ -30,12 +30,12 @@ async function buildBinary(out: string, work: string): Promise<void> {
   await run([BUN, 'install', '--frozen-lockfile'], WEB);
   const web = join(work, 'web');
   await run([BUN, '--bun', 'run', 'build', '--outDir', web, '--emptyOutDir'], WEB);
-  const desktopApp = join(work, 'docket-app');
+  const desktopApp = join(work, 'stripbay-app');
   await run(compileCommand(desktopApp), work);
   const entry = join(work, 'entry.ts');
   writeFileSync(entry, entrySource(await commitOf(ROOT), web, webFiles(web), desktopApp));
   mkdirSync(dirname(out), { recursive: true });
-  // Docket runs in the folders of other projects: their .env and bunfig.toml are none of its business.
+  // Stripbay runs in the folders of other projects: their .env and bunfig.toml are none of its business.
   const flags = ['--target=bun-darwin-arm64', '--no-compile-autoload-dotenv', '--no-compile-autoload-bunfig'];
   await run([BUN, 'build', '--compile', ...flags, entry, '--outfile', out], ROOT);
   // Bun appends what the binary carries after the linker signed it: signed again, or macOS sees modified code.

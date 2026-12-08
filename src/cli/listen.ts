@@ -1,4 +1,4 @@
-import { docketPort } from '../core/config';
+import { stripbayPort } from '../core/config';
 import type { AgentCaller } from '../core/context';
 import { dataVersion, type Store } from '../core/db';
 import { lastEventAt } from '../core/events';
@@ -21,7 +21,7 @@ const CALM_MS = 10 * 60_000;
 // killed: the claim ends before that, and says what comes next.
 export const LIFE_MS = 29 * 60_000;
 // An approved ticket may still get a word from the owner (deploy it, check it runs): listening goes on until
-// nothing happened on it, and its session sat idle, for this long. Longer than the rest after which Docket
+// nothing happened on it, and its session sat idle, for this long. Longer than the rest after which Stripbay
 // removes a session it launched (REST_MS, launched.ts): that one goes first and its claim with it, rather than
 // the claim ending and waking the agent up for a turn about nothing.
 export const AFTERWORD_MS = 15 * 60_000;
@@ -65,8 +65,8 @@ export interface Listening {
   timeoutMs: number | null;
 }
 
-// The second half of `docket claim` for an agent: stays open and prints what the owner does on the tickets,
-// and what Docket journals of their pull requests, as it comes. Each batch is printed at once, so a monitor
+// The second half of `stripbay claim` for an agent: stays open and prints what the owner does on the tickets,
+// and what Stripbay journals of their pull requests, as it comes. Each batch is printed at once, so a monitor
 // delivers it as one notification. What was printed is remembered for the session: a claim started again
 // repeats nothing, and the owner sees his words reached it. His words reach a session sitting in the background as
 // his own message instead: the server stops it, this claim with it, and resumes it with them.
@@ -233,18 +233,18 @@ function lastActivity(store: Store, ids: string[], since: string): number {
 }
 
 function takenOverLine(ids: string[]): string {
-  return `${ids.join(', ')} taken over by another session: stop working on it, leave it out of your next docket claim.`;
+  return `${ids.join(', ')} taken over by another session: stop working on it, leave it out of your next stripbay claim.`;
 }
 
 function quietLine(ids: string[]): string {
   return (
     `Nothing happens on ${ids.join(', ')}, waiting for the owner: listening stops here. ` +
-    'Do not start docket claim again until you have work to do on a ticket: the owner resumes you from it.'
+    'Do not start stripbay claim again until you have work to do on a ticket: the owner resumes you from it.'
   );
 }
 
 function againLine(ids: string[]): string {
-  return `Not over: start docket claim ${ids.join(' ')} again with the Monitor tool, without commenting. Nothing is repeated.`;
+  return `Not over: start stripbay claim ${ids.join(' ')} again with the Monitor tool, without commenting. Nothing is repeated.`;
 }
 
 // Asks the server to bring the owner's words to the session as his own message: it stops the session, this claim
@@ -253,7 +253,7 @@ async function bringWords(ticketId: string, sessionId: string): Promise<boolean>
   const path = `/api/tickets/${encodeURIComponent(ticketId)}/sessions/${encodeURIComponent(sessionId)}/words`;
   try {
     const signal = AbortSignal.timeout(BRING_TIMEOUT_MS);
-    return (await fetch(`http://127.0.0.1:${docketPort()}${path}`, { method: 'POST', signal })).ok;
+    return (await fetch(`http://127.0.0.1:${stripbayPort()}${path}`, { method: 'POST', signal })).ok;
   } catch {
     return false;
   }

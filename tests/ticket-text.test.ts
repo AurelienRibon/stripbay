@@ -23,7 +23,7 @@ const REWRITE: TicketRewrite = {
 };
 
 function everyEvent(id: string): string {
-  return `every event, status and tag changes too: docket show ${id} --events all`;
+  return `every event, status and tag changes too: stripbay show ${id} --events all`;
 }
 
 function timelineOf(store: Store, id: string, events: number | 'all' = DEFAULT_EVENTS): string[] {
@@ -38,7 +38,7 @@ function said(lines: string[]): string[] {
 }
 
 describe('ticket text', () => {
-  test('tells an agent what people wrote, without the events Docket records', async () => {
+  test('tells an agent what people wrote, without the events Stripbay records', async () => {
     const store = testStore();
     updateApp(store, 'storm', { paths: [tempDir()] });
     const launcher = fakeLauncher();
@@ -106,7 +106,7 @@ describe('ticket text', () => {
     expect(said(timelineOf(store, typed.id, 'all')).slice(-4)).toEqual([
       'system (user) Rewritten by a language model from the line typed',
       'chart glitches when switching tabs on phone',
-      'system (docket) Tags: none → charts',
+      'system (stripbay) Tags: none → charts',
       'Picked by a language model from the ticket as written',
     ]);
   });

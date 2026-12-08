@@ -1,10 +1,10 @@
-import { journalSignature, listJournal } from '../core/docket-journal';
+import { journalSignature, listJournal } from '../core/stripbay-journal';
 import type { Store } from '../core/db';
 import type { JournalPage } from '../core/types';
 import type { ChangeHub } from './changes';
 import { guarded, json, type ServerContext } from './http';
 
-// The entries the Journal page shows at most, the latest. `docket journal` reads them all.
+// The entries the Journal page shows at most, the latest. `stripbay journal` reads them all.
 const PAGE_ENTRIES = 500;
 
 export function journalRoutes(ctx: ServerContext) {

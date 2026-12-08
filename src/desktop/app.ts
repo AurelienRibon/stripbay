@@ -6,17 +6,17 @@ import { serverCommand, serverLog } from '../server/spawn';
 import { plistXml } from '../service/plist';
 import { run } from '../update/run';
 
-// Docket.app: Docket in the menu bar, where it keeps its server running, in a window of its own on the UI of that
-// server, and the notifications of macOS under Docket's name and icon. Built again when its executable changes:
-// the binary carries it compiled, the sources compile it with the Xcode command line tools. The owner's Docket
-// installs it in ~/Applications, where Spotlight and Launchpad find it; another Docket home (a demo, a preview)
+// Stripbay.app: Stripbay in the menu bar, where it keeps its server running, in a window of its own on the UI of that
+// server, and the notifications of macOS under Stripbay's name and icon. Built again when its executable changes:
+// the binary carries it compiled, the sources compile it with the Xcode command line tools. The owner's Stripbay
+// installs it in ~/Applications, where Spotlight and Launchpad find it; another Stripbay home (a demo, a preview)
 // keeps its own inside the home, under an identifier of its own. macOS only lets an app it has indexed notify:
 // not under /tmp.
 
 const SOURCES = ['main.swift', 'host.swift', 'server.swift', 'menubar.swift', 'window.swift', 'notifier.swift'].map(
   (file) => join(import.meta.dir, file),
 );
-const EXECUTABLE = 'Docket';
+const EXECUTABLE = 'Stripbay';
 const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
@@ -35,7 +35,7 @@ export interface HostedServer {
   log: string; // stdout and stderr
 }
 
-// Builds Docket.app when missing or stale, for the server on this port, and returns its executable. Throws when
+// Builds Stripbay.app when missing or stale, for the server on this port, and returns its executable. Throws when
 // it cannot be built.
 export async function installDesktopApp(home: string, port: number): Promise<string> {
   const place = appPlace(home);
@@ -51,20 +51,24 @@ export async function installDesktopApp(home: string, port: number): Promise<str
   return executable;
 }
 
-// The installed Docket.app of this home, for `docket open`. Null when it is not built.
+// The installed Stripbay.app of this home, for `stripbay open`. Null when it is not built.
 export function installedApp(home: string): string | null {
   const { bundle } = appPlace(home);
   return existsSync(join(bundle, 'Contents', 'MacOS', EXECUTABLE)) ? bundle : null;
 }
 
 export function appPlace(home: string): AppPlace {
-  if (home === join(homedir(), '.docket')) {
-    // The identifier macOS knows Docket's notifications by: the owner keeps his notification settings.
-    return { bundle: join(homedir(), 'Applications', 'Docket.app'), identifier: 'dev.docket.notifier', name: 'Docket' };
+  if (home === join(homedir(), '.stripbay')) {
+    // The identifier macOS knows Stripbay's notifications by: the owner keeps his notification settings.
+    return {
+      bundle: join(homedir(), 'Applications', 'Stripbay.app'),
+      identifier: 'dev.stripbay.notifier',
+      name: 'Stripbay',
+    };
   }
   const suffix = new Bun.CryptoHasher('sha256').update(home).digest('hex').slice(0, 8);
-  const identifier = `dev.docket.notifier.${suffix}`;
-  return { bundle: join(home, 'Docket.app'), identifier, name: `Docket (${basename(home)})` };
+  const identifier = `dev.stripbay.notifier.${suffix}`;
+  return { bundle: join(home, 'Stripbay.app'), identifier, name: `Stripbay (${basename(home)})` };
 }
 
 // What the app was built from, written once it is whole: a running app that reads another one starts again.
@@ -78,9 +82,9 @@ export function appStamp(home: string): string {
 export function hostedServer(home: string, port: number): HostedServer {
   const { argv, cwd } = serverCommand(home);
   const kept = Object.entries(process.env).flatMap(([name, value]): [string, string][] =>
-    value !== undefined && (name.startsWith('DOCKET_') || name === 'CLAUDE_CONFIG_DIR') ? [[name, value]] : [],
+    value !== undefined && (name.startsWith('STRIPBAY_') || name === 'CLAUDE_CONFIG_DIR') ? [[name, value]] : [],
   );
-  const environment = { ...Object.fromEntries(kept), DOCKET_HOME: home, DOCKET_PORT: String(port) };
+  const environment = { ...Object.fromEntries(kept), STRIPBAY_HOME: home, STRIPBAY_PORT: String(port) };
   return {
     url: `http://localhost:${port}`,
     command: argv,
@@ -90,7 +94,7 @@ export function hostedServer(home: string, port: number): HostedServer {
   };
 }
 
-// The command that compiles the executable of Docket.app, here or for the binary to carry it.
+// The command that compiles the executable of Stripbay.app, here or for the binary to carry it.
 export function compileCommand(executable: string): string[] {
   return ['swiftc', '-O', '-swift-version', '5', ...SOURCES, '-o', executable];
 }
@@ -107,9 +111,9 @@ export function infoPlist(place: AppPlace, server: HostedServer, stamp: string):
     CFBundlePackageType: 'APPL',
     CFBundleShortVersionString: '1.0',
     CFBundleVersion: '1',
-    NSMicrophoneUsageDescription: 'Docket listens to your voice while you dictate a ticket.',
-    DocketServer: { ...server },
-    DocketAppStamp: stamp,
+    NSMicrophoneUsageDescription: 'Stripbay listens to your voice while you dictate a ticket.',
+    StripbayServer: { ...server },
+    StripbayAppStamp: stamp,
     LSUIElement: true,
   });
 }
@@ -125,11 +129,11 @@ async function build(bundle: string, executable: string, plist: string): Promise
   await run([LSREGISTER, '-f', bundle], bundle);
 }
 
-// A Docket.app left in <home>/notifier shares the identifier: a click on a notification could launch it.
+// A Stripbay.app left in <home>/notifier shares the identifier: a click on a notification could launch it.
 async function removeFormerApp(home: string): Promise<void> {
   const former = join(home, 'notifier');
   if (!existsSync(former)) return;
-  const bundle = join(former, 'Docket.app');
+  const bundle = join(former, 'Stripbay.app');
   if (existsSync(bundle)) await run([LSREGISTER, '-u', bundle], former).catch(() => {});
   rmSync(former, { recursive: true, force: true });
 }

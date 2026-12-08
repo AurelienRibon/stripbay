@@ -9,15 +9,17 @@ import LevelSlider, { type Level } from './LevelSlider.vue';
 import PriorityIcon from './PriorityIcon.vue';
 import TypeIcon from './TypeIcon.vue';
 
-// The type and the priority of the ticket being added, left to Docket (null) unless set: one quiet button beside
-// the mic, its card holds both. The button shows the icons of what is set, the sparkle while all is left to Docket.
+// The type and the priority of the ticket being added, left to Stripbay (null) unless set: one quiet button beside
+// the mic, its card holds both. The button shows the icons of what is set, the sparkle while all is left to Stripbay.
 const type = defineModel<TicketType | null>('type', { required: true });
 const priority = defineModel<Priority | null>('priority', { required: true });
 
 const auto = computed(() => !type.value && !priority.value);
 const title = computed(() => {
-  const typeName = type.value ? TYPE_META[type.value].label : 'Type picked by Docket';
-  const priorityName = priority.value ? `${PRIORITY_META[priority.value].label} priority` : 'priority picked by Docket';
+  const typeName = type.value ? TYPE_META[type.value].label : 'Type picked by Stripbay';
+  const priorityName = priority.value
+    ? `${PRIORITY_META[priority.value].label} priority`
+    : 'priority picked by Stripbay';
   return `${typeName}, ${priorityName}`;
 });
 </script>
@@ -77,7 +79,7 @@ const title = computed(() => {
 </template>
 
 <script lang="ts">
-const AUTO_TIP = 'Left to Docket, which picks it from the text';
+const AUTO_TIP = 'Left to Stripbay, which picks it from the text';
 
 const PRIORITY_COLORS: Record<Priority, string> = {
   low: 'var(--ink-3)',
@@ -162,7 +164,7 @@ const PRIORITY_LEVELS: Level<Priority>[] = PRIORITIES.toReversed().map((value) =
   background: var(--surface-2);
 }
 
-/* Off to the side of the field: pressed while Docket picks the value, a click hands it back to Docket. */
+/* Off to the side of the field: pressed while Stripbay picks the value, a click hands it back to Stripbay. */
 .auto {
   display: inline-flex;
   align-items: center;

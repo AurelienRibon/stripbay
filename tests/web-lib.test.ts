@@ -99,7 +99,7 @@ describe('the session a word of the owner wakes up', () => {
     expect(sessionToWake({ status: 'review', sessions: [deaf] })).toBe(deaf);
   });
 
-  test('is none when an agent listens already, or when Docket cannot resume the last one', () => {
+  test('is none when an agent listens already, or when Stripbay cannot resume the last one', () => {
     expect(sessionToWake({ status: 'review', sessions: [] })).toBeNull();
     expect(sessionToWake({ status: 'review', sessions: [last, { ...older, listening: true }] })).toBeNull();
     expect(sessionToWake({ status: 'dropped', sessions: [last] })).toBeNull();
@@ -128,7 +128,7 @@ describe('merge progress', () => {
     expect(ticketMergeProgress(at('doing'), { ...STORM, manualMerge: true })).toBeNull();
   });
 
-  test('approving has Docket merge the open pull requests, none in an app merged by hand', () => {
+  test('approving has Stripbay merge the open pull requests, none in an app merged by hand', () => {
     const open: PullRequest = { ...approvedPr('', null), mergeBlocker: null };
     expect(mergesOnApproval({ prs: [open] }, STORM)).toBe(true);
     expect(mergesOnApproval({ prs: [open] }, undefined)).toBe(true);

@@ -10,7 +10,7 @@ export const doctor = useResource(fetchDoctor);
 // What the owner has to fix, the blocking problems first.
 export const machineProblems = computed(() => problemsOf(doctor.data.value ?? null));
 
-// The link to Settings calls while a problem is left: red when one blocks Docket, amber otherwise.
+// The link to Settings calls while a problem is left: red when one blocks Stripbay, amber otherwise.
 export interface SettingsCall {
   tone: 'red' | 'amber';
   line: string;

@@ -29,7 +29,7 @@ import ThemeSwitch from './ThemeSwitch.vue';
 import UpdateNotice from './UpdateNotice.vue';
 
 const route = useRoute();
-// A problem of the machine first: it may stop Docket, a missing key only leaves new tickets as typed.
+// A problem of the machine first: it may stop Stripbay, a missing key only leaves new tickets as typed.
 const settingsCall = computed(
   (): SettingsCall | null =>
     machineCall.value ??
@@ -51,7 +51,7 @@ const litApp = computed(() =>
   <aside class="sidebar">
     <div class="brand">
       <BrandMark />
-      <span>Docket</span>
+      <span>Stripbay</span>
     </div>
 
     <SearchBox />

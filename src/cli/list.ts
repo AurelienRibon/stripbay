@@ -7,7 +7,7 @@ import { parseEnum } from '../core/validate';
 import { expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { formatTicketList, toJson } from './format';
 
-// docket list [app] [-t type] [-s status,...] [--tag t] [--search q] [--all]
+// stripbay list [app] [-t type] [-s status,...] [--tag t] [--search q] [--all]
 export function list(args: string[]): string {
   const { values, positionals } = parseCommand(args, {
     type: { type: 'string', short: 't' },

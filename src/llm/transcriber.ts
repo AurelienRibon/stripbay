@@ -1,4 +1,4 @@
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { VOICE_MODEL_PROVIDERS, VOICE_PROVIDER_NAMES, type VoiceProvider } from '../core/types';
 import { isRecord } from '../core/validate';
 import { voiceApiKey, voiceModel, type Transcriber } from '../core/voice';
@@ -19,15 +19,16 @@ export function voiceTranscriber(home: string, baseUrls = BASE_URLS): Transcribe
     const provider = VOICE_MODEL_PROVIDERS[model];
     const name = VOICE_PROVIDER_NAMES[provider];
     const apiKey = voiceApiKey(home, provider);
-    if (!apiKey) throw new DocketError('invalid', `Add your ${name} API key in Settings to dictate`);
+    if (!apiKey) throw new StripbayError('invalid', `Add your ${name} API key in Settings to dictate`);
     const form = new FormData();
     form.set('model', model);
     form.set('file', audio);
     appendVocabulary(form, provider, vocabulary);
     const response = await post(`${baseUrls[provider]}/v1/audio/transcriptions`, apiKey, form, name);
-    if (!response.ok) throw new DocketError('failed', await refusal(response, name));
+    if (!response.ok) throw new StripbayError('failed', await refusal(response, name));
     const data: unknown = await response.json();
-    if (!isRecord(data) || typeof data.text !== 'string') throw new DocketError('failed', `${name} sent no text back`);
+    if (!isRecord(data) || typeof data.text !== 'string')
+      throw new StripbayError('failed', `${name} sent no text back`);
     return data.text.trim();
   };
 }
@@ -48,9 +49,9 @@ async function post(url: string, apiKey: string, form: FormData, name: string): 
     return await fetch(url, { method: 'POST', headers, body: form, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError') {
-      throw new DocketError('failed', `${name} did not answer in time`);
+      throw new StripbayError('failed', `${name} did not answer in time`);
     }
-    throw new DocketError('failed', `${name} is not reachable: ${error instanceof Error ? error.message : error}`);
+    throw new StripbayError('failed', `${name} is not reachable: ${error instanceof Error ? error.message : error}`);
   }
 }
 

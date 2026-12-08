@@ -17,7 +17,7 @@ export async function postWritten(ticketId: string, words: WrittenComment | null
 }
 
 // A journal entry has a one-line title and an optional markdown body. A comment typed in the UI is
-// free markdown: its first line becomes the title, the rest the body, so `docket show` reads well.
+// free markdown: its first line becomes the title, the rest the body, so `stripbay show` reads well.
 export function commentEntry(text: string, files: File[]): NewEntry {
   const { title, body } = splitTitle(text);
   return { kind: 'comment', title: title || attachedTitle(files), body };

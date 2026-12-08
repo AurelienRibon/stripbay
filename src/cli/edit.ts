@@ -1,7 +1,7 @@
 import { checkNotHeld } from '../core/claim';
 import { actsForOwner, readCaller, type Caller } from '../core/context';
 import { openStore, type Store } from '../core/db';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { readLiveSessions } from '../core/live';
 import { moveTicket } from '../core/move';
 import { scheduledAgent, scheduleLabel, scheduleTicket, unscheduleTicket } from '../core/schedule';
@@ -19,7 +19,7 @@ import { parseEnum } from '../core/validate';
 import { setWaiting, stopWaiting } from '../core/waiting';
 import { arg, BODY_OPTIONS, expectPositionals, parseCommand, readBody } from './args';
 
-// docket edit <id> [--title] [--body|--body-file] [-t] [-p] [--tag]... [--branch] [--start-at <time>|none]
+// stripbay edit <id> [--title] [--body|--body-file] [-t] [-p] [--tag]... [--branch] [--start-at <time>|none]
 //   [--waiting "<reason>"|none]
 export async function edit(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, {
@@ -48,7 +48,7 @@ export async function edit(args: string[]): Promise<string> {
     ...(startAt === undefined ? [] : ['start-at']),
     ...(waiting === undefined ? [] : ['waiting']),
   ];
-  if (!fields.length) throw new DocketError('invalid', 'Nothing to edit, see "docket help edit"');
+  if (!fields.length) throw new StripbayError('invalid', 'Nothing to edit, see "stripbay help edit"');
   const store = openStore();
   const caller = readCaller();
   const ticket = getTicket(store, arg(positionals, 0));
@@ -82,7 +82,7 @@ function setAside(store: Store, ticket: Ticket, reason: string, caller: Caller):
   return `${ticket.id} waits on someone else: ${waiting?.reason}`;
 }
 
-// docket status <id> <status> [--note <text>]
+// stripbay status <id> <status> [--note <text>]
 export function status(args: string[]): string {
   const { values, positionals } = parseCommand(args, { note: { type: 'string' } });
   expectPositionals('status', positionals, 2, 2);
@@ -98,7 +98,7 @@ export function status(args: string[]): string {
   return `${after.id}: ${before.status} → ${after.status}`;
 }
 
-// docket move <id> <app>
+// stripbay move <id> <app>
 export function move(args: string[]): string {
   const { positionals } = parseCommand(args, {});
   expectPositionals('move', positionals, 2, 2);
@@ -108,21 +108,21 @@ export function move(args: string[]): string {
   return `Moved ${from} to ${moved.app}: it is ${moved.id} now`;
 }
 
-// docket rm <id> --yes
+// stripbay rm <id> --yes
 export function rm(args: string[]): string {
   const { values, positionals } = parseCommand(args, { yes: { type: 'boolean' } });
   expectPositionals('rm', positionals, 1, 1);
-  if (!values.yes) throw new DocketError('invalid', 'Deleting is permanent: add --yes to confirm');
+  if (!values.yes) throw new StripbayError('invalid', 'Deleting is permanent: add --yes to confirm');
   const store = openStore();
   const ticket = getTicket(store, arg(positionals, 0));
   deleteTicket(store, ticket.id);
   return `Deleted ${ticket.id}`;
 }
 
-// Approving a ticket has Docket merge its pull requests: the owner does it himself, from the ticket. The agent of
+// Approving a ticket has Stripbay merge its pull requests: the owner does it himself, from the ticket. The agent of
 // the chat writes in his name, and reads what anyone wrote on the tickets: it may not.
 function checkNotApproving(target: TicketStatus): void {
   if (target === 'done' && actsForOwner()) {
-    throw new DocketError('invalid', 'Only the owner approves a ticket, from its page: tell him it is ready');
+    throw new StripbayError('invalid', 'Only the owner approves a ticket, from its page: tell him it is ready');
   }
 }

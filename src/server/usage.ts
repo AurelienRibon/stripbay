@@ -1,11 +1,11 @@
 import type { Store } from '../core/db';
-import { failureDetail, recordJournal } from '../core/docket-journal';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
 import type { ClaudeUsage } from '../core/types';
 import type { UsageReader } from '../core/usage';
 import type { ChangeHub } from './changes';
 import { guarded, json, type ServerContext } from './http';
 
-// GET: how much of the owner's Claude plan is used, as last read. Null when Docket reads no usage, has none yet, or
+// GET: how much of the owner's Claude plan is used, as last read. Null when Stripbay reads no usage, has none yet, or
 // the login has no plan limits.
 export function usageRoutes(ctx: ServerContext) {
   return {

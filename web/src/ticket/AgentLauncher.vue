@@ -15,7 +15,7 @@ import StartAtField from './StartAtField.vue';
 
 // Starts a Claude Code agent on the ticket, on the model and at the effort set here: the card says all of
 // what will run. The choice is kept for the next ticket. The clock next to Launch schedules that agent instead, at a
-// time picked on the card: Docket launches it then, by itself. A scheduled ticket shows when, and with what, in
+// time picked on the card: Stripbay launches it then, by itself. A scheduled ticket shows when, and with what, in
 // place of the card, which comes back to change either.
 // `leave`: launching ends the visit of where the card is shown (the ticket's page, the popover of the list).
 const props = defineProps<{
@@ -128,7 +128,7 @@ async function busy<T>(call: () => Promise<T>): Promise<T | null> {
         class="btn btn-icon"
         :disabled="launching"
         aria-label="Schedule it"
-        v-tooltip="'Schedule it: Docket launches this agent by itself at a time you pick'"
+        v-tooltip="'Schedule it: Stripbay launches this agent by itself at a time you pick'"
         @click="scheduleLater"
       >
         <CalendarClock />

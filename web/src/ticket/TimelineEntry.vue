@@ -48,8 +48,8 @@ const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.
 </script>
 
 <script lang="ts">
-// Who ended a request, as the owner reads it. Docket never does.
-const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', docket: 'Docket' };
+// Who ended a request, as the owner reads it. Stripbay never does.
+const HANDLERS: Record<Author, string> = { user: 'you', agent: 'the agent', stripbay: 'Stripbay' };
 // The kinds by which the agent turns to the owner.
 const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
 </script>
@@ -91,11 +91,11 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
       />
       <slot />
       <Transition name="receipt">
-        <p v-if="delivery?.pending" class="receipt" v-tooltip="'Its docket claim is passing it on to the agent'">
+        <p v-if="delivery?.pending" class="receipt" v-tooltip="'Its stripbay claim is passing it on to the agent'">
           <LoaderCircle class="spinner" aria-hidden="true" />
           Delivering to <strong>{{ receipt }}</strong>
         </p>
-        <p v-else-if="delivery" class="receipt" v-tooltip="'Its docket claim passed it on: the agent has it'">
+        <p v-else-if="delivery" class="receipt" v-tooltip="'Its stripbay claim passed it on: the agent has it'">
           <CheckCheck aria-hidden="true" />
           Delivered to <strong>{{ receipt }}</strong>
         </p>

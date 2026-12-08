@@ -9,7 +9,7 @@ import { createTicket, setStatus } from '../src/core/tickets';
 import type { TicketDetail } from '../src/core/types';
 import { agent, NO_LIVE, runCli, tempDir } from './helpers';
 
-// What an agent sees when it drives docket with only the skill and `docket help`.
+// What an agent sees when it drives stripbay with only the skill and `stripbay help`.
 
 describe.concurrent('CLI guidance for agents', () => {
   test('next says exactly what is missing and what is not ready', async () => {
@@ -47,10 +47,10 @@ describe.concurrent('CLI guidance for agents', () => {
       other(['status', 'LUCK-1', 'review']),
     ]);
     expect(claim.stderr).toBe(
-      'docket: LUCK-1 is held by the running session holder: take another ticket; --force only if the user asked you to take this one over\n',
+      'stripbay: LUCK-1 is held by the running session holder: take another ticket; --force only if the user asked you to take this one over\n',
     );
     const held =
-      'docket: LUCK-1 is held by the running session holder: leave it a note with docket comment; docket claim --force only if the user asked you to take it over\n';
+      'stripbay: LUCK-1 is held by the running session holder: leave it a note with stripbay comment; stripbay claim --force only if the user asked you to take it over\n';
     for (const result of refused) expect(result).toMatchObject({ code: 1, stderr: held });
 
     const [comment, holderLog, ownerLog] = await Promise.all([
@@ -75,18 +75,18 @@ describe.concurrent('CLI guidance for agents', () => {
     ]);
     expect(none).toMatchObject({
       code: 1,
-      stderr: 'docket: LUCK-1 has no agent to wake: no session worked on it yet\n',
+      stderr: 'stripbay: LUCK-1 has no agent to wake: no session worked on it yet\n',
     });
-    expect(owner.stderr).toBe('docket: --wake is for sessions: the owner wakes an agent from the web UI\n');
+    expect(owner.stderr).toBe('stripbay: --wake is for sessions: the owner wakes an agent from the web UI\n');
 
     setStatus(store, 'LUCK-1', 'review', agent('worker'));
     const self = await runCli(home, ['comment', 'LUCK-1', 'Rebase', '--wake'], { sessionId: 'worker' });
-    expect(self.stderr).toBe('docket: You are the agent of LUCK-1: a session cannot wake itself\n');
+    expect(self.stderr).toBe('stripbay: You are the agent of LUCK-1: a session cannot wake itself\n');
     const down = await runCli(home, ['comment', 'LUCK-1', 'Rebase', '--wake'], {
       sessionId: 'peer',
-      env: { DOCKET_PORT: '9' },
+      env: { STRIPBAY_PORT: '9' },
     });
-    expect(down.stderr).toBe('docket: The Docket server, which resumes agents, does not answer on 9\n');
+    expect(down.stderr).toBe('stripbay: The Stripbay server, which resumes agents, does not answer on 9\n');
     const detail: TicketDetail = JSON.parse((await runCli(home, ['show', 'LUCK-1', '--json'])).stdout);
     expect(detail.events.filter((event) => event.kind === 'comment')).toEqual([]);
   }, 30_000);
@@ -123,8 +123,8 @@ describe.concurrent('CLI guidance for agents', () => {
       runCli(home, ['pr', 'LUCK-1', url]),
     ]);
     expect(shown.stdout).toContain(`pr: #7 unknown · ${url}\n`);
-    expect(removedAgain.stderr).toBe(`docket: LUCK-2 is not linked to ${url}\n`);
-    expect(swapped.stderr).toStartWith('docket: Invalid PR URL "LUCK-1"');
+    expect(removedAgain.stderr).toBe(`stripbay: LUCK-2 is not linked to ${url}\n`);
+    expect(swapped.stderr).toStartWith('stripbay: Invalid PR URL "LUCK-1"');
   }, 30_000);
 
   test('a value starting with "-" gets a working command, extra arguments say why', async () => {
@@ -135,11 +135,11 @@ describe.concurrent('CLI guidance for agents', () => {
       runCli(home, ['add', 'luck', '-t', 'chore', '--', '-50% load time']),
     ]);
     expect(early.stderr).toBe(
-      'docket: Unknown option "-50% load time". A value starting with "-" goes last, after --: ' +
-        'docket add luck -t chore -- "-50% load time"\n',
+      'stripbay: Unknown option "-50% load time". A value starting with "-" goes last, after --: ' +
+        'stripbay add luck -t chore -- "-50% load time"\n',
     );
     expect(late.stderr).toStartWith(
-      'docket: Too many arguments: -t chore (options after -- are read as plain values: put them before --). Usage:',
+      'stripbay: Too many arguments: -t chore (options after -- are read as plain values: put them before --). Usage:',
     );
     expect(fixed.code).toBe(0);
   }, 30_000);
@@ -151,11 +151,11 @@ describe.concurrent('CLI guidance for agents', () => {
       runCli(home, ['add', 'No app here']),
       runCli(home, ['show', 'STORM12']),
     ]);
-    expect(unknown.stderr).toBe('docket: Unknown app "lotto", apps: luck, storm\n');
+    expect(unknown.stderr).toBe('stripbay: Unknown app "lotto", apps: luck, storm\n');
     expect(outside.stderr).toBe(
-      `docket: No app is registered for ${realpathSync(home)}: pass the app key, apps: luck, storm\n`,
+      `stripbay: No app is registered for ${realpathSync(home)}: pass the app key, apps: luck, storm\n`,
     );
-    expect(malformed.stderr).toBe('docket: "STORM12" is not a ticket id, ids look like STORM-12\n');
+    expect(malformed.stderr).toBe('stripbay: "STORM12" is not a ticket id, ids look like STORM-12\n');
   }, 30_000);
 });
 

@@ -1,7 +1,7 @@
 import type { BunFile, BunRequest } from 'bun';
 import { artifactMime, ticketArtifactsDir } from '../core/artifacts';
 import { revealArtifact } from '../core/finder';
-import { guarded, json, numericId, rejectForeign, type DocketServer, type ServerContext } from './http';
+import { guarded, json, numericId, rejectForeign, type StripbayServer, type ServerContext } from './http';
 import { inside } from './web-ui';
 
 // Artifacts can be HTML or SVG written by an agent: sandboxing gives them an opaque origin, so they cannot
@@ -43,7 +43,7 @@ export async function storedFile(req: Request, path: string | null): Promise<Res
 }
 
 // Everything that is not a route: the built web UI, with SPA fallback to index.html.
-export async function serveStatic(ctx: ServerContext, req: Request, server: DocketServer): Promise<Response> {
+export async function serveStatic(ctx: ServerContext, req: Request, server: StripbayServer): Promise<Response> {
   const rejection = rejectForeign(req, server.port);
   if (rejection) return rejection;
   const { pathname } = new URL(req.url);
@@ -94,9 +94,9 @@ function safeDecode(value: string): string | null {
 }
 
 const PLACEHOLDER = `<!doctype html>
-<html><head><meta charset="utf-8"><title>Docket</title></head>
+<html><head><meta charset="utf-8"><title>Stripbay</title></head>
 <body style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 4rem auto; padding: 0 1rem">
-<h1>Docket</h1>
+<h1>Stripbay</h1>
 <p>The API is running. The web UI is not built yet (<code>web/dist</code> is missing).</p>
 <p>Try <a href="/api/apps">/api/apps</a> or <a href="/api/tickets?open=1">/api/tickets?open=1</a>.</p>
 </body></html>

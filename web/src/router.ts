@@ -15,7 +15,7 @@ import OverviewView from './views/OverviewView.vue';
 import SettingsView from './views/SettingsView.vue';
 import TicketView from './views/TicketView.vue';
 
-// `docket open` links to these exact paths.
+// `stripbay open` links to these exact paths.
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -29,7 +29,7 @@ export const router = createRouter({
     { path: '/:rest(.*)*', name: 'not-found', component: NotFoundView },
   ],
   // Back to a list, its scroll waits for its rows: the page is too short to scroll into before. An event named in
-  // the address (/t/DOCK-160#e2838) comes into view once its ticket shows, gliding there from the same ticket.
+  // the address (/t/BAY-160#e2838) comes into view once its ticket shows, gliding there from the same ticket.
   // The router asks again on a link to the address already open: the event comes back into view. A page transition
   // makes the scroll itself, as it captures the new page.
   scrollBehavior: async (to, from, saved) => {

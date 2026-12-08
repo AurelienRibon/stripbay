@@ -42,13 +42,13 @@ import type {
 import { ApiError } from './api-error';
 import { recordingName } from './dictation';
 
-// Typed calls to the docket HTTP API. Errors carry the server's message.
+// Typed calls to the stripbay HTTP API. Errors carry the server's message.
 
 export interface TicketQuery {
   app?: string;
   statuses?: TicketStatus[];
   search?: string;
-  mergeBlocked?: boolean; // approved, with a pull request Docket could not merge and no agent is fixing
+  mergeBlocked?: boolean; // approved, with a pull request Stripbay could not merge and no agent is fixing
   requesting?: boolean; // with a request of its agent still calling for the owner
   closedSince?: string; // closed at that time (ISO) or later
 }
@@ -110,7 +110,7 @@ export function stopAgent(id: string, sessionId: string): Promise<TicketDetail> 
   return request('POST', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/stop`);
 }
 
-// Waits while macOS asks the owner, the first time, to let Docket control the terminal.
+// Waits while macOS asks the owner, the first time, to let Stripbay control the terminal.
 export function openTerminal(id: string, sessionId: string): Promise<{ opened: TerminalApp }> {
   const path = `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}/terminal`;
   return request('POST', path, undefined, OPEN_TERMINAL_TIMEOUT_MS);
@@ -120,7 +120,7 @@ export function deleteAgent(id: string, sessionId: string): Promise<TicketDetail
   return request('DELETE', `${ticketPath(id)}/sessions/${encodeURIComponent(sessionId)}`);
 }
 
-// Docket launches the agent on the ticket by itself, at that time.
+// Stripbay launches the agent on the ticket by itself, at that time.
 export function scheduleTicket(id: string, schedule: TicketSchedule): Promise<TicketDetail> {
   return request('PUT', `${ticketPath(id)}/schedule`, JSON.stringify(schedule));
 }
@@ -175,7 +175,7 @@ export function unpin(pinId: number): Promise<{ ok: boolean }> {
   return request('DELETE', `/api/pins/${pinId}`);
 }
 
-// A file Docket keeps: the one of an artifact of a ticket, or the copy of a pin.
+// A file Stripbay keeps: the one of an artifact of a ticket, or the copy of a pin.
 export type StoredFile = { artifact: number } | { pin: number };
 
 // Shows the file in the Finder, selected in its folder.
@@ -383,9 +383,9 @@ async function request<T>(method: string, path: string, body?: string | FormData
     response = await fetch(path, { method, body, headers, signal: AbortSignal.timeout(timeoutMs) });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError') {
-      throw new ApiError('The docket server did not answer in time.', null);
+      throw new ApiError('The stripbay server did not answer in time.', null);
     }
-    throw new ApiError('The docket server is not reachable. Is `docket serve` running?', null);
+    throw new ApiError('The stripbay server is not reachable. Is `stripbay serve` running?', null);
   }
   if (!response.ok) throw await failure(response);
   return response.json();

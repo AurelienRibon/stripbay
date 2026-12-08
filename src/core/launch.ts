@@ -2,9 +2,9 @@ import { existsSync } from 'node:fs';
 import { getApp } from './apps';
 import { branchName } from './branch-name';
 import { claimedSession, claimTicket, runningHolder } from './claim';
-import { DOCKET, USER, type AgentCaller } from './context';
+import { STRIPBAY, USER, type AgentCaller } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { insertEvent, type EventInput } from './events';
 import { isLaunchable } from './launch-rules';
 import { recordLaunchedSession } from './launched';
@@ -18,7 +18,7 @@ import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket, type TicketDetail } f
 
 // Starts Claude Code sessions that work on their own, in the background.
 export interface AgentLauncher {
-  // A git worktree for a session to work on the ticket `id` (dock-40) in, when `folder` is in a repository: the
+  // A git worktree for a session to work on the ticket `id` (bay-40) in, when `folder` is in a repository: the
   // one the ticket already has, else a new one named `name`. Null when there is no repository.
   worktree(folder: string, id: string, name: string): Promise<Worktree | null>;
   // Starts a session in `cwd` on the prompt, and resolves to its session id.
@@ -82,7 +82,7 @@ export async function launchAgent(
   const live = readLive();
   return writeTx(store, () => {
     const at = nowIso();
-    insertEvent(store, ticket.id, event, origin.by === 'owner' ? USER : DOCKET, at);
+    insertEvent(store, ticket.id, event, origin.by === 'owner' ? USER : STRIPBAY, at);
     recordLaunchedSession(store, sessionId, at);
     clearPendingAgent(store, ticket.id);
     return claimTicket(store, ticket.id, agent, live);
@@ -102,9 +102,12 @@ export async function stopAgent(
   const ticket = getTicket(store, ref);
   const session = ticketSession(store, ticket.id, sessionId, readLive());
   const name = session.live?.name ?? session.name ?? sessionId;
-  if (!session.live) throw new DocketError('conflict', `The session "${name}" is not running anymore`);
+  if (!session.live) throw new StripbayError('conflict', `The session "${name}" is not running anymore`);
   if (!session.live.jobId) {
-    throw new DocketError('invalid', `The session "${name}" runs in a terminal, not in the background: stop it there`);
+    throw new StripbayError(
+      'invalid',
+      `The session "${name}" runs in a terminal, not in the background: stop it there`,
+    );
   }
   await launcher.stop(session.live.jobId, session.live.pid);
   return writeTx(store, () => {
@@ -127,26 +130,26 @@ export async function removeAgents(store: Store, launcher: AgentLauncher, ref: s
 }
 
 // Everything the agent needs to start working at its first turn. A slash command: Claude Code loads the
-// docket skill with it, without a turn of the model. The first line names the session, Claude Code titles
-// it from its first prompt. Then the ticket, as `docket claim` would print it.
+// stripbay skill with it, without a turn of the model. The first line names the session, Claude Code titles
+// it from its first prompt. Then the ticket, as `stripbay claim` would print it.
 export function agentPrompt(ticket: TicketDetail, inWorktree: boolean, home: string): string {
   const where = inWorktree
     ? 'You are in its worktree, on its branch: work here, do not make another one.'
     : 'No worktree was made for it: make yours in the repository you work in.';
-  const brief = `/docket Work on ${ticket.id} (${ticket.title}). It is already claimed for you. ${where}`;
+  const brief = `/stripbay Work on ${ticket.id} (${ticket.title}). It is already claimed for you. ${where}`;
   return `${brief}\n\n${formatTicketDetail(ticket, home, DEFAULT_EVENTS)}`;
 }
 
 // A scheduled ticket starts from todo only: one taken in the meantime is not started a second time.
 function checkLaunchable(store: Store, ticket: Ticket, live: LiveMap, origin: LaunchOrigin): void {
   if (!isLaunchable(ticket.status)) {
-    throw new DocketError('conflict', `${ticket.id} is in ${ticket.status}: an agent starts on a ticket still to do`);
+    throw new StripbayError('conflict', `${ticket.id} is in ${ticket.status}: an agent starts on a ticket still to do`);
   }
   if (origin.by === 'schedule' && ticket.status !== 'todo') {
-    throw new DocketError('conflict', `${ticket.id} is in ${ticket.status}: its schedule starts it from todo only`);
+    throw new StripbayError('conflict', `${ticket.id} is in ${ticket.status}: its schedule starts it from todo only`);
   }
   const holder = runningHolder(store, ticket, live);
-  if (holder) throw new DocketError('conflict', `${ticket.id} is held by the running session ${holder}`);
+  if (holder) throw new StripbayError('conflict', `${ticket.id} is held by the running session ${holder}`);
 }
 
 // The timeline says who launched it, and when a scheduled one starts late, how late: the server was not running at
@@ -155,7 +158,7 @@ function launchEvent(options: AgentLaunch, origin: LaunchOrigin): EventInput {
   const setup = `${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`;
   if (origin.by === 'owner') return { kind: 'system', title: `Agent launched: ${setup}` };
   const late = Date.now() - Date.parse(origin.startAt) > LATE_MS;
-  const body = late ? `It was due ${formatStartAt(origin.startAt)}: Docket was not running then.` : '';
+  const body = late ? `It was due ${formatStartAt(origin.startAt)}: Stripbay was not running then.` : '';
   return { kind: 'system', title: `Agent launched by its schedule: ${setup}`, body };
 }
 
@@ -166,9 +169,9 @@ function appFolder(store: Store, ticket: Ticket): string {
   const app = getApp(store, ticket.app);
   const folder = app.paths.find((path) => existsSync(path));
   if (folder) return folder;
-  throw new DocketError(
+  throw new StripbayError(
     'invalid',
     `The app "${app.key}" has no folder on this machine for the agent to work in: ` +
-      `docket app edit ${app.key} --path <dir>`,
+      `stripbay app edit ${app.key} --path <dir>`,
   );
 }

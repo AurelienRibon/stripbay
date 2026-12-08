@@ -40,7 +40,7 @@ const firstTime = computed(() => chat.conversations.value?.length === 0 && moves
 <template>
   <div class="welcome">
     <template v-if="firstTime">
-      <p class="lead">It sees the page you are on, and works Docket for you.</p>
+      <p class="lead">It sees the page you are on, and works Stripbay for you.</p>
       <p class="more">
         Schedule a ticket, add or sort a few, launch an agent, or ask where things stand. One conversation at a time,
         that follows you from page to page, and waits here once you are done.

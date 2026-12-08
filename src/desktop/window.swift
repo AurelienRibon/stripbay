@@ -1,9 +1,9 @@
 import AppKit
 import WebKit
 
-// The window of Docket: the UI of its server in a WKWebView. While it is open Docket has its Dock icon, with how
+// The window of Stripbay: the UI of its server in a WKWebView. While it is open Stripbay has its Dock icon, with how
 // many tickets need the owner as its badge. Closed, it keeps its page for the next time it is shown.
-final class DocketWindow: NSObject, NSWindowDelegate {
+final class StripbayWindow: NSObject, NSWindowDelegate {
   var onClose: () -> Void = {}
   private(set) var isOpen = false
   private let pages: PagePolicy
@@ -25,7 +25,7 @@ final class DocketWindow: NSObject, NSWindowDelegate {
     web.url.flatMap { pages.isServer($0) ? $0 : nil }
   }
 
-  // In front, on this page of the server, else on the one it was on, or the home the first time. Docket.app is a
+  // In front, on this page of the server, else on the one it was on, or the home the first time. Stripbay.app is a
   // background app (LSUIElement), which macOS launches behind the app in front, from Spotlight too, and whose
   // plain activate() it turns down: the window takes a Dock icon and the front by force.
   func present(_ page: URL? = nil) {
@@ -59,7 +59,7 @@ final class DocketWindow: NSObject, NSWindowDelegate {
   @objc func zoomOut(_ sender: Any?) { setZoom(web.pageZoom / 1.1) }
   @objc func actualSize(_ sender: Any?) { setZoom(1) }
 
-  // The title of the page, "(3) STORM-12 … | Docket": what needs the owner becomes the badge of the Dock icon.
+  // The title of the page, "(3) STORM-12 … | Stripbay": what needs the owner becomes the badge of the Dock icon.
   private func show(title: String) {
     window.title = title
     let count = title.hasPrefix("(") ? title.dropFirst().prefix { $0.isNumber } : ""
@@ -93,11 +93,11 @@ private func makeWindow(showing web: WKWebView) -> NSWindow {
   window.isReleasedWhenClosed = false
   window.tabbingMode = .disallowed
   window.center()
-  window.setFrameAutosaveName("Docket")
+  window.setFrameAutosaveName("Stripbay")
   return window
 }
 
-// What a page may do in the window. Docket's own pages stay, those of other hosts open in the default browser;
+// What a page may do in the window. Stripbay's own pages stay, those of other hosts open in the default browser;
 // downloads land in ~/Downloads; the microphone and the file panel serve dictation and attachments; a server that
 // does not answer gets its page back once it starts.
 final class PagePolicy: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
@@ -119,7 +119,7 @@ final class PagePolicy: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownload
     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
   ) {
     if action.shouldPerformDownload { return decisionHandler(.download) }
-    guard let url = action.request.url, leavesDocket(url, action) else { return decisionHandler(.allow) }
+    guard let url = action.request.url, leavesStripbay(url, action) else { return decisionHandler(.allow) }
     openOutside(url)
     decisionHandler(.cancel)
   }
@@ -220,7 +220,7 @@ final class PagePolicy: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownload
   }
 
   // A page of another host, in the window or clicked in a frame (a link of a report), opens in the browser.
-  private func leavesDocket(_ url: URL, _ action: WKNavigationAction) -> Bool {
+  private func leavesStripbay(_ url: URL, _ action: WKNavigationAction) -> Bool {
     if isServer(url) || ["about", "blob", "data"].contains(url.scheme ?? "") { return false }
     return action.targetFrame?.isMainFrame != false || action.navigationType == .linkActivated
   }
@@ -238,9 +238,9 @@ final class PagePolicy: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownload
 func unreachablePage(_ url: URL) -> String {
   """
   <meta name="color-scheme" content="light dark">
-  <title>Docket</title>
+  <title>Stripbay</title>
   <body style="font: 15px -apple-system; display: grid; place-items: center; height: 90vh; color: gray">
-  <p>Docket's server does not answer on port \(url.port ?? 80). This page comes back once it starts.</p>
+  <p>Stripbay's server does not answer on port \(url.port ?? 80). This page comes back once it starts.</p>
   </body>
   """
 }
@@ -261,11 +261,11 @@ func freeFile(named name: String, in folder: URL) -> URL {
 // The menus of a Mac app. Without Edit, Cmd-C and Cmd-V do nothing in a web view.
 func mainMenu() -> NSMenu {
   let bar = NSMenu()
-  bar.add("Docket", [
-    item("About Docket", "orderFrontStandardAboutPanel:"), .separator(),
-    item("Hide Docket", "hide:", "h"), item("Hide Others", "hideOtherApplications:", "h", [.command, .option]),
+  bar.add("Stripbay", [
+    item("About Stripbay", "orderFrontStandardAboutPanel:"), .separator(),
+    item("Hide Stripbay", "hide:", "h"), item("Hide Others", "hideOtherApplications:", "h", [.command, .option]),
     item("Show All", "unhideAllApplications:"), .separator(),
-    item("Quit Docket", "quitUI:", "q"),
+    item("Quit Stripbay", "quitUI:", "q"),
   ])
   bar.add("Edit", [
     item("Undo", "undo:", "z"), item("Redo", "redo:", "z", [.command, .shift]), .separator(),

@@ -1,7 +1,7 @@
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { CommandError, run } from '../update/run';
 
-// The branch an agent works on, as `docket done` needs it to open its pull request.
+// The branch an agent works on, as `stripbay done` needs it to open its pull request.
 
 export interface WorkBranch {
   root: string; // the checkout it is checked out in
@@ -56,7 +56,7 @@ export async function pushBranch(branch: WorkBranch): Promise<void> {
     await run(['git', 'push', '--quiet', '--set-upstream', 'origin', branch.name], branch.root);
   } catch (error) {
     if (!(error instanceof CommandError)) throw error;
-    throw new DocketError('failed', `git push refused the branch ${branch.name}: ${error.output}`);
+    throw new StripbayError('failed', `git push refused the branch ${branch.name}: ${error.output}`);
   }
 }
 

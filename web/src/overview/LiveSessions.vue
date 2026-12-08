@@ -9,13 +9,13 @@ import { baseName, tildePath } from '../lib/format';
 import { liveStatus } from '../lib/live-status';
 import type { Presence } from '../lib/presence';
 
-// Claude Code sessions running without a ticket: work happening that Docket does not track.
+// Claude Code sessions running without a ticket: work happening that Stripbay does not track.
 // Each row copies a prompt to paste into that session to bring it under tracking.
 const props = defineProps<{ sessions: LiveSession[] }>();
 
 const COLLAPSED = 6;
 const TRACK_PROMPT =
-  'Use the docket skill: create a ticket for the work of this session in the right app, claim it, and journal where you are.';
+  'Use the stripbay skill: create a ticket for the work of this session in the right app, claim it, and journal where you are.';
 
 const expanded = ref(false);
 const shown = computed(() => (expanded.value ? props.sessions : props.sessions.slice(0, COLLAPSED)));

@@ -2,7 +2,7 @@ import type { Subprocess } from 'bun';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 
 // One page of a headless browser started for the occasion with a throwaway profile, driven through the
 // Chrome DevTools Protocol.
@@ -12,7 +12,7 @@ export interface HeadlessPage {
   close(): Promise<void>; // kills the browser and removes its profile
 }
 
-// Results of the CDP commands docket uses.
+// Results of the CDP commands stripbay uses.
 export interface CdpResults {
   'Page.enable': object;
   'Page.navigate': { frameId: string; errorText?: string };
@@ -43,7 +43,7 @@ const STARTUP_TIMEOUT_MS = 10_000;
 const EXIT_TIMEOUT_MS = 2000;
 
 export async function openHeadlessPage(binary: string, size: { width: number; height: number }): Promise<HeadlessPage> {
-  const profile = mkdtempSync(join(tmpdir(), 'docket-browser-'));
+  const profile = mkdtempSync(join(tmpdir(), 'stripbay-browser-'));
   const browser = Bun.spawn(browserCommand(binary, profile, size), { stdout: 'ignore', stderr: 'ignore' });
   const close = () => stopBrowser(browser, profile);
   try {
@@ -81,13 +81,14 @@ function cdpPage(socket: WebSocket, closeBrowser: () => Promise<void>): Headless
     const call = message.id === undefined ? undefined : pending.get(message.id);
     if (call && message.id !== undefined) {
       pending.delete(message.id);
-      if (message.error) call.reject(new DocketError('conflict', `Browser error: ${message.error.message}`));
+      if (message.error) call.reject(new StripbayError('conflict', `Browser error: ${message.error.message}`));
       else call.resolve(message.result);
     }
     if (message.method) waiters.get(message.method)?.();
   });
   socket.addEventListener('close', () => {
-    for (const call of pending.values()) call.reject(new DocketError('conflict', 'The browser closed the connection'));
+    for (const call of pending.values())
+      call.reject(new StripbayError('conflict', 'The browser closed the connection'));
     pending.clear();
   });
   return {
@@ -110,13 +111,13 @@ function cdpPage(socket: WebSocket, closeBrowser: () => Promise<void>): Headless
 async function pageSocketUrl(browser: Subprocess, profile: string): Promise<string> {
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    if (browser.exitCode !== null) throw new DocketError('conflict', 'The browser exited before it was ready');
+    if (browser.exitCode !== null) throw new StripbayError('conflict', 'The browser exited before it was ready');
     const port = readActivePort(profile);
     const url = port && (await firstPageSocket(port));
     if (url) return url;
     await Bun.sleep(50);
   }
-  throw new DocketError('conflict', 'The browser did not start in time');
+  throw new StripbayError('conflict', 'The browser did not start in time');
 }
 
 function readActivePort(profile: string): string | null {
@@ -141,7 +142,7 @@ function connect(url: string): Promise<WebSocket> {
   const socket = new WebSocket(url);
   return new Promise((resolve, reject) => {
     socket.addEventListener('open', () => resolve(socket));
-    socket.addEventListener('error', () => reject(new DocketError('conflict', 'Cannot connect to the browser')));
+    socket.addEventListener('error', () => reject(new StripbayError('conflict', 'Cannot connect to the browser')));
   });
 }
 

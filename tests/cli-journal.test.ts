@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { parseSince } from '../src/cli/docket-journal';
+import { parseSince } from '../src/cli/stripbay-journal';
 import { USER } from '../src/core/context';
-import { recordJournal, type JournalNote } from '../src/core/docket-journal';
+import { recordJournal, type JournalNote } from '../src/core/stripbay-journal';
 import { createTicket } from '../src/core/tickets';
 import { runCli, testStore } from './helpers';
 
-describe.concurrent('docket journal', () => {
+describe.concurrent('stripbay journal', () => {
   test('prints the latest entries oldest first, a problem with the start of its detail', async () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'storm', title: 'Chart' }, USER);
@@ -37,10 +37,10 @@ describe.concurrent('docket journal', () => {
       '    line 4',
       '    line 5',
       '    line 6',
-      expect.stringMatching(/^ {4}\.\.\. docket journal \d+ for the rest$/),
+      expect.stringMatching(/^ {4}\.\.\. stripbay journal \d+ for the rest$/),
     ]);
-    expect(stdout).not.toContain('    url'); // an action's detail is left for docket journal <entry>
-    expect(lines.at(-1)).toBe('2 entries, oldest first. docket journal <entry> prints one in full.');
+    expect(stdout).not.toContain('    url'); // an action's detail is left for stripbay journal <entry>
+    expect(lines.at(-1)).toBe('2 entries, oldest first. stripbay journal <entry> prints one in full.');
   });
 
   test('filters problems and a source, and prints one entry in full', async () => {

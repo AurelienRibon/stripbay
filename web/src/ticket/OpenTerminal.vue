@@ -9,7 +9,7 @@ import { openTerminal } from '../lib/api';
 // Opens the session's conversation in the terminal chosen in Settings, in its folder, attached to it in the
 // background: closing the terminal leaves it running, and a comment still wakes it up. Unlike Resume in background,
 // it tells the agent nothing: the conversation waits for the owner.
-// `app` is null until the settings load, or where Docket opens no terminal. `answer`: the session waits on a
+// `app` is null until the settings load, or where Stripbay opens no terminal. `answer`: the session waits on a
 // prompt only the terminal shows, the button stands out to say where to answer it.
 const props = defineProps<{
   session: TicketSession;

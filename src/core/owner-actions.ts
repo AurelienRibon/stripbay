@@ -27,7 +27,7 @@ const AWAITING_OWNER: ReadonlySet<TicketStatus> = new Set(['review', 'blocked'])
 const REOPENED_FROM: ReadonlySet<TicketStatus> = new Set(['review', 'done']);
 const WORDS: ReadonlySet<OwnerActionKind> = new Set(['sent back', 'answered', 'comment']);
 
-// What the owner did on the tickets after the cursor, and what Docket journaled of their pull requests.
+// What the owner did on the tickets after the cursor, and what Stripbay journaled of their pull requests.
 // Without a cursor, each ticket starts after what `watcher` (a session) was last told. One never told
 // anything starts after the last agent event of the ticket: what the owner wrote since is reported.
 // Every read shares one snapshot, so the returned cursor covers exactly what was seen.
@@ -45,7 +45,7 @@ export function checkOwnerActions(
     const actions = tickets.flatMap(({ ticket, events }) =>
       withoutSilentApprovals(groupActions(ticket.id, events), hasPendingMerge(store, ticket.id)),
     );
-    // An approved ticket is still watched while Docket has a pull request of it to merge.
+    // An approved ticket is still watched while Stripbay has a pull request of it to merge.
     const open = tickets.filter(({ ticket }) => !CLOSED.has(ticket.status) || hasPendingMerge(store, ticket.id));
     return {
       actions,
@@ -96,7 +96,7 @@ export function isFollowUp(action: OwnerAction): boolean {
 // one action with it.
 function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
   return events.flatMap((event, index): OwnerAction[] => {
-    const journaled = docketAction(ticketId, event);
+    const journaled = stripbayAction(ticketId, event);
     if (journaled) return [journaled];
     const previous = events[index - 1];
     const comment = previous !== undefined && isOwnerWords(previous) ? previous : null;
@@ -111,7 +111,7 @@ function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
   });
 }
 
-// An approval with nothing said is no news while Docket has a pull request of the ticket to merge: the
+// An approval with nothing said is no news while Stripbay has a pull request of the ticket to merge: the
 // merge, or why it is blocked, says it. One action then tells the agent both.
 function withoutSilentApprovals(actions: OwnerAction[], pendingMerge: boolean): OwnerAction[] {
   return actions.filter((action, index) => {
@@ -134,10 +134,10 @@ function ownerAction(
   return { ticketId, kind, change, comment, note, journaled: null };
 }
 
-// Docket journals what becomes of a pull request (merged or not, a red CI, a conflict, a review) as system
+// Stripbay journals what becomes of a pull request (merged or not, a red CI, a conflict, a review) as system
 // events of its own (pr-sync.ts).
-function docketAction(ticketId: string, event: TicketEvent): OwnerAction | null {
-  const kind = event.author === 'docket' && event.kind === 'system' ? parsePrTitle(event.title) : null;
+function stripbayAction(ticketId: string, event: TicketEvent): OwnerAction | null {
+  const kind = event.author === 'stripbay' && event.kind === 'system' ? parsePrTitle(event.title) : null;
   if (!kind) return null;
   const { url } = splitNewsBody(event.body);
   const note = url ? `${event.title} (${url})` : event.title;
@@ -165,7 +165,7 @@ function ownerEnded(event: TicketEvent): ReturnType<typeof endedRequest> {
   return event.author === 'user' ? endedRequest(event) : null;
 }
 
-// The request Docket made for the agent, of a call auto mode refused it: the agent learns the owner is asked.
+// The request Stripbay made for the agent, of a call auto mode refused it: the agent learns the owner is asked.
 function requested(ticketId: string, request: TicketEvent): OwnerAction {
   return { ticketId, kind: 'requested', change: null, comment: null, note: request.title, journaled: null };
 }

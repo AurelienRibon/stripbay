@@ -2,7 +2,7 @@ import { ref, watchEffect } from 'vue';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
-const STORAGE_KEY = 'docket-theme';
+const STORAGE_KEY = 'stripbay-theme';
 
 // `?theme=dark` forces a theme for this page load without saving it (screenshots, quick checks).
 export const theme = ref<ThemeChoice>(urlTheme() ?? storedTheme());
