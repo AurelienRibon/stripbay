@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileCode2, FileText, Link2, PinOff, Play } from 'lucide-vue-next';
+import { FileCode2, FileText, Link2, PinOff } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Pin } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
@@ -9,9 +9,8 @@ import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname } from '../lib/format';
 
 // A pin on the page of its app: what it is, the ticket it came from, when it was pinned. The whole card opens it,
-// its corner unpins it, its file shows in the Finder from the bubble under it. A card above the list; beside it, a
-// thumbnail for an image or a video, one line for the rest.
-const props = withDefaults(defineProps<{ pin: Pin; shape?: 'card' | 'thumb' | 'line' }>(), { shape: 'card' });
+// its corner unpins it, its file shows in the Finder from the bubble under it.
+const props = defineProps<{ pin: Pin }>();
 const emit = defineEmits<{ open: []; unpin: [] }>();
 
 const title = computed(() => props.pin.caption || props.pin.name);
@@ -29,27 +28,25 @@ function describe(pin: Pin): string {
 </script>
 
 <template>
-  <article :class="['pin', `shape-${shape}`, `kind-${pin.kind}`]" v-finder-tip="pinFile(pin)">
+  <article :class="['pin', `kind-${pin.kind}`]" v-finder-tip="pinFile(pin)">
     <span class="tile">
       <img v-if="pin.kind === 'image'" :src="pin.url" alt="" loading="lazy" />
       <video v-else-if="pin.kind === 'video'" :src="`${pin.url}#t=0.1`" preload="metadata" muted playsinline />
       <FileCode2 v-else-if="pin.kind === 'html'" />
       <Link2 v-else-if="pin.kind === 'link'" />
       <FileText v-else />
-      <span v-if="shape === 'thumb' && pin.kind === 'video'" class="play"><Play /></span>
     </span>
     <span class="text">
       <button type="button" class="open" @click="emit('open')">{{ title }}</button>
       <span class="meta truncate">
-        <span v-if="shape !== 'thumb'">{{ what }}</span>
-        <RouterLink
-          v-if="pin.ticketId"
-          :to="`/t/${pin.ticketId}`"
-          class="source num"
-          v-tooltip="ticketTipOf(pin.ticketId)"
-          >{{ pin.ticketId }}</RouterLink
-        >
-        <RelTime v-if="shape !== 'line'" :at="pin.pinnedAt" />
+        {{ what }}
+        <template v-if="pin.ticketId">
+          ·
+          <RouterLink :to="`/t/${pin.ticketId}`" class="source num" v-tooltip="ticketTipOf(pin.ticketId)">{{
+            pin.ticketId
+          }}</RouterLink>
+        </template>
+        · <RelTime :at="pin.pinnedAt" />
       </span>
     </span>
     <button
@@ -169,12 +166,6 @@ function describe(pin: Pin): string {
   font-size: var(--text-xs);
 }
 
-.meta > * + *::before {
-  content: '·';
-  padding: 0 0.35em;
-  color: var(--ink-3);
-}
-
 .source,
 .meta :deep(.rel-time) {
   position: relative;
@@ -211,101 +202,5 @@ function describe(pin: Pin): string {
   .unpin {
     opacity: 1;
   }
-}
-
-/* An image or a video beside the list: the whole picture, its title and origin under it. */
-.shape-thumb {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-}
-
-/* One track the size of the tile, for the picture to fit in whole. */
-.shape-thumb .tile {
-  position: relative;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  width: auto;
-  height: 112px;
-  padding: 8px;
-  border-radius: 0;
-}
-
-.shape-thumb .tile img,
-.shape-thumb .tile video {
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 4px;
-  box-shadow: 0 0 0 1px var(--line);
-}
-
-/* As on the thumbnails of a ticket (ArtifactThumb). */
-.play {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-}
-
-.shape-thumb .play svg {
-  width: 26px;
-  height: 26px;
-  padding: 6px;
-  border-radius: 50%;
-  background: rgb(0 0 0 / 0.55);
-  color: #fff;
-  fill: #fff;
-}
-
-.shape-thumb .text {
-  padding: 7px 10px 8px;
-}
-
-.shape-thumb .unpin {
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-/* A report, a link or a file beside the list: one line, its title first. */
-.shape-line {
-  gap: 8px;
-  padding: 6px 34px 6px 8px;
-}
-
-.shape-line .tile {
-  width: 22px;
-  height: 22px;
-}
-
-.shape-line .tile svg {
-  width: 13px;
-  height: 13px;
-}
-
-.shape-line .text {
-  flex-direction: row;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.shape-line .meta {
-  flex: none;
-  max-width: 50%;
-}
-
-.shape-line .unpin {
-  top: 50%;
-  translate: 0 -50%;
-}
-
-.shape-thumb .open,
-.shape-line .open {
-  display: block;
-  margin-right: 0;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 </style>

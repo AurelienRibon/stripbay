@@ -86,12 +86,14 @@ function formatActions(actions: OwnerAction[], home: string, told: Told): string
 // The owner's words on a ticket he approved are not the instruction they are on an open one: the agent
 // judges whether they reopen it. Unless he sent the ticket back to doing with them: they are work to follow up.
 // Where Docket merges the pull requests, his words never ask the agent to. A pull request merged or closed since
-// GitHub asked for work on it asks for none anymore.
+// GitHub asked for work on it asks for none anymore. One he left open stays as it is.
 function hintsOf(action: OwnerAction, told: Told): string[] {
   const { closed, byHand } = told;
+  const words = action.comment !== null || action.note !== '';
   if (overPr(action, told)) return NO_HINT;
   if (isFollowUp(action)) return FOLLOW_UP;
-  if (action.kind === 'approved' && (action.comment || action.note)) return APPROVED_WITH_WORDS;
+  if (action.change?.prsLeftOpen) return words ? LEFT_OPEN_WITH_WORDS : LEFT_OPEN;
+  if (action.kind === 'approved' && words) return APPROVED_WITH_WORDS;
   const hints = action.kind === 'comment' && closed.has(action.ticketId) ? WORDS_ON_CLOSED : HINTS[action.kind];
   return (byHand.has(action.ticketId) ? MERGING.get(hints) : hints) ?? hints ?? NO_HINT;
 }
@@ -155,9 +157,10 @@ function endedLines({ ticketId, kind, comment, note }: OwnerAction, home: string
 }
 
 // The kind says what the owner did, and the hints where the ticket is now: only a bare status change, whose
-// move is all there is to tell, spells it out.
+// move is all there is to tell, spells it out, and so does an approval that leaves the pull requests open.
 function actionLabel({ kind, change }: OwnerAction): string {
-  return kind === 'status' && change ? `status: ${change.from} → ${change.to}` : kind;
+  if (kind === 'status' && change) return `status: ${change.from} → ${change.to}`;
+  return change?.prsLeftOpen ? `${kind}, PR left open` : kind;
 }
 
 // What Docket tells the owner an agent is repairing, as soon as the agent is told.
@@ -192,11 +195,16 @@ const FOLLOW_UP = [
   'Then do it, and docket done <id> with a new summary: the ticket goes back to review, he knows it is over. ' +
     'Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
 ];
+const LEFT_OPEN = [
+  'Accepted without its PR: it stays open for others to take on, Docket does not merge it and neither do you.',
+  'Stop its preview, leave the worktree and the branches: the PR still needs them.',
+];
 const APPROVED_WITH_WORDS = [
   ...APPROVED,
   'What he wrote with the approval is for you to do next, once that PR is merged.',
   ...MORE_TO_DO,
 ];
+const LEFT_OPEN_WITH_WORDS = [...LEFT_OPEN, ...MORE_TO_DO];
 const WORDS_ON_CLOSED = [
   'The ticket is closed and his words are still for you, once Docket has merged its PR if it has not yet.',
   ...MORE_TO_DO,

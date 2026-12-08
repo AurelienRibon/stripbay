@@ -7,16 +7,16 @@ import AppTooltip from './AppTooltip.vue';
 // Wraps a button whose click wakes the agent of the ticket up: a blue ring around it, and a line in its tooltip
 // that says so. `wakes`: the session the click restarts, null when it wakes nobody (an agent listens already, or
 // none can be resumed): the button is then left as it is. `hint`: the tooltip of the button itself, if it has
-// one. A disabled button gets no hover, the wrapper does.
+// one, or the `hint` slot for one with markup. A disabled button gets no hover, the wrapper does.
 defineProps<{ wakes: TicketSession | null | undefined; hint?: string | null }>();
 </script>
 
 <template>
   <AppTooltip :class="{ ring: wakes }">
     <slot />
-    <template v-if="wakes || hint" #content>
-      {{ hint }}
-      <span v-if="wakes" :class="['wakes', { below: hint }]">
+    <template v-if="wakes || hint || $slots.hint" #content>
+      <slot name="hint">{{ hint }}</slot>
+      <span v-if="wakes" :class="['wakes', { below: hint || $slots.hint }]">
         <AlarmClock />Wakes the agent up: {{ sessionLabel(wakes) }} restarts in the background to read this.
       </span>
     </template>

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
+import { KEYS, keyTip } from '../composables/keyTip';
 import { vTooltip } from '../composables/tooltip';
 import { injectNonBreakingSpaces } from '../lib/format';
 
 // The ticket title, edited in place: click, type, Enter saves, Esc cancels. The field stays open with
 // the draft until the save succeeds.
 const props = defineProps<{ title: string; save: (title: string) => Promise<boolean> }>();
+
+const EDIT_TIP = keyTip([{ keys: [KEYS.click], action: 'Edit the title' }]);
 
 const editing = ref(false);
 const saving = ref(false);
@@ -52,7 +55,7 @@ function cancel(): void {
     @keydown.esc.prevent.stop="cancel"
     @blur="commit"
   />
-  <h1 v-else class="title" tabindex="0" v-tooltip="'Click to edit'" @click="edit" @keydown.enter.prevent="edit">
+  <h1 v-else class="title" tabindex="0" v-tooltip="EDIT_TIP" @click="edit" @keydown.enter.prevent="edit">
     <span class="text">{{ injectNonBreakingSpaces(title) }}</span>
   </h1>
 </template>

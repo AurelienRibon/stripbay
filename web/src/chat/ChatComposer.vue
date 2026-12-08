@@ -8,6 +8,7 @@ import { useAttachments } from '../composables/attachments';
 import { chat } from '../composables/chat';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
+import { KEYS, keyTip } from '../composables/keyTip';
 import { vTooltip } from '../composables/tooltip';
 import type { SeenView } from './view';
 
@@ -18,6 +19,10 @@ const props = defineProps<{ seen: SeenView | null; selection: string }>();
 const emit = defineEmits<{ sent: []; 'drop-selection': [] }>();
 
 const SELECTION_SHOWN = 48;
+const SEND_TIP = keyTip([
+  { keys: [KEYS.enter], action: 'Send the message' },
+  { keys: [KEYS.shift, KEYS.enter], action: 'New line' },
+]);
 
 const text = useDraft(() => 'chat', 'message');
 const attachments = useAttachments();
@@ -25,6 +30,15 @@ const { pending, files, dragging } = attachments;
 const field = ref<HTMLTextAreaElement>();
 const dictation = useDictation(field);
 const shares = ref(true); // the page goes with the message
+const seenTip = computed(() => {
+  if (!props.seen) return null;
+  if (!shares.value)
+    return keyTip([{ keys: [KEYS.click], action: 'Tell it' }], 'The agent is not told what you look at.');
+  return keyTip(
+    [{ keys: [KEYS.click], action: 'Keep it to yourself' }],
+    `The agent is told you are on ${props.seen.label}.`,
+  );
+});
 const sending = ref(false);
 
 const busy = chat.busy;
@@ -88,11 +102,7 @@ function onEnter(event: KeyboardEvent): void {
         type="button"
         :class="['tag', { off: !shares }]"
         :aria-pressed="shares"
-        v-tooltip="
-          shares
-            ? `The agent is told you are on ${seen.label}. Click to keep it to yourself.`
-            : 'The agent is not told what you look at. Click to tell it.'
-        "
+        v-tooltip="seenTip"
         @click="shares = !shares"
       >
         <Eye v-if="shares" />
@@ -140,7 +150,7 @@ function onEnter(event: KeyboardEvent): void {
         type="submit"
         class="btn btn-sm btn-icon btn-primary"
         aria-label="Send"
-        v-tooltip="'Send (Enter)'"
+        v-tooltip="SEND_TIP"
         :disabled="!ready"
       >
         <ArrowUp />

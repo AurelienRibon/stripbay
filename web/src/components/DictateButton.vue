@@ -2,6 +2,7 @@
 import { LoaderCircle, Mic, Square } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Dictation } from '../composables/dictation';
+import { KEYS, keyTip } from '../composables/keyTip';
 import { vTooltip } from '../composables/tooltip';
 import { voiceReady } from '../composables/voice';
 
@@ -15,6 +16,10 @@ const LABELS = {
   recording: 'Stop and write it down (Enter), or drop it (Esc)',
   transcribing: 'Writing it down',
 };
+const RECORDING_TIP = keyTip([
+  { keys: [KEYS.enter], action: 'Stop and write it down' },
+  { keys: [KEYS.esc], action: 'Drop the recording' },
+]);
 
 const state = computed(() => props.dictation.state.value);
 const clock = computed(() => {
@@ -28,7 +33,7 @@ const clock = computed(() => {
     v-if="voiceReady || state !== 'idle'"
     type="button"
     :class="['btn btn-sm dictate', state, { 'btn-icon': state !== 'recording' }]"
-    v-tooltip="LABELS[state]"
+    v-tooltip="state === 'recording' ? RECORDING_TIP : LABELS[state]"
     :aria-label="LABELS[state]"
     :aria-busy="state === 'transcribing'"
     @click="dictation.toggle()"

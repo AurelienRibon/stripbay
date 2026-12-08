@@ -2,10 +2,12 @@
 import { ArrowRightToLine } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import type { TicketDetail } from '../../../src/core/types';
+import { KEYS, keyTip } from '../composables/keyTip';
 import { takeDictateOnOpen } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
 import { visibleApps, visibleAppsByKey } from '../composables/privacy';
 import { showTicketToast } from '../composables/toast';
+import { vTooltip } from '../composables/tooltip';
 import AppDot from './AppDot.vue';
 import ModalDialog from './ModalDialog.vue';
 import QuickAdd from './QuickAdd.vue';
@@ -14,6 +16,11 @@ import QuickAdd from './QuickAdd.vue';
 // the sidebar button), recording right away when opened to dictate (D). Adding the ticket closes it, and its toast
 // opens it. What was typed survives Esc or a stray click, and so does what was said: closing it stops the recording.
 // Text and files stay put when the app changes: the usual slip is noticing the wrong app once all is typed and pasted.
+const SWITCH_TIP = keyTip([
+  { keys: [KEYS.tab], action: 'Next app' },
+  { keys: [KEYS.shift, KEYS.tab], action: 'Previous app' },
+]);
+
 const overlay = useOverlay('new');
 const open = computed(() => overlay.value.value !== null);
 const chosenApp = ref<string | null>(null);
@@ -84,7 +91,7 @@ function appOnScreen(): string {
           <AppDot :color="candidate.color" />
           {{ candidate.name }}
         </button>
-        <kbd v-if="visibleApps.length > 1" class="switch-hint" title="Tab switches the app" aria-hidden="true">
+        <kbd v-if="visibleApps.length > 1" class="switch-hint" v-tooltip="SWITCH_TIP" aria-hidden="true">
           <ArrowRightToLine />
         </kbd>
       </div>

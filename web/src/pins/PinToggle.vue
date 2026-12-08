@@ -3,6 +3,7 @@ import { Pin } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import type { Artifact } from '../../../src/core/types';
 import { appOfTicketId } from '../composables/apps';
+import { KEYS, keyTip } from '../composables/keyTip';
 import { vTooltip } from '../composables/tooltip';
 import { pinToApp, removePin } from './pinning';
 import UnpinDialog from './UnpinDialog.vue';
@@ -22,6 +23,10 @@ watch(
 const pinId = computed(() => (answered.value ? answered.value.pinId : props.artifact.pinId));
 const pinned = computed(() => pinId.value !== null);
 const label = computed(() => (pinned.value ? `Pinned to ${appName.value}` : `Pin to ${appName.value}`));
+const tip = computed(() => {
+  if (props.labelled) return undefined;
+  return pinned.value ? keyTip([{ keys: [KEYS.click], action: 'Unpin' }], `${label.value}.`) : label.value;
+});
 
 const busy = ref(false);
 const confirming = ref(false);
@@ -60,7 +65,7 @@ async function confirmUnpin(): Promise<void> {
     :aria-pressed="pinned"
     :aria-label="label"
     :disabled="busy"
-    v-tooltip="labelled ? undefined : pinned ? `${label}, click to unpin` : label"
+    v-tooltip="tip"
     @click.stop="toggle"
   >
     <Pin />

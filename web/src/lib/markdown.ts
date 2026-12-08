@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import MarkdownIt, { type StateCore } from 'markdown-it';
+import { codeBlocks } from './code-blocks';
 import { injectNonBreakingSpaces } from './format';
 import { refLinks, type RefSources } from './refs';
 import { tableFigures } from './table-figures';
@@ -53,6 +54,7 @@ function markdownIt(options: { breaks: boolean }) {
   instance.core.ruler.push('ref-links', refLinks);
   instance.core.ruler.push('non-breaking-spaces', nonBreakingSpaces);
   instance.core.ruler.push('table-figures', tableFigures);
+  instance.use(codeBlocks);
   return instance;
 }
 

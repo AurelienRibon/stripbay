@@ -518,6 +518,18 @@ describe('HTTP API', () => {
     expect(prHost.closes).toEqual([url]);
   }, 30_000);
 
+  test('closing a ticket with its pull request left open neither merges nor closes it', async () => {
+    const url = 'https://github.com/acme/storm/pull/36';
+    prHost.set(url, {});
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Waits on a colleague' });
+    handOver(id, url, 's1');
+    const closed = await api<TicketDetail>('PATCH', `/api/tickets/${id}`, { status: 'done', leavePrsOpen: true });
+    expect(closed).toMatchObject({ status: 'done', prs: [{ links: [{ ticketId: id, approved: false }] }] });
+    expect(closed.events.at(-1)?.title).toBe('Status: review → done, PR left open');
+    await Bun.sleep(50);
+    expect([...prHost.merges, ...prHost.closes]).not.toContain(url);
+  });
+
   test('an app can be set to manual merge', async () => {
     const created = await api<App>('POST', '/api/apps', { key: 'hand', name: 'Hand', prefix: 'HAND' });
     expect(created.manualMerge).toBe(false);
