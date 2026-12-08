@@ -1,10 +1,12 @@
 import {
   CalendarClock,
   CalendarX2,
+  CircleStop,
   Hand,
   Hourglass,
   Import,
   MessageSquare,
+  Play,
   Trash2,
   Undo2,
   type LucideIcon,
@@ -14,8 +16,9 @@ import { STATUS_META, type Tone } from '../lib/meta';
 
 // How a move of the owner reads on the page of its app: a few words, and the mark of what he did.
 
-// status: the glyph of the status he moved the ticket to, when that is all the move is. agent: the mark of Claude.
-export type MoveMark = { icon: LucideIcon; tone: Tone } | 'status' | 'agent';
+// status: the glyph of the status he moved the ticket to, when that is all the move is. An agent move takes the icon
+// of the button that does it, whatever the agent.
+export type MoveMark = { icon: LucideIcon; tone: Tone } | 'status';
 
 export function moveLabel(move: OwnerMove): string {
   if (move.kind === 'approved') return approvalLabel(move);
@@ -64,6 +67,7 @@ const LABELS: Record<OwnerMoveKind, string> = {
 const WORDS: MoveMark = { icon: MessageSquare, tone: 'muted' };
 const REQUEST: MoveMark = { icon: Hand, tone: 'amber' };
 const WAIT: MoveMark = { icon: Hourglass, tone: 'teal' };
+const START: MoveMark = { icon: Play, tone: 'muted' };
 
 const MARKS: Record<OwnerMoveKind, MoveMark> = {
   approved: 'status',
@@ -77,10 +81,10 @@ const MARKS: Record<OwnerMoveKind, MoveMark> = {
   refused: REQUEST,
   waiting: WAIT,
   'took back': { icon: Hourglass, tone: 'muted' },
-  launched: 'agent',
-  resumed: 'agent',
-  stopped: 'agent',
-  'agent deleted': 'agent',
+  launched: START,
+  resumed: START,
+  stopped: { icon: CircleStop, tone: 'muted' },
+  'agent deleted': { icon: Trash2, tone: 'muted' },
   scheduled: { icon: CalendarClock, tone: 'muted' },
   unscheduled: { icon: CalendarX2, tone: 'muted' },
   moved: { icon: Import, tone: 'muted' },

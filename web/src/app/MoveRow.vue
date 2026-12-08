@@ -2,7 +2,6 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { OwnerMove } from '../../../src/core/types';
-import ClaudeMark from '../components/ClaudeMark.vue';
 import ClockTime from '../components/ClockTime.vue';
 import RelTime from '../components/RelTime.vue';
 import StatusIcon from '../components/StatusIcon.vue';
@@ -33,7 +32,6 @@ const now = computed(() => {
 <template>
   <component :is="link ? RouterLink : 'div'" v-bind="link ? { to: link } : {}" :class="['move', { gone: !link }]">
     <StatusIcon v-if="mark === 'status' && move.change" :status="move.change.to" class="mark" />
-    <ClaudeMark v-else-if="mark === 'agent'" class="mark agent" />
     <component :is="mark.icon" v-else-if="typeof mark === 'object'" :class="['mark', `tone-${mark.tone}`]" />
     <span class="text">
       <span class="what">
@@ -70,10 +68,6 @@ a.move:hover {
   height: 14px;
   margin-top: 2px;
   color: var(--tone);
-}
-
-.agent {
-  color: var(--claude);
 }
 
 .text {
