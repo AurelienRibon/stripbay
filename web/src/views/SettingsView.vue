@@ -6,7 +6,7 @@ import RewriteSettings from '../settings/RewriteSettings.vue';
 import TerminalSettings from '../settings/TerminalSettings.vue';
 import VoiceSettings from '../settings/VoiceSettings.vue';
 
-// How Docket works for its owner, one box per subject: what this Mac gives Docket on the left (the checks first, where
+// How Stripbay works for its owner, one box per subject: what this Mac gives Stripbay on the left (the checks first, where
 // the sidebar sends a problem), how the owner and the agents work on the right. The two columns are about as tall.
 // On a narrow screen the right column goes under the left one.
 usePageTitle(() => 'Settings');

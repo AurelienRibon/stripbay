@@ -23,7 +23,7 @@ interface Workshop {
   origin: string;
 }
 
-// A checkout whose origin reads as a GitHub repository and is a local one, and a Docket home with its app, whose
+// A checkout whose origin reads as a GitHub repository and is a local one, and a Stripbay home with its app, whose
 // gh is the demo one: nothing leaves the machine.
 async function workshop(): Promise<Workshop> {
   const checkout = realpathSync(repos().checkout);
@@ -38,7 +38,7 @@ async function workshop(): Promise<Workshop> {
 }
 
 async function done(home: string, cwd: string, id: string, ...options: string[]): Promise<CliResult> {
-  return runCli(home, ['done', id, 'Fixed', ...options], { cwd, sessionId: 's1', env: { DOCKET_GH: DEMO_GH } });
+  return runCli(home, ['done', id, 'Fixed', ...options], { cwd, sessionId: 's1', env: { STRIPBAY_GH: DEMO_GH } });
 }
 
 function ticket(store: Store, title: string): Ticket {
@@ -53,7 +53,7 @@ function demoPrs(home: string): Record<string, PrSnapshot> {
   return JSON.parse(readFileSync(demoPrsFile(home), 'utf8'));
 }
 
-describe.concurrent('docket done', () => {
+describe.concurrent('stripbay done', () => {
   test('pushes the branch and opens its pull request, then pushes to it and links it to the next ticket', async () => {
     const { home, store, checkout, origin } = await workshop();
     const [first, second] = [ticket(store, 'Chart'), ticket(store, 'Legend')];
@@ -115,9 +115,11 @@ describe.concurrent('docket done', () => {
     const { id } = ticket(store, 'Thinking');
 
     const told = await done(home, checkout, id, '--pr', MESSAGE);
-    expect(told.stderr).toBe('docket: --pr has no pull request to open: the checkout is on the default branch main\n');
+    expect(told.stderr).toBe(
+      'stripbay: --pr has no pull request to open: the checkout is on the default branch main\n',
+    );
     const url = await done(home, checkout, id, '--pr', `${GITHUB}/pull/7`);
-    expect(url.stderr).toContain('--pr takes the title and description of the pull request, docket done opens it');
+    expect(url.stderr).toContain('--pr takes the title and description of the pull request, stripbay done opens it');
 
     await gitAsync(checkout, 'checkout', '--quiet', '-b', 'storm-1-thinking');
     const empty = await done(home, checkout, id);

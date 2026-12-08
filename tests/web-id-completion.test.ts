@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { TicketBrief } from '../src/core/types';
 import { appsStarting, dropSpot, idStepAt, ticketsNumbered, windowStart } from '../web/src/lib/id-completion';
 
-const PREFIXES = ['DOCK', 'ST', 'STORM'];
+const PREFIXES = ['BAY', 'ST', 'STORM'];
 
 // The caret is at the end of the text, or where "|" stands.
 function step(typed: string) {
@@ -17,7 +17,7 @@ function brief(id: string): TicketBrief {
 describe('a ticket id being typed', () => {
   test('starts with capitals that start the prefix of an app', () => {
     expect(step('See S')).toEqual({ kind: 'prefix', start: 4, end: 5, typed: 'S' });
-    expect(step('DOC')).toEqual({ kind: 'prefix', start: 0, end: 3, typed: 'DOC' });
+    expect(step('BA')).toEqual({ kind: 'prefix', start: 0, end: 2, typed: 'BA' });
     expect(step('(STORM')).toEqual({ kind: 'prefix', start: 1, end: 6, typed: 'STORM' });
     expect(step('See X')).toBeNull();
     expect(step('See s')).toBeNull();
@@ -25,27 +25,27 @@ describe('a ticket id being typed', () => {
   });
 
   test('goes on with the digits of a ticket, once a known prefix has its dash', () => {
-    expect(step('Like DOCK-')).toEqual({ kind: 'number', start: 5, end: 10, prefix: 'DOCK', digits: '' });
+    expect(step('Like BAY-')).toEqual({ kind: 'number', start: 5, end: 9, prefix: 'BAY', digits: '' });
     expect(step('Like ST-12')).toEqual({ kind: 'number', start: 5, end: 10, prefix: 'ST', digits: '12' });
     expect(step('UTF-8')).toBeNull();
     expect(step('STO-1')).toBeNull();
-    expect(step('DOCK-12 ')).toBeNull();
+    expect(step('BAY-12 ')).toBeNull();
   });
 
   test('stands alone: glued to a word or a dash, it is part of something else', () => {
     expect(step('fix-D')).toBeNull();
-    expect(step('myDOCK-1')).toBeNull();
-    expect(step('DOCK-12-')).toBeNull();
+    expect(step('myBAY-1')).toBeNull();
+    expect(step('BAY-12-')).toBeNull();
     expect(step('D|OCK-12')).toBeNull();
-    expect(step('DOCK-1|2')).toBeNull();
+    expect(step('BAY-1|2')).toBeNull();
     expect(step('S| and more')).toEqual({ kind: 'prefix', start: 0, end: 1, typed: 'S' });
-    expect(step('DOCK-1|, then')).toMatchObject({ kind: 'number', digits: '1' });
+    expect(step('BAY-1|, then')).toMatchObject({ kind: 'number', digits: '1' });
   });
 });
 
 describe('what completes it', () => {
   const apps = [
-    { key: 'docket', prefix: 'DOCK' },
+    { key: 'stripbay', prefix: 'BAY' },
     { key: 'st', prefix: 'ST' },
     { key: 'storm', prefix: 'STORM' },
   ];
@@ -53,17 +53,17 @@ describe('what completes it', () => {
   test('the apps whose prefix starts as typed, the app on screen first', () => {
     expect(appsStarting('S', apps, null).map((app) => app.prefix)).toEqual(['ST', 'STORM']);
     expect(appsStarting('S', apps, 'storm').map((app) => app.prefix)).toEqual(['STORM', 'ST']);
-    expect(appsStarting('STO', apps, 'docket').map((app) => app.prefix)).toEqual(['STORM']);
+    expect(appsStarting('STO', apps, 'stripbay').map((app) => app.prefix)).toEqual(['STORM']);
     expect(appsStarting('X', apps, null)).toEqual([]);
   });
 
   test('the tickets whose number starts as typed, newest first', () => {
-    const briefs = ['DOCK-171', 'DOCK-170', 'DOCK-21', 'DOCK-17', 'DOCK-2', 'DOCK-1'].map(brief);
+    const briefs = ['BAY-171', 'BAY-170', 'BAY-21', 'BAY-17', 'BAY-2', 'BAY-1'].map(brief);
     const ids = (digits: string) => ticketsNumbered(digits, briefs).map((ticket) => ticket.id);
-    expect(ids('')).toEqual(['DOCK-171', 'DOCK-170', 'DOCK-21', 'DOCK-17', 'DOCK-2', 'DOCK-1']);
-    expect(ids('2')).toEqual(['DOCK-2', 'DOCK-21']);
-    expect(ids('17')).toEqual(['DOCK-17', 'DOCK-171', 'DOCK-170']); // typed in full: Enter keeps it
-    expect(ids('170')).toEqual(['DOCK-170']);
+    expect(ids('')).toEqual(['BAY-171', 'BAY-170', 'BAY-21', 'BAY-17', 'BAY-2', 'BAY-1']);
+    expect(ids('2')).toEqual(['BAY-2', 'BAY-21']);
+    expect(ids('17')).toEqual(['BAY-17', 'BAY-171', 'BAY-170']); // typed in full: Enter keeps it
+    expect(ids('170')).toEqual(['BAY-170']);
     expect(ids('9')).toEqual([]);
   });
 });

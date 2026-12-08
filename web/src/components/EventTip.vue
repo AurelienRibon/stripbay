@@ -27,7 +27,7 @@ const markerIcon = computed(() => {
 </script>
 
 <script lang="ts">
-const AUTHORS: Record<Author, string> = { user: 'You', agent: 'Agent', docket: 'Docket' };
+const AUTHORS: Record<Author, string> = { user: 'You', agent: 'Agent', stripbay: 'Stripbay' };
 </script>
 
 <template>

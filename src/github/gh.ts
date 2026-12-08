@@ -18,12 +18,12 @@ import type {
 } from '../core/types';
 
 // Reads, merges and closes pull requests with the GitHub CLI, which carries the owner's GitHub login.
-// Binary: $DOCKET_GH, else `gh` in PATH, else where Homebrew puts it (a LaunchAgent has a bare PATH).
+// Binary: $STRIPBAY_GH, else `gh` in PATH, else where Homebrew puts it (a LaunchAgent has a bare PATH).
 
 const HOMEBREW_PATHS = ['/opt/homebrew/bin/gh', '/usr/local/bin/gh'];
 const TIMEOUT_MS = 30_000;
 
-// One call says everything Docket shows and journals of a pull request.
+// One call says everything Stripbay shows and journals of a pull request.
 const VIEW_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
@@ -332,14 +332,14 @@ function messageOf(message: PrMessage): string[] {
 }
 
 // Runs outside any repository, so gh never touches a local checkout. Rejects with gh's own message.
-// The GitHub CLI Docket runs, null when none is installed.
+// The GitHub CLI Stripbay runs, null when none is installed.
 export function ghBinary(): string | null {
-  return process.env.DOCKET_GH || Bun.which('gh') || HOMEBREW_PATHS.find((path) => existsSync(path)) || null;
+  return process.env.STRIPBAY_GH || Bun.which('gh') || HOMEBREW_PATHS.find((path) => existsSync(path)) || null;
 }
 
 async function gh(args: string[]): Promise<string> {
   const binary = ghBinary();
-  if (!binary) throw new Error('The GitHub CLI (gh) is not installed: Docket reads and merges pull requests with it');
+  if (!binary) throw new Error('The GitHub CLI (gh) is not installed: Stripbay reads and merges pull requests with it');
   const child = Bun.spawn([binary, ...args], {
     cwd: tmpdir(),
     stdin: 'ignore',

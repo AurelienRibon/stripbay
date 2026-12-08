@@ -6,7 +6,7 @@ import { vTooltip } from '../composables/tooltip';
 import { reloadNow, reloadPending } from '../composables/version';
 import { fetchUpdateStatus } from '../lib/api';
 
-// Docket follows its own main branch. Nothing shows while that works: only an update it cannot apply
+// Stripbay follows its own main branch. Nothing shows while that works: only an update it cannot apply
 // (the main checkout is in the way, or the new version does not build), and a new version waiting for
 // the owner to reload.
 const status = useResource(fetchUpdateStatus);
@@ -34,7 +34,7 @@ const trouble = computed(() => {
   <div v-else-if="trouble" :class="['notice', trouble.tone]" role="status">
     <CircleAlert />
     <span class="title">{{ trouble.title }}</span>
-    <span class="message">Docket stays on the previous version: {{ trouble.message }}.</span>
+    <span class="message">Stripbay stays on the previous version: {{ trouble.message }}.</span>
   </div>
 </template>
 

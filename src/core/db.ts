@@ -1,7 +1,7 @@
 import { Database, SQLiteError } from 'bun:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { docketHome } from './config';
+import { stripbayHome } from './config';
 import SCHEMA from './schema.sql' with { type: 'text' };
 import { TAG_COLORS } from './tag-rules';
 
@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 30;
+const SCHEMA_VERSION = 31;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -60,7 +60,7 @@ const UPGRADES: Record<number, string[]> = {
        PRIMARY KEY (ticket_id, pr_url)
      )`,
     'CREATE INDEX ticket_prs_pr ON ticket_prs(pr_url)',
-    // The single PR of a ticket becomes its first link. It is not approved: Docket merges nothing
+    // The single PR of a ticket becomes its first link. It is not approved: Stripbay merges nothing
     // for tickets closed before it knew how.
     `INSERT INTO pull_requests (url, created_at)
        SELECT lower(pr_url), min(updated_at) FROM tickets WHERE ${LEGACY_PR_URL} GROUP BY lower(pr_url)`,
@@ -135,7 +135,7 @@ const UPGRADES: Record<number, string[]> = {
     'ALTER TABLE pull_requests ADD COLUMN head TEXT',
     'ALTER TABLE pull_requests ADD COLUMN head_branch TEXT',
     'ALTER TABLE pull_requests ADD COLUMN tidied_at TEXT',
-    // What the pull requests of tickets closed so far left on this machine stays: Docket tidies up after those
+    // What the pull requests of tickets closed so far left on this machine stays: Stripbay tidies up after those
     // it sees closed from now on.
     `UPDATE pull_requests SET tidied_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE state IN ('merged', 'closed') AND NOT EXISTS (
@@ -248,11 +248,20 @@ const UPGRADES: Record<number, string[]> = {
      )`,
     'CREATE INDEX deleted_tickets_app ON deleted_tickets(app, id)',
   ],
+  // The journal and the events of the server go under the name of the product.
+  31: [
+    'ALTER TABLE docket_journal RENAME TO stripbay_journal',
+    'DROP INDEX docket_journal_at',
+    'CREATE INDEX stripbay_journal_at ON stripbay_journal(at)',
+    `UPDATE events SET author = 'stripbay' WHERE author = 'docket'`,
+    `UPDATE events SET handled_by = 'stripbay' WHERE handled_by = 'docket'`,
+    `UPDATE tickets SET created_by = 'stripbay' WHERE created_by = 'docket'`,
+  ],
 };
 
-export function openStore(home: string = docketHome()): Store {
+export function openStore(home: string = stripbayHome()): Store {
   mkdirSync(home, { recursive: true });
-  const db = new Database(join(home, 'docket.db'), { create: true, strict: true });
+  const db = new Database(join(home, 'stripbay.db'), { create: true, strict: true });
   db.run('PRAGMA busy_timeout = 5000');
   enableWal(db);
   db.run('PRAGMA foreign_keys = ON');

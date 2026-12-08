@@ -40,9 +40,9 @@ describe('agent card actions', () => {
     expect(blockers.delete).toBe('It is still running in a terminal: end it there first.');
   });
 
-  test('the terminal is greyed out where Docket opens none, not while its settings load', () => {
+  test('the terminal is greyed out where Stripbay opens none, not while its settings load', () => {
     expect(sessionBlockers(OPEN, session(null), { chosen: null, installed: [] }).terminal).toBe(
-      'Docket can open no terminal on this machine.',
+      'Stripbay can open no terminal on this machine.',
     );
     expect(sessionBlockers(OPEN, session(null), undefined).terminal).toBeNull();
   });
@@ -57,7 +57,7 @@ describe('agent card actions', () => {
 
 function session(state: LiveState | null, listening = false): TicketSession {
   return {
-    ticketId: 'DOCK-1',
+    ticketId: 'BAY-1',
     sessionId: 'abc',
     cwd: '/tmp/x',
     branch: null,

@@ -56,7 +56,7 @@ export function placeRows<T>(items: T[], page: number, folded: boolean, inSight:
   }
 }
 
-// Docket merged the pull requests of an approved ticket: it says so in place before it leaves.
+// Stripbay merged the pull requests of an approved ticket: it says so in place before it leaves.
 export function isMerge(move: Move): boolean {
   return move.from.group === 'merging' && move.to.group === 'closed';
 }

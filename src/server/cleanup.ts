@@ -1,12 +1,12 @@
 import type { Store } from '../core/db';
-import { failureDetail, recordJournal } from '../core/docket-journal';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
 import type { AgentLauncher } from '../core/launch';
 import { removeFinishedSessions } from '../core/launched';
 import type { LiveMap } from '../core/live';
 
 export const CLEANUP_EVERY_MS = 60_000;
 
-// Removes from Claude Code the sessions Docket launched once their work is over (launched.ts), at start then
+// Removes from Claude Code the sessions Stripbay launched once their work is over (launched.ts), at start then
 // every minute. Returns how to stop.
 export function cleanUpSessions(
   store: Store,

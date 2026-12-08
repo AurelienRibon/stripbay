@@ -35,8 +35,8 @@ const KEEPER_STYLE = [
   .map((rule) => `${rule} !important`)
   .join('; ');
 
-const PLAYER = `window.__docketClip = (() => {
-  const keeper = document.createElement('docket-clip-keeper');
+const PLAYER = `window.__stripbayClip = (() => {
+  const keeper = document.createElement('stripbay-clip-keeper');
   keeper.style.cssText = ${JSON.stringify(KEEPER_STYLE)};
   document.documentElement.append(keeper);
   const keep = keeper.animate([{ opacity: 0.001 }, { opacity: 0.0015 }], { duration: 1000, iterations: Infinity });
@@ -77,11 +77,11 @@ export async function installPlayer(page: HeadlessPage): Promise<void> {
 
 // Puts every animation at timeMs of the clip.
 export async function seek(page: HeadlessPage, timeMs: number): Promise<void> {
-  await evaluate(page, `window.__docketClip.seek(${timeMs})`);
+  await evaluate(page, `window.__stripbayClip.seek(${timeMs})`);
 }
 
 // null when no element matches the selector.
 export async function measure(page: HeadlessPage, selector: string, timesMs: number[]): Promise<ElementBox | null> {
-  const script = `window.__docketClip.measure(${JSON.stringify(selector)}, ${JSON.stringify(timesMs)})`;
+  const script = `window.__stripbayClip.measure(${JSON.stringify(selector)}, ${JSON.stringify(timesMs)})`;
   return ElementBoxSchema.nullable().parse(await evaluate(page, script));
 }

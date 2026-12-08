@@ -1,13 +1,13 @@
 import { getApp } from '../core/apps';
 import { ticketArtifacts } from '../core/artifacts';
 import { openStore, type Store } from '../core/db';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { pinArtifact, pinPath } from '../core/pins';
 import { getTicket } from '../core/tickets';
 import type { Artifact, Pin, Ticket } from '../core/types';
 import { arg, expectPositionals, parseCommand } from './args';
 
-// docket pin <id> <artifact>...: keeps artifacts of the ticket on the page of its app, named as docket show prints
+// stripbay pin <id> <artifact>...: keeps artifacts of the ticket on the page of its app, named as stripbay show prints
 // them. Unpinning, which deletes the copy, is left to the owner in the UI.
 export function pin(args: string[]): string {
   const { positionals } = parseCommand(args, {});
@@ -26,7 +26,7 @@ function artifactNamed(artifacts: Artifact[], name: string, ticket: Ticket): Art
   if (found) return found;
   const names = [...new Set(artifacts.map((artifact) => artifact.name))];
   const known = names.length ? `: ${names.join(', ')}` : ', it has none';
-  throw new DocketError('not_found', `${ticket.id} has no artifact named "${name}"${known}`);
+  throw new StripbayError('not_found', `${ticket.id} has no artifact named "${name}"${known}`);
 }
 
 function pinnedLine(store: Store, pin: Pin, appName: string): string {

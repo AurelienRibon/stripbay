@@ -21,9 +21,9 @@ const props = defineProps<{ event: TicketEvent }>();
 const change = computed(() => parseStatusChange(props.event.title));
 const tagChange = computed(() => parseTagChange(props.event.title));
 const app = computed(() => appOfTicketId(props.event.ticketId));
-// Docket's own events (a pull request merged, or not) name nobody.
-const who = computed(() => ({ user: 'by you', agent: 'by an agent', docket: '' })[props.event.author]);
-// What Docket journals of a pull request opens with its link: the title takes it, the words written there follow.
+// Stripbay's own events (a pull request merged, or not) name nobody.
+const who = computed(() => ({ user: 'by you', agent: 'by an agent', stripbay: '' })[props.event.author]);
+// What Stripbay journals of a pull request opens with its link: the title takes it, the words written there follow.
 const news = computed(() => splitNewsBody(props.event.body));
 const prTip = computed(() => prTipOf(news.value.url));
 </script>

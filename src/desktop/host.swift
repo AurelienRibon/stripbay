@@ -1,10 +1,10 @@
 import AppKit
 import UserNotifications
 
-// Docket.app as the owner runs it: an icon in the menu bar that keeps the server running and tells how it is
+// Stripbay.app as the owner runs it: an icon in the menu bar that keeps the server running and tells how it is
 // doing, and the window of the UI. The Dock icon belongs to the window: it is there while the window is open.
 // Quitting from the window (Cmd-Q, the Dock) closes the UI only; quitting from the menu bar stops the server too.
-final class DocketApp: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
   static let rebuiltCheckEvery = 5.0
 
   private let setup: Setup
@@ -12,7 +12,7 @@ final class DocketApp: NSObject, NSApplicationDelegate, UNUserNotificationCenter
   private let server: ServerHost
   private let builtFrom: String?  // what the stamp said when the app started
   private var menuBar: MenuBarIcon?
-  private var window: DocketWindow?  // from its first showing until the UI is quit
+  private var window: StripbayWindow?  // from its first showing until the UI is quit
   private var quittingEverything = false
   private var startingAgain = false
   private var awake: NSObjectProtocol?
@@ -33,7 +33,7 @@ final class DocketApp: NSObject, NSApplicationDelegate, UNUserNotificationCenter
   func applicationDidFinishLaunching(_ notification: Notification) {
     // macOS slows down the timers of an app without a window: the server would be checked late.
     awake = ProcessInfo.processInfo.beginActivity(
-      options: .userInitiatedAllowingIdleSystemSleep, reason: "Keeps Docket's server running")
+      options: .userInitiatedAllowingIdleSystemSleep, reason: "Keeps Stripbay's server running")
     let menuBar = MenuBarIcon(port: setup.server.port, app: self)
     self.menuBar = menuBar
     server.onChange = { [weak self] state in
@@ -41,7 +41,7 @@ final class DocketApp: NSObject, NSApplicationDelegate, UNUserNotificationCenter
       if state == .running { self?.window?.serverAnswers() }
     }
     server.watch()
-    Timer.scheduledTimer(withTimeInterval: DocketApp.rebuiltCheckEvery, repeats: true) { [weak self] _ in
+    Timer.scheduledTimer(withTimeInterval: StripbayApp.rebuiltCheckEvery, repeats: true) { [weak self] _ in
       self?.startAgainIfRebuilt()
     }
     if opensWindow { DispatchQueue.main.async { self.present() } }
@@ -53,7 +53,7 @@ final class DocketApp: NSObject, NSApplicationDelegate, UNUserNotificationCenter
     return true
   }
 
-  // `docket open` hands over the page to show: open -a Docket.app <url>.
+  // `stripbay open` hands over the page to show: open -a Stripbay.app <url>.
   func application(_ application: NSApplication, open urls: [URL]) {
     present(urls.last)
   }
@@ -68,7 +68,7 @@ final class DocketApp: NSObject, NSApplicationDelegate, UNUserNotificationCenter
     done()
   }
 
-  // Shown while Docket is in front too: the notice may be about another ticket.
+  // Shown while Stripbay is in front too: the notice may be about another ticket.
   func userNotificationCenter(
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
     withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
@@ -85,7 +85,7 @@ final class DocketApp: NSObject, NSApplicationDelegate, UNUserNotificationCenter
     return menu
   }
 
-  // Asked to quit by the Dock or another app while the UI is open: the UI closes, Docket stays in the menu bar.
+  // Asked to quit by the Dock or another app while the UI is open: the UI closes, Stripbay stays in the menu bar.
   // The session ending, or the menu bar, quits it all.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     if window?.isOpen == true, !quittingEverything, !sessionIsEnding() {
@@ -96,7 +96,7 @@ final class DocketApp: NSObject, NSApplicationDelegate, UNUserNotificationCenter
     return .terminateNow
   }
 
-  @objc func openDocket(_ sender: Any?) { present() }
+  @objc func openStripbay(_ sender: Any?) { present() }
 
   @objc func openInBrowser(_ sender: Any?) {
     NSWorkspace.shared.open(window?.page ?? setup.server.address)
@@ -120,8 +120,8 @@ final class DocketApp: NSObject, NSApplicationDelegate, UNUserNotificationCenter
     window.present(page)
   }
 
-  private func makeWindow() -> DocketWindow {
-    let window = DocketWindow(server: setup.server.address)
+  private func makeWindow() -> StripbayWindow {
+    let window = StripbayWindow(server: setup.server.address)
     window.onClose = { NSApp.setActivationPolicy(.accessory) }
     return window
   }

@@ -1,5 +1,5 @@
 import { nowIso } from '../core/db';
-import { failureDetail, type JournalNote } from '../core/docket-journal';
+import { failureDetail, type JournalNote } from '../core/stripbay-journal';
 import type { JournalKind, UpdateStatus } from '../core/types';
 import { changedPaths, commitsBetween, headOf, pullMain } from './checkout';
 

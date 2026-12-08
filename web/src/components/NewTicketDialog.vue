@@ -76,7 +76,7 @@ function appOnScreen(): string {
   <ModalDialog :open="open" label="New ticket" keep @close="overlay.close()">
     <div class="new" @keydown.tab="onTab">
       <p v-if="!visibleApps.length" class="notice">
-        Register an app first: <code>docket app add &lt;key&gt; --name &lt;Name&gt; --prefix &lt;P&gt;</code>
+        Register an app first: <code>stripbay app add &lt;key&gt; --name &lt;Name&gt; --prefix &lt;P&gt;</code>
       </p>
       <div class="apps" role="radiogroup" aria-label="App" aria-keyshortcuts="Tab Shift+Tab">
         <button

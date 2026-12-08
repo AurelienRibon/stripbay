@@ -2,7 +2,7 @@ import { getApp } from './apps';
 import { moveTicketArtifacts } from './artifacts';
 import type { Caller } from './context';
 import { nowIso, referencesTo, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { insertEvent } from './events';
 import type { LiveMap } from './live';
 import { isMovable } from './move-rules';
@@ -12,7 +12,7 @@ import { inAppOrder, tagChangeTitle } from './tag-rules';
 import { allocateSeq, getTicket } from './tickets';
 import type { App, Ticket } from './types';
 
-// Moves a ticket created in the wrong app to the right one, as its next ticket there: DOCK-111 becomes STORM-46,
+// Moves a ticket created in the wrong app to the right one, as its next ticket there: BAY-111 becomes STORM-46,
 // with its timeline and files. The former id finds nothing anymore, and no ticket gets it again. The tags the
 // app does not have are dropped, the others take its order.
 export function moveTicket(store: Store, ref: string, appRef: string, caller: Caller): Ticket {
@@ -32,10 +32,10 @@ export function moveTicket(store: Store, ref: string, appRef: string, caller: Ca
 }
 
 function checkMovable(store: Store, ticket: Ticket, app: App): void {
-  if (app.key === ticket.app) throw new DocketError('invalid', `${ticket.id} is already in ${app.name}`);
+  if (app.key === ticket.app) throw new StripbayError('invalid', `${ticket.id} is already in ${app.name}`);
   const work = { sessions: ticketSessions(store, ticket.id, NO_LIVE), prs: ticketPrs(store, ticket.id) };
   if (isMovable(work)) return;
-  throw new DocketError('conflict', `An agent worked on ${ticket.id}: only a ticket nobody worked on moves`);
+  throw new StripbayError('conflict', `An agent worked on ${ticket.id}: only a ticket nobody worked on moves`);
 }
 
 // Gives the ticket the next id of the app in every row that holds it. Foreign keys are checked at commit, once

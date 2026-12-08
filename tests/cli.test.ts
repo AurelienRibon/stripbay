@@ -30,7 +30,7 @@ describe.concurrent('CLI', () => {
       'Check the T+1 decoding  starts 2099-12-01 00:00 Europe/Paris',
     );
     expect((await run(['show', 'STORM-1'])).stdout).toContain(
-      'scheduled: 2099-12-01 00:00 Europe/Paris, Sonnet 5.5 at high effort (Docket launches it then',
+      'scheduled: 2099-12-01 00:00 Europe/Paris, Sonnet 5.5 at high effort (Stripbay launches it then',
     );
     expect((await run(['next', 'storm'])).stdout).toBe(
       'No todo ticket in storm. Not ready: STORM-1 (starts by itself 2099-12-01 00:00 Europe/Paris).\n',
@@ -44,7 +44,7 @@ describe.concurrent('CLI', () => {
       'STORM-1 starts no agent by itself anymore',
     );
     expect((await run(['add', 'storm', 'Too late', '--start-at', '2020-01-01 09:00'])).stderr).toBe(
-      'docket: 2020-01-01 09:00 Europe/Paris is past\n',
+      'stripbay: 2020-01-01 09:00 Europe/Paris is past\n',
     );
     expect((await run(['list', 'storm'])).stdout).not.toContain('Too late');
   });
@@ -104,11 +104,11 @@ describe.concurrent('CLI', () => {
     ]);
     expect(shown.stdout).toContain('# Title\nbody');
 
-    expect(missing).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket LUCK-9 not found\n' });
+    expect(missing).toEqual({ code: 1, stdout: '', stderr: 'stripbay: Ticket LUCK-9 not found\n' });
     expect(noApp.code).toBe(1);
-    expect(noApp.stderr).toStartWith('docket: No app is registered for');
+    expect(noApp.stderr).toStartWith('stripbay: No app is registered for');
     expect(badKind.stderr).toBe(
-      'docket: Invalid kind "progres", expected one of: progress, problem, solution, decision\n',
+      'stripbay: Invalid kind "progres", expected one of: progress, problem, solution, decision\n',
     );
   }, 30_000);
 
@@ -144,8 +144,8 @@ describe.concurrent('CLI', () => {
       runCli(home, ['list', '--bogus']),
     ]);
     expect(shown.stdout).toContain('\n-h\n');
-    expect(help.stdout).toStartWith('  docket add [app]');
-    expect(bogus.stderr).toBe('docket: Unknown option "--bogus"\n');
+    expect(help.stdout).toStartWith('  stripbay add [app]');
+    expect(bogus.stderr).toBe('stripbay: Unknown option "--bogus"\n');
     expect((await runCli(home, ['add', 'luck', '--', '-5% load time'])).stdout).toStartWith('Created LUCK-2');
   }, 30_000);
 
@@ -163,7 +163,7 @@ describe.concurrent('CLI', () => {
         '',
       ].join('\n'),
     );
-    expect(both.stderr).toBe('docket: Use either --private or --public, not both\n');
+    expect(both.stderr).toBe('stripbay: Use either --private or --public, not both\n');
 
     await runCli(home, ['app', 'edit', 'luck', '--public']);
     expect((await runCli(home, ['apps'])).stdout).not.toContain('private');
@@ -206,7 +206,7 @@ describe.concurrent('CLI', () => {
       ['http://[::1]:5173/', 'http://[::1]:5173/'],
     ]);
     expect(badPr.stderr).toBe(
-      'docket: Invalid PR URL "javascript:alert(1)": expected https://github.com/<owner>/<repo>/pull/<number>\n',
+      'stripbay: Invalid PR URL "javascript:alert(1)": expected https://github.com/<owner>/<repo>/pull/<number>\n',
     );
   }, 30_000);
 
@@ -234,44 +234,44 @@ describe.concurrent('CLI', () => {
     const [help, claimHelp] = await Promise.all([runCli(tempDir(), ['help']), runCli(tempDir(), ['claim', '--help'])]);
     for (const command of [
       'next --claim',
-      'docket log',
-      'docket blocked',
-      'docket request',
-      'docket done',
-      'docket open',
+      'stripbay log',
+      'stripbay blocked',
+      'stripbay request',
+      'stripbay done',
+      'stripbay open',
     ]) {
       expect(help.stdout).toContain(command);
     }
-    expect(claimHelp.stdout).toContain('docket claim <id>... [--force]');
+    expect(claimHelp.stdout).toContain('stripbay claim <id>... [--force]');
   });
 
   test('setup installs the skill, brings it up to date and leaves a linked one alone', async () => {
     const home = tempDir();
-    const skill = join(home, 'skills/docket/SKILL.md');
-    const docketSkill = readFileSync(join(import.meta.dir, '../skill/SKILL.md'), 'utf8');
+    const skill = join(home, 'skills/stripbay/SKILL.md');
+    const stripbaySkill = readFileSync(join(import.meta.dir, '../skill/SKILL.md'), 'utf8');
 
     expect((await runCli(home, ['setup'])).stdout).toStartWith('Skill installed: ');
-    expect(readFileSync(skill, 'utf8')).toBe(docketSkill);
+    expect(readFileSync(skill, 'utf8')).toBe(stripbaySkill);
     expect((await runCli(home, ['setup'])).stdout).toContain('is up to date');
     writeFileSync(skill, 'an older skill');
     expect((await runCli(home, ['setup'])).stdout).toStartWith('Skill updated: ');
-    expect(readFileSync(skill, 'utf8')).toBe(docketSkill);
+    expect(readFileSync(skill, 'utf8')).toBe(stripbaySkill);
 
     const linked = tempDir();
     mkdirSync(join(linked, 'skills'));
-    symlinkSync(tempDir(), join(linked, 'skills/docket'));
+    symlinkSync(tempDir(), join(linked, 'skills/stripbay'));
     expect((await runCli(linked, ['setup'])).stdout).toContain('is a link, left as it is');
-    expect(existsSync(join(linked, 'skills/docket/SKILL.md'))).toBe(false);
+    expect(existsSync(join(linked, 'skills/stripbay/SKILL.md'))).toBe(false);
   });
 
-  test('--version says Docket runs from its sources', async () => {
-    expect((await runCli(tempDir(), ['--version'])).stdout).toMatch(/^docket \d+\.\d+\.\d+ \(from sources\)\n$/);
+  test('--version says Stripbay runs from its sources', async () => {
+    expect((await runCli(tempDir(), ['--version'])).stdout).toMatch(/^stripbay \d+\.\d+\.\d+ \(from sources\)\n$/);
   });
 });
 
 const LUCK: NewApp = { key: 'luck', name: 'Luck', prefix: 'LUCK' };
 
-// A fresh data dir holding one app, as `docket app add` leaves it.
+// A fresh data dir holding one app, as `stripbay app add` leaves it.
 function storeWith(app: NewApp): Store {
   const store = openStore(tempDir());
   createApp(store, app);

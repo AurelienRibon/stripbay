@@ -1,11 +1,11 @@
 import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
 import type { Store } from '../core/db';
-import { failureDetail, homePath, recordJournal } from '../core/docket-journal';
-import { DocketError } from '../core/errors';
+import { failureDetail, homePath, recordJournal } from '../core/stripbay-journal';
+import { StripbayError } from '../core/errors';
 import { isUnsettled } from '../core/pr-rules';
 import { closePr, hostFailure, syncPrs, type PrHost } from '../core/pr-sync';
-import { docketMayMerge, getPr, prsToClose, prsToWatch, requirePrRef, ticketPrs } from '../core/prs';
+import { stripbayMayMerge, getPr, prsToClose, prsToWatch, requirePrRef, ticketPrs } from '../core/prs';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import type { JournalKind, PrBrief } from '../core/types';
 import { commitsBetween, pullMain } from '../update/checkout';
@@ -121,10 +121,10 @@ export function startPrSync(
 
 // GitHub's answer, else its reason for giving none, for the tooltip to show.
 async function readBrief(host: PrHost | null, url: string | null): Promise<PrBrief> {
-  if (!host) throw new DocketError('failed', 'This server reads no pull request');
+  if (!host) throw new StripbayError('failed', 'This server reads no pull request');
   const pr = requirePrRef(url ?? '');
   return host.brief(pr).catch((error: unknown) => {
-    throw new DocketError('failed', hostFailure(error));
+    throw new StripbayError('failed', hostFailure(error));
   });
 }
 
@@ -134,7 +134,7 @@ function trackMoves(store: Store, forMs: number): (url: string) => boolean {
   const seen = new Map<string, { state: string; since: number }>();
   return (url) => {
     const pr = getPr(store, url);
-    if (!pr || pr.refreshError !== null || !isUnsettled(pr, docketMayMerge(store, url))) {
+    if (!pr || pr.refreshError !== null || !isUnsettled(pr, stripbayMayMerge(store, url))) {
       seen.delete(url);
       return false;
     }

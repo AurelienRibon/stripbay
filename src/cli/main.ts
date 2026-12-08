@@ -1,11 +1,11 @@
 import { embeddedFiles } from '../binary/embedded';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { version } from '../../package.json';
 import { add } from './add';
 import { app, apps } from './apps';
 import { DashValue, HelpRequested, shellWord, type Command } from './args';
 import { claim, next } from './claim';
-import { journal } from './docket-journal';
+import { journal } from './stripbay-journal';
 import { edit, move, rm, status } from './edit';
 import { helpText } from './help';
 import { blocked, comment, done, log, request } from './journal';
@@ -50,7 +50,7 @@ const COMMANDS = new Map<string, Command>([
   ['help', (args) => helpText(args[0])],
 ]);
 
-// The CLI: bin/docket runs this file from the sources, the entry of the binary calls it.
+// The CLI: bin/stripbay runs this file from the sources, the entry of the binary calls it.
 export function runCli(argv: string[]): void {
   main(argv).catch(fail);
 }
@@ -62,27 +62,27 @@ async function main(argv: string[]): Promise<void> {
   if (name === '--help' || name === '-h') return print(helpText());
   if (name === '--version') return print(versionText());
   const command = COMMANDS.get(name);
-  if (!command) throw new DocketError('invalid', `Unknown command "${name}", run "docket help"`);
+  if (!command) throw new StripbayError('invalid', `Unknown command "${name}", run "stripbay help"`);
   try {
     const output = await command(args);
     if (output) print(output);
   } catch (error) {
     if (error instanceof HelpRequested) return print(helpText(name));
     if (!(error instanceof DashValue)) throw error;
-    const fixed = ['docket', name, ...error.fixedArgs.map(shellWord)].join(' ');
-    throw new DocketError('invalid', `${error.message}. A value starting with "-" goes last, after --: ${fixed}`);
+    const fixed = ['stripbay', name, ...error.fixedArgs.map(shellWord)].join(' ');
+    throw new StripbayError('invalid', `${error.message}. A value starting with "-" goes last, after --: ${fixed}`);
   }
 }
 
 // `wait` was the listening command: a session that still calls it is told what listens now, on stdout, where
 // a monitor reads.
 function waitIsClaim(): string {
-  return 'docket wait is gone, docket claim listens now: run docket claim <id>... with the Monitor tool instead.';
+  return 'stripbay wait is gone, stripbay claim listens now: run stripbay claim <id>... with the Monitor tool instead.';
 }
 
 // The version of package.json, and the commit of a binary.
 function versionText(): string {
-  return `docket ${version} (${embeddedFiles()?.commit ?? 'from sources'})`;
+  return `stripbay ${version} (${embeddedFiles()?.commit ?? 'from sources'})`;
 }
 
 function print(text: string): void {
@@ -92,6 +92,6 @@ function print(text: string): void {
 // Errors are one line on stderr and exit code 1.
 function fail(error: unknown): never {
   const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`docket: ${message.replace(/\s*\n\s*/g, ' ')}\n`);
+  process.stderr.write(`stripbay: ${message.replace(/\s*\n\s*/g, ' ')}\n`);
   process.exit(1);
 }

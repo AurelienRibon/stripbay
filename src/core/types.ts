@@ -70,8 +70,8 @@ export interface AgentLaunch {
 export const ARTIFACT_KINDS = ['image', 'video', 'html', 'file', 'link'] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
-// docket: written by Docket itself, on its own schedule (a pull request it merged, or could not).
-export type Author = 'agent' | 'user' | 'docket';
+// stripbay: written by Stripbay itself, on its own schedule (a pull request it merged, or could not).
+export type Author = 'agent' | 'user' | 'stripbay';
 
 export interface App {
   key: string; // slug used on the command line: "storm"
@@ -80,10 +80,10 @@ export interface App {
   color: string; // hex accent used by the UI
   paths: string[]; // directory prefixes used to infer the app from a cwd
   private: boolean; // left out of the web UI while it hides private apps (screenshots)
-  manualMerge: boolean; // the owner merges pull requests on GitHub himself: Docket never merges them
+  manualMerge: boolean; // the owner merges pull requests on GitHub himself: Stripbay never merges them
   tags: AppTag[]; // the only tags its tickets may carry
   // What the owner tells every agent on its tickets, what it may do without asking included: printed with each
-  // ticket, and a rule of auto mode in the sessions Docket launches.
+  // ticket, and a rule of auto mode in the sessions Stripbay launches.
   agentInstructions: string;
   createdAt: string;
 }
@@ -97,7 +97,7 @@ export interface AppTag {
 export interface AppWithCounts extends App {
   counts: Record<TicketStatus, number>;
   waiting: Record<WaitingStatus, number>; // of those counts, the tickets set aside as waiting on someone else
-  unmerged: number; // approved tickets with a pull request Docket could not merge and no agent is fixing
+  unmerged: number; // approved tickets with a pull request Stripbay could not merge and no agent is fixing
   requests: number; // requests of agents still calling for the owner, on its tickets
   working: number; // agents working on a turn right now, as counted by workingByApp
   formerPrefixes: string[]; // prefixes the app's tickets had before a rename, still found by them
@@ -182,7 +182,7 @@ export interface NewTicket {
   agent?: AgentLaunch; // launched by the server once the new ticket is rewritten
 }
 
-// Body of PUT /api/tickets/:id/schedule: Docket launches the agent on the ticket at that time, by itself.
+// Body of PUT /api/tickets/:id/schedule: Stripbay launches the agent on the ticket at that time, by itself.
 export interface TicketSchedule {
   startAt: string; // ISO 8601
   agent: AgentLaunch;
@@ -191,7 +191,7 @@ export interface TicketSchedule {
 // Body of PATCH /api/tickets/:id. Absent fields are left unchanged, null clears the branch.
 // `approve`, with status doing: the owner approves the work and its agent follows up on his comment.
 // `leavePrsOpen`, with status done: the owner closes the ticket without approving its pull requests: they stay
-// open, Docket merges none of them.
+// open, Stripbay merges none of them.
 export interface TicketPatch {
   title?: string;
   body?: string;
@@ -251,7 +251,7 @@ export interface PullRequest {
   review: PrReview;
   mergeable: PrMergeable;
   links: PrLink[]; // every ticket it is linked to
-  mergeBlocker: string | null; // why Docket could not merge it though all its tickets are approved
+  mergeBlocker: string | null; // why Stripbay could not merge it though all its tickets are approved
   fixingSince: string | null; // when an agent said it is fixing that blocker, null again once it changes
   ciFixingSince: string | null; // when an agent said it is fixing the red CI, null again once it is not red anymore
   refreshedAt: string | null;
@@ -309,7 +309,7 @@ export interface PrThreadComment {
   reviewId: string | null; // PrFeedback.id of the review it came with
 }
 
-// A review thread as Docket keeps it.
+// A review thread as Stripbay keeps it.
 export interface ReviewThread extends PrThread {
   ref: string; // what agents call it by: "t41"
   prUrl: string;
@@ -331,7 +331,7 @@ export interface TicketEvent {
   artifacts: Artifact[];
   createdAt: string;
   handled: RequestEnd | null; // of a request: how it ended, null while it calls for the owner
-  denied: DeniedCall | null; // of a request Docket made for the agent: the call auto mode refused it
+  denied: DeniedCall | null; // of a request Stripbay made for the agent: the call auto mode refused it
 }
 
 // What a reference to an event (e2651) shows on hover.
@@ -408,8 +408,8 @@ export interface TicketSession {
   name: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
-  seenEventId: number; // last event `docket claim` reported to the session: the owner's words up to it reached it
-  listening: boolean; // the owner's words reach it as they come: its `docket claim` runs on the ticket (hearsOwner)
+  seenEventId: number; // last event `stripbay claim` reported to the session: the owner's words up to it reached it
+  listening: boolean; // the owner's words reach it as they come: its `stripbay claim` runs on the ticket (hearsOwner)
   claimed: boolean; // the ticket is in doing for this session
   claimedElsewhere: boolean; // another ticket is in doing for this session: what it does now is done there
   live: LiveState | null; // null when the session is not running anymore
@@ -432,7 +432,7 @@ export interface AgentSetup {
 }
 
 // An error of the Claude API that ended a turn of a session: an outage, a login that expired, a usage limit.
-// The session does nothing from then on, its `docket claim` started again or not, until it is told to go on.
+// The session does nothing from then on, its `stripbay claim` started again or not, until it is told to go on.
 export interface ApiError {
   message: string; // as Claude Code showed it: "API Error: 403 ..."
   at: string;
@@ -485,7 +485,7 @@ export type ChatPage = (typeof CHAT_PAGES)[number];
 // A step of the conversation with the agent of the chat, read from its Claude Code transcript like any other.
 export type ChatEntry = ChatPrompt | ConversationReply | ConversationTool | ConversationNotice;
 
-// What the owner wrote to the agent of the chat, with what Docket told it of where he was.
+// What the owner wrote to the agent of the chat, with what Stripbay told it of where he was.
 export interface ChatPrompt {
   kind: 'prompt';
   at: string;
@@ -580,16 +580,16 @@ export interface LiveSession {
   ticketIds: string[];
 }
 
-// A Claude Code session Docket knows: it runs on this machine, or it worked on tickets (GET /api/agents).
+// A Claude Code session Stripbay knows: it runs on this machine, or it worked on tickets (GET /api/agents).
 export interface Agent {
   sessionId: string;
   name: string | null;
   cwd: string;
   app: string | null; // App.key of its first ticket, else of the folder it runs in; null when no app has it
-  branch: string | null; // as it last told Docket, null for a session no ticket knows
+  branch: string | null; // as it last told Stripbay, null for a session no ticket knows
   live: LiveState | null; // null when it is not running anymore
-  launched: boolean; // Docket started it, from a ticket
-  activeAt: string; // when it was last seen: its session file changed, or it ran a docket command
+  launched: boolean; // Stripbay started it, from a ticket
+  activeAt: string; // when it was last seen: its session file changed, or it ran a stripbay command
   tickets: AgentTicket[]; // the open ones first, then the one it wrote on last
   lastEntry: AgentEntry | null; // the last journal entry it wrote
 }
@@ -649,7 +649,7 @@ export interface VoicePatch {
   keywords?: string[]; // the whole list, in place of the one kept
 }
 
-// The terminals Docket opens a session in, the one it prefers first: a terminal installed besides Terminal is the
+// The terminals Stripbay opens a session in, the one it prefers first: a terminal installed besides Terminal is the
 // one its owner uses.
 export const TERMINAL_APPS = ['ghostty', 'terminal'] as const;
 export type TerminalApp = (typeof TERMINAL_APPS)[number];
@@ -658,8 +658,8 @@ export const TERMINAL_APP_NAMES: Record<TerminalApp, string> = { ghostty: 'Ghost
 
 // The terminal a session opens in as the Settings page shows it (GET /api/settings/terminal).
 export interface TerminalSettings {
-  chosen: TerminalApp | null; // the one chosen, else the first installed; null when Docket can open none here
-  installed: TerminalApp[]; // those of this machine Docket can open
+  chosen: TerminalApp | null; // the one chosen, else the first installed; null when Stripbay can open none here
+  installed: TerminalApp[]; // those of this machine Stripbay can open
 }
 
 // Body of PATCH /api/settings/terminal.
@@ -677,15 +677,15 @@ export interface UpdateStatus {
   checkedAt: string | null;
 }
 
-// approved: review → done, left out when it says nothing and Docket has a pull request to merge for it, or
+// approved: review → done, left out when it says nothing and Stripbay has a pull request to merge for it, or
 // review → doing with the owner's words for the agent to follow up on.
 // sent back: review → todo, or → doing with a comment. answered: blocked → todo with a comment.
 // handled: the owner ended a request of the agent, with or without words.
-// requested: Docket made a request for the agent, of a call auto mode refused it.
+// requested: Stripbay made a request for the agent, of a call auto mode refused it.
 // allowed / refused: the owner's verdict on such a call.
 // dropped: any → dropped. status: any other status change. comment: the owner's words alone.
-// merged / merge blocked: what Docket did with a pull request of an approved ticket.
-// ci failed / conflict / feedback: what Docket read on GitHub about a pull request of the ticket.
+// merged / merge blocked: what Stripbay did with a pull request of an approved ticket.
+// ci failed / conflict / feedback: what Stripbay read on GitHub about a pull request of the ticket.
 export type OwnerActionKind =
   | 'approved'
   | 'sent back'
@@ -698,7 +698,7 @@ export type OwnerActionKind =
   | 'comment'
   | PrEventKind;
 
-// What Docket journals about a pull request, on its tickets.
+// What Stripbay journals about a pull request, on its tickets.
 export type PrEventKind = 'merged' | 'merge blocked' | 'ci failed' | 'conflict' | 'feedback';
 
 export interface OwnerAction {
@@ -706,10 +706,10 @@ export interface OwnerAction {
   kind: OwnerActionKind;
   change: StatusChange | null; // null for a comment alone
   comment: TicketEvent | null; // the owner's comment, alone or written just before the status change or the handling
-  // Note of the status change (`docket status --note`), title of the request handled, or what Docket journaled:
+  // Note of the status change (`stripbay status --note`), title of the request handled, or what Stripbay journaled:
   // may be empty.
   note: string;
-  journaled: TicketEvent | null; // the event of an action of Docket's own, with what was written and its files
+  journaled: TicketEvent | null; // the event of an action of Stripbay's own, with what was written and its files
 }
 
 export interface StatusChange {
@@ -761,7 +761,7 @@ export interface OwnerMove {
   at: string;
 }
 
-// Docket's own journal: what it does in the background, and the problems it meets on the way.
+// Stripbay's own journal: what it does in the background, and the problems it meets on the way.
 // server: the server itself (start, internal errors). update: following origin/main. prs: reading, merging
 // and closing pull requests. checkouts: the apps' checkouts pulled after a merge. tidy: worktrees and branches
 // removed once their pull request is over. agents: launching, resuming, stopping. cleanup: finished sessions
@@ -784,7 +784,7 @@ export const JOURNAL_SOURCES = [
 ] as const;
 export type JournalSource = (typeof JOURNAL_SOURCES)[number];
 
-// action: something Docket did. problem: something it could not do, or found broken.
+// action: something Stripbay did. problem: something it could not do, or found broken.
 export const JOURNAL_KINDS = ['action', 'problem'] as const;
 export type JournalKind = (typeof JOURNAL_KINDS)[number];
 
@@ -828,7 +828,7 @@ export interface UsageWindow {
   resetsAt: string | null;
 }
 
-// What Docket found of the machine it runs on: one check per thing it needs, in a fixed order. A check whose
+// What Stripbay found of the machine it runs on: one check per thing it needs, in a fixed order. A check whose
 // prerequisite failed is left out (no version of a Claude Code that is not installed).
 export interface DoctorReport {
   checks: DoctorCheck[];
@@ -843,7 +843,7 @@ export interface DoctorCheck {
   fix: string | null; // the shell command that repairs it, null when nothing is wrong or no command does
 }
 
-// blocking: Docket cannot work without it. warning: Docket works, its agents stumble. info: optional, and absent.
+// blocking: Stripbay cannot work without it. warning: Stripbay works, its agents stumble. info: optional, and absent.
 export type CheckState = 'ok' | 'blocking' | 'warning' | 'info';
 
 export type DoctorCheckId =
@@ -853,7 +853,7 @@ export type DoctorCheckId =
   | 'claude-login'
   | 'gh'
   | 'skill'
-  | 'docket-path'
+  | 'stripbay-path'
   | 'anthropic-key'
   | 'service'
   | 'browser';

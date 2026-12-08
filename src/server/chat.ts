@@ -22,8 +22,8 @@ import {
 } from '../core/chat-conversations';
 import { applyChatStep, type ChatStep } from '../core/chat-rules';
 import { nowIso, type Store } from '../core/db';
-import { recordJournal } from '../core/docket-journal';
-import { DocketError } from '../core/errors';
+import { recordJournal } from '../core/stripbay-journal';
+import { StripbayError } from '../core/errors';
 import type { LiveMap } from '../core/live';
 import type { ChatEntry, ChatEvent, ChatPrompt, ChatState } from '../core/types';
 import { storedFile } from './files';
@@ -32,14 +32,14 @@ import { parseAgentLaunch, parseChatMessage, parseChatResume } from './input';
 import { inside } from './web-ui';
 
 const HEARTBEAT_MS = 20_000;
-// Nothing the pages show changes with these requests: the agent writes with `docket`, which they are told of.
+// Nothing the pages show changes with these requests: the agent writes with `stripbay`, which they are told of.
 const QUIET = { writes: false };
 
 // The chat of the web UI, served: the conversation, the messages of the owner, and the turn the agent works on,
 // streamed step by step to the pages that follow it.
 export function chatRoutes(ctx: ServerContext) {
   const desk = () => {
-    if (!ctx.chat) throw new DocketError('invalid', 'This server runs no agent to chat with');
+    if (!ctx.chat) throw new StripbayError('invalid', 'This server runs no agent to chat with');
     return ctx.chat;
   };
   return {
@@ -110,7 +110,7 @@ export function openChatDesk(store: Store, agent: ChatAgent, live: () => LiveMap
 
   function send(message: NewChatMessage): ChatPrompt {
     refuseWhileRunning();
-    if (!message.text.trim() && !message.files.length) throw new DocketError('invalid', 'Write a message to send');
+    if (!message.text.trim() && !message.files.length) throw new StripbayError('invalid', 'Write a message to send');
     const sessionId = conversationFor(home, message.sessionId);
     const before = chatHistory(sessionId);
     const prompt = chatPrompt(store, message, live(), lastAbout(before ?? []));
@@ -140,7 +140,8 @@ export function openChatDesk(store: Store, agent: ChatAgent, live: () => LiveMap
   }
 
   function refuseWhileRunning(): void {
-    if (running) throw new DocketError('conflict', 'The agent is still on your last message: wait for it, or stop it');
+    if (running)
+      throw new StripbayError('conflict', 'The agent is still on your last message: wait for it, or stop it');
   }
 
   // The conversation is idle from the end of the turn. A turn left behind by a conversation started over has

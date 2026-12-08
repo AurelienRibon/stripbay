@@ -4,7 +4,7 @@ import { join, resolve, sep } from 'node:path';
 import { moveTicketArtifacts } from './artifacts';
 import { USER } from './context';
 import { nowIso, referencesTo, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { insertEvent } from './events';
 import { isListening } from './listeners';
 import { APP_COLORS, leastUsedColor } from './palette';
@@ -93,7 +93,7 @@ export function getApp(store: Store, ref: string): App {
        ORDER BY lower(key) = lower(?) DESC LIMIT 1`,
     )
     .get(ref, ref, ref);
-  if (!row) throw new DocketError('not_found', `Unknown app "${ref}"${knownApps(store)}`);
+  if (!row) throw new StripbayError('not_found', `Unknown app "${ref}"${knownApps(store)}`);
   return toApp(row);
 }
 
@@ -101,14 +101,14 @@ export function getApp(store: Store, ref: string): App {
 export function resolveApp(store: Store, ref: string | undefined, cwd: string): App {
   if (ref) return getApp(store, ref);
   const app = inferApp(store, cwd);
-  if (!app) throw new DocketError('invalid', `No app is registered for ${cwd}: pass the app key${knownApps(store)}`);
+  if (!app) throw new StripbayError('invalid', `No app is registered for ${cwd}: pass the app key${knownApps(store)}`);
   return app;
 }
 
 // ", apps: luck, storm" for error messages, or how to register the first one.
 function knownApps(store: Store): string {
   const keys = listApps(store).map((app) => app.key);
-  if (!keys.length) return ', no app is registered yet (docket app add)';
+  if (!keys.length) return ', no app is registered yet (stripbay app add)';
   return `, apps: ${keys.join(', ')}`;
 }
 
@@ -204,7 +204,7 @@ export function deleteApp(store: Store, ref: string): void {
     .query('DELETE FROM apps WHERE key = ? AND NOT EXISTS (SELECT 1 FROM tickets WHERE app = ?)')
     .run(app.key, app.key);
   if (!changes)
-    throw new DocketError('conflict', `App "${app.key}" still has tickets: only an empty app can be deleted`);
+    throw new StripbayError('conflict', `App "${app.key}" still has tickets: only an empty app can be deleted`);
   removePins(store.home, app.key); // their rows went with the app
 }
 
@@ -265,7 +265,7 @@ function renameTickets(store: Store, app: App, prefix: string): number[] {
   return seqs;
 }
 
-// A `docket claim` knows its tickets by id: one listening on a ticket being renamed would lose it, and tell its
+// A `stripbay claim` knows its tickets by id: one listening on a ticket being renamed would lose it, and tell its
 // agent to stop.
 function checkNoListener(store: Store, app: App): void {
   const listened = store.db
@@ -278,7 +278,7 @@ function checkNoListener(store: Store, app: App): void {
     .map((row) => row.ticket_id);
   if (!listened.length) return;
   const ids = [...new Set(listened)].join(', ');
-  throw new DocketError('conflict', `An agent listens on ${ids}: change the prefix once it stops`);
+  throw new StripbayError('conflict', `An agent listens on ${ids}: change the prefix once it stops`);
 }
 
 // No other app has the key, or the prefix as its own or a former one.
@@ -289,7 +289,7 @@ function checkFree(store: Store, key: string, prefix: string, self: string | nul
        WHERE (key = ? OR prefix = ? OR key IN (SELECT app FROM former_prefixes WHERE prefix = ?)) AND key IS NOT ?`,
     )
     .get(key, prefix, prefix, self);
-  if (taken) throw new DocketError('conflict', `An app already uses the key "${key}" or the prefix "${prefix}"`);
+  if (taken) throw new StripbayError('conflict', `An app already uses the key "${key}" or the prefix "${prefix}"`);
 }
 
 interface AppRow {
@@ -354,7 +354,7 @@ function emptyCounts(): Record<TicketStatus, number> {
 function checkKey(value: string): string {
   const key = requireText(value, 'App key').toLowerCase();
   if (!/^[a-z0-9][a-z0-9_-]*$/.test(key)) {
-    throw new DocketError('invalid', `Invalid app key "${key}": use lowercase letters, digits, "-" or "_"`);
+    throw new StripbayError('invalid', `Invalid app key "${key}": use lowercase letters, digits, "-" or "_"`);
   }
   return key;
 }
@@ -362,7 +362,7 @@ function checkKey(value: string): string {
 function checkPrefix(value: string): string {
   const prefix = value.trim().toUpperCase();
   if (!/^[A-Z][A-Z0-9]{0,11}$/.test(prefix)) {
-    throw new DocketError('invalid', `Invalid prefix "${value}": 1 to 12 letters or digits, starting with a letter`);
+    throw new StripbayError('invalid', `Invalid prefix "${value}": 1 to 12 letters or digits, starting with a letter`);
   }
   return prefix;
 }
@@ -373,7 +373,7 @@ function checkTags(tags: AppTag[], current: AppTag[]): AppTag[] {
   const known = new Set(current.map((tag) => tag.name));
   const invalid = tags.find(({ name }) => !known.has(name) && (!TAG_NAME.test(name) || name === 'none'));
   if (invalid) {
-    throw new DocketError('invalid', `Invalid tag "${invalid.name}": up to 24 letters, digits, "-", "_" or "."`);
+    throw new StripbayError('invalid', `Invalid tag "${invalid.name}": up to 24 letters, digits, "-", "_" or "."`);
   }
   return tags;
 }
@@ -383,7 +383,7 @@ const TAG_NAME = /^[\p{Ll}\p{N}][\p{Ll}\p{N}._-]{0,23}$/u;
 function checkColor(value: string): string {
   const color = value.trim().toLowerCase();
   if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(color)) {
-    throw new DocketError('invalid', `Invalid color "${value}", expected #rgb or #rrggbb`);
+    throw new StripbayError('invalid', `Invalid color "${value}", expected #rgb or #rrggbb`);
   }
   return color;
 }

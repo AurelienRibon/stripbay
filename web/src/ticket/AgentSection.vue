@@ -54,7 +54,7 @@ function leave(): Promise<void> {
     </div>
     <p v-if="!launchable && !ticket.sessions.length" class="none">No agent session has worked on it</p>
     <CopyButton
-      :text="`Use the docket skill: claim ${ticket.id} and work on it.`"
+      :text="`Use the stripbay skill: claim ${ticket.id} and work on it.`"
       label="Copy agent prompt"
       hint="A prompt to paste in a Claude Code session"
       class="prompt"

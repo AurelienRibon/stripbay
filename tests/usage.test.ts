@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeUsageReader } from '../src/claude/usage';
-import { listJournal } from '../src/core/docket-journal';
+import { listJournal } from '../src/core/stripbay-journal';
 import type { ClaudeUsage, JournalPage } from '../src/core/types';
 import type { ChangeHub } from '../src/server/changes';
 import { startServer } from '../src/server/main';
@@ -17,9 +17,9 @@ const USAGE: ClaudeUsage = {
   ],
 };
 
-const previous = { claude: process.env.DOCKET_CLAUDE, key: process.env.ANTHROPIC_API_KEY };
+const previous = { claude: process.env.STRIPBAY_CLAUDE, key: process.env.ANTHROPIC_API_KEY };
 afterEach(() => {
-  restore('DOCKET_CLAUDE', previous.claude);
+  restore('STRIPBAY_CLAUDE', previous.claude);
   restore('ANTHROPIC_API_KEY', previous.key);
 });
 
@@ -131,7 +131,7 @@ function fakeClaude(output: string, code = 0): string {
   writeFileSync(join(dir, 'output'), output);
   writeFileSync(join(dir, 'code'), `${code}\n`);
   linkScript(join(dir, 'claude'), CLAUDE);
-  process.env.DOCKET_CLAUDE = join(dir, 'claude');
+  process.env.STRIPBAY_CLAUDE = join(dir, 'claude');
   return dir;
 }
 

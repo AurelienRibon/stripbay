@@ -5,7 +5,7 @@ import { createApp, listAppsWithCounts, updateApp } from '../src/core/apps';
 import { claimedSession, claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
-import { listJournal } from '../src/core/docket-journal';
+import { listJournal } from '../src/core/stripbay-journal';
 import { addEntry } from '../src/core/journal';
 import { startListening, stopListening } from '../src/core/listeners';
 import { mergeVerdict, parsePrUrl } from '../src/core/pr-rules';
@@ -104,10 +104,10 @@ describe.concurrent('approving a ticket', () => {
     expect(check.open).toEqual([]);
     const merged = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.title.includes(' merged'));
     expect(merged.map((event) => [event.kind, event.author])).toEqual([
-      ['system', 'docket'],
-      ['system', 'docket'],
+      ['system', 'stripbay'],
+      ['system', 'stripbay'],
     ]);
-    expect(docketJournal(store).sort()).toEqual([
+    expect(stripbayJournal(store).sort()).toEqual([
       `action prs ${id} PR #1 merged as 9d1e5b7`,
       `action prs ${id} PR #2 merged as 9d1e5b7`,
     ]);
@@ -141,7 +141,7 @@ describe.concurrent('approving a ticket', () => {
       ['merge blocked', `PR #1 not merged: conflict (${PR_1})`],
     ]);
     expect(blocked.open).toEqual([id]);
-    expect(docketJournal(store)).toEqual([`action prs ${id} PR #1 not merged: conflict`]); // its life, no problem
+    expect(stripbayJournal(store)).toEqual([`action prs ${id} PR #1 not merged: conflict`]); // its life, no problem
 
     host.set(PR_1, { mergeable: 'mergeable', head: 'def456' });
     await sync(store, host);
@@ -209,7 +209,7 @@ describe.concurrent('approving a ticket', () => {
     await sync(store, host);
     expect(ticketPrs(store, id)[0]?.mergeBlocker).toBe('Pull request is not mergeable: 1 approving review is required');
     expect(notMerged(store, id)).toHaveLength(1);
-    expect(docketJournal(store)).toEqual([
+    expect(stripbayJournal(store)).toEqual([
       `problem prs ${id} PR #1 not merged: Pull request is not mergeable: 1 approving review is required`,
     ]);
 
@@ -391,7 +391,7 @@ describe.concurrent('dropping a ticket', () => {
 });
 
 describe.concurrent('an app merged by hand', () => {
-  test('is never merged by Docket, and a merge on GitHub is journaled with its commit, ticket left in review', async () => {
+  test('is never merged by Stripbay, and a merge on GitHub is journaled with its commit, ticket left in review', async () => {
     const { store, host } = setup(PR_1, PR_2);
     createApp(store, { key: 'manual', name: 'Manual', prefix: 'MAN', manualMerge: true });
     const manual = inReview(store, 'Chart', PR_1, 'manual');
@@ -433,7 +433,7 @@ describe.concurrent('an app merged by hand', () => {
     expect(await listen(store, id)).toBe(
       [
         `${id}: PR #1 merged as f00dfee (${PR_1})`,
-        '    → Stop its preview. Docket removes the worktree and the branches of a merged PR by itself: leave them.',
+        '    → Stop its preview. Stripbay removes the worktree and the branches of a merged PR by itself: leave them.',
         "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
         '',
       ].join('\n'),
@@ -541,7 +541,7 @@ describe.concurrent('what GitHub says of a pull request', () => {
     host.set(PR_1, { checks: 'failing', failedChecks });
     await sync(store, host);
     await sync(store, host);
-    const [event] = getTicketDetail(store, id, NO_LIVE).events.filter((each) => each.author === 'docket');
+    const [event] = getTicketDetail(store, id, NO_LIVE).events.filter((each) => each.author === 'stripbay');
     expect(event?.artifacts.map((artifact) => [artifact.name, artifact.caption, artifact.kind])).toEqual([
       ['ci-unit-test-abc123.txt', 'End of the log of unit / test', 'file'],
     ]);
@@ -599,7 +599,7 @@ describe.concurrent('what GitHub says of a pull request', () => {
     ]);
   }, 30_000);
 
-  test('reaches the agent through docket claim, whole, with what to do about it said once', async () => {
+  test('reaches the agent through stripbay claim, whole, with what to do about it said once', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
     host.logs.set('test', 'expect(received).toBe(expected)');
@@ -621,12 +621,12 @@ describe.concurrent('what GitHub says of a pull request', () => {
         `        [${t1}] src/chart.ts:12`,
         '          ada: Here',
         '    → A red CI, a conflict, a thread to resolve: yours to handle. Fix on the branch of the PR and push, ' +
-          'then docket resolve <thread>... "<reply>". docket show <id> has the timeline.',
+          'then stripbay resolve <thread>... "<reply>". stripbay show <id> has the timeline.',
         `${id}: PR #1: CI failed on abc123: test (https://ci/test)`,
         `    artifact: ci-test-abc123.txt (file) "End of the log of test" → ${log}`,
         '    → The end of the log of each failed job is attached. Fix the cause on the branch of the PR and push.',
         '    → A job that only reports another failure: skip it. A flake unrelated to your diff: gh run rerun ' +
-          '<run> --failed once, docket blocked if it fails again.',
+          '<run> --failed once, stripbay blocked if it fails again.',
         `${id}: PR #1: review from ada (commented, 1 comment): Looks odd (${PR_1}#R1)`,
         '    Looks odd',
         '    ',
@@ -637,11 +637,11 @@ describe.concurrent('what GitHub says of a pull request', () => {
         '    Still red here.',
         '    → Each point is a hypothesis: check it against the code. Fix what is right the simplest way, decline ' +
           'hypothetical edge cases and speculative abstractions. Commit and push.',
-        '    → Then docket resolve <thread>... "<two sentences at most, in English: what you did, or why not>": ' +
-          'Docket signs the reply, gives none to a bot, and resolves the threads.',
-        '    → Then one docket log <id> decision for the whole review, in the language of the ticket: what you fixed ' +
+        '    → Then stripbay resolve <thread>... "<two sentences at most, in English: what you did, or why not>": ' +
+          'Stripbay signs the reply, gives none to a bot, and resolves the threads.',
+        '    → Then one stripbay log <id> decision for the whole review, in the language of the ticket: what you fixed ' +
           'and declined in the title, why in the body. The owner reads it there, not in your conversation.',
-        '    → A real design disagreement with a colleague: leave the thread open, docket blocked asks the owner.',
+        '    → A real design disagreement with a colleague: leave the thread open, stripbay blocked asks the owner.',
         '',
       ].join('\n'),
     );
@@ -674,7 +674,7 @@ describe.concurrent('what GitHub says of a pull request', () => {
           '[PR now merged, 2 threads left open: for information only]',
         `${id}: PR #2: conflict with its base branch (${PR_2}) [PR now closed: for information only]`,
         `${id}: PR #1 merged as f00dfee (${PR_1})`,
-        '    → Stop its preview. Docket removes the worktree and the branches of a merged PR by itself: leave them.',
+        '    → Stop its preview. Stripbay removes the worktree and the branches of a merged PR by itself: leave them.',
         "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
         '',
       ].join('\n'),
@@ -690,7 +690,7 @@ describe.concurrent('what GitHub says of a pull request', () => {
   }, 30_000);
 });
 
-describe.concurrent('docket resolve', () => {
+describe.concurrent('stripbay resolve', () => {
   test('answers the threads people opened, signed, resolves them all and journals it', async () => {
     const { store, host } = setup(PR_1);
     const id = inReview(store, 'Chart', PR_1);
@@ -707,7 +707,7 @@ describe.concurrent('docket resolve', () => {
 
     const resolved = await runCli(store.home, ['resolve', t1, t2, 'Moved it in 4f2a9c1.'], {
       sessionId: AGENT.sessionId,
-      env: { DOCKET_GH: gh.binary },
+      env: { STRIPBAY_GH: gh.binary },
     });
     expect(resolved.stderr).toBe('');
     expect(resolved.stdout).toBe(
@@ -733,7 +733,7 @@ describe.concurrent('docket resolve', () => {
     const unknown = await runCli(store.home, ['resolve', 't99', 'Done.']);
     expect(unknown.stderr).toContain('No review thread t99');
     const none = await runCli(store.home, ['resolve', 'Done.']);
-    expect(none.stderr).toContain('Usage: docket resolve <thread>... ["<reply>"]');
+    expect(none.stderr).toContain('Usage: stripbay resolve <thread>... ["<reply>"]');
   }, 30_000);
 });
 
@@ -880,20 +880,20 @@ function said(reviewId: string, body: string): PrThreadComment {
   return { author: 'ada', bot: false, body, reviewId };
 }
 
-// The session that worked on the ticket listens on it for a moment, as its docket claim does.
+// The session that worked on the ticket listens on it for a moment, as its stripbay claim does.
 function listen(store: Store, id: string): Promise<string> {
   return claimHere(store.home, [id], { sessionId: AGENT.sessionId });
 }
 
-// What Docket journaled on the ticket, with the link of each entry.
+// What Stripbay journaled on the ticket, with the link of each entry.
 function journaled(store: Store, id: string): [string, string][] {
-  const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.author === 'docket');
+  const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.author === 'stripbay');
   return events.map((event) => [event.title, event.body]);
 }
 
-// The "PR #N not merged: <reason>" events Docket journaled on the ticket.
+// The "PR #N not merged: <reason>" events Stripbay journaled on the ticket.
 function notMerged(store: Store, id: string): string[] {
-  const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.author === 'docket');
+  const events = getTicketDetail(store, id, NO_LIVE).events.filter((event) => event.author === 'stripbay');
   return events.map((event) => event.title).filter((title) => title.includes('not merged'));
 }
 
@@ -901,8 +901,8 @@ function link(store: Store, id: string, url: string): void {
   writeTx(store, () => linkPr(store, id, url, AGENT, nowIso()));
 }
 
-// Docket's own journal, as "kind source ticket title".
-function docketJournal(store: Store): string[] {
+// Stripbay's own journal, as "kind source ticket title".
+function stripbayJournal(store: Store): string[] {
   return listJournal(store, { limit: 100 }).map(
     (entry) => `${entry.kind} ${entry.source} ${entry.ticketId} ${entry.title}`,
   );

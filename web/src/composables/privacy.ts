@@ -6,7 +6,7 @@ import { appOfTicketId, apps } from './apps';
 // Views read apps, tickets, activity and sessions through here. While hiding, only apps known to be
 // public pass, so data arriving before the app list stays hidden too.
 
-const STORAGE_KEY = 'docket-hide-private';
+const STORAGE_KEY = 'stripbay-hide-private';
 
 const hideRef = ref(localStorage.getItem(STORAGE_KEY) === 'true');
 

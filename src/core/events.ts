@@ -1,7 +1,7 @@
 import { artifactsByEvent } from './artifacts';
 import { callerSessionId, type Caller } from './context';
 import type { Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { eventRef } from './event-refs';
 import { parseExplanation } from './explain';
 import type { ActivityItem, Author, DeniedCall, EventKind, TicketEvent } from './types';
@@ -52,7 +52,7 @@ export function lastEventAt(store: Store, ticketIds: string[]): string | null {
 export function getEvent(store: Store, eventId: number): TicketEvent {
   const rows = store.db.query<EventRow, [number]>(`${SELECT_EVENTS} WHERE e.id = ?`).all(eventId);
   const [event] = withArtifacts(store, rows, toEvent);
-  if (!event) throw new DocketError('not_found', `Event ${eventRef(eventId)} not found`);
+  if (!event) throw new StripbayError('not_found', `Event ${eventRef(eventId)} not found`);
   return event;
 }
 
@@ -68,7 +68,7 @@ export function listActivity(store: Store, filter: ActivityFilter): ActivityItem
   return withArtifacts(store, rows, toActivityItem);
 }
 
-// Each event with the call auto mode refused, when it is the request Docket made of one.
+// Each event with the call auto mode refused, when it is the request Stripbay made of one.
 const EVENT_COLUMNS = `e.*, d.tool AS denied_tool, d.action AS denied_action, d.allowed AS denied_allowed,
   d.explanation AS denied_explanation, d.explaining AS denied_explaining`;
 const EVENTS = 'events e LEFT JOIN denied_calls d ON d.event_id = e.id';

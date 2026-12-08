@@ -14,7 +14,7 @@ describe('daily backup', () => {
     const day = new Date(2026, 10, 11, 9, 30);
 
     const path = backupToday(store, day);
-    expect(path).toBe(join(store.home, 'backups', 'docket-2026-11-11.db'));
+    expect(path).toBe(join(store.home, 'backups', 'stripbay-2026-11-11.db'));
     createTicket(store, { app: 'storm', title: 'After the backup' }, USER);
     expect(backupToday(store, new Date(2026, 10, 11, 23, 59))).toBeNull();
 
@@ -27,20 +27,20 @@ describe('daily backup', () => {
     const store = testStore();
     const dir = join(store.home, 'backups');
     mkdirSync(dir);
-    for (let day = 1; day <= 8; day++) writeFileSync(join(dir, `docket-2026-10-0${day}.db`), '');
+    for (let day = 1; day <= 8; day++) writeFileSync(join(dir, `stripbay-2026-10-0${day}.db`), '');
     writeFileSync(join(dir, 'notes.txt'), '');
 
     backupToday(store, new Date(2026, 10, 11));
 
     expect(readdirSync(dir).sort()).toEqual([
-      'docket-2026-10-03.db',
-      'docket-2026-10-04.db',
-      'docket-2026-10-05.db',
-      'docket-2026-10-06.db',
-      'docket-2026-10-07.db',
-      'docket-2026-10-08.db',
-      'docket-2026-11-11.db',
       'notes.txt',
+      'stripbay-2026-10-03.db',
+      'stripbay-2026-10-04.db',
+      'stripbay-2026-10-05.db',
+      'stripbay-2026-10-06.db',
+      'stripbay-2026-10-07.db',
+      'stripbay-2026-10-08.db',
+      'stripbay-2026-11-11.db',
     ]);
   });
 });

@@ -21,9 +21,9 @@ describe('GIF encoding', () => {
   });
 });
 
-describe('docket clip arguments', () => {
+describe('stripbay clip arguments', () => {
   test.each([
-    [['clip', 'a', 'out.png'], 'docket clip writes a GIF: name it .gif, not "out.png"'],
+    [['clip', 'a', 'out.png'], 'stripbay clip writes a GIF: name it .gif, not "out.png"'],
     [['clip', 'a', 'b.gif', '--fps', '60'], 'Invalid --fps "60", expected a whole number from 1 to 50'],
     [['clip', 'a', 'b.gif', '--clip', '1,2,3'], 'Invalid --clip "1,2,3", expected x,y,width,height in CSS pixels'],
     [['clip', 'a', 'b.gif', '--clip', '0,0,9,9', '--selector', 'p'], 'Use either --selector or --clip, not both'],
@@ -31,11 +31,11 @@ describe('docket clip arguments', () => {
     [['clip', 'a', 'b.gif', '--schemes', 'dim'], 'Invalid --schemes "dim", expected light, dark or both'],
   ])('%p fails before starting a browser', async (args, error) => {
     const result = await runCli(tempDir(), args);
-    expect(result).toMatchObject({ code: 1, stdout: '', stderr: `docket: ${error}\n` });
+    expect(result).toMatchObject({ code: 1, stdout: '', stderr: `stripbay: ${error}\n` });
   });
 });
 
-describe.skipIf(!hasBrowser())('docket clip', () => {
+describe.skipIf(!hasBrowser())('stripbay clip', () => {
   test.concurrent(
     'plays the animations frame by frame, whatever the capture speed',
     async () => {
@@ -112,7 +112,7 @@ describe.skipIf(!hasBrowser())('docket clip', () => {
         expect(result).toMatchObject({
           code: 1,
           stdout: '',
-          stderr: 'docket: No element matches --selector .spinner\n',
+          stderr: 'stripbay: No element matches --selector .spinner\n',
         });
       });
     },

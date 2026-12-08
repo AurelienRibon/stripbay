@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { splitRefs, type RefSources } from '../web/src/lib/refs';
 import { eventLocation, eventOfHash } from '../web/src/ticket/eventAddress';
 
-const PULLS = 'https://github.com/acme/docket/pull';
-const SOURCES: RefSources = { ticketPrefixes: ['DOCK', 'ST', 'STORM'], pullsUrl: PULLS };
+const PULLS = 'https://github.com/acme/stripbay/pull';
+const SOURCES: RefSources = { ticketPrefixes: ['BAY', 'ST', 'STORM'], pullsUrl: PULLS };
 
 function refs(text: string, sources: RefSources = SOURCES): string[] {
   return splitRefs(text, sources).flatMap((piece) => (piece.ref ? [piece.text] : []));
@@ -11,35 +11,35 @@ function refs(text: string, sources: RefSources = SOURCES): string[] {
 
 describe('ticket ids in a text', () => {
   test('split the text around each id, nothing lost', () => {
-    const pieces = splitRefs('Comme DOCK-57, puis (STORM-3).', SOURCES);
+    const pieces = splitRefs('Comme BAY-57, puis (STORM-3).', SOURCES);
     expect(pieces).toEqual([
       { text: 'Comme ' },
-      { text: 'DOCK-57', ref: { kind: 'ticket', href: '/t/DOCK-57' } },
+      { text: 'BAY-57', ref: { kind: 'ticket', href: '/t/BAY-57' } },
       { text: ', puis (' },
       { text: 'STORM-3', ref: { kind: 'ticket', href: '/t/STORM-3' } },
       { text: ').' },
     ]);
-    expect(splitRefs('DOCK-1', SOURCES)).toEqual([{ text: 'DOCK-1', ref: { kind: 'ticket', href: '/t/DOCK-1' } }]);
+    expect(splitRefs('BAY-1', SOURCES)).toEqual([{ text: 'BAY-1', ref: { kind: 'ticket', href: '/t/BAY-1' } }]);
   });
 
   test('only carry a known prefix, typed in capitals', () => {
-    expect(refs('UTF-8, SHA-256, ISO-8601, dock-12')).toEqual([]);
+    expect(refs('UTF-8, SHA-256, ISO-8601, bay-12')).toEqual([]);
     expect(refs('ST-4 and STORM-12, not STO-1')).toEqual(['ST-4', 'STORM-12']);
   });
 
   test('stand alone: glued to a word or a dash, they are part of something else', () => {
-    expect(refs('DOCK-70-ticket-refs, XDOCK-1, DOCK-1a, ST-DOCK-2, DOCK-3_x')).toEqual([]);
-    expect(refs('DOCK-1/DOCK-2 et « DOCK-3 » : DOCK-4!')).toEqual(['DOCK-1', 'DOCK-2', 'DOCK-3', 'DOCK-4']);
+    expect(refs('BAY-70-ticket-refs, XBAY-1, BAY-1a, ST-BAY-2, BAY-3_x')).toEqual([]);
+    expect(refs('BAY-1/BAY-2 et « BAY-3 » : BAY-4!')).toEqual(['BAY-1', 'BAY-2', 'BAY-3', 'BAY-4']);
   });
 });
 
 describe('pull request numbers in a text', () => {
   test('link to the pull request of the repository', () => {
-    expect(splitRefs('Ferme la PR #52, comme DOCK-71.', SOURCES)).toEqual([
+    expect(splitRefs('Ferme la PR #52, comme BAY-71.', SOURCES)).toEqual([
       { text: 'Ferme la PR ' },
       { text: '#52', ref: { kind: 'pr', href: `${PULLS}/52` } },
       { text: ', comme ' },
-      { text: 'DOCK-71', ref: { kind: 'ticket', href: '/t/DOCK-71' } },
+      { text: 'BAY-71', ref: { kind: 'ticket', href: '/t/BAY-71' } },
       { text: '.' },
     ]);
     expect(refs('(#1), #2: #3/#4')).toEqual(['#1', '#2', '#3', '#4']);
@@ -50,18 +50,18 @@ describe('pull request numbers in a text', () => {
   });
 
   test('stay text when the repository is unknown', () => {
-    expect(refs('PR #52 for DOCK-1', { ...SOURCES, pullsUrl: null })).toEqual(['DOCK-1']);
-    expect(refs('PR #52 for DOCK-1', { ticketPrefixes: [], pullsUrl: PULLS })).toEqual(['#52']);
+    expect(refs('PR #52 for BAY-1', { ...SOURCES, pullsUrl: null })).toEqual(['BAY-1']);
+    expect(refs('PR #52 for BAY-1', { ticketPrefixes: [], pullsUrl: PULLS })).toEqual(['#52']);
   });
 });
 
 describe('event ids in a text', () => {
   test('link to the address that finds their ticket', () => {
-    expect(splitRefs('Vu en e139, pour DOCK-3.', SOURCES)).toEqual([
+    expect(splitRefs('Vu en e139, pour BAY-3.', SOURCES)).toEqual([
       { text: 'Vu en ' },
       { text: 'e139', ref: { kind: 'event', href: '/e/139' } },
       { text: ', pour ' },
-      { text: 'DOCK-3', ref: { kind: 'ticket', href: '/t/DOCK-3' } },
+      { text: 'BAY-3', ref: { kind: 'ticket', href: '/t/BAY-3' } },
       { text: '.' },
     ]);
   });
@@ -78,7 +78,7 @@ describe('event ids in a text', () => {
 
 describe('the address of an event', () => {
   test('is its entry on the page of its ticket', () => {
-    expect(eventLocation({ id: 2838, ticketId: 'DOCK-160' })).toEqual({ path: '/t/DOCK-160', hash: '#e2838' });
+    expect(eventLocation({ id: 2838, ticketId: 'BAY-160' })).toEqual({ path: '/t/BAY-160', hash: '#e2838' });
     expect(eventOfHash('#e2838')).toBe(2838);
   });
 

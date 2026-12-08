@@ -1,13 +1,14 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 
-// The Claude Code Docket runs: $DOCKET_CLAUDE, else `claude` in PATH, else where its installers put it (a
+// The Claude Code Stripbay runs: $STRIPBAY_CLAUDE, else `claude` in PATH, else where its installers put it (a
 // LaunchAgent has a bare PATH).
 export function claudeBinary(): string {
-  const binary = process.env.DOCKET_CLAUDE || Bun.which('claude') || KNOWN_PATHS.find((path) => existsSync(path));
-  if (!binary) throw new DocketError('failed', 'Claude Code (claude) is not installed: Docket launches agents with it');
+  const binary = process.env.STRIPBAY_CLAUDE || Bun.which('claude') || KNOWN_PATHS.find((path) => existsSync(path));
+  if (!binary)
+    throw new StripbayError('failed', 'Claude Code (claude) is not installed: Stripbay launches agents with it');
   return binary;
 }
 

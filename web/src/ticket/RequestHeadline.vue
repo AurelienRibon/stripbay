@@ -8,7 +8,7 @@ import { useRetypedHeadline } from '../composables/retype';
 import { injectNonBreakingSpaces } from '../lib/format';
 
 // What a request asks, inside the line its parent styles. When a language model explains the call, a caret retypes
-// the headline Docket wrote into the model's words. The new headline holds its place, hidden, while the line
+// the headline Stripbay wrote into the model's words. The new headline holds its place, hidden, while the line
 // glides to its height: what is below never jumps. With `links`, the ids it names link to their page: only outside
 // a link of its own.
 const props = defineProps<{ request: TicketEvent; links?: boolean }>();

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import type { Worktree } from '../core/launch';
 import { CommandError, run } from '../update/run';
 
@@ -9,7 +9,7 @@ import { CommandError, run } from '../update/run';
 
 const WORKTREES = '.claude/worktrees';
 
-// The worktree of the ticket `id` (dock-40) in the repository `folder` is in, under <repository>/.claude/worktrees.
+// The worktree of the ticket `id` (bay-40) in the repository `folder` is in, under <repository>/.claude/worktrees.
 // One the ticket already has, named `id` or `id-<words>`, is taken as it is: an agent launched again on a ticket
 // finds what the previous one left, whatever its title became. Else a new one named `name`, on the branch <name>,
 // cut from the default branch of origin as it is now.
@@ -58,8 +58,8 @@ async function ownBranch(repository: string, id: string): Promise<string | null>
   return branches.split('\n').find((branch) => isOwnName(branch, id)) ?? null;
 }
 
-// The name of a worktree or branch made for the ticket: its id, alone or followed by words. dock-4 is not
-// dock-40, and a name with a slash would be no folder of its own.
+// The name of a worktree or branch made for the ticket: its id, alone or followed by words. bay-4 is not
+// bay-40, and a name with a slash would be no folder of its own.
 export function isOwnName(name: string, id: string): boolean {
   return name === id || (name.startsWith(`${id}-`) && !name.includes('/'));
 }
@@ -79,7 +79,7 @@ async function freshBase(root: string): Promise<string> {
 // With what git says: a branch checked out somewhere else.
 function refuse(error: unknown): never {
   if (!(error instanceof CommandError)) throw error;
-  throw new DocketError('failed', `git made no worktree for the agent: ${error.message}`, error.output);
+  throw new StripbayError('failed', `git made no worktree for the agent: ${error.message}`, error.output);
 }
 
 async function git(dir: string, ...args: string[]): Promise<string> {

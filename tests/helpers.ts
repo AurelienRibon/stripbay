@@ -16,7 +16,7 @@ import { monitorParts } from '../src/cli/monitor-output';
 import { createApp } from '../src/core/apps';
 import type { AgentCaller } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
-import { DocketError } from '../src/core/errors';
+import { StripbayError } from '../src/core/errors';
 import type { AgentLauncher, LaunchRequest, ResumeRequest } from '../src/core/launch';
 import { isAlive, readLiveSessions, type LiveMap, type RunningSession } from '../src/core/live';
 import type { PrHost } from '../src/core/pr-sync';
@@ -29,11 +29,11 @@ export const NO_LIVE: LiveMap = new Map();
 // The folders of a run go in one folder of its own, removed by a later run once this one is over (tests/setup.ts):
 // Bun reads the folders above the one it starts in, and a system temp folder filled with test folders would slow
 // down every process a test starts.
-const RUN_DIR = mkdtempSync(join(tmpdir(), `docket-tests-${process.pid}-`));
+const RUN_DIR = mkdtempSync(join(tmpdir(), `stripbay-tests-${process.pid}-`));
 
 export function removeFinishedRuns(): void {
   for (const name of readdirSync(tmpdir())) {
-    const pid = Number(/^docket-tests-(\d+)-/.exec(name)?.[1]);
+    const pid = Number(/^stripbay-tests-(\d+)-/.exec(name)?.[1]);
     if (pid && !isAlive(pid)) rmSync(join(tmpdir(), name), { recursive: true, force: true });
   }
 }
@@ -81,7 +81,7 @@ export function liveMap(...sessions: Partial<RunningSession>[]): LiveMap {
   );
 }
 
-// An agent's `docket claim`, run in this process on a connection of its own, as a claim process has one, at a
+// An agent's `stripbay claim`, run in this process on a connection of its own, as a claim process has one, at a
 // quick pace: what it prints, as its monitor reads it. It listens `timeoutMs` at most, its whole life when null.
 // Like runCli, it finds the running sessions in the home.
 export async function claimHere(
@@ -243,21 +243,21 @@ export function fakeLauncher(): FakeLauncher {
       return launcher.repository ? { cwd: join(folder, 'worktrees', name), branch: name } : null;
     },
     async launch(request) {
-      if (launcher.error) throw new DocketError('failed', launcher.error);
+      if (launcher.error) throw new StripbayError('failed', launcher.error);
       launcher.requests.push(request);
       return `s${launcher.requests.length}`;
     },
     async stop(jobId) {
-      if (launcher.error) throw new DocketError('failed', launcher.error);
+      if (launcher.error) throw new StripbayError('failed', launcher.error);
       launcher.stopped.push(jobId);
     },
     async resume(request) {
-      if (launcher.error) throw new DocketError('failed', launcher.error);
+      if (launcher.error) throw new StripbayError('failed', launcher.error);
       launcher.resumed.push(request);
       return `job-${request.sessionId}`;
     },
     async remove(sessionId) {
-      if (launcher.error) throw new DocketError('failed', launcher.error);
+      if (launcher.error) throw new StripbayError('failed', launcher.error);
       launcher.removed.push(sessionId);
     },
   };
@@ -265,7 +265,7 @@ export function fakeLauncher(): FakeLauncher {
 }
 
 // The GitHub CLI for tests: a script that logs its arguments and its working directory, prints the given
-// output and exits with the code. Point DOCKET_GH at `binary`.
+// output and exits with the code. Point STRIPBAY_GH at `binary`.
 export interface FakeGh {
   binary: string;
   calls(): string[]; // the arguments of each call, in order
@@ -318,7 +318,7 @@ export async function runCli(
 ): Promise<CliResult> {
   const env: Record<string, string | undefined> = {
     ...process.env,
-    DOCKET_HOME: home,
+    STRIPBAY_HOME: home,
     CLAUDE_CONFIG_DIR: home,
     ...options.env,
   };

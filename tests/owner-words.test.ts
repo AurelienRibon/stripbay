@@ -67,8 +67,8 @@ describe('deliver words', () => {
     expect(launcher.stopped).toEqual(['job1']);
     expect(launcher.resumed).toHaveLength(1);
     expect(launcher.resumed[0]?.prompt).toStartWith(
-      `Docket resumed you on ${id}, for what the owner wrote there: his words come to you as his own message. ` +
-        `Run \`docket claim ${id}\` with the Monitor tool again (it repeats none of it), then act on them.\n\n` +
+      `Stripbay resumed you on ${id}, for what the owner wrote there: his words come to you as his own message. ` +
+        `Run \`stripbay claim ${id}\` with the Monitor tool again (it repeats none of it), then act on them.\n\n` +
         `${id} request handled: Deploy the server\n    je t’autorise le deploy\n    → His words say`,
     );
     expect(checkOwnerActions(store, [id], null, 's1').actions).toEqual([]);

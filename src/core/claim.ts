@@ -1,6 +1,6 @@
 import { callerSessionId, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { insertEvent } from './events';
 import { endListening, listeningSession } from './listeners';
 import type { LiveMap } from './live';
@@ -22,7 +22,7 @@ export function claimTicket(store: Store, ref: string, caller: Caller, live: Liv
     const mine = holder !== null && holder.sessionId === me;
     const described = holder === null ? null : describeHolder(store, ticket.id, holder.sessionId, live);
     if (holder?.running && !mine && !force) {
-      throw new DocketError(
+      throw new StripbayError(
         'conflict',
         `${ticket.id} is held by the running session ${described}: ` +
           'take another ticket; --force only if the user asked you to take this one over',
@@ -40,7 +40,7 @@ export function claimTicket(store: Store, ref: string, caller: Caller, live: Liv
   });
 }
 
-// What `docket claim` does with a ticket. A session that already worked on it and finds it waiting for the
+// What `stripbay claim` does with a ticket. A session that already worked on it and finds it waiting for the
 // owner, or closed, leaves it as it is and only listens on it. Any other ticket is claimed. Either way, taking
 // it from the running session that holds it requires `force`.
 // Returns whether the ticket is new to the caller.
@@ -54,16 +54,16 @@ export function joinTicket(store: Store, ref: string, caller: Caller, live: Live
 }
 
 // Refuses an agent's journal entry or status change on a ticket that another running session holds:
-// that session owns the work. The user is never refused, and `docket claim --force` takes the ticket over.
+// that session owns the work. The user is never refused, and `stripbay claim --force` takes the ticket over.
 export function checkNotHeld(store: Store, ref: string, caller: Caller, live: LiveMap): void {
   if (caller.author !== 'agent') return;
   const ticket = getTicket(store, ref);
   const holder = holderOf(store, ticket, live);
   if (!holder?.running || holder.sessionId === caller.sessionId) return;
-  throw new DocketError(
+  throw new StripbayError(
     'conflict',
     `${ticket.id} is held by the running session ${describeHolder(store, ticket.id, holder.sessionId, live)}: ` +
-      'leave it a note with docket comment; docket claim --force only if the user asked you to take it over',
+      'leave it a note with stripbay comment; stripbay claim --force only if the user asked you to take it over',
   );
 }
 

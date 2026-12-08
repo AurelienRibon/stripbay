@@ -11,7 +11,7 @@ type BriefsRequest = BunRequest<'/api/apps/:key/briefs'>;
 
 export function appRoutes(ctx: ServerContext) {
   return {
-    // What Docket.app shows in the menu bar, and the process it stops when it quits.
+    // What Stripbay.app shows in the menu bar, and the process it stops when it quits.
     '/api/health': {
       GET: guarded(ctx, () =>
         json({ ok: true, version: pkg.version, pid: process.pid, update: ctx.updater?.status() ?? null }),

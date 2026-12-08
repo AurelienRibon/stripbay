@@ -9,7 +9,7 @@ import RelTime from '../components/RelTime.vue';
 import { entryMarkdown } from '../lib/entry';
 
 // One thing the agent was asked, as a message bubble over who asked and when: the words cut to their first lines,
-// with a button to read the rest in the bubble's corner. A comment reads whole, what Docket read on a pull request
+// with a button to read the rest in the bubble's corner. A comment reads whole, what Stripbay read on a pull request
 // by its title.
 const props = defineProps<{ event: TicketEvent }>();
 
@@ -35,7 +35,7 @@ onScopeDispose(() => observer.disconnect());
 const WHO: Record<Author, { label: string; icon: Component }> = {
   user: { label: 'You', icon: User },
   agent: { label: 'Agent of another ticket', icon: ClaudeMark },
-  docket: { label: 'Docket', icon: BrandMark },
+  stripbay: { label: 'Stripbay', icon: BrandMark },
 };
 </script>
 

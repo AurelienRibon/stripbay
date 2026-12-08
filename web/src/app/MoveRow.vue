@@ -96,7 +96,7 @@ a.move:hover {
   color: var(--ink-3);
 }
 
-/* His own words stand out from what Docket says of the move. */
+/* His own words stand out from what Stripbay says of the move. */
 .said {
   color: var(--ink-2);
 }

@@ -231,7 +231,7 @@ function plain(text: string): string {
               </span>
               <span class="hint">
                 {{ keyChanges ? 'Its key becomes' : 'Its key is' }} <code>{{ key }}</code>, the app's name in the CLI
-                and in its page address: <code>docket list {{ key }}</code
+                and in its page address: <code>stripbay list {{ key }}</code
                 >, <code>/a/{{ key }}</code
                 >.
               </span>
@@ -277,7 +277,7 @@ function plain(text: string): string {
           <label class="check">
             <input v-model="manualMerge" type="checkbox" />
             <span class="label">Merge by hand</span>
-            <span class="hint">You merge on GitHub, Docket never does.</span>
+            <span class="hint">You merge on GitHub, Stripbay never does.</span>
           </label>
         </div>
 
@@ -286,8 +286,8 @@ function plain(text: string): string {
             <span class="label">Instructions</span>
             <textarea v-model="agentInstructions" class="field instructions" rows="6" :placeholder="PLACEHOLDER" />
             <span class="hint">
-              Every agent reads them with the tickets of this app, launched by Docket or started in a terminal: a
-              CLAUDE.md that stays out of the repository. What they allow, auto mode allows too in the agents Docket
+              Every agent reads them with the tickets of this app, launched by Stripbay or started in a terminal: a
+              CLAUDE.md that stays out of the repository. What they allow, auto mode allows too in the agents Stripbay
               launches, from their next launch.
             </span>
           </label>

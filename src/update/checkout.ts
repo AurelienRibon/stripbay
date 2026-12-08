@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { embeddedFiles } from '../binary/embedded';
 import { CommandError, run } from './run';
 
-// How a checkout follows origin/main: the server's own, and those of the apps whose work Docket merges.
+// How a checkout follows origin/main: the server's own, and those of the apps whose work Stripbay merges.
 
 // What a pull did to a checkout. `kept`: the owner's own work keeps it where it is, on purpose (another branch,
 // uncommitted changes, commits of its own). `failed`: git could not do it.
@@ -43,9 +43,9 @@ export async function changedPaths(dir: string, from: string, to: string): Promi
 }
 
 // The checkout a server running from `root` keeps up to date, or null when it must leave it alone:
-// DOCKET_SELF_UPDATE=off, a linked worktree (an agent's, under .claude/worktrees), no repository, a binary.
+// STRIPBAY_SELF_UPDATE=off, a linked worktree (an agent's, under .claude/worktrees), no repository, a binary.
 export async function selfUpdateRoot(root: string): Promise<string | null> {
-  if (process.env.DOCKET_SELF_UPDATE === 'off' || embeddedFiles()) return null;
+  if (process.env.STRIPBAY_SELF_UPDATE === 'off' || embeddedFiles()) return null;
   try {
     const [gitDir, commonDir] = await Promise.all([
       git(root, 'rev-parse', '--absolute-git-dir'),

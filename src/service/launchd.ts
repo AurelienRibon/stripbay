@@ -1,10 +1,10 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { plistXml } from './plist';
 
-// The label `docket service install` gives the job that opens Docket.app at login.
-export const LOGIN_LABEL = 'dev.docket.app';
+// The label `stripbay service install` gives the job that opens Stripbay.app at login.
+export const LOGIN_LABEL = 'dev.stripbay.app';
 
 // A per-user macOS LaunchAgent that runs once at login: launchd reads it from ~/Library/LaunchAgents.
 export interface LoginAgent {
@@ -42,10 +42,10 @@ function launchctl(...args: string[]): void {
   const result = Bun.spawnSync(['launchctl', ...args], { stdout: 'pipe', stderr: 'pipe' });
   if (result.exitCode === 0) return;
   const output = `${result.stderr.toString()} ${result.stdout.toString()}`.trim();
-  throw new DocketError('conflict', `launchctl ${args[0]} failed: ${output || `exit code ${result.exitCode}`}`);
+  throw new StripbayError('conflict', `launchctl ${args[0]} failed: ${output || `exit code ${result.exitCode}`}`);
 }
 
 function domain(): string {
-  if (!process.getuid) throw new DocketError('invalid', 'docket service needs macOS');
+  if (!process.getuid) throw new StripbayError('invalid', 'stripbay service needs macOS');
   return `gui/${process.getuid()}`;
 }

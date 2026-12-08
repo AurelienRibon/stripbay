@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import type { TerminalHost } from '../core/terminal';
 import { TERMINAL_APP_NAMES, TERMINAL_APPS, type TerminalApp } from '../core/types';
 
-// The terminals of a Mac, driven through AppleScript. The first time, macOS asks the owner to let Docket control
+// The terminals of a Mac, driven through AppleScript. The first time, macOS asks the owner to let Stripbay control
 // the terminal: the request waits for the answer. Null elsewhere.
 export function macTerminals(): TerminalHost | null {
   if (process.platform !== 'darwin') return null;
@@ -57,7 +57,7 @@ const SCRIPTS: Record<TerminalApp, string[]> = {
   ],
 };
 
-// What osascript says when the owner refused Docket the control of the app.
+// What osascript says when the owner refused Stripbay the control of the app.
 const NOT_ALLOWED = '(-1743)';
 
 async function osascript(app: TerminalApp, args: string[]): Promise<void> {
@@ -71,11 +71,11 @@ async function osascript(app: TerminalApp, args: string[]): Promise<void> {
   if (code === 0) return;
   const name = TERMINAL_APP_NAMES[app];
   if (stderr.includes(NOT_ALLOWED)) {
-    throw new DocketError(
+    throw new StripbayError(
       'failed',
-      `macOS does not let Docket control ${name}: allow it in System Settings, Privacy & Security, Automation`,
+      `macOS does not let Stripbay control ${name}: allow it in System Settings, Privacy & Security, Automation`,
     );
   }
-  if (child.signalCode) throw new DocketError('failed', `${name} did not answer in time`);
-  throw new DocketError('failed', `${name} did not open: ${stderr.trim() || `osascript failed with code ${code}`}`);
+  if (child.signalCode) throw new StripbayError('failed', `${name} did not answer in time`);
+  throw new StripbayError('failed', `${name} did not open: ${stderr.trim() || `osascript failed with code ${code}`}`);
 }

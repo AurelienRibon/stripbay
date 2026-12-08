@@ -87,7 +87,7 @@ describe('waiting on someone else', () => {
     expect(checkOwnerActions(store, [id], since).actions).toEqual([]);
   });
 
-  test('is set and taken back with docket edit --waiting, shown by list and show', async () => {
+  test('is set and taken back with stripbay edit --waiting, shown by list and show', async () => {
     const { store, id } = ticketIn('review');
     const set = await runCli(store.home, ['edit', id, '--waiting', "Sam's review"]);
     expect(set.stdout).toBe("Updated STORM-1: waiting\nSTORM-1 waits on someone else: Sam's review\n");

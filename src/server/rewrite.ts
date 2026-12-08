@@ -1,5 +1,5 @@
 import { getApp, listApps } from '../core/apps';
-import { failureDetail, recordJournal } from '../core/docket-journal';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
 import {
   applyRewrite,
   draftImages,
@@ -12,7 +12,7 @@ import {
 import type { JournalKind } from '../core/types';
 import type { ServerContext } from './http';
 
-// Every new ticket goes through the rewrite, from the quick add bar or from `docket add`, which writes to the
+// Every new ticket goes through the rewrite, from the quick add bar or from `stripbay add`, which writes to the
 // database directly: the server rewrites what waits, at start (tickets added while it was down) and after each
 // change. Returns how to stop.
 export function rewriteNewTickets(ctx: ServerContext): () => void {

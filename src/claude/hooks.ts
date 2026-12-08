@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Denial, ToolCall } from '../core/denied';
 
-// The hooks Docket gives the Claude Code sessions it launches, in auto mode: Claude Code posts to the server each
+// The hooks Stripbay gives the Claude Code sessions it launches, in auto mode: Claude Code posts to the server each
 // tool call before it runs, and each call auto mode refused. The server makes a request of a refused call, and
 // lets through the calls the owner allowed (core/denied.ts). A server that does not answer changes nothing: auto
 // mode decides alone, as without hooks.
@@ -11,7 +11,7 @@ export const DENIED_CALL_PATH = '/api/hooks/denied-call';
 
 const TIMEOUT_S = 5;
 
-// The hooks of a session, as settings of Claude Code: they reach the Docket server at `serverUrl`.
+// The hooks of a session, as settings of Claude Code: they reach the Stripbay server at `serverUrl`.
 export function hookSettings(serverUrl: string): { hooks: Record<string, HookGroup[]> } {
   const post = (path: string): HookGroup[] => [
     { hooks: [{ type: 'http', url: `${serverUrl}${path}`, timeout: TIMEOUT_S }] },
@@ -25,7 +25,7 @@ interface HookGroup {
 
 // The answer to a PreToolUse hook that lets the call run, without auto mode judging it.
 export function allowCall(): AllowedCall {
-  const reason = 'Allowed by the owner in Docket';
+  const reason = 'Allowed by the owner in Stripbay';
   return {
     hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: reason },
   };

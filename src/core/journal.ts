@@ -1,7 +1,7 @@
 import { checkAttachments, storeAttachments, type Attachment } from './artifacts';
 import type { Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { getEvent, insertEvent } from './events';
 import { recordAgent } from './sessions';
 import { changeStatus, getTicket } from './tickets';
@@ -20,7 +20,7 @@ const STATUS_AFTER: Partial<Record<EventKind, TicketStatus>> = { question: 'bloc
 
 // Adds a journal entry (any kind but system) with its artifacts, and applies the status it implies.
 export function addEntry(store: Store, ticketRef: string, entry: NewEntry, caller: Caller): TicketEvent {
-  if (entry.kind === 'system') throw new DocketError('invalid', 'System events are written by Docket itself');
+  if (entry.kind === 'system') throw new StripbayError('invalid', 'System events are written by Stripbay itself');
   const title = requireText(entry.title, 'Title');
   const attachments = entry.attachments ?? [];
   checkAttachments(attachments);

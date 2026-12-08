@@ -1,19 +1,19 @@
 import { nowIso, type Store } from './db';
-import { failureDetail, recordJournal } from './docket-journal';
+import { failureDetail, recordJournal } from './stripbay-journal';
 import type { AgentLauncher } from './launch';
 import { isSitting, type LiveMap, type RunningSession } from './live';
 import { hasPendingMerge } from './prs';
 
-// The sessions Docket launched itself or resumed, and the end of their life. Claude Code keeps a background
-// session in its list for good, long after its ticket is closed: Docket removes those it put there once
-// nothing is left for them to do. A session the owner started himself and Docket never resumed is not
+// The sessions Stripbay launched itself or resumed, and the end of their life. Claude Code keeps a background
+// session in its list for good, long after its ticket is closed: Stripbay removes those it put there once
+// nothing is left for them to do. A session the owner started himself and Stripbay never resumed is not
 // recorded here, and never removed.
 
 // How long a session and its tickets must have been at rest. An agent told of a merge still has a worktree
 // and a preview to clean up: it gets busy within seconds, this leaves it far more.
 export const REST_MS = 10 * 60_000;
 
-// A session Docket put in the background, at launch or by resuming it: one removed before is back in Claude
+// A session Stripbay put in the background, at launch or by resuming it: one removed before is back in Claude
 // Code's list.
 export function recordLaunchedSession(store: Store, sessionId: string, at: string): void {
   store.db.run(

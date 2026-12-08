@@ -6,7 +6,7 @@ import { embeddedFiles } from '../binary/embedded';
 export const ROOT = join(import.meta.dir, '../..');
 export const SERVER_MAIN = join(import.meta.dir, 'main.ts');
 
-// How to start a server of this Docket: the binary runs itself, the sources run with bun from the checkout.
+// How to start a server of this Stripbay: the binary runs itself, the sources run with bun from the checkout.
 // Neither reads a .env of the folder it runs in.
 export interface ServerCommand {
   argv: [program: string, ...args: string[]];
@@ -31,7 +31,7 @@ export function spawnServer(home: string, port: number): number | undefined {
     cwd,
     detached: true,
     stdio: ['ignore', log, log],
-    env: { ...process.env, DOCKET_HOME: home, DOCKET_PORT: String(port) },
+    env: { ...process.env, STRIPBAY_HOME: home, STRIPBAY_PORT: String(port) },
   });
   child.unref();
   return child.pid;

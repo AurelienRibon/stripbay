@@ -1,4 +1,4 @@
-// gifenc ships no types: the part of its API docket uses. https://github.com/mattdesl/gifenc
+// gifenc ships no types: the part of its API stripbay uses. https://github.com/mattdesl/gifenc
 declare module 'gifenc' {
   export type Color = [number, number, number];
 

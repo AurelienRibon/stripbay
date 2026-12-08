@@ -1,10 +1,10 @@
 import { homedir } from 'node:os';
 import { nowIso, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import type { JournalEntry, JournalKind, JournalSource } from './types';
 
-// Docket's own journal: what the server does in the background, and the problems it meets. Read on the Journal
-// page and with `docket journal`, to debug Docket.
+// Stripbay's own journal: what the server does in the background, and the problems it meets. Read on the Journal
+// page and with `stripbay journal`, to debug Stripbay.
 
 // What a piece of background work tells the journal.
 export interface JournalNote {
@@ -61,7 +61,7 @@ export function listJournal(store: Store, filter: JournalFilter): JournalEntry[]
 
 export function getJournalEntry(store: Store, id: number): JournalEntry {
   const row = store.db.query<JournalRow, [number]>(`${SELECT_ENTRIES} WHERE j.id = ?`).get(id);
-  if (!row) throw new DocketError('not_found', `Journal entry #${id} not found`);
+  if (!row) throw new StripbayError('not_found', `Journal entry #${id} not found`);
   return toEntry(row);
 }
 
@@ -69,7 +69,7 @@ export function getJournalEntry(store: Store, id: number): JournalEntry {
 export function journalSignature(store: Store): string {
   const row = store.db
     .query<{ id: number; at: string; count: number }, []>(
-      'SELECT id, at, count FROM docket_journal ORDER BY at DESC, id DESC LIMIT 1',
+      'SELECT id, at, count FROM stripbay_journal ORDER BY at DESC, id DESC LIMIT 1',
     )
     .get();
   return row ? `${row.id}@${row.at}#${row.count}` : '';
@@ -78,7 +78,7 @@ export function journalSignature(store: Store): string {
 // All a failure says: its message, then the output of the tool behind it when there is more.
 export function failureDetail(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  const detail = error instanceof DocketError ? error.detail : '';
+  const detail = error instanceof StripbayError ? error.detail : '';
   return detail && detail !== message ? `${message}\n\n${detail}` : message;
 }
 
@@ -101,7 +101,7 @@ interface JournalRow {
   at: string;
 }
 
-const SELECT_ENTRIES = `SELECT j.*, t.title AS ticket_title FROM docket_journal j LEFT JOIN tickets t ON t.id = j.ticket_id`;
+const SELECT_ENTRIES = `SELECT j.*, t.title AS ticket_title FROM stripbay_journal j LEFT JOIN tickets t ON t.id = j.ticket_id`;
 
 // A note about a ticket deleted meanwhile is kept, about no ticket.
 function existingTicket(store: Store, ticketId: string | null): string | null {
@@ -112,7 +112,7 @@ function existingTicket(store: Store, ticketId: string | null): string | null {
 function lastOfSource(store: Store, source: JournalSource, ticketId: string | null): JournalRow | null {
   return store.db
     .query<JournalRow, [string, string | null]>(
-      `SELECT *, NULL AS ticket_title FROM docket_journal WHERE source = ? AND ticket_id IS ?
+      `SELECT *, NULL AS ticket_title FROM stripbay_journal WHERE source = ? AND ticket_id IS ?
        ORDER BY at DESC, id DESC LIMIT 1`,
     )
     .get(source, ticketId);
@@ -120,7 +120,7 @@ function lastOfSource(store: Store, source: JournalSource, ticketId: string | nu
 
 function countAgain(store: Store, id: number, note: JournalNote, at: string): number {
   store.db
-    .query('UPDATE docket_journal SET count = count + 1, at = ?, detail = ? WHERE id = ?')
+    .query('UPDATE stripbay_journal SET count = count + 1, at = ?, detail = ? WHERE id = ?')
     .run(at, note.detail ?? '', id);
   return id;
 }
@@ -128,7 +128,7 @@ function countAgain(store: Store, id: number, note: JournalNote, at: string): nu
 function insert(store: Store, note: JournalNote, ticketId: string | null, at: string): number {
   const row = store.db
     .query<{ id: number }, [string, string, string, string, string | null, string, string]>(
-      `INSERT INTO docket_journal (source, kind, title, detail, ticket_id, first_at, at)
+      `INSERT INTO stripbay_journal (source, kind, title, detail, ticket_id, first_at, at)
        VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     )
     .get(note.source, note.kind, note.title, note.detail ?? '', ticketId, at, at);
@@ -140,8 +140,8 @@ function purge(store: Store, now: string): void {
   const oldest = new Date(Date.parse(now) - KEEP_MS).toISOString();
   store.db
     .query(
-      `DELETE FROM docket_journal
-       WHERE at < ? OR id IN (SELECT id FROM docket_journal ORDER BY at DESC, id DESC LIMIT -1 OFFSET ${KEEP_ROWS})`,
+      `DELETE FROM stripbay_journal
+       WHERE at < ? OR id IN (SELECT id FROM stripbay_journal ORDER BY at DESC, id DESC LIMIT -1 OFFSET ${KEEP_ROWS})`,
     )
     .run(oldest);
 }

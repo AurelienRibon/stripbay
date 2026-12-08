@@ -1,5 +1,5 @@
 import type { Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { parseThreadRef, threadRef } from './pr-rules';
 import type { PrThread, PrThreadComment, ReviewThread } from './types';
 
@@ -45,7 +45,7 @@ export function openThreads(store: Store, ticketId: string): ReviewThread[] {
 export function getThread(store: Store, ref: string): ReviewThread {
   const id = parseThreadRef(ref);
   const row = id === null ? null : store.db.query<ThreadRow, [number]>('SELECT * FROM pr_threads WHERE id = ?').get(id);
-  if (!row) throw new DocketError('not_found', `No review thread ${ref}: docket show <id> lists those of a ticket`);
+  if (!row) throw new StripbayError('not_found', `No review thread ${ref}: stripbay show <id> lists those of a ticket`);
   return toThread(row);
 }
 

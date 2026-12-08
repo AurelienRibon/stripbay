@@ -1,4 +1,4 @@
-// The notifier of Docket.app: posts one notice under Docket's name and icon, then exits. A click on it reaches the
+// The notifier of Stripbay.app: posts one notice under Stripbay's name and icon, then exits. A click on it reaches the
 // window (window.swift), which macOS launches when it is not running.
 
 import AppKit
@@ -45,7 +45,7 @@ func post(_ notice: Notice, then done: @escaping () -> Void) {
   let center = UNUserNotificationCenter.current()
   center.requestAuthorization(options: [.alert]) { granted, error in
     guard granted else {
-      report(error?.localizedDescription ?? "notifications are turned off for Docket in System Settings")
+      report(error?.localizedDescription ?? "notifications are turned off for Stripbay in System Settings")
       return done()
     }
     let content = UNMutableNotificationContent()
@@ -63,7 +63,7 @@ func post(_ notice: Notice, then done: @escaping () -> Void) {
 }
 
 func report(_ message: String) {
-  FileHandle.standardError.write(Data("docket-notifier: \(message)\n".utf8))
+  FileHandle.standardError.write(Data("stripbay-notifier: \(message)\n".utf8))
 }
 
 // The app's color with its letter, shown beside the text.
@@ -95,7 +95,7 @@ func hexColor(_ hex: String) -> NSColor {
     blue: CGFloat(value & 0xff) / 255, alpha: 1)
 }
 
-// Docket's favicon on the macOS icon grid: a dark rounded square, a dot and two lines.
+// Stripbay's favicon on the macOS icon grid: a dark rounded square, a dot and two lines.
 func writeIcon(to path: String) {
   let icon = NSImage(size: NSSize(width: 1024, height: 1024), flipped: true) { _ in
     let unit = 51.5  // one unit of the favicon's 20 unit viewBox, its 16 unit square spanning 824 px

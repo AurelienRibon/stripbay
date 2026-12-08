@@ -13,8 +13,8 @@ import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 // session is a file in $CLAUDE_CONFIG_DIR/sessions, so the demo shows it as running, and does nothing;
 // stopping or removing it deletes the file. Its transcript holds its prompt and one answer, on the model and at
 // the effort it was launched with. A resumed session gets its file back, the prompt and an answer in its transcript,
-// and listens on its open tickets as a real one does once its `docket claim` runs again. Serve the demo with
-// DOCKET_CLAUDE pointing here: the real one would start a real agent, whose `docket` is the owner's.
+// and listens on its open tickets as a real one does once its `stripbay claim` runs again. Serve the demo with
+// STRIPBAY_CLAUDE pointing here: the real one would start a real agent, whose `stripbay` is the owner's.
 
 interface DemoAgent {
   id: string;
@@ -42,7 +42,7 @@ function start(): void {
   const sessionId = crypto.randomUUID();
   const id = sessionId.slice(0, 8);
   mkdirSync(sessions, { recursive: true });
-  // pid 1 always exists, so Docket reads the session as alive (see seed-demo.ts).
+  // pid 1 always exists, so Stripbay reads the session as alive (see seed-demo.ts).
   const session = { pid: 1, sessionId, cwd: process.cwd(), name: `demo agent ${id}`, status: 'busy', jobId: id };
   writeFileSync(join(sessions, `agent-${id}.json`), JSON.stringify({ ...session, updatedAt: Date.now() }));
   const setup = { model: option('--model'), effort: option('--effort') };
@@ -130,7 +130,7 @@ function promptArg(): string {
   return args[args.indexOf('--') + 1] ?? '';
 }
 
-// The value of an option, as Docket passes it. Empty when it is not given.
+// The value of an option, as Stripbay passes it. Empty when it is not given.
 function option(name: string): string {
   return args.includes(name) ? (args[args.indexOf(name) + 1] ?? '') : '';
 }

@@ -16,7 +16,7 @@ import { sleep } from '../lib/time';
 import KeyTip from './KeyTip.vue';
 import WakeRing from './WakeRing.vue';
 
-// Approve closes the ticket and has Docket merge its pull requests. In an app merged by hand, it waits
+// Approve closes the ticket and has Stripbay merge its pull requests. In an app merged by hand, it waits
 // for the merge on GitHub. `short` keeps the label to one word, the icon and the tooltip tell the merge.
 // `leave`: approving ends the visit of the ticket's page. The owner is back on the list before the ticket
 // is approved, to see it move to Merging, or to Doing to follow up.
@@ -27,7 +27,7 @@ import WakeRing from './WakeRing.vue';
 // the ticket goes back to doing, its pull requests approved, until the agent hands it back for review. Ringed when
 // that wakes the agent up.
 // Shift-click closes the ticket and leaves its pull requests open, for others to take on while the owner moves on:
-// Docket merges none, and in an app merged by hand it closes before the merge. Its tooltip tells the keys, and Shift
+// Stripbay merges none, and in an app merged by hand it closes before the merge. Its tooltip tells the keys, and Shift
 // held over the button shows what it does.
 const props = defineProps<{
   ticket: Pick<TicketDetail, 'id' | 'app' | 'prs'>;
@@ -60,7 +60,7 @@ const hint = computed(() => {
   const many = toMerge.value.length > 1;
   if (leavesOpen.value) return `Closes the ticket without merging: ${names.value} ${many ? 'stay' : 'stays'} open.`;
   if (byHand.value) return `Merge ${names.value} on GitHub first: ${app.value?.name} is merged by hand.`;
-  const merging = merges.value ? `Docket merges ${names.value}, as soon as it can be merged` : '';
+  const merging = merges.value ? `Stripbay merges ${names.value}, as soon as it can be merged` : '';
   if (props.followUp) return `${merging ? `${merging}, then the` : 'The'} agent continues with your comment, in Doing.`;
   return merging ? `${merging}.` : '';
 });
@@ -99,7 +99,7 @@ interface Look {
   icon: LucideIcon;
 }
 
-// GitMerge whenever Docket merges: next to Continue, it is what tells Merge & continue apart.
+// GitMerge whenever Stripbay merges: next to Continue, it is what tells Merge & continue apart.
 function lookOf(merges: boolean, followUp: boolean, short: boolean): Look {
   const icon = merges ? GitMerge : followUp ? CornerDownRight : Check;
   if (followUp) return { label: `${merges ? 'Merge' : 'Approve'} & continue`, icon };

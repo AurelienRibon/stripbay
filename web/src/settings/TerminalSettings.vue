@@ -8,7 +8,7 @@ import ChoiceCards from './ChoiceCards.vue';
 import SettingsCard from './SettingsCard.vue';
 import SettingsSection from './SettingsSection.vue';
 
-// The terminal an agent's session opens in, among those of this machine Docket can open. A choice saves at once.
+// The terminal an agent's session opens in, among those of this machine Stripbay can open. A choice saves at once.
 const PITCHES: Record<TerminalApp, string> = {
   ghostty: 'A tab in its front window',
   terminal: 'A new window',
@@ -37,7 +37,7 @@ async function choose(chosen: TerminalApp): Promise<void> {
     </StateMessage>
     <div v-else-if="!settings" class="skeleton block" />
     <StateMessage v-else-if="!choices.length" title="No terminal to open">
-      Docket opens Ghostty and Terminal, on a Mac: this machine has neither.
+      Stripbay opens Ghostty and Terminal, on a Mac: this machine has neither.
     </StateMessage>
 
     <SettingsSection v-else title="Opens in">

@@ -2,7 +2,7 @@ import { isOpenRequest } from '../../../src/core/request-rules';
 import type { TicketDetail, TicketEvent } from '../../../src/core/types';
 
 // What waits on the owner in "Needs you": a ticket by its status (a question, work to review, an approved pull
-// request Docket could not merge), or a request of its agent, whatever the status.
+// request Stripbay could not merge), or a request of its agent, whatever the status.
 export interface Call {
   ticket: TicketDetail;
   request: TicketEvent | null; // null when the ticket itself waits

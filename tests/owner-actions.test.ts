@@ -100,7 +100,7 @@ describe('owner actions', () => {
   });
 });
 
-describe.concurrent('docket claim, listening', () => {
+describe.concurrent('stripbay claim, listening', () => {
   test('prints what the owner did, with attachment paths, and ends once every ticket is long closed', async () => {
     const store = testStore();
     const approved = inReview(store, 'Approved');
@@ -146,7 +146,7 @@ describe.concurrent('docket claim, listening', () => {
     expect(Date.now() - started).toBeLessThan(5_000);
 
     const unknown = await runCli(store.home, ['claim', id, 'STORM-99'], { sessionId: 's1' });
-    expect(unknown).toEqual({ code: 1, stdout: '', stderr: 'docket: Ticket STORM-99 not found\n' });
+    expect(unknown).toEqual({ code: 1, stdout: '', stderr: 'stripbay: Ticket STORM-99 not found\n' });
   }, 30_000);
 
   test('tells an approval once, with what became of the pull request, unless the owner wrote something', async () => {
@@ -171,7 +171,7 @@ describe.concurrent('docket claim, listening', () => {
         // Merged since: the conflict asks for no repair anymore.
         `${silent} approved, PR #7 not merged: conflict (${PR}) [PR now merged: for information only]`,
         `${silent} approved, PR #7 merged as 9d1e5b7 (${PR})`,
-        '    → Stop its preview. Docket removes the worktree and the branches of a merged PR by itself: leave them.',
+        '    → Stop its preview. Stripbay removes the worktree and the branches of a merged PR by itself: leave them.',
         "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
         'Nothing left to listen for: every ticket is closed.',
         '',
@@ -199,9 +199,9 @@ describe.concurrent('docket claim, listening', () => {
       `${approved} approved`,
       `${sentBack} sent back: Keep the old icon`,
       `${commented} comment: Also the font`,
-      '    → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
+      '    → The text is an instruction, and the ticket is yours again, in doing: do it, stripbay done again.',
       `${dropped} dropped`,
-      '    → Stop working on it and stop its preview. Docket removes the worktree of its closed PR and keeps the branch: remove your worktree only if it never had a PR.',
+      '    → Stop working on it and stop its preview. Stripbay removes the worktree of its closed PR and keeps the branch: remove your worktree only if it never had a PR.',
       `${withWords} approved: Deploy it too`,
       ...APPROVED,
       '    → What he wrote with the approval is for you to do next, once that PR is merged.',
@@ -209,7 +209,7 @@ describe.concurrent('docket claim, listening', () => {
       `${closed} approved`,
       ...APPROVED,
       `${closed} comment: Is the server up?`,
-      '    → The ticket is closed and his words are still for you, once Docket has merged its PR if it has not yet.',
+      '    → The ticket is closed and his words are still for you, once Stripbay has merged its PR if it has not yet.',
       ...MORE_TO_DO,
     ]);
     expect(getTicket(store, closed).status).toBe('done');
@@ -253,8 +253,8 @@ describe.concurrent('docket claim, listening', () => {
 
     expect((await listenBriefly(store, [id])).split('\n').slice(0, -1)).toEqual([
       `${id} approved: Deploy it`,
-      '    → Accepted, and what he wrote is your next step: the ticket is yours again, in doing. A PR that Docket has to merge comes next, merged or not: wait for it before you act on his words.',
-      '    → Then do it, and docket done <id> with a new summary: the ticket goes back to review, he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+      '    → Accepted, and what he wrote is your next step: the ticket is yours again, in doing. A PR that Stripbay has to merge comes next, merged or not: wait for it before you act on his words.',
+      '    → Then do it, and stripbay done <id> with a new summary: the ticket goes back to review, he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, stripbay done opens its PR.',
     ]);
     expect(getTicket(store, id).status).toBe('doing');
     expect(claimedSession(store, id)).toBe('s1');
@@ -420,13 +420,13 @@ describe.concurrent('docket claim, listening', () => {
       runCli(store.home, ['claim', id], { sessionId: 's2' }),
       runCli(store.home, ['log', id, 'progress', 'Mine now'], { sessionId: 's2' }),
     ]);
-    expect(refused.stderr).toStartWith(`docket: ${id} is held by the running session s1: take another ticket`);
-    expect(logged.stderr).toStartWith(`docket: ${id} is held by the running session s1: leave it a note`);
+    expect(refused.stderr).toStartWith(`stripbay: ${id} is held by the running session s1: take another ticket`);
+    expect(logged.stderr).toStartWith(`stripbay: ${id} is held by the running session s1: leave it a note`);
 
     const forced = await runCli(store.home, ['claim', id, '--force', '--timeout', '0.001'], { sessionId: 's2' });
     expect(forced.code).toBe(0);
     expect(await listening).toBe(
-      `${id} taken over by another session: stop working on it, leave it out of your next docket claim.\n`,
+      `${id} taken over by another session: stop working on it, leave it out of your next stripbay claim.\n`,
     );
   }, 30_000);
 
@@ -464,7 +464,7 @@ describe.concurrent('docket claim, listening', () => {
     const listening = { since: nowIso(), heard: checkOwnerActions(store, [id], null, 's1') };
     const listener = { ...QUICK_LISTENER, lifeMs: 50, say: async () => {}, liveSessions: () => NO_LIVE };
     expect(await listen(store, [id], AGENT, { ...listening, timeoutMs: null }, listener)).toBe(
-      `Not over: start docket claim ${id} again with the Monitor tool, without commenting. Nothing is repeated.`,
+      `Not over: start stripbay claim ${id} again with the Monitor tool, without commenting. Nothing is repeated.`,
     );
     expect(await listen(store, [id], AGENT, { ...listening, timeoutMs: 50 }, listener)).toBeUndefined();
     expect(LIFE_MS).toBeLessThan(30 * 60_000);
@@ -483,7 +483,7 @@ describe.concurrent('docket claim, listening', () => {
   test('wait, its former name, says what listens now', async () => {
     const { stdout } = await runCli(tempDir(), ['wait', '--follow', 'STORM-1']);
     expect(stdout).toBe(
-      'docket wait is gone, docket claim listens now: run docket claim <id>... with the Monitor tool instead.\n',
+      'stripbay wait is gone, stripbay claim listens now: run stripbay claim <id>... with the Monitor tool instead.\n',
     );
   }, 30_000);
 });
@@ -500,7 +500,7 @@ function stretch(store: Store, since: string | null, lastSeenAt: string): void {
 function quiet(id: string): string {
   return (
     `Nothing happens on ${id}, waiting for the owner: listening stops here. ` +
-    'Do not start docket claim again until you have work to do on a ticket: the owner resumes you from it.'
+    'Do not start stripbay claim again until you have work to do on a ticket: the owner resumes you from it.'
   );
 }
 
@@ -551,15 +551,15 @@ function backdateEvents(store: Store): void {
 const MERGE_YOURSELF =
   '    → Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.';
 const APPROVED = [
-  '    → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
-  '    → No such PR: stop its preview. Docket removes the worktree and the branches of a merged PR by itself: remove your worktree only if it never had a PR.',
+  '    → Accepted. A PR that Stripbay has to merge comes next, merged or not: wait for it.',
+  '    → No such PR: stop its preview. Stripbay removes the worktree and the branches of a merged PR by itself: remove your worktree only if it never had a PR.',
 ];
 const LEFT_OPEN = [
-  '    → Accepted without its PR: it stays open for others to take on, Docket does not merge it and neither do you.',
+  '    → Accepted without its PR: it stays open for others to take on, Stripbay does not merge it and neither do you.',
   '    → Stop its preview, leave the worktree and the branches: the PR still needs them.',
 ];
 const MORE_TO_DO = [
-  '    → He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): docket status <id> doing before you start, do it, then docket done <id> with a new summary, so he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',
+  '    → He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): stripbay status <id> doing before you start, do it, then stripbay done <id> with a new summary, so he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, stripbay done opens its PR.',
   '    → He asks for nothing (thanks, goodbye, a fact to note): leave the ticket as it is.',
 ];
 

@@ -84,7 +84,7 @@ async function chooseModel(model: VoiceModel): Promise<void> {
 
       <SettingsSection title="API keys">
         <template #description>
-          Only the chosen model's key is used. Keys stay in Docket's <code>.env</code>, out of the browser.
+          Only the chosen model's key is used. Keys stay in Stripbay's <code>.env</code>, out of the browser.
         </template>
         <div class="keys">
           <template v-for="provider in VOICE_PROVIDERS" :key="provider">

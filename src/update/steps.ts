@@ -1,10 +1,10 @@
 import { existsSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { CommandError, run } from './run';
 import type { UpdateSteps } from './updater';
 
-// How a Docket checkout is brought into service, with the bun that runs the server.
+// How a Stripbay checkout is brought into service, with the bun that runs the server.
 export function updateSteps(root: string, home: string, restart: () => Promise<void>): UpdateSteps {
   const bun = process.execPath;
   const web = join(root, 'web');
@@ -22,7 +22,7 @@ export function updateSteps(root: string, home: string, restart: () => Promise<v
       const main = join(root, 'src/server/main.ts');
       await named(
         'the new server does not start',
-        run([bun, '--no-env-file', main, PREFLIGHT], root, { DOCKET_HOME: home }),
+        run([bun, '--no-env-file', main, PREFLIGHT], root, { STRIPBAY_HOME: home }),
       );
     },
     restart,
@@ -34,7 +34,7 @@ export const PREFLIGHT = '--preflight';
 // Vite empties its output directory first, so it builds aside (in the ignored node_modules) and the
 // result replaces the UI in service only once it is whole.
 async function buildInto(bun: string, web: string, dist: string): Promise<string> {
-  const next = join(web, 'node_modules/.docket-dist');
+  const next = join(web, 'node_modules/.stripbay-dist');
   const previous = `${next}-previous`;
   rmSync(next, { recursive: true, force: true });
   const output = await run([bun, '--bun', 'run', 'build', '--outDir', next, '--emptyOutDir'], web);
@@ -51,6 +51,6 @@ async function named<T>(what: string, work: Promise<T>): Promise<T> {
     return await work;
   } catch (error) {
     if (!(error instanceof CommandError)) throw error;
-    throw new DocketError('failed', `${what}: ${error.message}`, error.output);
+    throw new StripbayError('failed', `${what}: ${error.message}`, error.output);
   }
 }

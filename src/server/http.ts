@@ -1,8 +1,8 @@
 import type { BunRequest, Server } from 'bun';
 import type { BranchNamer } from '../core/branch-name';
 import type { Store } from '../core/db';
-import { recordJournal } from '../core/docket-journal';
-import { DocketError, JournaledError, type ErrorKind } from '../core/errors';
+import { recordJournal } from '../core/stripbay-journal';
+import { StripbayError, JournaledError, type ErrorKind } from '../core/errors';
 import type { CallExplainer } from '../core/explain';
 import type { Finder } from '../core/finder';
 import type { AgentLauncher } from '../core/launch';
@@ -27,7 +27,7 @@ export interface ServerContext {
   changes: ChangeHub;
   rewriter: TicketRewriter | null; // null leaves new tickets as written
   rewriting: Set<string>; // ids of the tickets the rewriter is working on, not to start them twice
-  explainer: CallExplainer | null; // null leaves the calls auto mode refused as Docket requested them
+  explainer: CallExplainer | null; // null leaves the calls auto mode refused as Stripbay requested them
   explaining: Set<number>; // ids of the requests the explainer is working on, not to start them twice
   prs: PrSync | null; // null leaves pull requests as last read, and merges none
   prHost: PrHost | null; // null reads no pull request for the tooltip of its link
@@ -46,9 +46,12 @@ export interface ServerContext {
   web: WebUi;
 }
 
-export type DocketServer = Server<undefined>;
+export type StripbayServer = Server<undefined>;
 
-export type RouteHandler<P extends string> = (req: BunRequest<P>, server: DocketServer) => Response | Promise<Response>;
+export type RouteHandler<P extends string> = (
+  req: BunRequest<P>,
+  server: StripbayServer,
+) => Response | Promise<Response>;
 
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -93,15 +96,15 @@ export function json(data: unknown, status = 200): Response {
 
 // The id of a row, from its place in a route.
 export function numericId(value: string): number {
-  if (!/^\d+$/.test(value)) throw new DocketError('invalid', `"${value}" is not an id`);
+  if (!/^\d+$/.test(value)) throw new StripbayError('invalid', `"${value}" is not an id`);
   return Number(value);
 }
 
-// `journal: <entry id>` names the entry of Docket's journal that tells the rest of the failure.
+// `journal: <entry id>` names the entry of Stripbay's journal that tells the rest of the failure.
 export function errorResponse(error: unknown): Response {
   if (error instanceof JournaledError)
     return json({ error: error.message, journal: error.entryId }, STATUS_BY_KIND.failed);
-  if (error instanceof DocketError) return json({ error: error.message }, STATUS_BY_KIND[error.kind]);
+  if (error instanceof StripbayError) return json({ error: error.message }, STATUS_BY_KIND[error.kind]);
   if (error instanceof SyntaxError) return json({ error: `Invalid JSON: ${error.message}` }, 400);
   console.error(error);
   return json({ error: 'Internal error, see the server log' }, 500);
@@ -116,5 +119,5 @@ function internalError(ctx: ServerContext, req: Request, error: unknown): Respon
 }
 
 function isExpected(error: unknown): boolean {
-  return error instanceof DocketError || error instanceof SyntaxError;
+  return error instanceof StripbayError || error instanceof SyntaxError;
 }

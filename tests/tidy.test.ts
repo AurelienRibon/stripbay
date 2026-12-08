@@ -55,7 +55,7 @@ async function workshop(): Promise<Workshop> {
   return { store, host, checkout, origin, worktree, head, id, stopped: [] };
 }
 
-// The owner approves, Docket merges, and everything on the ticket is long past.
+// The owner approves, Stripbay merges, and everything on the ticket is long past.
 async function mergeAndRest({ store, host, id }: Workshop): Promise<void> {
   setStatus(store, id, 'done', USER);
   await syncPrs(store, host, prsToWatch(store));
@@ -240,7 +240,7 @@ describe.concurrent('tidying up after a pull request', () => {
     expect(journaled(shop.store, shop.id)).toEqual([`Tidied up after PR #1: removed the worktree ${shop.worktree}`]);
   });
 
-  test('reads GitHub once more for a pull request merged before Docket kept its branch, and touches no other repository', async () => {
+  test('reads GitHub once more for a pull request merged before Stripbay kept its branch, and touches no other repository', async () => {
     const shop = await workshop();
     await mergeAndRest(shop);
     shop.store.db.run('UPDATE pull_requests SET head = NULL, head_branch = NULL');

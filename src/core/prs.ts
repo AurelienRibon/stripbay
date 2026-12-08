@@ -1,6 +1,6 @@
 import type { Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { insertEvent } from './events';
 import { isListening } from './listeners';
 import { isCiRed, parsePrUrl, whatToFix, type PrRef } from './pr-rules';
@@ -60,7 +60,7 @@ export function linkPr(store: Store, ticketId: string, url: string, caller: Call
 export function unlinkPr(store: Store, ticketId: string, url: string, caller: Caller, at: string): void {
   const pr = requirePrRef(url);
   const { changes } = store.db.query('DELETE FROM ticket_prs WHERE ticket_id = ? AND pr_url = ?').run(ticketId, pr.url);
-  if (!changes) throw new DocketError('not_found', `${ticketId} is not linked to ${pr.url}`);
+  if (!changes) throw new StripbayError('not_found', `${ticketId} is not linked to ${pr.url}`);
   recordAgent(store, ticketId, caller, at);
   insertEvent(store, ticketId, { kind: 'system', title: `Unlinked PR #${pr.number}`, body: pr.url }, caller, at);
   dropOrphanPrs(store);
@@ -69,7 +69,10 @@ export function unlinkPr(store: Store, ticketId: string, url: string, caller: Ca
 export function requirePrRef(url: string): PrRef {
   const pr = parsePrUrl(url);
   if (pr) return pr;
-  throw new DocketError('invalid', `Invalid PR URL "${url}": expected https://github.com/<owner>/<repo>/pull/<number>`);
+  throw new StripbayError(
+    'invalid',
+    `Invalid PR URL "${url}": expected https://github.com/<owner>/<repo>/pull/<number>`,
+  );
 }
 
 // Pull requests of each given ticket, oldest link first.
@@ -111,9 +114,9 @@ export function setPrApproval(store: Store, ticketId: string, approvedAt: string
     .run(ticketId);
 }
 
-// Docket merges a pull request once every ticket it covers is approved, and never when one of them
+// Stripbay merges a pull request once every ticket it covers is approved, and never when one of them
 // belongs to an app whose owner merges by hand. Dropped tickets have no say.
-export function docketMayMerge(store: Store, url: string): boolean {
+export function stripbayMayMerge(store: Store, url: string): boolean {
   const row = store.db
     .query<{ links: number; refusing: number | null }, [string]>(
       `SELECT count(*) AS links, sum(l.approved_at IS NULL OR a.manual_merge = 1) AS refusing
@@ -124,7 +127,7 @@ export function docketMayMerge(store: Store, url: string): boolean {
   return row !== null && row.links > 0 && !row.refusing;
 }
 
-// The ticket is approved and Docket still has one of its pull requests to merge: an open one that
+// The ticket is approved and Stripbay still has one of its pull requests to merge: an open one that
 // no app merged by hand keeps out of its reach.
 export function hasPendingMerge(store: Store, ticketId: string): boolean {
   const row = store.db
@@ -209,7 +212,7 @@ export function setMergeBlocker(store: Store, url: string, blocker: string | nul
   return changes > 0;
 }
 
-// An agent was told of the red CI of the ticket's pull requests, or of what keeps Docket from merging them: it
+// An agent was told of the red CI of the ticket's pull requests, or of what keeps Stripbay from merging them: it
 // is on it. The web UI shows it until that changes or goes, the timeline once.
 export function noteFixing(store: Store, ticketId: string, caller: Caller): void {
   writeTx(store, () => {

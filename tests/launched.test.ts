@@ -4,7 +4,7 @@ import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso, writeTx, type Store } from '../src/core/db';
 import { launchAgent } from '../src/core/launch';
-import { listJournal } from '../src/core/docket-journal';
+import { listJournal } from '../src/core/stripbay-journal';
 import { finishedSessions, removeFinishedSessions, REST_MS } from '../src/core/launched';
 import { startListening } from '../src/core/listeners';
 import { linkPr, markMerged } from '../src/core/prs';
@@ -16,7 +16,7 @@ import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore, type FakeLau
 const PR = 'https://github.com/acme/storm/pull/1';
 const MINUTE = 60_000;
 
-// A ticket with the agent Docket launched on it, the session s1.
+// A ticket with the agent Stripbay launched on it, the session s1.
 async function launched(): Promise<{ store: Store; launcher: FakeLauncher; id: string }> {
   const store = testStore();
   updateApp(store, 'storm', { paths: [tempDir()] });
@@ -34,7 +34,7 @@ function idleSince(time: number) {
   return liveMap({ sessionId: 's1', status: 'idle', updatedAt: new Date(time).toISOString() });
 }
 
-describe('a session Docket launched', () => {
+describe('a session Stripbay launched', () => {
   test('is finished once its ticket is closed and nothing happened on it for a while', async () => {
     const { store, id } = await launched();
     expect(finishedSessions(store, NO_LIVE, inAWhile())).toEqual([]);
@@ -91,7 +91,7 @@ describe('a session Docket launched', () => {
     expect(finishedSessions(store, NO_LIVE, inAWhile())).toEqual(['s1']);
   });
 
-  test('stays while Docket has a pull request of its ticket to merge', async () => {
+  test('stays while Stripbay has a pull request of its ticket to merge', async () => {
     const { store, id } = await launched();
     setStatus(store, id, 'review', agent('s1'));
     writeTx(store, () => linkPr(store, id, PR, agent('s1'), nowIso()));

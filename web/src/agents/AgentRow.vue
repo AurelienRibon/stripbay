@@ -47,9 +47,9 @@ interface Origin {
   hint: string;
 }
 
-// How the session was started, as far as Docket can tell. Nothing for one that ended and was not Docket's.
+// How the session was started, as far as Stripbay can tell. Nothing for one that ended and was not Stripbay's.
 function originOf(agent: Agent): Origin | null {
-  if (agent.launched) return { label: 'launched by Docket', hint: 'Started from a ticket, in the background' };
+  if (agent.launched) return { label: 'launched by Stripbay', hint: 'Started from a ticket, in the background' };
   if (agent.live?.jobId) return { label: 'background', hint: `Background session ${agent.live.jobId}` };
   return agent.live ? { label: 'terminal', hint: 'Started in a terminal' } : null;
 }

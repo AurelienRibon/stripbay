@@ -43,7 +43,7 @@ describe('delete agent', () => {
     expect(isMovable(detail)).toBe(true);
   });
 
-  test('lets Docket take the session out of Claude Code at once', () => {
+  test('lets Stripbay take the session out of Claude Code at once', () => {
     const { store, id } = mistake();
     expect(finishedSessions(store, NO_LIVE)).toEqual([]);
     deleteAgent(store, id, 's1', NO_LIVE);

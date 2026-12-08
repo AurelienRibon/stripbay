@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { z } from 'zod';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import type { AgentLauncher } from '../core/launch';
 import { isAlive } from '../core/live';
 import { agentWorktree } from '../git/worktree';
@@ -21,7 +21,7 @@ const ENDS_WITHIN_MS = 10_000;
 const ALIVE_EVERY_MS = 100;
 const AUTO_MODE = ['--permission-mode', 'auto'];
 // Tools of no use to a session nobody sits in front of. Their definitions would be read again at each
-// turn: close to a quarter of the context it starts with. A question goes through `docket blocked`, and Docket
+// turn: close to a quarter of the context it starts with. A question goes through `stripbay blocked`, and Stripbay
 // notifies the owner itself.
 const UNUSED_TOOLS = [
   'AskUserQuestion',
@@ -32,7 +32,7 @@ const UNUSED_TOOLS = [
   'PushNotification',
 ];
 
-// `serverUrl`: where the hooks of the sessions reach the Docket server, which asks the owner about the calls
+// `serverUrl`: where the hooks of the sessions reach the Stripbay server, which asks the owner about the calls
 // auto mode refuses them (hooks.ts).
 export function claudeLauncher(serverUrl: string): AgentLauncher {
   // Auto mode: nobody is there to answer a permission prompt, Claude Code judges each action itself, allowing
@@ -55,7 +55,7 @@ export function claudeLauncher(serverUrl: string): AgentLauncher {
       const jobId = startedJob(await claude(['--bg', '--resume', sessionId, ...options, ...told], cwd));
       if ((await sessionIdOf(jobId, cwd)) === sessionId) return jobId;
       await claude(['rm', jobId], homedir());
-      throw new DocketError('failed', 'Claude Code started a copy of the session instead of resuming it: removed');
+      throw new StripbayError('failed', 'Claude Code started a copy of the session instead of resuming it: removed');
     },
     // `claude stop` answers while the process still runs, and resumed before it is gone, the session would start
     // a copy of itself.
@@ -73,7 +73,7 @@ export function claudeLauncher(serverUrl: string): AgentLauncher {
 function startedJob(output: string): string {
   const jobId = /^backgrounded · (\S+)/m.exec(output)?.[1];
   if (!jobId) {
-    throw new DocketError('failed', `Claude Code started no background session: ${firstLine(output)}`, output);
+    throw new StripbayError('failed', `Claude Code started no background session: ${firstLine(output)}`, output);
   }
   return jobId;
 }
@@ -82,7 +82,7 @@ async function exited(jobId: string, pid: number): Promise<void> {
   const deadline = Date.now() + ENDS_WITHIN_MS;
   while (isAlive(pid)) {
     if (Date.now() > deadline) {
-      throw new DocketError('failed', `Claude Code stopped the session ${jobId}, but its process ${pid} still runs`);
+      throw new StripbayError('failed', `Claude Code stopped the session ${jobId}, but its process ${pid} still runs`);
     }
     await Bun.sleep(ALIVE_EVERY_MS);
   }
@@ -107,7 +107,7 @@ async function sessionIdOf(jobId: string, cwd: string): Promise<string> {
     const sessionId = (await listAgents([], cwd)).find((agent) => agent.id === jobId)?.sessionId;
     if (sessionId) return sessionId;
     if (Date.now() > deadline) {
-      throw new DocketError('failed', `Claude Code started the session ${jobId} but does not list it`);
+      throw new StripbayError('failed', `Claude Code started the session ${jobId} but does not list it`);
     }
     await Bun.sleep(LIST_EVERY_MS);
   }
@@ -139,7 +139,7 @@ async function claude(args: string[], cwd: string): Promise<string> {
   ]);
   if (code !== 0) {
     const said = firstLine(stderr) || firstLine(stdout) || `claude failed with code ${code}`;
-    throw new DocketError('failed', said, `${stdout}\n${stderr}`.trim());
+    throw new StripbayError('failed', said, `${stdout}\n${stderr}`.trim());
   }
   return stdout;
 }

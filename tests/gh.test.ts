@@ -24,16 +24,16 @@ function reply(view: object = {}, checks: object[] = []): object {
   return { data: { repository: { pullRequest: { ...VIEW, ...view, commits } } } };
 }
 
-const previous = process.env.DOCKET_GH;
+const previous = process.env.STRIPBAY_GH;
 afterEach(() => {
-  if (previous === undefined) delete process.env.DOCKET_GH;
-  else process.env.DOCKET_GH = previous;
+  if (previous === undefined) delete process.env.STRIPBAY_GH;
+  else process.env.STRIPBAY_GH = previous;
 });
 
-// Points Docket at a fake gh for the test.
+// Points Stripbay at a fake gh for the test.
 function fakeGh(output: object | string, code = 0): FakeGh {
   const gh = sharedFakeGh(output, code);
-  process.env.DOCKET_GH = gh.binary;
+  process.env.STRIPBAY_GH = gh.binary;
   return gh;
 }
 
@@ -253,7 +253,7 @@ describe('gh', () => {
   test('fails with what gh says, or that gh is missing', async () => {
     fakeGh('GraphQL: Could not resolve to a PullRequest with the number of 7.', 1);
     expect(ghHost().view(PR)).rejects.toThrow('Could not resolve to a PullRequest');
-    process.env.DOCKET_GH = join(tempDir(), 'missing-gh');
+    process.env.STRIPBAY_GH = join(tempDir(), 'missing-gh');
     expect(ghHost().view(PR)).rejects.toThrow();
   });
 });

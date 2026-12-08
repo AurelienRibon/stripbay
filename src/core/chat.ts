@@ -6,16 +6,16 @@ import { getApp } from './apps';
 import type { ChatStep } from './chat-rules';
 import { readConversation } from './conversation';
 import type { Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import type { LiveMap } from './live';
 import { DEFAULT_EVENTS, formatTicketDetail } from './ticket-text';
 import { getTicketDetail } from './tickets';
 import type { AgentLaunch, ChatEntry, ChatPrompt, ChatView, ConversationEntry } from './types';
 
 // The chat of the web UI: one conversation at a time between the owner and an agent that is no ticket's, to act on
-// Docket for him or to answer about it. Each is a Claude Code session of its own, in <home>/chat: each message of
+// Stripbay for him or to answer about it. Each is a Claude Code session of its own, in <home>/chat: each message of
 // the owner is a turn of it (claude/chat.ts), and the conversation is read back from its transcript, as those of
-// the agents of the tickets are. Docket keeps an index of them, to pick one up again (chat-conversations.ts).
+// the agents of the tickets are. Stripbay keeps an index of them, to pick one up again (chat-conversations.ts).
 
 // Runs the turns of the chat's session.
 export interface ChatAgent {
@@ -26,7 +26,7 @@ export interface ChatAgent {
 export interface ChatTurnRequest extends AgentLaunch {
   sessionId: string;
   started: boolean; // the session had a turn already: this one continues it
-  home: string; // the data the agent works on with `docket`
+  home: string; // the data the agent works on with `stripbay`
   cwd: string;
   prompt: string;
 }
@@ -64,7 +64,7 @@ export function chatHistory(sessionId: string, dir?: string): ChatEntry[] | null
   return transcriptEntries(sessionId, dir)?.map(chatEntry) ?? null;
 }
 
-// What the agent reads for a message: the owner's words, then what Docket adds for it. The files he attached are
+// What the agent reads for a message: the owner's words, then what Stripbay adds for it. The files he attached are
 // kept on the way. `previous` is what he had on screen at his last message: a ticket he is still on is not printed
 // again.
 export function chatPrompt(store: Store, message: NewChatMessage, live: LiveMap, previous: string | null): string {
@@ -77,7 +77,7 @@ export function chatPrompt(store: Store, message: NewChatMessage, live: LiveMap,
   return [words, context].filter(Boolean).join('\n\n');
 }
 
-// What the owner wrote, apart from what Docket added to it. Only the last line of the prompt is trusted to tell:
+// What the owner wrote, apart from what Stripbay added to it. Only the last line of the prompt is trusted to tell:
 // the rest quotes tickets, which may hold anything.
 export function splitPrompt(prompt: string): Pick<ChatPrompt, 'text' | 'about' | 'files'> {
   const last = prompt.slice(prompt.lastIndexOf('\n') + 1);
@@ -105,13 +105,13 @@ const CHAT_AGENT: AgentSetting = {
 
 const SELECTION_MAX = 4000;
 
-// Opens what Docket adds to a message.
-const CONTEXT_MARK = '[docket-context]';
+// Opens what Stripbay adds to a message.
+const CONTEXT_MARK = '[stripbay-context]';
 const CONTEXT_INTRO =
-  'Added by Docket, not typed by the owner: where he is in the web UI as he writes. Its last line is for the UI.';
+  'Added by Stripbay, not typed by the owner: where he is in the web UI as he writes. Its last line is for the UI.';
 // Closes it, on the last line of the prompt: what the UI shows of the message once it is read back from the
 // transcript, and how long the words of the owner are, at its start.
-const SHOWN_MARK = '[docket-shown]';
+const SHOWN_MARK = '[stripbay-shown]';
 const Shown = z.object({ about: z.string().nullable(), files: z.array(z.string()), words: z.number().int().min(0) });
 type Shown = z.infer<typeof Shown>;
 
@@ -123,7 +123,7 @@ const PAGES: Record<Exclude<ChatView['page'], 'app' | 'ticket'>, { about: string
   agents: { about: 'Agents', text: 'He is on the Agents page: every Claude Code session, its state and its tickets.' },
   journal: {
     about: 'Journal',
-    text: 'He is on the Journal: what the server did on its own and the problems it met (docket journal).',
+    text: 'He is on the Journal: what the server did on its own and the problems it met (stripbay journal).',
   },
   settings: { about: 'Settings', text: 'He is on the Settings page.' },
 };
@@ -132,7 +132,7 @@ function transcriptEntries(sessionId: string, dir?: string): ConversationEntry[]
   try {
     return readConversation(sessionId, dir);
   } catch (error) {
-    if (error instanceof DocketError && error.kind === 'not_found') return null;
+    if (error instanceof StripbayError && error.kind === 'not_found') return null;
     throw error;
   }
 }
@@ -155,16 +155,16 @@ function describeView(
     if (view.page === 'app') return describeApp(store, view.app);
     return PAGES[view.page];
   } catch (error) {
-    if (error instanceof DocketError && error.kind === 'not_found') return null;
+    if (error instanceof StripbayError && error.kind === 'not_found') return null;
     throw error;
   }
 }
 
-// The ticket whole, as `docket show` prints it: the agent starts with all it needs to understand "this ticket".
+// The ticket whole, as `stripbay show` prints it: the agent starts with all it needs to understand "this ticket".
 function describeTicket(store: Store, ref: string, live: LiveMap, previous: string | null) {
   const detail = getTicketDetail(store, ref, live);
   if (previous === detail.id) {
-    const text = `He is still on the ticket ${detail.id}, printed with an earlier message: docket show ${detail.id} prints it as it is now.`;
+    const text = `He is still on the ticket ${detail.id}, printed with an earlier message: stripbay show ${detail.id} prints it as it is now.`;
     return { about: detail.id, text };
   }
   const printed = formatTicketDetail(detail, store.home, DEFAULT_EVENTS);
@@ -173,7 +173,7 @@ function describeTicket(store: Store, ref: string, live: LiveMap, previous: stri
 
 function describeApp(store: Store, ref: string) {
   const app = getApp(store, ref);
-  const text = `He is on the page of the app ${app.name} (key ${app.key}, tickets ${app.prefix}-N): docket list ${app.key} lists its open tickets.`;
+  const text = `He is on the page of the app ${app.name} (key ${app.key}, tickets ${app.prefix}-N): stripbay list ${app.key} lists its open tickets.`;
   return { about: app.name, text };
 }
 

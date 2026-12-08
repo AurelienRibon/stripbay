@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeProjectsDir } from './config';
 import type { Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { workedOn } from './sessions';
 import { getTicket } from './tickets';
 import { readFromEnd } from './transcript-tail';
@@ -26,14 +26,14 @@ const SUMMARY_KEYS = ['description', 'file_path', 'notebook_path', 'pattern', 'q
 export function ticketConversation(store: Store, ref: string, sessionId: string): ConversationEntry[] {
   const ticket = getTicket(store, ref);
   if (!workedOn(store, ticket.id, sessionId)) {
-    throw new DocketError('not_found', `No session ${sessionId} worked on ${ticket.id}`);
+    throw new StripbayError('not_found', `No session ${sessionId} worked on ${ticket.id}`);
   }
   return readConversation(sessionId);
 }
 
 export function readConversation(sessionId: string, dir: string = claudeProjectsDir()): ConversationEntry[] {
   const path = transcriptPath(sessionId, dir);
-  if (!path) throw new DocketError('not_found', `Claude Code keeps no transcript of the session ${sessionId}`);
+  if (!path) throw new StripbayError('not_found', `Claude Code keeps no transcript of the session ${sessionId}`);
   return conversationAt(path);
 }
 
@@ -199,7 +199,7 @@ export function toolSummary(input: JsonRecord, cwd: string): string {
   return cwd && line.startsWith(`${cwd}/`) ? line.slice(cwd.length + 1) : line;
 }
 
-// A slash command reads as typed: "/docket Work on DOCK-42...".
+// A slash command reads as typed: "/stripbay Work on BAY-42...".
 function promptText(text: string): string {
   const name = /<command-name>([\s\S]*?)<\/command-name>/.exec(text)?.[1];
   if (!name) return text;

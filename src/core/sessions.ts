@@ -1,6 +1,6 @@
 import type { Caller } from './context';
 import { writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { hearsOwner } from './listeners';
 import type { LiveMap, RunningSession } from './live';
 import type { LiveSession, LiveState, TicketSession } from './types';
@@ -36,7 +36,7 @@ export function hasWorkedOn(store: Store, ticketId: string, sessionId: string): 
   return row !== null;
 }
 
-// The last event of the ticket `docket claim` reported to the session, 0 when it reported none.
+// The last event of the ticket `stripbay claim` reported to the session, 0 when it reported none.
 export function seenEventId(store: Store, ticketId: string, sessionId: string): number {
   return (
     store.db
@@ -92,7 +92,7 @@ export function ticketSessions(store: Store, ticketId: string, live: LiveMap): T
 // The session as the ticket knows it: only one that worked on it.
 export function ticketSession(store: Store, ticketId: string, sessionId: string, live: LiveMap): TicketSession {
   const session = ticketSessions(store, ticketId, live).find((each) => each.sessionId === sessionId);
-  if (!session) throw new DocketError('not_found', `No session ${sessionId} worked on ${ticketId}`);
+  if (!session) throw new StripbayError('not_found', `No session ${sessionId} worked on ${ticketId}`);
   return session;
 }
 

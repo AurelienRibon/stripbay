@@ -2,8 +2,8 @@ import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
 import { USER } from '../core/context';
 import { writeTx, type Store } from '../core/db';
-import { failureDetail, recordJournal } from '../core/docket-journal';
-import { DocketError } from '../core/errors';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
+import { StripbayError } from '../core/errors';
 import { parseEventRef } from '../core/event-refs';
 import { getEvent } from '../core/events';
 import { addEntry, type NewEntry } from '../core/journal';
@@ -46,7 +46,7 @@ export function ticketRoutes(ctx: ServerContext) {
       // The agent it may name starts then (launchChosenAgents).
       POST: guarded(ctx, async (req) => {
         const { ticket: input, attachments } = await parseNewTicketRequest(req);
-        if (input.agent && !ctx.launcher) throw new DocketError('invalid', 'This server launches no agent');
+        if (input.agent && !ctx.launcher) throw new StripbayError('invalid', 'This server launches no agent');
         const ticket = createTicket(store, input, USER, attachments);
         return json(getTicketDetail(store, ticket.id, ctx.live()), 201);
       }),
@@ -118,7 +118,7 @@ function handleAsOwner(store: Store, requestId: number, words: NewEntry, verdict
     const request = getEvent(store, requestId);
     const said = words.title.trim() !== '' || (words.attachments ?? []).length > 0;
     if (!said && !request.denied && isOpenRequest(request)) {
-      throw new DocketError(
+      throw new StripbayError(
         'invalid',
         'Tell the agent what you did, or whether it may go ahead: it waits for your words',
       );
@@ -166,7 +166,7 @@ function ticketFilter(ctx: ServerContext, url: URL): TicketFilter {
 // A time of the address as the database writes its own, so the two compare as text.
 function instant(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
-  if (Number.isNaN(Date.parse(value))) throw new DocketError('invalid', `"${value}" is not a time`);
+  if (Number.isNaN(Date.parse(value))) throw new StripbayError('invalid', `"${value}" is not a time`);
   return new Date(value).toISOString();
 }
 
@@ -177,7 +177,7 @@ function ticketBrief(store: Store, ref: string): TicketBrief {
 
 function eventBrief(store: Store, ref: string): EventBrief {
   const eventId = parseEventRef(ref);
-  if (eventId === null) throw new DocketError('invalid', `${ref} is not an event id`);
+  if (eventId === null) throw new StripbayError('invalid', `${ref} is not an event id`);
   const { id, ticketId, kind, author, title, createdAt } = getEvent(store, eventId);
   return { id, ticketId, kind, author, title, createdAt };
 }

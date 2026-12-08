@@ -1,10 +1,10 @@
-// Docket.app: one executable, three roles.
+// Stripbay.app: one executable, three roles.
 //
-//   Docket                    Docket in the menu bar, with its server and its window: what the Dock, Spotlight,
-//                             `docket open` and a click on a notification launch (host.swift)
-//   Docket --background       the same without the window: at login, and when the app starts again by itself
-//   Docket '<notice json>'    posts the notice and exits (notifier.swift)
-//   Docket --icon <path>      writes the app icon (.icns), at build time
+//   Stripbay                    Stripbay in the menu bar, with its server and its window: what the Dock, Spotlight,
+//                               `stripbay open` and a click on a notification launch (host.swift)
+//   Stripbay --background       the same without the window: at login, and when the app starts again by itself
+//   Stripbay '<notice json>'    posts the notice and exits (notifier.swift)
+//   Stripbay --icon <path>      writes the app icon (.icns), at build time
 
 import AppKit
 
@@ -18,7 +18,7 @@ let role: NSApplicationDelegate
 if let notice {
   role = Notifier(notice: notice)
 } else {
-  role = DocketApp(setup: readSetup(), opensWindow: !args.contains("--background"))
+  role = StripbayApp(setup: readSetup(), opensWindow: !args.contains("--background"))
 }
 NSApplication.shared.delegate = role
 NSApplication.shared.run()
@@ -29,8 +29,8 @@ struct Setup: Decodable {
   let stamp: String  // the file that tells what the app was built from
 
   enum CodingKeys: String, CodingKey {
-    case server = "DocketServer"
-    case stamp = "DocketAppStamp"
+    case server = "StripbayServer"
+    case stamp = "StripbayAppStamp"
   }
 }
 
@@ -39,7 +39,7 @@ func readSetup() -> Setup {
   do {
     return try PropertyListDecoder().decode(Setup.self, from: Data(contentsOf: plist))
   } catch {
-    FileHandle.standardError.write(Data("Docket.app: \(plist.path) does not name its server: \(error)\n".utf8))
+    FileHandle.standardError.write(Data("Stripbay.app: \(plist.path) does not name its server: \(error)\n".utf8))
     exit(1)
   }
 }

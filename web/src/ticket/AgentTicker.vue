@@ -12,7 +12,7 @@ import TickerLines from './TickerLines.vue';
 // What the agent at work on the ticket does now, at the bottom of the timeline: the step it runs, under the three
 // before it fading out, since the last message above. A click anywhere on it opens the conversation of the agent.
 // Stopped on a prompt of its terminal, it says so right above the comment box, which it does not hear until the
-// prompt is answered, with the button that opens its terminal when Docket can.
+// prompt is answered, with the button that opens its terminal when Stripbay can.
 const { session, lines } = useAgentTicker();
 
 const conversation = useOverlay('conversation');
