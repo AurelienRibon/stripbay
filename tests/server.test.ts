@@ -930,6 +930,12 @@ describe('HTTP API', () => {
       expect((await fetch(`${base}${path}`)).status).toBe(404);
     }
 
+    expect(await api<Pin>('PATCH', `/api/pins/${pin.id}`, { title: 'Datasheet' })).toMatchObject({
+      title: 'Datasheet',
+    });
+    expect(await api<Pin>('PATCH', `/api/pins/${pin.id}`, { title: null })).toMatchObject({ title: null });
+    expect((await fetch(`${base}/api/pins/${pin.id}`, { method: 'PATCH', body: '{}' })).status).toBe(400);
+
     expect(await api('DELETE', `/api/pins/${pin.id}`)).toEqual({ ok: true });
     expect((await fetch(`${base}${pin.url}`)).status).toBe(404);
     expect((await fetch(`${base}/api/pins/${pin.id}`, { method: 'DELETE' })).status).toBe(404);

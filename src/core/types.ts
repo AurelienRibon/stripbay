@@ -393,6 +393,7 @@ export interface Pin {
   kind: ArtifactKind;
   name: string;
   caption: string;
+  title: string | null; // the name the owner gave it on the page of its app, null to keep its own (pin-rules.ts)
   url: string; // "/pins/<app>/<file>" for stored files, the external URL for links
   mime: string | null;
   size: number | null;

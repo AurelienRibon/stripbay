@@ -6,7 +6,8 @@ import { artifactPath, getArtifact, type Attachment } from '../src/core/artifact
 import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
-import { appPins, pinArtifact, pinPath, unpin } from '../src/core/pins';
+import { appPins, pinArtifact, pinPath, renamePin, unpin } from '../src/core/pins';
+import { pinTitle } from '../src/core/pin-rules';
 import { createTicket, deleteTicket } from '../src/core/tickets';
 import type { Artifact } from '../src/core/types';
 import { testStore } from './helpers';
@@ -45,6 +46,25 @@ describe('pins', () => {
     const second = attach(store, 'STORM-2', html('report.html', 'v2'));
     const urls = [first, second].map((artifact) => pinArtifact(store, artifact.id).url);
     expect(urls).toEqual(['/pins/storm/report.html', '/pins/storm/report-2.html']);
+  });
+
+  test('take a name of their own, and give it back once it is emptied', () => {
+    const store = testStore();
+    const report = attach(store, 'STORM-1', html('report.html', 'Benchmark'));
+    const pinned = pinArtifact(store, report.id);
+    expect(pinned.title).toBeNull();
+    expect(pinTitle(pinned)).toBe('Benchmark');
+
+    const renamed = renamePin(store, pinned.id, '  Datasheet,\n section 9 ');
+    expect(renamed).toMatchObject({ title: 'Datasheet, section 9', caption: 'Benchmark', name: 'report.html' });
+    expect(pinTitle(renamed)).toBe('Datasheet, section 9');
+    expect(appPins(store, 'storm')).toEqual([renamed]);
+    expect(getArtifact(store, report.id).caption).toBe('Benchmark');
+
+    expect(renamePin(store, pinned.id, ' ').title).toBeNull();
+    renamePin(store, pinned.id, 'Datasheet');
+    expect(renamePin(store, pinned.id, 'Benchmark').title).toBeNull();
+    expect(() => renamePin(store, 99999, 'x')).toThrow('Pin 99999 not found');
   });
 
   test('unpinning deletes the copy, never the original', () => {

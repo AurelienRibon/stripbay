@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 30;
+const SCHEMA_VERSION = 31;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -248,6 +248,7 @@ const UPGRADES: Record<number, string[]> = {
      )`,
     'CREATE INDEX deleted_tickets_app ON deleted_tickets(app, id)',
   ],
+  31: ['ALTER TABLE pins ADD COLUMN title TEXT'],
 };
 
 export function openStore(home: string = docketHome()): Store {
