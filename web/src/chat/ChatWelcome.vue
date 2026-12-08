@@ -69,6 +69,7 @@ const firstTime = computed(() => chat.conversations.value?.length === 0 && moves
         v-for="conversation in recent"
         :key="conversation.sessionId"
         :conversation="conversation"
+        dense
         @pick="emit('resume', conversation.sessionId)"
       />
       <button v-if="more" type="button" class="link" @click="emit('browse')">All conversations</button>
@@ -81,10 +82,8 @@ const firstTime = computed(() => chat.conversations.value?.length === 0 && moves
         <ClaudeMark v-else class="move-icon agent" />
         <span class="text">
           <span class="label">{{ moveLabel(move) }}</span>
-          <span class="ticket">
-            <span class="num">{{ move.ticketId }}</span>
-            <span class="truncate">{{ move.ticketTitle }}</span>
-          </span>
+          <span class="num">{{ move.ticketId }}</span>
+          <span class="truncate">{{ move.ticketTitle }}</span>
         </span>
         <RelTime :at="move.createdAt" class="when" />
       </RouterLink>
@@ -95,7 +94,7 @@ const firstTime = computed(() => chat.conversations.value?.length === 0 && moves
         <button type="button" class="suggestion" @click="emit('suggest', suggestion)">{{ suggestion }}</button>
       </li>
     </ul>
-    <p class="key"><kbd>A</kbd> opens the chat from any page</p>
+    <p v-if="firstTime" class="key"><kbd>A</kbd> opens the chat from any page</p>
   </div>
 </template>
 
@@ -199,28 +198,24 @@ const firstTime = computed(() => chat.conversations.value?.length === 0 && moves
   color: var(--claude);
 }
 
+/* On one line: what he did, then the ticket, its title cut short. */
 .text {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.label {
-  color: var(--ink);
-  font-size: var(--text-sm);
-  line-height: 1.4;
-}
-
-.ticket {
-  display: flex;
-  gap: 6px;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
   color: var(--ink-3);
   font-size: var(--text-xs);
 }
 
-.ticket .num {
+.label {
+  flex: none;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.num {
   flex: none;
   font-weight: 500;
 }

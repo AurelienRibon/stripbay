@@ -22,6 +22,7 @@ import { setWaiting } from '../src/core/waiting';
 import type { AgentLaunch } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { makeAssets, type AssetName } from './demo/assets';
+import { seedChatHistory } from './demo/chat-history';
 import { seedJournal } from './demo/journal';
 import { DEMO_PRS, demoPrsFile } from './demo/prs';
 import {
@@ -88,6 +89,7 @@ writeTranscripts(
   backgroundCommands(),
 );
 markListening(store);
+seedChatHistory(store, join(home, 'claude', 'projects'));
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
   DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_GH=${DEMO_GH} DOCKET_CLAUDE=${DEMO_CLAUDE} \\

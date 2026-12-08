@@ -4,12 +4,13 @@ import type { ChatConversation } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
 
 // A conversation of the chat, to pick up again: how it began, where the owner was, and when it was last active.
-defineProps<{ conversation: ChatConversation; current?: boolean; disabled?: boolean }>();
+// Dense, it holds on one line.
+defineProps<{ conversation: ChatConversation; current?: boolean; disabled?: boolean; dense?: boolean }>();
 defineEmits<{ pick: [] }>();
 </script>
 
 <template>
-  <button type="button" :class="['item', { current }]" :disabled="disabled" @click="$emit('pick')">
+  <button type="button" :class="['item', { current, dense }]" :disabled="disabled" @click="$emit('pick')">
     <MessageSquare class="icon" />
     <span class="text">
       <span v-if="conversation.text" class="words">{{ conversation.text }}</span>
@@ -94,6 +95,28 @@ defineEmits<{ pick: [] }>();
 .about svg {
   width: 12px;
   height: 12px;
+}
+
+.dense .text {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dense .words {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dense .about {
+  flex: none;
+}
+
+.dense .about svg {
+  align-self: center;
 }
 
 .when {
