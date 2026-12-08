@@ -6,7 +6,7 @@ import BlockHead from '../app/BlockHead.vue';
 import { growIn, shrinkOut, useHeightGlide } from '../app/motion';
 import { useOverlay } from '../composables/overlay';
 import { holdPage } from '../composables/pageReady';
-import { isMedia, type ViewerItem } from '../ticket/media';
+import { isMedia, pinFile, type ViewerItem } from '../ticket/media';
 import MediaViewer from '../ticket/MediaViewer.vue';
 import ReportViewer from '../ticket/ReportViewer.vue';
 import RevealInFinder from '../ticket/RevealInFinder.vue';
@@ -68,6 +68,7 @@ function viewerItem(pin: Pin): ViewerItem {
     video: pin.kind === 'video',
     caption: pin.caption,
     step: pin.ticketId && `Pinned from ${pin.ticketId}`,
+    file: pinFile(pin),
   };
 }
 

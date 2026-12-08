@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { FileCode2, FileText, Link2, PinOff } from 'lucide-vue-next';
+import { FileCode2, FileText, Link2 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Pin } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
 import { ticketTipOf } from '../composables/ticketTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname } from '../lib/format';
+import { pinTip } from '../ticket/artifactTip';
 
 // A pin on the page of its app: what it is, the ticket it came from, when it was pinned. The whole card opens it,
-// its corner unpins it.
+// its tooltip holds the rest: open in a new tab, unpin, show in the Finder.
 const props = defineProps<{ pin: Pin }>();
 const emit = defineEmits<{ open: []; unpin: [] }>();
 
@@ -27,7 +28,16 @@ function describe(pin: Pin): string {
 </script>
 
 <template>
-  <article :class="['pin', `kind-${pin.kind}`]">
+  <article
+    :class="['pin', `kind-${pin.kind}`]"
+    v-tooltip.interactive="
+      pinTip(
+        pin,
+        () => emit('open'),
+        () => emit('unpin'),
+      )
+    "
+  >
     <span class="tile">
       <img v-if="pin.kind === 'image'" :src="pin.url" alt="" loading="lazy" />
       <video v-else-if="pin.kind === 'video'" :src="`${pin.url}#t=0.1`" preload="metadata" muted playsinline />
@@ -48,15 +58,6 @@ function describe(pin: Pin): string {
         · <RelTime :at="pin.pinnedAt" />
       </span>
     </span>
-    <button
-      type="button"
-      class="unpin btn btn-sm btn-ghost btn-icon"
-      aria-label="Unpin"
-      v-tooltip="'Unpin'"
-      @click="emit('unpin')"
-    >
-      <PinOff />
-    </button>
   </article>
 </template>
 
@@ -125,11 +126,9 @@ function describe(pin: Pin): string {
   min-width: 0;
 }
 
-/* The title opens the pin, and its hit area covers the card: the ticket link and the unpin button sit above it. The
-   title keeps clear of that button, in the corner; the meta line below takes the full width. */
+/* The title opens the pin, and its hit area covers the card: the ticket link sits above it. */
 .open {
   display: -webkit-box;
-  margin-right: 22px;
   padding: 0;
   border: 0;
   background: none;
@@ -171,10 +170,6 @@ function describe(pin: Pin): string {
   z-index: 1;
 }
 
-.unpin {
-  z-index: 1;
-}
-
 .source {
   color: var(--ink-2);
   font-weight: 500;
@@ -182,24 +177,5 @@ function describe(pin: Pin): string {
 
 .source:hover {
   color: var(--accent);
-}
-
-.unpin {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  opacity: 0;
-  transition: opacity 150ms var(--ease-out);
-}
-
-.pin:hover .unpin,
-.unpin:focus-visible {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .unpin {
-    opacity: 1;
-  }
 }
 </style>

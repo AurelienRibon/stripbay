@@ -1,20 +1,30 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, shallowRef, useId, watch, type VNode } from 'vue';
-import { hideTooltip, shownTooltip, type ShownTooltip, type TooltipContent } from '../composables/tooltip';
+import {
+  hideTooltip,
+  holdTooltip,
+  releaseTooltip,
+  shownTooltip,
+  type ShownTooltip,
+  type TooltipContent,
+} from '../composables/tooltip';
 import { tooltipSpot } from '../lib/tooltip-spot';
 
 // The bubble of every tooltip, mounted once: its caret points at the element it is shown for. It sits in the
 // top layer (a manual popover), so dialogs and overflow never hide it, and goes away on scroll, which would
-// leave it behind. Its content may change while it shows ("Copied"): it moves to stay centred.
+// leave it behind. Its content may change while it shows ("Copied"): it moves to stay centred. Interactive, it takes
+// the pointer, and holds buttons.
 const id = useId();
 const tip = ref<HTMLDivElement>();
 // What it says: kept while it fades out.
 const content = shallowRef<TooltipContent>('');
+const interactive = shallowRef(false);
 
 watch(shownTooltip, async (shown, previous) => {
   previous?.anchor.removeAttribute('aria-describedby');
   if (!shown) return close();
   content.value = shown.content;
+  interactive.value = shown.interactive;
   shown.anchor.setAttribute('aria-describedby', id);
   open();
   await nextTick();
@@ -57,7 +67,15 @@ function place(shown: ShownTooltip): void {
 </script>
 
 <template>
-  <div :id="id" ref="tip" popover="manual" role="tooltip" class="tooltip">
+  <div
+    :id="id"
+    ref="tip"
+    popover="manual"
+    role="tooltip"
+    :class="['tooltip', { interactive }]"
+    @mouseenter="interactive && holdTooltip()"
+    @mouseleave="interactive && releaseTooltip()"
+  >
     <template v-if="typeof content === 'string'">{{ content }}</template>
     <SlotContent v-else :render="content" />
   </div>
@@ -96,6 +114,13 @@ function place(shown: ShownTooltip): void {
 /* Shortcuts keep each action on one line, beside its keys. */
 .tooltip:has(.key-tip) {
   max-width: 360px;
+}
+
+/* Buttons in it: it takes the pointer, and they bring their own spacing. */
+.interactive {
+  padding: 4px;
+  white-space: normal;
+  pointer-events: auto;
 }
 
 /* The caret: a triangle of borders, pointing back at the target. */

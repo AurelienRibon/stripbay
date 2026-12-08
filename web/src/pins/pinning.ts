@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue';
 import type { Artifact, Pin } from '../../../src/core/types';
 import { requestRefresh } from '../composables/live';
 import { pageData } from '../composables/resource';
@@ -14,6 +15,23 @@ export async function pinToApp(artifact: Artifact, appName: string): Promise<Pin
   showToast(`Pinned to ${appName}`, 'info', `/a/${pin.app}`);
   requestRefresh();
   return pin;
+}
+
+// An unpin asked from the tooltip of an artifact, which is gone by the time the owner answers: UnpinPrompt, mounted
+// once, confirms it.
+export interface UnpinAsk {
+  pinId: number;
+  title: string;
+  appName: string;
+  original: string; // the ticket that holds the original
+}
+
+export const unpinAsked = shallowRef<UnpinAsk | null>(null);
+
+export function askUnpin(artifact: Artifact, appName: string): void {
+  if (artifact.pinId === null) return;
+  const title = artifact.caption || artifact.name;
+  unpinAsked.value = { pinId: artifact.pinId, title, appName, original: artifact.ticketId };
 }
 
 // Deletes the pin and its copy. Resolves to false when it failed (a toast says why).

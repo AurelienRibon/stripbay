@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { FileCode2, FileText, Link2, Pin, Play } from 'lucide-vue-next';
+import { FileCode2, FileText, Link2, Play } from 'lucide-vue-next';
 import type { Artifact } from '../../../src/core/types';
 import { vTooltip } from '../composables/tooltip';
 import { hostname } from '../lib/format';
+import PinnedMark from '../pins/PinnedMark.vue';
+import { artifactTip } from './artifactTip';
 
 // A fixed-height preview of any artifact, for strips and the overview, with a pin once pinned to its app. Clicking it
-// emits `open`.
+// emits `open`, its tooltip holds the rest of what it does.
 defineProps<{ artifact: Artifact; height?: number }>();
 const emit = defineEmits<{ open: [artifact: Artifact] }>();
 </script>
@@ -15,7 +17,7 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
     type="button"
     :class="['thumb', `kind-${artifact.kind}`]"
     :style="{ '--h': `${height ?? 72}px` }"
-    v-tooltip="artifact.caption || artifact.name"
+    v-tooltip.interactive="artifactTip(artifact, () => emit('open', artifact))"
     @click="emit('open', artifact)"
   >
     <img v-if="artifact.kind === 'image'" :src="artifact.url" :alt="artifact.caption || artifact.name" loading="lazy" />
@@ -31,7 +33,7 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
         artifact.kind === 'link' ? hostname(artifact.url) : artifact.caption || artifact.name
       }}</span>
     </span>
-    <span v-if="artifact.pinId !== null" class="pinned" aria-label="Pinned"><Pin /></span>
+    <PinnedMark v-if="artifact.pinId !== null" framed class="pinned" />
   </button>
 </template>
 
@@ -116,20 +118,6 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
   position: absolute;
   top: 4px;
   right: 4px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  color: var(--accent);
-}
-
-.pinned svg {
-  width: 10px;
-  height: 10px;
-  fill: currentColor;
 }
 
 .label {

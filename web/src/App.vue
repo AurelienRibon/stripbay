@@ -15,6 +15,7 @@ import { useNewTicket } from './composables/newTicket';
 import { visibleAppOfTicketId } from './composables/privacy';
 import { useShortcuts } from './composables/shortcuts';
 import { documentTitle } from './composables/title';
+import UnpinPrompt from './pins/UnpinPrompt.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -56,6 +57,7 @@ function currentAppKey(): string | null {
   </div>
   <NewTicketDialog />
   <AppDialog />
+  <UnpinPrompt />
   <ChatDock ref="chatDock" />
   <ToastStack />
   <TooltipLayer />

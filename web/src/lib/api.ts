@@ -175,14 +175,13 @@ export function unpin(pinId: number): Promise<{ ok: boolean }> {
   return request('DELETE', `/api/pins/${pinId}`);
 }
 
-// Shows the file of the artifact in the Finder, selected in its folder.
-export function revealArtifact(artifactId: number): Promise<{ ok: boolean }> {
-  return request('POST', `/api/artifacts/${artifactId}/reveal`);
-}
+// A file Docket keeps: the one of an artifact of a ticket, or the copy of a pin.
+export type StoredFile = { artifact: number } | { pin: number };
 
-// Shows the copy of the pin in the Finder, selected in its folder.
-export function revealPin(pinId: number): Promise<{ ok: boolean }> {
-  return request('POST', `/api/pins/${pinId}/reveal`);
+// Shows the file in the Finder, selected in its folder.
+export function revealFile(file: StoredFile): Promise<{ ok: boolean }> {
+  const owner = 'pin' in file ? `/api/pins/${file.pin}` : `/api/artifacts/${file.artifact}`;
+  return request('POST', `${owner}/reveal`);
 }
 
 export function fetchEventBrief(id: number): Promise<EventBrief> {
