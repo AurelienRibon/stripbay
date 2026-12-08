@@ -745,29 +745,11 @@ describe('schema upgrade', () => {
     ]);
   });
 
-  test('upgrades a version 30 database, its pins keeping their own names', () => {
+  test('upgrades a version 30 database: the journal and the events of the server take the name Stripbay', () => {
     const home = tempDir();
     const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v30.sql'), 'utf8'));
     old.run('PRAGMA user_version = 30');
-    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
-             VALUES ('storm', 'STORM', 'STORM', '#000000', 1, '2026-01-01T00:00:00Z')`);
-    old.run(`INSERT INTO pins (app, kind, name, caption, link, created_at)
-             VALUES ('storm', 'link', 'PR', 'The fix', 'https://github.com/acme/storm/pull/7', '2026-01-01T00:00:00Z')`);
-    old.close();
-
-    const store = openStore(home);
-    expect(userVersion(store)).toBe(CURRENT_VERSION);
-    const [pin] = appPins(store, 'storm');
-    expect(pin).toMatchObject({ name: 'PR', caption: 'The fix', title: null });
-    if (pin) expect(renamePin(store, pin.id, 'Storm fix').title).toBe('Storm fix');
-  });
-
-  test('upgrades a version 31 database: the journal and the events of the server take the name Stripbay', () => {
-    const home = tempDir();
-    const old = new Database(join(home, 'stripbay.db'), { create: true });
-    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v31.sql'), 'utf8'));
-    old.run('PRAGMA user_version = 31');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
              VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
     old.run(
@@ -797,6 +779,24 @@ describe('schema upgrade', () => {
       'In service: 4f2a9c1',
       'Restarting on 4f2a9c1',
     ]);
+  });
+
+  test('upgrades a version 31 database, its pins keeping their own names', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v31.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 31');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 1, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO pins (app, kind, name, caption, link, created_at)
+             VALUES ('storm', 'link', 'PR', 'The fix', 'https://github.com/acme/storm/pull/7', '2026-01-01T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    const [pin] = appPins(store, 'storm');
+    expect(pin).toMatchObject({ name: 'PR', caption: 'The fix', title: null });
+    if (pin) expect(renamePin(store, pin.id, 'Storm fix').title).toBe('Storm fix');
   });
 
   test.concurrent.each([1, 2, 3] as const)(

@@ -248,9 +248,8 @@ const UPGRADES: Record<number, string[]> = {
      )`,
     'CREATE INDEX deleted_tickets_app ON deleted_tickets(app, id)',
   ],
-  31: ['ALTER TABLE pins ADD COLUMN title TEXT'],
   // The journal and the events of the server go under the name of the product.
-  32: [
+  31: [
     'ALTER TABLE docket_journal RENAME TO stripbay_journal',
     'DROP INDEX docket_journal_at',
     'CREATE INDEX stripbay_journal_at ON stripbay_journal(at)',
@@ -258,6 +257,7 @@ const UPGRADES: Record<number, string[]> = {
     `UPDATE events SET handled_by = 'stripbay' WHERE handled_by = 'docket'`,
     `UPDATE tickets SET created_by = 'stripbay' WHERE created_by = 'docket'`,
   ],
+  32: ['ALTER TABLE pins ADD COLUMN title TEXT'],
 };
 
 export function openStore(home: string = stripbayHome()): Store {
