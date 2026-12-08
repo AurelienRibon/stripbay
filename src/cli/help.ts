@@ -395,6 +395,23 @@ const ENTRIES: HelpEntry[] = [
     ],
   },
   {
+    command: 'clip',
+    usage: [
+      'docket clip <url> <out.gif> [--size <W>x<H>] [--selector <css> | --clip <x>,<y>,<w>,<h>] [--duration <ms>]',
+      '            [--fps <n>] [--scale <n>] [--dark | --schemes light|dark|both] [--before <js>] [--wait <ms>]',
+    ],
+    about: 'Film the animations of a web page into a looping GIF, to attach it with --attach.',
+    notes: [
+      'The animations are frozen and played frame by frame, so the GIF is smooth whatever the capture speed:',
+      'CSS animations and transitions, Web Animations. Motion run by timers or requestAnimationFrame keeps real time.',
+      'Defaults: 1440x900, the whole viewport, 2000 ms, 25 fps, scale 2, light, waits 1000 ms after load.',
+      '--selector frames the element with a margin, --clip a rectangle of the viewport. --schemes both puts light',
+      'and dark side by side. --before runs JavaScript in the page to reach the state to film (open a panel, click),',
+      'await allowed. A duration that is a multiple of the period of the animation loops without a jump.',
+      'Example: docket clip localhost:5173 spinner.gif --selector .spinner --duration 1200 --schemes both',
+    ],
+  },
+  {
     command: 'help',
     usage: ['docket help [command]', 'docket --version'],
     about: 'Print this reference, or the entry of one command. --version: the version, and the commit of a binary.',

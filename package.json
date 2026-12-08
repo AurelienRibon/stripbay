@@ -19,11 +19,14 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",
+    "@types/omggif": "^1.0.5",
+    "omggif": "^1.0.10",
     "prettier": "^3.10.0",
     "typescript": "^7.0.2"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
+    "gifenc": "^1.0.3",
     "zod": "^4.6.7"
   }
 }
