@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { contextColor, contextHint, contextLabel, effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
 import { liveStatus } from '../web/src/lib/live-status';
+import { isOnWay, pointerWay } from '../web/src/lib/pointer-way';
 import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
 import { springAt } from '../web/src/lib/spring';
@@ -313,6 +314,24 @@ describe('tooltip spot', () => {
     expect(tooltipSpot({ top: 400, bottom: 420, left: 0, right: 4 }, tip, viewport, 'top')).toMatchObject({
       caret: 8,
     });
+  });
+});
+
+describe('pointer way', () => {
+  // A bubble above a wide target, the pointer leaving the target's top near its right end.
+  const bubble = { top: 300, bottom: 390, left: 400, right: 600 };
+  const way = pointerWay({ x: 700, y: 399 }, bubble);
+
+  test('holds a pointer going straight to the bubble, a little off the line too', () => {
+    expect(isOnWay({ x: 650, y: 395 }, way)).toBe(true);
+    expect(isOnWay({ x: 652, y: 393 }, way)).toBe(true);
+    expect(isOnWay({ x: 590, y: 380 }, way)).toBe(true);
+  });
+
+  test('lets go of a pointer heading anywhere else', () => {
+    expect(isOnWay({ x: 700, y: 410 }, way)).toBe(false); // down
+    expect(isOnWay({ x: 712, y: 399 }, way)).toBe(false); // away to the right
+    expect(isOnWay({ x: 700, y: 360 }, way)).toBe(false); // up, past the bubble
   });
 });
 
