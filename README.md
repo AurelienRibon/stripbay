@@ -391,7 +391,7 @@ asks first, then deletes that copy; the original stays in its ticket. An agent p
 
 On a wide window (1692 px and more), the page of an app has a column on the right of its list, Your last moves: the
 tickets you acted on last, one row each, with what you did (answered, sent back, approved, set aside, launched an
-agent), the words you wrote with it, and where the ticket stands now. A row opens the ticket on that entry. What
+agent), the start of what you wrote with it (whole on hover), and where the ticket stands now. A row opens the ticket on that entry. What
 agents and Docket do is left out, as are the creation of a ticket and its tags. A ticket you delete stays there by
 its name, the only thing kept of it.
 

@@ -11,8 +11,9 @@ import { STATUS_META } from '../lib/meta';
 import { eventLocation } from '../ticket/eventAddress';
 import { moveDetail, moveLabel, moveMark } from './moves';
 
-// One thing the owner did on a ticket: what, then his words or what it was about, then the ticket and where it
-// stands now. It opens the ticket on the entry that tells the move. A deleted ticket
+// One thing the owner did on a ticket, on two lines whatever the move: what, with the start of his words or of
+// what it was about (whole on hover), then the ticket and where it stands now. It opens the ticket on the entry
+// that tells the move. A deleted ticket
 // opens nothing: only its name is left. `today`: its time reads as an age, a time of day on the days before.
 const props = defineProps<{ move: OwnerMove; today: boolean }>();
 
@@ -35,8 +36,10 @@ const now = computed(() => {
     <ClaudeMark v-else-if="mark === 'agent'" class="mark agent" />
     <component :is="mark.icon" v-else-if="typeof mark === 'object'" :class="['mark', `tone-${mark.tone}`]" />
     <span class="text">
-      <span class="label">{{ moveLabel(move) }}</span>
-      <span v-if="detail" :class="['detail', { said: move.words }]">{{ detail }}</span>
+      <span class="what">
+        <span class="label">{{ moveLabel(move) }}</span>
+        <span v-if="detail" :class="['detail', 'truncate', { said: move.words }]" v-tooltip="detail">{{ detail }}</span>
+      </span>
       <span class="ticket">
         <StatusIcon v-if="now" :status="now" :size="12" v-tooltip="`${STATUS_META[now].label} now`" />
         <span class="num">{{ move.ticketId }}</span>
@@ -80,23 +83,23 @@ a.move:hover {
   min-width: 0;
 }
 
-.label {
-  color: var(--ink);
+.what {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
   font-size: var(--text-sm);
-  font-weight: 500;
   line-height: 1.4;
 }
 
+.label {
+  flex: none;
+  color: var(--ink);
+  font-weight: 500;
+}
+
 .detail {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
   color: var(--ink-3);
-  font-size: var(--text-sm);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
 }
 
 /* His own words stand out from what Docket says of the move. */
