@@ -43,8 +43,10 @@ defineProps<{ shortcuts: Shortcut[]; about?: string }>();
   border-top: 1px solid color-mix(in srgb, var(--canvas) 18%, transparent);
 }
 
+/* Right-aligned: the main key of Tab and Shift + Tab stands in the same place. */
 .keys {
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   white-space: nowrap;
 }
