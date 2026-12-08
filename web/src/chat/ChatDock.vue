@@ -216,19 +216,32 @@ defineExpose({ ask, dismiss });
   height: 28px;
 }
 
-.launcher.busy svg {
-  animation: breathe 1.6s ease-in-out infinite;
+/* While the agent works, an arc runs around the button and the spark turns. */
+.launcher.busy::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(transparent 30%, var(--claude));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  animation: spin 1.2s linear infinite;
 }
 
+.launcher.busy svg {
+  animation: spin 6s linear infinite;
+}
+
+/* An answer to read: a dot that pulses as the live dots of the agents do. */
 .unread {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--surface);
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid var(--surface);
   border-radius: 50%;
   background: var(--accent);
+  animation: ping 1.8s var(--ease-out) infinite;
 }
 
 /* It opens from the button it replaces. */
@@ -304,14 +317,26 @@ defineExpose({ ask, dismiss });
   color: var(--ink);
 }
 
-@keyframes breathe {
-  50% {
-    opacity: 0.4;
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* A halo out of the white edge of the dot, which stays crisp. */
+@keyframes ping {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .launcher.busy svg {
+  .launcher.busy::before,
+  .launcher.busy svg,
+  .unread {
     animation: none;
   }
 
