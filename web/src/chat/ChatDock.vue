@@ -24,7 +24,6 @@ const route = useRoute();
 const panel = ref<HTMLElement>();
 const composer = ref<InstanceType<typeof ChatComposer>>();
 const log = ref<InstanceType<typeof ChatLog>>();
-const launcher = ref<HTMLButtonElement>();
 
 const seen = useSeenView();
 const selection = usePageSelection(panel);
@@ -61,10 +60,19 @@ async function ask(): Promise<void> {
   composer.value?.focus();
 }
 
-async function close(): Promise<void> {
+// The focus it held goes back to the page, where the keys of its shortcuts work again: not to the button, which
+// would wear the ring of the keyboard after an Esc.
+function close(): void {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && panel.value?.contains(focused)) focused.blur();
   chat.hide();
-  await nextTick();
-  launcher.value?.focus();
+}
+
+// Esc from the page closes the panel before it leaves the page. Says whether it was open.
+function dismiss(): boolean {
+  if (!enabled.value || !open.value) return false;
+  close();
+  return true;
 }
 
 async function startOver(): Promise<void> {
@@ -90,10 +98,10 @@ function onSent(): void {
 function onEscape(event: KeyboardEvent): void {
   if (event.defaultPrevented || overlayOpen()) return;
   event.preventDefault();
-  void close();
+  close();
 }
 
-defineExpose({ ask });
+defineExpose({ ask, dismiss });
 </script>
 
 <template>
@@ -160,7 +168,6 @@ defineExpose({ ask });
     <Transition name="launcher">
       <button
         v-if="!open"
-        ref="launcher"
         type="button"
         :class="['launcher', { busy }]"
         aria-label="Chat with an agent"
@@ -186,8 +193,8 @@ defineExpose({ ask });
   position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
   border: 1px solid var(--line-strong);
   border-radius: 50%;
   background: var(--surface);
@@ -205,8 +212,8 @@ defineExpose({ ask });
 }
 
 .launcher svg {
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
 }
 
 .launcher.busy svg {
@@ -215,10 +222,10 @@ defineExpose({ ask });
 
 .unread {
   position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 10px;
-  height: 10px;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
   border: 2px solid var(--surface);
   border-radius: 50%;
   background: var(--accent);
