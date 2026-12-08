@@ -1,0 +1,82 @@
+import { resolve } from 'node:path';
+import { DocketError } from '../core/errors';
+import { takeClip, type Area, type Rect, type Scheme } from '../shot/clip';
+import { arg, expectPositionals, parseCommand } from './args';
+import { DEFAULT_WAIT_MS, parseSize, parseWait, toUrl } from './shot';
+
+const DEFAULT_DURATION_MS = 2000;
+const MAX_DURATION_MS = 20_000; // past it, the GIF is too heavy to attach
+const DEFAULT_FPS = 25;
+const MAX_FPS = 50; // GIF delays are in hundredths of a second, and browsers slow down the shorter ones
+const DEFAULT_SCALE = 2; // crisp on a Retina screen
+const MAX_SCALE = 3;
+
+// docket clip <url> <out.gif> [--size WxH] [--selector <css> | --clip x,y,w,h] [--duration <ms>] [--fps <n>]
+//             [--scale <n>] [--dark | --schemes light|dark|both] [--before <js>] [--wait <ms>]
+export async function clip(args: string[]): Promise<string> {
+  const { values, positionals } = parseCommand(args, {
+    size: { type: 'string', default: '1440x900' },
+    selector: { type: 'string' },
+    clip: { type: 'string' },
+    duration: { type: 'string' },
+    fps: { type: 'string' },
+    scale: { type: 'string' },
+    dark: { type: 'boolean', default: false },
+    schemes: { type: 'string' },
+    before: { type: 'string' },
+    wait: { type: 'string' },
+  });
+  expectPositionals('clip', positionals, 2, 2);
+  const result = await takeClip({
+    url: toUrl(arg(positionals, 0)),
+    out: gifPath(arg(positionals, 1)),
+    ...parseSize(values.size),
+    scale: parseCount('--scale', values.scale, DEFAULT_SCALE, MAX_SCALE),
+    area: parseArea(values.selector, values.clip),
+    durationMs: parseCount('--duration', values.duration, DEFAULT_DURATION_MS, MAX_DURATION_MS),
+    fps: parseCount('--fps', values.fps, DEFAULT_FPS, MAX_FPS),
+    schemes: parseSchemes(values.dark, values.schemes),
+    before: values.before,
+    waitMs: values.wait === undefined ? DEFAULT_WAIT_MS : parseWait(values.wait),
+  });
+  const size = `${result.width}x${result.height}, ${result.frames} frames, ${Math.ceil(result.bytes / 1024)} KB`;
+  return `Saved ${result.path} (${size})`;
+}
+
+function gifPath(out: string): string {
+  if (!/\.gif$/i.test(out)) throw new DocketError('invalid', `docket clip writes a GIF: name it .gif, not "${out}"`);
+  return resolve(out);
+}
+
+function parseCount(option: string, value: string | undefined, fallback: number, max: number): number {
+  if (value === undefined) return fallback;
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 1 || count > max) {
+    throw new DocketError('invalid', `Invalid ${option} "${value}", expected a whole number from 1 to ${max}`);
+  }
+  return count;
+}
+
+function parseArea(selector: string | undefined, clip: string | undefined): Area {
+  if (selector !== undefined && clip !== undefined) {
+    throw new DocketError('invalid', 'Use either --selector or --clip, not both');
+  }
+  if (selector !== undefined) return { selector };
+  return clip === undefined ? null : { rect: parseRect(clip) };
+}
+
+function parseRect(clip: string): Rect {
+  const [x, y, width, height] = (/^(\d+),(\d+),(\d+),(\d+)$/.exec(clip)?.slice(1) ?? []).map(Number);
+  if (x === undefined || y === undefined || !width || !height) {
+    throw new DocketError('invalid', `Invalid --clip "${clip}", expected x,y,width,height in CSS pixels`);
+  }
+  return { x, y, width, height };
+}
+
+function parseSchemes(dark: boolean, schemes: string | undefined): Scheme[] {
+  if (schemes === undefined) return [dark ? 'dark' : 'light'];
+  if (dark) throw new DocketError('invalid', 'Use either --dark or --schemes, not both');
+  if (schemes === 'both') return ['light', 'dark'];
+  if (schemes === 'light' || schemes === 'dark') return [schemes];
+  throw new DocketError('invalid', `Invalid --schemes "${schemes}", expected light, dark or both`);
+}

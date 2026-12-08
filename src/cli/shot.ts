@@ -5,7 +5,7 @@ import { DocketError } from '../core/errors';
 import { takeShot } from '../shot/capture';
 import { arg, expectPositionals, parseCommand } from './args';
 
-const DEFAULT_WAIT_MS = 1000;
+export const DEFAULT_WAIT_MS = 1000;
 
 // docket shot <url> <out.png> [--size WxH] [--full] [--dark] [--wait <ms>]
 export async function shot(args: string[]): Promise<string> {
@@ -28,13 +28,13 @@ export async function shot(args: string[]): Promise<string> {
 }
 
 // Accepts full URLs, local files and bare hosts such as localhost:5173.
-function toUrl(target: string): string {
+export function toUrl(target: string): string {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target) || target.startsWith('about:')) return target;
   if (existsSync(target)) return pathToFileURL(resolve(target)).href;
   return `http://${target}`;
 }
 
-function parseSize(size: string): { width: number; height: number } {
+export function parseSize(size: string): { width: number; height: number } {
   const match = /^(\d+)x(\d+)$/.exec(size);
   const width = Number(match?.[1]);
   const height = Number(match?.[2]);
@@ -42,7 +42,7 @@ function parseSize(size: string): { width: number; height: number } {
   return { width, height };
 }
 
-function parseWait(wait: string): number {
+export function parseWait(wait: string): number {
   const ms = Number(wait);
   if (!Number.isInteger(ms) || ms < 0) throw new DocketError('invalid', `Invalid --wait "${wait}", expected ms`);
   return ms;
