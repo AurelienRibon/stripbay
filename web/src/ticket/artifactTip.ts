@@ -13,8 +13,9 @@ import ArtifactTip from './ArtifactTip.vue';
 import { artifactFile, isMedia, pinFile } from './media';
 
 // The tooltip of an artifact or a pin, for `v-tooltip.interactive`: what it is, then what can be done with it. Open
-// it in Docket (an image, a video, a report) or in a new tab, download a file no tab shows, pin or unpin it, show its
-// file in the Finder. Built as it shows: an artifact pinned meanwhile offers to unpin.
+// it in Docket (an image, a video, a report) or in a new tab, download a file no tab shows, show its file in the
+// Finder, then pin or unpin it, last: the bubble sits above the artifact, its last action is the nearest to the
+// pointer. Built as it shows: an artifact pinned meanwhile offers to unpin.
 
 export interface TipAction {
   icon: Component;
@@ -30,7 +31,7 @@ export function artifactTip(artifact: Artifact, open?: () => void): TooltipConte
     h(ArtifactTip, {
       title: artifact.caption || artifact.name,
       prUrl: prUrlOf(artifact),
-      actions: [...openings(artifact, open), pinning(artifact), ...finder(artifactFile(artifact))],
+      actions: [...openings(artifact, open), ...finder(artifactFile(artifact)), pinning(artifact)],
     }),
   ];
 }
@@ -41,7 +42,7 @@ export function pinTip(pin: Pin, open: () => void, unpin: () => void): TooltipCo
     h(ArtifactTip, {
       title: pin.caption || pin.name,
       prUrl: prUrlOf(pin),
-      actions: [...openings(pin, open), { icon: PinOff, label: 'Unpin', run: unpin }, ...finder(pinFile(pin))],
+      actions: [...openings(pin, open), ...finder(pinFile(pin)), { icon: PinOff, label: 'Unpin', run: unpin }],
     }),
   ];
 }
