@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import type { Ticket } from '../../../src/core/types';
 
 // The agents being launched, by ticket id, shared by every page: launched from the ticket's page, the agent
 // starts while the list comes back, and the list's button must show it spinning too.
@@ -10,8 +11,9 @@ type Launch = 'pending' | 'launched';
 
 const launches = reactive(new Map<string, Launch>());
 
-export function isLaunching(ticketId: string): boolean {
-  return launches.has(ticketId);
+// An agent starting on the ticket: launched from a page, or chosen with the new ticket and waiting for its rewrite.
+export function isLaunching(ticket: Pick<Ticket, 'id' | 'pendingAgent' | 'startAt'>): boolean {
+  return launches.has(ticket.id) || (ticket.pendingAgent !== null && ticket.startAt === null);
 }
 
 export function startLaunch(ticketId: string): void {
