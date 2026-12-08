@@ -4,7 +4,7 @@ import { DocketError } from '../core/errors';
 import { encodeGif, type Film } from './gif';
 import { loadPage, evaluate, withHeadlessPage, type HeadlessPage } from './page';
 import { installPlayer, measure, seek, type ElementBox } from './player';
-import { decodePng, pngSize, type Rgba } from './png';
+import { decodePng, type Rgba } from './png';
 
 export interface ClipOptions {
   url: string;
@@ -38,6 +38,9 @@ interface Size {
   height: number;
 }
 
+// The RGBA pixels of a frame, of the area filmed.
+type Frame = () => Uint8Array;
+
 export interface Clip {
   path: string;
   width: number;
@@ -56,40 +59,46 @@ export async function takeClip(options: ClipOptions): Promise<Clip> {
   const times = frameTimes(options.durationMs, options.fps);
   const perScheme = SETUP_BUDGET_MS + options.waitMs + times.length * FRAME_BUDGET_MS;
   const task = { label: 'Clip', budgetMs: options.schemes.length * perScheme };
-  const { reels, area } = await withHeadlessPage(options, task, (page) => filmSchemes(page, options, times));
-  const film = sideBySide(reels, area && inDevicePixels(area, options.scale));
+  const { reels, size } = await withHeadlessPage(options, task, (page) => filmSchemes(page, options, times));
+  const film = sideBySide(reels, size);
   const gif = encodeGif(film, options.fps);
   mkdirSync(dirname(options.out), { recursive: true });
   writeFileSync(options.out, gif);
   return { path: options.out, width: film.width, height: film.height, frames: film.count, bytes: gif.length };
 }
 
-// One reel of PNG frames of the viewport per scheme, and the area to keep of them: the one found in the first
-// scheme. Chrome captures a part of the page by changing the emulated viewport for the time of the capture,
-// which may then never come: the frames are cropped here instead.
+// One reel per scheme, all of the same area: the one found in the first scheme, in device pixels.
 async function filmSchemes(
   page: HeadlessPage,
   options: ClipOptions,
   times: number[],
-): Promise<{ reels: Uint8Array[][]; area: Rect | null }> {
-  const reels: Uint8Array[][] = [];
+): Promise<{ reels: Frame[][]; size: Size }> {
+  const reels: Frame[][] = [];
   let area: Rect | null | undefined;
   for (const scheme of options.schemes) {
     await loadPage(page, { ...options, dark: scheme === 'dark' });
     if (options.before) await evaluate(page, options.before);
     await installPlayer(page);
     if (area === undefined) area = await areaToFilm(page, options, times);
-    reels.push(await film(page, times));
+    reels.push(await film(page, times, area && inDevicePixels(area, options.scale)));
   }
-  return { reels, area: area ?? null };
+  const viewport = { width: options.width * options.scale, height: options.height * options.scale };
+  return { reels, size: area ? inDevicePixels(area, options.scale) : viewport };
 }
 
-async function film(page: HeadlessPage, times: number[]): Promise<Uint8Array[]> {
-  const frames: Uint8Array[] = [];
+// Chrome captures a part of the page by changing the emulated viewport for the time of the capture, a frame that
+// may never come: the viewport is captured whole, and cropped here right away. Without an area, frames stay PNG
+// until the encoder reads them: decoded, a whole viewport per frame would not fit in memory.
+async function film(page: HeadlessPage, times: number[], area: Rect | null): Promise<Frame[]> {
+  const frames: Frame[] = [];
   for (const time of times) {
     await seek(page, time);
-    const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
-    frames.push(Buffer.from(data, 'base64'));
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
+    const png = Buffer.from(data, 'base64');
+    if (area) {
+      const pixels = crop(decodePng(png), area);
+      frames.push(() => pixels);
+    } else frames.push(() => decodePng(png).data);
   }
   return frames;
 }
@@ -138,31 +147,39 @@ function frameTimes(durationMs: number, fps: number): number[] {
   return Array.from({ length: count }, (_, index) => (index * 1000) / fps);
 }
 
-// The reels next to each other, left to right, each cropped to the area (device pixels), decoded frame by frame.
-function sideBySide(reels: Uint8Array[][], area: Rect | null): Film {
-  const size = area ?? pngSize(frameOf(reels[0] ?? [], 0));
+// The reels next to each other, left to right.
+function sideBySide(reels: Frame[][], size: Size): Film {
   const width = size.width * reels.length;
   const count = Math.min(...reels.map((reel) => reel.length));
   const frame = (index: number) => {
-    const images = reels.map((reel) => decodePng(frameOf(reel, index)));
-    return compose(images, area ?? { x: 0, y: 0, ...size }, width);
+    const images = reels.map((reel) => frameOf(reel, index)());
+    const [only] = images;
+    return only && images.length === 1 ? only : join(images, size);
   };
   return { width, height: size.height, count, frame };
 }
 
-// The area of each image, next to each other on one row of the given width.
-function compose(images: Rgba[], area: Rect, width: number): Uint8Array {
-  const out = new Uint8Array(width * area.height * 4);
+function crop(image: Rgba, area: Rect): Uint8Array {
+  const out = new Uint8Array(area.width * area.height * 4);
+  for (let y = 0; y < area.height; y++) {
+    const from = ((area.y + y) * image.width + area.x) * 4;
+    out.set(image.data.subarray(from, from + area.width * 4), y * area.width * 4);
+  }
+  return out;
+}
+
+function join(images: Uint8Array[], size: Size): Uint8Array {
+  const stride = size.width * 4;
+  const out = new Uint8Array(stride * images.length * size.height);
   images.forEach((image, index) => {
-    for (let y = 0; y < area.height; y++) {
-      const from = ((area.y + y) * image.width + area.x) * 4;
-      out.set(image.data.subarray(from, from + area.width * 4), (y * width + index * area.width) * 4);
+    for (let y = 0; y < size.height; y++) {
+      out.set(image.subarray(y * stride, (y + 1) * stride), (y * images.length + index) * stride);
     }
   });
   return out;
 }
 
-function frameOf(reel: Uint8Array[], index: number): Uint8Array {
+function frameOf(reel: Frame[], index: number): Frame {
   const frame = reel[index];
   if (!frame) throw new Error(`Missing frame ${index}`);
   return frame;
