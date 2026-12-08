@@ -117,10 +117,12 @@ Images, videos and HTML reports open inline in the UI.
 
 - Something visible changed: a screenshot on the summary, a before one when it helps.
   `docket shot <url> <out.png> [--size 1440x900] [--full] [--dark] [--wait <ms>]` captures a web page.
+- Motion is the point (a spinner, a pulse, a transition): a GIF, light and dark side by side.
+  `docket clip <url> <out.gif> --selector <css> --duration <ms> --schemes both [--before <js>]` films it.
 - Something the user can try: leave your branch running on a port of its own, on demo data, never on the user's
   real data, and link it on the summary (`--link http://localhost:<port>::Preview`). The repo's CLAUDE.md says
   how when it has a way, else start its dev server detached.
-- A long analysis: a standalone HTML report, attached, with a short body. Video only when motion is the point.
+- A long analysis: a standalone HTML report, attached, with a short body.
 - Never secrets, dumps of the codebase or files over a few MB.
 - The user wants one kept on the page of the app: `docket pin <id> <artifact name>`, the name `docket show` prints.
 
