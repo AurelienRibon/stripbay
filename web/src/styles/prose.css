@@ -137,14 +137,38 @@
   margin-top: 0;
 }
 
-/* Shown on hover, on the first line of code, over whatever text runs under it. */
+/* Shown on hover, on the first line of code. The code that runs under it fades out on its left and stays hidden up
+   to the edge of the block. */
 .prose .code-copy {
   position: absolute;
   top: 10px;
   right: 10px;
+  border: 0;
   background: var(--surface-2);
   opacity: 0;
-  transition: opacity 150ms var(--ease-out);
+  transition:
+    opacity 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+
+.prose .code-copy::before,
+.prose .code-copy::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.prose .code-copy::before {
+  right: 100%;
+  width: 16px;
+  background: linear-gradient(to right, transparent, var(--surface-2));
+}
+
+.prose .code-copy::after {
+  left: 100%;
+  width: 9px;
+  background: var(--surface-2);
 }
 
 .prose .code-copy:hover {
@@ -156,9 +180,14 @@
   opacity: 1;
 }
 
+/* Without hover, the button stays, and the code makes room for it to show its end. */
 @media (hover: none) {
   .prose .code-copy {
     opacity: 1;
+  }
+
+  .prose .code-block > pre {
+    padding-right: 56px;
   }
 }
 
