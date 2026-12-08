@@ -190,6 +190,8 @@ export interface TicketSchedule {
 
 // Body of PATCH /api/tickets/:id. Absent fields are left unchanged, null clears the branch.
 // `approve`, with status doing: the owner approves the work and its agent follows up on his comment.
+// `leavePrsOpen`, with status done: the owner closes the ticket without approving its pull requests: they stay
+// open, Docket merges none of them.
 export interface TicketPatch {
   title?: string;
   body?: string;
@@ -197,6 +199,7 @@ export interface TicketPatch {
   priority?: Priority;
   status?: TicketStatus;
   approve?: boolean;
+  leavePrsOpen?: boolean;
   tags?: string[];
   branch?: string | null;
 }
@@ -704,6 +707,8 @@ export interface StatusChange {
   to: TicketStatus;
   // The owner approved the work with it, to doing: its agent follows up on his comment. Done says it by itself.
   approved: boolean;
+  // The owner closed the ticket, to done, without approving its pull requests still open: nobody merges them.
+  prsLeftOpen: boolean;
 }
 
 // Docket's own journal: what it does in the background, and the problems it meets on the way.

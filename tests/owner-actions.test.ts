@@ -215,6 +215,23 @@ describe.concurrent('docket claim, listening', () => {
     expect(getTicket(store, closed).status).toBe('done');
   }, 30_000);
 
+  test('tells an approval that leaves the pull request open: nothing to wait for, nothing to merge', async () => {
+    const store = testStore();
+    const silent = inReview(store, 'A');
+    const worded = inReview(store, 'B');
+    for (const id of [silent, worded]) writeTx(store, () => linkPr(store, id, PR, AGENT, nowIso()));
+    updateTicket(store, silent, { status: 'done', leavePrsOpen: true }, USER);
+    addEntry(store, worded, { kind: 'comment', title: 'Mehdi reviews it' }, USER);
+    updateTicket(store, worded, { status: 'done', leavePrsOpen: true }, USER);
+    expect((await listenBriefly(store, [silent, worded])).split('\n').slice(0, -1)).toEqual([
+      `${silent} approved, PR left open`,
+      ...LEFT_OPEN,
+      `${worded} approved, PR left open: Mehdi reviews it`,
+      ...LEFT_OPEN,
+      ...MORE_TO_DO,
+    ]);
+  }, 30_000);
+
   test('says how to merge a pull request with the words of the owner, in an app merged by hand only', async () => {
     const store = testStore();
     updateApp(store, 'storm', { manualMerge: true });
@@ -536,6 +553,10 @@ const MERGE_YOURSELF =
 const APPROVED = [
   '    → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
   '    → No such PR: stop its preview. Docket removes the worktree and the branches of a merged PR by itself: remove your worktree only if it never had a PR.',
+];
+const LEFT_OPEN = [
+  '    → Accepted without its PR: it stays open for others to take on, Docket does not merge it and neither do you.',
+  '    → Stop its preview, leave the worktree and the branches: the PR still needs them.',
 ];
 const MORE_TO_DO = [
   '    → He asks for anything (a deploy, a check, a message to draft, a folder to open, an answer): docket status <id> doing before you start, do it, then docket done <id> with a new summary, so he knows it is over. Code to change: on a new branch cut from the up-to-date default branch, docket done opens its PR.',

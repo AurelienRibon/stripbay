@@ -305,6 +305,37 @@ describe.concurrent('approving a ticket', () => {
     expect(getTicket(store, id).status).toBe('review');
   });
 
+  test('closing it with its pull requests left open merges none, in either merge mode, and says so', async () => {
+    const { store, host } = setup(PR_1, PR_2);
+    createApp(store, { key: 'manual', name: 'Manual', prefix: 'MAN', manualMerge: true });
+    const auto = inReview(store, 'Chart', PR_1);
+    const manual = inReview(store, 'Legend', PR_2, 'manual');
+    for (const id of [auto, manual]) updateTicket(store, id, { status: 'done', leavePrsOpen: true }, USER);
+    await sync(store, host, [PR_1, PR_2]);
+    expect(host.merges).toEqual([]);
+    expect(prsToWatch(store)).toEqual([]);
+    for (const id of [auto, manual]) {
+      expect(getTicketDetail(store, id, NO_LIVE)).toMatchObject({ status: 'done', prs: [{ state: 'open' }] });
+      expect(ticketPrs(store, id)[0]?.links).toEqual([{ ticketId: id, approved: false }]);
+      expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)?.title).toBe('Status: review → done, PR left open');
+      expect(checkOwnerActions(store, [id], null)).toMatchObject({
+        actions: [{ kind: 'approved', change: { from: 'review', to: 'done', prsLeftOpen: true } }],
+        open: [],
+      });
+    }
+  });
+
+  test('leaving its pull requests open goes with done only, and is not told when none is left open', () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart', PR_1);
+    expect(() => updateTicket(store, id, { status: 'doing', leavePrsOpen: true }, USER)).toThrow('leavePrsOpen goes');
+    expect(getTicket(store, id).status).toBe('review');
+
+    const none = inReview(store, 'Legend');
+    updateTicket(store, none, { status: 'done', leavePrsOpen: true }, USER);
+    expect(getTicketDetail(store, none, NO_LIVE).events.at(-1)?.title).toBe('Status: review → done');
+  });
+
   test('reopening the ticket withdraws the approval and clears what was flagged', async () => {
     const { store, host } = setup(PR_1);
     host.set(PR_1, { state: 'draft' });

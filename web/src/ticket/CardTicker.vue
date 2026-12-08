@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowDownToLine } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { KEYS, keyTip } from '../composables/keyTip';
 import { vTooltip } from '../composables/tooltip';
 import { useAgentTicker } from './agentTicker';
 import { foldAway, unfold } from './fold';
@@ -10,6 +11,8 @@ import TickerLines from './TickerLines.vue';
 // so what the agent does shows from anywhere on the ticket. A click takes the owner down to the original, by the
 // comment box, and follows from there. Only while the agent is in a turn, or runs a command in the background: idle or
 // stopped on an error, the card says it already. It folds in and away, so the actions under it glide.
+const TIP = keyTip([{ keys: [KEYS.cmd, KEYS.down], action: 'Go down to the latest, by the comment box' }]);
+
 const { lines, goToEnd } = useAgentTicker();
 const shown = computed(() => {
   const tone = lines.value.at(-1)?.tone;
@@ -24,7 +27,7 @@ const shown = computed(() => {
       type="button"
       class="card-ticker"
       aria-keyshortcuts="Meta+ArrowDown"
-      v-tooltip="'Go down to the latest, by the comment box (⌘↓)'"
+      v-tooltip="TIP"
       @click="goToEnd"
     >
       <TickerLines :lines="lines" />

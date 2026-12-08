@@ -46,6 +46,9 @@ function shortIds(text: string): string {
         <span v-if="change.approved" class="approved" v-tooltip="'Approved, and back to its agent to continue'"
           >approved</span
         >
+        <span v-if="change.prsLeftOpen" class="left-open" v-tooltip="'Closed without merging its pull request'"
+          >PR left open</span
+        >
         <span class="by">{{ who }}</span>
       </template>
       <template v-else-if="tagChange">
@@ -134,6 +137,11 @@ function shortIds(text: string): string {
 
 .approved {
   color: var(--blue);
+  font-weight: 500;
+}
+
+.left-open {
+  color: var(--ink-2);
   font-weight: 500;
 }
 
