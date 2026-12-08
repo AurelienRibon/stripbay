@@ -8,7 +8,7 @@ import { injectNonBreakingSpaces } from '../lib/format';
 // the draft until the save succeeds.
 const props = defineProps<{ title: string; save: (title: string) => Promise<boolean> }>();
 
-const EDIT_TIP = keyTip`${KEYS.click} to edit`;
+const EDIT_TIP = keyTip([{ keys: [KEYS.click], action: 'Edit the title' }]);
 
 const editing = ref(false);
 const saving = ref(false);

@@ -15,7 +15,8 @@ const emit = defineEmits<{ pick: [agent: AgentLaunch] }>();
 const draft = ref<AgentLaunch>({ ...props.agent });
 const tip = computed(() => {
   const { model, effort } = props.agent;
-  return keyTip`Answers with ${AGENT_MODEL_NAMES[model]}, ${EFFORT_LABELS[effort]} effort. ${KEYS.click} to change.`;
+  const about = `Answers with ${AGENT_MODEL_NAMES[model]}, ${EFFORT_LABELS[effort]} effort.`;
+  return keyTip([{ keys: [KEYS.click], action: 'Change the model or the effort' }], about);
 });
 
 function open(toggle: () => void): void {

@@ -16,7 +16,10 @@ import QuickAdd from './QuickAdd.vue';
 // the sidebar button), recording right away when opened to dictate (D). Adding the ticket closes it, and its toast
 // opens it. What was typed survives Esc or a stray click, and so does what was said: closing it stops the recording.
 // Text and files stay put when the app changes: the usual slip is noticing the wrong app once all is typed and pasted.
-const SWITCH_TIP = keyTip`${KEYS.tab} switches the app, ${KEYS.shift} + ${KEYS.tab} goes back`;
+const SWITCH_TIP = keyTip([
+  { keys: [KEYS.tab], action: 'Next app' },
+  { keys: [KEYS.shift, KEYS.tab], action: 'Previous app' },
+]);
 
 const overlay = useOverlay('new');
 const open = computed(() => overlay.value.value !== null);

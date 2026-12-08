@@ -19,7 +19,10 @@ const props = defineProps<{ seen: SeenView | null; selection: string }>();
 const emit = defineEmits<{ sent: []; 'drop-selection': [] }>();
 
 const SELECTION_SHOWN = 48;
-const SEND_TIP = keyTip`Send ${KEYS.enter}\n${KEYS.shift} + ${KEYS.enter} for a new line`;
+const SEND_TIP = keyTip([
+  { keys: [KEYS.enter], action: 'Send the message' },
+  { keys: [KEYS.shift, KEYS.enter], action: 'New line' },
+]);
 
 const text = useDraft(() => 'chat', 'message');
 const attachments = useAttachments();
@@ -27,11 +30,15 @@ const { pending, files, dragging } = attachments;
 const field = ref<HTMLTextAreaElement>();
 const dictation = useDictation(field);
 const shares = ref(true); // the page goes with the message
-const seenTip = computed(() =>
-  shares.value
-    ? keyTip`The agent is told you are on ${props.seen?.label ?? ''}. ${KEYS.click} to keep it to yourself.`
-    : keyTip`The agent is not told what you look at. ${KEYS.click} to tell it.`,
-);
+const seenTip = computed(() => {
+  if (!props.seen) return null;
+  if (!shares.value)
+    return keyTip([{ keys: [KEYS.click], action: 'Tell it' }], 'The agent is not told what you look at.');
+  return keyTip(
+    [{ keys: [KEYS.click], action: 'Keep it to yourself' }],
+    `The agent is told you are on ${props.seen.label}.`,
+  );
+});
 const sending = ref(false);
 
 const busy = chat.busy;

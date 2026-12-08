@@ -4,7 +4,7 @@ import { computed, ref } from 'vue';
 import { isUnmerged } from '../../../src/core/pr-rules';
 import type { TicketDetail, TicketPatch, TicketSession } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
-import { KEYS } from '../composables/keyTip';
+import { KEYS, type Shortcut } from '../composables/keyTip';
 import { requestRefresh } from '../composables/live';
 import { useShiftHover } from '../composables/shiftHover';
 import { attempt } from '../composables/toast';
@@ -13,7 +13,7 @@ import { updateTicket } from '../lib/api';
 import { postWritten, type WrittenComment } from '../lib/entry';
 import { mergesOnApproval } from '../lib/prs';
 import { sleep } from '../lib/time';
-import TipKey from './TipKey.vue';
+import KeyTip from './KeyTip.vue';
 import WakeRing from './WakeRing.vue';
 
 // Approve closes the ticket and has Docket merge its pull requests. In an app merged by hand, it waits
@@ -64,10 +64,13 @@ const hint = computed(() => {
   if (props.followUp) return `${merging ? `${merging}, then the` : 'The'} agent continues with your comment, in Doing.`;
   return merging ? `${merging}.` : '';
 });
-// What the Shift-click does, told under the hint until Shift is held.
-const shortcut = computed(() =>
-  toMerge.value.length && !leavesOpen.value ? `to close it and leave ${names.value} open.` : '',
-);
+// What the Shift-click does, told under the hint until Shift is held. Several pull requests are named by the hint.
+const shortcuts = computed((): Shortcut[] => {
+  const count = toMerge.value.length;
+  if (!count || leavesOpen.value) return [];
+  const left = count > 1 ? `its ${count} PRs` : names.value;
+  return [{ keys: [KEYS.shift, KEYS.click], action: `Close the ticket, leave ${left} open` }];
+});
 
 async function approve(event: MouseEvent): Promise<void> {
   const { id } = props.ticket;
@@ -125,24 +128,8 @@ function patchOf(written: boolean, leaveOpen: boolean): TicketPatch {
       <component :is="look.icon" />
       {{ look.label }}
     </button>
-    <template v-if="hint || shortcut" #hint>
-      {{ hint }}
-      <span v-if="shortcut" :class="['shortcut', { below: hint }]"
-        ><TipKey :k="KEYS.shift" /> + <TipKey :k="KEYS.click" /> {{ shortcut }}</span
-      >
+    <template v-if="hint || shortcuts.length" #hint>
+      <KeyTip :about="hint" :shortcuts="shortcuts" />
     </template>
   </WakeRing>
 </template>
-
-<style scoped>
-/* The keys of the Shift-click, under what the click does. */
-.shortcut {
-  display: block;
-}
-
-.below {
-  margin-top: 4px;
-  padding-top: 5px;
-  border-top: 1px solid color-mix(in srgb, var(--canvas) 18%, transparent);
-}
-</style>

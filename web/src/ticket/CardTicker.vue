@@ -11,7 +11,7 @@ import TickerLines from './TickerLines.vue';
 // so what the agent does shows from anywhere on the ticket. A click takes the owner down to the original, by the
 // comment box, and follows from there. Only while the agent is in a turn, or runs a command in the background: idle or
 // stopped on an error, the card says it already. It folds in and away, so the actions under it glide.
-const TIP = keyTip`${KEYS.cmd} ${KEYS.down} goes down to the latest, by the comment box`;
+const TIP = keyTip([{ keys: [KEYS.cmd, KEYS.down], action: 'Go down to the latest, by the comment box' }]);
 
 const { lines, goToEnd } = useAgentTicker();
 const shown = computed(() => {

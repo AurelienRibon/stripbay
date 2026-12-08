@@ -93,6 +93,11 @@ function place(shown: ShownTooltip): void {
     overlay 100ms allow-discrete;
 }
 
+/* Shortcuts keep each action on one line, beside its keys. */
+.tooltip:has(.key-tip) {
+  max-width: 360px;
+}
+
 /* The caret: a triangle of borders, pointing back at the target. */
 .tooltip::before {
   content: '';

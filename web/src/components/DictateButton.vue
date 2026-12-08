@@ -16,7 +16,10 @@ const LABELS = {
   recording: 'Stop and write it down (Enter), or drop it (Esc)',
   transcribing: 'Writing it down',
 };
-const RECORDING_TIP = keyTip`Stop and write it down ${KEYS.enter}, or drop it ${KEYS.esc}`;
+const RECORDING_TIP = keyTip([
+  { keys: [KEYS.enter], action: 'Stop and write it down' },
+  { keys: [KEYS.esc], action: 'Drop the recording' },
+]);
 
 const state = computed(() => props.dictation.state.value);
 const clock = computed(() => {

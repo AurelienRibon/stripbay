@@ -7,8 +7,8 @@ import {
   MousePointerClick,
   type LucideIcon,
 } from 'lucide-vue-next';
-import { createTextVNode, h, type VNode } from 'vue';
-import TipKey from '../components/TipKey.vue';
+import { h } from 'vue';
+import KeyTip from '../components/KeyTip.vue';
 import type { TooltipContent } from './tooltip';
 
 // A key of the keyboard, or the click of the mouse, as a tooltip draws it: a keycap with its icon, its name, or both.
@@ -27,14 +27,15 @@ export const KEYS = {
   down: { label: '', icon: ArrowDown },
 } satisfies Record<string, Key>;
 
-// A tooltip whose keys are drawn, written as a sentence: keyTip`Close ${KEYS.esc}: the conversation stays`. Text
-// put in it stays text.
-export function keyTip(words: TemplateStringsArray, ...parts: (Key | string)[]): TooltipContent {
-  return () =>
-    words.flatMap((text, index): VNode[] => {
-      const part = parts[index];
-      const drawn =
-        part === undefined ? [] : [typeof part === 'string' ? createTextVNode(part) : h(TipKey, { k: part })];
-      return text ? [createTextVNode(text), ...drawn] : drawn;
-    });
+// What a key, or keys pressed together, do: `keys` first, then `action`, one line in the imperative ("Send the
+// message").
+export interface Shortcut {
+  keys: Key[];
+  action: string;
+}
+
+// The tooltip of a control with shortcuts: `about` says what it is or why, when it needs saying, then one line per
+// shortcut, keys first.
+export function keyTip(shortcuts: Shortcut[], about = ''): TooltipContent {
+  return () => [h(KeyTip, { shortcuts, about })];
 }

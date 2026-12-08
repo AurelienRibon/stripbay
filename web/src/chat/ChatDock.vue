@@ -16,7 +16,7 @@ import { usePageSelection, useSeenView } from './view';
 // The chat with an agent that is no ticket's, in a corner of every page: a button, then a panel that stays open
 // from page to page and never takes the page from the owner. The agent is told what he looks at, so "this ticket"
 // means the one on screen. One conversation, started over whenever he wants.
-const CLOSE_TIP = keyTip`Close ${KEYS.esc}: the conversation stays`;
+const CLOSE_TIP = keyTip([{ keys: [KEYS.esc], action: 'Close the chat, the conversation stays' }]);
 
 const route = useRoute();
 const panel = ref<HTMLElement>();

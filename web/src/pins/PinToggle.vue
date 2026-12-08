@@ -25,7 +25,7 @@ const pinned = computed(() => pinId.value !== null);
 const label = computed(() => (pinned.value ? `Pinned to ${appName.value}` : `Pin to ${appName.value}`));
 const tip = computed(() => {
   if (props.labelled) return undefined;
-  return pinned.value ? keyTip`${label.value}, ${KEYS.click} to unpin` : label.value;
+  return pinned.value ? keyTip([{ keys: [KEYS.click], action: 'Unpin' }], `${label.value}.`) : label.value;
 });
 
 const busy = ref(false);
