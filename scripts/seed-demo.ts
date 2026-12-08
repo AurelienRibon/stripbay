@@ -325,7 +325,7 @@ function demoHome(): string {
 }
 
 function reset(dir: string): void {
-  for (const name of ['docket.db', 'docket.db-wal', 'docket.db-shm', 'artifacts', 'pins', 'claude', 'seed-assets']) {
+  for (const name of ['docket.db', 'docket.db-wal', 'docket.db-shm', 'artifacts', 'pins', 'chat', 'claude', 'seed-assets']) {
     rmSync(join(dir, name), { recursive: true, force: true });
   }
 }
