@@ -1,14 +1,12 @@
 import { watch, type WatchSource } from 'vue';
 import { MS } from './glide';
 
-// Transition hooks of the ticket list and of the column beside it: a section or a row grows in from nothing and
-// shrinks out to nothing, a block glides to its new height, so what is below glides rather than jumps. An element
-// on its way out is marked: flights do not aim at it. Out of sight, nothing animates: unfolding a long Closed only
-// moves what can be seen. With reduced motion, everything cuts.
+// Transition hooks of the page of an app: a section or a row grows in from nothing and shrinks out to nothing, a
+// block glides to its new height, so what is below glides rather than jumps. An element on its way out is marked:
+// flights do not aim at it. Out of sight, nothing animates: unfolding a long Closed only moves what can be seen.
+// With reduced motion, everything cuts.
 
 const EASE = 'cubic-bezier(0.45, 0, 0.2, 1)';
-const SETTLE_MS = 200;
-const RISE_STAGGER_MS = 4;
 
 export function growIn(el: Element, done: () => void): void {
   const box = el.getBoundingClientRect();
@@ -39,35 +37,6 @@ export function useHeightGlide(el: () => HTMLElement | null | undefined, source:
     },
     { flush: 'post' },
   );
-}
-
-// Content replaced in place settles in: it comes down a few pixels as it fades in.
-export function settleIn(el: HTMLElement): void {
-  if (still()) return;
-  el.animate(
-    [
-      { opacity: 0, transform: 'translateY(-4px)' },
-      { opacity: 1, transform: 'none' },
-    ],
-    {
-      duration: SETTLE_MS,
-      easing: 'cubic-bezier(0.16, 1, 0.3, 1)', // --ease-out
-    },
-  );
-}
-
-// Parts of a chart drawn anew rise from under their baseline (they sit in a clipping box), one after the other.
-export function riseIn(parts: Element[]): void {
-  if (still()) return;
-  parts.forEach((part, index) => {
-    const to = getComputedStyle(part).transform;
-    part.animate([{ transform: 'translateY(100%)' }, { transform: to }], {
-      duration: MS.open,
-      delay: index * RISE_STAGGER_MS,
-      easing: EASE,
-      fill: 'backwards',
-    });
-  });
 }
 
 function inSight(box: DOMRect): boolean {
