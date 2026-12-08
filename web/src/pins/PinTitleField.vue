@@ -37,7 +37,7 @@ function close(): void {
   <textarea
     ref="field"
     v-model="draft"
-    class="field"
+    class="name"
     rows="1"
     aria-label="Name of the pin"
     :placeholder="ownTitle(pin)"
@@ -49,7 +49,7 @@ function close(): void {
 </template>
 
 <style scoped>
-.field {
+.name {
   display: block;
   width: calc(100% + 10px);
   max-height: calc(3 * 1.3em + 4px);
@@ -68,7 +68,7 @@ function close(): void {
   outline: none;
 }
 
-.field::placeholder {
+.name::placeholder {
   color: var(--ink-3);
   font-weight: 400;
 }
