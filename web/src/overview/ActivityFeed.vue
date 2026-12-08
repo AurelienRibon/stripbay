@@ -8,11 +8,9 @@ import { appsByKey } from '../composables/apps';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
 import { dayLabel, now } from '../lib/time';
-import { eventLocation } from '../ticket/eventAddress';
 
-// Journal entries across apps, newest first, grouped by day. Those of one app (`inApp`) need no app dot, and each
-// opens its own entry on its ticket rather than the top of the ticket.
-const props = defineProps<{ items: ActivityItem[]; inApp?: boolean }>();
+// Journal entries across apps, newest first, grouped by day.
+const props = defineProps<{ items: ActivityItem[] }>();
 
 const days = computed(() => {
   const groups: { label: string; items: ActivityItem[] }[] = [];
@@ -30,12 +28,7 @@ const days = computed(() => {
   <div class="feed">
     <section v-for="day in days" :key="day.label" class="day">
       <h3 class="day-label">{{ day.label }}</h3>
-      <RouterLink
-        v-for="item in day.items"
-        :key="item.id"
-        :to="inApp ? eventLocation(item) : `/t/${item.ticketId}`"
-        class="entry"
-      >
+      <RouterLink v-for="item in day.items" :key="item.id" :to="`/t/${item.ticketId}`" class="entry">
         <component :is="KIND_META[item.kind].icon" :class="['kind', `tone-${KIND_META[item.kind].tone}`]" />
         <span class="text">
           <span class="title">
@@ -43,7 +36,7 @@ const days = computed(() => {
             {{ injectNonBreakingSpaces(requestHeadline(item)) }}
           </span>
           <span class="ticket">
-            <AppDot v-if="!inApp" :color="appsByKey.get(item.app)?.color ?? 'transparent'" :size="6" />
+            <AppDot :color="appsByKey.get(item.app)?.color ?? 'transparent'" :size="6" />
             <span class="num">{{ item.ticketId }}</span>
             <span class="truncate">{{ item.ticketTitle }}</span>
           </span>
