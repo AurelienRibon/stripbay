@@ -1,26 +1,27 @@
 import vue from '@vitejs/plugin-vue';
 import { defineConfig, type ProxyOptions } from 'vite';
 
-// In dev, the API and the artifacts come from a running `docket serve`, on the port given explicitly
-// with DOCKET_PORT: the owner's real server (7878) is never reached by accident.
+// In dev, the API and the artifacts come from a running `stripbay serve`, on the port given explicitly
+// with STRIPBAY_PORT: the owner's real server (7878) is never reached by accident.
 export default defineConfig(({ command }) => ({
   plugins: [vue()],
-  server: command === 'serve' ? { proxy: proxies(docketTarget()) } : {},
+  server: command === 'serve' ? { proxy: proxies(stripbayTarget()) } : {},
 }));
 
-function docketTarget(): string {
-  const port = process.env.DOCKET_PORT;
-  if (!port) throw new Error('Set DOCKET_PORT to the port of the docket server to develop against (7879 for the demo)');
+function stripbayTarget(): string {
+  const port = process.env.STRIPBAY_PORT;
+  if (!port)
+    throw new Error('Set STRIPBAY_PORT to the port of the stripbay server to develop against (7879 for the demo)');
   return `http://localhost:${port}`;
 }
 
 function proxies(target: string): Record<string, ProxyOptions> {
-  return { '/api': docketProxy(target), '/artifacts': docketProxy(target), '/pins': docketProxy(target) };
+  return { '/api': stripbayProxy(target), '/artifacts': stripbayProxy(target), '/pins': stripbayProxy(target) };
 }
 
-// The docket server refuses writes whose Origin is not its own. Requests from the Vite page get the
+// The stripbay server refuses writes whose Origin is not its own. Requests from the Vite page get the
 // server's origin; any other Origin goes through unchanged, so the server still refuses cross-site writes.
-function docketProxy(target: string): ProxyOptions {
+function stripbayProxy(target: string): ProxyOptions {
   return {
     target,
     changeOrigin: true,

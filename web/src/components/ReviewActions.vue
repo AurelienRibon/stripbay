@@ -11,7 +11,7 @@ import WakeRing from './WakeRing.vue';
 
 // Validate an agent's work, with a comment or without: what is written leaves with the button clicked, and the
 // buttons follow it as it is typed. Nothing written: Approve closes the ticket. Words: Continue gives the ticket
-// back to its agent in doing, to do what they say. Where Docket merges pull requests on approval, Merge & continue
+// back to its agent in doing, to do what they say. Where Stripbay merges pull requests on approval, Merge & continue
 // is offered next to it: the same, merged first. Cancel gives up on it, and its comment says why.
 // `leave`: approving or cancelling settles the ticket, and ends the visit of its page.
 // A ticket reviewed hours after it was handed over has no agent listening anymore: a comment sent with Continue

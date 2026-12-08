@@ -104,7 +104,7 @@ describe('schedule', () => {
     ]);
   });
 
-  test('is due at its time only, and is no ticket for docket next to take', () => {
+  test('is due at its time only, and is no ticket for stripbay next to take', () => {
     const { store, id } = scheduledStore();
     const startAt = inMinutes(2);
     scheduleTicket(store, id, { startAt, agent: SONNET }, USER);
@@ -124,7 +124,7 @@ describe('schedule', () => {
 });
 
 describe('scheduled launch', () => {
-  test('launches the agent of the schedule, by Docket, and the schedule is over', async () => {
+  test('launches the agent of the schedule, by Stripbay, and the schedule is over', async () => {
     const { store, id } = scheduledStore();
     const launcher = fakeLauncher();
     const startAt = inMinutes(1);
@@ -134,21 +134,21 @@ describe('scheduled launch', () => {
     expect(launched).toMatchObject({ status: 'doing', startAt: null, pendingAgent: null });
     const events = getTicketDetail(store, id, NO_LIVE).events;
     expect(events.find((event) => event.title.startsWith('Agent launched'))).toMatchObject({
-      author: 'docket',
+      author: 'stripbay',
       title: 'Agent launched by its schedule: Sonnet 5.5, medium effort',
       body: '',
     });
     expect(events.map((event) => event.title)).not.toContain('Schedule removed');
   });
 
-  test('says it is late when its time passed while Docket was not running', async () => {
+  test('says it is late when its time passed while Stripbay was not running', async () => {
     const { store, id } = scheduledStore();
     scheduleTicket(store, id, { startAt: inMinutes(5), agent: OPUS }, USER);
     const startAt = inMinutes(-30);
     backdate(store, id, startAt);
     await launchAgent(store, fakeLauncher(), id, OPUS, () => NO_LIVE, { by: 'schedule', startAt });
-    const launch = getTicketDetail(store, id, NO_LIVE).events.find((event) => event.author === 'docket');
-    expect(launch?.body).toBe(`It was due ${formatStartAt(startAt)}: Docket was not running then.`);
+    const launch = getTicketDetail(store, id, NO_LIVE).events.find((event) => event.author === 'stripbay');
+    expect(launch?.body).toBe(`It was due ${formatStartAt(startAt)}: Stripbay was not running then.`);
   });
 
   test('does not start a ticket a running session holds, and the timeline says why', async () => {
@@ -165,7 +165,7 @@ describe('scheduled launch', () => {
     expect(launcher.requests).toEqual([]);
     expect(getTicket(store, id)).toMatchObject({ status: 'todo', startAt: null });
     expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)).toMatchObject({
-      author: 'docket',
+      author: 'stripbay',
       title: 'Agent not launched by its schedule',
     });
   });
@@ -189,9 +189,9 @@ describe('across a restart of the server', () => {
       const launched = await waitFor(() => getTicket(store, id).status === 'doing');
       expect(launched).toBe(true);
       expect(launcher.requests).toMatchObject([SONNET]);
-      expect(getTicketDetail(store, id, NO_LIVE).events.find((event) => event.author === 'docket')).toMatchObject({
+      expect(getTicketDetail(store, id, NO_LIVE).events.find((event) => event.author === 'stripbay')).toMatchObject({
         title: 'Agent launched by its schedule: Sonnet 5.5, medium effort',
-        body: `It was due ${formatStartAt(startAt)}: Docket was not running then.`,
+        body: `It was due ${formatStartAt(startAt)}: Stripbay was not running then.`,
       });
     } finally {
       await second.stop();

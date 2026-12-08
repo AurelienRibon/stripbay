@@ -13,7 +13,7 @@ import { pageData } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { fetchAgents } from '../lib/api';
 
-// Every agent Docket knows on one page, to read at a glance: those that need the owner first, then those at
+// Every agent Stripbay knows on one page, to read at a glance: those that need the owner first, then those at
 // work, those at rest and those that ended. A view only: nothing is done from here but opening a ticket.
 // An agent keeps its place while it stays in its group; when it changes group it glides to its new place, as a
 // ticket does in its list, so the eye can follow it.

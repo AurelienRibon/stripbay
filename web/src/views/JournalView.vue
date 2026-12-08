@@ -14,12 +14,12 @@ import { journalLines, matchesQuery, type JournalLine } from '../journal/lines';
 import { fetchJournal } from '../lib/api';
 import { now } from '../lib/time';
 
-// Docket's own journal: what the server does in the background, and the problems it meets, live. A view to
-// debug Docket: each entry unfolds into what the tools said. Beside it, the work the server repeats on its own.
+// Stripbay's own journal: what the server does in the background, and the problems it meets, live. A view to
+// debug Stripbay: each entry unfolds into what the tools said. Beside it, the work the server repeats on its own.
 
 // The loops run without writing anything: their last runs are polled on top of live updates.
 const POLL_MS = 10_000;
-const SHOWN_AT_MOST = 500; // what the server sends: docket journal reads them all
+const SHOWN_AT_MOST = 500; // what the server sends: stripbay journal reads them all
 const LIT_MS = 2400; // a line that comes in live stays lit that long
 const litFor = `${LIT_MS}ms`;
 
@@ -112,7 +112,7 @@ const journalData = pageData(fetchJournal);
       </StateMessage>
       <div v-else-if="journal.loading.value" class="skeleton block" />
       <StateMessage v-else-if="!entries.length" title="Nothing journaled yet">
-        Docket writes here what it does on its own (pull requests merged, checkouts pulled, updates, agents launched)
+        Stripbay writes here what it does on its own (pull requests merged, checkouts pulled, updates, agents launched)
         and the problems it meets on the way.
       </StateMessage>
 
@@ -120,7 +120,7 @@ const journalData = pageData(fetchJournal);
         <div class="tools">
           <label class="search">
             <Search />
-            <input v-model="query" type="search" placeholder="Filter: fetch, DOCK-106, update..." />
+            <input v-model="query" type="search" placeholder="Filter: fetch, BAY-106, update..." />
           </label>
           <div class="segmented" role="group" aria-label="Show">
             <button type="button" :aria-pressed="!problemsOnly" @click="problemsOnly = false">
@@ -148,7 +148,7 @@ const journalData = pageData(fetchJournal);
       <p v-if="entries.length" class="foot">
         Kept 14 days, 5,000 entries at most{{
           entries.length >= SHOWN_AT_MOST ? `, the latest ${SHOWN_AT_MOST} here` : ''
-        }}. Agents read it with <code>docket journal</code>.
+        }}. Agents read it with <code>stripbay journal</code>.
       </p>
     </div>
 

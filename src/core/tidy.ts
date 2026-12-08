@@ -1,7 +1,7 @@
 import { getApp } from './apps';
-import { DOCKET } from './context';
+import { STRIPBAY } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { recordJournal } from './docket-journal';
+import { recordJournal } from './stripbay-journal';
 import { insertEvent } from './events';
 import { isAtRest, REST_MS } from './launched';
 import type { LiveMap } from './live';
@@ -10,7 +10,7 @@ import { getTicket } from './tickets';
 import type { JournalKind } from './types';
 
 // Once the work of a pull request is over, what it left on this machine goes: its worktree, its branch, and
-// the branch on origin. Docket does it when everybody is done with them, never by force (server/tidy.ts).
+// the branch on origin. Stripbay does it when everybody is done with them, never by force (server/tidy.ts).
 
 // A pull request to tidy up after.
 export interface PrToTidy {
@@ -24,8 +24,8 @@ export interface PrToTidy {
 
 // What became of what the pull request left, in each repository.
 export interface Tidied {
-  removed: string[]; // "the worktree /x/.claude/worktrees/dock-12", "the branch dock-12"
-  kept: string[]; // why something stays: "uncommitted changes in /x/.claude/worktrees/dock-12"
+  removed: string[]; // "the worktree /x/.claude/worktrees/bay-12", "the branch bay-12"
+  kept: string[]; // why something stays: "uncommitted changes in /x/.claude/worktrees/bay-12"
 }
 
 // The pull requests merged or closed that nobody tidied up after, once their work is at rest: every ticket
@@ -46,19 +46,19 @@ export function prsToTidy(store: Store, live: LiveMap, now: number = Date.now())
     }));
 }
 
-// What GitHub says the pull request merges, read for one Docket knew before it kept that.
+// What GitHub says the pull request merges, read for one Stripbay knew before it kept that.
 export function saveHead(store: Store, url: string, head: string, headBranch: string): void {
   store.db.query('UPDATE pull_requests SET head = ?, head_branch = ? WHERE url = ?').run(head, headBranch, url);
 }
 
-// Nothing is tried twice. What was removed, and what stays and why, is journaled on the tickets, and in Docket's
+// Nothing is tried twice. What was removed, and what stays and why, is journaled on the tickets, and in Stripbay's
 // journal about the first of them: one that left nothing here says nothing.
 export function markTidied(store: Store, pr: PrRef, ticketIds: string[], tidied: Tidied): void {
   writeTx(store, () => {
     const at = nowIso();
     store.db.query('UPDATE pull_requests SET tidied_at = ? WHERE url = ?').run(at, pr.url);
     for (const { kind, title } of tidiedNews(pr.number, tidied)) {
-      for (const id of ticketIds) insertEvent(store, id, { kind: 'system', title, body: pr.url }, DOCKET, at);
+      for (const id of ticketIds) insertEvent(store, id, { kind: 'system', title, body: pr.url }, STRIPBAY, at);
       recordJournal(store, { source: 'tidy', kind, title, detail: pr.url, ticketId: ticketIds[0] }, at);
     }
   });

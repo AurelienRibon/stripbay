@@ -45,7 +45,7 @@ export function tildePath(path: string): string {
   return path.replace(/^\/Users\/[^/]+/, '~');
 }
 
-// The end of a long path, where the project or the worktree is named: "…/worktrees/dock-7".
+// The end of a long path, where the project or the worktree is named: "…/worktrees/bay-7".
 export function pathTail(path: string, segments = 2): string {
   const short = tildePath(path);
   const parts = short.split('/').filter(Boolean);

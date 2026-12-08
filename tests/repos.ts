@@ -80,7 +80,7 @@ function buildRepos(): string {
   git(dir, 'init', '--quiet', '--bare', '--initial-branch=main', origin);
   git(dir, 'clone', '--quiet', origin, author);
   git(author, 'checkout', '--quiet', '-b', 'main');
-  push(author, { 'README.md': 'docket', 'package.json': '{"v":1}', 'web/bun.lock': 'v1' });
+  push(author, { 'README.md': 'stripbay', 'package.json': '{"v":1}', 'web/bun.lock': 'v1' });
   git(dir, 'clone', '--quiet', origin, checkout);
   return dir;
 }

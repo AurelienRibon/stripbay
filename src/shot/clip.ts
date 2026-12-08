@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { encodeGif, type Film } from './gif';
 import { loadPage, evaluate, withHeadlessPage, type HeadlessPage } from './page';
 import { installPlayer, measure, seek, type ElementBox } from './player';
@@ -111,14 +111,14 @@ async function areaToFilm(page: HeadlessPage, options: ClipOptions, times: numbe
   if ('rect' in options.area) return insideViewport(options.area.rect, options);
   const { selector } = options.area;
   const box = await measure(page, selector, times);
-  if (!box) throw new DocketError('not_found', `No element matches --selector ${selector}`);
+  if (!box) throw new StripbayError('not_found', `No element matches --selector ${selector}`);
   return around(box, selector, options);
 }
 
 function insideViewport(rect: Rect, viewport: Size): Rect {
   if (rect.x + rect.width > viewport.width || rect.y + rect.height > viewport.height) {
     const size = `${viewport.width}x${viewport.height}`;
-    throw new DocketError('invalid', `--clip goes past the viewport (${size}): make it smaller or --size larger`);
+    throw new StripbayError('invalid', `--clip goes past the viewport (${size}): make it smaller or --size larger`);
   }
   return rect;
 }
@@ -126,14 +126,14 @@ function insideViewport(rect: Rect, viewport: Size): Rect {
 // The box with a margin, kept inside the viewport.
 function around(box: ElementBox, selector: string, viewport: Size): Rect {
   if (box.right <= box.left || box.bottom <= box.top) {
-    throw new DocketError('invalid', `The element of --selector ${selector} has no size: is it displayed?`);
+    throw new StripbayError('invalid', `The element of --selector ${selector} has no size: is it displayed?`);
   }
   const left = Math.max(0, Math.floor(box.left - MARGIN));
   const top = Math.max(0, Math.floor(box.top - MARGIN));
   const right = Math.min(viewport.width, Math.ceil(box.right + MARGIN));
   const bottom = Math.min(viewport.height, Math.ceil(box.bottom + MARGIN));
   if (right <= left || bottom <= top) {
-    throw new DocketError('invalid', `The element of --selector ${selector} is outside the viewport`);
+    throw new StripbayError('invalid', `The element of --selector ${selector} is outside the viewport`);
   }
   return { x: left, y: top, width: right - left, height: bottom - top };
 }

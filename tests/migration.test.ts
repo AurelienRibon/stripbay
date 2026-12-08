@@ -6,7 +6,7 @@ import { agentPresets } from '../src/core/agent-presets';
 import { getApp, updateApp } from '../src/core/apps';
 import { USER } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
-import { listJournal, recordJournal } from '../src/core/docket-journal';
+import { listJournal, recordJournal } from '../src/core/stripbay-journal';
 import { isAllowed, requestDenied } from '../src/core/denied';
 import { listEvents } from '../src/core/events';
 import { pendingExplanations } from '../src/core/explain';
@@ -25,13 +25,13 @@ import { createTicket, deleteTicket, getTicket, getTicketDetail } from '../src/c
 import { setWaiting } from '../src/core/waiting';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 31;
+const CURRENT_VERSION = 32;
 const OLD_PR = 'https://github.com/acme/storm/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
 function oldDatabase(version: 1 | 2 | 3): string {
   const home = tempDir();
-  const db = new Database(join(home, 'docket.db'), { create: true });
+  const db = new Database(join(home, 'stripbay.db'), { create: true });
   db.run('PRAGMA journal_mode = WAL');
   db.run(readFileSync(join(import.meta.dir, `fixtures/schema-v${version}.sql`), 'utf8'));
   db.run(`PRAGMA user_version = ${version}`);
@@ -72,7 +72,7 @@ describe('schema upgrade', () => {
 
   test('turns the PR of a version 3 ticket into its first link, not approved, and apps merge automatically', () => {
     const home = oldDatabase(3);
-    const old = new Database(join(home, 'docket.db'));
+    const old = new Database(join(home, 'stripbay.db'));
     const insert = old.query(
       `INSERT INTO tickets (id, app, seq, type, status, priority, title, pr_url, created_by, created_at, updated_at)
        VALUES (?, 'storm', ?, 'bug', 'done', 'high', ?, ?, 'user', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z')`,
@@ -103,7 +103,7 @@ describe('schema upgrade', () => {
 
   test('keeps the sessions and pull requests of a version 4 database, with nothing reported yet', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v4.sql'), 'utf8'));
     old.run('PRAGMA user_version = 4');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -128,7 +128,7 @@ describe('schema upgrade', () => {
 
   test('turns the launch events of a version 5 database into the presets launched most', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v5.sql'), 'utf8'));
     old.run('PRAGMA user_version = 5');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -155,7 +155,7 @@ describe('schema upgrade', () => {
 
   test('gives the tickets of a version 6 database no slug: their branch is named from the title', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v6.sql'), 'utf8'));
     old.run('PRAGMA user_version = 6');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -172,7 +172,7 @@ describe('schema upgrade', () => {
 
   test('records the sessions a version 7 database launched, from the events of their launch', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v7.sql'), 'utf8'));
     old.run('PRAGMA user_version = 7');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -199,7 +199,7 @@ describe('schema upgrade', () => {
 
   test('keeps the sessions of a version 8 database, none of them listening', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v8.sql'), 'utf8'));
     old.run('PRAGMA user_version = 8');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -221,7 +221,7 @@ describe('schema upgrade', () => {
 
   test('keeps the blocked pull requests of a version 9 database, no agent fixing them yet', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v9.sql'), 'utf8'));
     old.run('PRAGMA user_version = 9');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -242,7 +242,7 @@ describe('schema upgrade', () => {
 
   test('keeps the tickets of a version 10 database, whose apps can then take a new prefix', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v10.sql'), 'utf8'));
     old.run('PRAGMA user_version = 10');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -260,7 +260,7 @@ describe('schema upgrade', () => {
 
   test('leaves the tickets of a version 11 database as written: only new tickets wait for a rewrite', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v11.sql'), 'utf8'));
     old.run('PRAGMA user_version = 11');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -279,7 +279,7 @@ describe('schema upgrade', () => {
 
   test('gives the apps of a version 12 database the tags their tickets carry, in lowercase', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v12.sql'), 'utf8'));
     old.run('PRAGMA user_version = 12');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -306,7 +306,7 @@ describe('schema upgrade', () => {
 
   test('keeps the pull requests of a version 13 database, no agent fixing their red CI yet', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v13.sql'), 'utf8'));
     old.run('PRAGMA user_version = 13');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -327,7 +327,7 @@ describe('schema upgrade', () => {
 
   test('drops the descriptions of the apps of a version 14 database, keeping the apps', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v14.sql'), 'utf8'));
     old.run('PRAGMA user_version = 14');
     old.run(`INSERT INTO apps (key, name, prefix, color, description, next_seq, created_at)
@@ -343,7 +343,7 @@ describe('schema upgrade', () => {
 
   test('keeps the tickets of a version 15 database, none waiting for an agent', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v15.sql'), 'utf8'));
     old.run('PRAGMA user_version = 15');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -361,7 +361,7 @@ describe('schema upgrade', () => {
 
   test('keeps the pull requests of a version 16 database, with no review thread read yet and nothing to tidy up after', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v16.sql'), 'utf8'));
     old.run('PRAGMA user_version = 16');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -387,7 +387,7 @@ describe('schema upgrade', () => {
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(ticketPrs(store, 'STORM-1')).toMatchObject([{ state: 'open', checks: 'failing' }]);
     expect(getTicketDetail(store, 'STORM-1', new Map()).threads).toEqual([]);
-    // What a pull request merged for a ticket closed before the upgrade left here is not Docket's to remove.
+    // What a pull request merged for a ticket closed before the upgrade left here is not Stripbay's to remove.
     expect(prsToTidy(store, new Map())).toEqual([]);
     const tidied = store.db.query(`SELECT tidied_at IS NOT NULL AS tidied FROM pull_requests WHERE state = 'merged'`);
     expect(tidied.get()).toEqual({ tidied: 1 });
@@ -402,7 +402,7 @@ describe('schema upgrade', () => {
 
   test('gives a version 17 database an empty journal of its own', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v17.sql'), 'utf8'));
     old.run('PRAGMA user_version = 17');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -421,7 +421,7 @@ describe('schema upgrade', () => {
 
   test('keeps the timeline of a version 18 database, where an agent can now make requests', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v18.sql'), 'utf8'));
     old.run('PRAGMA user_version = 18');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -443,7 +443,7 @@ describe('schema upgrade', () => {
 
   test('keeps the three setups a version 19 database launched most as its presets, the one used last on a tie', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v19.sql'), 'utf8'));
     old.run('PRAGMA user_version = 19');
     const insert = old.query(`INSERT INTO agent_launches (model, effort, launched_at) VALUES (?, ?, 'x')`);
@@ -470,7 +470,7 @@ describe('schema upgrade', () => {
 
   test('keeps the requests of a version 20 database, none of them of a call auto mode refused', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v20.sql'), 'utf8'));
     old.run('PRAGMA user_version = 20');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -499,7 +499,7 @@ describe('schema upgrade', () => {
 
   test('keeps the calls auto mode refused of a version 21 database, none of them explained', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v21.sql'), 'utf8'));
     old.run('PRAGMA user_version = 21');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -529,7 +529,7 @@ describe('schema upgrade', () => {
 
   test('opens the text files of a version 22 database in a tab, archives still downloaded', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v22.sql'), 'utf8'));
     old.run('PRAGMA user_version = 22');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -565,7 +565,7 @@ describe('schema upgrade', () => {
 
   test('gives the apps of a version 23 database no instructions for their agents', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v23.sql'), 'utf8'));
     old.run('PRAGMA user_version = 23');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -581,7 +581,7 @@ describe('schema upgrade', () => {
 
   test('puts the tags of the tickets of a version 24 database in the order of their app', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v24.sql'), 'utf8'));
     old.run('PRAGMA user_version = 24');
     const tags = JSON.stringify(['ingest', 'pitch', 'live'].map((name) => ({ name, color: TAG_COLORS[0] })));
@@ -614,7 +614,7 @@ describe('schema upgrade', () => {
 
   test('leaves the tickets of a version 25 database unscheduled', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v25.sql'), 'utf8'));
     old.run('PRAGMA user_version = 25');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -636,7 +636,7 @@ describe('schema upgrade', () => {
 
   test('drops the sessions of a version 26 database that only commented on a ticket, keeping its agents', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v26.sql'), 'utf8'));
     old.run('PRAGMA user_version = 26');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -677,7 +677,7 @@ describe('schema upgrade', () => {
 
   test('keeps the artifacts of a version 27 database, none of them pinned', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v27.sql'), 'utf8'));
     old.run('PRAGMA user_version = 27');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -702,7 +702,7 @@ describe('schema upgrade', () => {
 
   test('upgrades a version 28 database, where no ticket waits on someone else', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v28.sql'), 'utf8'));
     old.run('PRAGMA user_version = 28');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -724,7 +724,7 @@ describe('schema upgrade', () => {
 
   test('upgrades a version 29 database, where the tickets deleted so far left nothing', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v29.sql'), 'utf8'));
     old.run('PRAGMA user_version = 29');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -747,7 +747,7 @@ describe('schema upgrade', () => {
 
   test('upgrades a version 30 database, its pins keeping their own names', () => {
     const home = tempDir();
-    const old = new Database(join(home, 'docket.db'), { create: true });
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
     old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v30.sql'), 'utf8'));
     old.run('PRAGMA user_version = 30');
     old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
@@ -761,6 +761,42 @@ describe('schema upgrade', () => {
     const [pin] = appPins(store, 'storm');
     expect(pin).toMatchObject({ name: 'PR', caption: 'The fix', title: null });
     if (pin) expect(renamePin(store, pin.id, 'Storm fix').title).toBe('Storm fix');
+  });
+
+  test('upgrades a version 31 database: the journal and the events of the server take the name Stripbay', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v31.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 31');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(
+      `INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+       VALUES ('STORM-1', 'storm', 1, 'bug', 'review', 'normal', 't', 'user', '2026-01-01T00:00:00Z',
+               '2026-01-01T00:00:00Z')`,
+    );
+    old.run(`INSERT INTO events (ticket_id, kind, author, title, created_at, handled_at, handled_by) VALUES
+             ('STORM-1', 'system', 'docket', 'PR #7 merged as 4f2a9c1', '2026-01-01T00:00:00Z', NULL, NULL),
+             ('STORM-1', 'request', 'agent', 'Allow gh', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 'docket')`);
+    const recently = new Date(Date.now() - 60_000).toISOString(); // the journal lets old entries go
+    old.run(
+      `INSERT INTO docket_journal (source, kind, title, ticket_id, first_at, at)
+       VALUES ('update', 'action', 'Restarting on 4f2a9c1', 'STORM-1', ?, ?)`,
+      [recently, recently],
+    );
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(listEvents(store, 'STORM-1').map((event) => [event.author, event.handled?.by ?? null])).toEqual([
+      ['stripbay', null],
+      ['agent', 'stripbay'],
+    ]);
+    recordJournal(store, { source: 'update', kind: 'action', title: 'In service: 4f2a9c1' });
+    expect(listJournal(store, { limit: 10 }).map((entry) => entry.title)).toEqual([
+      'In service: 4f2a9c1',
+      'Restarting on 4f2a9c1',
+    ]);
   });
 
   test.concurrent.each([1, 2, 3] as const)(

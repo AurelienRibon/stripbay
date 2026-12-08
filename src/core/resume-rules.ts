@@ -10,7 +10,7 @@ export interface ResumedTicket {
   status: TicketStatus;
 }
 
-// Why Docket does not resume the session on the ticket, to read after its name. Null when it does: a session
+// Why Stripbay does not resume the session on the ticket, to read after its name. Null when it does: a session
 // that ended, or one in the background that sits there and hears nothing or stopped on an API error. An
 // approved ticket may have more for it (a merge to unblock, a word of the owner), a dropped one has not.
 export function resumeBlocker(

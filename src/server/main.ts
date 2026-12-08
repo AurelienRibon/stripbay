@@ -4,9 +4,9 @@ import { BACKUP_EVERY_MS, scheduleBackups } from '../core/backup';
 import type { BranchNamer } from '../core/branch-name';
 import type { ChatAgent } from '../core/chat';
 import { withoutChatSession } from '../core/chat-conversations';
-import { docketPort } from '../core/config';
+import { stripbayPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
-import { failureDetail, recordJournal } from '../core/docket-journal';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
 import type { Doctor } from '../core/doctor';
 import type { CallExplainer } from '../core/explain';
 import { macFinder, type Finder } from '../core/finder';
@@ -76,7 +76,7 @@ export interface ServerOptions {
   terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
   finder?: Finder | null; // shows the file of an artifact in the Finder, off when absent
   usage?: UsageReader | null; // reads how much of the owner's Claude plan is used, off when absent
-  doctor?: Doctor | null; // checks what Docket needs of the machine, off when absent
+  doctor?: Doctor | null; // checks what Stripbay needs of the machine, off when absent
   chat?: ChatAgent | null; // runs the agent the owner chats with, off when absent
   changesEveryMs?: number; // how often the database is looked at for writes of other processes
 }
@@ -101,7 +101,7 @@ export function startServer(options: ServerOptions): RunningServer {
         onChecked: loops.add('Self-update', UPDATE_EVERY_MS, () => (updater ? updateState(updater.status()) : '')),
       })
     : null;
-  // A pull request Docket merges may be one of its own: the update does not wait for the next check.
+  // A pull request Stripbay merges may be one of its own: the update does not wait for the next check.
   const checkForUpdate = () => void updater?.check();
   const live = cachedLiveSessions(LIVE_CACHE_MS, store.home);
   const ctx: ServerContext = {
@@ -247,14 +247,14 @@ if (import.meta.main) {
   const store = openStore();
   // The updater's dry run: getting here proves this code loads and its schema is in place.
   if (Bun.argv.includes(PREFLIGHT)) process.exit(0);
-  const server = await startDocket(store, docketPort());
-  console.log(`Docket listening on ${server.url}`);
+  const server = await startStripbay(store, stripbayPort());
+  console.log(`Stripbay listening on ${server.url}`);
 }
 
 // The server of the owner, with all it reaches on this machine: Claude Code, gh, Terminal, notifications.
-export async function startDocket(store: Store, port: number): Promise<RunningServer> {
+export async function startStripbay(store: Store, port: number): Promise<RunningServer> {
   await takeOwnerShellEnv().catch((error: unknown) => {
-    const title = 'Could not read the PATH of your shell: agents may not find docket, bun or gh';
+    const title = 'Could not read the PATH of your shell: agents may not find stripbay, bun or gh';
     recordJournal(store, { source: 'server', kind: 'problem', title, detail: failureDetail(error) });
   });
   const url = `http://127.0.0.1:${port}`;

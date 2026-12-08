@@ -9,7 +9,7 @@ import { checkAgain, doctor, machineProblems } from '../composables/doctor';
 import { vTooltip } from '../composables/tooltip';
 import SettingsCard from './SettingsCard.vue';
 
-// What Docket needs of this Mac, as the server checks it every 10 minutes: each problem with the command that fixes
+// What Stripbay needs of this Mac, as the server checks it every 10 minutes: each problem with the command that fixes
 // it, to paste in a terminal before checking again.
 const report = computed(() => doctor.data.value);
 const state = computed(() => {
@@ -41,7 +41,7 @@ const TONES: Record<CheckState, string> = {
 <template>
   <SettingsCard title="Machine" :state="report ? state : undefined">
     <template #icon><Stethoscope /></template>
-    <template #intro>What Docket needs on this Mac, checked every 10 minutes.</template>
+    <template #intro>What Stripbay needs on this Mac, checked every 10 minutes.</template>
 
     <StateMessage v-if="doctor.error.value && !report" title="Could not load the checks" tone="error">
       {{ doctor.error.value }}

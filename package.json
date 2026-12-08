@@ -1,10 +1,10 @@
 {
-  "name": "docket",
+  "name": "stripbay",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "bin": {
-    "docket": "bin/docket"
+    "stripbay": "bin/stripbay"
   },
   "scripts": {
     "test": "bun test",

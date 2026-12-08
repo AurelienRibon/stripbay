@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { getApp } from './apps';
 import { envFileValue, setEnvFileValue } from './config';
 import { nowIso, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import type { AgentLauncher } from './launch';
 import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
@@ -24,7 +24,7 @@ import {
 
 // The terminals of this machine.
 export interface TerminalHost {
-  // Those Docket can open here, in the order of TERMINAL_APPS.
+  // Those Stripbay can open here, in the order of TERMINAL_APPS.
   installed(): TerminalApp[];
   // Opens the terminal in the folder and runs the command there: in a new tab where the terminal can, else in a new
   // window. Resolves once the terminal has it.
@@ -45,7 +45,7 @@ export function updateTerminalSettings(
   patch: TerminalPatch,
 ): TerminalSettings {
   if (!host?.installed().includes(patch.chosen)) {
-    throw new DocketError('invalid', `${TERMINAL_APP_NAMES[patch.chosen]} is not installed on this machine`);
+    throw new StripbayError('invalid', `${TERMINAL_APP_NAMES[patch.chosen]} is not installed on this machine`);
   }
   setEnvFileValue(envFile(home), CHOSEN, patch.chosen);
   return terminalSettings(home, host);
@@ -65,18 +65,18 @@ export async function openInTerminal(
   const ticket = getTicket(store, ref);
   const session = ticketSession(store, ticket.id, sessionId, readLive());
   const app = terminalSettings(store.home, host).chosen;
-  if (!host || !app) throw new DocketError('invalid', 'Docket opens no terminal on this machine');
+  if (!host || !app) throw new StripbayError('invalid', 'Stripbay opens no terminal on this machine');
   const name = session.live?.name ?? session.name ?? sessionId;
-  if (runsInTerminal(session)) throw new DocketError('conflict', `The session "${name}" runs in a terminal already`);
+  if (runsInTerminal(session)) throw new StripbayError('conflict', `The session "${name}" runs in a terminal already`);
   if (!existsSync(session.cwd)) {
-    throw new DocketError('conflict', `The folder the session "${name}" worked in is gone: ${session.cwd}`);
+    throw new StripbayError('conflict', `The folder the session "${name}" worked in is gone: ${session.cwd}`);
   }
   const jobId = session.live?.jobId ?? (await resumeIdle(store, launcher, ticket, session));
   await host.open(app, session.cwd, attachCommand(session.cwd, jobId));
   return app;
 }
 
-// Resumes the session in the background without a prompt, and resolves to its job id. Docket put it there: it takes
+// Resumes the session in the background without a prompt, and resolves to its job id. Stripbay put it there: it takes
 // it out once its work is over, as any session it resumed.
 async function resumeIdle(
   store: Store,

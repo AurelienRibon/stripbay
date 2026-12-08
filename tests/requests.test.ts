@@ -99,7 +99,7 @@ describe('requests', () => {
   });
 });
 
-describe.concurrent('docket request', () => {
+describe.concurrent('stripbay request', () => {
   test('raises the hand, says how to lower it, and lowers it', async () => {
     const store = testStore();
     const id = claimed(store, 'Replay 2022');
@@ -109,7 +109,7 @@ describe.concurrent('docket request', () => {
     const [request] = openRequests(store, id);
     expect(raised.stdout).toBe(
       `Requested on ${id} (e${request?.id}): the owner is called, the ticket stays yours, carry on.\n` +
-        `Once you no longer need him for it: docket request ${id} --close e${request?.id} "<what unblocked you>"\n`,
+        `Once you no longer need him for it: stripbay request ${id} --close e${request?.id} "<what unblocked you>"\n`,
     );
     expect(getTicket(store, id).status).toBe('doing');
     const shown = (await runCli(store.home, ['show', id])).stdout;
@@ -118,7 +118,7 @@ describe.concurrent('docket request', () => {
 
     const wrong = await runCli(store.home, ['request', id, '--close', '99999'], session);
     expect(wrong.stderr).toBe(
-      `docket: 99999 is not an open request of ${id}: e${request?.id} "Delete the old bucket by hand"\n`,
+      `stripbay: 99999 is not an open request of ${id}: e${request?.id} "Delete the old bucket by hand"\n`,
     );
 
     const closed = await runCli(store.home, ['request', id, '--close', `e${request?.id}`, 'Allowed, deleted'], session);
@@ -128,7 +128,7 @@ describe.concurrent('docket request', () => {
     expect(after).toContain('request, handled by agent (agent) Delete');
     expect(after).not.toContain('open request:');
     const again = await runCli(store.home, ['request', id, '--close', String(request?.id)], session);
-    expect(again.stderr).toBe(`docket: ${request?.id} is not an open request of ${id}: it has none\n`);
+    expect(again.stderr).toBe(`stripbay: ${request?.id} is not an open request of ${id}: it has none\n`);
   }, 30_000);
 
   test('the claim tells the agent what the owner handled, and what he says', async () => {
@@ -145,12 +145,12 @@ describe.concurrent('docket request', () => {
       '    Deleted',
       '    0.83 TB freed.',
       '    → His words say whether he did it, lets you go ahead, or refuses: act on them and carry on.',
-      '    → It changes work you already handed over: docket status <id> doing, then docket done again.',
+      '    → It changes work you already handed over: stripbay status <id> doing, then stripbay done again.',
     ]);
     expect(getTicket(store, id).status).toBe('doing');
   }, 30_000);
 
-  test('docket ask still blocks the ticket, under its new name docket blocked', async () => {
+  test('stripbay ask still blocks the ticket, under its new name stripbay blocked', async () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'storm', title: 'Replay 2022' }, USER);
 
@@ -161,13 +161,13 @@ describe.concurrent('docket request', () => {
       setStatus(store, id, 'todo', USER);
     }
     const help = await runCli(store.home, ['help', 'ask']);
-    expect(help.stdout).toStartWith('  docket blocked <id> "<question>"');
+    expect(help.stdout).toStartWith('  stripbay blocked <id> "<question>"');
     const detail: TicketDetail = JSON.parse((await runCli(store.home, ['show', id, '--json'])).stdout);
     expect(detail.events.filter((event) => event.kind === 'question')).toHaveLength(2);
   }, 30_000);
 });
 
-// The owner may allow a request in the agent's session, where Docket does not see it.
+// The owner may allow a request in the agent's session, where Stripbay does not see it.
 describe.concurrent('an open request', () => {
   test('is told again, with how to close it, each time the claim starts', async () => {
     const store = testStore();
@@ -210,7 +210,7 @@ describe.concurrent('an open request', () => {
     expect(byUser.stdout).toMatch(/^Logged decision e\d+ on STORM-1\n$/);
   }, 30_000);
 
-  test('lets docket done hand the ticket over with its requests open, and reminds them', async () => {
+  test('lets stripbay done hand the ticket over with its requests open, and reminds them', async () => {
     const store = testStore();
     const id = claimed(store, 'Replay 2022');
     const request = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket by hand' }, AGENT);
@@ -232,7 +232,7 @@ function reminderLines(
   title: string,
   hint = 'Allowed in your session, or no longer needed: close it before going on',
 ): string[] {
-  const close = `docket request ${ticketId} --close e${requestId} "<what unblocked you>"`;
+  const close = `stripbay request ${ticketId} --close e${requestId} "<what unblocked you>"`;
   return [`${ticketId} open request e${requestId}: ${title}`, `    → ${hint}, ${close}`];
 }
 

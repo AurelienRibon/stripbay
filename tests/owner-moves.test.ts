@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createApp, updateApp } from '../src/core/apps';
 import { claimTicket } from '../src/core/claim';
-import { DOCKET, USER } from '../src/core/context';
+import { STRIPBAY, USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
 import { insertEvent } from '../src/core/events';
 import { addEntry } from '../src/core/journal';
@@ -172,14 +172,14 @@ describe("the owner's moves on an app", () => {
     ]);
   });
 
-  test('leave out what he did not do on a ticket: its creation, its tags, what agents and Docket wrote', () => {
+  test('leave out what he did not do on a ticket: its creation, its tags, what agents and Stripbay wrote', () => {
     const store = testStore();
     const created = open(store, 'Only created', 90);
     ago(store, 50, () => updateTicket(store, created, { tags: ['ui'] }, USER));
     const worked = open(store, 'Worked on', 90);
     ago(store, 40, () => claimTicket(store, worked, AGENT, NO_LIVE));
     ago(store, 30, () => addEntry(store, worked, { kind: 'summary', title: 'Fixed' }, AGENT));
-    ago(store, 20, () => insertEvent(store, worked, { kind: 'system', title: 'PR #7: merged' }, DOCKET, at(20)));
+    ago(store, 20, () => insertEvent(store, worked, { kind: 'system', title: 'PR #7: merged' }, STRIPBAY, at(20)));
     expect(listOwnerMoves(store, 'storm', 10)).toEqual([]);
   });
 

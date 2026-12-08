@@ -10,9 +10,9 @@ import { DEMO_APPS } from './demo/tickets';
 // from this code, and a server on a port of its own that outlives the agent who started it.
 //   bun scripts/preview.ts <name>          starts it (again) and prints its URL: put it on the ticket. The
 //                                          page of a demo app is printed too, as one to look at or capture,
-//                                          and on macOS the command that opens its Docket.app window
-//   bun scripts/preview.ts <name> --stop   stops it, and quits its Docket.app
-// <name> is the ticket (dock-7). The preview never reaches GitHub, starts no real agent, follows no branch,
+//                                          and on macOS the command that opens its Stripbay.app window
+//   bun scripts/preview.ts <name> --stop   stops it, and quits its Stripbay.app
+// <name> is the ticket (bay-7). The preview never reaches GitHub, starts no real agent, follows no branch,
 // notifies nobody.
 
 const FIRST_PORT = 7900;
@@ -29,7 +29,7 @@ if (!name || !/^[a-z0-9-]+$/i.test(name) || (flag !== undefined && flag !== '--s
   console.error('Usage: bun scripts/preview.ts <name> [--stop]');
   process.exit(1);
 }
-const home = `/tmp/docket-preview-${name.toLowerCase()}`;
+const home = `/tmp/stripbay-preview-${name.toLowerCase()}`;
 const stateFile = join(home, 'preview.json');
 
 await stop();
@@ -41,14 +41,14 @@ async function start(): Promise<string> {
   await run([bun, 'install', '--frozen-lockfile'], ROOT);
   await run([bun, 'install', '--frozen-lockfile'], join(ROOT, 'web'));
   await run([bun, 'run', 'build:web'], ROOT);
-  await run([bun, 'scripts/seed-demo.ts'], ROOT, { DOCKET_HOME: home }); // wipes the previous one
+  await run([bun, 'scripts/seed-demo.ts'], ROOT, { STRIPBAY_HOME: home }); // wipes the previous one
   const port = freePort();
   Object.assign(process.env, {
-    DOCKET_GH: join(ROOT, 'scripts/demo/gh.ts'),
-    DOCKET_CLAUDE: join(ROOT, 'scripts/demo/claude.ts'),
+    STRIPBAY_GH: join(ROOT, 'scripts/demo/gh.ts'),
+    STRIPBAY_CLAUDE: join(ROOT, 'scripts/demo/claude.ts'),
     CLAUDE_CONFIG_DIR: join(home, 'claude'),
-    DOCKET_SELF_UPDATE: 'off',
-    DOCKET_NOTIFY: 'off',
+    STRIPBAY_SELF_UPDATE: 'off',
+    STRIPBAY_NOTIFY: 'off',
   });
   const pid = spawnServer(home, port);
   if (pid === undefined) throw new Error('The preview server did not start');
@@ -59,7 +59,7 @@ async function start(): Promise<string> {
   return [`Preview: ${url}`, ...demoAppLine(url), ...(await desktopAppLine(port))].join('\n');
 }
 
-// Docket.app of the preview, on its server, under a name and an identifier of its own. macOS only.
+// Stripbay.app of the preview, on its server, under a name and an identifier of its own. macOS only.
 async function desktopAppLine(port: number): Promise<string[]> {
   if (process.platform !== 'darwin') return [];
   await installDesktopApp(home, port);
@@ -71,7 +71,7 @@ function demoAppLine(url: string): string[] {
   return app ? [`Demo app: ${url}/a/${app.key}`] : [];
 }
 
-// Docket.app first: it would start the server again. Then the server it may have started since, and the one
+// Stripbay.app first: it would start the server again. Then the server it may have started since, and the one
 // the preview started.
 async function stop(): Promise<void> {
   Bun.spawnSync(['pkill', '-f', join(appPlace(home).bundle, 'Contents')]);

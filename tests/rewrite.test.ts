@@ -128,7 +128,7 @@ describe('quick add rewrite', () => {
     const typed = createTicket(store, { app: 'storm', title: 'the chart glitches' }, USER);
     expect(applyRewrite(store, typed, { ...REWRITE, tags: ['Charts', 'made-up'] }, CHOSEN)).toBe(true);
     expect(getTicket(store, typed.id).tags).toEqual(['charts']);
-    expect(listEvents(store, typed.id).at(-1)).toMatchObject({ title: 'Tags: none → charts', author: 'docket' });
+    expect(listEvents(store, typed.id).at(-1)).toMatchObject({ title: 'Tags: none → charts', author: 'stripbay' });
 
     const chosen = createTicket(store, { app: 'storm', title: 'the chart glitches', tags: ['ui'] }, USER);
     applyRewrite(store, chosen, { ...REWRITE, tags: ['charts'] }, CHOSEN);
@@ -146,7 +146,7 @@ describe('quick add rewrite', () => {
     const typed = createTicket(store, { app: 'storm', title: 'maybe a widget some day' }, USER);
     applyRewrite(store, typed, idea, AUTO);
     expect(getTicket(store, typed.id)).toMatchObject({ type: 'idea', status: 'backlog' });
-    expect(listEvents(store, typed.id).at(-1)).toMatchObject({ title: 'Status: todo → backlog', author: 'docket' });
+    expect(listEvents(store, typed.id).at(-1)).toMatchObject({ title: 'Status: todo → backlog', author: 'stripbay' });
 
     const started = createTicket(store, { app: 'storm', title: 'maybe a watch app' }, USER);
     updateTicket(store, started.id, { status: 'doing' }, USER);
@@ -186,12 +186,12 @@ describe('pending rewrites', () => {
     expect(ownerTitles(store)).toEqual(titles.toReversed());
   });
 
-  test('keep the text an agent wrote in the timeline, rewritten by Docket', () => {
+  test('keep the text an agent wrote in the timeline, rewritten by Stripbay', () => {
     const store = testStore();
     const written = createTicket(store, { app: 'storm', title: 'Export', body: 'As csv' }, agent('s1'));
     applyRewrite(store, written, REWRITE, CHOSEN);
     expect(listEvents(store, written.id).at(-1)).toMatchObject({
-      author: 'docket',
+      author: 'stripbay',
       title: 'Rewritten by a language model from the text the agent wrote',
       body: 'Export\nAs csv',
     });

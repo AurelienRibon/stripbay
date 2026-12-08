@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { PrSnapshot } from '../../src/core/prs';
 
 // The pull requests of the demo tickets, as GitHub would describe them. The seed writes them to
-// $DOCKET_HOME/demo-prs.json, which scripts/demo/gh.ts serves in place of the GitHub CLI.
+// $STRIPBAY_HOME/demo-prs.json, which scripts/demo/gh.ts serves in place of the GitHub CLI.
 
 // A pull request just opened, with nothing against it.
 export const NEW_PR: PrSnapshot = {

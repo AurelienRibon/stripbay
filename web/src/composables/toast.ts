@@ -51,7 +51,7 @@ export function releaseToasts(): void {
 }
 
 // Runs a write; a failure becomes an error toast and resolves to null, so callers only handle success. A failure
-// Docket's journal tells in full opens its entry there.
+// Stripbay's journal tells in full opens its entry there.
 export async function attempt<T>(action: () => Promise<T>): Promise<T | null> {
   try {
     return await action();

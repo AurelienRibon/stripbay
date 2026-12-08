@@ -18,9 +18,9 @@ const AGENTS = [
   { id: 'ab12cd34', sessionId: SESSION, cwd: tmpdir() },
 ];
 
-const previous = { claude: process.env.DOCKET_CLAUDE, key: process.env.ANTHROPIC_API_KEY };
+const previous = { claude: process.env.STRIPBAY_CLAUDE, key: process.env.ANTHROPIC_API_KEY };
 afterEach(() => {
-  restore('DOCKET_CLAUDE', previous.claude);
+  restore('STRIPBAY_CLAUDE', previous.claude);
   restore('ANTHROPIC_API_KEY', previous.key);
 });
 
@@ -32,7 +32,7 @@ function fakeClaude(output: string, code = 0, agents = AGENTS): string {
   writeFileSync(join(dir, 'output'), output);
   writeFileSync(join(dir, 'code'), `${code}\n`);
   linkScript(join(dir, 'claude'), CLAUDE);
-  process.env.DOCKET_CLAUDE = join(dir, 'claude');
+  process.env.STRIPBAY_CLAUDE = join(dir, 'claude');
   return dir;
 }
 
@@ -161,7 +161,7 @@ describe('claude', () => {
     expect(claudeLauncher(SERVER).launch(request())).rejects.toThrow(
       'started no background session: Nothing to see here',
     );
-    process.env.DOCKET_CLAUDE = join(tempDir(), 'missing-claude');
+    process.env.STRIPBAY_CLAUDE = join(tempDir(), 'missing-claude');
     expect(claudeLauncher(SERVER).launch(request())).rejects.toThrow();
   });
 });
@@ -172,7 +172,7 @@ function chatClaude(output: string, then = 'exit 0'): string {
   const dir = tempDir();
   writeFileSync(join(dir, 'output'), output);
   linkScript(join(dir, 'claude'), CHAT_CLAUDE.replace('THEN', then));
-  process.env.DOCKET_CLAUDE = join(dir, 'claude');
+  process.env.STRIPBAY_CLAUDE = join(dir, 'claude');
   return dir;
 }
 
@@ -180,7 +180,7 @@ const CHAT_CLAUDE = `#!/bin/sh
 dir="\${0%/*}"
 printf '%s\n' "$*" > "$dir/args"
 pwd -P > "$dir/cwd"
-echo "home=$DOCKET_HOME owner=$DOCKET_FOR_OWNER key=$ANTHROPIC_API_KEY" > "$dir/env"
+echo "home=$STRIPBAY_HOME owner=$STRIPBAY_FOR_OWNER key=$ANTHROPIC_API_KEY" > "$dir/env"
 cat > "$dir/stdin"
 cat "$dir/output"
 THEN
@@ -218,7 +218,7 @@ describe('claude chat', () => {
     );
     expect(args).toContain(`curl -s -X POST ${SERVER}/api/tickets/<id>/agent`);
     expect(args).toEndWith(
-      `--name Docket chat --session-id ${SESSION} --disallowedTools AskUserQuestion ScheduleWakeup Workflow ` +
+      `--name Stripbay chat --session-id ${SESSION} --disallowedTools AskUserQuestion ScheduleWakeup Workflow ` +
         'ReportFindings SendFeedback PushNotification\n',
     );
     expect(readFileSync(join(dir, 'stdin'), 'utf8')).toBe('schedule this ticket');

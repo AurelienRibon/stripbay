@@ -9,7 +9,7 @@ const TIMEOUT_MS = 30_000;
 const MESSAGE_MAX = 1200; // characters kept of each message of the session
 
 // Explains the calls auto mode refused with Claude Sonnet, in a few seconds. The key is read at each call, so it
-// can be added or changed while the server runs; without one, the requests stay as Docket wrote them.
+// can be added or changed while the server runs; without one, the requests stay as Stripbay wrote them.
 export function claudeExplainer(home: string): CallExplainer {
   return async (brief) => {
     const apiKey = anthropicApiKey(home);

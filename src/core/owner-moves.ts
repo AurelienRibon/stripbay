@@ -11,7 +11,7 @@ import { NO_LONGER_WAITING, waitingSince } from './waiting';
 // one he approved, set aside, or deleted. One move per ticket, his latest gesture on it. A gesture often writes
 // several events (sending a ticket back: his comment, the change of status, its agent resumed): those of a
 // ticket that follow each other within GESTURE_MS are one move, named after what matters most in it.
-// What Docket writes in his name without him acting on the ticket is no move: its creation, its rewrite, its tags.
+// What Stripbay writes in his name without him acting on the ticket is no move: its creation, its rewrite, its tags.
 
 const GESTURE_MS = 10_000;
 const WORDS_MAX = 280;

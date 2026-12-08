@@ -65,8 +65,8 @@ const merge = computed(() => {
       </header>
       <MergeStatus :ticket-id="ticket.id" :prs="merging" />
       <p v-if="stuck" class="note">
-        The agent of this ticket is told, resumed first if it stopped listening. Docket merges the pull request once it
-        is fixed and pushed.
+        The agent of this ticket is told, resumed first if it stopped listening. Stripbay merges the pull request once
+        it is fixed and pushed.
       </p>
     </section>
 

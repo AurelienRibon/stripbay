@@ -127,7 +127,7 @@ struct Health: Decodable {
 
 // Starts the server in a session of its own, so it outlives the app that starts again, and as its own responsible
 // process: what macOS allows the server and its agents (folders, automation) stays theirs, as when a terminal or
-// launchd starts it, instead of being asked again under the name of Docket.app at each build of the app.
+// launchd starts it, instead of being asked again under the name of Stripbay.app at each build of the app.
 func spawnOnItsOwn(_ plan: ServerPlan) -> pid_t? {
   var attributes: posix_spawnattr_t?
   posix_spawnattr_init(&attributes)
@@ -177,6 +177,6 @@ private func cStrings(_ strings: [String]) -> [UnsafeMutablePointer<CChar>?] {
 }
 
 private func report(_ why: String) -> pid_t? {
-  FileHandle.standardError.write(Data("Docket.app: the server did not start: \(why)\n".utf8))
+  FileHandle.standardError.write(Data("Stripbay.app: the server did not start: \(why)\n".utf8))
   return nil
 }

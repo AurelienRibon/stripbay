@@ -2,7 +2,7 @@ import { resolveApp } from '../core/apps';
 import { claimNext, findNext, joinTicket } from '../core/claim';
 import { readCaller, type AgentCaller, type Caller } from '../core/context';
 import { openStore, type Store } from '../core/db';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { listeningSince, listensOn, stopListening } from '../core/listeners';
 import { readLiveSessions, type LiveMap } from '../core/live';
 import { isCiRed } from '../core/pr-rules';
@@ -17,7 +17,7 @@ import { CLAIM_LISTENER, heardSoFar, leaveWhenInterrupted, listen } from './list
 import { requestReminders } from './open-requests';
 import { renderTicket } from './show';
 
-// docket claim <id>... [--force] [--timeout <minutes>]
+// stripbay claim <id>... [--force] [--timeout <minutes>]
 // Takes the tickets and prints those new to the caller. For an agent it then stays open and listens on them
 // (listen.ts): run under a monitor, each print is an event.
 export async function claim(args: string[]): Promise<string | void> {
@@ -62,14 +62,14 @@ export async function agentClaim(
   const heard = await heardSoFar(store, known, caller.sessionId, listener);
   const tickets = renderTickets(store, joinTickets(store, ids, caller, live, options), live, options);
   const standing = missedSome ? prStandings(store, known, live).join('\n') : '';
-  // Told at each start: the owner may have allowed a request in the session meanwhile, where Docket does not see it.
+  // Told at each start: the owner may have allowed a request in the session meanwhile, where Stripbay does not see it.
   const requests = known.flatMap((id) => requestReminders(store, id)).join('\n');
   const said = [tickets, standing, requests].filter(Boolean).join('\n');
   if (said) await listener.say(said);
   return listen(store, ids, caller, { since, heard, timeoutMs: options.timeoutMs }, listener);
 }
 
-// docket next [app] [-t type] [--claim]
+// stripbay next [app] [-t type] [--claim]
 export function next(args: string[]): string {
   const { values, positionals } = parseCommand(args, {
     type: { type: 'string', short: 't' },
@@ -90,7 +90,7 @@ export function next(args: string[]): string {
 
 const STANDING_HINT =
   'A red CI, a conflict, a thread to resolve: yours to handle. Fix on the branch of the PR and push, then ' +
-  'docket resolve <thread>... "<reply>". docket show <id> has the timeline.';
+  'stripbay resolve <thread>... "<reply>". stripbay show <id> has the timeline.';
 
 // Where the pull requests still to merge stand now, on tickets the session knows: it starts listening again,
 // and what GitHub said meanwhile is in there. Only those with something to repair: a pull request that waits
@@ -150,5 +150,5 @@ function renderTickets(store: Store, ids: string[], live: LiveMap, { json }: Cla
 function parseMinutes(value: string): number {
   const minutes = Number(value);
   if (Number.isFinite(minutes) && minutes > 0) return minutes;
-  throw new DocketError('invalid', `--timeout expects a number of minutes, got "${value}"`);
+  throw new StripbayError('invalid', `--timeout expects a number of minutes, got "${value}"`);
 }

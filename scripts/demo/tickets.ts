@@ -29,7 +29,7 @@ export interface DemoSession {
   app: string;
   branch: string | null;
   live?: 'busy' | 'waiting' | 'shell' | 'idle'; // running right now, as Claude Code reports it
-  listening?: true; // its `docket claim` runs: it hears the owner on its open tickets
+  listening?: true; // its `stripbay claim` runs: it hears the owner on its open tickets
   setup?: AgentLaunch; // the model and effort a running session thinks with
   context?: number; // the tokens its context held before the steps its transcript tells, when it worked long
   stoppedOn?: string; // the API error its last turn ended on: it sits there until it is resumed
@@ -50,7 +50,7 @@ export type Step =
   | { do: 'handle'; by?: string; note?: string; verdict?: RequestVerdict }
   // Auto mode refused the session that command, and a language model explained it to the owner.
   | { do: 'denied'; by: string; command: string; reason: string; explanation: CallExplanation }
-  // What Docket read on a pull request and journals by itself: "PR #12: conflict with its base branch".
+  // What Stripbay read on a pull request and journals by itself: "PR #12: conflict with its base branch".
   | { do: 'news'; title: string; url: string }
   // The owner sets the ticket in review or blocked aside, waiting on someone else.
   | { do: 'wait'; reason: string }
@@ -122,7 +122,7 @@ export const DEMO_APPS: DemoApp[] = [
     color: '#8f6ae8',
     tags: ['checkout', 'profile'],
   },
-  { key: 'docket', name: 'Docket', prefix: 'DOCK', color: '#64748b' },
+  { key: 'stripbay', name: 'Stripbay', prefix: 'BAY', color: '#64748b' },
 ];
 
 export const DEMO_SESSIONS: Record<string, DemoSession> = {
@@ -192,7 +192,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
   },
   'craft-deps': { name: 'craftly-deps', app: 'craftly', branch: 'chore/laravel-12' },
   'art-gallery': { name: 'craftly-gallery', app: 'craftly', branch: 'feat/profile-gallery' },
-  scout: { name: 'idea-scout', app: 'docket', branch: null },
+  scout: { name: 'idea-scout', app: 'stripbay', branch: null },
 };
 
 // Running sessions not attached to any ticket.
@@ -1085,7 +1085,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
     ],
   },
   {
-    app: 'docket',
+    app: 'stripbay',
     title: 'Keyboard shortcuts cheat sheet in the UI',
     type: 'feature',
     priority: 'normal',
@@ -1094,7 +1094,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
     steps: [],
   },
   {
-    app: 'docket',
+    app: 'stripbay',
     title: 'Notify on macOS when a ticket gets blocked',
     type: 'idea',
     priority: 'normal',
@@ -1104,8 +1104,8 @@ export const DEMO_TICKETS: DemoTicket[] = [
     steps: [],
   },
   {
-    app: 'docket',
-    title: '`docket list` misaligns columns when an app prefix is long',
+    app: 'stripbay',
+    title: '`stripbay list` misaligns columns when an app prefix is long',
     type: 'bug',
     priority: 'low',
     ageHours: 4,

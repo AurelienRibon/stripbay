@@ -1,16 +1,16 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 
 export const DEFAULT_PORT = 7878;
 
-export function docketHome(): string {
-  return process.env.DOCKET_HOME || join(homedir(), '.docket');
+export function stripbayHome(): string {
+  return process.env.STRIPBAY_HOME || join(homedir(), '.stripbay');
 }
 
-export function docketPort(): number {
-  const port = Number(process.env.DOCKET_PORT);
+export function stripbayPort(): number {
+  const port = Number(process.env.STRIPBAY_PORT);
   return Number.isInteger(port) && port > 0 ? port : DEFAULT_PORT;
 }
 
@@ -24,7 +24,7 @@ export function claudeProjectsDir(): string {
   return join(claudeConfigDir(), 'projects');
 }
 
-// Where Claude Code finds the skills of the owner: the docket skill tells agents how to work with Docket.
+// Where Claude Code finds the skills of the owner: the stripbay skill tells agents how to work with Stripbay.
 export function claudeSkillsDir(): string {
   return join(claudeConfigDir(), 'skills');
 }
@@ -58,7 +58,7 @@ export function apiKeyHint(key: string | null): string | null {
 export function checkedApiKey(key: string, service: string): string {
   const trimmed = key.trim();
   if (!/^[\w.-]+$/.test(trimmed))
-    throw new DocketError('invalid', `This does not look like an API key from ${service}`);
+    throw new StripbayError('invalid', `This does not look like an API key from ${service}`);
   return trimmed;
 }
 

@@ -1,6 +1,6 @@
 import { readCaller, type Caller } from '../core/context';
 import { nowIso, openStore, writeTx, type Store } from '../core/db';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { insertEvent } from '../core/events';
 import { parseThreadRef, signReply, wantsReply } from '../core/pr-rules';
 import type { PrHost } from '../core/pr-sync';
@@ -12,7 +12,7 @@ import { ghHost } from '../github/gh';
 import { expectPositionals, parseCommand } from './args';
 import { usageOf } from './help';
 
-// docket resolve <thread>... ["<reply>"]: answers the review threads and resolves them on GitHub.
+// stripbay resolve <thread>... ["<reply>"]: answers the review threads and resolves them on GitHub.
 export async function resolve(args: string[]): Promise<string> {
   const { positionals } = parseCommand(args, {});
   expectPositionals('resolve', positionals, 1, Infinity);
@@ -31,7 +31,7 @@ function splitReply(positionals: string[]): { refs: string[]; reply: string | nu
   const last = positionals.at(-1) ?? '';
   const reply = parseThreadRef(last) === null ? last.trim() : null;
   const refs = reply === null ? positionals : positionals.slice(0, -1);
-  if (!refs.length || reply === '') throw new DocketError('invalid', usageOf('resolve'));
+  if (!refs.length || reply === '') throw new StripbayError('invalid', usageOf('resolve'));
   return { refs: [...new Set(refs.map((ref) => ref.toLowerCase()))], reply };
 }
 

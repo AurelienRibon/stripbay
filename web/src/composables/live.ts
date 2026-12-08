@@ -4,7 +4,7 @@ import { onUiVersion } from './version';
 // Live updates: the server streams `change` whenever the database changes (UI or CLI writes).
 // Views watch `revision` and refetch what they show.
 //
-// A stream holds one of the few connections a browser allows per host over HTTP/1.1, and `docket open`
+// A stream holds one of the few connections a browser allows per host over HTTP/1.1, and `stripbay open`
 // opens a tab each time: only visible tabs keep theirs, a tab coming back refreshes and reconnects.
 
 const DEBOUNCE_MS = 150;

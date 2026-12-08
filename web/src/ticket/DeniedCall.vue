@@ -6,7 +6,7 @@ import MarkdownView from '../components/MarkdownView.vue';
 import { useHeightMorph } from '../composables/morph';
 
 // What the request of a call auto mode refused says under its title: what a language model made of the call
-// (why the agent makes it, what it risks, its actions one by one), then the call as Docket requested it, whole.
+// (why the agent makes it, what it risks, its actions one by one), then the call as Stripbay requested it, whole.
 // Placeholders hold the place of the explanation while the model reads. When it lands, their room glides to the
 // height of the explanation, which fades in: the call below slides down rather than jumps. `folded` keeps only the
 // why and the risk, the rest behind a button: a request already handled needs no more to be read again.

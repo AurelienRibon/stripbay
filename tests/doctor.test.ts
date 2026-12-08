@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { CLAUDE_MINIMUM, problemsLine, problemsOf } from '../src/core/doctor';
-import { listJournal } from '../src/core/docket-journal';
+import { listJournal } from '../src/core/stripbay-journal';
 import type { DoctorCheck, DoctorCheckId, DoctorReport, JournalPage } from '../src/core/types';
 import { environmentDoctor } from '../src/doctor/checks';
 import type { ChangeHub } from '../src/server/changes';
@@ -22,7 +22,7 @@ const LOGGED_IN = JSON.stringify({
 const GH_LOGGED_IN = 'github.com\n  ✓ Logged in to github.com account octocat (keyring)\n';
 const GH_LOGGED_OUT = 'You are not logged into any GitHub hosts. To log in, run: gh auth login\n';
 
-const saved = ['DOCKET_CLAUDE', 'DOCKET_GH', 'CLAUDE_CONFIG_DIR', 'PATH', 'SHELL'].map((name) => [
+const saved = ['STRIPBAY_CLAUDE', 'STRIPBAY_GH', 'CLAUDE_CONFIG_DIR', 'PATH', 'SHELL'].map((name) => [
   name,
   process.env[name],
 ]);
@@ -30,7 +30,7 @@ let home: string;
 beforeEach(() => {
   home = tempDir();
   process.env.CLAUDE_CONFIG_DIR = tempDir();
-  process.env.DOCKET_GH = fakeGh(GH_LOGGED_IN).binary;
+  process.env.STRIPBAY_GH = fakeGh(GH_LOGGED_IN).binary;
 });
 afterEach(() => {
   for (const [name, value] of saved) {
@@ -44,21 +44,21 @@ describe('Claude Code', () => {
     fakeClaude(`${CLAUDE_MINIMUM} (Claude Code)`, LOGGED_IN);
     const report = await environmentDoctor(home)();
     expect(checksOf(report, 'claude', 'claude-version', 'claude-login')).toEqual([
-      { id: 'claude', name: 'Claude Code', state: 'ok', message: process.env.DOCKET_CLAUDE!, fix: null },
+      { id: 'claude', name: 'Claude Code', state: 'ok', message: process.env.STRIPBAY_CLAUDE!, fix: null },
       { id: 'claude-version', name: 'Claude Code version', state: 'ok', message: CLAUDE_MINIMUM, fix: null },
       { id: 'claude-login', name: 'Claude Code login', state: 'ok', message: 'logged in, max plan', fix: null },
     ]);
   });
 
   test('missing: nothing else of it is checked', async () => {
-    process.env.DOCKET_CLAUDE = join(tempDir(), 'claude');
+    process.env.STRIPBAY_CLAUDE = join(tempDir(), 'claude');
     const report = await environmentDoctor(home)();
     expect(checksOf(report, 'claude', 'claude-version', 'claude-login')).toEqual([
       {
         id: 'claude',
         name: 'Claude Code',
         state: 'blocking',
-        message: `not found at ${process.env.DOCKET_CLAUDE}`,
+        message: `not found at ${process.env.STRIPBAY_CLAUDE}`,
         fix: 'curl -fsSL https://claude.ai/install.sh | bash',
       },
     ]);
@@ -72,7 +72,7 @@ describe('Claude Code', () => {
         id: 'claude-version',
         name: 'Claude Code version',
         state: 'blocking',
-        message: `2.1.99, Docket needs ${CLAUDE_MINIMUM} or later`,
+        message: `2.1.99, Stripbay needs ${CLAUDE_MINIMUM} or later`,
         fix: 'claude update',
       },
     ]);
@@ -91,18 +91,18 @@ describe('GitHub CLI', () => {
 
   test('logged in: says as whom', async () => {
     const gh = fakeGh(GH_LOGGED_IN);
-    process.env.DOCKET_GH = gh.binary;
+    process.env.STRIPBAY_GH = gh.binary;
     const [check] = checksOf(await environmentDoctor(home)(), 'gh');
     expect(check).toMatchObject({ state: 'ok', message: 'logged in as octocat', fix: null });
     expect(gh.calls()).toEqual(['auth status']);
   });
 
   test('logged out, or missing', async () => {
-    process.env.DOCKET_GH = fakeGh(GH_LOGGED_OUT, 1).binary;
+    process.env.STRIPBAY_GH = fakeGh(GH_LOGGED_OUT, 1).binary;
     const [out] = checksOf(await environmentDoctor(home)(), 'gh');
     expect(out).toMatchObject({ state: 'blocking', message: `not logged in: ${GH_LOGGED_OUT.trim()}` });
     expect(out?.fix).toBe('gh auth login');
-    process.env.DOCKET_GH = join(tempDir(), 'gh');
+    process.env.STRIPBAY_GH = join(tempDir(), 'gh');
     const [missing] = checksOf(await environmentDoctor(home)(), 'gh');
     expect(missing).toMatchObject({ state: 'blocking', fix: 'brew install gh' });
   });
@@ -111,8 +111,8 @@ describe('GitHub CLI', () => {
 describe('the rest of the machine', () => {
   beforeEach(() => fakeClaude(`${CLAUDE_MINIMUM} (Claude Code)`, LOGGED_IN));
 
-  test("the skill: missing, then older than Docket's, then the same", async () => {
-    const installed = join(process.env.CLAUDE_CONFIG_DIR!, 'skills/docket/SKILL.md');
+  test("the skill: missing, then older than Stripbay's, then the same", async () => {
+    const installed = join(process.env.CLAUDE_CONFIG_DIR!, 'skills/stripbay/SKILL.md');
     const [missing] = checksOf(await environmentDoctor(home)(), 'skill');
     expect(missing).toMatchObject({ state: 'warning', message: expect.stringMatching(/^not installed/) });
     expect(missing?.fix).toContain('ln -sfn');
@@ -126,17 +126,17 @@ describe('the rest of the machine', () => {
     expect(same).toMatchObject({ state: 'ok', message: 'up to date', fix: null });
   });
 
-  test('docket out of PATH: found in the shell of the owner, or not at all', async () => {
+  test('stripbay out of PATH: found in the shell of the owner, or not at all', async () => {
     process.env.PATH = tempDir();
-    process.env.SHELL = fakeShell('/opt/docket/bin/docket');
-    const [found] = checksOf(await environmentDoctor(home)(), 'docket-path');
-    expect(found).toMatchObject({ state: 'ok', message: '/opt/docket/bin/docket' });
+    process.env.SHELL = fakeShell('/opt/stripbay/bin/stripbay');
+    const [found] = checksOf(await environmentDoctor(home)(), 'stripbay-path');
+    expect(found).toMatchObject({ state: 'ok', message: '/opt/stripbay/bin/stripbay' });
     process.env.SHELL = fakeShell('');
-    const [lost] = checksOf(await environmentDoctor(home)(), 'docket-path');
+    const [lost] = checksOf(await environmentDoctor(home)(), 'stripbay-path');
     expect(lost).toMatchObject({ state: 'warning', fix: expect.stringMatching(/^ln -sf /) });
   });
 
-  test('without an Anthropic key, Docket only says so', async () => {
+  test('without an Anthropic key, Stripbay only says so', async () => {
     const [none] = checksOf(await environmentDoctor(home)(), 'anthropic-key');
     expect(none).toMatchObject({ state: 'info', fix: null });
     writeFileSync(join(home, '.env'), 'ANTHROPIC_API_KEY=sk-test\n');
@@ -145,15 +145,15 @@ describe('the rest of the machine', () => {
   });
 });
 
-describe('docket doctor', () => {
+describe('stripbay doctor', () => {
   test('lists each check with its fix, and exits with 1 on a blocking problem', async () => {
     const env = cliEnv('2.1.99 (Claude Code)');
     const { code, stdout } = await runCli(home, ['doctor'], { env });
     expect(code).toBe(1);
     expect(stdout).toContain('blocking  Claude Code version');
     expect(stdout).toMatch(/\n {10,}fix: claude update\n/);
-    expect(stdout).toContain('warning   Docket skill');
-    expect(stdout.trim().split('\n').at(-1)).toBe('2 problems: Claude Code version, Docket skill');
+    expect(stdout).toContain('warning   Stripbay skill');
+    expect(stdout.trim().split('\n').at(-1)).toBe('2 problems: Claude Code version, Stripbay skill');
   });
 
   test('exits with 0 when no problem blocks, and gives the report in JSON', async () => {
@@ -167,7 +167,7 @@ describe('docket doctor', () => {
       'claude-login',
       'gh',
       'skill',
-      'docket-path',
+      'stripbay-path',
       'anthropic-key',
       'service',
       'browser',
@@ -219,7 +219,7 @@ describe('the checks on the server', () => {
       expect(((await (await fetch(`${server.url}/api/doctor`)).json()) as DoctorReport).checks).toEqual([SKILL_OLD]);
       const journal = (await (await fetch(`${server.url}/api/journal`)).json()) as JournalPage;
       const loop = journal.loops.find((each) => each.name === 'Machine checks');
-      expect(loop?.state).toBe('Docket skill: out of date');
+      expect(loop?.state).toBe('Stripbay skill: out of date');
       const again = await fetch(`${server.url}/api/doctor`, { method: 'POST' });
       expect(((await again.json()) as DoctorReport).checks).toEqual([]);
     } finally {
@@ -239,9 +239,9 @@ describe('the problems of a report', () => {
     const checks = [SKILL_OLD, check('claude-login', 'blocking', 'Not logged in'), check('service', 'info', 'off')];
     const problems = problemsOf(report(...checks));
     expect(problems.map((each) => each.id)).toEqual(['claude-login', 'skill']);
-    expect(problemsLine(problems)).toBe('2 problems: Claude Code login, Docket skill');
-    expect(problemsLine([SKILL_OLD])).toBe('Docket skill: out of date');
-    expect(doctorState(report())).toBe('Everything Docket needs is in place');
+    expect(problemsLine(problems)).toBe('2 problems: Claude Code login, Stripbay skill');
+    expect(problemsLine([SKILL_OLD])).toBe('Stripbay skill: out of date');
+    expect(doctorState(report())).toBe('Everything Stripbay needs is in place');
     expect(doctorState(null)).toBe('');
   });
 });
@@ -250,7 +250,7 @@ const SKILL_OLD = check('skill', 'warning', 'out of date');
 
 function check(id: DoctorCheckId, state: DoctorCheck['state'], message: string): DoctorCheck {
   const names: Partial<Record<DoctorCheckId, string>> = {
-    skill: 'Docket skill',
+    skill: 'Stripbay skill',
     'claude-login': 'Claude Code login',
     service: 'Start at login',
   };
@@ -272,7 +272,7 @@ function fakeClaude(version: string, output: string, code = 0): string {
   writeFileSync(join(dir, 'output'), output);
   writeFileSync(join(dir, 'code'), `${code}\n`);
   linkScript(join(dir, 'claude'), CLAUDE);
-  process.env.DOCKET_CLAUDE = join(dir, 'claude');
+  process.env.STRIPBAY_CLAUDE = join(dir, 'claude');
   return join(dir, 'claude');
 }
 
@@ -284,8 +284,15 @@ function fakeShell(found: string): string {
   return join(dir, 'shell');
 }
 
+// The CLI finds a stripbay command in PATH, as on the owner's machine.
 function cliEnv(version: string): Record<string, string> {
-  return { DOCKET_CLAUDE: fakeClaude(version, LOGGED_IN), DOCKET_GH: fakeGh(GH_LOGGED_IN).binary };
+  const commands = tempDir();
+  writeFileSync(join(commands, 'stripbay'), '', { mode: 0o755 });
+  return {
+    STRIPBAY_CLAUDE: fakeClaude(version, LOGGED_IN),
+    STRIPBAY_GH: fakeGh(GH_LOGGED_IN).binary,
+    PATH: `${commands}:${process.env.PATH ?? ''}`,
+  };
 }
 
 const CLAUDE = `#!/bin/sh

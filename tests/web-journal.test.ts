@@ -23,9 +23,9 @@ describe('the Journal page', () => {
   });
 
   test('finds an entry by any word of its title, source, ticket or output', () => {
-    const fetchFailed = { ...entry(1, new Date()), detail: 'fatal: unable to access github.com', ticketId: 'DOCK-106' };
+    const fetchFailed = { ...entry(1, new Date()), detail: 'fatal: unable to access github.com', ticketId: 'BAY-106' };
     expect(matchesQuery(fetchFailed, '')).toBe(true);
-    expect(matchesQuery(fetchFailed, 'dock-106 GITHUB')).toBe(true);
+    expect(matchesQuery(fetchFailed, 'bay-106 GITHUB')).toBe(true);
     expect(matchesQuery(fetchFailed, 'update')).toBe(true);
     expect(matchesQuery(fetchFailed, 'storm')).toBe(false);
   });

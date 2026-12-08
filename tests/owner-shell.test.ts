@@ -11,7 +11,7 @@ describe("The owner's shell", () => {
     const env: NodeJS.ProcessEnv = { ...BARE };
     const shell = fakeShell([
       'echo welcome',
-      'echo __docket_env__',
+      'echo __stripbay_env__',
       'echo PATH=/opt/bin:/usr/bin',
       'echo LANG=C.UTF-8',
       'echo SECRET=x',
@@ -28,20 +28,20 @@ describe("The owner's shell", () => {
 
   test('leaves the environment as it is when it fails or tells no PATH', async () => {
     const env: NodeJS.ProcessEnv = { ...BARE };
-    const failing = fakeShell(['echo __docket_env__', 'echo PATH=/opt/bin', 'exit 3']);
+    const failing = fakeShell(['echo __stripbay_env__', 'echo PATH=/opt/bin', 'exit 3']);
     await expect(takeOwnerShellEnv(env, failing)).rejects.toThrow('did not tell its PATH (exit code 3)');
-    const pathless = fakeShell(['echo __docket_env__', 'echo LANG=C.UTF-8']);
+    const pathless = fakeShell(['echo __stripbay_env__', 'echo LANG=C.UTF-8']);
     await expect(takeOwnerShellEnv(env, pathless)).rejects.toThrow('did not tell its PATH');
     expect(env).toEqual(BARE);
   });
 
   test('is read after the mark only: what it wrote while starting is not its environment', () => {
-    expect(shellEnv('PATH=/motd\n__docket_env__\nHOME=/h\nPATH=/a:/b\nLANG=fr_FR.UTF-8\n')).toEqual({
+    expect(shellEnv('PATH=/motd\n__stripbay_env__\nHOME=/h\nPATH=/a:/b\nLANG=fr_FR.UTF-8\n')).toEqual({
       PATH: '/a:/b',
       LANG: 'fr_FR.UTF-8',
     });
     expect(shellEnv('PATH=/a:/b\n')).toEqual({});
-    expect(shellEnv('__docket_env__\nPATH=/a\nLANG=\n')).toEqual({ PATH: '/a' });
+    expect(shellEnv('__stripbay_env__\nPATH=/a\nLANG=\n')).toEqual({ PATH: '/a' });
   });
 });
 

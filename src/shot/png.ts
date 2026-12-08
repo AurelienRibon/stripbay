@@ -1,5 +1,5 @@
 import { inflateSync } from 'node:zlib';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 
 // An image as RGBA bytes, row after row, in a buffer of its own (gifenc reads the whole buffer).
 export interface Rgba {
@@ -24,7 +24,7 @@ export function decodePng(png: Uint8Array): Rgba {
   const { width, height } = pngSize(png);
   const [bitDepth, colorType, , , interlace] = header.subarray(8, 13);
   if (bitDepth !== 8 || (colorType !== RGB && colorType !== RGBA) || interlace !== 0) {
-    throw new DocketError('failed', `Unsupported PNG: depth ${bitDepth}, color type ${colorType}`);
+    throw new StripbayError('failed', `Unsupported PNG: depth ${bitDepth}, color type ${colorType}`);
   }
   const channels = colorType === RGBA ? 4 : 3;
   const pixels = unfilter(inflateSync(data), width * channels, height, channels);
@@ -46,7 +46,7 @@ function readChunks(png: Uint8Array): { header: Uint8Array; data: Uint8Array } {
     else if (type === 'IEND') break;
     at += 12 + length; // length, type, body, CRC
   }
-  if (!header) throw new DocketError('failed', 'Not a PNG: no IHDR chunk');
+  if (!header) throw new StripbayError('failed', 'Not a PNG: no IHDR chunk');
   return { header, data: Buffer.concat(data) };
 }
 
@@ -69,7 +69,7 @@ function unfilter(filtered: Uint8Array, stride: number, height: number, bpp: num
       else if (filter === 4) {
         const upLeft = x >= bpp && y > 0 ? (out[prior + x - bpp] ?? 0) : 0;
         out[row + x] = value + paeth(left, up, upLeft);
-      } else throw new DocketError('failed', `Unsupported PNG filter ${filter}`);
+      } else throw new StripbayError('failed', `Unsupported PNG filter ${filter}`);
     }
   }
   return out;

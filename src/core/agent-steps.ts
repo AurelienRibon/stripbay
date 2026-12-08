@@ -2,7 +2,7 @@ import { readBackgroundShells } from './background-shells';
 import { claudeProjectsDir } from './config';
 import { blocksOf, parseRecord, toolSummary, type JsonRecord } from './conversation';
 import type { Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { SHELL, type LiveMap } from './live';
 import { workedOn } from './sessions';
 import { getTicket } from './tickets';
@@ -45,7 +45,7 @@ export function ticketActivity(
 ): SessionActivity | null {
   const ticket = getTicket(store, ref);
   if (!workedOn(store, ticket.id, sessionId)) {
-    throw new DocketError('not_found', `No session ${sessionId} worked on ${ticket.id}`);
+    throw new StripbayError('not_found', `No session ${sessionId} worked on ${ticket.id}`);
   }
   const session = live.get(sessionId);
   if (!session) return null;

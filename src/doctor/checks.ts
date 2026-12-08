@@ -16,8 +16,8 @@ import { ROOT } from '../server/spawn';
 import { LOGIN_LABEL, plistPath } from '../service/launchd';
 import { findBrowser } from '../shot/browser';
 
-// What Docket needs of the machine it runs on, checked for `docket doctor`, the server and its Settings page. The
-// binaries are the ones Docket runs: $DOCKET_CLAUDE and $DOCKET_GH stand in for Claude Code and gh.
+// What Stripbay needs of the machine it runs on, checked for `stripbay doctor`, the server and its Settings page. The
+// binaries are the ones Stripbay runs: $STRIPBAY_CLAUDE and $STRIPBAY_GH stand in for Claude Code and gh.
 export function environmentDoctor(home: string): Doctor {
   return async () => {
     const checks = await Promise.all([
@@ -25,7 +25,7 @@ export function environmentDoctor(home: string): Doctor {
       claudeChecks(),
       ghCheck(),
       skillCheck(),
-      docketPathCheck(),
+      stripbayPathCheck(),
       anthropicKeyCheck(home),
       serviceCheck(),
       browserCheck(),
@@ -37,13 +37,13 @@ export function environmentDoctor(home: string): Doctor {
 const TIMEOUT_MS = 30_000;
 const INSTALL_CLAUDE = 'curl -fsSL https://claude.ai/install.sh | bash';
 const SKILL_SOURCE = join(ROOT, 'skill');
-const SETUP = 'docket setup';
+const SETUP = 'stripbay setup';
 
 async function gitCheck(): Promise<DoctorCheck> {
   const ran = await run(['git', '--version']);
   const version = /git version (\S+)/.exec(ran.output)?.[1];
   if (ran.code === 0 && version) return check('git', 'ok', version);
-  return check('git', 'blocking', 'not installed: Docket works in git worktrees', 'xcode-select --install');
+  return check('git', 'blocking', 'not installed: Stripbay works in git worktrees', 'xcode-select --install');
 }
 
 // Installed, then recent enough, then logged in: each step needs the one before, a failed one ends the list.
@@ -58,7 +58,7 @@ async function claudeChecks(): Promise<DoctorCheck[]> {
 function installedClaude(): DoctorCheck {
   const binary = foundClaude();
   if (binary && existsSync(binary)) return check('claude', 'ok', homePath(binary));
-  const missing = binary ? `not found at ${binary}` : 'not installed: Docket launches its agents with it';
+  const missing = binary ? `not found at ${binary}` : 'not installed: Stripbay launches its agents with it';
   return check('claude', 'blocking', missing, INSTALL_CLAUDE);
 }
 
@@ -67,7 +67,7 @@ async function claudeVersionCheck(): Promise<DoctorCheck> {
   const version = /\d+\.\d+\.\d+/.exec(ran.output)?.[0];
   if (!version) return check('claude-version', 'blocking', `unknown: ${firstLine(ran.output)}`, INSTALL_CLAUDE);
   if (Bun.semver.satisfies(version, `>=${CLAUDE_MINIMUM}`)) return check('claude-version', 'ok', version);
-  return check('claude-version', 'blocking', `${version}, Docket needs ${CLAUDE_MINIMUM} or later`, 'claude update');
+  return check('claude-version', 'blocking', `${version}, Stripbay needs ${CLAUDE_MINIMUM} or later`, 'claude update');
 }
 
 // The probe of the usage: it answers only on a login that works.
@@ -83,7 +83,9 @@ async function claudeLoginCheck(): Promise<DoctorCheck> {
 async function ghCheck(): Promise<DoctorCheck> {
   const binary = ghBinary();
   if (!binary || !existsSync(binary)) {
-    const missing = binary ? `not found at ${binary}` : 'not installed: Docket opens and merges pull requests with it';
+    const missing = binary
+      ? `not found at ${binary}`
+      : 'not installed: Stripbay opens and merges pull requests with it';
     return check('gh', 'blocking', missing, 'brew install gh');
   }
   const ran = await run([binary, 'auth', 'status'], { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' });
@@ -92,33 +94,33 @@ async function ghCheck(): Promise<DoctorCheck> {
   return check('gh', 'blocking', `not logged in: ${firstLine(ran.output)}`, 'gh auth login');
 }
 
-// The skill agents read to work with Docket, as this Docket has it. The owner's is a link to the checkout, a binary
+// The skill agents read to work with Stripbay, as this Stripbay has it. The owner's is a link to the checkout, a binary
 // writes the one it carries.
 function skillCheck(): DoctorCheck {
   const binary = embeddedFiles() !== null;
-  const installed = join(claudeSkillsDir(), 'docket');
+  const installed = join(claudeSkillsDir(), 'stripbay');
   const file = join(installed, 'SKILL.md');
   const source = join(SKILL_SOURCE, 'SKILL.md');
   if (!existsSync(file)) {
     const link = `mkdir -p ${shellPath(claudeSkillsDir())} && ln -sfn ${shellPath(SKILL_SOURCE)} ${shellPath(installed)}`;
     const fix = binary ? SETUP : link;
-    return check('skill', 'warning', 'not installed: agents do not know how to work with Docket', fix);
+    return check('skill', 'warning', 'not installed: agents do not know how to work with Stripbay', fix);
   }
   // From the sources, the checkout may have moved on since this server started: its file is the truth.
   const current = binary ? SKILL : readFileSync(source, 'utf8');
   if (readFileSync(file, 'utf8') === current) return check('skill', 'ok', 'up to date');
   const fix = binary ? SETUP : `cp ${shellPath(source)} ${shellPath(file)}`;
-  return check('skill', 'warning', 'out of date: agents follow an older way of working with Docket', fix);
+  return check('skill', 'warning', 'out of date: agents follow an older way of working with Stripbay', fix);
 }
 
-// Agents call `docket` by name, in the shell of the owner. A server launchd starts has a bare PATH: the owner's
+// Agents call `stripbay` by name, in the shell of the owner. A server launchd starts has a bare PATH: the owner's
 // shell then says where it is.
-async function docketPathCheck(): Promise<DoctorCheck> {
-  const found = Bun.which('docket', { PATH: process.env.PATH ?? '' }) ?? (await inOwnerShell('docket'));
-  if (found) return check('docket-path', 'ok', homePath(found));
-  const self = embeddedFiles() ? process.execPath : join(ROOT, 'bin/docket');
-  const link = `ln -sf ${shellPath(self)} ~/.local/bin/docket`;
-  return check('docket-path', 'warning', 'not in PATH: agents call docket by name', link);
+async function stripbayPathCheck(): Promise<DoctorCheck> {
+  const found = Bun.which('stripbay', { PATH: process.env.PATH ?? '' }) ?? (await inOwnerShell('stripbay'));
+  if (found) return check('stripbay-path', 'ok', homePath(found));
+  const self = embeddedFiles() ? process.execPath : join(ROOT, 'bin/stripbay');
+  const link = `ln -sf ${shellPath(self)} ~/.local/bin/stripbay`;
+  return check('stripbay-path', 'warning', 'not in PATH: agents call stripbay by name', link);
 }
 
 function anthropicKeyCheck(home: string): DoctorCheck {
@@ -127,16 +129,16 @@ function anthropicKeyCheck(home: string): DoctorCheck {
 }
 
 function serviceCheck(): DoctorCheck {
-  if (existsSync(plistPath(LOGIN_LABEL))) return check('service', 'ok', 'Docket.app starts the server at login');
-  return check('service', 'info', 'the server does not start at login', 'docket service install');
+  if (existsSync(plistPath(LOGIN_LABEL))) return check('service', 'ok', 'Stripbay.app starts the server at login');
+  return check('service', 'info', 'the server does not start at login', 'stripbay service install');
 }
 
 function browserCheck(): DoctorCheck {
   try {
     return check('browser', 'ok', homePath(findBrowser()));
   } catch (error) {
-    // A $DOCKET_BROWSER that points nowhere says so, the rest is a browser to install.
-    const message = process.env.DOCKET_BROWSER ? messageOf(error) : 'none: docket shot takes no screenshot';
+    // A $STRIPBAY_BROWSER that points nowhere says so, the rest is a browser to install.
+    const message = process.env.STRIPBAY_BROWSER ? messageOf(error) : 'none: stripbay shot takes no screenshot';
     return check('browser', 'info', message, 'bunx playwright install chromium-headless-shell');
   }
 }
@@ -147,8 +149,8 @@ const NAMES: Record<DoctorCheckId, string> = {
   'claude-version': 'Claude Code version',
   'claude-login': 'Claude Code login',
   gh: 'GitHub CLI',
-  skill: 'Docket skill',
-  'docket-path': 'docket command',
+  skill: 'Stripbay skill',
+  'stripbay-path': 'stripbay command',
   'anthropic-key': 'Anthropic key',
   service: 'Start at login',
   browser: 'Screenshot browser',
@@ -158,7 +160,7 @@ function check(id: DoctorCheckId, state: CheckState, message: string, fix: strin
   return { id, name: NAMES[id], state, message, fix: state === 'ok' ? null : fix };
 }
 
-// The Claude Code Docket runs, null when none is installed. $DOCKET_CLAUDE may point to a missing file.
+// The Claude Code Stripbay runs, null when none is installed. $STRIPBAY_CLAUDE may point to a missing file.
 function foundClaude(): string | null {
   try {
     return claudeBinary();

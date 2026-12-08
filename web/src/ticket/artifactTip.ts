@@ -14,7 +14,7 @@ import ArtifactTip from './ArtifactTip.vue';
 import { artifactFile, isMedia, pinFile } from './media';
 
 // The tooltip of an artifact or a pin, for `v-tooltip.interactive`: what it is, then what can be done with it. Open
-// it in Docket (an image, a video, a report) or in a new tab, download a file no tab shows, show its file in the
+// it in Stripbay (an image, a video, a report) or in a new tab, download a file no tab shows, show its file in the
 // Finder, then pin or unpin it, last: the bubble sits above the artifact, its last action is the nearest to the
 // pointer. Built as it shows: an artifact pinned meanwhile offers to unpin.
 
@@ -26,7 +26,7 @@ export interface TipAction {
   download?: string; // the link downloads, under this name
 }
 
-// `open` shows it in Docket, for what Docket shows: other files and links open from the tooltip itself.
+// `open` shows it in Stripbay, for what Stripbay shows: other files and links open from the tooltip itself.
 export function artifactTip(artifact: Artifact, open?: () => void): TooltipContent {
   return () => [
     h(ArtifactTip, {

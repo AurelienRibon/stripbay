@@ -1,7 +1,7 @@
 import { nowIso, writeTx, type Store } from './db';
 import { BUSY, isAlive, type RunningSession } from './live';
 
-// A `docket claim` process stays open and tells its session what the owner does on its tickets: the session
+// A `stripbay claim` process stays open and tells its session what the owner does on its tickets: the session
 // listens on them. The process signs each ticket with its pid, so listening lasts exactly as long as it runs,
 // however it ends.
 

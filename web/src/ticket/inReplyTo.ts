@@ -3,7 +3,7 @@ import type { EventKind, PrEventKind, TicketDetail, TicketEvent } from '../../..
 
 // What the agent answers when it turns to the owner (a summary, a question, a request), for the owner who lost the
 // thread: what was asked of the agent since it last handed the ticket over to him with a summary or a question
-// (since its creation for the first time). His own words, those of an agent of another ticket, and what Docket read
+// (since its creation for the first time). His own words, those of an agent of another ticket, and what Stripbay read
 // on its pull requests that calls for work. Empty when the agent worked on its own: nothing to recall.
 // A request is no handover: the agent goes on with the rest, and what it was asked before still stands.
 export function inReplyTo(ticket: Pick<TicketDetail, 'events' | 'sessions'>, handover: TicketEvent): TicketEvent[] {
@@ -19,7 +19,7 @@ const PR_NEWS_FOR_WORK = new Set<PrEventKind>(['conflict', 'ci failed', 'feedbac
 
 function asksForWork(event: TicketEvent, own: Set<string>): boolean {
   if (event.kind === 'comment') return event.author === 'user' || fromPeer(event, own);
-  const news = event.kind === 'system' && event.author === 'docket' ? parsePrTitle(event.title) : null;
+  const news = event.kind === 'system' && event.author === 'stripbay' ? parsePrTitle(event.title) : null;
   return news !== null && PR_NEWS_FOR_WORK.has(news);
 }
 

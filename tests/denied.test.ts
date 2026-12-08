@@ -144,10 +144,10 @@ describe('a call auto mode refused', () => {
     expect(stdout.split('\n').slice(0, -1)).toEqual([
       `${id} request refused: Allow the command: pm2 delete api`,
       '    Restart is enough',
-      '    → Do not make that call, nor a variant of it. Go on without it, or docket blocked if you cannot.',
+      '    → Do not make that call, nor a variant of it. Go on without it, or stripbay blocked if you cannot.',
       `${id} request allowed: Allow the command: ${RESTART}`,
-      '    → The owner allowed it in Docket: make the very same call again, unchanged.',
-      '    → A hook of Docket lets it through for your session on this ticket, whatever auto mode said of it before.',
+      '    → The owner allowed it in Stripbay: make the very same call again, unchanged.',
+      '    → A hook of Stripbay lets it through for your session on this ticket, whatever auto mode said of it before.',
     ]);
   }, 30_000);
 });

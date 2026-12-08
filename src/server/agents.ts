@@ -4,10 +4,10 @@ import { ticketActivity } from '../core/agent-steps';
 import { nameBranch } from '../core/branch-name';
 import { ticketConversation } from '../core/conversation';
 import { deleteAgent } from '../core/delete-agent';
-import { failureDetail, recordJournal } from '../core/docket-journal';
-import { DocketError, JournaledError } from '../core/errors';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
+import { StripbayError, JournaledError } from '../core/errors';
 import { launchAgent, removeAgents, stopAgent, type AgentLauncher, type LaunchOrigin } from '../core/launch';
-import { DOCKET, USER, type Caller } from '../core/context';
+import { STRIPBAY, USER, type Caller } from '../core/context';
 import { dueAgents, failPendingAgent, nextStartAt, type DueAgent } from '../core/pending-agent';
 import { deliverWords, resumeAgent, sessionsToResumeOnBlockedMerge, sessionToWake, wakeForPeer } from '../core/resume';
 import { scheduledAgent, scheduleTicket, setScheduledAgent, unscheduleTicket } from '../core/schedule';
@@ -30,7 +30,7 @@ export function agentRoutes(ctx: ServerContext) {
     // Launched at that time by launchChosenAgents.
     '/api/tickets/:id/schedule': {
       PUT: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/schedule'>) => {
-        if (!ctx.launcher) throw new DocketError('invalid', 'This server launches no agent');
+        if (!ctx.launcher) throw new StripbayError('invalid', 'This server launches no agent');
         const { id } = scheduleTicket(ctx.store, req.params.id, parseTicketSchedule(await req.json()), USER);
         return json(getTicketDetail(ctx.store, id, ctx.readLive()));
       }),
@@ -67,7 +67,7 @@ export function agentRoutes(ctx: ServerContext) {
         return json(getTicketDetail(ctx.store, id, ctx.readLive()));
       }),
     },
-    // A session wakes the agent of the ticket with the comment it just wrote there: `docket comment --wake`.
+    // A session wakes the agent of the ticket with the comment it just wrote there: `stripbay comment --wake`.
     '/api/tickets/:id/wake': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/wake'>) => {
         const wake = parsePeerWake(await req.json());
@@ -80,7 +80,7 @@ export function agentRoutes(ctx: ServerContext) {
         return json(getTicketDetail(ctx.store, ticket.id, ctx.readLive()));
       }),
     },
-    // The claim of a session that sits in the background hands it the owner's words: Docket brings them to it as
+    // The claim of a session that sits in the background hands it the owner's words: Stripbay brings them to it as
     // his own message. Refused, the claim tells them itself.
     '/api/tickets/:id/sessions/:sessionId/words': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/words'>) => {
@@ -106,7 +106,7 @@ export function agentRoutes(ctx: ServerContext) {
     '/api/tickets/:id/sessions/:sessionId/stop': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/sessions/:sessionId/stop'>) => {
         const launcher = ctx.launcher;
-        if (!launcher) throw new DocketError('invalid', 'This server stops no agent');
+        if (!launcher) throw new StripbayError('invalid', 'This server stops no agent');
         const { id } = getTicket(ctx.store, req.params.id);
         const work = { done: `Agent stopped on ${id}`, failed: `Agent not stopped on ${id}` };
         await journaled(ctx, id, work, () => stopAgent(ctx.store, launcher, id, req.params.sessionId, ctx.readLive));
@@ -120,7 +120,7 @@ export function agentRoutes(ctx: ServerContext) {
 // first. One that resists keeps the ticket.
 export async function removeTicketAgents(ctx: ServerContext, ref: string): Promise<void> {
   const launcher = ctx.launcher;
-  if (!launcher) throw new DocketError('invalid', 'This server stops no agent');
+  if (!launcher) throw new StripbayError('invalid', 'This server stops no agent');
   const { id } = getTicket(ctx.store, ref);
   const work = { done: `Agents of ${id} stopped and removed`, failed: `Agents of ${id} not stopped, ticket kept` };
   await journaled(ctx, id, work, () => removeAgents(ctx.store, launcher, id, ctx.readLive()));
@@ -171,14 +171,14 @@ function launchChosen(ctx: ServerContext, { ticketId, agent, startAt }: DueAgent
     .then(() => {});
 }
 
-// Docket could not merge the pull request: the agents of its tickets that hear nothing are resumed to fix it.
-// One Docket may not resume (in a terminal, in the middle of a turn, its folder gone) is left as it is: the
+// Stripbay could not merge the pull request: the agents of its tickets that hear nothing are resumed to fix it.
+// One Stripbay may not resume (in a terminal, in the middle of a turn, its folder gone) is left as it is: the
 // owner sees the merge blocked.
 export function resumeOnBlockedMerge(ctx: ServerContext, url: string): void {
   if (!ctx.launcher) return;
   for (const { ticketId, sessionId } of sessionsToResumeOnBlockedMerge(ctx.store, url, ctx.readLive())) {
     const why = 'to unblock its merge';
-    resumeOnce(ctx, ticketId, sessionId, DOCKET).then(
+    resumeOnce(ctx, ticketId, sessionId, STRIPBAY).then(
       () => {
         noteAgent(ctx, ticketId, 'action', `Agent resumed on ${ticketId} ${why}`);
         ctx.changes.notify();
@@ -204,7 +204,7 @@ function launchWork(ticketId: string, options: AgentLaunch): Required<AgentWork>
 }
 
 // An agent launched, resumed or stopped by the owner is journaled. So is a failure of the tools behind it (git,
-// Claude Code): the owner gets one line, the journal all they said. Docket's own refusals (the ticket is held, the
+// Claude Code): the owner gets one line, the journal all they said. Stripbay's own refusals (the ticket is held, the
 // folder is gone) are the owner's to read, and are no news for the journal.
 async function journaled<T>(ctx: ServerContext, ticketId: string, work: AgentWork, run: () => Promise<T>): Promise<T> {
   try {
@@ -212,7 +212,7 @@ async function journaled<T>(ctx: ServerContext, ticketId: string, work: AgentWor
     noteAgent(ctx, ticketId, 'action', work.done, work.detail);
     return result;
   } catch (error) {
-    if (error instanceof DocketError && error.kind !== 'failed') throw error;
+    if (error instanceof StripbayError && error.kind !== 'failed') throw error;
     throw new JournaledError(work.failed, noteAgent(ctx, ticketId, 'problem', work.failed, failureDetail(error)));
   }
 }
@@ -228,9 +228,9 @@ async function launchOnce(
   options: AgentLaunch,
   origin?: LaunchOrigin,
 ): Promise<Ticket> {
-  if (!ctx.launcher) throw new DocketError('invalid', 'This server launches no agent');
+  if (!ctx.launcher) throw new StripbayError('invalid', 'This server launches no agent');
   const { id } = getTicket(ctx.store, ref);
-  if (ctx.launching.has(id)) throw new DocketError('conflict', `An agent is already being launched on ${id}`);
+  if (ctx.launching.has(id)) throw new StripbayError('conflict', `An agent is already being launched on ${id}`);
   ctx.launching.add(id);
   try {
     await nameInEnglish(ctx, id);
@@ -252,8 +252,8 @@ export async function onceAtATime<T>(
   sessionId: string,
   resume: (launcher: AgentLauncher) => Promise<T>,
 ): Promise<T> {
-  if (!ctx.launcher) throw new DocketError('invalid', 'This server resumes no agent');
-  if (ctx.resuming.has(sessionId)) throw new DocketError('conflict', 'This session is already being resumed');
+  if (!ctx.launcher) throw new StripbayError('invalid', 'This server resumes no agent');
+  if (ctx.resuming.has(sessionId)) throw new StripbayError('conflict', 'This session is already being resumed');
   ctx.resuming.add(sessionId);
   try {
     return await resume(ctx.launcher);

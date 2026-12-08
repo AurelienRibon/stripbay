@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { docketHome, docketPort } from '../core/config';
-import { DocketError } from '../core/errors';
+import { stripbayHome, stripbayPort } from '../core/config';
+import { StripbayError } from '../core/errors';
 import { appPlace, installDesktopApp, installedApp, type AppPlace } from '../desktop/app';
 import { bootout, jobPid, loginAgentPlist, LOGIN_LABEL, plistPath } from '../service/launchd';
 import { arg, expectPositionals, parseCommand } from './args';
@@ -10,32 +10,32 @@ import { isUp } from './server';
 
 const WAIT_MS = 10_000;
 
-// docket service install|uninstall|status [--label <label>]: Docket.app in the menu bar from login on, where it
+// stripbay service install|uninstall|status [--label <label>]: Stripbay.app in the menu bar from login on, where it
 // keeps the server running.
 export async function service(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, { label: { type: 'string', default: LOGIN_LABEL } });
   expectPositionals('service', positionals, 1, 1);
-  if (process.platform !== 'darwin') throw new DocketError('invalid', 'docket service needs macOS (launchd)');
+  if (process.platform !== 'darwin') throw new StripbayError('invalid', 'stripbay service needs macOS (launchd)');
   const action = arg(positionals, 0);
   if (action === 'install') return install(values.label);
   if (action === 'uninstall') return uninstall(values.label);
   if (action === 'status') return status(values.label);
-  throw new DocketError('invalid', usageOf('service'));
+  throw new StripbayError('invalid', usageOf('service'));
 }
 
-// launchd reads the job at the next login. Docket.app goes to the menu bar now, unless it is there already. The
+// launchd reads the job at the next login. Stripbay.app goes to the menu bar now, unless it is there already. The
 // app a server built stays as it is: it starts that server again, with the tools it was given.
 async function install(label: string): Promise<string> {
-  const port = docketPort();
-  if (!installedApp(docketHome())) await installDesktopApp(docketHome(), port);
-  const place = appPlace(docketHome());
+  const port = stripbayPort();
+  if (!installedApp(stripbayHome())) await installDesktopApp(stripbayHome(), port);
+  const place = appPlace(stripbayHome());
   const path = plistPath(label);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, loginAgentPlist({ label, program: openInMenuBar(place) }));
   if (!appRuns(place)) Bun.spawn(openInMenuBar(place), { stdout: 'ignore', stderr: 'ignore' });
   const answering = await waitFor(() => isUp(port));
   const where = answering ? `http://localhost:${port} is up` : `the server does not answer yet`;
-  return `Installed ${label}: ${where}. Docket.app opens in the menu bar at login and keeps the server running.`;
+  return `Installed ${label}: ${where}. Stripbay.app opens in the menu bar at login and keeps the server running.`;
 }
 
 function uninstall(label: string): string {
@@ -43,14 +43,14 @@ function uninstall(label: string): string {
   if (!existsSync(path)) return `${label} is not installed.`;
   if (jobPid(label) !== null) bootout(label);
   rmSync(path);
-  return `Uninstalled ${label}: Docket.app no longer opens at login. Quit it from the menu bar to stop the server.`;
+  return `Uninstalled ${label}: Stripbay.app no longer opens at login. Quit it from the menu bar to stop the server.`;
 }
 
 async function status(label: string): Promise<string> {
-  const port = docketPort();
+  const port = stripbayPort();
   return [
-    `${label}: ${existsSync(plistPath(label)) ? 'installed, Docket.app opens at login' : 'not installed'}`,
-    `Docket.app: ${appRuns(appPlace(docketHome())) ? 'running' : 'not running'}`,
+    `${label}: ${existsSync(plistPath(label)) ? 'installed, Stripbay.app opens at login' : 'not installed'}`,
+    `Stripbay.app: ${appRuns(appPlace(stripbayHome())) ? 'running' : 'not running'}`,
     `http://localhost:${port}: ${(await isUp(port)) ? 'answering' : 'not answering'}`,
   ].join('\n');
 }

@@ -4,7 +4,7 @@ import { openRequests } from '../core/requests';
 import type { TicketEvent } from '../core/types';
 import { hintLine } from '../core/ticket-text';
 
-// The owner may allow a request in the agent's session, where Docket does not see it, and the agent's attention
+// The owner may allow a request in the agent's session, where Stripbay does not see it, and the agent's attention
 // then goes to what he allowed. So the requests still open are told again whenever the agent gets back to the
 // ticket (its claim starts, it journals a step, it hands the ticket over), each with the command that closes it.
 
@@ -37,5 +37,5 @@ export function withReminders(said: string, entry: TicketEvent): string {
 }
 
 export function closeCommand(request: Pick<TicketEvent, 'ticketId' | 'id'>): string {
-  return `docket request ${request.ticketId} --close ${eventRef(request.id)} "<what unblocked you>"`;
+  return `stripbay request ${request.ticketId} --close ${eventRef(request.id)} "<what unblocked you>"`;
 }

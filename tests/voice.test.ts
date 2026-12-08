@@ -66,11 +66,11 @@ describe('voice settings', () => {
   test('keep the keywords on one line, each once, a pasted list split into terms', () => {
     const home = tempDir();
     const saved = updateVoiceSettings(home, {
-      keywords: ['Docket', '  Claude   Code ', 'voxtral; Deckbook,\nSTORM', 'docket', ''],
+      keywords: ['Stripbay', '  Claude   Code ', 'voxtral; Deckbook,\nSTORM', 'stripbay', ''],
     });
-    expect(saved.keywords).toEqual(['Docket', 'Claude Code', 'voxtral', 'Deckbook', 'STORM']);
+    expect(saved.keywords).toEqual(['Stripbay', 'Claude Code', 'voxtral', 'Deckbook', 'STORM']);
     expect(readFileSync(join(home, '.env'), 'utf8')).toBe(
-      'TRANSCRIBE_KEYWORDS=Docket, Claude Code, voxtral, Deckbook, STORM\n',
+      'TRANSCRIBE_KEYWORDS=Stripbay, Claude Code, voxtral, Deckbook, STORM\n',
     );
     expect(updateVoiceSettings(home, { model: 'gpt-transcribe' }).keywords).toHaveLength(5);
     expect(updateVoiceSettings(home, { keywords: [] }).keywords).toEqual([]);
@@ -121,7 +121,7 @@ describe('voice transcriber', () => {
         if (name === 'refused.webm') return Response.json({ message: 'Unauthorized' }, { status: 401 });
         if (name === 'invalid.webm')
           return Response.json(refusal(provider, 'Audio file is corrupted'), { status: 400 });
-        return Response.json({ text: ' Bonjour Docket. ' });
+        return Response.json({ text: ' Bonjour Stripbay. ' });
       },
     });
     urls = { mistral: api.url.origin, openai: `${api.url.origin}/openai` };
@@ -138,7 +138,7 @@ describe('voice transcriber', () => {
 
   test('sends the recording as it is to Mistral with its key, the vocabulary as context bias', async () => {
     expect(await transcribe('voxtral-mini-transcribe-3', 'dictation.webm', ['STORM', 'Deckbook'])).toBe(
-      'Bonjour Docket.',
+      'Bonjour Stripbay.',
     );
     const last = received.at(-1);
     expect(last).toMatchObject({ provider: 'mistral', auth: 'Bearer mistral-key', model: 'voxtral-mini-transcribe-3' });
@@ -154,7 +154,7 @@ describe('voice transcriber', () => {
 
   test('sends GPT Transcribe to OpenAI with its key, the vocabulary as keywords it accepts', async () => {
     expect(await transcribe('gpt-transcribe', 'dictation.webm', ['STORM', 'a<b', 'two\nlines', 'Deckbook'])).toBe(
-      'Bonjour Docket.',
+      'Bonjour Stripbay.',
     );
     const last = received.at(-1);
     expect(last).toMatchObject({ provider: 'openai', auth: 'Bearer openai-key', model: 'gpt-transcribe' });
@@ -220,7 +220,7 @@ describe('voice routes', () => {
     expect(read).not.toContain('secret');
   });
 
-  test('refuse a model or a provider Docket does not offer', async () => {
+  test('refuse a model or a provider Stripbay does not offer', async () => {
     const bodies = [
       '{"model":"whisper-1"}',
       '{"apiKeys":{"elevenlabs":"key"}}',

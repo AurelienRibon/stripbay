@@ -1,6 +1,6 @@
 import type { Attachment, BytesAttachment } from '../core/artifacts';
 import type { NewChatMessage } from '../core/chat';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import type { NewEntry } from '../core/journal';
 import type { PeerWake } from '../core/resume';
 import {
@@ -111,7 +111,7 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
 export function parseTicketSchedule(body: unknown): TicketSchedule {
   const fields = asFields(body);
   const startAt = text(fields, 'startAt');
-  if (Number.isNaN(Date.parse(startAt))) throw new DocketError('invalid', `"${startAt}" is not a time`);
+  if (Number.isNaN(Date.parse(startAt))) throw new StripbayError('invalid', `"${startAt}" is not a time`);
   return { startAt: new Date(startAt).toISOString(), agent: parseAgentLaunch(fields.agent) };
 }
 
@@ -119,12 +119,13 @@ export function parseWaiting(body: unknown): WaitingInput {
   return { reason: text(asFields(body), 'reason') };
 }
 
-// `{ comment, by }`: the comment, and the session that wrote it as `docket` reads it (readCaller).
+// `{ comment, by }`: the comment, and the session that wrote it as `stripbay` reads it (readCaller).
 export function parsePeerWake(body: unknown): PeerWake {
   const fields = asFields(body);
   const by = asFields(fields.by);
   const comment = fields.comment;
-  if (typeof comment !== 'number' || !Number.isInteger(comment)) throw new DocketError('invalid', 'Missing "comment"');
+  if (typeof comment !== 'number' || !Number.isInteger(comment))
+    throw new StripbayError('invalid', 'Missing "comment"');
   return {
     comment,
     by: {
@@ -144,7 +145,7 @@ export function parsePinTitle(body: unknown): string {
 }
 
 export function parseAgentPresets(body: unknown): AgentLaunch[] {
-  if (!Array.isArray(body)) throw new DocketError('invalid', 'Expected a list of presets');
+  if (!Array.isArray(body)) throw new StripbayError('invalid', 'Expected a list of presets');
   return body.map(parseAgentLaunch);
 }
 
@@ -169,7 +170,7 @@ export function parseTerminalPatch(body: unknown): TerminalPatch {
 // Multipart with the recording in an `audio` file.
 export async function parseRecording(req: Request): Promise<File> {
   const audio = isMultipart(req) ? (await readForm(req)).get('audio') : null;
-  if (!(audio instanceof File) || !audio.size) throw new DocketError('invalid', 'Expected a recording in "audio"');
+  if (!(audio instanceof File) || !audio.size) throw new StripbayError('invalid', 'Expected a recording in "audio"');
   return audio;
 }
 
@@ -232,7 +233,7 @@ function isMultipart(req: Request): boolean {
 
 async function readForm(req: Request): Promise<Form> {
   return req.formData().catch((error: unknown) => {
-    throw new DocketError('invalid', `Invalid form data: ${error instanceof Error ? error.message : String(error)}`);
+    throw new StripbayError('invalid', `Invalid form data: ${error instanceof Error ? error.message : String(error)}`);
   });
 }
 
@@ -259,25 +260,25 @@ function parseJson(source: string, field: string): unknown {
   try {
     return JSON.parse(source);
   } catch {
-    throw new DocketError('invalid', `"${field}" must be JSON`);
+    throw new StripbayError('invalid', `"${field}" must be JSON`);
   }
 }
 
 function asFields(body: unknown): Fields {
-  if (!isRecord(body)) throw new DocketError('invalid', 'Expected a JSON object');
+  if (!isRecord(body)) throw new StripbayError('invalid', 'Expected a JSON object');
   return body;
 }
 
 function text(fields: Fields, key: string): string {
   const value = optText(fields, key);
-  if (value === undefined) throw new DocketError('invalid', `Missing "${key}"`);
+  if (value === undefined) throw new StripbayError('invalid', `Missing "${key}"`);
   return value;
 }
 
 function optText(fields: Fields, key: string): string | undefined {
   const value = fields[key];
   if (value === undefined) return undefined;
-  if (typeof value !== 'string') throw new DocketError('invalid', `"${key}" must be a string`);
+  if (typeof value !== 'string') throw new StripbayError('invalid', `"${key}" must be a string`);
   return value;
 }
 
@@ -288,7 +289,7 @@ function optNullableText(fields: Fields, key: string): string | null | undefined
 function optBoolean(fields: Fields, key: string): boolean | undefined {
   const value = fields[key];
   if (value === undefined) return undefined;
-  if (typeof value !== 'boolean') throw new DocketError('invalid', `"${key}" must be true or false`);
+  if (typeof value !== 'boolean') throw new StripbayError('invalid', `"${key}" must be true or false`);
   return value;
 }
 
@@ -312,7 +313,7 @@ function optVoiceKeys(fields: Fields, key: string): Partial<Record<VoiceProvider
 function optTagEdits(fields: Fields, key: string): TagEdit[] | undefined {
   const value = fields[key];
   if (value === undefined) return undefined;
-  if (!Array.isArray(value)) throw new DocketError('invalid', `"${key}" must be an array of { name, from? }`);
+  if (!Array.isArray(value)) throw new StripbayError('invalid', `"${key}" must be an array of { name, from? }`);
   return value.map((item) => {
     const edit = asFields(item);
     return { name: text(edit, 'name'), from: optText(edit, 'from') };
@@ -323,7 +324,7 @@ function optList(fields: Fields, key: string): string[] | undefined {
   const value = fields[key];
   if (value === undefined) return undefined;
   if (!Array.isArray(value) || !value.every((item): item is string => typeof item === 'string')) {
-    throw new DocketError('invalid', `"${key}" must be an array of strings`);
+    throw new StripbayError('invalid', `"${key}" must be an array of strings`);
   }
   return value;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createApp } from '../src/core/apps';
 import { USER } from '../src/core/context';
-import { listJournal } from '../src/core/docket-journal';
+import { listJournal } from '../src/core/stripbay-journal';
 import { addEntry } from '../src/core/journal';
 import { createTicket, setStatus } from '../src/core/tickets';
 import type { ChangeHub } from '../src/server/changes';
@@ -83,7 +83,7 @@ describe('notifications', () => {
     addEntry(store, id, { kind: 'summary', title: 'Done with the hush thing' }, agent('s1'));
     hub.notify();
     expect(notices.map(({ title, subtitle, body }) => [title, subtitle, body])).toEqual([
-      ['Docket', 'SEC-1 is ready for review', ''],
+      ['Stripbay', 'SEC-1 is ready for review', ''],
     ]);
   });
 
@@ -178,7 +178,7 @@ describe('sessions stopped on an API error', () => {
     sessions.set({ sessionId: 's1', status: 'idle', apiError: failed });
     check();
     expect(notices.map(({ title, subtitle, body }) => [title, subtitle, body])).toEqual([
-      ['Docket', `${open.id} agent stopped on an error`, ''],
+      ['Stripbay', `${open.id} agent stopped on an error`, ''],
     ]);
   });
 });

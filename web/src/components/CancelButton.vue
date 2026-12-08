@@ -9,7 +9,7 @@ import { vTooltip } from '../composables/tooltip';
 import { updateTicket } from '../lib/api';
 import { postWritten, type WrittenComment } from '../lib/entry';
 
-// The owner gives up on the idea: the ticket is dropped (a normal closed ticket, not a failure) and Docket
+// The owner gives up on the idea: the ticket is dropped (a normal closed ticket, not a failure) and Stripbay
 // closes the pull requests only this ticket needed, branches kept. `take`: the comment written next to it says
 // why, and leaves with it.
 const props = defineProps<{ ticket: Pick<TicketDetail, 'id' | 'prs'>; take?: () => WrittenComment | null }>();

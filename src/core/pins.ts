@@ -2,7 +2,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, renameSync, rmSync } fr
 import { join } from 'node:path';
 import { artifactPath, freeName, getArtifact, sanitize } from './artifacts';
 import { nowIso, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { givenTitle } from './pin-rules';
 import type { Artifact, ArtifactKind, Pin } from './types';
 
@@ -33,7 +33,7 @@ export function appPins(store: Store, appKey: string): Pin[] {
 
 export function getPin(store: Store, id: number): Pin {
   const row = store.db.query<PinRow, [number]>('SELECT * FROM pins WHERE id = ?').get(id);
-  if (!row) throw new DocketError('not_found', `Pin ${id} not found`);
+  if (!row) throw new StripbayError('not_found', `Pin ${id} not found`);
   return toPin(row);
 }
 
@@ -107,7 +107,7 @@ function toPin(row: PinRow): Pin {
 
 function ticketApp(store: Store, ticketId: string): string {
   const row = store.db.query<{ app: string }, [string]>('SELECT app FROM tickets WHERE id = ?').get(ticketId);
-  if (!row) throw new DocketError('not_found', `Ticket ${ticketId} not found`);
+  if (!row) throw new StripbayError('not_found', `Ticket ${ticketId} not found`);
   return row.app;
 }
 
@@ -115,7 +115,7 @@ function ticketApp(store: Store, ticketId: string): string {
 function copyArtifact(home: string, app: string, artifact: Artifact): string {
   const source = artifactPath(home, artifact);
   if (!source || !existsSync(source)) {
-    throw new DocketError('not_found', `The file of ${artifact.name} is gone from ${artifact.ticketId}`);
+    throw new StripbayError('not_found', `The file of ${artifact.name} is gone from ${artifact.ticketId}`);
   }
   const dir = pinsDir(home, app);
   mkdirSync(dir, { recursive: true });

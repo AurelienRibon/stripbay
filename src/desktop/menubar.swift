@@ -1,6 +1,6 @@
 import AppKit
 
-// Docket in the menu bar: its icon tells how the server is doing, its menu opens the window and quits Docket,
+// Stripbay in the menu bar: its icon tells how the server is doing, its menu opens the window and quits Stripbay,
 // server included.
 final class MenuBarIcon {
   static let pulseEvery = 0.6
@@ -11,15 +11,15 @@ final class MenuBarIcon {
   private var pulse: Timer?
 
   // The actions of the menu go to `app`.
-  init(port: Int, app: DocketApp) {
+  init(port: Int, app: StripbayApp) {
     self.port = port
     icon.button?.toolTip = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
     let menu = NSMenu()
     menu.autoenablesItems = false
     status.isEnabled = false
     let actions = [
-      item("Open Docket", "openDocket:"), item("Open in Browser", "openInBrowser:"), .separator(),
-      item("Quit Docket and Its Server", "quitEverything:"),
+      item("Open Stripbay", "openStripbay:"), item("Open in Browser", "openInBrowser:"), .separator(),
+      item("Quit Stripbay and Its Server", "quitEverything:"),
     ]
     actions.forEach { $0.target = app }
     ([status, .separator()] + actions).forEach(menu.addItem)
@@ -62,7 +62,7 @@ final class MenuBarIcon {
   }
 }
 
-// The glyph of Docket's icon, a dot and two lines, as a template the menu bar colors. The dot is a ring when
+// The glyph of Stripbay's icon, a dot and two lines, as a template the menu bar colors. The dot is a ring when
 // not `dot`, and `badge` is a symbol of the system set in its lower right corner.
 func statusGlyph(dot: Bool = true, badge: String? = nil) -> NSImage {
   let side = 18.0

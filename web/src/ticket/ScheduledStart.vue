@@ -5,7 +5,7 @@ import { vTooltip } from '../composables/tooltip';
 import { EFFORT_LABELS, modelTone, setupLabel } from '../lib/agent-setup';
 import { absoluteTime, localZone, now, startTime, timeUntil } from '../lib/time';
 
-// A scheduled ticket, in place of the launcher: when Docket launches its agent by itself, and which one. Change opens
+// A scheduled ticket, in place of the launcher: when Stripbay launches its agent by itself, and which one. Change opens
 // the launcher on that time and agent, Remove keeps the ticket to do with no agent coming, Launch now does not wait.
 defineProps<{ startAt: string; agent: AgentLaunch; busy: boolean }>();
 const emit = defineEmits<{ change: []; remove: []; launch: [] }>();

@@ -5,7 +5,7 @@ import { setAgentPresets } from '../src/core/agent-presets';
 import { createApp } from '../src/core/apps';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
-import { DOCKET, USER, type AgentCaller, type Caller } from '../src/core/context';
+import { STRIPBAY, USER, type AgentCaller, type Caller } from '../src/core/context';
 import { nowIso, openStore, type Store } from '../src/core/db';
 import { insertEvent } from '../src/core/events';
 import { addEntry } from '../src/core/journal';
@@ -37,9 +37,9 @@ import {
 } from './demo/tickets';
 import { writeTranscripts, type DemoSetup } from './demo/transcripts';
 
-// Wipes $DOCKET_HOME and fills it with demo data to develop and screenshot the web UI:
-//   DOCKET_HOME=/tmp/docket-demo bun scripts/seed-demo.ts
-// Fake running Claude Code sessions go to $DOCKET_HOME/claude: serve with CLAUDE_CONFIG_DIR pointing there.
+// Wipes $STRIPBAY_HOME and fills it with demo data to develop and screenshot the web UI:
+//   STRIPBAY_HOME=/tmp/stripbay-demo bun scripts/seed-demo.ts
+// Fake running Claude Code sessions go to $STRIPBAY_HOME/claude: serve with CLAUDE_CONFIG_DIR pointing there.
 
 const NO_LIVE: LiveMap = new Map();
 
@@ -92,8 +92,8 @@ markListening(store);
 seedChatHistory(store, join(home, 'claude', 'projects'));
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
-  DOCKET_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} DOCKET_GH=${DEMO_GH} DOCKET_CLAUDE=${DEMO_CLAUDE} \\
-    DOCKET_PORT=7879 docket serve`);
+  STRIPBAY_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} STRIPBAY_GH=${DEMO_GH} STRIPBAY_CLAUDE=${DEMO_CLAUDE} \\
+    STRIPBAY_PORT=7879 stripbay serve`);
 
 // Creation at `ageHours` ago, the last step at `lastMinutesAgo`, the others in between at uneven gaps.
 function schedule(spec: DemoTicket): Action[] {
@@ -132,7 +132,7 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
   else if (step.do === 'denied') requestDeniedCommand(store, step);
   else if (step.do === 'wait') setWaiting(store, id, step.reason, USER);
   else if (step.do === 'news')
-    insertEvent(store, id, { kind: 'system', title: step.title, body: step.url }, DOCKET, nowIso());
+    insertEvent(store, id, { kind: 'system', title: step.title, body: step.url }, STRIPBAY, nowIso());
   else {
     const attachments: Attachment[] = [
       ...(step.files ?? []).map(([name, caption]): Attachment => ({ type: 'file', path: asset(name), caption })),
@@ -142,7 +142,7 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
   }
 }
 
-// The request Docket makes when auto mode refuses a command to the session, on the ticket it holds.
+// The request Stripbay makes when auto mode refuses a command to the session, on the ticket it holds.
 function requestDeniedCommand(store: Store, step: Extract<Step, { do: 'denied' }>): void {
   const { sessionId } = agent(step.by);
   const request = requestDenied(store, {
@@ -164,8 +164,8 @@ function handleLastRequest(store: Store, id: string, step: Extract<Step, { do: '
 // tickets get their merges, or the reason their pull request cannot be merged.
 async function readDemoPrs(store: Store): Promise<void> {
   writeFileSync(demoPrsFile(store.home), JSON.stringify(DEMO_PRS, null, 2));
-  process.env.DOCKET_GH = DEMO_GH;
-  process.env.DOCKET_HOME = store.home;
+  process.env.STRIPBAY_GH = DEMO_GH;
+  process.env.STRIPBAY_HOME = store.home;
   await syncPrs(store, ghHost(), Object.keys(DEMO_PRS));
 }
 
@@ -209,8 +209,8 @@ function alignDates(store: Store, ticketId: string): void {
 }
 
 // Claude Code writes one <pid>.json per running session. pid 1 always exists (kill(1, 0) answers EPERM,
-// which Docket reads as alive), so these sessions look live for as long as the files exist. The sessions
-// of tickets run in the background, as Docket launches them (the demo claude stops them), the others in a
+// which Stripbay reads as alive), so these sessions look live for as long as the files exist. The sessions
+// of tickets run in the background, as Stripbay launches them (the demo claude stops them), the others in a
 // terminal.
 function writeLiveSessions(dir: string): void {
   mkdirSync(dir, { recursive: true });
@@ -232,7 +232,7 @@ function writeLiveSessions(dir: string): void {
   });
 }
 
-// A `docket claim` signs the tickets it listens on with its pid: pid 1 again, so these sessions hear the
+// A `stripbay claim` signs the tickets it listens on with its pid: pid 1 again, so these sessions hear the
 // owner on their open tickets for as long as the demo lasts.
 function markListening(store: Store): void {
   const listening = Object.entries(DEMO_SESSIONS).flatMap(([key, session]) =>
@@ -317,18 +317,19 @@ function spread(start: number, end: number, count: number): number[] {
 }
 
 function demoHome(): string {
-  const value = process.env.DOCKET_HOME;
-  if (!value) fail('Set DOCKET_HOME to a scratch directory (it is wiped), for example DOCKET_HOME=/tmp/docket-demo');
+  const value = process.env.STRIPBAY_HOME;
+  if (!value)
+    fail('Set STRIPBAY_HOME to a scratch directory (it is wiped), for example STRIPBAY_HOME=/tmp/stripbay-demo');
   const dir = resolve(value);
-  if (dir === resolve(homedir(), '.docket')) fail('Refusing to wipe the real data dir ~/.docket');
+  if (dir === resolve(homedir(), '.stripbay')) fail('Refusing to wipe the real data dir ~/.stripbay');
   return dir;
 }
 
 function reset(dir: string): void {
   for (const name of [
-    'docket.db',
-    'docket.db-wal',
-    'docket.db-shm',
+    'stripbay.db',
+    'stripbay.db-wal',
+    'stripbay.db-shm',
     'artifacts',
     'pins',
     'chat',

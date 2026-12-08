@@ -1,7 +1,7 @@
 import { resumeBlocker } from '../../../src/core/resume-rules';
 import type { TicketDetail, TicketEvent, TicketSession } from '../../../src/core/types';
 
-// The owner's latest words on the ticket, and the sessions `docket claim` passed them on to. Pending while none
+// The owner's latest words on the ticket, and the sessions `stripbay claim` passed them on to. Pending while none
 // has them yet but a claim listening on the ticket is about to pass them on: `to` names those sessions then.
 export interface Delivery {
   eventId: number;
@@ -15,7 +15,7 @@ export function sessionLabel(session: Pick<TicketSession, 'sessionId' | 'name' |
 }
 
 // The running session at work on the ticket, whose steps the timeline follows: the one the ticket is in doing
-// for, else the one listening on it. Docket wakes that one up on a ticket it does not take back (a merge
+// for, else the one listening on it. Stripbay wakes that one up on a ticket it does not take back (a merge
 // blocked, a red CI, a review of its pull request). A listening session busy with another ticket is not on
 // this one.
 export function workingSession(sessions: TicketSession[]): TicketSession | null {
@@ -28,7 +28,7 @@ export function workingSession(sessions: TicketSession[]): TicketSession | null 
 }
 
 // The session a word of the owner wakes up: the one that worked on the ticket last, when no agent listens on
-// it and Docket can resume that one. Null when his words are heard already, or have nobody to wake.
+// it and Stripbay can resume that one. Null when his words are heard already, or have nobody to wake.
 export function sessionToWake(ticket: Pick<TicketDetail, 'status' | 'sessions'>): TicketSession | null {
   const last = ticket.sessions[0];
   if (!last || ticket.sessions.some((session) => session.listening)) return null;

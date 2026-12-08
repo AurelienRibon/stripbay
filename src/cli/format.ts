@@ -1,4 +1,4 @@
-import { docketPort } from '../core/config';
+import { stripbayPort } from '../core/config';
 import { formatStartAt } from '../core/start-time';
 import type { AppWithCounts, TicketStatus, TicketSummary } from '../core/types';
 
@@ -13,14 +13,14 @@ export function formatTicketList(tickets: TicketSummary[]): string {
 }
 
 export function formatApps(apps: AppWithCounts[]): string {
-  if (!apps.length) return 'No apps. Create one with: docket app add <key> --name <name> --prefix <PREFIX>';
+  if (!apps.length) return 'No apps. Create one with: stripbay app add <key> --name <name> --prefix <PREFIX>';
   const keyWidth = Math.max(...apps.map((app) => app.key.length));
   const prefixWidth = Math.max(...apps.map((app) => app.prefix.length));
   return apps.map((app) => appLine(app, keyWidth, prefixWidth)).join('\n');
 }
 
 export function uiUrl(path = '/'): string {
-  return `http://localhost:${docketPort()}${path}`;
+  return `http://localhost:${stripbayPort()}${path}`;
 }
 
 export function toJson(value: unknown): string {

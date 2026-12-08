@@ -8,7 +8,7 @@ import type { ViewerItem } from './media';
 import RevealInFinder from './RevealInFinder.vue';
 
 // Lightbox over images and videos: those of the ticket in timeline order, the pins of an app, or the files about to
-// be sent. Arrows move, Esc closes. A file Docket keeps shows in the Finder from its bar.
+// be sent. Arrows move, Esc closes. A file Stripbay keeps shows in the Finder from its bar.
 const props = defineProps<{ items: ViewerItem[]; currentId: string | null }>();
 const emit = defineEmits<{ close: []; show: [id: string] }>();
 

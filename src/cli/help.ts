@@ -1,6 +1,6 @@
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 
-// The canonical documentation agents read: `docket help` prints everything, `docket help <command>` one entry.
+// The canonical documentation agents read: `stripbay help` prints everything, `stripbay help <command>` one entry.
 
 interface HelpEntry {
   command: string;
@@ -9,31 +9,31 @@ interface HelpEntry {
   notes?: string[];
 }
 
-const INTRO = `docket: local ticket tracker shared by the owner (web UI) and Claude Code agents (this CLI).
+const INTRO = `stripbay: local ticket tracker shared by the owner (web UI) and Claude Code agents (this CLI).
 
 Agent workflow
-  docket claim STORM-12             under a monitor: take the ticket, print it, then stay open and print what
-                                    the owner does on it (comments, sends back, answers, approves) as he does
-                                    it, from your first minute of work until it is closed
-  docket next --claim               or reserve the most urgent todo ticket of this app, then docket claim it
-  docket log STORM-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
-  docket log STORM-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
-  docket blocked STORM-12 "Drop Safari 15 support?"
-                                    a decision only the owner makes, once the work that does not need it is
-                                    done: the ticket is blocked until he answers
-  docket request STORM-12 "Delete the old bucket by hand" --body "My sandbox refuses: s5cmd rm 's3://tmp/old/*'"
-                                    only the owner can do or allow one thing (never a decision), and the rest
-                                    goes on: he is called, the ticket stays yours
-  docket done STORM-12 "Fixed the chart switch glitch" --body-file summary.md --pr "Debounce the chart switch"
-                                    from your worktree: pushes the branch, opens its pull request, final
-                                    summary; ticket goes to review, the owner closes it
-  docket resolve t41 t42 "Moved the export out, in 4f2a9c1."
-                                    answers review threads of the pull request and resolves them
-Pull requests are Docket's: docket done opens yours, docket claim tells you what GitHub says of it (a red CI
+  stripbay claim STORM-12             under a monitor: take the ticket, print it, then stay open and print what
+                                      the owner does on it (comments, sends back, answers, approves) as he does
+                                      it, from your first minute of work until it is closed
+  stripbay next --claim               or reserve the most urgent todo ticket of this app, then stripbay claim it
+  stripbay log STORM-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
+  stripbay log STORM-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
+  stripbay blocked STORM-12 "Drop Safari 15 support?"
+                                      a decision only the owner makes, once the work that does not need it is
+                                      done: the ticket is blocked until he answers
+  stripbay request STORM-12 "Delete the old bucket by hand" --body "My sandbox refuses: s5cmd rm 's3://tmp/old/*'"
+                                      only the owner can do or allow one thing (never a decision), and the rest
+                                      goes on: he is called, the ticket stays yours
+  stripbay done STORM-12 "Fixed the chart switch glitch" --body-file summary.md --pr "Debounce the chart switch"
+                                      from your worktree: pushes the branch, opens its pull request, final
+                                      summary; ticket goes to review, the owner closes it
+  stripbay resolve t41 t42 "Moved the export out, in 4f2a9c1."
+                                      answers review threads of the pull request and resolves them
+Pull requests are Stripbay's: stripbay done opens yours, stripbay claim tells you what GitHub says of it (a red CI
 with the end of its log, a conflict, a review with its threads, whole), with what to do about it. When the
-owner approves a ticket, Docket merges its PRs (or the owner does, in an app set to manual merge), then removes
+owner approves a ticket, Stripbay merges its PRs (or the owner does, in an app set to manual merge), then removes
 their worktree and branches. Never merge one yourself. A PR it cannot merge (conflict, red CI, draft, changes
-requested) comes back through docket claim: fix it on its branch and push, Docket retries.
+requested) comes back through stripbay claim: fix it on its branch and push, Stripbay retries.
 Journal the major steps (progress, problem, solution, decision), not every command you run.
 Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
 
@@ -45,32 +45,32 @@ Conventions
   --attach <path>[::<caption>]         copy a file into the ticket (repeatable).
   --link <url>[::<label>]              attach a link (repeatable).
   A value starting with "-" goes last, after the options and --:
-                                       docket add luck -t chore -- "-50% load time"
+                                       stripbay add luck -t chore -- "-50% load time"
   A ticket belongs to the session that claimed it, while it is in doing or that session listens on it:
   other sessions only comment on it.
   Types: bug feature idea chore. Priorities: urgent high normal low.
   Statuses: backlog todo doing blocked review done dropped.`;
 
 const START_AT_NOTES = [
-  'At --start-at, Docket launches an agent on the ticket by itself, as the owner would: the one set in Settings,',
+  'At --start-at, Stripbay launches an agent on the ticket by itself, as the owner would: the one set in Settings,',
   'which the owner changes in the UI. The time is in the zone of this machine unless one follows it',
-  '(America/New_York, +01:00, UTC). Until then the ticket stays todo, and docket next leaves it.',
+  '(America/New_York, +01:00, UTC). Until then the ticket stays todo, and stripbay next leaves it.',
 ];
 
 const ENTRIES: HelpEntry[] = [
   {
     command: 'apps',
-    usage: ['docket apps'],
+    usage: ['stripbay apps'],
     about: 'List apps with their open ticket counts, tags and paths.',
   },
   {
     command: 'app',
     usage: [
-      'docket app add <key> --name <name> --prefix <P> [--color #hex] [--path <dir>]... [--private]',
-      '           [--manual-merge] [--tag <t>]...',
-      'docket app edit <key> [--key <key>] [--prefix <P>] [--name <name>] [--color #hex] [--path <dir>]...',
-      '           [--private|--public] [--manual-merge|--auto-merge] [--tag <t>]...',
-      '           [--rename-tag <tag>:<new name>]...',
+      'stripbay app add <key> --name <name> --prefix <P> [--color #hex] [--path <dir>]... [--private]',
+      '             [--manual-merge] [--tag <t>]...',
+      'stripbay app edit <key> [--key <key>] [--prefix <P>] [--name <name>] [--color #hex] [--path <dir>]...',
+      '             [--private|--public] [--manual-merge|--auto-merge] [--tag <t>]...',
+      '             [--rename-tag <tag>:<new name>]...',
     ],
     about: 'Register or edit an app. --path dirs are used to infer the app from the cwd.',
     notes: [
@@ -82,57 +82,57 @@ const ENTRIES: HelpEntry[] = [
       'no agent listens on a ticket of the app.',
       '--private: the web UI leaves the app out while the owner hides private apps. The CLI shows it as usual.',
       '--manual-merge: the owner merges the pull requests on GitHub himself, and approves a ticket once they',
-      'are merged. Default (--auto-merge): approving a ticket makes Docket merge its pull requests.',
-      'Example: docket app add storm --name STORM --prefix STORM --path ~/Dev/storm',
+      'are merged. Default (--auto-merge): approving a ticket makes Stripbay merge its pull requests.',
+      'Example: stripbay app add storm --name STORM --prefix STORM --path ~/Dev/storm',
     ],
   },
   {
     command: 'add',
     usage: [
-      'docket add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [-s backlog|todo]',
-      '           [--body <md> | --body-file <path|->] [--tag <t>]... [--start-at "<YYYY-MM-DD HH:MM> [zone]"]',
+      'stripbay add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [-s backlog|todo]',
+      '             [--body <md> | --body-file <path|->] [--tag <t>]... [--start-at "<YYYY-MM-DD HH:MM> [zone]"]',
     ],
     about: 'Create a ticket. Defaults: feature, normal, todo (ideas go to backlog).',
     notes: [
-      '--tag takes the tags of the app only (docket apps lists them).',
+      '--tag takes the tags of the app only (stripbay apps lists them).',
       ...START_AT_NOTES,
-      'Example: docket add "Chart flickers on resize" -t bug -p high --tag ui',
-      'A title starting with "-": options first, then --: docket add luck -t chore -- "-50% load time"',
+      'Example: stripbay add "Chart flickers on resize" -t bug -p high --tag ui',
+      'A title starting with "-": options first, then --: stripbay add luck -t chore -- "-50% load time"',
     ],
   },
   {
     command: 'list',
-    usage: ['docket list [app] [-t <type>] [-s <status>[,<status>]] [--tag <t>] [--search <q>] [--all]'],
+    usage: ['stripbay list [app] [-t <type>] [-s <status>[,<status>]] [--tag <t>] [--search <q>] [--all]'],
     about: 'List open tickets (not done/dropped) by priority, the most recent first. --all includes closed ones.',
     notes: ['Without [app] and outside any app path, lists every app.'],
   },
   {
     command: 'show',
-    usage: ['docket show <id> [--events <N>|all]'],
+    usage: ['stripbay show <id> [--events <N>|all]'],
     about: 'Print a ticket with the last 10 entries of its timeline and artifact paths.',
     notes: [
-      'The timeline holds what people wrote, not the events Docket records (status and tag changes, the text a',
+      'The timeline holds what people wrote, not the events Stripbay records (status and tag changes, the text a',
       'ticket was rewritten from, pull requests, sessions). --events all prints every event.',
       'The instructions of its app for agents come with it, with what they may do without asking.',
     ],
   },
   {
     command: 'next',
-    usage: ['docket next [app] [-t <type>] [--claim]'],
+    usage: ['stripbay next [app] [-t <type>] [--claim]'],
     about: 'Print the first todo ticket (priority, then oldest). --claim also moves it to doing for you, atomically.',
     notes: [
-      'It does not listen: run docket claim on the ticket next.',
+      'It does not listen: run stripbay claim on the ticket next.',
       'When none is left, lists the matching tickets that are blocked, in review or doing.',
     ],
   },
   {
     command: 'claim',
-    usage: ['docket claim <id>... [--force] [--timeout <minutes>]'],
+    usage: ['stripbay claim <id>... [--force] [--timeout <minutes>]'],
     about: 'Take the tickets for your session, then listen on them: what the owner does is printed as it comes.',
     notes: [
       'Run it under a monitor (Claude Code: the Monitor tool), each print is a notification. One claim for all',
       'your tickets: to add one, stop it and start it again with them all.',
-      'A ticket new to your session moves to doing and is printed as docket show prints it. A long text comes',
+      'A ticket new to your session moves to doing and is printed as stripbay show prints it. A long text comes',
       'in several notifications, each saying that another follows: nothing is cut, long lines are only folded.',
       'One you already work on is not printed again, and stays where it is when it',
       'waits for the owner (review, blocked) or is closed. When you start listening on it again, its open pull',
@@ -146,24 +146,24 @@ const ENTRIES: HelpEntry[] = [
       'server stops it, this claim with it, and resumes it with them. His answer to a request of yours waits for',
       'the end of your turn for that. A',
       'ticket he hands back with words (comment, Continue, answer) moves to doing for you at once. So does one',
-      'he approves with words (Merge & continue): Docket merges its PRs, his words are your next step.',
-      'A tool call auto mode refused you, when Docket launched your session: the request Docket made of it for',
+      'he approves with words (Merge & continue): Stripbay merges its PRs, his words are your next step.',
+      'A tool call auto mode refused you, when Stripbay launched your session: the request Stripbay made of it for',
       'you is reported, then the verdict of the owner. Allowed, the very same call goes through.',
-      'While Docket has a pull request of an approved ticket to merge, the approval is not reported alone:',
+      'While Stripbay has a pull request of an approved ticket to merge, the approval is not reported alone:',
       'one line tells it with the merge ("STORM-12 approved, PR #214 merged"), or with why the merge is blocked',
       '("STORM-12 approved, PR #214 not merged: conflict"), to fix on the branch and push. An approval the',
       'owner wrote something with is reported at once.',
       'What the server reads on GitHub about the pull requests of a ticket is reported too, once each and whole:',
       'a red CI ("STORM-12: PR #214: CI failed on 4f2a9c1: test") with the end of the log of the failed jobs as',
-      'files, a conflict, a comment, a review with the threads it wrote in, each under the name docket resolve',
+      'files, a conflict, a comment, a review with the threads it wrote in, each under the name stripbay resolve',
       'takes ("[t41] src/chart.ts:12"). The owner sees you repairing a red CI or a blocked merge from the moment',
       'you are told. No other watch is needed.',
       'What to do about an action follows it on "→" lines, said once for the actions of a batch it applies to.',
-      'Example: docket claim STORM-12 STORM-14',
+      'Example: stripbay claim STORM-12 STORM-14',
       '  STORM-12 approved',
-      '      → Accepted. A PR that Docket has to merge comes next, merged or not: wait for it.',
+      '      → Accepted. A PR that Stripbay has to merge comes next, merged or not: wait for it.',
       '  STORM-14 sent back: Keep the old icon',
-      '      → The text is an instruction, and the ticket is yours again, in doing: do it, docket done again.',
+      '      → The text is an instruction, and the ticket is yours again, in doing: do it, stripbay done again.',
       'It ends by itself after 29 minutes, before its monitor does (30 minutes at most), and its last line says',
       'what comes next. "Not over": start the same command again, it remembers what it printed to your session',
       'and repeats nothing but the open requests. The same after a monitor ended it. Any other last line: the',
@@ -176,24 +176,26 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'log',
     usage: [
-      'docket log <id> progress|problem|solution|decision "<title>" [--body <md> | --body-file <path|->]',
-      '           [--attach <path>[::<caption>]]... [--link <url>[::<label>]]...',
+      'stripbay log <id> progress|problem|solution|decision "<title>" [--body <md> | --body-file <path|->]',
+      '             [--attach <path>[::<caption>]]... [--link <url>[::<label>]]...',
     ],
     about: 'Journal a major step, with its evidence.',
     notes: [
-      'Example: docket log STORM-12 problem "Safari ignores the resize event" --attach safari.mov',
+      'Example: stripbay log STORM-12 problem "Safari ignores the resize event" --attach safari.mov',
       'log, blocked, request, done, status and pr are refused on a ticket another running session holds:',
-      'comment instead. docket claim --force takes it over, only if the user asked you to.',
+      'comment instead. stripbay claim --force takes it over, only if the user asked you to.',
     ],
   },
   {
     command: 'blocked',
-    usage: ['docket blocked <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...'],
+    usage: [
+      'stripbay blocked <id> "<question>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
+    ],
     about: 'You cannot go on without the owner: ask him. The ticket moves to blocked until answered.',
     notes: [
-      'The answer comes as his own message (Docket resumes you with it), through your docket claim in a terminal,',
+      'The answer comes as his own message (Stripbay resumes you with it), through your stripbay claim in a terminal,',
       'and the ticket is yours again, in doing.',
-      'A decision only he makes (product, scope, a choice between options) is asked here, never with docket',
+      'A decision only he makes (product, scope, a choice between options) is asked here, never with stripbay',
       'request: he answers it in one place. Work left that does not depend on the answer: do it first, then ask.',
       'A request of yours still open that the question asks again: close it.',
     ],
@@ -201,38 +203,38 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'request',
     usage: [
-      'docket request <id> "<what you need>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
-      'docket request <id> --close <request> ["<what unblocked you>"]',
+      'stripbay request <id> "<what you need>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
+      'stripbay request <id> --close <request> ["<what unblocked you>"]',
     ],
     about: 'Call the owner for one thing only he can do or allow, while you go on with the rest.',
     notes: [
       'A command your sandbox refuses, a secret, an access: the body gives the exact command or step, and what it',
       'unblocks. The ticket keeps its status and stays yours, and shows a raised hand until the request is handled.',
-      'Never a decision or a question, even one that holds back only part of the work: that is docket blocked.',
-      'The owner handles it from the UI: his words come as his own message once your turn is over (Docket resumes',
-      'you with them), his go-ahead. In a terminal your docket claim tells you, which is none: ask for it in your',
-      'session. Or he lets you do it from your session: then close it yourself with --close and its id, as docket',
-      'request printed it, before you act on it. Until then, it is printed again when your docket claim starts and',
-      'after your log, blocked, request and done. docket done hands the ticket over with it still open, for the',
+      'Never a decision or a question, even one that holds back only part of the work: that is stripbay blocked.',
+      'The owner handles it from the UI: his words come as his own message once your turn is over (Stripbay resumes',
+      'you with them), his go-ahead. In a terminal your stripbay claim tells you, which is none: ask for it in your',
+      'session. Or he lets you do it from your session: then close it yourself with --close and its id, as stripbay',
+      'request printed it, before you act on it. Until then, it is printed again when your stripbay claim starts and',
+      'after your log, blocked, request and done. stripbay done hands the ticket over with it still open, for the',
       'owner to handle.',
-      'Example: docket request STORM-12 --close e2041 "Allowed in the session, the bucket is deleted"',
-      'Not for a tool call auto mode refused a session Docket launched: Docket requests it itself, and docket',
+      'Example: stripbay request STORM-12 --close e2041 "Allowed in the session, the bucket is deleted"',
+      'Not for a tool call auto mode refused a session Stripbay launched: Stripbay requests it itself, and stripbay',
       'claim says so.',
     ],
   },
   {
     command: 'done',
     usage: [
-      'docket done <id> "<one-line summary>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
+      'stripbay done <id> "<one-line summary>" [--body <md> | --body-file <path|->] [--attach ...]... [--link ...]...',
       '           [--pr "<title>\\n\\n<description>" | --pr-file <path|->]',
     ],
     about: 'Deliver the work and hand the ticket over with a final summary. It moves to review; the owner sets done.',
     notes: [
       'Run it from your worktree. It pushes the branch you are on and opens its pull request, never as a draft,',
       'then links it to the ticket. --pr is the pull request, written like a commit message, in English: the',
-      'title on the first line (Docket squash-merges under it), then its description.',
+      'title on the first line (Stripbay squash-merges under it), then its description.',
       'A branch that already has its pull request is only pushed: --pr is not needed, and given again it',
-      'replaces the title and the description. One pull request for several tickets: docket done each of them',
+      'replaces the title and the description. One pull request for several tickets: stripbay done each of them',
       'from the same branch.',
       'Refused while changes are uncommitted: commit them, or remove what is not part of the work.',
       'Hand it over whenever the work is ready for the owner to look at: the requests still open go to review with',
@@ -243,38 +245,38 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'pr',
-    usage: ['docket pr <url> <id>... [--remove]'],
-    about: 'Link a GitHub pull request that docket done did not open to the tickets it covers.',
+    usage: ['stripbay pr <url> <id>... [--remove]'],
+    about: 'Link a GitHub pull request that stripbay done did not open to the tickets it covers.',
     notes: [
       'A ticket may have several pull requests (a follow-up after a send back), a pull request several tickets.',
-      'docket show lists them with their state, CI, reviews, conflicts and the review threads still to resolve,',
+      'stripbay show lists them with their state, CI, reviews, conflicts and the review threads still to resolve,',
       'as the server reads them with gh.',
-      'Approving a ticket makes Docket merge its open pull requests (squashed into one commit named after the',
+      'Approving a ticket makes Stripbay merge its open pull requests (squashed into one commit named after the',
       'pull request, branch deleted), each one once all its tickets are approved and its CI is green. Linked',
       'after the approval, it is not merged.',
-      '--remove unlinks it. Example: docket pr https://github.com/acme/storm/pull/214 STORM-12 STORM-14',
+      '--remove unlinks it. Example: stripbay pr https://github.com/acme/storm/pull/214 STORM-12 STORM-14',
     ],
   },
   {
     command: 'resolve',
-    usage: ['docket resolve <thread>... ["<reply>"]'],
+    usage: ['stripbay resolve <thread>... ["<reply>"]'],
     about: 'Answer review threads of a pull request and resolve them on GitHub, once what they ask is dealt with.',
     notes: [
-      '<thread> is the name docket claim and docket show print before each thread to resolve: t41.',
+      '<thread> is the name stripbay claim and stripbay show print before each thread to resolve: t41.',
       'The reply (English, two sentences at most: what you did, or why not) goes to every thread a person',
       'opened, signed "Claude here 👋". A thread opened by an app (Copilot) is resolved without a reply.',
-      'Example: docket resolve t41 t42 "Moved the export out, in 4f2a9c1."',
+      'Example: stripbay resolve t41 t42 "Moved the export out, in 4f2a9c1."',
     ],
   },
   {
     command: 'status',
-    usage: ['docket status <id> <status> [--note <text>]'],
+    usage: ['stripbay status <id> <status> [--note <text>]'],
     about: 'Set the status directly (the note is journaled with the change).',
   },
   {
     command: 'edit',
     usage: [
-      'docket edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
+      'stripbay edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
       '           [--tag <t>]... [--branch <b>] [--start-at "<YYYY-MM-DD HH:MM> [zone]"|none]',
       '           [--waiting "<reason>"|none]',
     ],
@@ -285,13 +287,13 @@ const ENTRIES: HelpEntry[] = [
       "--waiting, for the owner only: a ticket in review or blocked waits on someone else (a colleague's review,",
       'an answer from outside), the reason in one short line. It keeps its status and stops calling for him until',
       '--waiting none, or until its status changes.',
-      "Tags come from the app's list only (docket show prints it). Wrong or missing on your ticket: fix them,",
+      "Tags come from the app's list only (stripbay show prints it). Wrong or missing on your ticket: fix them,",
       'the timeline shows the change.',
     ],
   },
   {
     command: 'comment',
-    usage: ['docket comment <id> "<text>" [--wake]'],
+    usage: ['stripbay comment <id> "<text>" [--wake]'],
     about:
       'Add a comment to the timeline. Open to every session, even on a ticket another one holds: it does not make ' +
       "yours one of the ticket's agents.",
@@ -305,9 +307,9 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'pin',
-    usage: ['docket pin <id> <artifact>...'],
+    usage: ['stripbay pin <id> <artifact>...'],
     about:
-      'Keep artifacts of a ticket on the page of its app, when the owner asks for it: each one by its name, as docket ' +
+      'Keep artifacts of a ticket on the page of its app, when the owner asks for it: each one by its name, as stripbay ' +
       'show prints it (the latest of that name).',
     notes: [
       'Each is copied to <home>/pins/<app>/ and outlives its ticket. Pinning one twice keeps its pin. Only the owner',
@@ -316,27 +318,27 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'move',
-    usage: ['docket move <id> <app>'],
+    usage: ['stripbay move <id> <app>'],
     about: 'Move a ticket created in the wrong app to the right one, as its next ticket there.',
     notes: [
       'Only a ticket nobody worked on yet moves: no agent session, no pull request. Its id changes',
-      '(DOCK-111 becomes STORM-46) and the former one finds nothing anymore. Tags the app lacks are dropped.',
+      '(BAY-111 becomes STORM-46) and the former one finds nothing anymore. Tags the app lacks are dropped.',
     ],
   },
   {
     command: 'rm',
-    usage: ['docket rm <id> --yes'],
+    usage: ['stripbay rm <id> --yes'],
     about: 'Delete a ticket, its timeline and its artifact files.',
   },
   {
     command: 'journal',
     usage: [
-      'docket journal [--problems] [--since <30m|6h|2d|15:40|date>] [--source <source>] [--limit <n>]',
-      'docket journal <entry>',
+      'stripbay journal [--problems] [--since <30m|6h|2d|15:40|date>] [--source <source>] [--limit <n>]',
+      'stripbay journal <entry>',
     ],
-    about: "Print Docket's own journal: what the server does in the background, and the problems it meets.",
+    about: "Print Stripbay's own journal: what the server does in the background, and the problems it meets.",
     notes: [
-      'To debug Docket itself: an update blocked or failed, a pull request not merged, an agent not launched.',
+      'To debug Stripbay itself: an update blocked or failed, a pull request not merged, an agent not launched.',
       'The latest 50 entries, oldest first, each problem with the start of what the tools said. <entry> (2290)',
       'prints one in full. A problem repeated is one entry, counted (x3 since 14:20). Kept 14 days.',
       'Sources: server update prs checkouts agents cleanup notify rewrite backup. The web UI shows it at /journal.',
@@ -344,34 +346,35 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'serve',
-    usage: ['docket serve [--port <n>]'],
-    about: 'Run the web UI and API in the foreground (default port 7878, or $DOCKET_PORT).',
+    usage: ['stripbay serve [--port <n>]'],
+    about: 'Run the web UI and API in the foreground (default port 7878, or $STRIPBAY_PORT).',
     notes: [
-      'Run from a clone of Docket on main, the server follows origin/main by itself: it pulls, installs,',
-      'rebuilds the UI and restarts as the new commits require. DOCKET_SELF_UPDATE=off turns that off.',
-      'The binary of Docket (bun run build:bin) does not update itself.',
+      'Run from a clone of Stripbay on main, the server follows origin/main by itself: it pulls, installs,',
+      'rebuilds the UI and restarts as the new commits require. STRIPBAY_SELF_UPDATE=off turns that off.',
+      'The binary of Stripbay (bun run build:bin) does not update itself.',
     ],
   },
   {
     command: 'open',
-    usage: ['docket open [<id>|<app>]'],
+    usage: ['stripbay open [<id>|<app>]'],
     about:
-      'Open the UI in the window of Docket.app (in the browser until the server built it), starting the server in the background if needed.',
+      'Open the UI in the window of Stripbay.app (in the browser until the server built it), starting the server in the background if needed.',
   },
   {
     command: 'service',
-    usage: ['docket service install|uninstall|status [--label <label>]'],
-    about: 'Open Docket.app at login, in the menu bar, where it keeps the server running (macOS, opt-in).',
+    usage: ['stripbay service install|uninstall|status [--label <label>]'],
+    about: 'Open Stripbay.app at login, in the menu bar, where it keeps the server running (macOS, opt-in).',
     notes: [
-      'install writes ~/Library/LaunchAgents/<label>.plist (default dev.docket.app), which launchd reads at the',
-      'next login, and opens Docket.app in the menu bar now. The app starts the server when none answers, and',
+      'install writes ~/Library/LaunchAgents/<label>.plist (default dev.stripbay.app), which launchd reads at the',
+      'next login, and opens Stripbay.app in the menu bar now. The app starts the server when none answers, and',
       'again if it is gone; quitting it from the menu bar stops the server.',
     ],
   },
   {
     command: 'doctor',
-    usage: ['docket doctor [--json]'],
-    about: 'Check what Docket needs on this machine: git, Claude Code and its login, gh, the skill, docket in PATH.',
+    usage: ['stripbay doctor [--json]'],
+    about:
+      'Check what Stripbay needs on this machine: git, Claude Code and its login, gh, the skill, stripbay in PATH.',
     notes: [
       'Each problem comes with the command that fixes it. Exit code 1 while a blocking one is left.',
       'The server runs the same checks every 10 minutes: its Settings page shows them.',
@@ -379,26 +382,27 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'setup',
-    usage: ['docket setup'],
-    about: 'Install the skill agents read to work with Docket, in ~/.claude/skills/docket, as this Docket has it.',
-    notes: ['A skill folder that is a link (to a clone of Docket) is left as it is.'],
+    usage: ['stripbay setup'],
+    about:
+      'Install the skill agents read to work with Stripbay, in ~/.claude/skills/stripbay, as this Stripbay has it.',
+    notes: ['A skill folder that is a link (to a clone of Stripbay) is left as it is.'],
   },
   {
     command: 'shot',
-    usage: ['docket shot <url> <out.png> [--size <W>x<H>] [--full] [--dark] [--wait <ms>]'],
+    usage: ['stripbay shot <url> <out.png> [--size <W>x<H>] [--full] [--dark] [--wait <ms>]'],
     about: 'Screenshot a web page with a headless browser, to attach it with --attach.',
     notes: [
       'Defaults: 1440x900, light, waits 1000 ms after load for the page to settle.',
       '--full captures the whole page height. <url> may be a local file or host:port.',
-      'Browser: $DOCKET_BROWSER, else Playwright chrome-headless-shell, else Chrome, Chromium, Brave, Edge.',
-      'Example: docket shot localhost:5173/settings after.png --full',
+      'Browser: $STRIPBAY_BROWSER, else Playwright chrome-headless-shell, else Chrome, Chromium, Brave, Edge.',
+      'Example: stripbay shot localhost:5173/settings after.png --full',
     ],
   },
   {
     command: 'clip',
     usage: [
-      'docket clip <url> <out.gif> [--size <W>x<H>] [--selector <css> | --clip <x>,<y>,<w>,<h>] [--duration <ms>]',
-      '            [--fps <n>] [--scale <n>] [--dark | --schemes light|dark|both] [--before <js>] [--wait <ms>]',
+      'stripbay clip <url> <out.gif> [--size <W>x<H>] [--selector <css> | --clip <x>,<y>,<w>,<h>] [--duration <ms>]',
+      '              [--fps <n>] [--scale <n>] [--dark | --schemes light|dark|both] [--before <js>] [--wait <ms>]',
     ],
     about: 'Film the animations of a web page into a looping GIF, to attach it with --attach.',
     notes: [
@@ -408,17 +412,17 @@ const ENTRIES: HelpEntry[] = [
       '--selector frames the element with a margin, --clip a rectangle of the viewport. --schemes both puts light',
       'and dark side by side. --before runs JavaScript in the page to reach the state to film (open a panel, click),',
       'await allowed. A duration that is a multiple of the period of the animation loops without a jump.',
-      'Example: docket clip localhost:5173 spinner.gif --selector .spinner --duration 1200 --schemes both',
+      'Example: stripbay clip localhost:5173 spinner.gif --selector .spinner --duration 1200 --schemes both',
     ],
   },
   {
     command: 'help',
-    usage: ['docket help [command]', 'docket --version'],
+    usage: ['stripbay help [command]', 'stripbay --version'],
     about: 'Print this reference, or the entry of one command. --version: the version, and the commit of a binary.',
   },
 ];
 
-const OUTRO = 'Data: $DOCKET_HOME (default ~/.docket). Web UI: http://localhost:7878/t/<id>.';
+const OUTRO = 'Data: $STRIPBAY_HOME (default ~/.stripbay). Web UI: http://localhost:7878/t/<id>.';
 
 // Commands that changed name, still called by sessions that read the skill before.
 const FORMER_NAMES: Record<string, string> = { ask: 'blocked' };
@@ -437,13 +441,13 @@ export function usageOf(command: string): string {
 function findEntry(command: string): HelpEntry {
   const name = FORMER_NAMES[command] ?? command;
   const entry = ENTRIES.find((candidate) => candidate.command === name);
-  if (!entry) throw new DocketError('invalid', `Unknown command "${command}", run "docket help"`);
+  if (!entry) throw new StripbayError('invalid', `Unknown command "${command}", run "stripbay help"`);
   return entry;
 }
 
 function summaryLines(entry: HelpEntry): string[] {
   return [
     ...entry.usage.map((line) => `  ${line}`),
-    ...[entry.about, ...(entry.notes ?? [])].map((line) => `      ${line}`),
+    ...[entry.about, ...(entry.notes ?? [])].map((line) => `        ${line}`),
   ];
 }

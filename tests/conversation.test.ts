@@ -14,7 +14,7 @@ describe('conversation', () => {
     const dir = transcript('s1', [
       user(
         { origin: { kind: 'human' } },
-        '<command-name>/docket</command-name>\n<command-args>Work on STORM-1</command-args>',
+        '<command-name>/stripbay</command-name>\n<command-args>Work on STORM-1</command-args>',
       ),
       user({ isMeta: true }, [{ type: 'text', text: 'Base directory for this skill: ...' }]),
       { type: 'attachment', attachment: { type: 'skill_listing', content: '...' } },
@@ -42,7 +42,7 @@ describe('conversation', () => {
       'notice',
       'tool',
     ]);
-    expect(entries[0]).toMatchObject({ text: '/docket Work on STORM-1', at: '2026-11-13T10:00:00.000Z' });
+    expect(entries[0]).toMatchObject({ text: '/stripbay Work on STORM-1', at: '2026-11-13T10:00:00.000Z' });
     expect(entries[2]).toMatchObject({ name: 'Bash', summary: 'List files', input: 'ls', error: false });
     expect(entries[2]?.kind === 'tool' && entries[2].output).toEndWith('\n… 500 more characters');
     expect(entries[3]).toMatchObject({ summary: 'src/chart.ts', output: 'No such file', error: true });

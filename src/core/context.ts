@@ -2,7 +2,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { readLiveSessions, type LiveMap } from './live';
 
 // Who performs a write. Agents are Claude Code sessions, identified by CLAUDE_CODE_SESSION_ID.
-export type Caller = UserCaller | AgentCaller | DocketCaller;
+export type Caller = UserCaller | AgentCaller | StripbayCaller;
 
 export interface UserCaller {
   author: 'user';
@@ -16,17 +16,17 @@ export interface AgentCaller {
   name: string | null; // session name shown by Claude Code
 }
 
-// Docket itself, for what the server does on its own schedule.
-export interface DocketCaller {
-  author: 'docket';
+// Stripbay itself, for what the server does on its own schedule.
+export interface StripbayCaller {
+  author: 'stripbay';
 }
 
 export const USER: UserCaller = { author: 'user' };
-export const DOCKET: DocketCaller = { author: 'docket' };
+export const STRIPBAY: StripbayCaller = { author: 'stripbay' };
 
 // Set in the session of the chat (chat.ts): its agent acts for the owner, who asks it from the web UI. What it
 // writes is his, and no ticket takes that session for one of its agents.
-export const FOR_OWNER = 'DOCKET_FOR_OWNER';
+export const FOR_OWNER = 'STRIPBAY_FOR_OWNER';
 
 export function readCaller(live: LiveMap = readLiveSessions(), cwd: string = process.cwd()): Caller {
   const sessionId = process.env.CLAUDE_CODE_SESSION_ID;

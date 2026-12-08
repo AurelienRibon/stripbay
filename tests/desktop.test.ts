@@ -10,21 +10,21 @@ const CAN_BUILD = process.platform === 'darwin' && Bun.which('swiftc') !== null;
 const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
-describe('Docket.app', () => {
-  test("of the owner's Docket goes to ~/Applications, under the identifier his notifications know", () => {
-    expect(appPlace(join(homedir(), '.docket'))).toEqual({
-      bundle: join(homedir(), 'Applications', 'Docket.app'),
-      identifier: 'dev.docket.notifier',
-      name: 'Docket',
+describe('Stripbay.app', () => {
+  test("of the owner's Stripbay goes to ~/Applications, under the identifier his notifications know", () => {
+    expect(appPlace(join(homedir(), '.stripbay'))).toEqual({
+      bundle: join(homedir(), 'Applications', 'Stripbay.app'),
+      identifier: 'dev.stripbay.notifier',
+      name: 'Stripbay',
     });
   });
 
   test('of another home stays inside it, named after it, under an identifier of its own', () => {
-    const home = join(tempDir(), 'docket-preview-dock-7');
+    const home = join(tempDir(), 'stripbay-preview-bay-7');
     const place = appPlace(home);
-    expect(place.bundle).toBe(join(home, 'Docket.app'));
-    expect(place.name).toBe('Docket (docket-preview-dock-7)');
-    expect(place.identifier).toMatch(/^dev\.docket\.notifier\.[0-9a-f]{8}$/);
+    expect(place.bundle).toBe(join(home, 'Stripbay.app'));
+    expect(place.name).toBe('Stripbay (stripbay-preview-bay-7)');
+    expect(place.identifier).toMatch(/^dev\.stripbay\.notifier\.[0-9a-f]{8}$/);
     expect(appPlace(join(tempDir(), 'other')).identifier).not.toBe(place.identifier);
   });
 
@@ -33,15 +33,15 @@ describe('Docket.app', () => {
       url: 'http://localhost:7900',
       command: ['/bin/bun', '--no-env-file', '/repo/src/server/main.ts'],
       directory: '/repo',
-      environment: { DOCKET_HOME: '/data', DOCKET_PORT: '7900' },
+      environment: { STRIPBAY_HOME: '/data', STRIPBAY_PORT: '7900' },
       log: '/data/server.log',
     };
-    const place = { bundle: '/x/Docket.app', identifier: 'dev.docket.notifier', name: 'A & B' };
+    const place = { bundle: '/x/Stripbay.app', identifier: 'dev.stripbay.notifier', name: 'A & B' };
     const plist = infoPlist(place, server, '/data/desktop-app.sha256');
     expect(plist).toContain('<key>url</key>\n      <string>http://localhost:7900</string>');
     expect(plist).toContain('<array>\n        <string>/bin/bun</string>\n        <string>--no-env-file</string>');
-    expect(plist).toContain('<key>DOCKET_PORT</key>\n        <string>7900</string>');
-    expect(plist).toContain('<key>DocketAppStamp</key>\n    <string>/data/desktop-app.sha256</string>');
+    expect(plist).toContain('<key>STRIPBAY_PORT</key>\n        <string>7900</string>');
+    expect(plist).toContain('<key>StripbayAppStamp</key>\n    <string>/data/desktop-app.sha256</string>');
     expect(plist).toContain('<string>A &amp; B</string>');
     expect(plist).toContain('<key>NSMicrophoneUsageDescription</key>');
     expect(plist).toContain('<key>LSUIElement</key>\n    <true/>');
@@ -49,52 +49,52 @@ describe('Docket.app', () => {
 
   test('hosts a server like the one that builds it: its home, its port, its stand-ins for the tools', () => {
     const before = { ...process.env };
-    Object.assign(process.env, { DOCKET_GH: '/demo/gh.ts', CLAUDE_CONFIG_DIR: '/demo/claude', DOCKET_PORT: '1' });
+    Object.assign(process.env, { STRIPBAY_GH: '/demo/gh.ts', CLAUDE_CONFIG_DIR: '/demo/claude', STRIPBAY_PORT: '1' });
     try {
       const server = hostedServer('/data', 7900);
       expect(server.url).toBe('http://localhost:7900');
       expect(server.log).toBe('/data/server.log');
       expect(server.environment).toMatchObject({
         CLAUDE_CONFIG_DIR: '/demo/claude',
-        DOCKET_GH: '/demo/gh.ts',
-        DOCKET_HOME: '/data',
-        DOCKET_PORT: '7900',
+        STRIPBAY_GH: '/demo/gh.ts',
+        STRIPBAY_HOME: '/data',
+        STRIPBAY_PORT: '7900',
       });
       expect(Object.keys(server.environment)).toEqual(Object.keys(server.environment).sort());
-      expect(Object.keys(server.environment).every((name) => /^(DOCKET_|CLAUDE_CONFIG_DIR$)/.test(name))).toBe(true);
+      expect(Object.keys(server.environment).every((name) => /^(STRIPBAY_|CLAUDE_CONFIG_DIR$)/.test(name))).toBe(true);
     } finally {
       for (const name of Object.keys(process.env)) if (!(name in before)) delete process.env[name];
       Object.assign(process.env, before);
     }
   });
 
-  test('is what docket open uses once its executable is there', () => {
+  test('is what stripbay open uses once its executable is there', () => {
     const home = tempDir();
     expect(installedApp(home)).toBeNull();
-    mkdirSync(join(home, 'Docket.app', 'Contents', 'MacOS'), { recursive: true });
+    mkdirSync(join(home, 'Stripbay.app', 'Contents', 'MacOS'), { recursive: true });
     expect(installedApp(home)).toBeNull();
-    writeFileSync(join(home, 'Docket.app', 'Contents', 'MacOS', 'Docket'), '');
-    expect(installedApp(home)).toBe(join(home, 'Docket.app'));
+    writeFileSync(join(home, 'Stripbay.app', 'Contents', 'MacOS', 'Stripbay'), '');
+    expect(installedApp(home)).toBe(join(home, 'Stripbay.app'));
   });
 
   test.skipIf(!CAN_BUILD)(
     'is built once for a port, again for another, and replaces the former notifier',
     async () => {
       const home = tempDir();
-      mkdirSync(join(home, 'notifier', 'Docket.app'), { recursive: true });
+      mkdirSync(join(home, 'notifier', 'Stripbay.app'), { recursive: true });
       const executable = await installDesktopApp(home, 7900);
       try {
-        expect(executable).toBe(join(home, 'Docket.app', 'Contents', 'MacOS', 'Docket'));
-        expect(existsSync(join(home, 'Docket.app', 'Contents', 'Resources', 'AppIcon.icns'))).toBe(true);
+        expect(executable).toBe(join(home, 'Stripbay.app', 'Contents', 'MacOS', 'Stripbay'));
+        expect(existsSync(join(home, 'Stripbay.app', 'Contents', 'Resources', 'AppIcon.icns'))).toBe(true);
         expect(existsSync(join(home, 'notifier'))).toBe(false);
         const built = statSync(executable).mtimeMs;
         await installDesktopApp(home, 7900);
         expect(statSync(executable).mtimeMs).toBe(built);
         await installDesktopApp(home, 7901);
-        expect(await Bun.file(join(home, 'Docket.app', 'Contents', 'Info.plist')).text()).toContain('localhost:7901');
+        expect(await Bun.file(join(home, 'Stripbay.app', 'Contents', 'Info.plist')).text()).toContain('localhost:7901');
         expect(existsSync(appStamp(home))).toBe(true);
       } finally {
-        await run([LSREGISTER, '-u', join(home, 'Docket.app')], home);
+        await run([LSREGISTER, '-u', join(home, 'Stripbay.app')], home);
       }
     },
     60_000,

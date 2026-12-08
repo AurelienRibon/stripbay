@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 import { artifactPath, artifactsByEvent } from './artifacts';
 import { USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { insertEvent } from './events';
 import type { LiveMap } from './live';
 import { ticketSession } from './sessions';
@@ -12,12 +12,12 @@ import type { Ticket } from './types';
 // Forgets a session that does not run anymore, often one launched by mistake: the ticket goes back to how it was
 // before it, with no trace of the session but the owner's own lines. The entries it wrote go with their files,
 // the claim and the branch it gave the ticket too. Its worktree stays on disk, with whatever work it holds.
-// A session Docket launched leaves Claude Code's background list by itself once no ticket knows it (launched.ts).
+// A session Stripbay launched leaves Claude Code's background list by itself once no ticket knows it (launched.ts).
 export function deleteAgent(store: Store, ref: string, sessionId: string, live: LiveMap): Ticket {
   const ticket = getTicket(store, ref);
   const session = ticketSession(store, ticket.id, sessionId, live);
   const name = session.name ?? sessionId;
-  if (session.live) throw new DocketError('conflict', `The session "${name}" is still running: stop it first`);
+  if (session.live) throw new StripbayError('conflict', `The session "${name}" is still running: stop it first`);
   const files = writeTx(store, () => {
     const at = nowIso();
     const files = deleteEntries(store, ticket.id, sessionId);

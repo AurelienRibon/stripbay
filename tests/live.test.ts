@@ -118,7 +118,7 @@ describe('live sessions', () => {
 
   test('read the model and effort of the last answer of the main conversation', () => {
     const dir = tempDir();
-    const cwd = '/Users/me/storm/.claude/worktrees/dock-1';
+    const cwd = '/Users/me/storm/.claude/worktrees/bay-1';
     sessionFile(dir, process.pid, { sessionId: 's1', cwd });
     transcript(dir, cwd, 's1', [
       answer('claude-opus-5-5', 'xhigh'),

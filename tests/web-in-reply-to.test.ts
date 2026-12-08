@@ -43,15 +43,15 @@ describe('what a summary, a question or a request answers', () => {
     expect(ids(events, 4)).toEqual([3]);
   });
 
-  test('what Docket read on a pull request counts when it calls for work, not a merge', () => {
+  test('what Stripbay read on a pull request counts when it calls for work, not a merge', () => {
     const events = [
       agent(1, 'summary'),
-      system(2, 'PR #12: conflict with its base branch', 'docket'),
-      system(3, 'PR #12: CI failed on 4f2a9c1: test', 'docket'),
-      system(4, 'PR #12: review from ada (changes requested): rename it', 'docket'),
-      system(5, 'PR #12 not merged: conflict', 'docket'),
-      system(6, 'PR #12 merged as 4f2a9c1', 'docket'),
-      system(7, 'Rewritten by a language model from the text the agent wrote', 'docket'),
+      system(2, 'PR #12: conflict with its base branch', 'stripbay'),
+      system(3, 'PR #12: CI failed on 4f2a9c1: test', 'stripbay'),
+      system(4, 'PR #12: review from ada (changes requested): rename it', 'stripbay'),
+      system(5, 'PR #12 not merged: conflict', 'stripbay'),
+      system(6, 'PR #12 merged as 4f2a9c1', 'stripbay'),
+      system(7, 'Rewritten by a language model from the text the agent wrote', 'stripbay'),
       agent(8, 'summary'),
     ];
     expect(ids(events, 8)).toEqual([2, 3, 4, 5]);

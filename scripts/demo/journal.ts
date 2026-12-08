@@ -1,8 +1,8 @@
-import { homePath, recordJournal, type JournalNote } from '../../src/core/docket-journal';
+import { homePath, recordJournal, type JournalNote } from '../../src/core/stripbay-journal';
 import type { Store } from '../../src/core/db';
 import { projectDir } from './tickets';
 
-// Docket's own journal over the last day and a half: what the server did in the background, and what went wrong.
+// Stripbay's own journal over the last day and a half: what the server did in the background, and what went wrong.
 
 interface DemoNote extends JournalNote {
   minutesAgo: number;
@@ -40,7 +40,7 @@ const NOTES: DemoNote[] = [
     source: 'backup',
     kind: 'action',
     title: 'Backed up the database',
-    detail: '~/.docket/backups/docket-2026-11-15.db',
+    detail: '~/.stripbay/backups/stripbay-2026-11-15.db',
   },
   {
     minutesAgo: 420,
@@ -98,10 +98,10 @@ const NOTES: DemoNote[] = [
     minutesAgo: 112,
     source: 'agents',
     kind: 'problem',
-    title: 'Agent not launched on DOCK-3',
+    title: 'Agent not launched on BAY-3',
     detail:
-      "git made no worktree for the agent: fatal: a branch named 'dock-3-list-columns' already exists\n\nPreparing worktree (new branch 'dock-3-list-columns')\nfatal: a branch named 'dock-3-list-columns' already exists",
-    ticketId: 'DOCK-3',
+      "git made no worktree for the agent: fatal: a branch named 'bay-3-list-columns' already exists\n\nPreparing worktree (new branch 'bay-3-list-columns')\nfatal: a branch named 'bay-3-list-columns' already exists",
+    ticketId: 'BAY-3',
   },
   {
     minutesAgo: 96,

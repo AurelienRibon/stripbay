@@ -30,7 +30,7 @@ function saveKey(apiKey: string | null): Promise<boolean> {
     <SettingsSection v-else title="Anthropic API key">
       <template #description>
         Haiku names branches with it too, and Sonnet explains the calls auto mode refuses your agents. It stays in
-        Docket's <code>.env</code>, out of the browser.
+        Stripbay's <code>.env</code>, out of the browser.
       </template>
       <div :class="['key', { missing: anthropicKeyMissing }]">
         <p v-if="anthropicKeyMissing" class="nudge"><TriangleAlert />No key yet: new tickets stay as you typed them.</p>

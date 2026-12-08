@@ -1,7 +1,7 @@
 import { eventRef } from '../../../src/core/event-refs';
 import type { EventBrief } from '../../../src/core/types';
 
-// An event has a place of its own on the page of its ticket, /t/DOCK-160#e2838: its entry of the timeline
+// An event has a place of its own on the page of its ticket, /t/BAY-160#e2838: its entry of the timeline
 // carries the reference as its id.
 
 export function eventLocation(event: Pick<EventBrief, 'id' | 'ticketId'>): { path: string; hash: string } {

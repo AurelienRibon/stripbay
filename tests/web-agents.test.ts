@@ -89,7 +89,7 @@ describe('agent order', () => {
 describe('path tail', () => {
   test('keeps a short path whole and the end of a long one', () => {
     expect(pathTail('/Users/me/Dev/storm')).toBe('~/Dev/storm');
-    expect(pathTail('/Users/me/Dev/storm/.claude/worktrees/dock-7')).toBe('…/worktrees/dock-7');
+    expect(pathTail('/Users/me/Dev/storm/.claude/worktrees/bay-7')).toBe('…/worktrees/bay-7');
     expect(pathTail('/tmp')).toBe('/tmp');
   });
 });

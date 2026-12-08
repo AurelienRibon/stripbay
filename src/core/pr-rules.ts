@@ -19,7 +19,7 @@ export interface PrRef {
   number: number;
 }
 
-// How a pull request reads on GitHub: its title names the commit Docket squashes it into.
+// How a pull request reads on GitHub: its title names the commit Stripbay squashes it into.
 export interface PrMessage {
   title: string;
   body: string; // markdown, may be empty
@@ -43,13 +43,13 @@ export interface PrRead {
   feedback: PrFeedback[];
 }
 
-// What Docket does with a pull request whose tickets are all approved.
+// What Stripbay does with a pull request whose tickets are all approved.
 // wait: nothing to fix, it is merged once this passes. blocked: someone has to fix it first.
 // none: merged or closed, nothing left to merge.
 export type MergeVerdict =
   { action: 'merge' } | { action: 'wait'; why: string } | { action: 'blocked'; why: string } | { action: 'none' };
 
-// Why a red CI, or a conflict, keeps Docket from merging a pull request.
+// Why a red CI, or a conflict, keeps Stripbay from merging a pull request.
 export const CI_FAILED = 'CI failed';
 export const CONFLICT = 'conflict';
 
@@ -71,7 +71,7 @@ export function parsePrMessage(text: string): PrMessage | null {
   return title.trim() ? { title: title.trim(), body: rest.join('\n').trim() } : null;
 }
 
-// Docket never forces a merge: a draft, a conflict, a red CI or a reviewer asking for changes stay
+// Stripbay never forces a merge: a draft, a conflict, a red CI or a reviewer asking for changes stay
 // for someone to fix.
 export function mergeVerdict(pr: Pick<PullRequest, 'state' | 'checks' | 'mergeable' | 'review'>): MergeVerdict {
   if (pr.state === 'merged' || pr.state === 'closed') return { action: 'none' };
@@ -85,18 +85,18 @@ export function mergeVerdict(pr: Pick<PullRequest, 'state' | 'checks' | 'mergeab
   return { action: 'merge' };
 }
 
-// Still to be merged, by Docket or by hand.
+// Still to be merged, by Stripbay or by hand.
 export function isUnmerged(pr: { state: PrState }): boolean {
   return pr.state !== 'merged' && pr.state !== 'closed';
 }
 
-// About to change: GitHub has not said whether it conflicts, a conflict is to be resolved, or Docket waits to
+// About to change: GitHub has not said whether it conflicts, a conflict is to be resolved, or Stripbay waits to
 // merge it (`mayMerge`).
 export function isUnsettled(pr: Pick<PullRequest, 'state' | 'mergeable'>, mayMerge: boolean): boolean {
   return isUnmerged(pr) && (mayMerge || pr.mergeable !== 'mergeable');
 }
 
-// The conflict that kept Docket from merging it may be gone: GitHub is checking again, after a push.
+// The conflict that kept Stripbay from merging it may be gone: GitHub is checking again, after a push.
 export function isRecheckingConflict(pr: Pick<PullRequest, 'mergeBlocker' | 'mergeable'>): boolean {
   return pr.mergeBlocker === CONFLICT && pr.mergeable === 'unknown';
 }
@@ -106,7 +106,7 @@ export function isCiRed(pr: Pick<PullRequest, 'state' | 'checks'>): boolean {
   return isUnmerged(pr) && pr.checks === 'failing';
 }
 
-// What an agent fixing the pull request is on: what keeps Docket from merging it, else its red CI.
+// What an agent fixing the pull request is on: what keeps Stripbay from merging it, else its red CI.
 export function whatToFix(pr: Pick<PullRequest, 'mergeBlocker'>): string {
   return pr.mergeBlocker ?? CI_FAILED;
 }
@@ -142,12 +142,12 @@ export function prNews(pr: PrRef, read: PrRead, threads: ReviewThread[]): PrNews
   return [...ci, ...conflict, ...feedback];
 }
 
-// What Docket journals of a pull request: the link its title opens, then what was written, whole.
+// What Stripbay journals of a pull request: the link its title opens, then what was written, whole.
 export function newsBody(news: Pick<PrNews, 'url' | 'text'>): string {
   return news.text ? `${news.url}\n\n${news.text}` : news.url;
 }
 
-// The body of a system event as a link and words: Docket journals a pull request with its link first.
+// The body of a system event as a link and words: Stripbay journals a pull request with its link first.
 export function splitNewsBody(body: string): { url: string | null; text: string } {
   const [first = '', ...rest] = body.trim().split('\n');
   if (!/^https?:\/\/\S+$/.test(first)) return { url: null, text: body.trim() };
@@ -185,7 +185,7 @@ export function wantsReply(thread: PrThread): boolean {
   return thread.comments[0]?.bot === false;
 }
 
-// Docket journals what it did with a pull request, and what it read about it, as system events with these
+// Stripbay journals what it did with a pull request, and what it read about it, as system events with these
 // titles.
 // "PR #12 merged as 4f2a9c1": the commit the merge made, for what comes after it (a deploy, a pull).
 export function mergedTitle(number: number, commit: string | null): string {
@@ -212,7 +212,7 @@ export function parsePrTitle(title: string): PrEventKind | null {
   return /^PR #\d+: (review|comment) from /.test(title) ? 'feedback' : null;
 }
 
-// The number of the pull request an event of Docket is about ("PR #12 merged"), null for any other title.
+// The number of the pull request an event of Stripbay is about ("PR #12 merged"), null for any other title.
 export function parsePrNumber(title: string): number | null {
   const match = /^PR #(\d+)\b/.exec(title);
   return match ? Number(match[1]) : null;

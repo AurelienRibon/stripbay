@@ -1,15 +1,15 @@
 import { readAgentSetting, writeAgentSetting, type AgentSetting } from './agent-setting';
 import type { Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
-import { DocketError } from './errors';
+import { StripbayError } from './errors';
 import { insertEvent } from './events';
 import { dropSchedule } from './pending-agent';
 import { formatStartAt } from './start-time';
 import { changeStatus, getTicket } from './tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket, type TicketSchedule } from './types';
 
-// A ticket may start at a set time: Docket launches its agent then, by itself, as the owner would from the ticket
-// (server/agents.ts). It is to do until then, and `docket next` leaves it. One that leaves todo before its time
+// A ticket may start at a set time: Stripbay launches its agent then, by itself, as the owner would from the ticket
+// (server/agents.ts). It is to do until then, and `stripbay next` leaves it. One that leaves todo before its time
 // loses its schedule (tickets.ts): taken, waiting for the owner or closed, it has nothing left to start.
 
 // Schedules the ticket, or moves its schedule: a ticket of the backlog becomes to do.
@@ -62,12 +62,12 @@ const SCHEDULED_AGENT: AgentSetting = {
 // A ticket still to do, at a time to come.
 function checkSchedulable(ticket: Ticket, startAt: string): void {
   if (ticket.status !== 'todo' && ticket.status !== 'backlog') {
-    throw new DocketError(
+    throw new StripbayError(
       'conflict',
       `${ticket.id} is in ${ticket.status}: only a ticket still to do starts at a set time`,
     );
   }
-  if (Date.parse(startAt) <= Date.now()) throw new DocketError('invalid', `${formatStartAt(startAt)} is past`);
+  if (Date.parse(startAt) <= Date.now()) throw new StripbayError('invalid', `${formatStartAt(startAt)} is past`);
 }
 
 function scheduledTitle({ startAt, agent }: TicketSchedule): string {

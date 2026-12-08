@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import type { Attachment } from '../core/artifacts';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 import { isHttpUrl } from '../core/validate';
 import { usageOf } from './help';
 
@@ -49,14 +49,14 @@ export function parseCommand<T extends ParseArgsOptionsConfig>(args: string[], o
 }
 
 export function expectPositionals(command: string, positionals: string[], min: number, max: number): void {
-  if (positionals.length < min) throw new DocketError('invalid', usageOf(command));
+  if (positionals.length < min) throw new StripbayError('invalid', usageOf(command));
   if (positionals.length <= max) return;
   // Options written after -- end up here, read as plain values.
   const why = positionals.some((value) => /^--?[a-z][\w-]*$/i.test(value))
     ? ' (options after -- are read as plain values: put them before --)'
     : '';
   const extra = positionals.slice(max).map(shellWord).join(' ');
-  throw new DocketError('invalid', `Too many arguments: ${extra}${why}. ${usageOf(command)}`);
+  throw new StripbayError('invalid', `Too many arguments: ${extra}${why}. ${usageOf(command)}`);
 }
 
 // A value as it would be typed in a shell, quoted when needed.
@@ -73,13 +73,13 @@ export function arg(positionals: string[], index: number): string {
 
 export async function readBody(values: { body?: string; 'body-file'?: string }): Promise<string | undefined> {
   if (values.body !== undefined && values['body-file'] !== undefined) {
-    throw new DocketError('invalid', 'Use either --body or --body-file, not both');
+    throw new StripbayError('invalid', 'Use either --body or --body-file, not both');
   }
   const file = values['body-file'] ?? (values.body === '-' ? '-' : undefined);
   if (file === undefined) return values.body;
   if (file === '-') return Bun.stdin.text();
   const source = Bun.file(resolve(file));
-  if (!(await source.exists())) throw new DocketError('invalid', `Cannot read --body-file ${file}`);
+  if (!(await source.exists())) throw new StripbayError('invalid', `Cannot read --body-file ${file}`);
   return source.text();
 }
 
@@ -121,7 +121,7 @@ function unknownOption(error: unknown, args: string[], options: ParseArgsOptions
     (value) => value.startsWith('-') && value !== '-' && !optionOf(value, options),
   );
   if (token === undefined) return null;
-  if (/^--?[a-z][\w-]*(=|$)/i.test(token)) return new DocketError('invalid', `Unknown option "${token}"`);
+  if (/^--?[a-z][\w-]*(=|$)/i.test(token)) return new StripbayError('invalid', `Unknown option "${token}"`);
   return new DashValue(token, valuesLast(args, options));
 }
 

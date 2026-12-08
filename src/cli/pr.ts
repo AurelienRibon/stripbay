@@ -6,7 +6,7 @@ import { linkPr, requirePrRef, unlinkPr } from '../core/prs';
 import { getTicket } from '../core/tickets';
 import { arg, expectPositionals, parseCommand } from './args';
 
-// docket pr <url> <id>... [--remove]: links a pull request to the tickets it covers.
+// stripbay pr <url> <id>... [--remove]: links a pull request to the tickets it covers.
 export function pr(args: string[]): string {
   const { values, positionals } = parseCommand(args, { remove: { type: 'boolean' } });
   expectPositionals('pr', positionals, 2, Infinity);

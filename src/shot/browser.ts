@@ -1,11 +1,11 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { DocketError } from '../core/errors';
+import { StripbayError } from '../core/errors';
 
 // Where to look for a Chromium-based browser able to run headless.
 export interface BrowserSearch {
-  override: string | undefined; // $DOCKET_BROWSER
+  override: string | undefined; // $STRIPBAY_BROWSER
   playwrightCache: string;
   applications: string;
 }
@@ -17,11 +17,11 @@ const APP_BINARIES = [
   'Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
 ];
 
-// First match wins: $DOCKET_BROWSER, the newest Playwright headless shell, then the installed browsers.
+// First match wins: $STRIPBAY_BROWSER, the newest Playwright headless shell, then the installed browsers.
 export function findBrowser(search: BrowserSearch = defaultSearch()): string {
   if (search.override) {
     if (existsSync(search.override)) return search.override;
-    throw new DocketError('invalid', `DOCKET_BROWSER points to a missing file: ${search.override}`);
+    throw new StripbayError('invalid', `STRIPBAY_BROWSER points to a missing file: ${search.override}`);
   }
   const candidates = [
     newestHeadlessShell(search.playwrightCache),
@@ -29,15 +29,15 @@ export function findBrowser(search: BrowserSearch = defaultSearch()): string {
   ];
   const found = candidates.find((path) => path !== null && existsSync(path));
   if (found) return found;
-  throw new DocketError(
+  throw new StripbayError(
     'not_found',
-    'No browser found: install Google Chrome, run "bunx playwright install chromium-headless-shell", or set DOCKET_BROWSER',
+    'No browser found: install Google Chrome, run "bunx playwright install chromium-headless-shell", or set STRIPBAY_BROWSER',
   );
 }
 
 function defaultSearch(): BrowserSearch {
   return {
-    override: process.env.DOCKET_BROWSER || undefined,
+    override: process.env.STRIPBAY_BROWSER || undefined,
     playwrightCache: join(homedir(), 'Library/Caches/ms-playwright'),
     applications: '/Applications',
   };
