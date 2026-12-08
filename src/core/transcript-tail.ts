@@ -9,7 +9,11 @@ const MAX_WINDOW = 4 * 1024 * 1024;
 // Claude Code files a transcript under the folder the session runs in, every character but letters and
 // digits turned into a dash.
 export function transcriptPath(projectsDir: string, sessionId: string, cwd: string): string {
-  return join(projectsDir, cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
+  return join(transcriptsFolder(projectsDir, cwd), `${sessionId}.jsonl`);
+}
+
+export function transcriptsFolder(projectsDir: string, cwd: string): string {
+  return join(projectsDir, cwd.replace(/[^a-zA-Z0-9]/g, '-'));
 }
 
 // What `pick` makes of the last line it picks one from, going up from the end of the transcript. Null when it

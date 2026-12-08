@@ -34,6 +34,11 @@ export function ticketConversation(store: Store, ref: string, sessionId: string)
 export function readConversation(sessionId: string, dir: string = claudeProjectsDir()): ConversationEntry[] {
   const path = transcriptPath(sessionId, dir);
   if (!path) throw new DocketError('not_found', `Claude Code keeps no transcript of the session ${sessionId}`);
+  return conversationAt(path);
+}
+
+// The conversation of the transcript at that path, when the folder it is in is known.
+export function conversationAt(path: string): ConversationEntry[] {
   return entriesOf(readFileSync(path, 'utf8').split('\n'));
 }
 

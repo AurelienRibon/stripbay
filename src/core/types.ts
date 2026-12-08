@@ -498,10 +498,20 @@ export interface ChatPrompt {
 // it comes whole, then step by step, from GET /api/chat/stream.
 export interface ChatState {
   enabled: boolean; // false when this server runs no agent
+  sessionId: string | null; // the conversation shown, that the next message continues. Null: it opens a new one
   entries: ChatEntry[];
   busy: boolean; // the agent works on a turn
   error: string | null; // what its last turn failed on, until the next message
   agent: AgentLaunch; // what the next turn runs on
+}
+
+// A conversation of the chat, as GET /api/chat/conversations lists them to be picked up again.
+export interface ChatConversation {
+  sessionId: string;
+  text: string; // the start of the owner's first message
+  about: string | null; // what he had on screen as he wrote it, as on ChatPrompt
+  pages: string[]; // what he had on screen at each of its messages, each once
+  lastAt: string; // its last message, the end of its last turn, or when he picked it up again
 }
 
 // What GET /api/chat/stream sends of the turn the agent works on, as server-sent `data:` lines.
