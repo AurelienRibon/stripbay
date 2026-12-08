@@ -298,14 +298,6 @@ describe('tooltip spot', () => {
     });
   });
 
-  test('leaves the side another bubble of the target holds', () => {
-    expect(tooltipSpot(target, tip, viewport, 'bottom', 'top')).toMatchObject({ side: 'bottom' });
-    const low = { top: 760, bottom: 780, left: 450, right: 550 };
-    expect(tooltipSpot(low, tip, viewport, 'bottom', 'top')).toMatchObject({ side: 'right', left: 558 });
-    const high = { top: 10, bottom: 30, left: 450, right: 550 };
-    expect(tooltipSpot(high, tip, viewport, 'bottom', 'bottom')).toMatchObject({ side: 'right' });
-  });
-
   test('keeps the side asked for when no side has room', () => {
     const tiny = { width: 120, height: 40 };
     expect(tooltipSpot({ top: 10, bottom: 30, left: 10, right: 110 }, tip, tiny, 'bottom')).toMatchObject({

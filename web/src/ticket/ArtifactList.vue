@@ -1,19 +1,17 @@
 <script setup lang="ts">
-import { Download, ExternalLink, FileCode2, FileText, Link2 } from 'lucide-vue-next';
+import { Download, FileCode2, FileText, Link2 } from 'lucide-vue-next';
 import { computed, reactive } from 'vue';
 import { opensInTab } from '../../../src/core/artifact-rules';
 import type { Artifact } from '../../../src/core/types';
-import { artifactFile, vFinderTip } from '../composables/finderTip';
-import { prTipOf } from '../composables/prTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname, injectNonBreakingSpaces } from '../lib/format';
-import PinToggle from '../pins/PinToggle.vue';
+import PinnedMark from '../pins/PinnedMark.vue';
+import { artifactTip } from './artifactTip';
 
 // The evidence attached to one journal entry, rendered where it belongs: pictures to look at,
-// videos to play, reports to open, files to show in a tab or download, links to follow (a pull request tells more on
-// hover).
-// Each one pins to the page of the app: its pin shows once pinned, and on hover before. Each file shows in the Finder
-// from the bubble under it on hover.
+// videos to play, reports to open, files to show in a tab or download, links to follow.
+// A click opens each one; its tooltip says what it is and holds the rest: open in a new tab, pin to the page of the
+// app, show in the Finder. A pin marks those pinned.
 const props = defineProps<{ artifacts: Artifact[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
@@ -45,33 +43,33 @@ function downloads(item: Artifact): boolean {
 <template>
   <div class="artifacts">
     <div v-if="images.length" class="images">
-      <figure
-        v-for="image in images"
-        :key="image.id"
-        class="image"
-        :style="widthStyle(image)"
-        v-tooltip="image.caption || `Open ${image.name}`"
-        v-finder-tip="artifactFile(image)"
-      >
-        <div class="framed">
+      <figure v-for="image in images" :key="image.id" class="image" :style="widthStyle(image)">
+        <div class="framed" v-tooltip.interactive="artifactTip(image, () => emit('media', image))">
           <button type="button" class="frame" @click="emit('media', image)">
             <img :src="image.url" :alt="image.caption || image.name" loading="lazy" @load="measure(image, $event)" />
           </button>
-          <PinToggle :artifact="image" class="corner" />
+          <PinnedMark v-if="image.pinId !== null" framed class="corner" />
         </div>
         <figcaption v-if="image.caption">{{ injectNonBreakingSpaces(image.caption) }}</figcaption>
       </figure>
     </div>
 
-    <figure v-for="video in videos" :key="video.id" v-finder-tip="artifactFile(video)" class="video">
-      <div class="framed">
+    <figure v-for="video in videos" :key="video.id" class="video">
+      <div class="framed" v-tooltip.interactive="artifactTip(video, () => emit('media', video))">
         <video :src="video.url" controls preload="metadata" playsinline />
-        <PinToggle :artifact="video" class="corner" />
+        <PinnedMark v-if="video.pinId !== null" framed class="corner" />
       </div>
       <figcaption v-if="video.caption">{{ injectNonBreakingSpaces(video.caption) }}</figcaption>
     </figure>
 
-    <div v-for="report in reports" :key="report.id" v-finder-tip="artifactFile(report)" class="report">
+    <button
+      v-for="report in reports"
+      :key="report.id"
+      type="button"
+      class="report"
+      v-tooltip.interactive="artifactTip(report, () => emit('report', report))"
+      @click="emit('report', report)"
+    >
       <span class="report-icon"><FileCode2 /></span>
       <span class="report-text">
         <span class="report-name truncate">{{ report.caption || report.name }}</span>
@@ -79,19 +77,8 @@ function downloads(item: Artifact): boolean {
           HTML report<template v-if="report.size">, {{ formatBytes(report.size) }}</template>
         </span>
       </span>
-      <PinToggle :artifact="report" class="btn btn-sm btn-ghost btn-icon report-pin" />
-      <button type="button" class="btn btn-sm" @click="emit('report', report)">Open</button>
-      <a
-        :href="report.url"
-        target="_blank"
-        rel="noopener"
-        class="btn btn-sm btn-ghost btn-icon"
-        v-tooltip="'Open in a new tab'"
-        aria-label="Open in a new tab"
-      >
-        <ExternalLink />
-      </a>
-    </div>
+      <PinnedMark v-if="report.pinId !== null" />
+    </button>
 
     <ul v-if="others.length" class="others">
       <li v-for="item in others" :key="item.id">
@@ -101,8 +88,7 @@ function downloads(item: Artifact): boolean {
           rel="noopener noreferrer"
           :download="downloads(item) ? item.name : undefined"
           class="other"
-          v-tooltip="item.kind === 'link' ? prTipOf(item.url) : undefined"
-          v-finder-tip="artifactFile(item)"
+          v-tooltip.interactive="artifactTip(item)"
         >
           <Link2 v-if="item.kind === 'link'" />
           <Download v-else-if="downloads(item)" />
@@ -111,8 +97,8 @@ function downloads(item: Artifact): boolean {
           <span class="other-meta">{{
             item.kind === 'link' ? hostname(item.url) : item.size !== null ? formatBytes(item.size) : ''
           }}</span>
+          <PinnedMark v-if="item.pinId !== null" />
         </a>
-        <PinToggle :artifact="item" class="btn btn-sm btn-ghost btn-icon other-pin" />
       </li>
     </ul>
   </div>
@@ -146,53 +132,17 @@ figcaption {
   max-width: 320px;
 }
 
-/* The pin of a picture or a video, in its corner: shown on hover, and for good once pinned. */
+/* A picture or a video: its tooltip on it rather than on its caption, its pin in its corner once pinned. */
 .framed {
   position: relative;
   width: fit-content;
   max-width: 100%;
 }
 
-.artifacts :deep(.corner) {
+.corner {
   position: absolute;
   top: 6px;
   right: 6px;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-}
-
-.artifacts :deep(.corner svg) {
-  width: 13px;
-  height: 13px;
-}
-
-.artifacts :deep(.corner:not(.pinned)) {
-  color: var(--ink-2);
-}
-
-.artifacts :deep(.corner:not(.pinned):hover) {
-  color: var(--ink);
-}
-
-.artifacts :deep(.corner:not(.pinned)),
-.artifacts :deep(.other-pin:not(.pinned)) {
-  opacity: 0;
-  transition: opacity 150ms var(--ease-out);
-}
-
-.framed:hover :deep(.corner),
-.artifacts :deep(.corner:focus-visible),
-.others li:hover :deep(.other-pin),
-.artifacts :deep(.other-pin:focus-visible) {
-  opacity: 1;
 }
 
 .image figcaption {
@@ -239,12 +189,25 @@ figcaption {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
   max-width: 560px;
-  padding: 10px 10px 10px 12px;
+  padding: 10px 14px 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+
+.report:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-md);
 }
 
 .report-icon {

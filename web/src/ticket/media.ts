@@ -1,5 +1,4 @@
-import type { Artifact, TicketEvent } from '../../../src/core/types';
-import { artifactFile } from '../composables/finderTip';
+import type { Artifact, Pin, TicketEvent } from '../../../src/core/types';
 import type { StoredFile } from '../lib/api';
 import { KIND_META } from '../lib/meta';
 
@@ -30,6 +29,15 @@ export function artifactNames(events: TicketEvent[]): string[] {
 
 export function isMedia(artifact: Pick<Artifact, 'kind'>): boolean {
   return artifact.kind === 'image' || artifact.kind === 'video';
+}
+
+// The file Docket keeps of an artifact or a pin: a link has none.
+export function artifactFile(artifact: Pick<Artifact, 'id' | 'kind'>): StoredFile | null {
+  return artifact.kind === 'link' ? null : { artifact: artifact.id };
+}
+
+export function pinFile(pin: Pick<Pin, 'id' | 'kind'>): StoredFile | null {
+  return pin.kind === 'link' ? null : { pin: pin.id };
 }
 
 export function viewerItem({ artifact, event }: MediaItem): ViewerItem {
