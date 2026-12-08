@@ -19,6 +19,7 @@ export interface CdpResults {
   'Page.navigate': { frameId: string; errorText?: string };
   'Page.getLayoutMetrics': { cssContentSize: { width: number; height: number } };
   'Page.captureScreenshot': { data: string };
+  'Emulation.setFocusEmulationEnabled': object;
   'Emulation.setDeviceMetricsOverride': object;
   'Emulation.setEmulatedMedia': object;
   'Runtime.evaluate': {
@@ -88,6 +89,7 @@ export async function withHeadlessPage<T>(
 // its first frames).
 export async function loadPage(page: HeadlessPage, load: PageLoad): Promise<void> {
   await page.send('Page.enable');
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true }); // a hidden page draws no frames
   await page.send('Emulation.setDeviceMetricsOverride', {
     width: load.width,
     height: load.height,

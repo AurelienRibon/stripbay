@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { evaluate, type HeadlessPage } from './page';
 
-// The box of an element over the whole clip (it may move or grow), in CSS pixels of the viewport, and how far the
-// page is scrolled.
+// The box of an element over the whole clip (it may move or grow), in CSS pixels of the viewport.
 export type ElementBox = z.infer<typeof ElementBoxSchema>;
 
 const ElementBoxSchema = z.object({
@@ -10,15 +9,38 @@ const ElementBoxSchema = z.object({
   top: z.number(),
   right: z.number(),
   bottom: z.number(),
-  scrollX: z.number(),
-  scrollY: z.number(),
 });
 
 // Takes the running animations of the page out of real time (CSS animations and transitions, Web Animations) to
 // play them by hand: each from its start, at the time of the clip it shows up at. Those not running (finished,
 // paused by the page) stay as they are. Motion driven by timers or requestAnimationFrame keeps real time.
+//
+// Chrome draws a frame only while something runs, and a seek of a paused animation is not enough: a capture
+// would wait for that frame forever. So one animation keeps running, on a pixel too faint to change any color
+// (Chrome does not run the animations of what cannot be seen: off screen, hidden, transparent). An element of its
+// own kind, styled !important, so that no rule of the page hides it.
+const KEEPER_STYLE = [
+  'display: block',
+  'position: fixed',
+  'left: 0',
+  'top: 0',
+  'z-index: 2147483647',
+  'width: 1px',
+  'height: 1px',
+  'margin: 0',
+  'background: #000',
+  'visibility: visible',
+  'pointer-events: none',
+]
+  .map((rule) => `${rule} !important`)
+  .join('; ');
+
 const PLAYER = `window.__docketClip = (() => {
-  const starts = new Map(); // animation: time of the clip it started at, null when left as it is
+  const keeper = document.createElement('docket-clip-keeper');
+  keeper.style.cssText = ${JSON.stringify(KEEPER_STYLE)};
+  document.documentElement.append(keeper);
+  const keep = keeper.animate([{ opacity: 0.001 }, { opacity: 0.0015 }], { duration: 1000, iterations: Infinity });
+  const starts = new Map([[keep, null]]); // animation: time of the clip it started at, null when left as it is
   function seek(time) {
     for (const animation of document.getAnimations()) {
       if (!starts.has(animation)) {
@@ -44,7 +66,7 @@ const PLAYER = `window.__docketClip = (() => {
       bottom = Math.max(bottom, box.bottom);
     }
     seek(times[0]);
-    return { left, top, right, bottom, scrollX, scrollY };
+    return { left, top, right, bottom };
   }
   return { seek, measure };
 })();`;

@@ -76,7 +76,7 @@ function clearUnchanged(pixels: Uint8Array, rgba: Uint8Array, previous: Uint8Arr
   for (let i = 0; i < pixels.length; i++) if (now[i] === before[i]) pixels[i] = transparentIndex;
 }
 
-// GIF delays are in hundredths of a second: rounded on the running total, so 30 fps plays 3, 3, 4 and keeps time.
+// GIF delays are in hundredths of a second: rounded on the running total, so 30 fps plays 3, 4, 3 and keeps time.
 function frameDelayMs(index: number, fps: number): number {
   const at = (frame: number) => Math.round((frame * 100) / fps);
   return (at(index + 1) - at(index)) * 10;
