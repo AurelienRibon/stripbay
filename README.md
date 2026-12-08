@@ -66,10 +66,15 @@ stripbay doctor     # what else the machine needs: Claude Code, gh
 | `stripbay serve [--port n]`                                        | Run the web UI and API (port 7878 or `$STRIPBAY_PORT`)  |
 | `stripbay open [<id>\|<app>]`                                      | Open the UI in Stripbay.app, starting the server if off |
 | `stripbay shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser           |
+| `stripbay clip <url> <out.gif> [--selector <s>] [--schemes both]`  | Film the animations of a web page into a looping GIF    |
 | `stripbay service install\|uninstall\|status [--label <l>]`        | Open Stripbay.app at login, in the menu bar (opt-in)    |
 | `stripbay doctor [--json]`                                         | Check what Stripbay needs, each problem with its fix    |
 
-`stripbay shot` uses `$STRIPBAY_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
+`stripbay clip` freezes the animations of the page (CSS animations and transitions, Web Animations) and plays them
+frame by frame, so the GIF is smooth whatever the capture speed. `--before <js>` reaches the state to film,
+`--schemes both` puts light and dark side by side. The GIF is encoded in JavaScript, no ffmpeg needed.
+
+`stripbay shot` and `stripbay clip` use `$STRIPBAY_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
 (`bunx playwright install chromium-headless-shell`), else Chrome, Chromium, Brave or Edge from `/Applications`. Full
 browser builds can hang in headless mode on some macOS versions: the headless shell is the reliable choice, and a run
 that hangs is killed after 20 seconds.

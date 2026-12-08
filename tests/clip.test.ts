@@ -1,0 +1,178 @@
+import { describe, expect, test } from 'bun:test';
+import { readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { GifReader } from 'omggif';
+import { findBrowser } from '../src/shot/browser';
+import { encodeGif } from '../src/shot/gif';
+import { runCli, tempDir } from './helpers';
+
+const RED = [255, 0, 0, 255];
+const WHITE = [255, 255, 255, 255];
+
+describe('GIF encoding', () => {
+  test('loops, keeps time at 30 fps, and decodes back to the frames', () => {
+    const frames = [0, 1, 2].map((x) => strip(8, 2, x)); // a red square moving one pixel per frame
+    const gif = new GifReader(encodeGif({ width: 8, height: 2, count: 3, frame: (i) => at(frames, i).slice() }, 30));
+    expect(gif.loopCount()).toBe(0);
+    expect([0, 1, 2].map((i) => gif.frameInfo(i).delay)).toEqual([3, 4, 3]);
+    expect(gif.frameInfo(0).transparent_index).toBeNull();
+    expect(gif.frameInfo(1).transparent_index).toBe(2); // after the two colors of the palette
+    expect(playedFrames(gif)).toEqual(frames);
+  });
+});
+
+describe('stripbay clip arguments', () => {
+  test.each([
+    [['clip', 'a', 'out.png'], 'stripbay clip writes a GIF: name it .gif, not "out.png"'],
+    [['clip', 'a', 'b.gif', '--fps', '60'], 'Invalid --fps "60", expected a whole number from 1 to 50'],
+    [['clip', 'a', 'b.gif', '--clip', '1,2,3'], 'Invalid --clip "1,2,3", expected x,y,width,height in CSS pixels'],
+    [['clip', 'a', 'b.gif', '--clip', '0,0,9,9', '--selector', 'p'], 'Use either --selector or --clip, not both'],
+    [['clip', 'a', 'b.gif', '--dark', '--schemes', 'both'], 'Use either --dark or --schemes, not both'],
+    [['clip', 'a', 'b.gif', '--schemes', 'dim'], 'Invalid --schemes "dim", expected light, dark or both'],
+  ])('%p fails before starting a browser', async (args, error) => {
+    const result = await runCli(tempDir(), args);
+    expect(result).toMatchObject({ code: 1, stdout: '', stderr: `stripbay: ${error}\n` });
+  });
+});
+
+describe.skipIf(!hasBrowser())('stripbay clip', () => {
+  test.concurrent(
+    'plays the animations frame by frame, whatever the capture speed',
+    async () => {
+      const page = `<style>body { margin: 0; background: #fff }
+      div { width: 20px; height: 20px; background: #f00; animation: move 1s linear infinite }
+      @keyframes move { to { transform: translateX(200px) } }</style><div></div>`;
+      await withPage(page, async (url, dir) => {
+        const args = ['--size', '300x40', '--duration', '1000', '--fps', '10', '--scale', '1', '--wait', '0'];
+        const result = await runCli(dir, ['clip', url, 'move.gif', ...args]);
+        expect(result.stdout).toStartWith(`Saved ${join(dir, 'move.gif')} (300x40, 10 frames, `);
+        const gif = new GifReader(readFileSync(join(dir, 'move.gif')));
+        const lefts = playedFrames(gif).map((frame) => firstRed(frame, gif.width, 10));
+        expect(lefts).toEqual([0, 20, 40, 60, 80, 100, 120, 140, 160, 180]);
+      });
+    },
+    60_000,
+  );
+
+  test.concurrent(
+    'frames an element over its whole motion, after the before script, light and dark side by side',
+    async () => {
+      // 20px at (100, 50), twice as big at 1s: 40px from (90, 40), then 24px of margin, at scale 2.
+      const page = `<style>body { margin: 0; background: #fff } div { display: none }
+      div.shown { display: block; position: absolute; left: 100px; top: 50px; width: 20px; height: 20px;
+        background: #f00; animation: grow 2s linear infinite }
+      @keyframes grow { 50% { scale: 2 } }
+      @media (prefers-color-scheme: dark) { body { background: #000 } }</style><div></div>`;
+      await withPage(page, async (url, dir) => {
+        const before = "document.querySelector('div').classList.add('shown')";
+        const args = ['--size', '200x120', '--selector', 'div', '--before', before, '--duration', '2000'];
+        const result = await runCli(dir, ['clip', url, 'grow.gif', ...args, '--fps', '10', '--schemes', 'both']);
+        expect(result.stdout).toStartWith(`Saved ${join(dir, 'grow.gif')} (352x176, 20 frames, `);
+        const [first] = playedFrames(new GifReader(readFileSync(join(dir, 'grow.gif'))));
+        expect([pixel(first, 352, 4, 4), pixel(first, 352, 180, 4)]).toEqual([WHITE, [0, 0, 0, 255]]);
+      });
+    },
+    60_000,
+  );
+
+  test.concurrent(
+    'scrolls the element into view, in each scheme',
+    async () => {
+      // Below the fold: scrolled up to the bottom of the viewport, at (100, 100), 24px into the area.
+      const page = `<style>body { margin: 0; height: 2000px; background: #fff }
+      div { position: absolute; left: 100px; top: 600px; width: 20px; height: 20px; background: #f00 }
+      @media (prefers-color-scheme: dark) { body { background: #000 } }</style><div></div>`;
+      await withPage(page, async (url, dir) => {
+        const args = [
+          '--size',
+          '200x120',
+          '--selector',
+          'div',
+          '--schemes',
+          'both',
+          '--duration',
+          '40',
+          '--scale',
+          '1',
+        ];
+        const result = await runCli(dir, ['clip', url, 'below.gif', ...args, '--wait', '0']);
+        expect(result.stdout).toStartWith(`Saved ${join(dir, 'below.gif')} (136x44, 1 frame, `);
+        const [first] = playedFrames(new GifReader(readFileSync(join(dir, 'below.gif'))));
+        expect([pixel(first, 136, 30, 30), pixel(first, 136, 68 + 30, 30)]).toEqual([RED, RED]);
+      });
+    },
+    30_000,
+  );
+
+  test.concurrent(
+    'fails on one line when no element matches the selector',
+    async () => {
+      await withPage('<p>Nothing to film</p>', async (url, dir) => {
+        const result = await runCli(dir, ['clip', url, 'x.gif', '--selector', '.spinner', '--wait', '0']);
+        expect(result).toMatchObject({
+          code: 1,
+          stdout: '',
+          stderr: 'stripbay: No element matches --selector .spinner\n',
+        });
+      });
+    },
+    30_000,
+  );
+});
+
+// width x height of white, with a red square of height x height from x.
+function strip(width: number, height: number, x: number): Uint8Array {
+  const rgba = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const column = i % width;
+    rgba.set(column >= x && column < x + height ? RED : WHITE, i * 4);
+  }
+  return rgba;
+}
+
+// Each frame as a viewer shows it: drawn over the ones before, its transparent pixels left as they were.
+function playedFrames(gif: GifReader): Uint8Array[] {
+  const canvas = new Uint8Array(gif.width * gif.height * 4);
+  return Array.from({ length: gif.numFrames() }, (_, index) => {
+    gif.decodeAndBlitFrameRGBA(index, canvas);
+    return canvas.slice();
+  });
+}
+
+function firstRed(rgba: Uint8Array, width: number, y: number): number {
+  for (let x = 0; x < width; x++) {
+    const [red, green] = pixel(rgba, width, x, y);
+    if (Number(red) > 200 && Number(green) < 60) return x;
+  }
+  return -1;
+}
+
+function pixel(rgba: Uint8Array | undefined, width: number, x: number, y: number): number[] {
+  const offset = (y * width + x) * 4;
+  return Array.from(rgba?.subarray(offset, offset + 4) ?? []);
+}
+
+function at<T>(list: T[], index: number): T {
+  const item = list[index];
+  if (item === undefined) throw new Error(`No item ${index}`);
+  return item;
+}
+
+async function withPage(page: string, test: (url: string, dir: string) => Promise<void>): Promise<void> {
+  const headers = { 'Content-Type': 'text/html' };
+  const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response(page, { headers }) });
+  try {
+    await test(`127.0.0.1:${server.port}/`, realpathSync(tempDir()));
+  } finally {
+    await server.stop(true);
+  }
+}
+
+function hasBrowser(): boolean {
+  try {
+    findBrowser();
+    return true;
+  } catch {
+    return false;
+  }
+}
