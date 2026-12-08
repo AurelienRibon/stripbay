@@ -15,6 +15,7 @@ import { NO_LONGER_WAITING, waitingSince } from './waiting';
 
 const GESTURE_MS = 10_000;
 const WORDS_MAX = 280;
+const EVENTS_READ = 500; // at a time
 
 // Newest first.
 export function listOwnerMoves(store: Store, app: string, limit: number): OwnerMove[] {
@@ -98,14 +99,20 @@ function lastGestures(store: Store, app: string, limit: number): Gesture[] {
   return [...gestures.values()];
 }
 
-function ownerEvents(store: Store, app: string): IterableIterator<OwnerEventRow> {
-  return store.db
-    .query<OwnerEventRow, [string]>(
-      `SELECT e.id, e.ticket_id, e.kind, e.title, e.body, e.created_at, t.title AS ticket_title, t.status
-       FROM events e JOIN tickets t ON t.id = e.ticket_id
-       WHERE t.app = ? AND e.author = 'user' ORDER BY e.id DESC`,
-    )
-    .iterate(app);
+// Page by page: the moves asked for seldom need more than the first.
+function* ownerEvents(store: Store, app: string): Generator<OwnerEventRow> {
+  const page = store.db.query<OwnerEventRow, [string, number, number]>(
+    `SELECT e.id, e.ticket_id, e.kind, e.title, e.body, e.created_at, t.title AS ticket_title, t.status
+     FROM events e JOIN tickets t ON t.id = e.ticket_id
+     WHERE t.app = ? AND e.author = 'user' AND e.id < ? ORDER BY e.id DESC LIMIT ?`,
+  );
+  for (let before = Number.MAX_SAFE_INTEGER; ;) {
+    const rows = page.all(app, before, EVENTS_READ);
+    yield* rows;
+    const last = rows.at(-1);
+    if (!last || rows.length < EVENTS_READ) return;
+    before = last.id;
+  }
 }
 
 function gestureMove({ rows }: Gesture): OwnerMove {

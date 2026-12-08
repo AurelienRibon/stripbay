@@ -19,6 +19,7 @@ import type {
   LiveSession,
   NewApp,
   NewTicket,
+  OwnerMove,
   Pin,
   PrBrief,
   RequestVerdict,
@@ -163,6 +164,11 @@ export function fetchAppBriefs(key: string): Promise<TicketBrief[]> {
 // The artifacts kept on the page of the app, the latest first.
 export function fetchPins(key: string): Promise<Pin[]> {
   return request('GET', `/api/apps/${encodeURIComponent(key)}/pins`);
+}
+
+// What the owner last did on the tickets of the app, the last one first: one move per ticket.
+export function fetchOwnerMoves(key: string): Promise<OwnerMove[]> {
+  return request('GET', `/api/apps/${encodeURIComponent(key)}/moves`);
 }
 
 // Copies the artifact to the page of its app, or returns its pin when it has one.
@@ -356,11 +362,6 @@ export function fetchChatConversations(): Promise<ChatConversation[]> {
 // Picks a conversation up again: the chat shows it, and the next message continues it.
 export function resumeChat(sessionId: string): Promise<ChatState> {
   return request('POST', '/api/chat/resume', JSON.stringify({ sessionId }));
-}
-
-// What the owner last did on tickets: approvals and other changes of status, agents launched or resumed.
-export function fetchOwnerMoves(limit: number): Promise<ActivityItem[]> {
-  return request('GET', `/api/moves?limit=${limit}`);
 }
 
 export function updateChatAgent(agent: AgentLaunch): Promise<AgentLaunch> {

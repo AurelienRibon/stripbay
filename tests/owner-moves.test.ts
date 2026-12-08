@@ -65,6 +65,35 @@ describe("the owner's moves on an app", () => {
     expect(brief(listOwnerMoves(store, 'storm', 1))).toEqual([['approved', first, 'done', '']]);
   });
 
+  test('read his events no further than the moves asked for need, as often as asked', () => {
+    const store = testStore();
+    const ids = [50, 40, 30, 20].map((minutes) =>
+      ago(store, minutes, () => {
+        const { id } = createTicket(store, { app: 'storm', title: `Ticket ${minutes}` }, USER);
+        updateTicket(store, id, { status: 'done' }, USER);
+        return id;
+      }),
+    );
+    for (const _ of [1, 2, 3]) {
+      expect(listOwnerMoves(store, 'storm', 2).map((move) => move.ticketId)).toEqual(ids.slice(2).toReversed());
+    }
+    expect(listOwnerMoves(store, 'storm', 10).map((move) => move.ticketId)).toEqual(ids.toReversed());
+  });
+
+  test('read as many of his events as it takes, a ticket he wrote on at length included', () => {
+    const store = testStore();
+    const old = open(store, 'Old', 600);
+    ago(store, 500, () => addEntry(store, old, { kind: 'comment', title: 'Long ago' }, USER));
+    const chatty = open(store, 'Chatty', 400);
+    for (let minutes = 300; minutes > 0; minutes -= 0.5) {
+      ago(store, minutes, () => addEntry(store, chatty, { kind: 'comment', title: `Note ${minutes}` }, USER));
+    }
+    expect(brief(listOwnerMoves(store, 'storm', 10))).toEqual([
+      ['commented', chatty, 'todo', 'Note 0.5'],
+      ['commented', old, 'todo', 'Long ago'],
+    ]);
+  });
+
   test('name what he did with the status: approved, approved and sent back, answered, dropped, or moved', () => {
     const store = testStore();
     const approved = inReview(store, 'Approved', 90);
