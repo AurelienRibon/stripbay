@@ -199,11 +199,17 @@ export async function parseChatMessage(req: Request): Promise<NewChatMessage> {
   const form = await readForm(req);
   const view = formText(form, 'view');
   return {
+    sessionId: formText(form, 'sessionId') || null,
     text: formText(form, 'text') ?? '',
     view: view === undefined ? null : parseChatView(parseJson(view, 'view')),
     selection: formText(form, 'selection') ?? '',
     files: (await uploadedFiles(form)).map(({ name, data }) => ({ name, data })),
   };
+}
+
+// `{ sessionId }`: the conversation of the chat to pick up again.
+export function parseChatResume(body: unknown): string {
+  return text(asFields(body), 'sessionId');
 }
 
 function parseChatView(body: unknown): ChatView {

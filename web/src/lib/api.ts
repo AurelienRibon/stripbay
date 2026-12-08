@@ -5,6 +5,7 @@ import type {
   App,
   AppPatch,
   AppWithCounts,
+  ChatConversation,
   ChatPrompt,
   ChatState,
   ChatView,
@@ -325,9 +326,11 @@ export interface ChatMessage {
   files: File[];
 }
 
-// Starts a turn of the agent on the message. Resolves to the message as the conversation shows it.
-export function sendChatMessage(message: ChatMessage): Promise<ChatPrompt> {
+// Starts a turn of the agent on the message, in the conversation shown (a new one for null). Resolves to the
+// message as the conversation shows it.
+export function sendChatMessage(message: ChatMessage, sessionId: string | null): Promise<ChatPrompt> {
   const form = new FormData();
+  if (sessionId) form.set('sessionId', sessionId);
   form.set('text', message.text);
   form.set('selection', message.selection);
   if (message.view) form.set('view', JSON.stringify(message.view));
@@ -343,6 +346,21 @@ export function stopChat(): Promise<ChatState> {
 // Starts a new conversation: the agent forgets the one before.
 export function startChatOver(): Promise<ChatState> {
   return request('DELETE', '/api/chat');
+}
+
+// The conversations of the chat, latest first.
+export function fetchChatConversations(): Promise<ChatConversation[]> {
+  return request('GET', '/api/chat/conversations');
+}
+
+// Picks a conversation up again: the chat shows it, and the next message continues it.
+export function resumeChat(sessionId: string): Promise<ChatState> {
+  return request('POST', '/api/chat/resume', JSON.stringify({ sessionId }));
+}
+
+// What the owner last did on tickets: approvals and other changes of status, agents launched or resumed.
+export function fetchOwnerMoves(limit: number): Promise<ActivityItem[]> {
+  return request('GET', `/api/moves?limit=${limit}`);
 }
 
 export function updateChatAgent(agent: AgentLaunch): Promise<AgentLaunch> {

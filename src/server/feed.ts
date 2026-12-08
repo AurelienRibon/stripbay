@@ -1,6 +1,6 @@
 import { listAgents } from '../core/agents';
 import { getApp } from '../core/apps';
-import { listActivity } from '../core/events';
+import { listActivity, listOwnerMoves } from '../core/events';
 import { listLiveSessions } from '../core/sessions';
 import { guarded, json, type ServerContext } from './http';
 
@@ -14,6 +14,13 @@ export function feedRoutes(ctx: ServerContext) {
         const app = params.get('app');
         const limit = Math.min(Math.max(Number(params.get('limit')) || 50, 1), 500);
         return json(listActivity(ctx.store, { limit, app: app ? getApp(ctx.store, app).key : undefined }));
+      }),
+    },
+    // What the owner did last, for the chat to remind him: "which ticket did I just approve?"
+    '/api/moves': {
+      GET: guarded(ctx, (req) => {
+        const limit = Math.min(Math.max(Number(new URL(req.url).searchParams.get('limit')) || 3, 1), 50);
+        return json(listOwnerMoves(ctx.store, limit));
       }),
     },
     '/api/live-sessions': { GET: guarded(ctx, () => json(listLiveSessions(ctx.store, ctx.live()))) },

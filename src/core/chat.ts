@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
 import { readAgentSetting, writeAgentSetting, type AgentSetting } from './agent-setting';
@@ -12,10 +12,10 @@ import { DEFAULT_EVENTS, formatTicketDetail } from './ticket-text';
 import { getTicketDetail } from './tickets';
 import type { AgentLaunch, ChatEntry, ChatPrompt, ChatView, ConversationEntry } from './types';
 
-// The chat of the web UI: one conversation between the owner and an agent that is no ticket's, to act on Docket
-// for him or to answer about it. It is a Claude Code session of its own, in <home>/chat: each message of the owner
-// is a turn of it (claude/chat.ts), and the conversation is read back from its transcript, as those of the agents
-// of the tickets are. Docket only remembers which session it is, until the owner starts over.
+// The chat of the web UI: one conversation at a time between the owner and an agent that is no ticket's, to act on
+// Docket for him or to answer about it. Each is a Claude Code session of its own, in <home>/chat: each message of
+// the owner is a turn of it (claude/chat.ts), and the conversation is read back from its transcript, as those of
+// the agents of the tickets are. Docket keeps an index of them, to pick one up again (chat-conversations.ts).
 
 // Runs the turns of the chat's session.
 export interface ChatAgent {
@@ -38,6 +38,7 @@ export interface ChatTurn {
 
 // A message of the owner to the agent (POST /api/chat/messages).
 export interface NewChatMessage {
+  sessionId: string | null; // the conversation it continues, the one he sees. Null opens a new one
   text: string;
   view: ChatView | null; // what he has on screen, null when he keeps it to himself
   selection: string; // the text he selected on the page, empty for none
@@ -56,35 +57,6 @@ export function chatDir(home: string): string {
 
 export function chatFilesDir(home: string): string {
   return join(chatDir(home), 'files');
-}
-
-// The session of the conversation. Null before its first message, and once the owner started over.
-export function chatSession(home: string): string | null {
-  const known = existsSync(sessionFile(home)) ? readFileSync(sessionFile(home), 'utf8').trim() : '';
-  return SESSION_ID.test(known) ? known : null;
-}
-
-// The session a message goes to: the one of the conversation, a new one when there is none.
-export function openChatSession(home: string): string {
-  const known = chatSession(home);
-  if (known) return known;
-  const sessionId = crypto.randomUUID();
-  mkdirSync(chatDir(home), { recursive: true });
-  writeFileSync(sessionFile(home), `${sessionId}\n`);
-  return sessionId;
-}
-
-// The running sessions the pages list. The chat's own is not one of them: its panel says when it works.
-export function withoutChatSession(live: LiveMap, home: string): LiveMap {
-  const sessionId = chatSession(home);
-  if (sessionId) live.delete(sessionId);
-  return live;
-}
-
-// Starts over: the next message opens a new session. Claude Code keeps the transcript of the one left.
-export function forgetChatSession(home: string): void {
-  rmSync(sessionFile(home), { force: true });
-  rmSync(chatFilesDir(home), { recursive: true, force: true });
 }
 
 // The conversation so far. Null before the first turn of the session: Claude Code keeps no transcript of it yet.
@@ -131,7 +103,6 @@ const CHAT_AGENT: AgentSetting = {
   fallback: { model: 'claude-sonnet-5-5', effort: 'medium' },
 };
 
-const SESSION_ID = /^[0-9a-f-]{36}$/;
 const SELECTION_MAX = 4000;
 
 // Opens what Docket adds to a message.
@@ -156,10 +127,6 @@ const PAGES: Record<Exclude<ChatView['page'], 'app' | 'ticket'>, { about: string
   },
   settings: { about: 'Settings', text: 'He is on the Settings page.' },
 };
-
-function sessionFile(home: string): string {
-  return join(chatDir(home), 'session');
-}
 
 function transcriptEntries(sessionId: string, dir?: string): ConversationEntry[] | null {
   try {

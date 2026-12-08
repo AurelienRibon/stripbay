@@ -1,32 +1,52 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { turnReader } from '../src/claude/chat-stream';
 import {
   chatAgent,
+  chatDir,
   chatFilesDir,
   chatHistory,
   chatPrompt,
-  chatSession,
-  forgetChatSession,
-  openChatSession,
   setChatAgent,
   splitPrompt,
-  withoutChatSession,
   type ChatAgent,
   type ChatTurnRequest,
   type NewChatMessage,
 } from '../src/core/chat';
+import {
+  chatSession,
+  chatTranscriptsDir,
+  conversationFor,
+  leaveConversation,
+  listConversations,
+  noteMessage,
+  noteTurnEnd,
+  resumeConversation,
+  shownConversation,
+  withoutChatSession,
+} from '../src/core/chat-conversations';
 import { applyChatStep, type ChatStep } from '../src/core/chat-rules';
 import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
 import { listJournal } from '../src/core/docket-journal';
-import { createTicket } from '../src/core/tickets';
-import type { ChatEntry, ChatEvent, ChatPrompt, ChatState, ConversationTool } from '../src/core/types';
+import { insertEvent, listOwnerMoves } from '../src/core/events';
+import { createTicket, setStatus } from '../src/core/tickets';
+import type {
+  ChatConversation,
+  ChatEntry,
+  ChatEvent,
+  ChatPrompt,
+  ChatState,
+  ConversationTool,
+} from '../src/core/types';
 import { startServer, type RunningServer } from '../src/server/main';
-import { liveMap, NO_LIVE, runCli, tempDir, testStore, until } from './helpers';
+import { agent as agentCaller, liveMap, NO_LIVE, runCli, tempDir, testStore, until } from './helpers';
 
 const NOW = '2026-11-30T10:00:00.000Z';
+const MINUTE = 60_000;
+const SESSION_A = '0a0a0a0a-0000-4000-8000-00000000000a';
+const SESSION_B = '0b0b0b0b-0000-4000-8000-00000000000b';
 
 describe('chat prompt', () => {
   test('carries the ticket on screen as docket show prints it, once', () => {
@@ -68,6 +88,7 @@ describe('chat prompt', () => {
   test('quotes the selection, and keeps the files where the agent reads them', () => {
     const store = testStore();
     const sent: NewChatMessage = {
+      sessionId: null,
       text: '',
       view: null,
       selection: 'first line\nsecond line',
@@ -100,23 +121,10 @@ describe('chat prompt', () => {
 });
 
 describe('chat session', () => {
-  test('is one conversation until the owner starts over', () => {
-    const { home } = testStore();
-    expect(chatSession(home)).toBeNull();
-    const sessionId = openChatSession(home);
-    expect(sessionId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(openChatSession(home)).toBe(sessionId);
-    mkdirSync(chatFilesDir(home), { recursive: true });
-    forgetChatSession(home);
-    expect(chatSession(home)).toBeNull();
-    expect(existsSync(chatFilesDir(home))).toBe(false);
-    expect(openChatSession(home)).not.toBe(sessionId);
-  });
-
   test('is not listed among the running sessions', () => {
     const { home } = testStore();
-    const sessionId = openChatSession(home);
-    const live = liveMap({ sessionId }, { sessionId: 'an-agent' });
+    noteMessage(home, SESSION_A, prompt('hi'));
+    const live = liveMap({ sessionId: SESSION_A }, { sessionId: 'an-agent' });
     expect([...withoutChatSession(live, home).keys()]).toEqual(['an-agent']);
   });
 
@@ -170,6 +178,114 @@ describe('chat session', () => {
   });
 });
 
+describe('chat conversations', () => {
+  test('are listed latest first, each with how it began and the pages it was written from', () => {
+    const { home } = testStore();
+    keepTranscripts(home, [SESSION_A, SESSION_B]);
+    noteMessage(home, SESSION_A, prompt('schedule it', 'STORM-1', '2026-11-30T10:00:00.000Z'));
+    noteMessage(home, SESSION_A, prompt('at 9', 'STORM', '2026-11-30T10:02:00.000Z'));
+    noteTurnEnd(home, SESSION_A, '2026-11-30T10:03:00.000Z');
+    noteMessage(home, SESSION_B, prompt('what needs me?', 'Overview', '2026-11-30T11:00:00.000Z'));
+    expect(listConversations(home)).toEqual([
+      {
+        sessionId: SESSION_B,
+        text: 'what needs me?',
+        about: 'Overview',
+        pages: ['Overview'],
+        lastAt: '2026-11-30T11:00:00.000Z',
+      },
+      {
+        sessionId: SESSION_A,
+        text: 'schedule it',
+        about: 'STORM-1',
+        pages: ['STORM-1', 'STORM'],
+        lastAt: '2026-11-30T10:03:00.000Z',
+      },
+    ]);
+    expect(chatSession(home)).toBe(SESSION_B);
+  });
+
+  test('one picked up again is current, and the next message may only continue one of the chat', () => {
+    const { home } = testStore();
+    keepTranscripts(home, [SESSION_A, SESSION_B]);
+    noteMessage(home, SESSION_A, prompt('first', null, '2026-11-30T10:00:00.000Z'));
+    noteMessage(home, SESSION_B, prompt('second', null, '2026-11-30T11:00:00.000Z'));
+    resumeConversation(home, SESSION_A, '2026-11-30T12:00:00.000Z');
+    expect(chatSession(home)).toBe(SESSION_A);
+    expect(listConversations(home).map((conversation) => conversation.sessionId)).toEqual([SESSION_A, SESSION_B]);
+    expect(conversationFor(home, SESSION_B)).toBe(SESSION_B);
+    expect(conversationFor(home, null)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(() => conversationFor(home, 'an-agent-of-a-ticket')).toThrow('The chat has no conversation');
+    expect(() => resumeConversation(home, 'an-agent-of-a-ticket', NOW)).toThrow('The chat has no conversation');
+  });
+
+  test('is parked after half an hour idle: the chat shows it no more, until it is picked up again', () => {
+    const { home } = testStore();
+    const at = Date.parse('2026-11-30T10:00:00.000Z');
+    noteMessage(home, SESSION_A, prompt('hi', null, '2026-11-30T09:58:00.000Z'));
+    noteTurnEnd(home, SESSION_A, '2026-11-30T10:00:00.000Z');
+    expect(shownConversation(home, at + 29 * MINUTE)).toBe(SESSION_A);
+    expect(shownConversation(home, at + 30 * MINUTE)).toBeNull();
+    resumeConversation(home, SESSION_A, new Date(at + 40 * MINUTE).toISOString());
+    expect(shownConversation(home, at + 41 * MINUTE)).toBe(SESSION_A);
+    leaveConversation(home);
+    expect(shownConversation(home, at + 41 * MINUTE)).toBeNull();
+  });
+
+  test('keep their files when the owner starts over, and leave the list with their transcript', () => {
+    const store = testStore();
+    const sent = { ...message('look', null), files: [{ name: 'shot.png', data: new Uint8Array([1]) }] };
+    const [file] = splitPrompt(chatPrompt(store, sent, NO_LIVE, null)).files;
+    keepTranscripts(store.home, [SESSION_A, SESSION_B]);
+    noteMessage(store.home, SESSION_A, prompt('look'));
+    noteMessage(store.home, SESSION_B, prompt('another'));
+    leaveConversation(store.home);
+    expect(chatSession(store.home)).toBeNull();
+    expect(existsSync(join(chatFilesDir(store.home), file ?? ''))).toBe(true);
+    expect(listConversations(store.home)).toHaveLength(2);
+
+    rmSync(join(chatTranscriptsDir(store.home), `${SESSION_A}.jsonl`)); // Claude Code cleaned it up
+    expect(listConversations(store.home).map((conversation) => conversation.sessionId)).toEqual([SESSION_B]);
+  });
+
+  test("held before the index are found in the chat's folder of transcripts", () => {
+    const store = testStore();
+    keepTranscripts(store.home, [SESSION_B]); // a turn that never started
+    writeFileSync(join(chatDir(store.home), 'session'), `${SESSION_A}\n`);
+    const first = chatPrompt(store, message('schedule it', { page: 'app', app: 'storm' }), NO_LIVE, null);
+    const then = chatPrompt(store, message('and now', { page: 'overview' }), NO_LIVE, 'STORM');
+    const path = join(chatTranscriptsDir(store.home), `${SESSION_A}.jsonl`);
+    writeFileSync(path, [userLine(first), userLine(then)].join(''));
+    utimesSync(path, new Date(NOW), new Date(NOW));
+    expect(listConversations(store.home)).toEqual([
+      { sessionId: SESSION_A, text: 'schedule it', about: 'STORM', pages: ['STORM', 'Overview'], lastAt: NOW },
+    ]);
+    expect(chatSession(store.home)).toBe(SESSION_A);
+    expect(existsSync(join(chatDir(store.home), 'conversations.json'))).toBe(true);
+  });
+});
+
+describe("the owner's last moves", () => {
+  test('are his changes of status and the agents he launched or resumed, the latest of each ticket', () => {
+    const store = testStore();
+    for (const title of ['Approved', 'Launched', 'Sent back']) createTicket(store, { app: 'storm', title }, USER);
+    setStatus(store, 'STORM-1', 'review', agentCaller('agent-1'));
+    setStatus(store, 'STORM-1', 'done', USER);
+    insertEvent(store, 'STORM-2', { kind: 'system', title: 'Agent launched: Opus 5.5, high effort' }, USER, NOW);
+    setStatus(store, 'STORM-3', 'doing', USER);
+    insertEvent(store, 'STORM-3', { kind: 'system', title: 'Agent resumed: storm - sent back' }, USER, NOW);
+    insertEvent(store, 'STORM-1', { kind: 'comment', title: 'Thanks' }, USER, NOW);
+    setStatus(store, 'STORM-2', 'doing', agentCaller('agent-2'));
+    const moves = listOwnerMoves(store, 3).map((move) => [move.ticketId, move.title, move.ticketTitle]);
+    expect(moves).toEqual([
+      ['STORM-3', 'Agent resumed: storm - sent back', 'Sent back'],
+      ['STORM-2', 'Agent launched: Opus 5.5, high effort', 'Launched'],
+      ['STORM-1', 'Status: review → done', 'Approved'],
+    ]);
+    expect(listOwnerMoves(store, 1)).toHaveLength(1);
+  });
+});
+
 describe('chat turn', () => {
   test('reads the steps of the agent from what Claude Code streams', () => {
     const reader = turnReader('/home/chat', () => NOW);
@@ -220,6 +336,8 @@ describe('chat over HTTP', () => {
   let store: Store;
   let server: RunningServer;
   let base: string;
+  let firstSession = '';
+  let firstFile = '';
 
   beforeAll(() => {
     store = testStore();
@@ -263,7 +381,9 @@ describe('chat over HTTP', () => {
     expect(await stream.rest()).toEqual([{ type: 'text', text: ' it.' }, { type: 'end' }]);
 
     const settled = await api<ChatState>('GET', '/api/chat');
-    expect(settled).toMatchObject({ busy: false, error: null });
+    expect(settled).toMatchObject({ sessionId: agent.request?.sessionId, busy: false, error: null });
+    firstSession = settled.sessionId ?? '';
+    firstFile = sent.files[0] ?? '';
     expect(settled.entries).toMatchObject([
       { kind: 'prompt', text: 'schedule this ticket', about: 'STORM-1' },
       { text: 'On it.' },
@@ -271,10 +391,10 @@ describe('chat over HTTP', () => {
     expect(await (await follow()).rest()).toEqual([{ type: 'end' }]); // nothing to follow anymore
   });
 
-  test('the next message continues the session, on the agent chosen meanwhile', async () => {
-    const sessionId = agent.request?.sessionId;
+  test('the next message continues the conversation shown, on the agent chosen meanwhile', async () => {
+    const sessionId = firstSession;
     await api('PUT', '/api/chat/agent', JSON.stringify({ model: 'claude-opus-5-5', effort: 'low' }));
-    await api('POST', '/api/chat/messages', textForm('and now?', { page: 'ticket', ticketId: 'STORM-1' }));
+    await api('POST', '/api/chat/messages', textForm('and now?', { page: 'ticket', ticketId: 'STORM-1' }, sessionId));
     expect(agent.request).toMatchObject({ sessionId, started: true, model: 'claude-opus-5-5', effort: 'low' });
     expect(agent.request?.prompt).toContain('He is still on the ticket STORM-1');
     agent.end(null);
@@ -282,7 +402,7 @@ describe('chat over HTTP', () => {
   });
 
   test('a turn that fails says why until the next message, and in the journal', async () => {
-    await api('POST', '/api/chat/messages', textForm('once more'));
+    await api('POST', '/api/chat/messages', textForm('once more', undefined, firstSession));
     agent.end('API Error: usage limit reached');
     await until(() => !agent.running());
     expect(await api<ChatState>('GET', '/api/chat')).toMatchObject({
@@ -290,30 +410,78 @@ describe('chat over HTTP', () => {
       error: 'API Error: usage limit reached',
     });
     expect(listJournal(store, { limit: 1 })[0]).toMatchObject({ kind: 'problem', title: 'Chat agent failed' });
-    await api('POST', '/api/chat/messages', textForm('again'));
+    await api('POST', '/api/chat/messages', textForm('again', undefined, firstSession));
     expect(await api<ChatState>('GET', '/api/chat')).toMatchObject({ busy: true, error: null });
   });
 
-  test('stop interrupts the turn, starting over forgets the conversation', async () => {
+  test('stop interrupts the turn, starting over opens a new conversation and keeps the files', async () => {
     await api('POST', '/api/chat/stop');
     await until(() => !agent.running());
     expect(agent.stopped).toBe(1);
-    const sessionId = agent.request?.sessionId;
 
-    await api('POST', '/api/chat/messages', textForm('a last one'));
+    await api('POST', '/api/chat/messages', textForm('a last one', undefined, firstSession));
     const stream = await follow();
     expect(await stream.next()).toMatchObject({ type: 'turn' });
-    expect(await api<ChatState>('DELETE', '/api/chat')).toMatchObject({ entries: [], busy: false });
+    expect(await api<ChatState>('DELETE', '/api/chat')).toMatchObject({ sessionId: null, entries: [], busy: false });
     expect(await stream.rest()).toEqual([{ type: 'end' }]);
     expect(agent.stopped).toBe(2);
+    expect((await fetch(`${base}/api/chat/files/${firstFile}`)).status).toBe(200);
 
     await api('POST', '/api/chat/messages', textForm('a new start'));
     expect(agent.request?.started).toBe(false);
-    expect(agent.request?.sessionId).not.toBe(sessionId);
+    expect(agent.request?.sessionId).not.toBe(firstSession);
     expect((await fetch(`${base}/api/chat/messages`, { method: 'POST', body: textForm('  ') })).status).toBe(409);
     agent.end(null);
     await until(() => !agent.running());
     expect((await fetch(`${base}/api/chat/messages`, { method: 'POST', body: textForm('  ') })).status).toBe(400);
+  });
+
+  test('lists the conversations, and picks one up from any page once the agent is done', async () => {
+    const conversations = await api<ChatConversation[]>('GET', '/api/chat/conversations');
+    expect(conversations).toMatchObject([
+      { text: 'a new start', about: null },
+      { sessionId: firstSession, text: 'schedule this ticket', about: 'STORM-1', pages: ['STORM-1'] },
+    ]);
+    const latest = conversations[0]?.sessionId ?? '';
+
+    await api('POST', '/api/chat/messages', textForm('one more', undefined, latest));
+    const busy = await fetch(`${base}/api/chat/resume`, { method: 'POST', body: resumeBody(firstSession) });
+    expect(busy.status).toBe(409);
+    agent.end(null);
+    await until(() => !agent.running());
+
+    const resumed = await api<ChatState>('POST', '/api/chat/resume', resumeBody(firstSession));
+    expect(resumed).toMatchObject({ sessionId: firstSession, busy: false });
+    expect(resumed.entries[0]).toMatchObject({ kind: 'prompt', text: 'schedule this ticket' });
+    await api('POST', '/api/chat/messages', textForm('back to it', { page: 'overview' }, firstSession));
+    expect(agent.request).toMatchObject({ sessionId: firstSession, started: true });
+    agent.end(null);
+    await until(() => !agent.running());
+    expect((await api<ChatConversation[]>('GET', '/api/chat/conversations'))[0]).toMatchObject({
+      sessionId: firstSession,
+      pages: ['STORM-1', 'Overview'],
+    });
+
+    const unknown = await fetch(`${base}/api/chat/resume`, { method: 'POST', body: resumeBody(SESSION_A) });
+    expect(unknown.status).toBe(404);
+    const forged = await fetch(`${base}/api/chat/messages`, { method: 'POST', body: textForm('hi', null, SESSION_A) });
+    expect(forged.status).toBe(404);
+  });
+
+  test('a conversation idle for half an hour is parked: the next message opens a new one', async () => {
+    expect(await api<ChatState>('GET', '/api/chat')).toMatchObject({ sessionId: firstSession });
+    setSystemTime(new Date(Date.now() + 31 * MINUTE));
+    try {
+      expect(await api<ChatState>('GET', '/api/chat')).toMatchObject({ sessionId: null, entries: [] });
+      await api('POST', '/api/chat/messages', textForm('a fresh one'));
+      expect(agent.request).toMatchObject({ started: false });
+      expect(agent.request?.sessionId).not.toBe(firstSession);
+      agent.end(null);
+      await until(() => !agent.running());
+      expect(await api<ChatConversation[]>('GET', '/api/chat/conversations')).toHaveLength(3);
+    } finally {
+      setSystemTime();
+    }
   });
 
   test('a server that runs no agent says so', async () => {
@@ -405,7 +573,7 @@ function fakeChatAgent(): FakeChatAgent {
 }
 
 function keep(request: ChatTurnRequest, said: ChatEntry[]): void {
-  const dir = join(process.env.CLAUDE_CONFIG_DIR ?? '', 'projects', '-chat');
+  const dir = chatTranscriptsDir(request.home);
   const replies = said.flatMap((entry) =>
     entry.kind === 'reply' ? [assistant({ type: 'text', text: entry.text })] : [],
   );
@@ -415,18 +583,34 @@ function keep(request: ChatTurnRequest, said: ChatEntry[]): void {
 }
 
 function message(text: string, view: NewChatMessage['view']): NewChatMessage {
-  return { text, view, selection: '', files: [] };
+  return { sessionId: null, text, view, selection: '', files: [] };
 }
 
-function textForm(text: string, view?: NewChatMessage['view']): FormData {
+function resumeBody(sessionId: string): string {
+  return JSON.stringify({ sessionId });
+}
+
+function textForm(text: string, view?: NewChatMessage['view'], sessionId?: string | null): FormData {
   const form = new FormData();
   form.set('text', text);
   if (view) form.set('view', JSON.stringify(view));
+  if (sessionId) form.set('sessionId', sessionId);
   return form;
 }
 
-function prompt(text: string): ChatPrompt {
-  return { kind: 'prompt', at: NOW, text, about: null, files: [] };
+function prompt(text: string, about: string | null = null, at = NOW): ChatPrompt {
+  return { kind: 'prompt', at, text, about, files: [] };
+}
+
+// Transcripts in the chat's folder, as Claude Code leaves them once a turn ran.
+function keepTranscripts(home: string, sessionIds: string[]): void {
+  mkdirSync(chatDir(home), { recursive: true });
+  mkdirSync(chatTranscriptsDir(home), { recursive: true });
+  for (const sessionId of sessionIds) writeFileSync(join(chatTranscriptsDir(home), `${sessionId}.jsonl`), '');
+}
+
+function userLine(text: string): string {
+  return line({ type: 'user', message: { role: 'user', content: text } });
 }
 
 function tool(name: string, summary: string, input: object): ConversationTool {

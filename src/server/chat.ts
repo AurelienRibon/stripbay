@@ -5,15 +5,21 @@ import {
   chatFilesDir,
   chatHistory,
   chatPrompt,
-  chatSession,
-  forgetChatSession,
-  openChatSession,
   setChatAgent,
   splitPrompt,
   type ChatAgent,
   type ChatTurn,
   type NewChatMessage,
 } from '../core/chat';
+import {
+  conversationFor,
+  leaveConversation,
+  listConversations,
+  noteMessage,
+  noteTurnEnd,
+  resumeConversation,
+  shownConversation,
+} from '../core/chat-conversations';
 import { applyChatStep, type ChatStep } from '../core/chat-rules';
 import { nowIso, type Store } from '../core/db';
 import { recordJournal } from '../core/docket-journal';
@@ -22,7 +28,7 @@ import type { LiveMap } from '../core/live';
 import type { ChatEntry, ChatEvent, ChatPrompt, ChatState } from '../core/types';
 import { storedFile } from './files';
 import { guarded, json, type ServerContext } from './http';
-import { parseAgentLaunch, parseChatMessage } from './input';
+import { parseAgentLaunch, parseChatMessage, parseChatResume } from './input';
 import { inside } from './web-ui';
 
 const HEARTBEAT_MS = 20_000;
@@ -44,6 +50,11 @@ export function chatRoutes(ctx: ServerContext) {
     },
     '/api/chat/messages': {
       POST: guarded(ctx, async (req) => json(desk().send(await parseChatMessage(req)), 201), QUIET),
+    },
+    // The conversations to pick up again, latest first.
+    '/api/chat/conversations': { GET: guarded(ctx, () => json(listConversations(ctx.store.home))) },
+    '/api/chat/resume': {
+      POST: guarded(ctx, async (req) => json(desk().resume(parseChatResume(await req.json()))), QUIET),
     },
     '/api/chat/stop': { POST: guarded(ctx, () => json(desk().stop()), QUIET) },
     '/api/chat/agent': {
@@ -73,9 +84,12 @@ export interface ChatDesk {
   // Interrupts the turn the agent works on: what it said of it stays.
   stop(): ChatState;
   startOver(): ChatState;
+  // Makes the conversation current again: the next message continues it. Refused while the agent works.
+  resume(sessionId: string): ChatState;
 }
 
 interface RunningTurn {
+  sessionId: string;
   before: ChatEntry[]; // the conversation the turn continues
   entries: ChatEntry[]; // the prompt of the owner, then the steps of the agent
   listeners: Set<(event: ChatEvent) => void>;
@@ -88,19 +102,27 @@ export function openChatDesk(store: Store, agent: ChatAgent, live: () => LiveMap
   let failure: string | null = null;
 
   function state(): ChatState {
-    const sessionId = chatSession(home);
+    const sessionId = running?.sessionId ?? shownConversation(home, Date.now());
     const entries = running?.before ?? (sessionId ? chatHistory(sessionId) : null) ?? [];
-    return { enabled: true, entries, busy: running !== null, error: failure, agent: chatAgent(home) };
+    const error = sessionId ? failure : null;
+    return { enabled: true, sessionId, entries, busy: running !== null, error, agent: chatAgent(home) };
   }
 
   function send(message: NewChatMessage): ChatPrompt {
-    if (running) throw new DocketError('conflict', 'The agent is still on your last message: wait for it, or stop it');
+    refuseWhileRunning();
     if (!message.text.trim() && !message.files.length) throw new DocketError('invalid', 'Write a message to send');
-    const sessionId = openChatSession(home);
+    const sessionId = conversationFor(home, message.sessionId);
     const before = chatHistory(sessionId);
     const prompt = chatPrompt(store, message, live(), lastAbout(before ?? []));
     const entry: ChatPrompt = { kind: 'prompt', at: nowIso(), ...splitPrompt(prompt) };
-    const started: RunningTurn = { before: before ?? [], entries: [entry], listeners: new Set(), turn: NO_TURN };
+    noteMessage(home, sessionId, entry);
+    const started: RunningTurn = {
+      sessionId,
+      before: before ?? [],
+      entries: [entry],
+      listeners: new Set(),
+      turn: NO_TURN,
+    };
     const request = { ...chatAgent(home), sessionId, started: before !== null, home, cwd: chatDir(home), prompt };
     started.turn = agent.turn(request, (step) => tell(started, step));
     failure = null;
@@ -117,8 +139,14 @@ export function openChatDesk(store: Store, agent: ChatAgent, live: () => LiveMap
     for (const listener of turn.listeners) listener(step);
   }
 
-  // A turn left behind by a conversation started over has nothing to say anymore.
+  function refuseWhileRunning(): void {
+    if (running) throw new DocketError('conflict', 'The agent is still on your last message: wait for it, or stop it');
+  }
+
+  // The conversation is idle from the end of the turn. A turn left behind by a conversation started over has
+  // nothing to say anymore.
   function end(turn: RunningTurn, failed: string | null): void {
+    noteTurnEnd(home, turn.sessionId, nowIso());
     if (running !== turn) return;
     running = null;
     failure = failed;
@@ -154,7 +182,13 @@ export function openChatDesk(store: Store, agent: ChatAgent, live: () => LiveMap
       failure = null;
       turn?.turn.stop();
       if (turn) release(turn);
-      forgetChatSession(home);
+      leaveConversation(home);
+      return state();
+    },
+    resume(sessionId) {
+      refuseWhileRunning();
+      resumeConversation(home, sessionId, nowIso());
+      failure = null;
       return state();
     },
   };
@@ -169,7 +203,7 @@ function lastAbout(entries: ChatEntry[]): string | null {
 }
 
 function withoutAgent(store: Store): ChatState {
-  return { enabled: false, entries: [], busy: false, error: null, agent: chatAgent(store.home) };
+  return { enabled: false, sessionId: null, entries: [], busy: false, error: null, agent: chatAgent(store.home) };
 }
 
 // Server-sent events: each `data:` line is a ChatEvent. The stream closes once the turn is over.

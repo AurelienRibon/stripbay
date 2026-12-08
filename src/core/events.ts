@@ -65,11 +65,25 @@ export function listActivity(store: Store, filter: ActivityFilter): ActivityItem
        WHERE (? IS NULL OR t.app = ?) ORDER BY e.id DESC LIMIT ?`,
     )
     .all(filter.app ?? null, filter.app ?? null, filter.limit);
-  return withArtifacts(store, rows, (row, artifacts) => ({
-    ...toEvent(row, artifacts),
-    ticketTitle: row.ticket_title,
-    app: row.app,
-  }));
+  return withArtifacts(store, rows, toActivityItem);
+}
+
+// What the owner last did on tickets, newest first: an approval or another change of status, an agent launched or
+// resumed. One per ticket, the latest: sending a ticket back moves it to doing and resumes its agent, one gesture.
+export function listOwnerMoves(store: Store, limit: number): ActivityItem[] {
+  const rows = store.db
+    .query<ActivityRow, [number]>(
+      `SELECT ${EVENT_COLUMNS}, t.title AS ticket_title, t.app AS app
+       FROM ${EVENTS} JOIN tickets t ON t.id = e.ticket_id
+       WHERE e.id IN (
+         SELECT max(id) FROM events
+         WHERE kind = 'system' AND author = 'user'
+           AND (title LIKE 'Status: %' OR title LIKE 'Agent launched: %' OR title LIKE 'Agent resumed: %')
+         GROUP BY ticket_id)
+       ORDER BY e.id DESC LIMIT ?`,
+    )
+    .all(limit);
+  return withArtifacts(store, rows, toActivityItem);
 }
 
 // Each event with the call auto mode refused, when it is the request Docket made of one.
@@ -109,6 +123,10 @@ function withArtifacts<R extends EventRow, T>(
   const eventIds = rows.map((row) => row.id);
   const artifacts = artifactsByEvent(store, eventIds);
   return rows.map((row) => build(row, artifacts.get(row.id) ?? []));
+}
+
+function toActivityItem(row: ActivityRow, artifacts: TicketEvent['artifacts']): ActivityItem {
+  return { ...toEvent(row, artifacts), ticketTitle: row.ticket_title, app: row.app };
 }
 
 function toEvent(row: EventRow, artifacts: TicketEvent['artifacts']): TicketEvent {
