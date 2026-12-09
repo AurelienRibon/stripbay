@@ -192,7 +192,7 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
             </div>
           </div>
           <StateMessage v-else-if="!tickets.data.value?.length" :title="`No tickets in ${app?.name ?? appKey} yet`">
-            Type a title above and press Enter. Agents add tickets with
+            Write what you want done above and press Enter, then Launch an agent on it. Agents add tickets too, with
             <code>stripbay add {{ appKey }} "Title" -t bug</code>.
           </StateMessage>
           <StateMessage v-else-if="!groups.length" title="No ticket matches these filters">

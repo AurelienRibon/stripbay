@@ -8,7 +8,7 @@ import type { AppWithCounts, TagEdit } from '../../../src/core/types';
 import { apps } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
-import { hidePrivate, visibleAppsByKey } from '../composables/privacy';
+import { hidePrivate, noAppShown, visibleAppsByKey } from '../composables/privacy';
 import { vTooltip } from '../composables/tooltip';
 import { createApp, updateApp } from '../lib/api';
 import AppTagsField from './AppTagsField.vue';
@@ -37,6 +37,7 @@ const tags = ref<TagEdit[]>([]);
 const agentInstructions = ref('');
 const tab = ref<'general' | 'agents'>('general');
 const confirmingRemoval = ref(false);
+const firstApp = ref(false); // creating the first app: the form says what an app is
 const saving = ref(false);
 const error = ref('');
 const nameField = ref<HTMLInputElement>();
@@ -94,6 +95,7 @@ watch(
     if (value === null) return;
     if (value !== draftFor) reset();
     draftFor = value;
+    firstApp.value = value === 'new' && noAppShown.value;
     error.value = '';
     void nextTick(() => nameField.value?.focus());
   },
@@ -205,6 +207,10 @@ function plain(text: string): string {
           <X />
         </button>
       </header>
+
+      <p v-if="firstApp" class="intro">
+        An app is a project you work on: its tickets, and the folder of its code, where its agents work.
+      </p>
 
       <div class="segmented tabs" role="group" aria-label="Settings shown">
         <button type="button" :aria-pressed="tab === 'general'" @click="tab = 'general'">General</button>
@@ -324,6 +330,11 @@ function plain(text: string): string {
 
 .head h2 {
   font-size: var(--text-xl);
+}
+
+.intro {
+  margin-top: calc(-1 * var(--s2));
+  color: var(--ink-2);
 }
 
 .tabs {

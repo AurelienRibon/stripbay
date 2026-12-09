@@ -38,7 +38,8 @@ import {
 import { writeTranscripts, type DemoSetup } from './demo/transcripts';
 
 // Wipes $STRIPBAY_HOME and fills it with demo data to develop and screenshot the web UI:
-//   STRIPBAY_HOME=/tmp/stripbay-demo bun scripts/seed-demo.ts
+//   STRIPBAY_HOME=/tmp/stripbay-demo bun scripts/seed-demo.ts [--empty]
+// --empty leaves it as on a first launch, without an app: the welcome page shows.
 // Fake running Claude Code sessions go to $STRIPBAY_HOME/claude: serve with CLAUDE_CONFIG_DIR pointing there.
 
 const NO_LIVE: LiveMap = new Map();
@@ -66,6 +67,7 @@ interface Action {
 const home = demoHome();
 reset(home);
 const store = openStore(home);
+if (Bun.argv.includes('--empty')) leaveEmpty();
 const asset = await makeAssets(join(home, 'seed-assets'));
 for (const app of DEMO_APPS) createApp(store, { ...app, paths: [projectDir(app.key)] });
 
@@ -323,6 +325,13 @@ function demoHome(): string {
   const dir = resolve(value);
   if (dir === resolve(homedir(), '.stripbay')) fail('Refusing to wipe the real data dir ~/.stripbay');
   return dir;
+}
+
+// No app, no ticket, no pull request: the gh of the demo still answers, logged in.
+function leaveEmpty(): never {
+  writeFileSync(demoPrsFile(home), '{}');
+  console.log(`Emptied ${home}: no app yet.`);
+  process.exit(0);
 }
 
 function reset(dir: string): void {
