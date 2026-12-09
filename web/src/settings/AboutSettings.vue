@@ -102,6 +102,7 @@ const STATES: Record<UpdateStatus['state'], { label: string; on: boolean }> = {
   font-size: var(--text-sm);
   line-height: 1.45;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .notice strong {

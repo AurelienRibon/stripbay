@@ -69,6 +69,7 @@ const titleId = useId();
   max-width: 60ch;
   color: var(--ink-2);
   line-height: 1.4;
+  text-wrap: pretty;
 }
 
 .state {

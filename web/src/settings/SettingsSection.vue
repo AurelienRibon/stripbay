@@ -44,6 +44,7 @@ p {
   color: var(--ink-3);
   font-size: var(--text-sm);
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 p :slotted(code) {

@@ -121,6 +121,7 @@ const TONES: Record<CheckState, string> = {
 .message {
   overflow-wrap: anywhere;
   color: var(--ink-2);
+  text-wrap: pretty;
 }
 
 /* What was found where all is well, a long path often: one line, whole in its tooltip. */
