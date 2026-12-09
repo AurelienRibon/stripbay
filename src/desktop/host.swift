@@ -21,7 +21,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     self.setup = setup
     self.opensWindow = opensWindow
     server = ServerHost(plan: setup.server)
-    builtFrom = try? String(contentsOfFile: setup.stamp, encoding: .utf8)
+    builtFrom = setup.stamp.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
   }
 
   // Set before launching ends: the URL or the notification click that launches the app arrives in between.
@@ -128,7 +128,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
   // The server built the app again: the new one takes over, once no page is left to lose. The server stays.
   private func startAgainIfRebuilt() {
-    let stamp = try? String(contentsOfFile: setup.stamp, encoding: .utf8)
+    let stamp = setup.stamp.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
     guard window == nil, let stamp, stamp != builtFrom, !startingAgain else { return }
     startingAgain = true
     let open = Process()

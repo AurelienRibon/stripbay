@@ -20,6 +20,8 @@ import type { UpdateStatus } from '../core/types';
 import type { UsageReader } from '../core/usage';
 import type { Transcriber } from '../core/voice';
 import { claudeUsageReader } from '../claude/usage';
+import { setUpMachine } from '../cli/setup';
+import { packagedApp } from '../desktop/app';
 import { environmentDoctor } from '../doctor/checks';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
@@ -257,6 +259,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     const title = 'Could not read the PATH of your shell: agents may not find stripbay, bun or gh';
     recordJournal(store, { source: 'server', kind: 'problem', title, detail: failureDetail(error) });
   });
+  if (packagedApp()) setUpForAgents(store);
   const url = `http://127.0.0.1:${port}`;
   return startServer({
     store,
@@ -275,4 +278,17 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     usage: claudeUsageReader(),
     doctor: environmentDoctor(store.home),
   });
+}
+
+// The server of a Stripbay.app puts the skill and the stripbay command in place before its first check of the machine:
+// on a new Mac, opening the app is all it takes. What it changed is journaled.
+function setUpForAgents(store: Store): void {
+  try {
+    for (const step of setUpMachine()) {
+      if (step.changed) recordJournal(store, { source: 'server', kind: 'action', title: step.line });
+    }
+  } catch (error) {
+    const title = 'Could not install the skill or the stripbay command';
+    recordJournal(store, { source: 'server', kind: 'problem', title, detail: failureDetail(error) });
+  }
 }

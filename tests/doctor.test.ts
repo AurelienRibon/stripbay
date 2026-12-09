@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { CLAUDE_MINIMUM, problemsLine, problemsOf } from '../src/core/doctor';
 import { listJournal } from '../src/core/stripbay-journal';
@@ -7,7 +7,9 @@ import type { DoctorCheck, DoctorCheckId, DoctorReport, JournalPage } from '../s
 import { environmentDoctor } from '../src/doctor/checks';
 import type { ChangeHub } from '../src/server/changes';
 import { doctorState, watchDoctor } from '../src/server/doctor';
+import { openInMenuBar } from '../src/desktop/app';
 import { startServer } from '../src/server/main';
+import { LOGIN_LABEL, loginAgentPlist } from '../src/service/launchd';
 import { fakeGh, linkScript, runCli, tempDir, testStore, until } from './helpers';
 
 const SKILL = join(import.meta.dir, '../skill/SKILL.md');
@@ -126,6 +128,7 @@ describe('the rest of the machine', () => {
     expect(same).toMatchObject({ state: 'ok', message: 'up to date', fix: null });
   });
 
+  // What it says when not found depends on the HOME of the machine: see below.
   test('stripbay out of PATH: found in the shell of the owner, or not at all', async () => {
     process.env.PATH = tempDir();
     process.env.SHELL = fakeShell('/opt/stripbay/bin/stripbay');
@@ -133,7 +136,7 @@ describe('the rest of the machine', () => {
     expect(found).toMatchObject({ state: 'ok', message: '/opt/stripbay/bin/stripbay' });
     process.env.SHELL = fakeShell('');
     const [lost] = checksOf(await environmentDoctor(home)(), 'stripbay-path');
-    expect(lost).toMatchObject({ state: 'warning', fix: expect.stringMatching(/^ln -sf /) });
+    expect(lost).toMatchObject({ state: 'warning' });
   });
 
   test('without an Anthropic key, Stripbay only says so', async () => {
@@ -173,6 +176,50 @@ describe('stripbay doctor', () => {
       'browser',
     ]);
   });
+});
+
+// What Stripbay.app writes in the home folder of the machine: a HOME of the test's own, in a CLI of its own.
+describe('where Stripbay.app puts things', () => {
+  let machine: string;
+  beforeEach(() => (machine = tempDir()));
+
+  test('stripbay out of PATH: the folder to add once the app linked it there, the link to make before', async () => {
+    const env = { ...cliEnv(`${CLAUDE_MINIMUM} (Claude)`), HOME: machine, PATH: '/usr/bin:/bin', SHELL: fakeShell('') };
+    const [unlinked] = checksOf(await doctorOf(env), 'stripbay-path');
+    expect(unlinked).toMatchObject({
+      state: 'warning',
+      fix: expect.stringMatching(/^ln -sf \S+ ~\/\.local\/bin\/stripbay$/),
+    });
+    mkdirSync(join(machine, '.local/bin'), { recursive: true });
+    writeFileSync(join(machine, '.local/bin/stripbay'), '');
+    const [outside] = checksOf(await doctorOf(env), 'stripbay-path');
+    expect(outside).toMatchObject({
+      state: 'warning',
+      message: '~/.local/bin is not in PATH: agents call stripbay by name',
+    });
+    expect(outside?.fix).toContain('export PATH="$HOME/.local/bin:$PATH"');
+  });
+
+  test('start at login: off, then on, then opening an app that moved away', async () => {
+    const env = { ...cliEnv(`${CLAUDE_MINIMUM} (Claude)`), HOME: machine };
+    expect(checksOf(await doctorOf(env), 'service')[0]).toMatchObject({ state: 'info' });
+    const app = join(machine, 'Applications/Stripbay.app');
+    const plist = join(machine, 'Library/LaunchAgents', `${LOGIN_LABEL}.plist`);
+    mkdirSync(app, { recursive: true });
+    mkdirSync(dirname(plist), { recursive: true });
+    writeFileSync(plist, loginAgentPlist({ label: LOGIN_LABEL, program: openInMenuBar(app) }));
+    expect(checksOf(await doctorOf(env), 'service')[0]).toMatchObject({ state: 'ok' });
+    rmSync(app, { recursive: true });
+    expect(checksOf(await doctorOf(env), 'service')[0]).toMatchObject({
+      state: 'warning',
+      message: 'opens ~/Applications/Stripbay.app at login, which is gone',
+      fix: 'stripbay service install',
+    });
+  });
+
+  async function doctorOf(env: Record<string, string>): Promise<DoctorReport> {
+    return JSON.parse((await runCli(home, ['doctor', '--json'], { env })).stdout);
+  }
 });
 
 describe('the checks on the server', () => {

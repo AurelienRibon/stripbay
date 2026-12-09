@@ -1,24 +1,35 @@
+import { mkdirSync } from 'node:fs';
 import { getApp } from '../core/apps';
-import { stripbayPort } from '../core/config';
+import { stripbayHome, stripbayPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { StripbayError } from '../core/errors';
 import { getTicket } from '../core/tickets';
-import { installedApp } from '../desktop/app';
-import { startStripbay } from '../server/main';
+import { hostedServer, installedApp } from '../desktop/app';
 import { serverLog, spawnServer } from '../server/spawn';
 import { expectPositionals, parseCommand } from './args';
 import { uiUrl } from './format';
 
 const STARTUP_TIMEOUT_MS = 5000;
 
-// stripbay serve [--port <n>]
+// stripbay serve [--port <n>] [--plan]
 export async function serve(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, { port: { type: 'string' } });
+  const { values, positionals } = parseCommand(args, { port: { type: 'string' }, plan: { type: 'boolean' } });
   expectPositionals('serve', positionals, 0, 0);
   const port = values.port === undefined ? stripbayPort() : Number(values.port);
   if (!Number.isInteger(port) || port <= 0) throw new StripbayError('invalid', `Invalid port "${values.port}"`);
+  if (values.plan) return servePlan(port);
+  // The server's modules load here only: the app asks for the plan at each launch.
+  const { startStripbay } = await import('../server/main');
   const server = await startStripbay(openStore(), port);
   return `Stripbay listening on ${server.url}`;
+}
+
+// How Stripbay.app starts this server and where it logs, as JSON: a package asks its binary at each launch. The home
+// is there before the server, for the log.
+function servePlan(port: number): string {
+  const home = stripbayHome();
+  mkdirSync(home, { recursive: true });
+  return JSON.stringify(hostedServer(home, port));
 }
 
 // stripbay open [<id>|<app>]: in the window of Stripbay.app once the server has built it, in the browser before or

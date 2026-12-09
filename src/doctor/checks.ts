@@ -1,19 +1,19 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import SKILL from '../../skill/SKILL.md' with { type: 'text' };
 import { embeddedFiles } from '../binary/embedded';
 import { claudeBinary, claudeEnv } from '../claude/binary';
 import { claudeUsageReader } from '../claude/usage';
 import { shellWord } from '../cli/args';
 import { anthropicApiKey } from '../core/anthropic';
-import { claudeSkillsDir } from '../core/config';
+import { claudeSkillsDir, commandLink } from '../core/config';
 import { nowIso } from '../core/db';
 import { CLAUDE_MINIMUM, type Doctor } from '../core/doctor';
 import type { CheckState, DoctorCheck, DoctorCheckId } from '../core/types';
 import { ghBinary } from '../github/gh';
 import { ROOT } from '../server/spawn';
-import { LOGIN_LABEL, plistPath } from '../service/launchd';
+import { LOGIN_LABEL, loginAgentProgram } from '../service/launchd';
 import { findBrowser } from '../shot/browser';
 
 // What Stripbay needs of the machine it runs on, checked for `stripbay doctor`, the server and its Settings page. The
@@ -38,6 +38,8 @@ const TIMEOUT_MS = 30_000;
 const INSTALL_CLAUDE = 'curl -fsSL https://claude.ai/install.sh | bash';
 const SKILL_SOURCE = join(ROOT, 'skill');
 const SETUP = 'stripbay setup';
+const INSTALL_SERVICE = 'stripbay service install';
+const ADD_TO_PATH = `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc`;
 
 async function gitCheck(): Promise<DoctorCheck> {
   const ran = await run(['git', '--version']);
@@ -114,13 +116,19 @@ function skillCheck(): DoctorCheck {
 }
 
 // Agents call `stripbay` by name, in the shell of the owner. A server launchd starts has a bare PATH: the owner's
-// shell then says where it is.
+// shell then says where it is. Stripbay.app links it where Claude Code's installer puts claude, which is in PATH
+// once claude is.
 async function stripbayPathCheck(): Promise<DoctorCheck> {
   const found = Bun.which('stripbay', { PATH: process.env.PATH ?? '' }) ?? (await inOwnerShell('stripbay'));
   if (found) return check('stripbay-path', 'ok', homePath(found));
+  const link = commandLink();
+  if (existsSync(link)) {
+    const folder = `${homePath(dirname(link))} is not in PATH: agents call stripbay by name`;
+    return check('stripbay-path', 'warning', folder, ADD_TO_PATH);
+  }
   const self = embeddedFiles() ? process.execPath : join(ROOT, 'bin/stripbay');
-  const link = `ln -sf ${shellPath(self)} ~/.local/bin/stripbay`;
-  return check('stripbay-path', 'warning', 'not in PATH: agents call stripbay by name', link);
+  const fix = `ln -sf ${shellPath(self)} ${shellPath(link)}`;
+  return check('stripbay-path', 'warning', 'not in PATH: agents call stripbay by name', fix);
 }
 
 function anthropicKeyCheck(home: string): DoctorCheck {
@@ -128,9 +136,15 @@ function anthropicKeyCheck(home: string): DoctorCheck {
   return check('anthropic-key', 'info', 'none: new tickets stay as typed, add one in Settings');
 }
 
+// The job opens the app where it was when it was installed: a Stripbay.app moved since is not found at login.
 function serviceCheck(): DoctorCheck {
-  if (existsSync(plistPath(LOGIN_LABEL))) return check('service', 'ok', 'Stripbay.app starts the server at login');
-  return check('service', 'info', 'the server does not start at login', 'stripbay service install');
+  const program = loginAgentProgram(LOGIN_LABEL);
+  if (!program) return check('service', 'info', 'the server does not start at login', INSTALL_SERVICE);
+  const app = program.find((arg) => arg.endsWith('.app'));
+  if (app && !existsSync(app)) {
+    return check('service', 'warning', `opens ${homePath(app)} at login, which is gone`, INSTALL_SERVICE);
+  }
+  return check('service', 'ok', 'Stripbay.app starts the server at login');
 }
 
 function browserCheck(): DoctorCheck {

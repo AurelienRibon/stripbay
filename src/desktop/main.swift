@@ -5,6 +5,9 @@
 //   Stripbay --background       the same without the window: at login, and when the app starts again by itself
 //   Stripbay '<notice json>'    posts the notice and exits (notifier.swift)
 //   Stripbay --icon <path>      writes the app icon (.icns), at build time
+//
+// Built from the sources by a server, the app finds that server in its Info.plist. Built as a package, it carries
+// the binary of Stripbay in Contents/Helpers and asks it.
 
 import AppKit
 
@@ -23,23 +26,73 @@ if let notice {
 NSApplication.shared.delegate = role
 NSApplication.shared.run()
 
-// What the server wrote into Info.plist when it built the app.
-struct Setup: Decodable {
+// The server the app hosts, and the file that tells what the sources built the app from: a running app that reads
+// another one starts again. A package has none, its binary is the one it was signed with.
+struct Setup {
   let server: ServerPlan
-  let stamp: String  // the file that tells what the app was built from
+  let stamp: String?
+}
+
+// What Info.plist says of the server: the sources write it there when they build the app, a package names its
+// binary, which says how to run the server on this machine.
+private struct Info: Decodable {
+  let server: ServerPlan?
+  let stamp: String?
+  let binary: String?  // from Contents
 
   enum CodingKeys: String, CodingKey {
     case server = "StripbayServer"
     case stamp = "StripbayAppStamp"
+    case binary = "StripbayBinary"
   }
 }
 
 func readSetup() -> Setup {
-  let plist = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")
+  let contents = Bundle.main.bundleURL.appendingPathComponent("Contents")
   do {
-    return try PropertyListDecoder().decode(Setup.self, from: Data(contentsOf: plist))
+    let info = try PropertyListDecoder().decode(
+      Info.self, from: Data(contentsOf: contents.appendingPathComponent("Info.plist")))
+    if let server = info.server { return Setup(server: server, stamp: info.stamp) }
+    guard let binary = info.binary else { throw SetupError("Info.plist names neither its server nor its binary") }
+    return Setup(server: try serverPlan(of: contents.appendingPathComponent(binary)), stamp: nil)
   } catch {
-    FileHandle.standardError.write(Data("Stripbay.app: \(plist.path) does not name its server: \(error)\n".utf8))
-    exit(1)
+    fail(error.localizedDescription)
   }
+}
+
+// What `stripbay serve --plan` says: the server of the home and port this app runs with, its environment included.
+// Its error, when it fails.
+private func serverPlan(of binary: URL) throws -> ServerPlan {
+  let process = Process()
+  process.executableURL = binary
+  process.arguments = ["serve", "--plan"]
+  let output = Pipe()
+  let errors = Pipe()
+  process.standardOutput = output
+  process.standardError = errors
+  try process.run()
+  let plan = output.fileHandleForReading.readDataToEndOfFile()
+  let said = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+  process.waitUntilExit()
+  guard process.terminationStatus == 0 else {
+    throw SetupError(said.isEmpty ? "stripbay serve --plan exited with \(process.terminationStatus)" : said)
+  }
+  return try JSONDecoder().decode(ServerPlan.self, from: plan)
+}
+
+private struct SetupError: LocalizedError {
+  let errorDescription: String?
+  init(_ why: String) { errorDescription = why.trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+// Launched from the Finder, the app has no terminal to say why it quits: it says it in an alert too.
+private func fail(_ why: String) -> Never {
+  FileHandle.standardError.write(Data("Stripbay.app: \(why)\n".utf8))
+  let alert = NSAlert()
+  alert.alertStyle = .critical
+  alert.messageText = "Stripbay cannot start its server"
+  alert.informativeText = why
+  NSApplication.shared.activate(ignoringOtherApps: true)
+  alert.runModal()
+  exit(1)
 }

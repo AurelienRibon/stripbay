@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { stripbayHome, stripbayPort } from '../core/config';
 import { StripbayError } from '../core/errors';
-import { appPlace, installDesktopApp, installedApp, type AppPlace } from '../desktop/app';
+import { appPlace, installDesktopApp, installedApp, openInMenuBar, type AppPlace } from '../desktop/app';
 import { bootout, jobPid, loginAgentPlist, LOGIN_LABEL, plistPath } from '../service/launchd';
 import { arg, expectPositionals, parseCommand } from './args';
 import { usageOf } from './help';
@@ -24,15 +24,16 @@ export async function service(args: string[]): Promise<string> {
 }
 
 // launchd reads the job at the next login. Stripbay.app goes to the menu bar now, unless it is there already. The
-// app a server built stays as it is: it starts that server again, with the tools it was given.
+// app a server built stays as it is: it starts that server again, with the tools it was given. A package is opened
+// where it is.
 async function install(label: string): Promise<string> {
   const port = stripbayPort();
   if (!installedApp(stripbayHome())) await installDesktopApp(stripbayHome(), port);
   const place = appPlace(stripbayHome());
   const path = plistPath(label);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, loginAgentPlist({ label, program: openInMenuBar(place) }));
-  if (!appRuns(place)) Bun.spawn(openInMenuBar(place), { stdout: 'ignore', stderr: 'ignore' });
+  writeFileSync(path, loginAgentPlist({ label, program: openInMenuBar(place.bundle) }));
+  if (!appRuns(place)) Bun.spawn(openInMenuBar(place.bundle), { stdout: 'ignore', stderr: 'ignore' });
   const answering = await waitFor(() => isUp(port));
   const where = answering ? `http://localhost:${port} is up` : `the server does not answer yet`;
   return `Installed ${label}: ${where}. Stripbay.app opens in the menu bar at login and keeps the server running.`;
@@ -53,11 +54,6 @@ async function status(label: string): Promise<string> {
     `Stripbay.app: ${appRuns(appPlace(stripbayHome())) ? 'running' : 'not running'}`,
     `http://localhost:${port}: ${(await isUp(port)) ? 'answering' : 'not answering'}`,
   ].join('\n');
-}
-
-// Without its window, and without taking the front.
-function openInMenuBar(place: AppPlace): string[] {
-  return ['/usr/bin/open', '-g', place.bundle, '--args', '--background'];
 }
 
 // Asking does not launch it.

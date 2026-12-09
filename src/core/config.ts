@@ -29,6 +29,11 @@ export function claudeSkillsDir(): string {
   return join(claudeConfigDir(), 'skills');
 }
 
+// Where Stripbay.app links the stripbay command agents call by name: where the installer of Claude Code puts claude.
+export function commandLink(): string {
+  return join(homedir(), '.local', 'bin', 'stripbay');
+}
+
 // The value of `NAME=value` in a .env file, without its quotes. Null when the file or the line is missing.
 export function envFileValue(path: string, name: string): string | null {
   if (!existsSync(path)) return null;

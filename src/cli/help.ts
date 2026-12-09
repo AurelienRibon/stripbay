@@ -346,12 +346,13 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'serve',
-    usage: ['stripbay serve [--port <n>]'],
+    usage: ['stripbay serve [--port <n>] [--plan]'],
     about: 'Run the web UI and API in the foreground (default port 7878, or $STRIPBAY_PORT).',
     notes: [
       'Run from a clone of Stripbay on main, the server follows origin/main by itself: it pulls, installs,',
       'rebuilds the UI and restarts as the new commits require. STRIPBAY_SELF_UPDATE=off turns that off.',
-      'The binary of Stripbay (bun run build:bin) does not update itself.',
+      'Stripbay.app (bun run build:app) does not update itself yet.',
+      '--plan prints how Stripbay.app starts this server, as JSON, and serves nothing.',
     ],
   },
   {
@@ -385,7 +386,11 @@ const ENTRIES: HelpEntry[] = [
     usage: ['stripbay setup'],
     about:
       'Install the skill agents read to work with Stripbay, in ~/.claude/skills/stripbay, as this Stripbay has it.',
-    notes: ['A skill folder that is a link (to a clone of Stripbay) is left as it is.'],
+    notes: [
+      'A skill folder that is a link (to a clone of Stripbay) is left as it is.',
+      'Run from Stripbay.app, it also links ~/.local/bin/stripbay to the binary of the app, unless another',
+      'stripbay is there. The server of Stripbay.app does both each time it starts.',
+    ],
   },
   {
     command: 'shot',
