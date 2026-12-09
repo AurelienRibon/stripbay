@@ -59,13 +59,25 @@ describe('Stripbay.app', () => {
 
   test('as a package, names the binary that tells how to run the server, and carries the version', () => {
     const place = { bundle: '/Applications/Stripbay.app', identifier: 'com.aurelienribon.stripbay', name: 'Stripbay' };
-    const plist = infoPlist(place, { binary: 'Helpers/stripbay' });
+    const plist = infoPlist(place, { binary: 'Helpers/stripbay', updates: null });
     expect(plist).toContain('<key>StripbayBinary</key>\n    <string>Helpers/stripbay</string>');
     expect(plist).not.toContain('StripbayServer');
+    expect(plist).not.toContain('SUFeedURL');
     expect(plist).toContain(`<key>CFBundleShortVersionString</key>\n    <string>${version}</string>`);
     const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
     const build = String(major * 10_000 + minor * 100 + patch);
     expect(plist).toContain(`<key>CFBundleVersion</key>\n    <string>${build}</string>`);
+  });
+
+  test('as a package that updates itself, names its feed, its key and its releases, and installs on a click only', () => {
+    const place = { bundle: '/Applications/Stripbay.app', identifier: 'com.aurelienribon.stripbay', name: 'Stripbay' };
+    const updates = { feed: 'https://x/appcast.xml', publicKey: 'KEY=', releases: 'https://x/releases' };
+    const plist = infoPlist(place, { binary: 'Helpers/stripbay', updates });
+    expect(plist).toContain('<key>SUFeedURL</key>\n    <string>https://x/appcast.xml</string>');
+    expect(plist).toContain('<key>SUPublicEDKey</key>\n    <string>KEY=</string>');
+    expect(plist).toContain('<key>SUEnableAutomaticChecks</key>\n    <true/>');
+    expect(plist).toContain('<key>SUAllowsAutomaticUpdates</key>\n    <false/>');
+    expect(plist).toContain('<key>StripbayReleases</key>\n    <string>https://x/releases</string>');
   });
 
   test('is the package a binary sits in as its Contents/Helpers/stripbay, and nothing else', () => {

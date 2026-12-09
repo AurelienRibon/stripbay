@@ -30,18 +30,34 @@ stripbay app add storm --name STORM --prefix STORM --path ~/Dev/storm
 `bun run build:app` writes `build/Stripbay.app`, the app people download: the menu bar host in `Contents/MacOS`, the
 binary of Stripbay in `Contents/Helpers` (CLI, server, UI, skill). Copied alone into `/Applications`, it needs neither
 Bun nor Xcode. Its server installs the skill and links `~/.local/bin/stripbay` to its binary each time it starts, and
-the window opens on the UI, whose Settings page lists what else the machine needs (Claude Code, gh). It does not
-update itself yet.
+the window opens on the UI, whose Settings page lists what else the machine needs (Claude Code, gh).
 
 | Command                                  | Signed with                                   | For                                                       |
 | ---------------------------------------- | --------------------------------------------- | --------------------------------------------------------- |
 | `bun run build:app --adhoc`              | nothing (ad hoc), no certificate needed       | tests, previews                                           |
 | `bun run build:app`                      | the Developer ID Application of your keychain | your own Mac                                              |
 | `bun run build:app --notarize <profile>` | the same, then notarized by Apple and stapled | everyone else                                             |
-| `bun run build:app --follow-main`        | your Developer ID, no timestamp               | your own Stripbay, [rebuilt at each merge](#from-the-app) |
+| `bun run build:app --follow-main`        | your Developer ID, no timestamp nor Sparkle   | your own Stripbay, [rebuilt at each merge](#from-the-app) |
 
-`<profile>` is a keychain profile of `xcrun notarytool store-credentials`. Both the app and its binary run under the
-hardened runtime, the binary with the JIT rights Bun needs.
+`<profile>` is a keychain profile of `xcrun notarytool store-credentials`. The app, its binary and Sparkle run under
+the hardened runtime, the binary with the JIT rights Bun needs.
+
+The app updates itself with [Sparkle](https://sparkle-project.org), from the GitHub Releases of Stripbay
+(`src/desktop/product.ts` names the feed and its public key). The build downloads Sparkle at the version
+`src/desktop/sparkle.ts` pins, checks its checksum and keeps it in `~/Library/Caches/Stripbay`; `--no-updates` leaves
+it out, for an app something else keeps up to date.
+
+```
+check of the feed, once a day ─▶ "0.2.0 is available" + notes ─▶ click Install Update
+   ─▶ downloads the delta when it can ─▶ checks its EdDSA signature ─▶ the app stops its server and quits
+   ─▶ Sparkle replaces the app and opens it ─▶ its server starts on the new binary, the command follows its link
+```
+
+- Nothing installs without a click. Found by the daily check while the app runs, a new version waits in the menu
+  bar ("Install Stripbay 0.2.0…") and in a notification instead of a window behind the others.
+- Check for Updates… in the menu of the menu bar icon looks now.
+- The new version is in place before anyone knows whether its server starts: one that does not start says so, with
+  the releases page, where the previous version stays. The database has a backup a day in `~/.stripbay/backups`.
 
 ## Commands
 
@@ -283,7 +299,7 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
   automation) is not asked again under the name of the app.
 - **The menu bar icon** tells how the server is doing: its dot blinks while the server starts or updates itself, a `!`
   marks an update that is blocked or failed (the menu says why), a `×` on a dimmed icon a server that does not
-  answer.
+  answer, an arrow a new version of the package waiting for you.
 - **The window** is the UI of the server in a WKWebView, the WebKit of Safari. While it is open Stripbay has its icon
   in the Dock and in Cmd-Tab, with the number of tickets that need you as its badge. `stripbay open` shows its page
   there once the app is built (the browser before). Links to other sites open in your browser; dictation,

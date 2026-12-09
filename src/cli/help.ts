@@ -351,7 +351,8 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'Run from a clone of Stripbay on main, the server follows origin/main by itself: it pulls, installs,',
       'rebuilds the UI and restarts as the new commits require. STRIPBAY_SELF_UPDATE=off turns that off.',
-      'Stripbay.app built from that clone (bun scripts/run-from.ts app) follows it too: each commit rebuilds the app.',
+      'Stripbay.app as people download it updates itself with Sparkle. Built from that clone instead',
+      '(bun scripts/run-from.ts app), it follows the clone: each commit rebuilds the app.',
       '--plan prints how Stripbay.app starts this server, as JSON, and serves nothing. --preflight loads the',
       'server and upgrades the database, then exits: the dry run of an update.',
     ],

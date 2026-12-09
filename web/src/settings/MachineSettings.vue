@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { CircleCheck, CircleX, Info, RefreshCw, Stethoscope, TriangleAlert } from 'lucide-vue-next';
-import { computed, ref, type Component } from 'vue';
+import { computed, type Component } from 'vue';
 import type { CheckState } from '../../../src/core/types';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import StateMessage from '../components/StateMessage.vue';
-import { checkAgain, doctor, machineProblems } from '../composables/doctor';
+import { checkAgain, checking, doctor, machineProblems } from '../composables/doctor';
 import { vTooltip } from '../composables/tooltip';
 import SettingsCard from './SettingsCard.vue';
 
@@ -16,13 +16,6 @@ const state = computed(() => {
   const count = machineProblems.value.length;
   return count ? { label: `${count} to fix`, on: false } : { label: 'All good', on: true };
 });
-const checking = ref(false);
-
-async function recheck(): Promise<void> {
-  checking.value = true;
-  await checkAgain();
-  checking.value = false;
-}
 
 const ICONS: Record<CheckState, Component> = {
   ok: CircleCheck,
@@ -66,7 +59,7 @@ const TONES: Record<CheckState, string> = {
       </ul>
       <footer class="foot">
         <span>Checked <RelTime :at="report.checkedAt" /></span>
-        <button type="button" class="btn btn-sm btn-ghost" :disabled="checking" @click="recheck">
+        <button type="button" class="btn btn-sm btn-ghost" :disabled="checking" @click="checkAgain">
           <RefreshCw :class="{ turning: checking }" />
           Check again
         </button>

@@ -16,7 +16,7 @@ import { machineCall, type SettingsCall } from '../composables/doctor';
 import { connected } from '../composables/live';
 import { useNewTicket } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
-import { visibleApps } from '../composables/privacy';
+import { noAppShown, visibleApps } from '../composables/privacy';
 import { vTooltip } from '../composables/tooltip';
 import { voiceReady } from '../composables/voice';
 import AppDot from './AppDot.vue';
@@ -105,7 +105,7 @@ const litApp = computed(() =>
           <span class="skeleton" :style="{ width: `${50 + n * 9}%`, height: '10px' }" />
         </div>
       </template>
-      <p v-else-if="apps.data.value && !visibleApps.length" class="hint">No apps yet.</p>
+      <p v-else-if="noAppShown" class="hint">No apps yet.</p>
       <div v-for="app in visibleApps" :key="app.key" class="app-row">
         <RouterLink :to="`/a/${app.key}`" class="item" :class="{ active: app.key === litApp }" v-tooltip="app.name">
           <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />

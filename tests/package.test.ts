@@ -13,6 +13,7 @@ import {
 import { join } from 'node:path';
 import { version } from '../package.json';
 import type { DoctorCheckId, DoctorReport } from '../src/core/types';
+import { FEED_URL } from '../src/desktop/product';
 import { ROOT } from '../src/server/spawn';
 import { run } from '../src/update/run';
 import { tempDir } from './helpers';
@@ -47,9 +48,9 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  test('is signed from the inside out, both under the hardened runtime notarization asks for', () => {
+  test('is signed from the inside out, all under the hardened runtime notarization asks for', () => {
     expect(Bun.spawnSync(['codesign', '--verify', '--deep', '--strict', app]).exitCode).toBe(0);
-    for (const code of [app, stripbay]) {
+    for (const code of [app, stripbay, join(app, 'Contents/Frameworks/Sparkle.framework')]) {
       expect(Bun.spawnSync(['codesign', '-d', '--verbose', code]).stderr.toString()).toMatch(
         /flags=\S*\(adhoc,runtime\)/,
       );
@@ -62,6 +63,13 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
     expect(plist).toMatch(/<key>CFBundleVersion<\/key>\n {4}<string>\d+<\/string>/);
     expect(plist).toContain('<key>LSMinimumSystemVersion</key>\n    <string>13.3</string>');
     expect(plist).toContain('<key>StripbayBinary</key>\n    <string>Helpers/stripbay</string>');
+  });
+
+  test('updates itself with the Sparkle it carries, from the releases of Stripbay', () => {
+    const plist = readFileSync(join(app, 'Contents/Info.plist'), 'utf8');
+    expect(plist).toContain(`<key>SUFeedURL</key>\n    <string>${FEED_URL}</string>`);
+    const linked = Bun.spawnSync(['otool', '-L', join(app, 'Contents/MacOS/Stripbay')]).stdout.toString();
+    expect(linked).toContain('@rpath/Sparkle.framework/Versions/B/Sparkle');
   });
 
   test('says the commit it was built from', async () => {
