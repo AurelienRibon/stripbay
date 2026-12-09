@@ -21,6 +21,9 @@ export const visibleApps = computed(() => (apps.data.value ?? []).filter((app) =
 
 export const visibleAppsByKey = computed(() => new Map(visibleApps.value.map((app) => [app.key, app])));
 
+// The apps are known and none shows: Stripbay before its first app, as far as the screen goes.
+export const noAppShown = computed(() => apps.data.value !== undefined && !visibleApps.value.length);
+
 // The prefixes of the visible apps' ticket ids, former ones too. The same array while they stay the same: a
 // refresh of the counts re-renders no markdown.
 export const visibleTicketPrefixes = computed<readonly string[]>((previous) => {

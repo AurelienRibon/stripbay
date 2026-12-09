@@ -2,9 +2,8 @@
 import { computed, onBeforeUnmount } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
-import { apps } from '../composables/apps';
 import { holdPage } from '../composables/pageReady';
-import { isVisible, isVisibleSession, visibleApps } from '../composables/privacy';
+import { isVisible, isVisibleSession, noAppShown } from '../composables/privacy';
 import { pageData } from '../composables/resource';
 import { isJournaled } from '../lib/activity';
 import { fetchActivity, fetchLiveSessions, fetchTicket, fetchTickets } from '../lib/api';
@@ -52,7 +51,6 @@ const untracked = computed(() =>
 const journal = computed(() =>
   (activity.data.value ?? []).filter((item) => isJournaled(item) && isVisible(item)).slice(0, ACTIVITY_SHOWN),
 );
-const firstLaunch = computed(() => !apps.loading.value && !visibleApps.value.length);
 </script>
 
 <script lang="ts">
@@ -103,7 +101,7 @@ function lastMove(ticket: TicketSummary): string {
   <div class="page">
     <h1 class="visually-hidden">Overview</h1>
 
-    <FirstLaunch v-if="firstLaunch" />
+    <FirstLaunch v-if="noAppShown" />
 
     <template v-else>
       <SituationHeader

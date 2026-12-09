@@ -11,6 +11,7 @@ import { DEMO_APPS } from './demo/tickets';
 //   bun scripts/preview.ts <name>          starts it (again) and prints its URL: put it on the ticket. The
 //                                          page of a demo app is printed too, as one to look at or capture,
 //                                          and on macOS the command that opens its Stripbay.app window
+//   bun scripts/preview.ts <name> --empty  the same without an app, as on a first launch
 //   bun scripts/preview.ts <name> --stop   stops it, and quits its Stripbay.app
 // <name> is the ticket (bay-7). The preview never reaches GitHub, starts no real agent, follows no branch,
 // notifies nobody.
@@ -25,10 +26,11 @@ interface Preview {
 }
 
 const [name, flag] = Bun.argv.slice(2);
-if (!name || !/^[a-z0-9-]+$/i.test(name) || (flag !== undefined && flag !== '--stop')) {
-  console.error('Usage: bun scripts/preview.ts <name> [--stop]');
+if (!name || !/^[a-z0-9-]+$/i.test(name) || (flag !== undefined && flag !== '--stop' && flag !== '--empty')) {
+  console.error('Usage: bun scripts/preview.ts <name> [--empty | --stop]');
   process.exit(1);
 }
+const empty = flag === '--empty';
 const home = `/tmp/stripbay-preview-${name.toLowerCase()}`;
 const stateFile = join(home, 'preview.json');
 
@@ -41,7 +43,7 @@ async function start(): Promise<string> {
   await run([bun, 'install', '--frozen-lockfile'], ROOT);
   await run([bun, 'install', '--frozen-lockfile'], join(ROOT, 'web'));
   await run([bun, 'run', 'build:web'], ROOT);
-  await run([bun, 'scripts/seed-demo.ts'], ROOT, { STRIPBAY_HOME: home }); // wipes the previous one
+  await run([bun, 'scripts/seed-demo.ts', ...(empty ? ['--empty'] : [])], ROOT, { STRIPBAY_HOME: home }); // wipes the previous one
   const port = freePort();
   Object.assign(process.env, {
     STRIPBAY_GH: join(ROOT, 'scripts/demo/gh.ts'),
@@ -68,7 +70,7 @@ async function desktopAppLine(port: number): Promise<string[]> {
 
 function demoAppLine(url: string): string[] {
   const [app] = DEMO_APPS;
-  return app ? [`Demo app: ${url}/a/${app.key}`] : [];
+  return app && !empty ? [`Demo app: ${url}/a/${app.key}`] : [];
 }
 
 // Stripbay.app first: it would start the server again. Then the server it may have started since, and the one

@@ -5,7 +5,7 @@ import type { TicketDetail } from '../../../src/core/types';
 import { KEYS, keyTip } from '../composables/keyTip';
 import { takeDictateOnOpen } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
-import { visibleApps, visibleAppsByKey } from '../composables/privacy';
+import { noAppShown, visibleApps, visibleAppsByKey } from '../composables/privacy';
 import { showTicketToast } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
 import AppDot from './AppDot.vue';
@@ -16,13 +16,14 @@ import QuickAdd from './QuickAdd.vue';
 // the sidebar button), recording right away when opened to dictate (D). Adding the ticket closes it, and its toast
 // opens it. What was typed survives Esc or a stray click, and so does what was said: closing it stops the recording.
 // Text and files stay put when the app changes: the usual slip is noticing the wrong app once all is typed and pasted.
+// Before the first app, it never opens: the form of an app takes its place (useNewTicket).
 const SWITCH_TIP = keyTip([
   { keys: [KEYS.tab], action: 'Next app' },
   { keys: [KEYS.shift, KEYS.tab], action: 'Previous app' },
 ]);
 
 const overlay = useOverlay('new');
-const open = computed(() => overlay.value.value !== null);
+const open = computed(() => overlay.value.value !== null && !noAppShown.value);
 const chosenApp = ref<string | null>(null);
 const quickAdd = ref<InstanceType<typeof QuickAdd>>();
 
@@ -75,9 +76,6 @@ function appOnScreen(): string {
 <template>
   <ModalDialog :open="open" label="New ticket" keep @close="overlay.close()">
     <div class="new" @keydown.tab="onTab">
-      <p v-if="!visibleApps.length" class="notice">
-        Register an app first: <code>stripbay app add &lt;key&gt; --name &lt;Name&gt; --prefix &lt;P&gt;</code>
-      </p>
       <div class="apps" role="radiogroup" aria-label="App" aria-keyshortcuts="Tab Shift+Tab">
         <button
           v-for="candidate in visibleApps"
@@ -148,13 +146,5 @@ function appOnScreen(): string {
   background: color-mix(in srgb, var(--ink) 7%, var(--surface));
   color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--ink);
-}
-
-.notice {
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--amber-soft);
-  color: var(--amber);
-  font-size: var(--text-sm);
 }
 </style>

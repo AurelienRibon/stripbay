@@ -1,4 +1,4 @@
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { problemsLine, problemsOf } from '../../../src/core/doctor';
 import { checkMachineAgain, fetchDoctor } from '../lib/api';
 import { useResource } from './resource';
@@ -22,8 +22,16 @@ export const machineCall = computed((): SettingsCall | null => {
   return { tone: first.state === 'blocking' ? 'red' : 'amber', line: problemsLine(machineProblems.value) };
 });
 
+// While the owner's check runs: the Settings page and the welcome page both turn their button.
+export const checking = ref(false);
+
 // Checks again now, then shows the new report, its time included. A toast says why when it failed.
 export async function checkAgain(): Promise<void> {
-  await attempt(checkMachineAgain);
-  await doctor.reload();
+  checking.value = true;
+  try {
+    await attempt(checkMachineAgain);
+    await doctor.reload();
+  } finally {
+    checking.value = false;
+  }
 }
