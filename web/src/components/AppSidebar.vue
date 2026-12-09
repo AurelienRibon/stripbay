@@ -153,7 +153,7 @@ const litApp = computed(() =>
   flex-direction: column;
   gap: var(--s2);
   height: 100vh;
-  padding: var(--s4) var(--s3) var(--s3);
+  padding: var(--page-top) var(--s3) var(--s3);
   border-right: 1px solid var(--line);
   background: var(--chrome);
   overflow-y: auto;
@@ -168,9 +168,9 @@ const litApp = computed(() =>
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 28px;
+  height: var(--head-height);
   padding: 0 6px;
-  margin-bottom: var(--s2);
+  margin-bottom: var(--s1);
   font-size: var(--text-lg);
   font-weight: 650;
   letter-spacing: -0.01em;

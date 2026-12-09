@@ -162,7 +162,7 @@ const journalData = pageData(fetchJournal);
   grid-template-columns: minmax(0, 1fr) 280px;
   gap: var(--s10);
   max-width: 1560px;
-  padding: var(--s8) var(--s10) var(--s12);
+  padding: var(--page-top) var(--s10) var(--s12);
 }
 
 .heading {
@@ -171,6 +171,7 @@ const journalData = pageData(fetchJournal);
   gap: 10px;
   margin-bottom: var(--s4);
   font-size: var(--text-2xl);
+  line-height: var(--head-height);
   letter-spacing: -0.01em;
 }
 
@@ -178,6 +179,7 @@ const journalData = pageData(fetchJournal);
   color: var(--ink-3);
   font-size: var(--text-md);
   font-weight: 500;
+  line-height: 1.45;
   letter-spacing: 0;
 }
 
@@ -276,9 +278,9 @@ const journalData = pageData(fetchJournal);
 
 .aside {
   position: sticky;
-  top: var(--s8);
+  top: var(--page-top);
   align-self: start;
-  margin-top: 52px;
+  margin-top: calc(var(--head-height) + 23px);
 }
 
 /* A new entry fades in at the top, lit for a moment: a tint under its text, a layer of its own that only fades. */
@@ -325,7 +327,7 @@ const journalData = pageData(fetchJournal);
 
 @media (max-width: 1000px) {
   .page {
-    padding: var(--s6) var(--s6) var(--s10);
+    padding: var(--page-top) var(--s6) var(--s10);
   }
 }
 </style>

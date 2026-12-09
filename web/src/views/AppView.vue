@@ -226,7 +226,7 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
 <style scoped>
 .page {
   max-width: 1240px;
-  padding: var(--s8) var(--s10) var(--s12);
+  padding: var(--page-top) var(--s10) var(--s12);
 }
 
 /* The list keeps its width up to 1160 px, the column on its right 360 px: neither depends on what they show. */
@@ -256,11 +256,12 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 35px;
+  height: var(--head-height);
 }
 
 h1 {
   font-size: var(--text-3xl);
+  line-height: var(--head-height);
   letter-spacing: -0.015em;
 }
 
@@ -360,7 +361,7 @@ h1 {
 
 @media (max-width: 1000px) {
   .page {
-    padding: var(--s6) var(--s6) var(--s10);
+    padding: var(--page-top) var(--s6) var(--s10);
   }
 
   .filters {

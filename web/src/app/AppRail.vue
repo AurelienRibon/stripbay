@@ -41,7 +41,7 @@ function byDay(moves: OwnerMove[], at: number): Day[] {
 
 <template>
   <aside class="rail" :aria-labelledby="headId">
-    <BlockHead :id="headId" :icon="Footprints">Your last moves</BlockHead>
+    <BlockHead :id="headId" :icon="Footprints" class="head">Your last moves</BlockHead>
     <div v-if="days.length" class="feed">
       <section v-for="day in days" :key="day.label" class="day">
         <h3 class="day-label">{{ day.label }}</h3>
@@ -60,11 +60,16 @@ function byDay(moves: OwnerMove[], at: number): Day[] {
 /* Stuck where the page starts, as tall as the window leaves it. */
 .rail {
   position: sticky;
-  top: var(--s8);
+  top: var(--page-top);
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--s8) - var(--s12));
+  height: calc(100vh - var(--page-top) - var(--s12));
   min-width: 0;
+}
+
+/* On the header line, with the name of the app. */
+.rail > .head {
+  height: var(--head-height);
 }
 
 /* Its side margins leave room for the rows to light up past their text. */

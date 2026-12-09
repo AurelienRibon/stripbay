@@ -75,8 +75,10 @@ function plural(count: number, word: string): string {
 
 <template>
   <header class="situation">
-    <p class="day">{{ today }}</p>
-    <p class="verdict">{{ verdict }}</p>
+    <div class="head">
+      <p class="verdict">{{ verdict }}</p>
+      <p class="day">{{ today }}</p>
+    </div>
 
     <dl class="figures">
       <div class="figure">
@@ -126,19 +128,27 @@ function plural(count: number, word: string): string {
 </template>
 
 <style scoped>
-.day {
-  color: var(--ink-3);
-  font-size: var(--text-sm);
-  font-weight: 500;
+/* The verdict is the title of the page: its first line sits on the header line, the day at its end. */
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s4);
 }
 
 .verdict {
-  margin-top: 2px;
   font-size: var(--text-3xl);
   font-weight: 650;
-  line-height: 1.2;
+  line-height: var(--head-height);
   letter-spacing: -0.015em;
   text-wrap: balance;
+}
+
+.day {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .figures {

@@ -185,7 +185,7 @@ function lastMove(ticket: TicketSummary): string {
 <style scoped>
 .page {
   max-width: 1320px;
-  padding: var(--s8) var(--s10) var(--s12);
+  padding: var(--page-top) var(--s10) var(--s12);
 }
 
 .situation {
@@ -275,7 +275,7 @@ function lastMove(ticket: TicketSummary): string {
 
 @media (max-width: 1000px) {
   .page {
-    padding: var(--s6) var(--s6) var(--s10);
+    padding: var(--page-top) var(--s6) var(--s10);
   }
 }
 </style>

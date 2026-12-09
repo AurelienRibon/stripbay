@@ -132,7 +132,7 @@ function lineKey(line: Line): string {
 <style scoped>
 .page {
   max-width: 1560px;
-  padding: var(--s8) var(--s10) var(--s12);
+  padding: var(--page-top) var(--s10) var(--s12);
 }
 
 .heading {
@@ -141,6 +141,7 @@ function lineKey(line: Line): string {
   gap: 10px;
   margin-bottom: var(--s4);
   font-size: var(--text-2xl);
+  line-height: var(--head-height);
   letter-spacing: -0.01em;
 }
 
@@ -151,6 +152,7 @@ function lineKey(line: Line): string {
   color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: 600;
+  line-height: 1.45;
   letter-spacing: 0;
 }
 
@@ -286,7 +288,7 @@ function lineKey(line: Line): string {
 
 @media (max-width: 1000px) {
   .page {
-    padding: var(--s6) var(--s6) var(--s10);
+    padding: var(--page-top) var(--s6) var(--s10);
   }
 
   .agents {
