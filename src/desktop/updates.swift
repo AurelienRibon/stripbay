@@ -132,7 +132,7 @@ let releasesPage = (Bundle.main.object(forInfoDictionaryKey: "StripbayReleases")
       alert.messageText = "Stripbay \(version) cannot start its server"
       alert.informativeText = """
         The update is installed, but its server does not answer on port \(server.port). Its log says why: \
-        \(server.log). The previous version is on the releases page.
+        \((server.log as NSString).abbreviatingWithTildeInPath). The previous version is on the releases page.
         """
       alert.addButton(withTitle: "Open Releases Page")
       alert.addButton(withTitle: "Close")

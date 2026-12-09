@@ -54,6 +54,10 @@ const { values } = parseArgs({
   },
 });
 if (values.adhoc && values.notarize) throw new Error('--adhoc and --notarize do not go together');
+// Sparkle refuses to start without the key, and says so at each launch of the app.
+if (!values['no-updates'] && !STRIPBAY_UPDATES.publicKey) {
+  throw new Error('UPDATES_PUBLIC_KEY of src/desktop/product.ts is empty: set it, or build with --no-updates');
+}
 const app = values.out ?? join(ROOT, 'build', `${PRODUCT_NAME}.app`);
 const identity = values.adhoc ? null : DEVELOPER_ID;
 const updates = !values['no-updates'];
@@ -82,12 +86,13 @@ async function buildApp(app: string, updates: boolean, work: string): Promise<vo
   await run([BUN, 'build', '--compile', ...flags, entry, '--outfile', packagedBinary(app)], ROOT);
 }
 
-// From the inside out, each under the hardened runtime notarization asks for: the binary and Sparkle, then the app,
-// whose signature seals theirs. Ad hoc without an identity. Bun appends what the binary carries after its linker
-// signed it: signed again, or macOS sees modified code.
+// From the inside out: the binary and Sparkle, then the app, whose signature seals theirs. With an identity, each
+// under the hardened runtime notarization asks for. Ad hoc without one, and without the hardened runtime: its library
+// validation refuses any framework of an app that has no team, Sparkle included. Bun appends what the binary carries
+// after its linker signed it: signed again, or macOS sees modified code.
 async function sign(app: string, identity: string | null, updates: boolean, work: string): Promise<void> {
-  const codesign = ['codesign', '--force', '--options', 'runtime', '--sign', identity ?? '-'];
-  if (identity) codesign.push('--timestamp');
+  const hardened = identity ? ['--options', 'runtime', '--timestamp'] : [];
+  const codesign = ['codesign', '--force', '--sign', identity ?? '-', ...hardened];
   const binary = packagedBinary(app);
   const binaryRights = entitlements(join(work, 'binary.entitlements'), BINARY_ENTITLEMENTS);
   await run([...codesign, '--identifier', `${BUNDLE_IDENTIFIER}.cli`, '--entitlements', binaryRights, binary], ROOT);
@@ -96,8 +101,8 @@ async function sign(app: string, identity: string | null, updates: boolean, work
   await run(['codesign', '--verify', '--deep', '--strict', app], ROOT);
 }
 
-// Sparkle comes signed by its own team, which the hardened runtime of the app refuses to load: each of its parts is
-// signed again, as https://sparkle-project.org/documentation/sandboxing/#code-signing says.
+// Sparkle comes signed by its own team, which the library validation of the app refuses: each of its parts is signed
+// again, as https://sparkle-project.org/documentation/sandboxing/#code-signing says.
 async function signSparkle(framework: string, codesign: string[]): Promise<void> {
   const version = join(framework, 'Versions', 'B');
   await run([...codesign, join(version, 'XPCServices', 'Installer.xpc')], ROOT);
