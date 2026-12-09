@@ -4,13 +4,14 @@ import { computed, useId } from 'vue';
 import type { App, OwnerMove } from '../../../src/core/types';
 import { holdPage } from '../composables/pageReady';
 import { dayLabel, now, startOfDay } from '../lib/time';
+import PinShelf from '../pins/PinShelf.vue';
 import BlockHead from './BlockHead.vue';
 import MoveRow from './MoveRow.vue';
 import { appMoves } from './rail';
 
-// The column on the right of an app's list: what the owner last did on its tickets, a row per ticket, the last
-// one first, day by day. Its size depends on the window only and it scrolls on its own: nothing in it ever moves
-// the list, or the page.
+// The column on the right of an app's list: its pins, then what the owner last did on its tickets, a row per
+// ticket, the last one first, day by day. Its size depends on the window only and it scrolls on its own: nothing in
+// it ever moves the list, or the page.
 const props = defineProps<{ app: App }>();
 
 const moves = appMoves.use(() => props.app.key);
@@ -40,19 +41,23 @@ function byDay(moves: OwnerMove[], at: number): Day[] {
 </script>
 
 <template>
-  <aside class="rail" :aria-labelledby="headId">
-    <BlockHead :id="headId" :icon="Footprints" class="head">Your last moves</BlockHead>
-    <div v-if="days.length" class="feed">
-      <section v-for="day in days" :key="day.label" class="day">
-        <h3 class="day-label">{{ day.label }}</h3>
-        <TransitionGroup name="move" tag="div" class="rows">
-          <MoveRow v-for="move in day.moves" :key="move.ticketId" :move="move" :today="day.today" />
-        </TransitionGroup>
-      </section>
-    </div>
-    <p v-else-if="moves.data.value" class="none">
-      Nothing yet. The tickets of {{ app.name }} you answer, approve, set aside or delete show here, the last one first.
-    </p>
+  <aside class="rail" :aria-label="`Beside the tickets of ${app.name}`">
+    <PinShelf :app="app" railed />
+    <section class="moves" :aria-labelledby="headId">
+      <BlockHead :id="headId" :icon="Footprints">Your last moves</BlockHead>
+      <div v-if="days.length" class="feed">
+        <section v-for="day in days" :key="day.label" class="day">
+          <h3 class="day-label">{{ day.label }}</h3>
+          <TransitionGroup name="move" tag="div" class="rows">
+            <MoveRow v-for="move in day.moves" :key="move.ticketId" :move="move" :today="day.today" />
+          </TransitionGroup>
+        </section>
+      </div>
+      <p v-else-if="moves.data.value" class="none">
+        Nothing yet. The tickets of {{ app.name }} you answer, approve, set aside or delete show here, the last one
+        first.
+      </p>
+    </section>
   </aside>
 </template>
 
@@ -67,9 +72,17 @@ function byDay(moves: OwnerMove[], at: number): Day[] {
   min-width: 0;
 }
 
-/* On the header line, with the name of the app. */
-.rail > .head {
+/* Its heads are as tall as the header line: the first one sits on it, with the name of the app. */
+.rail :deep(.block-head) {
   height: var(--head-height);
+}
+
+/* What the pins leave of the height. */
+.moves {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* Its side margins leave room for the rows to light up past their text. */

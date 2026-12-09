@@ -39,7 +39,7 @@ usePageTitle(() => app.value?.name ?? props.appKey);
 const unknownApp = computed(() => !apps.loading.value && !app.value);
 holdPage(() => !tickets.loading.value && !apps.loading.value);
 
-// A wide window gives the list a column on its right (rail.ts).
+// A wide window gives the list a column on its right, which takes the pins (rail.ts).
 const railed = useMediaQuery(RAIL_QUERY);
 
 const typeFilter = ref<TicketType | 'all'>('all');
@@ -150,7 +150,7 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
           </div>
         </header>
 
-        <PinShelf v-if="app" :key="app.key" :app="app" />
+        <PinShelf v-if="app && !railed" :key="app.key" :app="app" />
         <QuickAdd :app-key="appKey" />
 
         <div class="filters">
