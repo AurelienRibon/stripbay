@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { getApp } from './apps';
 import { branchName } from './branch-name';
 import { claimedSession, claimTicket, runningHolder } from './claim';
-import { STRIPBAY, USER, type AgentCaller } from './context';
+import { STRIPBAY, USER, type AgentCaller, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { StripbayError } from './errors';
 import { insertEvent, type EventInput } from './events';
@@ -51,8 +51,15 @@ export interface ResumeRequest {
   instructions: string; // for a session that starts unattended there: one already unattended keeps its own
 }
 
-// Who starts the agent: the owner, or the schedule of the ticket, at the time it was set for.
-export type LaunchOrigin = { by: 'owner' } | { by: 'schedule'; startAt: string };
+// Who starts the agent: the owner, a session (`stripbay launch`), or the schedule of the ticket, at the time it was
+// set for.
+export type LaunchOrigin =
+  { by: 'owner' } | { by: 'session'; session: AgentCaller } | { by: 'schedule'; startAt: string };
+
+// Body of POST /api/tickets/:id/agent. `by`: the session that asks with `stripbay launch`, absent for the owner.
+export interface LaunchCall extends AgentLaunch {
+  by?: AgentCaller;
+}
 
 const BY_OWNER: LaunchOrigin = { by: 'owner' };
 
@@ -82,7 +89,7 @@ export async function launchAgent(
   const live = readLive();
   return writeTx(store, () => {
     const at = nowIso();
-    insertEvent(store, ticket.id, event, origin.by === 'owner' ? USER : STRIPBAY, at);
+    insertEvent(store, ticket.id, event, launcherOf(origin), at);
     recordLaunchedSession(store, sessionId, at);
     clearPendingAgent(store, ticket.id);
     return claimTicket(store, ticket.id, agent, live);
@@ -156,7 +163,7 @@ function checkLaunchable(store: Store, ticket: Ticket, live: LiveMap, origin: La
 // its time, or the Mac was asleep.
 function launchEvent(options: AgentLaunch, origin: LaunchOrigin): EventInput {
   const setup = `${AGENT_MODEL_NAMES[options.model]}, ${options.effort} effort`;
-  if (origin.by === 'owner') return { kind: 'system', title: `Agent launched: ${setup}` };
+  if (origin.by !== 'schedule') return { kind: 'system', title: `Agent launched: ${setup}` };
   const late = Date.now() - Date.parse(origin.startAt) > LATE_MS;
   const body = late ? `It was due ${formatStartAt(origin.startAt)}: Stripbay was not running then.` : '';
   return { kind: 'system', title: `Agent launched by its schedule: ${setup}`, body };
@@ -164,6 +171,11 @@ function launchEvent(options: AgentLaunch, origin: LaunchOrigin): EventInput {
 
 // Later than this, a scheduled start is late: the server checks the time far more often.
 const LATE_MS = 60_000;
+
+function launcherOf(origin: LaunchOrigin): Caller {
+  if (origin.by === 'session') return origin.session;
+  return origin.by === 'owner' ? USER : STRIPBAY;
+}
 
 function appFolder(store: Store, ticket: Ticket): string {
   const app = getApp(store, ticket.app);

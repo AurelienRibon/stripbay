@@ -1,6 +1,7 @@
 import type { BunRequest } from 'bun';
 import { agentPresets, setAgentPresets } from '../core/agent-presets';
 import { ticketActivity } from '../core/agent-steps';
+import { cliAgent, setCliAgent } from '../core/cli-agent';
 import { nameBranch } from '../core/branch-name';
 import { ticketConversation } from '../core/conversation';
 import { deleteAgent } from '../core/delete-agent';
@@ -10,11 +11,11 @@ import { launchAgent, removeAgents, stopAgent, type AgentLauncher, type LaunchOr
 import { STRIPBAY, USER, type Caller } from '../core/context';
 import { dueAgents, failPendingAgent, nextStartAt, type DueAgent } from '../core/pending-agent';
 import { deliverWords, resumeAgent, sessionsToResumeOnBlockedMerge, sessionToWake, wakeForPeer } from '../core/resume';
-import { scheduledAgent, scheduleTicket, setScheduledAgent, unscheduleTicket } from '../core/schedule';
+import { scheduleTicket, unscheduleTicket } from '../core/schedule';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type JournalKind, type Ticket } from '../core/types';
 import { guarded, json, type ServerContext } from './http';
-import { parseAgentLaunch, parseAgentPresets, parsePeerWake, parseTicketSchedule } from './input';
+import { parseAgentLaunch, parseAgentPresets, parseLaunchCall, parsePeerWake, parseTicketSchedule } from './input';
 
 export function agentRoutes(ctx: ServerContext) {
   return {
@@ -22,10 +23,10 @@ export function agentRoutes(ctx: ServerContext) {
       GET: guarded(ctx, () => json(agentPresets(ctx.store))),
       PUT: guarded(ctx, async (req) => json(setAgentPresets(ctx.store, parseAgentPresets(await req.json())))),
     },
-    // The agent a ticket scheduled from the CLI starts with: the owner picks one in the UI.
-    '/api/settings/scheduled-agent': {
-      GET: guarded(ctx, () => json(scheduledAgent(ctx.store.home))),
-      PUT: guarded(ctx, async (req) => json(setScheduledAgent(ctx.store.home, parseAgentLaunch(await req.json())))),
+    // The agent the CLI starts on a ticket, now or at a set time, when it names none: the owner picks one in the UI.
+    '/api/settings/cli-agent': {
+      GET: guarded(ctx, () => json(cliAgent(ctx.store.home))),
+      PUT: guarded(ctx, async (req) => json(setCliAgent(ctx.store.home, parseAgentLaunch(await req.json())))),
     },
     // Launched at that time by launchChosenAgents.
     '/api/tickets/:id/schedule': {
@@ -39,11 +40,13 @@ export function agentRoutes(ctx: ServerContext) {
         return json(getTicketDetail(ctx.store, id, ctx.readLive()));
       }),
     },
+    // From the launcher of the ticket, the chat, or a session with `stripbay launch`.
     '/api/tickets/:id/agent': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/agent'>) => {
-        const options = parseAgentLaunch(await req.json());
+        const { by, ...options } = parseLaunchCall(await req.json());
+        const origin: LaunchOrigin = by ? { by: 'session', session: by } : { by: 'owner' };
         const { id } = getTicket(ctx.store, req.params.id);
-        await journaled(ctx, id, launchWork(id, options), () => launchOnce(ctx, id, options));
+        await journaled(ctx, id, launchWork(id, options), () => launchOnce(ctx, id, options, origin));
         return json(getTicketDetail(ctx.store, id, ctx.readLive()), 201);
       }),
     },

@@ -84,6 +84,7 @@ check of the feed, once a day ─▶ "0.2.0 is available" + notes ─▶ click I
 | `stripbay status <id> <status> [--note]`                           | Set the status                                          |
 | `stripbay edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields, `--start-at <time>\|none` too              |
 | `stripbay comment <id> "<text>"`                                   | Comment on the timeline                                 |
+| `stripbay launch <id> [--model] [--effort]`                        | Start an agent on the ticket now                        |
 | `stripbay pin <id> <artifact>...`                                  | Keep artifacts of a ticket on the page of its app       |
 | `stripbay rm <id> --yes`                                           | Delete a ticket and its artifacts                       |
 | `stripbay serve [--port n]`                                        | Run the web UI and API (port 7878 or `$STRIPBAY_PORT`)  |
@@ -407,7 +408,7 @@ $STRIPBAY_HOME (default ~/.stripbay)
 │                                 holds what you attached to it
 └── .env                          the settings, set from the Settings page: `ANTHROPIC_API_KEY` for the quick add
                                   rewrite, `MISTRAL_API_KEY`, `OPENAI_API_KEY` and `TRANSCRIBE_MODEL` for dictation,
-                                  `SCHEDULED_AGENT_MODEL` and `SCHEDULED_AGENT_EFFORT` for scheduled tickets,
+                                  `CLI_AGENT_MODEL` and `CLI_AGENT_EFFORT` for the agents the CLI starts,
                                   `CHAT_AGENT_MODEL` and `CHAT_AGENT_EFFORT` for the chat
 ```
 
@@ -477,12 +478,16 @@ your Claude login, never on an API key, and outlives the server. The ticket goes
 once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
 again. `$STRIPBAY_CLAUDE` overrides the `claude` binary.
 
+`stripbay launch <id>` does the same from the CLI, for the chat or a session: the server starts the agent and the
+command says so, or why not. `--model opus --effort high` choose it, the agent set in Settings for what they leave out
+(Opus 5.5 at xhigh effort until another is). Launched by a session, the timeline of the ticket names it.
+
 A ticket may start at a set time: a check that only makes sense on a given day, a send planned Monday 18:00 ET.
 The clock next to Launch agent picks a time for the agent set on the card, and Stripbay launches it then, by itself,
 as above: the timeline says "Agent launched by its schedule". Until then the card shows when and with what, to
 change, remove or launch now, and the row of the ticket its time. `stripbay add|edit --start-at "2026-11-30 18:00
 America/New_York"` schedules from the CLI (the zone of the machine without one, `--start-at none` removes it), with
-the agent chosen in Settings, Opus 5.5 at xhigh effort until another is.
+the agent of `stripbay launch`: `--model` and `--effort`, the one set in Settings for what they leave out.
 
 - The server reads the clock at least every 30 seconds (a Mac asleep stops its timers). A time passed while it was
   down starts the ticket as it comes back, and the timeline says it was late.

@@ -1,7 +1,9 @@
 import type { Attachment, BytesAttachment } from '../core/artifacts';
 import type { NewChatMessage } from '../core/chat';
+import type { AgentCaller } from '../core/context';
 import { StripbayError } from '../core/errors';
 import type { NewEntry } from '../core/journal';
+import type { LaunchCall } from '../core/launch';
 import type { PeerWake } from '../core/resume';
 import {
   AGENT_EFFORTS,
@@ -109,6 +111,13 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
   };
 }
 
+// The agent, with the session that asks for it as `stripbay` reads it (readCaller): none when the owner does.
+export function parseLaunchCall(body: unknown): LaunchCall {
+  const by = asFields(body).by;
+  const agent = parseAgentLaunch(body);
+  return by === undefined ? agent : { ...agent, by: parseAgentCaller(by) };
+}
+
 // The time comes from the browser as an instant: the owner picked it in his own zone.
 export function parseTicketSchedule(body: unknown): TicketSchedule {
   const fields = asFields(body);
@@ -124,20 +133,10 @@ export function parseWaiting(body: unknown): WaitingInput {
 // `{ comment, by }`: the comment, and the session that wrote it as `stripbay` reads it (readCaller).
 export function parsePeerWake(body: unknown): PeerWake {
   const fields = asFields(body);
-  const by = asFields(fields.by);
   const comment = fields.comment;
   if (typeof comment !== 'number' || !Number.isInteger(comment))
     throw new StripbayError('invalid', 'Missing "comment"');
-  return {
-    comment,
-    by: {
-      author: 'agent',
-      sessionId: text(by, 'sessionId'),
-      cwd: text(by, 'cwd'),
-      branch: optNullableText(by, 'branch') ?? null,
-      name: optNullableText(by, 'name') ?? null,
-    },
-  };
+  return { comment, by: parseAgentCaller(fields.by) };
 }
 
 // `{ title }`: the name the owner gives a pin, empty or null to give it back its own.
@@ -358,4 +357,15 @@ function optList(fields: Fields, key: string): string[] | undefined {
     throw new StripbayError('invalid', `"${key}" must be an array of strings`);
   }
   return value;
+}
+
+function parseAgentCaller(body: unknown): AgentCaller {
+  const fields = asFields(body);
+  return {
+    author: 'agent',
+    sessionId: text(fields, 'sessionId'),
+    cwd: text(fields, 'cwd'),
+    branch: optNullableText(fields, 'branch') ?? null,
+    name: optNullableText(fields, 'name') ?? null,
+  };
 }

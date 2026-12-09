@@ -23,6 +23,8 @@ reads tickets in a web UI, you never need it.
 - Work that only makes sense at a set time (a check on a given day, after a send):
   `--start-at "2026-11-28 09:00 [zone]"` on `add` or `edit`, Stripbay launches its agent then. Keep the date out of
   the title.
+- The user wants its agent at work now: `stripbay launch <id>` starts it in the background. Here and with
+  `--start-at`, `--model opus --effort high` only when they name them: the agent set in Settings otherwise.
 
 ## Working on a ticket
 

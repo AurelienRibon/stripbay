@@ -23,17 +23,17 @@ const UNUSED_TOOLS = [
 ];
 const SESSION_NAME = 'Stripbay chat';
 
-// `serverUrl`: where the agent reaches the HTTP API of this server.
-export function claudeChat(serverUrl: string): ChatAgent {
+// `port`: where its `stripbay` reaches this server, which launches the agents.
+export function claudeChat(port: number): ChatAgent {
   return {
     turn(request, tell) {
       mkdirSync(request.cwd, { recursive: true });
-      const child = Bun.spawn([claudeBinary(), ...turnArgs(request, serverUrl)], {
+      const child = Bun.spawn([claudeBinary(), ...turnArgs(request)], {
         cwd: request.cwd,
         stdin: new Blob([request.prompt]),
         stdout: 'pipe',
         stderr: 'pipe',
-        env: { ...claudeEnv(), STRIPBAY_HOME: request.home, [FOR_OWNER]: '1' },
+        env: { ...claudeEnv(), STRIPBAY_HOME: request.home, STRIPBAY_PORT: String(port), [FOR_OWNER]: '1' },
       });
       let stopped = false;
       return {
@@ -49,14 +49,14 @@ export function claudeChat(serverUrl: string): ChatAgent {
 }
 
 // Nobody answers a permission prompt there: auto mode judges each action, and what it would ask is refused.
-function turnArgs(request: ChatTurnRequest, serverUrl: string): string[] {
+function turnArgs(request: ChatTurnRequest): string[] {
   const session = request.started ? ['--resume', request.sessionId] : ['--session-id', request.sessionId];
   return [
     '-p',
     ...['--output-format', 'stream-json', '--verbose', '--include-partial-messages'],
     ...['--model', request.model, '--effort', request.effort],
     ...['--permission-mode', 'auto', '--permission-prompts', 'none'],
-    ...['--append-system-prompt', chatBrief(serverUrl)],
+    ...['--append-system-prompt', chatBrief()],
     ...['--name', SESSION_NAME],
     ...session,
     ...['--disallowedTools', ...UNUSED_TOOLS],
