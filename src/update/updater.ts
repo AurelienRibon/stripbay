@@ -1,7 +1,7 @@
 import { nowIso } from '../core/db';
 import { failureDetail, type JournalNote } from '../core/stripbay-journal';
 import type { JournalKind, UpdateStatus } from '../core/types';
-import { changedPaths, commitsBetween, headOf, pullMain } from './checkout';
+import { changedPaths, commitsBetween, headOf, holdCheckout, type PullHere } from './checkout';
 
 // Keeps the running server on origin/main: when the main branch moves, the checkout is fast-forwarded, then the new
 // commit is brought into service, by the sources or by a new Stripbay.app (app-update.ts).
@@ -58,10 +58,12 @@ export function startUpdater(
     if (changed && state === 'blocked') note('problem', `Update blocked: ${message}`);
   };
 
-  // Whoever moved the checkout, this pull or someone else, the new commit is brought into service.
-  const update = async (): Promise<void> => {
+  // Whoever moved the checkout, this pull or someone else, the new commit is brought into service. Nothing else
+  // here moves the checkout meanwhile: a pull after a merge waits, and its commit comes next.
+  const update = (): Promise<void> => holdCheckout(root, updateNow);
+  const updateNow = async (pullHere: PullHere): Promise<void> => {
     served ||= await deployment.inService();
-    const pull = await pullMain(root, (output) => note('problem', 'Could not fetch origin/main', output));
+    const pull = await pullHere((output) => note('problem', 'Could not fetch origin/main', output));
     if ('why' in pull) return set('blocked', pull.why);
     const head = await headOf(root);
     if (head === served) return set('current');
