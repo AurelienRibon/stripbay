@@ -39,6 +39,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     // The event that opens the app is not always there yet when it will finish launching.
     atLogin = atLogin || launchedAtLogin()
     replaceLoginAgent()
+    refreshIconCacheIfChanged()
     // macOS slows down the timers of an app without a window: the server would be checked late.
     awake = ProcessInfo.processInfo.beginActivity(
       options: .userInitiatedAllowingIdleSystemSleep, reason: "Keeps Stripbay's server running")
