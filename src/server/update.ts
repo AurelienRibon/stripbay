@@ -15,7 +15,7 @@ export function updateRoutes(ctx: ServerContext) {
   return {
     '/api/update': {
       GET: guarded(ctx, () => json(ctx.updater?.status() ?? null)),
-      POST: guarded(ctx, async () => json((await ctx.updater?.checkNow()) ?? null)),
+      POST: guarded(ctx, async () => json((await ctx.updater?.checkNow()) ?? null), { writes: false }),
     },
     '/api/about': {
       GET: guarded(ctx, () => json(about(ctx))),

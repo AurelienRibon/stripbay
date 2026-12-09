@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useId } from 'vue';
 
-// A box of the Settings page, one per subject: its icon, its title with its state if it has one, what it does, then
-// its parts.
+// A box of the Settings page, one per subject: its icon, its title with its state if it has one, what it does, its
+// action at the end of the line if it has one, then its parts.
 defineProps<{ title: string; state?: { label: string; on: boolean } }>();
 
 const titleId = useId();
@@ -19,6 +19,7 @@ const titleId = useId();
         </h2>
         <p><slot name="intro" /></p>
       </div>
+      <div v-if="$slots.action" class="action"><slot name="action" /></div>
     </header>
     <slot />
   </section>
@@ -69,6 +70,11 @@ const titleId = useId();
   max-width: 60ch;
   color: var(--ink-2);
   line-height: 1.4;
+}
+
+.action {
+  flex: none;
+  margin-left: auto;
 }
 
 .state {

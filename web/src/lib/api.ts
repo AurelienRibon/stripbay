@@ -1,4 +1,5 @@
 import type {
+  About,
   ActivityItem,
   Agent,
   AgentLaunch,
@@ -224,6 +225,15 @@ export function fetchJournal(): Promise<JournalPage> {
 // Null when the server does not follow its main branch (a development server).
 export function fetchUpdateStatus(): Promise<UpdateStatus | null> {
   return request('GET', '/api/update');
+}
+
+// Checks origin/main now: answers once the check knows its outcome. Null as above.
+export function checkUpdateNow(): Promise<UpdateStatus | null> {
+  return request('POST', '/api/update');
+}
+
+export function fetchAbout(): Promise<About> {
+  return request('GET', '/api/about');
 }
 
 // Null until the server has read it, and when the Claude login has no plan limits.
