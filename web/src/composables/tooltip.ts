@@ -26,11 +26,14 @@ export const vTooltip: Directive<HTMLElement, TooltipContent | null | undefined>
   mounted(el, binding) {
     const listeners: Listeners = {
       mouseenter: () => show(el, () => targets.get(el)),
-      focusin: () => {
-        if (el.matches(':focus-visible, :has(:focus-visible)')) show(el, () => targets.get(el));
+      // Focus inside a target of its own is for that one: its tooltip shows, not this one.
+      focusin: (event) => {
+        if (targetAround(event.target) === el && el.matches(':focus-visible, :has(:focus-visible)')) {
+          show(el, () => targets.get(el));
+        }
       },
       mouseleave: (event) => leave(el, event),
-      focusout: (event) => leave(el, event),
+      focusout: () => hide(el),
     };
     for (const [event, listener] of Object.entries(listeners)) el.addEventListener(event, listener);
     targets.set(el, {
@@ -90,9 +93,9 @@ const DELAY_MS = 120;
 
 interface Listeners {
   mouseenter: () => void;
-  focusin: () => void;
+  focusin: (event: FocusEvent) => void;
   mouseleave: (event: MouseEvent) => void;
-  focusout: (event: FocusEvent) => void;
+  focusout: () => void;
 }
 
 interface Target {
@@ -123,11 +126,14 @@ function show(anchor: HTMLElement, read: () => Omit<Target, 'listeners'> | undef
   pending = { anchor, timer };
 }
 
-// An interactive bubble stays while the pointer heads for it, any other tooltip goes at once.
-function leave(anchor: HTMLElement, event: MouseEvent | FocusEvent): void {
+// An interactive bubble stays while the pointer heads for it, any other tooltip goes at once. Back on a target
+// around this one, the pointer never left it and it hears no mouseenter: its tooltip shows again all the same.
+function leave(anchor: HTMLElement, event: MouseEvent): void {
   const shown = shownTooltip.value;
-  if (shown?.anchor !== anchor || !shown.interactive || !bubble || !(event instanceof MouseEvent)) return hide(anchor);
-  depart(anchor, event, bubble);
+  if (shown?.anchor === anchor && shown.interactive && bubble) return depart(anchor, event, bubble);
+  hide(anchor);
+  const around = targetAround(event.relatedTarget);
+  if (around?.contains(anchor)) show(around, () => targets.get(around));
 }
 
 // The pointer left the anchor or its bubble, for `destination`, the other one: on it already, nothing to do.
@@ -166,6 +172,14 @@ function hide(anchor: HTMLElement): void {
   if (shownTooltip.value?.anchor !== anchor) return;
   shownTooltip.value = null;
   stopFollowing();
+}
+
+// The innermost element with a tooltip that holds `node`: the one its pointer or focus is for.
+function targetAround(node: EventTarget | null): HTMLElement | null {
+  for (let el = node instanceof Element ? node : null; el; el = el.parentElement) {
+    if (el instanceof HTMLElement && targets.has(el)) return el;
+  }
+  return null;
 }
 
 function sideOf(arg: string | undefined): TooltipSide {
