@@ -17,6 +17,7 @@ import { connected } from '../composables/live';
 import { useNewTicket } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
 import { noAppShown, visibleApps } from '../composables/privacy';
+import { darkSidebar } from '../composables/tint';
 import { vTooltip } from '../composables/tooltip';
 import { voiceReady } from '../composables/voice';
 import AppDot from './AppDot.vue';
@@ -45,10 +46,12 @@ const currentApp = computed(() => (route.name === 'app' ? String(route.params.ap
 const litApp = computed(() =>
   route.name === 'ticket' ? appOfTicketId(String(route.params.ticketId))?.key : currentApp.value,
 );
+// The item of the page shown belongs to the page: it takes its theme back, whatever the sidebar is.
+const SHOWN = 'active scheme-page';
 </script>
 
 <template>
-  <aside class="sidebar">
+  <aside :class="['sidebar', { 'scheme-dark': darkSidebar }]">
     <div class="scroll">
       <div class="brand">
         <BrandMark class="mark" />
@@ -70,25 +73,25 @@ const litApp = computed(() =>
       </div>
 
       <nav class="nav" aria-label="Main">
-        <RouterLink to="/" class="item" exact-active-class="active">
+        <RouterLink to="/" class="item" :exact-active-class="SHOWN">
           <LayoutGrid class="item-icon" />
           <span class="item-name">Overview</span>
           <span v-if="totalNeedsYou" class="attention num" v-tooltip="`${totalNeedsYou} need you`">{{
             totalNeedsYou
           }}</span>
         </RouterLink>
-        <RouterLink to="/agents" class="item" active-class="active">
+        <RouterLink to="/agents" class="item" :active-class="SHOWN">
           <Bot class="item-icon" />
           <span class="item-name">Agents</span>
         </RouterLink>
-        <RouterLink to="/journal" class="item" active-class="active">
+        <RouterLink to="/journal" class="item" :active-class="SHOWN">
           <ScrollText class="item-icon" />
           <span class="item-name">Journal</span>
         </RouterLink>
         <RouterLink
           to="/settings"
           :class="['item', settingsCall && ['calling', `tone-${settingsCall.tone}`]]"
-          active-class="active"
+          :active-class="SHOWN"
         >
           <Settings class="item-icon" />
           <span class="item-name">Settings</span>
@@ -108,7 +111,7 @@ const litApp = computed(() =>
         </template>
         <p v-else-if="noAppShown" class="hint">No apps yet.</p>
         <div v-for="app in visibleApps" :key="app.key" class="app-row">
-          <RouterLink :to="`/a/${app.key}`" class="item" :class="{ active: app.key === litApp }" v-tooltip="app.name">
+          <RouterLink :to="`/a/${app.key}`" class="item" :class="{ [SHOWN]: app.key === litApp }" v-tooltip="app.name">
             <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
             <span class="item-name truncate">{{ app.name }}</span>
             <span v-if="app.counts.doing" class="marker doing" v-tooltip="`${app.counts.doing} in progress`" />
@@ -156,15 +159,24 @@ const litApp = computed(() =>
 </template>
 
 <style scoped>
-/* The bay: the brand color in the light theme, a dark tint of it in the dark one. The inks, the lines and the warm
-   tones are restated for that ground, for everything the sidebar holds. */
+/* The bay, on the ground the tint gives it. On a dark tint it holds the dark theme (.scheme-dark), on a light one the
+   theme of the page. Its inks, its lines and its surfaces are mixed from its ink and its ground, and the warm tones
+   deepened on a light ground, where the ones of the page would fade. */
 .sidebar {
-  --chrome: light-dark(var(--brand), oklch(0.185 0.025 95));
-  --line: light-dark(oklch(0.82 0.13 95), oklch(0.26 0.03 95));
-  --ink-2: light-dark(oklch(0.3 0.05 90), oklch(0.82 0.03 95));
-  --ink-3: light-dark(oklch(0.4 0.07 90), oklch(0.68 0.04 95));
-  --amber: light-dark(oklch(0.43 0.11 55), #f2a950);
-  --red: light-dark(oklch(0.43 0.16 30), #ff8b74);
+  --bleed: 8px;
+  --ink-2: color-mix(in oklab, var(--ink) 82%, var(--chrome));
+  --ink-3: color-mix(in oklab, var(--ink) 64%, var(--chrome));
+  --ink-4: color-mix(in oklab, var(--ink) 42%, var(--chrome));
+  --line: color-mix(in oklab, var(--ink) 14%, var(--chrome));
+  --line-strong: color-mix(in oklab, var(--ink) 26%, var(--chrome));
+  --surface: light-dark(#ffffff, color-mix(in oklab, #ffffff 9%, var(--chrome)));
+  --surface-2: color-mix(in oklab, var(--ink) 7%, var(--chrome));
+  --amber: light-dark(color-mix(in oklab, #a8530a 70%, #141718), #f2a950);
+  --amber-soft: light-dark(
+    color-mix(in oklab, #ffffff 55%, var(--chrome)),
+    color-mix(in oklab, var(--ink) 12%, var(--chrome))
+  );
+  --red: light-dark(color-mix(in oklab, #bf3520 75%, #141718), #ff8b74);
   position: sticky;
   top: 0;
   height: 100vh;
@@ -172,15 +184,15 @@ const litApp = computed(() =>
   background: var(--chrome);
 }
 
-/* Wider than the sidebar by --strip-out, over the margin of the page: the item of the page shown sticks out of the
-   bay without being clipped. */
+/* Wider than the sidebar, over the margin of the page: the item of the page shown sticks out of the bay by
+   --strip-out, and --bleed more leaves room for its shadow. */
 .scroll {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
   height: 100%;
-  margin-right: calc(-1 * var(--strip-out));
-  padding: var(--page-top) calc(var(--s3) + var(--strip-out)) var(--s3) var(--s3);
+  margin-right: calc(-1 * (var(--strip-out) + var(--bleed)));
+  padding: var(--page-top) calc(var(--s3) + var(--strip-out) + var(--bleed)) var(--s3) var(--s3);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -202,7 +214,6 @@ const litApp = computed(() =>
   letter-spacing: var(--title-tracking);
 }
 
-/* In the light theme its bay is the sidebar itself: the strips line up with the icons of the items. */
 .mark {
   width: 24px;
   height: 24px;
@@ -305,12 +316,12 @@ const litApp = computed(() =>
    the other items. */
 .item.active {
   margin-right: calc(-1 * (var(--s3) + var(--strip-out)));
-  padding-right: calc(8px + var(--s3) + var(--strip-out));
+  padding-right: calc(7px + var(--s3) + var(--strip-out));
+  padding-left: 7px;
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--ink);
-  box-shadow:
-    0 0 0 1px var(--line),
-    var(--shadow-md);
+  box-shadow: var(--shadow-md);
 }
 
 .item-icon {

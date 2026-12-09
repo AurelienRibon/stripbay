@@ -12,8 +12,9 @@ import { appBridge } from '../lib/app-bridge';
 import OpenAtLogin from './OpenAtLogin.vue';
 import SettingsCard from './SettingsCard.vue';
 import SettingsSection from './SettingsSection.vue';
+import SidebarColor from './SidebarColor.vue';
 
-// Which Stripbay runs, with the repo on GitHub, then its options: opening at login, and the check for updates, done
+// Which Stripbay runs, with the repo on GitHub, then its options: its color, opening at login, and the check for updates, done
 // the way this install updates. Following main, the server checks origin/main and the card shows the outcome. Sparkle
 // runs in Stripbay.app: its window asks the app, a browser cannot reach it and says where to find it. Nothing to check
 // when nothing updates it.
@@ -55,6 +56,8 @@ const STATES: Record<UpdateStatus['state'], { label: string; on: boolean }> = {
         {{ built }}, open source on <a :href="REPO_URL" target="_blank" rel="noopener">GitHub</a>.
       </template>
     </template>
+
+    <SidebarColor />
 
     <OpenAtLogin />
 

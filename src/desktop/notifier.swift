@@ -102,7 +102,7 @@ func writeIcon(to path: String) {
     func rect(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> NSRect {
       NSRect(x: 100 + x * unit, y: 100 + y * unit, width: width * unit, height: height * unit)
     }
-    hexColor("#fcdd5b").setFill()
+    hexColor("#fdd500").setFill()
     NSBezierPath(roundedRect: rect(0, 0, 20, 20), xRadius: 5.5 * unit, yRadius: 5.5 * unit).fill()
     hexColor("#141718").setFill()
     for (x, y) in [(3.4, 4.1), (6.8, 8.4), (3.4, 12.7)] {
