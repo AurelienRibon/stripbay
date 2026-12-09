@@ -1023,6 +1023,18 @@ describe('HTTP API', () => {
     expect(await api('GET', '/api/update')).toBeNull();
   });
 
+  test('tells what runs: its version, its build, and nothing that updates it', async () => {
+    const { version } = await Bun.file(join(import.meta.dir, '..', 'package.json')).json();
+    const [major, minor, patch] = version.split('.').map(Number);
+    expect(await api('GET', '/api/about')).toEqual({
+      version,
+      build: String(major * 10_000 + minor * 100 + patch),
+      commit: null,
+      updates: null,
+    });
+    expect(await api('POST', '/api/update')).toBeNull();
+  });
+
   test('tells Stripbay.app which process it is and where it stands with main', async () => {
     expect(await api('GET', '/api/health')).toMatchObject({ ok: true, pid: process.pid, update: null });
   });

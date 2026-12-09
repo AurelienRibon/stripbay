@@ -22,7 +22,7 @@ import type { Transcriber } from '../core/voice';
 import { claudeUsageReader } from '../claude/usage';
 import { setUpMachine } from '../cli/setup';
 import { embeddedFiles } from '../binary/embedded';
-import { packagedApp } from '../desktop/app';
+import { packagedApp, updatedBySparkle } from '../desktop/app';
 import { environmentDoctor } from '../doctor/checks';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
@@ -75,6 +75,7 @@ export interface ServerOptions {
   launcher?: AgentLauncher | null; // starts an agent on a ticket, off when absent
   namer?: BranchNamer | null; // names in English the branch of a ticket without a slug, off when absent
   selfUpdateRoot?: string | null; // the checkout kept on origin/main, that this server or its app runs; off when absent
+  sparkle?: boolean; // runs in a Stripbay.app that updates itself with Sparkle, false when absent
   notifier?: Notifier | null; // tells the owner when an agent hands a ticket over or stops on an error, off when absent
   transcriber?: Transcriber | null; // turns voice dictation into text, off when absent
   terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
@@ -131,6 +132,7 @@ export function startServer(options: ServerOptions): RunningServer {
     namer: options.namer ?? null,
     resuming: new Set(),
     updater,
+    sparkle: options.sparkle ?? false,
     transcriber: options.transcriber ?? null,
     terminals: options.terminals ?? null,
     finder: options.finder ?? null,
@@ -282,6 +284,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     chat: claudeChat(url),
     namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
+    sparkle: updatedBySparkle(),
     notifier: systemNotifier(store, port),
     transcriber: voiceTranscriber(store.home),
     terminals: macTerminals(),

@@ -1,4 +1,4 @@
-import { embeddedFiles } from '../binary/embedded';
+import { builtCommit } from '../binary/embedded';
 import { StripbayError } from '../core/errors';
 import { version } from '../../package.json';
 import { add } from './add';
@@ -82,9 +82,7 @@ function waitIsClaim(): string {
 
 // The version of package.json, and the commit of a binary: the one in service, run through the link to the app.
 function versionText(): string {
-  const embedded = embeddedFiles();
-  const built = embedded ? `${embedded.commit.slice(0, 7)}${embedded.dirty ? '-dirty' : ''}` : 'from sources';
-  return `stripbay ${version} (${built})`;
+  return `stripbay ${version} (${builtCommit() ?? 'from sources'})`;
 }
 
 function print(text: string): void {

@@ -5,9 +5,10 @@
 export const PRODUCT_NAME = 'Stripbay';
 export const BUNDLE_IDENTIFIER = 'com.aurelienribon.stripbay';
 
-// Versions come out on the GitHub Releases of the repo, each with the feed Sparkle reads (appcast.xml): the latest
-// release always serves the latest feed.
-export const RELEASES_URL = 'https://github.com/AurelienRibon/stripbay/releases';
+// The public repo of Stripbay. Versions come out on its GitHub Releases, each with the feed Sparkle reads
+// (appcast.xml): the latest release always serves the latest feed.
+export const REPO_URL = 'https://github.com/AurelienRibon/stripbay';
+export const RELEASES_URL = `${REPO_URL}/releases`;
 export const FEED_URL = `${RELEASES_URL}/latest/download/appcast.xml`;
 // The public half of the EdDSA key the versions are signed with, its private half in the owner's keychain (account
 // stripbay of Sparkle's generate_keys).

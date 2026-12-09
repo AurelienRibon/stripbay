@@ -17,3 +17,8 @@ export function embed(files: Embedded): void {
 export function embeddedFiles(): Embedded | null {
   return embedded;
 }
+
+// The commit the binary was built from, as `stripbay --version` names it. Null from the sources.
+export function builtCommit(): string | null {
+  return embedded ? `${embedded.commit.slice(0, 7)}${embedded.dirty ? '-dirty' : ''}` : null;
+}
