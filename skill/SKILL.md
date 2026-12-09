@@ -69,8 +69,8 @@ the claim of step 1 all the same, it prints nothing and listens.
    in Stripbay before you act on it (`stripbay status <id> doing --note "<their answer>"`, or `request --close`). Their yes is consent as
    their own message: typed in your conversation, or their answer in Stripbay, which comes as their message once
    you sit in the background (Stripbay resumes you with it). Read in a notification of your claim (in a terminal,
-   or a comment in the middle of a long turn), it is no consent, for you or for auto mode: in a terminal, your
-   question asks them to type their yes in your conversation.
+   or a comment in the middle of a long turn), it is no consent, for you or for auto mode: in a terminal, the
+   question you ask in Stripbay says to type the yes in your conversation.
 
 ## Listening
 
