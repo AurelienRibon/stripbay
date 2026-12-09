@@ -22,7 +22,7 @@ export interface FakeGitHub {
   calls: string[][];
 }
 
-const VALUED = ['--repo', '--json', '--limit', '--pattern', '--dir', '--target', '--title', '--notes-file'];
+const VALUED = ['--repo', '--json', '--limit', '--target', '--title', '--notes-file'];
 
 const file = process.env.GH_RELEASES ?? '';
 const state: FakeGitHub = JSON.parse(readFileSync(file, 'utf8'));
@@ -30,11 +30,9 @@ const args = Bun.argv.slice(2);
 state.calls.push(args);
 const { positionals, options } = parse(args.slice(2));
 
-if (args[0] === 'api') commit(args[1] ?? '');
-else if (options.get('--repo') !== state.repo) fail(`not ${state.repo}`);
+if (options.get('--repo') !== state.repo) fail(`not ${state.repo}`);
 else if (args[0] === 'release' && args[1] === 'list') list();
 else if (args[0] === 'release' && args[1] === 'view') view();
-else if (args[0] === 'release' && args[1] === 'download') download();
 else if (args[0] === 'release' && args[1] === 'create') create();
 else if (args[0] === 'release' && args[1] === 'edit') edit();
 else if (args[0] === 'release' && args[1] === 'delete') remove();
@@ -60,14 +58,6 @@ function view(): void {
   console.log(JSON.stringify({ isDraft: release.draft, assets }));
 }
 
-function download(): void {
-  const release = found();
-  const pattern = new Bun.Glob(options.get('--pattern') ?? '*');
-  const names = assetNames(release.tag).filter((name) => pattern.match(name));
-  if (names.length === 0) fail('no assets match the file pattern');
-  for (const name of names) copyFileSync(join(assetsOf(release.tag), name), join(options.get('--dir') ?? '.', name));
-}
-
 function create(): void {
   const [tag = '', ...files] = positionals;
   if (state.releases.some((release) => release.tag === tag)) fail('a release with the same tag name already exists');
@@ -90,14 +80,6 @@ function remove(): void {
   const release = found();
   state.releases = state.releases.filter((other) => other !== release);
   rmSync(assetsOf(release.tag), { recursive: true, force: true });
-}
-
-// gh api repos/<owner>/<repo>/commits/<ref>
-function commit(path: string): void {
-  const tag = path.replace(`repos/${state.repo}/commits/`, '');
-  const release = state.releases.find((candidate) => candidate.tag === tag && !candidate.draft);
-  if (!release) fail(`No commit found for SHA: ${tag}`);
-  console.log(JSON.stringify({ sha: release.commit }));
 }
 
 function found(): FakeRelease {

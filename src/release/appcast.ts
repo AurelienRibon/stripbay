@@ -30,7 +30,10 @@ export interface Expected {
   urlPrefix: string; // where the release serves its files, up to the file name
   deltasFrom: string[]; // the builds of the previous versions downloaded, each of which needs a delta
   folder: string; // where the files are, by the name their URL ends with
-  publicKey: string; // the one the app carries, base64
+  // The one the app carries, base64. Null to only check that each file is signed: Sparkle signs a delta with the key
+  // the version it updates from carries, and a key that is not the owner's gives each delta a signature nothing
+  // accepts.
+  publicKey: string | null;
 }
 
 // What stops the appcast from going online, nothing when it is ready.
@@ -61,7 +64,7 @@ function fileProblems(file: AppcastFile, expected: Expected): string[] {
   if (!existsSync(path)) return [`${name} is missing`];
   if (statSync(path).size !== file.length) return [`${name} is not the size the appcast gives`];
   if (!file.signature) return [`${name} is not signed: the EdDSA key does not match the one of the app`];
-  if (!signedBy(readFileSync(path), file.signature, expected.publicKey)) {
+  if (expected.publicKey && !signedBy(readFileSync(path), file.signature, expected.publicKey)) {
     return [`${name} has a signature the key of the app refuses`];
   }
   return [];

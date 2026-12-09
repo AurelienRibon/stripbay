@@ -32,12 +32,13 @@ binary of Stripbay in `Contents/Helpers` (CLI, server, UI, skill). Copied alone 
 Bun nor Xcode. Its server installs the skill and links `~/.local/bin/stripbay` to its binary each time it starts, and
 the window opens on the UI, whose Settings page lists what else the machine needs (Claude Code, gh).
 
-| Command                                  | Signed with                                   | For                                                       |
-| ---------------------------------------- | --------------------------------------------- | --------------------------------------------------------- |
-| `bun run build:app --adhoc`              | nothing (ad hoc), no certificate needed       | tests, previews                                           |
-| `bun run build:app`                      | the Developer ID Application of your keychain | your own Mac                                              |
-| `bun run build:app --notarize <profile>` | the same, then notarized by Apple and stapled | everyone else                                             |
-| `bun run build:app --follow-main`        | your Developer ID, no timestamp nor Sparkle   | your own Stripbay, [rebuilt at each merge](#from-the-app) |
+| Command                                         | Signed with                                       | For                                                       |
+| ----------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------- |
+| `bun run build:app --adhoc`                     | nothing (ad hoc), no certificate needed           | tests, previews                                           |
+| `bun run build:app`                             | the Developer ID Application of your keychain     | your own Mac                                              |
+| `bun run build:app --notarize <profile>`        | the same, then notarized by Apple and stapled     | everyone else                                             |
+| `bun run build:app --follow-main`               | your Developer ID, no timestamp nor Sparkle       | your own Stripbay, [rebuilt at each merge](#from-the-app) |
+| `bun run build:app --adhoc --updates-key <key>` | nothing (ad hoc), updates signed with another key | the [dry run of a release](#releasing-a-version)          |
 
 `<profile>` is a keychain profile of `xcrun notarytool store-credentials`. The app, its binary and Sparkle run under
 the hardened runtime, the binary with the JIT rights Bun needs.
@@ -58,6 +59,36 @@ check of the feed, once a day ─▶ "0.2.0 is available" + notes ─▶ click I
 - Check for Updates… in the menu of the menu bar icon looks now.
 - The new version is in place before anyone knows whether its server starts: one that does not start says so, with
   the releases page, where the previous version stays. The database has a backup a day in `~/.stripbay/backups`.
+
+### Releasing a version
+
+A version goes out from the owner's Mac: the Developer ID certificate and the EdDSA key of the updates (account
+`stripbay` of Sparkle's `generate_keys`) never leave its keychain.
+
+1. Bump `version` in `package.json` in a pull request: the app takes its version there.
+2. Once it is merged, from a checkout at `origin/main`, see what would go out: `bun scripts/release.ts 0.2.0 --dry-run`.
+3. Publish it: `bun scripts/release.ts 0.2.0 --notarize <profile>`. The keychain asks once to let `generate_appcast`
+   use the key.
+
+```
+build from a worktree of the commit ─▶ sign (Developer ID) ─▶ disk image ─▶ notarize + staple
+   ─▶ appcast.xml + a delta from each of the 5 previous versions, all signed (EdDSA)
+   ─▶ draft release, each file checked on GitHub ─▶ published as the latest ─▶ releases/latest/download/appcast.xml
+```
+
+|            | `--dry-run`                                           | `--notarize <profile>`                                 |
+| ---------- | ----------------------------------------------------- | ------------------------------------------------------ |
+| App        | ad hoc                                                | Developer ID, notarized and stapled                    |
+| Disk image | not signed                                            | Developer ID, notarized and stapled                    |
+| Updates    | signed with a key of its own                          | signed with the keychain's, checked against the app's  |
+| GitHub     | reads the releases                                    | a draft, checked, then published                       |
+| Refuses    | a version not in package.json, published or not newer | the same, a checkout behind origin/main, a stale draft |
+
+- The deltas update from the disk images of the previous versions, downloaded from their releases: nothing to keep.
+- The notes are the `feat:` and `fix:` titles of the pull requests merged since the previous version, chores left out.
+- Everything it makes stays in `build/release-<version>` (`--out` for another folder).
+- A draft that fails on the way is deleted, and `releases/latest/download/appcast.xml` never names a missing file. A
+  published version cannot be taken back cleanly: dry-run first.
 
 ## Commands
 
@@ -618,6 +649,6 @@ page load.
 
 Layout: `src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per
 command group), `src/server` (HTTP API, SSE stream, artifacts and static files, pull request sync), `src/github`
-(the `gh` calls), `src/update` (following `origin/main`), `web/` (Vue 3 UI, built to
+(the `gh` calls), `src/update` (following `origin/main`), `src/release` (publishing a version), `web/` (Vue 3 UI, built to
 `web/dist`: `views` per route, `overview`, `app`, `ticket` and `chat` for their parts, shared `components`, `composables`
 for live data and state, `styles/tokens.css` for the design tokens), `scripts/seed-demo.ts` (demo data).

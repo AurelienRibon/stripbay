@@ -50,6 +50,29 @@ import { CommandError, run, runLong } from '../src/update/run';
 const DELTAS = 5; // the previous versions an update has a delta from, Sparkle's default
 const DRY_RUN_KEY = 'dry-run.key'; // a key of its own, which no published app accepts
 
+// The EdDSA key the files of a version are signed with: the public half the app carries, and the arguments of
+// generate_appcast that name the private half.
+interface SigningKey {
+  publicKey: string;
+  args: string[];
+}
+
+const OWNER_KEY: SigningKey = { publicKey: UPDATES_PUBLIC_KEY, args: ['--account', UPDATES_KEY_ACCOUNT] };
+
+interface Plan {
+  version: string;
+  notarize: string | null; // the notarytool profile, null in a dry run
+  target: string; // the commit the app is built from, which the tag names
+  previous: string[]; // the latest published versions, newest first, which the update has a delta from
+  blocked: string[]; // what a real run would refuse, listed by a dry run
+}
+
+interface Made {
+  folder: string;
+  files: string[]; // what the release carries: the disk image, the deltas, appcast.xml
+  notes: ReleaseNotes;
+}
+
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { 'dry-run': { type: 'boolean' }, notarize: { type: 'string' }, out: { type: 'string' } },
@@ -58,44 +81,67 @@ await main().catch(failed);
 
 async function main(): Promise<void> {
   const version = positionals[0];
-  const dryRun = Boolean(values['dry-run']);
-  const profile = values.notarize ?? null;
-  if (!version || dryRun === Boolean(profile)) {
+  const notarize = values.notarize ?? null;
+  if (!version || Boolean(values['dry-run']) === Boolean(notarize)) {
     throw new Error('Usage: bun scripts/release.ts <version> --notarize <profile> | --dry-run');
   }
+  const plan = await planOf(version, notarize);
+  const made = await makeVersion(plan);
+  if (plan.notarize) await publish(plan, made);
+  else printDryRun(plan, made);
+}
+
+// Refused when the version is wrong, and for a real run when it cannot be published.
+async function planOf(version: string, notarize: string | null): Promise<Plan> {
   const releases = await listReleases();
   const previous = publishedVersions(releases).slice(0, DELTAS);
   const refused = versionProblems(version, previous[0] ?? null, releases);
   if (refused.length > 0) throw new Error(`${tagOf(version)} is refused: ${refused.join('; ')}`);
   const target = (await git(['rev-parse', 'HEAD'])).trim();
-  const blocked = await publicationProblems(version, target, releases, dryRun);
-  if (blocked.length > 0 && !dryRun) throw new Error(`${tagOf(version)} cannot be published: ${blocked.join('; ')}`);
+  const blocked = await publicationProblems(version, target, releases, !notarize);
+  if (blocked.length > 0 && notarize) throw new Error(`${tagOf(version)} cannot be published: ${blocked.join('; ')}`);
+  return { version, notarize, target, previous, blocked };
+}
 
-  const folder = outputFolder(version);
+// The files of the version, checked as Sparkle will read them.
+async function makeVersion(plan: Plan): Promise<Made> {
+  const folder = outputFolder(plan.version);
   const archives = join(folder, 'archives');
   mkdirSync(archives);
-  await downloadPrevious(previous, archives);
-  const notes = await notesSince(previous[0] ?? null);
-  const key = dryRun ? dryRunKey(folder) : { publicKey: UPDATES_PUBLIC_KEY, args: ['--account', UPDATES_KEY_ACCOUNT] };
-
-  const app = await buildApp(target, folder, profile, key.publicKey);
-  const dmg = join(archives, `${PRODUCT_NAME}-${version}.dmg`);
+  await downloadPrevious(plan.previous, archives);
+  const notes = await notesSince(plan.previous[0] ?? null, plan.target);
+  const key = plan.notarize ? OWNER_KEY : dryRunKey(folder);
+  const app = await buildApp(plan.target, folder, plan.notarize, key.publicKey);
+  const dmg = join(archives, `${PRODUCT_NAME}-${plan.version}.dmg`);
   await diskImage(app, dmg);
-  if (profile) await notarizeDiskImage(dmg, profile);
+  if (plan.notarize) await notarizeDiskImage(dmg, plan.notarize);
   writeFileSync(dmg.replace(/\.dmg$/, '.html'), notes.html);
   writeFileSync(join(folder, 'notes.md'), notes.markdown);
-  const appcast = await generateAppcast(archives, version, key.args);
-  const expected = { version, urlPrefix: downloadPrefix(version), folder: archives, publicKey: key.publicKey };
-  const problems = appcastProblems(appcast, { ...expected, deltasFrom: previous.map(buildNumber) });
+  const appcast = await generateAppcast(archives, plan.version, key.args);
+  const problems = appcastProblems(appcast, {
+    version: plan.version,
+    urlPrefix: downloadPrefix(plan.version),
+    deltasFrom: plan.previous.map(buildNumber),
+    folder: archives,
+    publicKey: plan.notarize ? key.publicKey : null,
+  });
   if (problems.length > 0) throw new Error(`The appcast is not ready: ${problems.join('; ')}`);
-  const files = [...appcastPaths(appcast, archives), join(archives, 'appcast.xml')];
+  return { folder, notes, files: [...appcastPaths(appcast, archives), join(archives, 'appcast.xml')] };
+}
 
-  if (dryRun) return printDryRun({ version, target, blocked, files, previous, notes, folder });
-  const release = { tag: tagOf(version), target, title: `${PRODUCT_NAME} ${version}`, files };
-  say(`Publishing ${release.tag}: a draft first, checked, then published`);
-  await publishRelease({ ...release, notes: join(folder, 'notes.md') });
-  await checkOnline(version);
-  console.log(`Published ${PRODUCT_NAME} ${version}: ${RELEASES_URL}/tag/${release.tag}`);
+async function publish(plan: Plan, made: Made): Promise<void> {
+  const tag = tagOf(plan.version);
+  say(`Publishing ${tag}: a draft first, checked, then published`);
+  const notes = join(made.folder, 'notes.md');
+  await publishRelease({
+    tag,
+    target: plan.target,
+    title: `${PRODUCT_NAME} ${plan.version}`,
+    notes,
+    files: made.files,
+  });
+  await checkOnline(plan.version);
+  console.log(`Published ${PRODUCT_NAME} ${plan.version}: ${RELEASES_URL}/tag/${tag}`);
 }
 
 // What makes the version wrong, dry run or not.
@@ -147,18 +193,19 @@ async function downloadPrevious(versions: string[], archives: string): Promise<v
 }
 
 // From the titles of the pull requests merged since the previous version: one commit each on main.
-async function notesSince(previous: string | null): Promise<ReleaseNotes> {
+async function notesSince(previous: string | null, target: string): Promise<ReleaseNotes> {
   if (!previous) return releaseNotes(null);
   const commit = await commitOfTag(tagOf(previous));
-  const log = await git(['log', '--first-parent', '--format=%s', `${commit}..HEAD`]).catch(() => {
+  const log = await git(['log', '--first-parent', '--format=%s', `${commit}..${target}`]).catch(() => {
     throw new Error(`The commit of ${tagOf(previous)} (${commit}) is not in this checkout: git fetch origin`);
   });
   return releaseNotes(log.split('\n').filter(Boolean));
 }
 
 // A dry run signs the updates with a key of its own, which its app carries: generate_appcast only signs, and only
-// computes deltas, for an app that accepts the key.
-function dryRunKey(folder: string): { publicKey: string; args: string[] } {
+// computes deltas, for an app that accepts the key. The previous versions carry the owner's: a dry run checks that
+// each file is signed, a real run that the app accepts each signature.
+function dryRunKey(folder: string): SigningKey {
   const { privateKey } = generateKeyPairSync('ed25519');
   const jwk = privateKey.export({ format: 'jwk' });
   const base64 = (text: string | undefined) => Buffer.from(text ?? '', 'base64url').toString('base64');
@@ -227,20 +274,11 @@ async function checkOnline(version: string): Promise<void> {
   throw new Error(`${tagOf(version)} is published, but ${FEED_URL} does not serve its appcast yet: check it`);
 }
 
-interface DryRun {
-  version: string;
-  target: string;
-  blocked: string[];
-  files: string[];
-  previous: string[];
-  notes: ReleaseNotes;
-  folder: string;
-}
-
-function printDryRun({ version, target, blocked, files, previous, notes, folder }: DryRun): void {
+function printDryRun({ version, target, blocked, previous }: Plan, { files, notes, folder }: Made): void {
   const versionOfBuild = new Map(previous.map((old) => [buildNumber(old), old]));
   const lines = [
-    `Dry run of ${PRODUCT_NAME} ${version}, from ${target.slice(0, 7)}: ad hoc, nothing went to Apple nor GitHub.`,
+    `Dry run of ${PRODUCT_NAME} ${version}, from ${target.slice(0, 7)}: signed ad hoc and with a key of its own,`,
+    'nothing went to Apple nor GitHub.',
     ...(blocked.length > 0 ? ['', 'A real run would refuse:', ...blocked.map((problem) => `  - ${problem}`)] : []),
     '',
     `${tagOf(version)} would be published as the latest release, with:`,
@@ -257,9 +295,14 @@ function printDryRun({ version, target, blocked, files, previous, notes, folder 
       .split('\n')
       .map((line) => (line ? `  ${line}` : '')),
     '',
-    `Everything is in ${relative(process.cwd(), folder) || '.'}.`,
+    `Everything is in ${shortPath(folder)}.`,
   ];
   console.log(lines.join('\n'));
+}
+
+function shortPath(folder: string): string {
+  const path = relative(process.cwd(), folder);
+  return path.startsWith('..') ? folder : path || '.';
 }
 
 function roleOf(name: string): string {
