@@ -12,7 +12,12 @@
   mix-blend-mode: normal;
 }
 
-::view-transition-old(sidebar),
+/* The sidebar shows as it is live, its strip playing its own motion: the picture of the old one would show under it,
+   past the edge of the bay. */
+::view-transition-old(sidebar) {
+  display: none;
+}
+
 ::view-transition-new(sidebar) {
   animation: none;
 }

@@ -51,7 +51,7 @@
   --head-height: 32px;
 
   /* How far the page shown sticks out of the sidebar, like the strip pulled out of the mark. */
-  --strip-out: 16px;
+  --strip-out: 10px;
 
   /* The mark of Stripbay, the same for everyone in both themes. */
   --brand: #fdd500;
