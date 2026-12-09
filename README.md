@@ -28,7 +28,7 @@ stripbay app add storm --name STORM --prefix STORM --path ~/Dev/storm
 ### As Stripbay.app (macOS 13.3 and later, Apple Silicon)
 
 `bun run build:app` writes `build/Stripbay.app`, the app people download: the menu bar host in `Contents/MacOS`, the
-binary of Stripbay in `Contents/Resources` (CLI, server, UI, skill). Copied alone into `/Applications`, it needs neither
+binary of Stripbay in `Contents/Helpers` (CLI, server, UI, skill). Copied alone into `/Applications`, it needs neither
 Bun nor Xcode. Its server installs the skill and links `~/.local/bin/stripbay` to its binary each time it starts, and
 the window opens on the UI, whose Settings page lists what else the machine needs (Claude Code, gh). It does not
 update itself yet.

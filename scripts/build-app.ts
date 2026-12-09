@@ -3,14 +3,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { assembleApp, infoPlist, PACKAGED_BINARY } from '../src/desktop/app';
+import { assembleApp, infoPlist, PACKAGED_BINARY, packagedBinary } from '../src/desktop/app';
 import { BUNDLE_IDENTIFIER, PRODUCT_NAME } from '../src/desktop/product';
 import { ROOT } from '../src/server/spawn';
 import { plistXml, type PlistValue } from '../src/service/plist';
 import { run } from '../src/update/run';
 
 // Stripbay.app as people download it, for macOS on Apple Silicon: the app hosts the menu bar and the window, the
-// binary of Stripbay in its Contents/Resources runs the server and the CLI, with the UI and the skill inside.
+// binary of Stripbay in its Contents/Helpers runs the server and the CLI, with the UI and the skill inside.
 //
 //   bun run build:app                        signed with the Developer ID Application certificate of the keychain
 //   bun run build:app --notarize <profile>   the same, then notarized by Apple (a notarytool keychain profile)
@@ -62,8 +62,7 @@ async function buildApp(app: string, work: string): Promise<void> {
   writeFileSync(entry, entrySource(await commitOf(ROOT), web, webFiles(web)));
   // Stripbay runs in the folders of other projects: their .env and bunfig.toml are none of its business.
   const flags = ['--target=bun-darwin-arm64', '--no-compile-autoload-dotenv', '--no-compile-autoload-bunfig'];
-  const binary = join(app, 'Contents', 'Resources', PACKAGED_BINARY);
-  await run([BUN, 'build', '--compile', ...flags, entry, '--outfile', binary], ROOT);
+  await run([BUN, 'build', '--compile', ...flags, entry, '--outfile', packagedBinary(app)], ROOT);
 }
 
 // From the inside out, each under the hardened runtime notarization asks for: the binary, then the app, whose
@@ -72,7 +71,7 @@ async function buildApp(app: string, work: string): Promise<void> {
 async function sign(app: string, identity: string | null, work: string): Promise<void> {
   const codesign = ['codesign', '--force', '--options', 'runtime', '--sign', identity ?? '-'];
   if (identity) codesign.push('--timestamp');
-  const binary = join(app, 'Contents', 'Resources', PACKAGED_BINARY);
+  const binary = packagedBinary(app);
   const binaryRights = entitlements(join(work, 'binary.entitlements'), BINARY_ENTITLEMENTS);
   await run([...codesign, '--identifier', `${BUNDLE_IDENTIFIER}.cli`, '--entitlements', binaryRights, binary], ROOT);
   await run([...codesign, '--entitlements', entitlements(join(work, 'app.entitlements'), APP_ENTITLEMENTS), app], ROOT);

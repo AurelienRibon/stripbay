@@ -59,8 +59,8 @@ describe('Stripbay.app', () => {
 
   test('as a package, names the binary that tells how to run the server, and carries the version', () => {
     const place = { bundle: '/Applications/Stripbay.app', identifier: 'com.aurelienribon.stripbay', name: 'Stripbay' };
-    const plist = infoPlist(place, { binary: 'stripbay' });
-    expect(plist).toContain('<key>StripbayBinary</key>\n    <string>stripbay</string>');
+    const plist = infoPlist(place, { binary: 'Helpers/stripbay' });
+    expect(plist).toContain('<key>StripbayBinary</key>\n    <string>Helpers/stripbay</string>');
     expect(plist).not.toContain('StripbayServer');
     expect(plist).toContain(`<key>CFBundleShortVersionString</key>\n    <string>${version}</string>`);
     const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
@@ -68,12 +68,12 @@ describe('Stripbay.app', () => {
     expect(plist).toContain(`<key>CFBundleVersion</key>\n    <string>${build}</string>`);
   });
 
-  test('is the package a binary sits in as its Contents/Resources/stripbay, and nothing else', () => {
-    expect(packageOf('/Applications/Stripbay.app/Contents/Resources/stripbay')).toBe('/Applications/Stripbay.app');
+  test('is the package a binary sits in as its Contents/Helpers/stripbay, and nothing else', () => {
+    expect(packageOf('/Applications/Stripbay.app/Contents/Helpers/stripbay')).toBe('/Applications/Stripbay.app');
     expect(packageOf('/Users/me/.local/bin/stripbay')).toBeNull();
-    expect(packageOf('/Applications/Stripbay.app/Contents/MacOS/stripbay')).toBeNull();
-    expect(packageOf('/opt/Stripbay/Contents/Resources/stripbay')).toBeNull();
-    expect(packageOf('/Applications/Stripbay.app/Contents/Resources/other')).toBeNull();
+    expect(packageOf('/Applications/Stripbay.app/Contents/Resources/stripbay')).toBeNull();
+    expect(packageOf('/opt/Stripbay/Contents/Helpers/stripbay')).toBeNull();
+    expect(packageOf('/Applications/Stripbay.app/Contents/Helpers/other')).toBeNull();
   });
 
   test('hosts a server like the one that builds it: its home, its port, its stand-ins for the tools', () => {

@@ -31,15 +31,19 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
   const folder = tempDir();
   const home = tempDir();
   const app = join(folder, 'Stripbay.app');
-  const stripbay = join(app, 'Contents/Resources/stripbay');
+  const stripbay = join(app, 'Contents/Helpers/stripbay');
   const port = freePort();
 
   beforeAll(async () => {
     await run([process.execPath, join(ROOT, 'scripts/build-app.ts'), '--adhoc', '--out', app], ROOT);
   }, BUILD_TIMEOUT_MS);
 
+  // Running its binary registers the package with macOS under the identifier of the owner's app: a click on one of
+  // his notifications could open this copy.
   afterAll(() => {
     Bun.spawnSync(['pkill', '-f', stripbay]);
+    Bun.spawnSync([LSREGISTER, '-u', app]);
+    rmSync(folder, { recursive: true, force: true });
   });
 
   test('is signed from the inside out, both under the hardened runtime notarization asks for', () => {
@@ -56,7 +60,7 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
     expect(plist).toContain(`<key>CFBundleShortVersionString</key>\n    <string>${version}</string>`);
     expect(plist).toMatch(/<key>CFBundleVersion<\/key>\n {4}<string>\d+<\/string>/);
     expect(plist).toContain('<key>LSMinimumSystemVersion</key>\n    <string>13.3</string>');
-    expect(plist).toContain('<key>StripbayBinary</key>\n    <string>stripbay</string>');
+    expect(plist).toContain('<key>StripbayBinary</key>\n    <string>Helpers/stripbay</string>');
   });
 
   test('says the commit it was built from', async () => {
@@ -145,6 +149,8 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
 });
 
 const BARE_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
+const LSREGISTER =
+  '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
 function freePort(): number {
   const server = Bun.serve({ port: 0, fetch: () => new Response() });

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { version } from '../../package.json';
 import { embeddedFiles } from '../binary/embedded';
 import { serverCommand, serverLog } from '../server/spawn';
@@ -23,8 +23,8 @@ const SOURCES = ['main.swift', 'host.swift', 'server.swift', 'menubar.swift', 'w
   (file) => join(import.meta.dir, file),
 );
 const EXECUTABLE = PRODUCT_NAME;
-// In Contents/Resources: the disk of a Mac does not tell it from Contents/MacOS/Stripbay by case.
-export const PACKAGED_BINARY = 'stripbay';
+// The binary of Stripbay in a package, from its Contents: Helpers is where Apple puts the tools an app runs.
+export const PACKAGED_BINARY = 'Helpers/stripbay';
 // The window's web inspector needs 13.3, the binary of Bun 13.0.
 const MINIMUM_MACOS = '13.3';
 const LSREGISTER =
@@ -46,7 +46,7 @@ export interface HostedServer {
 }
 
 // How the app learns its server: the sources write it into the app with the file that tells what they built it
-// from, a package names the binary in its Contents/Resources, which says it on the machine it runs on.
+// from, a package names the binary in its Contents, which says it on the machine it runs on.
 export type ServerSource = { server: HostedServer; stamp: string } | { binary: string };
 
 // Builds Stripbay.app from the sources when missing or stale, for the server on this port, and returns its
@@ -91,17 +91,15 @@ export function packagedApp(): string | null {
   return embeddedFiles() ? packageOf(realpathSync(process.execPath)) : null;
 }
 
-// The .app a binary sits in as its Contents/Resources/stripbay, null when it sits anywhere else.
+// The .app a binary sits in as its Contents/Helpers/stripbay, null when it sits anywhere else.
 export function packageOf(binary: string): string | null {
-  const resources = dirname(binary);
-  const contents = dirname(resources);
-  const bundle = dirname(contents);
-  const packaged =
-    basename(binary) === PACKAGED_BINARY &&
-    basename(resources) === 'Resources' &&
-    basename(contents) === 'Contents' &&
-    bundle.endsWith('.app');
-  return packaged ? bundle : null;
+  const inside = `/Contents/${PACKAGED_BINARY}`;
+  const bundle = binary.endsWith(inside) ? binary.slice(0, -inside.length) : '';
+  return bundle.endsWith('.app') ? bundle : null;
+}
+
+export function packagedBinary(bundle: string): string {
+  return join(bundle, 'Contents', PACKAGED_BINARY);
 }
 
 // What the app was built from, written once it is whole: a running app that reads another one starts again.

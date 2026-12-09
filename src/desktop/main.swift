@@ -7,7 +7,7 @@
 //   Stripbay --icon <path>      writes the app icon (.icns), at build time
 //
 // Built from the sources by a server, the app finds that server in its Info.plist. Built as a package, it carries
-// the binary of Stripbay in Contents/Resources and asks it.
+// the binary of Stripbay in Contents/Helpers and asks it.
 
 import AppKit
 
@@ -38,7 +38,7 @@ struct Setup {
 private struct Info: Decodable {
   let server: ServerPlan?
   let stamp: String?
-  let binary: String?  // in Contents/Resources
+  let binary: String?  // from Contents
 
   enum CodingKeys: String, CodingKey {
     case server = "StripbayServer"
@@ -48,31 +48,51 @@ private struct Info: Decodable {
 }
 
 func readSetup() -> Setup {
-  let plist = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")
+  let contents = Bundle.main.bundleURL.appendingPathComponent("Contents")
   do {
-    let info = try PropertyListDecoder().decode(Info.self, from: Data(contentsOf: plist))
+    let info = try PropertyListDecoder().decode(
+      Info.self, from: Data(contentsOf: contents.appendingPathComponent("Info.plist")))
     if let server = info.server { return Setup(server: server, stamp: info.stamp) }
-    if let binary = info.binary { return Setup(server: try serverPlan(of: binary), stamp: nil) }
-    fail("\(plist.path) names neither its server nor its binary")
+    guard let binary = info.binary else { throw SetupError("Info.plist names neither its server nor its binary") }
+    return Setup(server: try serverPlan(of: contents.appendingPathComponent(binary)), stamp: nil)
   } catch {
-    fail("\(plist.path) does not tell how to run its server: \(error)")
+    fail(error.localizedDescription)
   }
 }
 
 // What `stripbay serve --plan` says: the server of the home and port this app runs with, its environment included.
-private func serverPlan(of binary: String) throws -> ServerPlan {
+// Its error, when it fails.
+private func serverPlan(of binary: URL) throws -> ServerPlan {
   let process = Process()
-  process.executableURL = Bundle.main.resourceURL!.appendingPathComponent(binary)
+  process.executableURL = binary
   process.arguments = ["serve", "--plan"]
   let output = Pipe()
+  let errors = Pipe()
   process.standardOutput = output
+  process.standardError = errors
   try process.run()
   let plan = output.fileHandleForReading.readDataToEndOfFile()
+  let said = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
   process.waitUntilExit()
+  guard process.terminationStatus == 0 else {
+    throw SetupError(said.isEmpty ? "stripbay serve --plan exited with \(process.terminationStatus)" : said)
+  }
   return try JSONDecoder().decode(ServerPlan.self, from: plan)
 }
 
+private struct SetupError: LocalizedError {
+  let errorDescription: String?
+  init(_ why: String) { errorDescription = why.trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+// Launched from the Finder, the app has no terminal to say why it quits: it says it in an alert too.
 private func fail(_ why: String) -> Never {
   FileHandle.standardError.write(Data("Stripbay.app: \(why)\n".utf8))
+  let alert = NSAlert()
+  alert.alertStyle = .critical
+  alert.messageText = "Stripbay cannot start its server"
+  alert.informativeText = why
+  NSApplication.shared.activate(ignoringOtherApps: true)
+  alert.runModal()
   exit(1)
 }
