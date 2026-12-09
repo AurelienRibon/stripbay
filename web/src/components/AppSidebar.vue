@@ -331,7 +331,8 @@ const SHOWN = 'active scheme-page';
 }
 
 /* The strip of an item, under what it holds and in the colors of the page. The one of the page shown unrolls out of
-   the bay, over the edge of the page, overshoots and settles; the one it replaces rolls back in meanwhile. */
+   the bay, over the edge of the page, overshoots and settles; the one it replaces rolls back in meanwhile. In the dark
+   theme, the surface of the page is barely lighter than the bay: the strip is raised above it, with a light edge. */
 .strip {
   --unroll: 520ms
     linear(0, 0.35 10%, 0.64 20%, 0.84 30%, 0.96 40%, 1.025 50%, 1.04 58%, 1.032 68%, 1.01 80%, 0.998 90%, 1);
@@ -340,9 +341,9 @@ const SHOWN = 'active scheme-page';
   inset: 0 auto 0 0;
   z-index: -1;
   width: 0;
-  border: 1px solid var(--chrome);
+  border: 1px solid light-dark(var(--chrome), rgb(255 255 255 / 0.1));
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: light-dark(var(--surface), oklch(0.3 var(--shade-c) var(--tint-h)));
   box-shadow: var(--shadow-md);
   opacity: 0;
   transition:
