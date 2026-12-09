@@ -20,8 +20,8 @@ const toldWhere = ref(false); // Sparkle was asked for from a browser
 
 const info = computed(() => about.data.value);
 const facts = computed(() => {
-  const about = info.value;
-  return about ? [`Build ${about.build}`, about.commit ?? 'from sources', UPDATED_BY[about.updates ?? 'none']] : [];
+  const known = info.value;
+  return known ? [`Build ${known.build}`, known.commit ?? 'from sources', UPDATED_BY[known.updates ?? 'none']] : [];
 });
 const git = computed(() => (info.value?.updates === 'git' ? (updateStatus.data.value ?? null) : null));
 const trouble = computed(() => {
