@@ -236,7 +236,7 @@ function updateKeys(updates: Updates): Record<string, PlistValue> {
 
 // CFBundleVersion, which macOS and the updates compare: an integer that only goes up with the version, as
 // major * 10000 + minor * 100 + patch.
-function buildNumber(version: string): string {
+export function buildNumber(version: string): string {
   const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
   if (minor >= 100 || patch >= 100) throw new Error(`Version ${version}: the build number needs minor and patch < 100`);
   return String(major * 10_000 + minor * 100 + patch);

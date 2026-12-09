@@ -8,12 +8,35 @@ const PATH = [dirname(process.execPath), '/opt/homebrew/bin', '/usr/local/bin', 
 // Runs a command and returns its output. Rejects with the last line it wrote, which is where tools say
 // what went wrong.
 export async function run(command: string[], cwd: string, env: Record<string, string> = {}): Promise<string> {
+  return spawned(command, cwd, env, TIMEOUT_MS);
+}
+
+// The same, for a command that takes as long as it takes: a build, Apple's notarization.
+export async function runLong(command: string[], cwd: string): Promise<string> {
+  return spawned(command, cwd, {}, undefined);
+}
+
+export class CommandError extends Error {
+  readonly output: string; // all the command wrote
+
+  constructor(message: string, output: string) {
+    super(message);
+    this.output = output;
+  }
+}
+
+async function spawned(
+  command: string[],
+  cwd: string,
+  env: Record<string, string>,
+  timeout: number | undefined,
+): Promise<string> {
   const child = Bun.spawn(command, {
     cwd,
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',
-    timeout: TIMEOUT_MS,
+    timeout,
     env: { ...process.env, PATH, GIT_TERMINAL_PROMPT: '0', ...env },
   });
   const [stdout, stderr, code] = await Promise.all([
@@ -25,13 +48,4 @@ export async function run(command: string[], cwd: string, env: Record<string, st
   const output = `${stdout}\n${stderr}`.trim();
   const said = output.split('\n').at(-1)?.trim();
   throw new CommandError(said || `${command.slice(0, 2).join(' ')} failed with code ${code}`, output);
-}
-
-export class CommandError extends Error {
-  readonly output: string; // all the command wrote
-
-  constructor(message: string, output: string) {
-    super(message);
-    this.output = output;
-  }
 }

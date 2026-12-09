@@ -12,6 +12,7 @@ import {
   SPARKLE_IN_BUNDLE,
   STRIPBAY_UPDATES,
 } from '../src/desktop/app';
+import { DEVELOPER_ID, submitForNotarization } from '../src/desktop/apple';
 import { BUNDLE_IDENTIFIER, PRODUCT_NAME } from '../src/desktop/product';
 import { sparkle } from '../src/desktop/sparkle';
 import { ROOT } from '../src/server/spawn';
@@ -27,6 +28,8 @@ import { CommandError, run } from '../src/update/run';
 //   bun run build:app --notarize <profile>   the same, then notarized by Apple (a notarytool keychain profile)
 //   bun run build:app --adhoc                signed ad hoc, for tests and previews: no certificate, no Apple
 //   bun run build:app --no-updates           without Sparkle, for an app something else keeps up to date
+//   bun run build:app --adhoc --updates-key <public key>
+//                                            updates signed with another EdDSA key: the dry run of a release
 //   bun run build:app --follow-main          the owner's app, without Sparkle: it follows origin/main of this
 //                                            checkout, which git rebuilds at each commit (scripts/run-from.ts)
 //
@@ -35,7 +38,6 @@ import { CommandError, run } from '../src/update/run';
 
 const BUN = process.execPath;
 const WEB = join(ROOT, 'web');
-const DEVELOPER_ID = 'Developer ID Application';
 
 // The JavaScript engine of Bun writes the code it compiles into memory, which the hardened runtime forbids
 // without these (https://bun.com/docs/guides/runtime/codesign-macos-executable).
@@ -59,6 +61,7 @@ const { values } = parseArgs({
     notarize: { type: 'string' },
     'no-updates': { type: 'boolean' },
     'follow-main': { type: 'boolean' },
+    'updates-key': { type: 'string' },
   },
 });
 await main().catch(failed);
@@ -74,6 +77,10 @@ async function main(): Promise<void> {
   // Sparkle refuses to start without the key, and says so at each launch of the app.
   if (updates && !STRIPBAY_UPDATES.publicKey) {
     throw new Error('UPDATES_PUBLIC_KEY of src/desktop/product.ts is empty: set it, or build with --no-updates');
+  }
+  // An app that takes the updates of another key must never reach anyone.
+  if (values['updates-key'] && (!values.adhoc || !updates)) {
+    throw new Error('--updates-key goes with --adhoc, for an app with updates that is never published');
   }
   const checkout = values['follow-main'] ? await followedCheckout(ROOT) : null;
   const app = values.out ?? join(ROOT, 'build', `${PRODUCT_NAME}.app`);
@@ -99,7 +106,8 @@ async function buildApp(app: string, updates: boolean, work: string, checkout: s
   const web = join(work, 'web');
   await run([BUN, '--bun', 'run', 'build', '--outDir', web, '--emptyOutDir'], WEB);
   const place = { bundle: app, identifier: BUNDLE_IDENTIFIER, name: PRODUCT_NAME };
-  const plist = infoPlist(place, { binary: PACKAGED_BINARY, updates: updates ? STRIPBAY_UPDATES : null });
+  const feed = values['updates-key'] ? { ...STRIPBAY_UPDATES, publicKey: values['updates-key'] } : STRIPBAY_UPDATES;
+  const plist = infoPlist(place, { binary: PACKAGED_BINARY, updates: updates ? feed : null });
   await assembleApp(app, plist, updates ? await sparkle() : null);
   const entry = join(work, 'entry.ts');
   writeFileSync(entry, entrySource({ ...built, checkout }, web, webFiles(web)));
@@ -141,16 +149,10 @@ async function signSparkle(framework: string, codesign: string[]): Promise<void>
 }
 
 // Apple checks the app and vouches for it, then its ticket is stapled to the app, for a Mac that checks offline.
-// It takes minutes: no time limit, and notarytool says where it is.
 async function notarize(app: string, profile: string, work: string): Promise<void> {
   const zip = join(work, `${PRODUCT_NAME}.zip`);
   await run(['ditto', '-c', '-k', '--keepParent', app, zip], ROOT);
-  const submit = ['xcrun', 'notarytool', 'submit', zip, '--keychain-profile', profile, '--wait'];
-  const submitted = JSON.parse(await waited([...submit, '--output-format', 'json'])) as { id: string; status: string };
-  if (submitted.status !== 'Accepted') {
-    const log = await waited(['xcrun', 'notarytool', 'log', submitted.id, '--keychain-profile', profile]);
-    throw new Error(`Notarization ${submitted.status}:\n${log}`);
-  }
+  await submitForNotarization(zip, profile);
   await run(['xcrun', 'stapler', 'staple', app], ROOT);
   await run(['spctl', '--assess', '--type', 'execute', app], ROOT);
 }
@@ -198,18 +200,6 @@ function entitlements(path: string, granted: string[]): string {
   const rights: Record<string, PlistValue> = Object.fromEntries(granted.map((right) => [right, true]));
   writeFileSync(path, plistXml(rights));
   return path;
-}
-
-// What a command printed, however long it takes. Rejects with all it wrote when it fails.
-async function waited(command: string[]): Promise<string> {
-  const child = Bun.spawn(command, { cwd: ROOT, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (code !== 0) throw new Error(`${command.slice(0, 3).join(' ')} failed:\n${stdout}${stderr}`);
-  return stdout;
 }
 
 // The reason on the last line, where the self-update reads it, after all the failed command said.

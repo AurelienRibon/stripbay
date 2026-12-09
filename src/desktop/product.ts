@@ -7,8 +7,11 @@ export const BUNDLE_IDENTIFIER = 'com.aurelienribon.stripbay';
 
 // Versions come out on the GitHub Releases of the repo, each with the feed Sparkle reads (appcast.xml): the latest
 // release always serves the latest feed.
-export const RELEASES_URL = 'https://github.com/AurelienRibon/stripbay/releases';
+export const REPO = 'AurelienRibon/stripbay';
+export const REPO_URL = `https://github.com/${REPO}`;
+export const RELEASES_URL = `${REPO_URL}/releases`;
 export const FEED_URL = `${RELEASES_URL}/latest/download/appcast.xml`;
-// The public half of the EdDSA key the versions are signed with, its private half in the owner's keychain (account
-// stripbay of Sparkle's generate_keys).
+// The public half of the EdDSA key the versions are signed with, its private half in the owner's keychain, under
+// this account of Sparkle's generate_keys.
 export const UPDATES_PUBLIC_KEY = '8lxn9WGMwPEjtOE+6sphZU960dZhnAlsHvplVi5MCGU=';
+export const UPDATES_KEY_ACCOUNT = 'stripbay';
