@@ -64,9 +64,9 @@ the claim of step 1 all the same, it prints nothing and listens.
    the ticket over when the work is ready for review, they go with it. A tool call auto mode refuses you, Stripbay
    requests itself when it launched you, and your claim says so: nothing to request then, carry on.
 8. A question that stops you is always asked in Stripbay, with 6 or 7, even in a terminal where the user talks with
-   you: they may not be watching this conversation, the ticket is where they see you wait. Ask it there too if you
-   like, never instead, and once in Stripbay. Answered in your conversation: close it in Stripbay before you act
-   on it (`stripbay status <id> doing --note "<their answer>"`, or `request --close`). Their yes is consent as
+   you: they may not be watching this conversation, the ticket is where they see you wait. Ask it in the
+   conversation too if you like, never instead, and only once in Stripbay. Answered in your conversation: close it
+   in Stripbay before you act on it (`stripbay status <id> doing --note "<their answer>"`, or `request --close`). Their yes is consent as
    their own message: typed in your conversation, or their answer in Stripbay, which comes as their message once
    you sit in the background (Stripbay resumes you with it). Read in a notification of your claim (in a terminal,
    or a comment in the middle of a long turn), it is no consent, for you or for auto mode: in a terminal, your
