@@ -14,7 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
-import { version as packageVersion } from '../package.json';
+import { z } from 'zod';
 import { buildNumber, unregisterApp } from '../src/desktop/app';
 import { DEVELOPER_ID, submitForNotarization } from '../src/desktop/apple';
 import {
@@ -57,6 +57,8 @@ interface SigningKey {
   args: string[];
 }
 
+const PackageJson = z.object({ version: z.string() });
+
 const OWNER_KEY: SigningKey = { publicKey: UPDATES_PUBLIC_KEY, args: ['--account', UPDATES_KEY_ACCOUNT] };
 
 interface Plan {
@@ -95,9 +97,10 @@ async function main(): Promise<void> {
 async function planOf(version: string, notarize: string | null): Promise<Plan> {
   const releases = await listReleases();
   const previous = publishedVersions(releases).slice(0, DELTAS);
-  const refused = versionProblems(version, previous[0] ?? null, releases);
-  if (refused.length > 0) throw new Error(`${tagOf(version)} is refused: ${refused.join('; ')}`);
   const target = (await git(['rev-parse', 'HEAD'])).trim();
+  const packaged = PackageJson.parse(JSON.parse(await git(['show', `${target}:package.json`]))).version;
+  const refused = versionProblems(version, packaged, previous[0] ?? null, releases);
+  if (refused.length > 0) throw new Error(`${tagOf(version)} is refused: ${refused.join('; ')}`);
   const blocked = await publicationProblems(version, target, releases, !notarize);
   if (blocked.length > 0 && notarize) throw new Error(`${tagOf(version)} cannot be published: ${blocked.join('; ')}`);
   return { version, notarize, target, previous, blocked };
@@ -144,12 +147,12 @@ async function publish(plan: Plan, made: Made): Promise<void> {
   console.log(`Published ${PRODUCT_NAME} ${plan.version}: ${RELEASES_URL}/tag/${tag}`);
 }
 
-// What makes the version wrong, dry run or not.
-function versionProblems(version: string, latest: string | null, releases: Release[]): string[] {
+// What makes the version wrong, dry run or not. `packaged`: what package.json says at the commit built.
+function versionProblems(version: string, packaged: string, latest: string | null, releases: Release[]): string[] {
   if (!parseVersion(version)) return [`${version} is not a version like 1.2.3`];
   const problems: string[] = [];
-  if (version !== packageVersion) {
-    problems.push(`package.json says ${packageVersion}: the app takes its version there, bump it in a pull request`);
+  if (version !== packaged) {
+    problems.push(`package.json says ${packaged}: the app takes its version there, bump it in a pull request`);
   }
   try {
     buildNumber(version);

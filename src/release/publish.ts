@@ -33,8 +33,9 @@ function assetProblems(files: string[], assets: Asset[]): string[] {
   return [...problems, ...extra];
 }
 
-// Only a draft: a published release stays, whatever happened after.
+// Only a draft: a published release stays, whatever happened after. A draft that GitHub keeps all the same, the
+// next run names, with the command that deletes it.
 async function deleteDraft(tag: string): Promise<void> {
   const left = await releaseAssets(tag).catch(() => null);
-  if (left?.draft) await deleteRelease(tag);
+  if (left?.draft) await deleteRelease(tag).catch(() => {});
 }
