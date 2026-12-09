@@ -18,6 +18,8 @@ import type {
   AnthropicSettings,
   JournalPage,
   LiveSession,
+  LoginPatch,
+  LoginSettings,
   NewApp,
   NewTicket,
   OwnerMove,
@@ -321,6 +323,14 @@ export function fetchTerminalSettings(): Promise<TerminalSettings> {
 
 export function updateTerminalSettings(patch: TerminalPatch): Promise<TerminalSettings> {
   return request('PATCH', '/api/settings/terminal', JSON.stringify(patch));
+}
+
+export function fetchLoginSettings(): Promise<LoginSettings> {
+  return request('GET', '/api/settings/login');
+}
+
+export function updateLoginSettings(patch: LoginPatch): Promise<LoginSettings> {
+  return request('PATCH', '/api/settings/login', JSON.stringify(patch));
 }
 
 // The server has the chosen model write the recording down: a long dictation takes longer than other requests.

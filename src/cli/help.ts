@@ -374,12 +374,12 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'service',
-    usage: ['stripbay service install|uninstall|status [--label <label>]'],
+    usage: ['stripbay service install|uninstall|status'],
     about: 'Open Stripbay.app at login, in the menu bar, where it keeps the server running (macOS, opt-in).',
     notes: [
-      'install writes ~/Library/LaunchAgents/<label>.plist (default dev.stripbay.app), which launchd reads at the',
-      'next login, and opens Stripbay.app in the menu bar now. The app starts the server when none answers, and',
-      'again if it is gone; quitting it from the menu bar stops the server.',
+      'install has Stripbay.app add itself to Login Items, under its name, as the switch in Settings does, and opens',
+      'it in the menu bar now. The app starts the server when none answers, and again if it is gone; quitting it',
+      'from the menu bar stops the server.',
     ],
   },
   {

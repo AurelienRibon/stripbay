@@ -1,6 +1,7 @@
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -21,6 +22,8 @@ import type { AgentLauncher, LaunchRequest, ResumeRequest } from '../src/core/la
 import { isAlive, readLiveSessions, type LiveMap, type RunningSession } from '../src/core/live';
 import type { PrHost } from '../src/core/pr-sync';
 import type { PrSnapshot } from '../src/core/prs';
+import { LOGIN_ITEM_KEY } from '../src/desktop/app';
+import { plistXml } from '../src/service/plist';
 
 const CLI = join(import.meta.dir, '../src/cli/main.ts');
 
@@ -297,6 +300,15 @@ exit "$code"
 // Makes `path` run the shell script, which finds the folder it is called from in "${0%/*}". Each script is
 // one file, linked from every path: macOS checks a new executable before its first run, which takes longer
 // than the run itself.
+// The Stripbay.app of a home other than the owner's, inside it, whose executable runs `script`. Unless it `answers`, it
+// is built from sources that cannot tell whether it opens at login.
+export function fakeStripbayApp(home: string, script: string, answers = true): void {
+  const contents = join(home, 'Stripbay.app', 'Contents');
+  mkdirSync(join(contents, 'MacOS'), { recursive: true });
+  writeFileSync(join(contents, 'Info.plist'), plistXml(answers ? { [LOGIN_ITEM_KEY]: true } : {}));
+  writeFileSync(join(contents, 'MacOS', 'Stripbay'), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+}
+
 export function linkScript(path: string, script: string): void {
   let file = SCRIPTS.get(script);
   if (!file) {
