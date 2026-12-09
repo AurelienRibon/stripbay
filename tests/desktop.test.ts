@@ -12,6 +12,7 @@ import {
   installedApp,
   packageOf,
 } from '../src/desktop/app';
+import { loginState } from '../src/desktop/login';
 import { run } from '../src/update/run';
 import { tempDir } from './helpers';
 
@@ -54,6 +55,7 @@ describe('Stripbay.app', () => {
     expect(plist).toContain('<string>A &amp; B</string>');
     expect(plist).toContain('<key>NSMicrophoneUsageDescription</key>');
     expect(plist).toContain('<key>LSUIElement</key>\n    <true/>');
+    expect(plist).toContain('<key>StripbayLoginItem</key>\n    <true/>');
     expect(plist).not.toContain('StripbayBinary');
   });
 
@@ -119,7 +121,7 @@ describe('Stripbay.app', () => {
   });
 
   test.skipIf(!CAN_BUILD)(
-    'is built once for a port, again for another, and replaces the former notifier',
+    'is built once for a port, again for another, replaces the former notifier, and tells whether it opens at login',
     async () => {
       const home = tempDir();
       mkdirSync(join(home, 'notifier', 'Stripbay.app'), { recursive: true });
@@ -134,6 +136,7 @@ describe('Stripbay.app', () => {
         await installDesktopApp(home, 7901);
         expect(await Bun.file(join(home, 'Stripbay.app', 'Contents', 'Info.plist')).text()).toContain('localhost:7901');
         expect(existsSync(appStamp(home))).toBe(true);
+        expect(await loginState(join(home, 'Stripbay.app'))).toBe('off');
       } finally {
         await run([LSREGISTER, '-u', join(home, 'Stripbay.app')], home);
       }

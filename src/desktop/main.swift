@@ -1,9 +1,12 @@
-// Stripbay.app: one executable, three roles.
+// Stripbay.app: one executable, four roles.
 //
 //   Stripbay                    Stripbay in the menu bar, with its server and its window: what the Dock, Spotlight,
-//                               `stripbay open` and a click on a notification launch (host.swift)
-//   Stripbay --background       the same without the window: at login, and when the app starts again by itself
+//                               `stripbay open` and a click on a notification launch (host.swift). Without the
+//                               window when macOS opens it at login.
+//   Stripbay --background       the same without the window: when the app starts again by itself
 //   Stripbay '<notice json>'    posts the notice and exits (notifier.swift)
+//   Stripbay --open-at-login [on|off]
+//                               says whether macOS opens the app at login, after turning it on or off (login.swift)
 //   Stripbay --icon <path>      writes the app icon (.icns), at build time
 //
 // Built from the sources by a server, the app finds that server in its Info.plist. Built as a package, it carries
@@ -16,6 +19,7 @@ if args.first == "--icon", let path = args.dropFirst().first {
   writeIcon(to: path)
   exit(0)
 }
+if args.first == "--open-at-login" { openAtLogin(args.dropFirst().first) }
 let notice = args.first.flatMap { try? JSONDecoder().decode(Notice.self, from: Data($0.utf8)) }
 let role: NSApplicationDelegate
 if let notice {

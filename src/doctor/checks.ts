@@ -11,9 +11,10 @@ import { claudeSkillsDir, commandLink } from '../core/config';
 import { nowIso } from '../core/db';
 import { CLAUDE_MINIMUM, type Doctor } from '../core/doctor';
 import type { CheckState, DoctorCheck, DoctorCheckId } from '../core/types';
+import { installedApp } from '../desktop/app';
+import { LOGIN_ITEMS_SETTINGS, loginState } from '../desktop/login';
 import { ghBinary } from '../github/gh';
 import { ROOT } from '../server/spawn';
-import { LOGIN_LABEL, loginAgentProgram } from '../service/launchd';
 import { findBrowser } from '../shot/browser';
 
 // What Stripbay needs of the machine it runs on, checked for `stripbay doctor`, the server and its Settings page. The
@@ -27,7 +28,7 @@ export function environmentDoctor(home: string): Doctor {
       skillCheck(),
       stripbayPathCheck(),
       anthropicKeyCheck(home),
-      serviceCheck(),
+      serviceCheck(home),
       browserCheck(),
     ]);
     return { checks: checks.flat(), checkedAt: nowIso() };
@@ -136,15 +137,21 @@ function anthropicKeyCheck(home: string): DoctorCheck {
   return check('anthropic-key', 'info', 'none: new tickets stay as typed, add one in Settings');
 }
 
-// The job opens the app where it was when it was installed: a Stripbay.app moved since is not found at login.
-function serviceCheck(): DoctorCheck {
-  const program = loginAgentProgram(LOGIN_LABEL);
-  if (!program) return check('service', 'info', 'the server does not start at login', INSTALL_SERVICE);
-  const app = program.find((arg) => arg.endsWith('.app'));
-  if (app && !existsSync(app)) {
-    return check('service', 'warning', `opens ${homePath(app)} at login, which is gone`, INSTALL_SERVICE);
+// Stripbay.app starts the server at login once it opens at login, which only the app can tell.
+async function serviceCheck(home: string): Promise<DoctorCheck> {
+  const app = installedApp(home);
+  try {
+    const state = app ? await loginState(app) : 'off';
+    if (state === 'on') return check('service', 'ok', 'Stripbay.app starts the server at login');
+    if (state === 'approval') {
+      const waiting = 'Stripbay.app waits for you to allow it in Login Items';
+      return check('service', 'warning', waiting, `open ${LOGIN_ITEMS_SETTINGS}`);
+    }
+    if (state === null) return check('service', 'info', 'Stripbay.app cannot tell, it is built from older sources');
+    return check('service', 'info', 'the server does not start at login', INSTALL_SERVICE);
+  } catch (error) {
+    return check('service', 'warning', messageOf(error), INSTALL_SERVICE);
   }
-  return check('service', 'ok', 'Stripbay.app starts the server at login');
 }
 
 function browserCheck(): DoctorCheck {

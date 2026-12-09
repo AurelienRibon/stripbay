@@ -1,21 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { loginAgentPlist } from '../src/service/launchd';
 import { plistXml } from '../src/service/plist';
-
-describe('LaunchAgent plist', () => {
-  test('runs its program once at login', () => {
-    const xml = loginAgentPlist({
-      label: 'dev.stripbay.test',
-      program: ['/usr/bin/open', '-g', '/Apps/R&D/Stripbay.app', '--args', '--background'],
-    });
-    expect(xml).toContain('<key>Label</key>\n    <string>dev.stripbay.test</string>');
-    expect(xml).toContain('<array>\n      <string>/usr/bin/open</string>\n      <string>-g</string>');
-    expect(xml).toContain('<string>/Apps/R&amp;D/Stripbay.app</string>');
-    expect(xml).toContain('<key>RunAtLoad</key>\n    <true/>');
-    expect(xml).not.toContain('KeepAlive');
-    expect(lints(xml)).toBe(true);
-  });
-});
 
 describe('Property list', () => {
   test('nests lists and dictionaries, and escapes keys and texts', () => {

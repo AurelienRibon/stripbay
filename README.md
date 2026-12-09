@@ -90,7 +90,7 @@ check of the feed, once a day ─▶ "0.2.0 is available" + notes ─▶ click I
 | `stripbay open [<id>\|<app>]`                                      | Open the UI in Stripbay.app, starting the server if off |
 | `stripbay shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser           |
 | `stripbay clip <url> <out.gif> [--selector <s>] [--schemes both]`  | Film the animations of a web page into a looping GIF    |
-| `stripbay service install\|uninstall\|status [--label <l>]`        | Open Stripbay.app at login, in the menu bar (opt-in)    |
+| `stripbay service install\|uninstall\|status`                      | Open Stripbay.app at login, in the menu bar (opt-in)    |
 | `stripbay doctor [--json]`                                         | Check what Stripbay needs, each problem with its fix    |
 
 `stripbay clip` freezes the animations of the page (CSS animations and transitions, Web Animations) and plays them
@@ -268,9 +268,10 @@ back needs one, Cancel and close takes it as the reason.
 
 ## Keep the UI up
 
-On macOS, Stripbay.app lives in the menu bar and keeps the server running (below). `stripbay service install` opens it at
-login, in the menu bar only (`~/Library/LaunchAgents/dev.stripbay.app.plist`). `stripbay service status` tells whether it
-is installed, running and answering, `stripbay service uninstall` removes it.
+On macOS, Stripbay.app lives in the menu bar and keeps the server running (below). `stripbay service install`, or the
+Open at login switch in Settings, opens it at login, in the menu bar only: it adds itself to Login Items, under its name
+and icon. `stripbay service status` tells whether it opens at login, runs and answers, `stripbay service uninstall`
+removes it.
 
 On macOS the server posts a notification when an agent asks a question, makes a request, hands a ticket over for review or
 answers on a ticket you approved, so the tab does not have to be watched. A ticket of a private app is named by its id only. `STRIPBAY_NOTIFY=off` turns it off.
@@ -285,7 +286,7 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
 
 ```
  launched from Spotlight, the Dock, stripbay open ──▶ menu bar icon + server + window
- launched at login (stripbay service install)     ──▶ menu bar icon + server
+ opened at login (Settings, service install)      ──▶ menu bar icon + server
  Cmd-Q, or Quit on the Dock icon                  ──▶ the window and its Dock icon go, the rest stays
  Quit Stripbay and Its Server, in the menu bar    ──▶ everything stops
 ```
