@@ -44,6 +44,9 @@ const BINARY_ENTITLEMENTS = [
 ];
 // Dictation, in the window.
 const APP_ENTITLEMENTS = ['com.apple.security.device.audio-input'];
+// The library validation of the hardened runtime only loads frameworks of the app's own team, and an ad hoc signature
+// has none: signed ad hoc, the app opts out of it to load Sparkle.
+const AD_HOC_APP_ENTITLEMENTS = [...APP_ENTITLEMENTS, 'com.apple.security.cs.disable-library-validation'];
 
 const { values } = parseArgs({
   options: {
@@ -86,18 +89,18 @@ async function buildApp(app: string, updates: boolean, work: string): Promise<vo
   await run([BUN, 'build', '--compile', ...flags, entry, '--outfile', packagedBinary(app)], ROOT);
 }
 
-// From the inside out: the binary and Sparkle, then the app, whose signature seals theirs. With an identity, each
-// under the hardened runtime notarization asks for. Ad hoc without one, and without the hardened runtime: its library
-// validation refuses any framework of an app that has no team, Sparkle included. Bun appends what the binary carries
-// after its linker signed it: signed again, or macOS sees modified code.
+// From the inside out, each under the hardened runtime notarization asks for: the binary and Sparkle, then the app,
+// whose signature seals theirs. Ad hoc without an identity. Bun appends what the binary carries after its linker
+// signed it: signed again, or macOS sees modified code.
 async function sign(app: string, identity: string | null, updates: boolean, work: string): Promise<void> {
-  const hardened = identity ? ['--options', 'runtime', '--timestamp'] : [];
-  const codesign = ['codesign', '--force', '--sign', identity ?? '-', ...hardened];
+  const codesign = ['codesign', '--force', '--options', 'runtime', '--sign', identity ?? '-'];
+  if (identity) codesign.push('--timestamp');
   const binary = packagedBinary(app);
   const binaryRights = entitlements(join(work, 'binary.entitlements'), BINARY_ENTITLEMENTS);
   await run([...codesign, '--identifier', `${BUNDLE_IDENTIFIER}.cli`, '--entitlements', binaryRights, binary], ROOT);
   if (updates) await signSparkle(join(app, SPARKLE_IN_BUNDLE), codesign);
-  await run([...codesign, '--entitlements', entitlements(join(work, 'app.entitlements'), APP_ENTITLEMENTS), app], ROOT);
+  const appRights = entitlements(join(work, 'app.entitlements'), identity ? APP_ENTITLEMENTS : AD_HOC_APP_ENTITLEMENTS);
+  await run([...codesign, '--entitlements', appRights, app], ROOT);
   await run(['codesign', '--verify', '--deep', '--strict', app], ROOT);
 }
 
