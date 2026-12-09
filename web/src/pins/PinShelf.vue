@@ -175,14 +175,16 @@ function holdPlace(el: Element): void {
   min-width: 0;
 }
 
-/* Its padding leaves room for the shadows of the cards, which its scroll would clip. */
+/* Its padding leaves room for the shadows of the cards, which its scroll would clip. The pins that do not fit fade
+   out under the last one, in the space above the last moves. */
 .railed .grid {
   min-height: 0;
-  margin: -4px -8px -12px;
-  padding: 4px 8px 12px;
+  margin: -4px -8px calc(-1 * var(--s6));
+  padding: 4px 8px var(--s6);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s6)), transparent);
 }
 
 .pin-enter-active,
