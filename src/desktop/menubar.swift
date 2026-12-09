@@ -1,26 +1,30 @@
 import AppKit
 
-// Stripbay in the menu bar: its icon tells how the server is doing, its menu opens the window and quits Stripbay,
-// server included.
+// Stripbay in the menu bar: its icon tells how the server is doing and when a new version waits, its menu opens the
+// window, checks for updates and quits Stripbay, server included.
 final class MenuBarIcon {
   static let pulseEvery = 0.6
 
   private let icon = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   private let status = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+  private let checkForUpdates = item("Check for Updates…", "checkForUpdates:")
   private let port: Int
   private var pulse: Timer?
+  private var state = ServerState.starting
+  private var update: String?  // the version that waits for the owner
 
   // The actions of the menu go to `app`.
-  init(port: Int, app: StripbayApp) {
+  init(port: Int, app: StripbayApp, checksForUpdates: Bool) {
     self.port = port
     icon.button?.toolTip = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
     let menu = NSMenu()
     menu.autoenablesItems = false
     status.isEnabled = false
     let actions = [
-      item("Open Stripbay", "openStripbay:"), item("Open in Browser", "openInBrowser:"), .separator(),
-      item("Quit Stripbay and Its Server", "quitEverything:"),
-    ]
+      [item("Open Stripbay", "openStripbay:"), item("Open in Browser", "openInBrowser:"), .separator()],
+      checksForUpdates ? [checkForUpdates] : [],
+      [item("Quit Stripbay and Its Server", "quitEverything:")],
+    ].joined()
     actions.forEach { $0.target = app }
     ([status, .separator()] + actions).forEach(menu.addItem)
     icon.menu = menu
@@ -28,16 +32,24 @@ final class MenuBarIcon {
   }
 
   func show(_ state: ServerState) {
+    self.state = state
     status.title = line(state)
     pulse?.invalidate()
     pulse = nil
     icon.button?.appearsDisabled = state == .down
     switch state {
-    case .running: icon.button?.image = statusGlyph()
+    case .running: icon.button?.image = statusGlyph(badge: update == nil ? nil : "arrow.down.circle.fill")
     case .held: icon.button?.image = statusGlyph(badge: "exclamationmark.circle.fill")
     case .down: icon.button?.image = statusGlyph(badge: "xmark.circle.fill")
     case .starting, .updating: startPulse()
     }
+  }
+
+  // A new version found by the daily check, nil once the owner has seen it.
+  func show(update: String?) {
+    self.update = update
+    checkForUpdates.title = update.map { "Install Stripbay \($0)…" } ?? "Check for Updates…"
+    show(state)
   }
 
   private func line(_ state: ServerState) -> String {

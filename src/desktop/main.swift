@@ -85,14 +85,19 @@ private struct SetupError: LocalizedError {
   init(_ why: String) { errorDescription = why.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
-// Launched from the Finder, the app has no terminal to say why it quits: it says it in an alert too.
+// Launched from the Finder, the app has no terminal to say why it quits: it says it in an alert too. A package that
+// updates itself may be a new version that does not start: the releases page has the previous one.
 private func fail(_ why: String) -> Never {
   FileHandle.standardError.write(Data("Stripbay.app: \(why)\n".utf8))
   let alert = NSAlert()
   alert.alertStyle = .critical
   alert.messageText = "Stripbay cannot start its server"
   alert.informativeText = why
+  if releasesPage != nil {
+    alert.addButton(withTitle: "Open Releases Page")
+    alert.addButton(withTitle: "Quit")
+  }
   NSApplication.shared.activate(ignoringOtherApps: true)
-  alert.runModal()
+  if alert.runModal() == .alertFirstButtonReturn, let releasesPage { NSWorkspace.shared.open(releasesPage) }
   exit(1)
 }

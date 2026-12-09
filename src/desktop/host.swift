@@ -12,6 +12,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
   private let server: ServerHost
   private let builtFrom: String?  // what the stamp said when the app started
   private var menuBar: MenuBarIcon?
+  private var updates: Updates?  // a package that updates itself
   private var window: StripbayWindow?  // from its first showing until the UI is quit
   private var quittingEverything = false
   private var startingAgain = false
@@ -34,10 +35,13 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     // macOS slows down the timers of an app without a window: the server would be checked late.
     awake = ProcessInfo.processInfo.beginActivity(
       options: .userInitiatedAllowingIdleSystemSleep, reason: "Keeps Stripbay's server running")
-    let menuBar = MenuBarIcon(port: setup.server.port, app: self)
+    let updates = startUpdates(host: self, server: setup.server)
+    self.updates = updates
+    let menuBar = MenuBarIcon(port: setup.server.port, app: self, checksForUpdates: updates != nil)
     self.menuBar = menuBar
     server.onChange = { [weak self] state in
       menuBar.show(state)
+      updates?.serverChanged(state)
       if state == .running { self?.window?.serverAnswers() }
     }
     server.watch()
@@ -58,13 +62,17 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     present(urls.last)
   }
 
-  // A click on a notification: its ticket.
+  // A click on a notification: its ticket, or the update that waits.
   func userNotificationCenter(
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler done: @escaping () -> Void
   ) {
-    let link = response.notification.request.content.userInfo["url"] as? String
-    present(link.flatMap(URL.init(string:)))
+    let info = response.notification.request.content.userInfo
+    if info["update"] != nil {
+      updates?.check()
+    } else {
+      present((info["url"] as? String).flatMap(URL.init(string:)))
+    }
     done()
   }
 
@@ -109,6 +117,10 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     startAgainIfRebuilt()
   }
 
+  @objc func checkForUpdates(_ sender: Any?) {
+    updates?.check()
+  }
+
   @objc func quitEverything(_ sender: Any?) {
     quittingEverything = true
     NSApp.terminate(nil)
@@ -139,6 +151,28 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
       DispatchQueue.main.async { self.startingAgain = false }
     }
     do { try open.run() } catch { startingAgain = false }
+  }
+}
+
+extension StripbayApp: UpdatesHost {
+  func showUpdate(_ version: String?) {
+    menuBar?.show(update: version)
+  }
+
+  // A background app is launched behind the app in front, and its plain activate() is turned down.
+  func comeForward() {
+    NSApp.setActivationPolicy(.regular)
+    NSApp.activate(ignoringOtherApps: true)
+  }
+
+  func stepBack() {
+    if window?.isOpen != true { NSApp.setActivationPolicy(.accessory) }
+  }
+
+  // The window open or not, the app quits when Sparkle asks, and its server with it. The agents of the server stay.
+  func prepareToBeReplaced(then: @escaping () -> Void) {
+    quittingEverything = true
+    server.stop(then: then)
   }
 }
 

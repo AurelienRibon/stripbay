@@ -28,6 +28,7 @@ final class ServerHost {
   static let checkEveryWhileStarting = 0.5
   static let silence = 6.0  // an update restarts the server in less
   static let startEvery = 10.0
+  static let stopWait = 5.0
 
   let plan: ServerPlan
   var onChange: (ServerState) -> Void = { _ in }
@@ -51,10 +52,19 @@ final class ServerHost {
     check()
   }
 
-  func stop() {
+  // Stops the server it watches, and calls `then` once its process is gone, or has had its time.
+  func stop(then done: @escaping () -> Void = {}) {
     stopped = true
     nextCheck?.invalidate()
-    if let pid { kill(pid, SIGTERM) }
+    guard let pid, kill(pid, SIGTERM) == 0 else { return done() }
+    let deadline = Date().addingTimeInterval(ServerHost.stopWait)
+    let wait = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
+      guard kill(pid, 0) != 0 || Date() >= deadline else { return }
+      timer.invalidate()
+      if self?.pid == pid { self?.pid = nil }
+      done()
+    }
+    RunLoop.main.add(wait, forMode: .common)
   }
 
   private func check() {
