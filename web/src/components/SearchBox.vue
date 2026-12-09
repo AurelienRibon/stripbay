@@ -78,7 +78,8 @@ function onKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     const step = event.key === 'ArrowDown' ? 1 : -1;
     active.value = (active.value + step + results.value.length) % Math.max(results.value.length, 1);
-  } else if (event.key === 'Enter') {
+  } else if (event.key === 'Enter' && query.value.trim() && !event.isComposing) {
+    event.preventDefault(); // macOS beeps at a key the page left
     void openActive();
   } else if (event.key === 'Escape') {
     event.preventDefault();

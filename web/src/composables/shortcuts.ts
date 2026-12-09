@@ -7,28 +7,25 @@ export interface ShortcutActions {
   askAgent: () => void;
   closeChat: () => boolean; // whether it was open
   goOverview: () => void;
-  back: () => void;
+  back: () => boolean; // whether there was a ticket to leave
 }
 
 const CHORD_MS = 1000;
 const BACK_KEYS = ['Escape', 'Backspace', 'Delete'];
 
-// Single-key shortcuts: c, d, a, /, j, k, Esc, Delete and the "g o" chord. They never fire while typing, and
-// Esc is left to an open dialog or menu, which closes itself. Delete (the Mac's ⌫, or ⌦) goes back like Esc.
-// Esc in a text field leaves it, unless a dictation or a completion running in it took the key first. Anywhere
-// else, Esc closes the chat when it is open, and only then goes back.
+// Single-key shortcuts: c, d, a, /, j, k, Esc, Delete and the "g o" chord. They never fire while typing.
+// Esc closes the open dialog or menu, the innermost one. Delete (the Mac's ⌫, or ⌦) goes back like Esc. Esc in a
+// text field leaves it, unless a dictation or a completion running in it took the key first. Anywhere else, Esc
+// closes the chat when it is open, and only then goes back.
+// These keys are taken only when they do something: WKWebView hands a key the page left to macOS, whose beep says
+// there was nothing to do.
 export function useShortcuts(actions: ShortcutActions): void {
   let chordAt = 0;
 
   function onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (BACK_KEYS.includes(event.key)) {
-      const target = event.target;
-      const escape = event.key === 'Escape';
-      if (overlayOpen()) return;
-      if (isTyping(target)) {
-        if (escape) run(event, () => target.blur());
-      } else if (!escape || !actions.closeChat()) actions.back();
+      if (handleBackKey(event)) event.preventDefault();
       return;
     }
     if (isTyping(event.target) || overlayOpen()) return;
@@ -42,6 +39,18 @@ export function useShortcuts(actions: ShortcutActions): void {
     else if (event.key === 'a') run(event, actions.askAgent);
     else if (event.key === 'j') run(event, () => moveFocus(1));
     else if (event.key === 'k') run(event, () => moveFocus(-1));
+  }
+
+  // Esc, Delete or Backspace. Says whether it did something.
+  function handleBackKey(event: KeyboardEvent): boolean {
+    const target = event.target;
+    const escape = event.key === 'Escape';
+    if (overlayOpen()) return escape && closeTopOverlay();
+    if (isTyping(target)) {
+      if (escape) target.blur();
+      return escape;
+    }
+    return (escape && actions.closeChat()) || actions.back();
   }
 
   onMounted(() => document.addEventListener('keydown', onKeydown));
@@ -69,7 +78,25 @@ export function isTyping(target: EventTarget | null): target is HTMLElement {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
-// A dialog, a menu or a card is open: it closes on Esc by itself. A tooltip is a popover too, and takes no key.
+// A dialog, a menu or a card is open: Esc is theirs. A tooltip is a popover too, and takes no key.
 export function overlayOpen(): boolean {
   return document.querySelector("dialog[open], :popover-open:not([role='tooltip'])") !== null;
+}
+
+// The browser would close it on Esc too, but only on a key the page left, which macOS beeps at. Says whether there
+// was one.
+function closeTopOverlay(): boolean {
+  const overlay = topOverlay();
+  if (overlay instanceof HTMLDialogElement) overlay.requestClose();
+  else overlay?.hidePopover();
+  return overlay !== undefined;
+}
+
+// The modal dialog or light-dismiss popover (a menu, a card) on top: the innermost (a menu opened in a dialog). Of
+// two apart, the popover, as opening a dialog closes those outside it, else the last (a viewer sent to the end of
+// the page, over a dialog). Manual popovers (search results, completions) close on their own keys.
+function topOverlay(): HTMLElement | undefined {
+  const open = [...document.querySelectorAll<HTMLElement>("dialog:modal, :popover-open:not([popover='manual'])")];
+  const innermost = open.filter((overlay) => !open.some((other) => other !== overlay && overlay.contains(other)));
+  return innermost.find((overlay) => overlay.popover !== null) ?? innermost.at(-1);
 }
