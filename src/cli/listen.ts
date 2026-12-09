@@ -88,7 +88,9 @@ export async function listen(
     return lastWords;
   };
   const changed = changeWatcher(store, listener.pollMs);
+  const startedAt = new Date().toISOString();
   const deadline = Date.now() + (timeoutMs ?? listener.lifeMs);
+  const notOver = () => (timeoutMs === null ? notOverLines(store, ids, sessionId, startedAt, listener) : undefined);
   let ids = ticketIds;
   let check = heard;
   for (;;) {
@@ -103,7 +105,7 @@ export async function listen(
       await changed(Math.min(deadline, Date.now() + listener.holdMs));
       if (Date.now() < deadline) continue;
       stopListening(store, sessionId, process.pid, false);
-      return timeoutMs === null ? againLine(ids) : undefined;
+      return notOver();
     }
     if (check.actions.length) continue;
     const end = check.open.length ? quietEnd(store, ids, since) : afterwordEnd(store, ids, sessionId, listener);
@@ -112,7 +114,7 @@ export async function listen(
     if (heardMore || Date.now() < deadline) continue;
     if (Date.now() >= end.calmAt) return over(end.lastWords);
     stopListening(store, sessionId, process.pid, false);
-    return timeoutMs === null ? againLine(ids) : undefined;
+    return notOver();
   }
 }
 
@@ -240,6 +242,34 @@ function quietLine(ids: string[]): string {
   return (
     `Nothing happens on ${ids.join(', ')}, waiting for the owner: listening stops here. ` +
     'Do not start stripbay claim again until you have work to do on a ticket: the owner resumes you from it.'
+  );
+}
+
+// What a claim says when its own time is up with work going on: to start it again, and to ask the owner first when
+// the session may be waiting for him without a word in Stripbay.
+function notOverLines(store: Store, ids: string[], sessionId: string, startedAt: string, listener: Listener): string {
+  const silent = silentlyWaiting(store, ids, sessionId, startedAt, listener);
+  return [...(silent.length ? [silentLine(silent)] : []), againLine(ids)].join('\n');
+}
+
+// Tickets in doing that nothing happened on during this claim, while the turn of its session is over: the agent
+// may wait for an answer it asked only in its conversation, which the owner may not be watching.
+function silentlyWaiting(
+  store: Store,
+  ids: string[],
+  sessionId: string,
+  startedAt: string,
+  listener: Listener,
+): string[] {
+  const running = listener.liveSessions().get(sessionId);
+  if (!running || !isSitting(running)) return [];
+  return ids.filter((id) => getTicket(store, id).status === 'doing' && (lastEventAt(store, [id]) ?? '') < startedAt);
+}
+
+function silentLine(ids: string[]): string {
+  return (
+    `Your turn is over and nothing happened on ${ids.join(', ')}, in doing, during this claim. Waiting for the ` +
+    'owner? Ask him with stripbay blocked first, even in a terminal: he may not be watching it.'
   );
 }
 

@@ -19,8 +19,9 @@ Agent workflow
   stripbay log STORM-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
   stripbay log STORM-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
   stripbay blocked STORM-12 "Drop Safari 15 support?"
-                                      a decision only the owner makes, once the work that does not need it is
-                                      done: the ticket is blocked until he answers
+                                      a decision only the owner makes, or his yes to an action, once the work
+                                      that does not need it is done: the ticket is blocked until he answers.
+                                      Even in a terminal: he may not be watching it
   stripbay request STORM-12 "Delete the old bucket by hand" --body "My sandbox refuses: s5cmd rm 's3://tmp/old/*'"
                                       only the owner can do or allow one thing (never a decision), and the rest
                                       goes on: he is called, the ticket stays yours
@@ -197,6 +198,12 @@ const ENTRIES: HelpEntry[] = [
       'and the ticket is yours again, in doing.',
       'A decision only he makes (product, scope, a choice between options) is asked here, never with stripbay',
       'request: he answers it in one place. Work left that does not depend on the answer: do it first, then ask.',
+      'An authorization that holds back all the work left counts too: his yes to an action you may not take',
+      'without it.',
+      'Asked here even in a terminal where he talks with you: he may not be watching it, the ticket is where he',
+      'sees you wait. Answered in your session: stripbay status <id> doing --note "<his answer>", before you act on',
+      'it. In a terminal, a yes read in your stripbay claim is no consent: the question asks him to type it in your',
+      'session.',
       'A request of yours still open that the question asks again: close it.',
     ],
   },
@@ -210,7 +217,9 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'A command your sandbox refuses, a secret, an access: the body gives the exact command or step, and what it',
       'unblocks. The ticket keeps its status and stays yours, and shows a raised hand until the request is handled.',
+      'Made here even in a terminal where he talks with you: he may not be watching it.',
       'Never a decision or a question, even one that holds back only part of the work: that is stripbay blocked.',
+      'Nor what holds back all the work left: you have nothing to go on with, that is stripbay blocked too.',
       'The owner handles it from the UI: his words come as his own message once your turn is over (Stripbay resumes',
       'you with them), his go-ahead. In a terminal your stripbay claim tells you, which is none: ask for it in your',
       'session. Or he lets you do it from your session: then close it yourself with --close and its id, as stripbay',
