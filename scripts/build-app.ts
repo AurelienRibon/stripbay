@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import type { Embedded } from '../src/binary/embedded';
 import {
   assembleApp,
   infoPlist,
@@ -15,7 +16,8 @@ import { BUNDLE_IDENTIFIER, PRODUCT_NAME } from '../src/desktop/product';
 import { sparkle } from '../src/desktop/sparkle';
 import { ROOT } from '../src/server/spawn';
 import { plistXml, type PlistValue } from '../src/service/plist';
-import { run } from '../src/update/run';
+import { mainWorktree } from '../src/update/checkout';
+import { CommandError, run } from '../src/update/run';
 
 // Stripbay.app as people download it, for macOS on Apple Silicon: the app hosts the menu bar and the window, the
 // binary of Stripbay in its Contents/Helpers runs the server and the CLI, with the UI and the skill inside, and
@@ -25,6 +27,8 @@ import { run } from '../src/update/run';
 //   bun run build:app --notarize <profile>   the same, then notarized by Apple (a notarytool keychain profile)
 //   bun run build:app --adhoc                signed ad hoc, for tests and previews: no certificate, no Apple
 //   bun run build:app --no-updates           without Sparkle, for an app something else keeps up to date
+//   bun run build:app --follow-main          the owner's app, without Sparkle: it follows origin/main of this
+//                                            checkout, which git rebuilds at each commit (scripts/run-from.ts)
 //
 // Writes build/Stripbay.app, or --out. Everything it is made of is built aside: web/dist, the UI the sources
 // serve, stays as it is.
@@ -54,27 +58,42 @@ const { values } = parseArgs({
     adhoc: { type: 'boolean' },
     notarize: { type: 'string' },
     'no-updates': { type: 'boolean' },
+    'follow-main': { type: 'boolean' },
   },
 });
-if (values.adhoc && values.notarize) throw new Error('--adhoc and --notarize do not go together');
-const updates = !values['no-updates'];
-// Sparkle refuses to start without the key, and says so at each launch of the app.
-if (updates && !STRIPBAY_UPDATES.publicKey) {
-  throw new Error('UPDATES_PUBLIC_KEY of src/desktop/product.ts is empty: set it, or build with --no-updates');
-}
-const app = values.out ?? join(ROOT, 'build', `${PRODUCT_NAME}.app`);
-const identity = values.adhoc ? null : DEVELOPER_ID;
-const work = mkdtempSync(join(tmpdir(), 'stripbay-app-'));
-try {
-  await buildApp(app, updates, work);
-  await sign(app, identity, updates, work);
-  if (values.notarize) await notarize(app, values.notarize, work);
-} finally {
-  rmSync(work, { recursive: true, force: true });
-}
-console.log(`${app} (${await megabytes(app)} MB, ${values.notarize ? 'notarized' : identity ? 'signed' : 'ad hoc'})`);
+await main().catch(failed);
 
-async function buildApp(app: string, updates: boolean, work: string): Promise<void> {
+async function main(): Promise<void> {
+  if (values.adhoc && values.notarize) throw new Error('--adhoc and --notarize do not go together');
+  // Rebuilt at each commit, it keeps the permissions macOS gave it only under the owner's certificate. It is never
+  // published: Apple has nothing to check, and git keeps it up to date instead of Sparkle.
+  if (values['follow-main'] && (values.adhoc || values.notarize)) {
+    throw new Error('--follow-main is signed with your Developer ID, and never notarized');
+  }
+  const updates = !values['no-updates'] && !values['follow-main'];
+  // Sparkle refuses to start without the key, and says so at each launch of the app.
+  if (updates && !STRIPBAY_UPDATES.publicKey) {
+    throw new Error('UPDATES_PUBLIC_KEY of src/desktop/product.ts is empty: set it, or build with --no-updates');
+  }
+  const checkout = values['follow-main'] ? await followedCheckout(ROOT) : null;
+  const app = values.out ?? join(ROOT, 'build', `${PRODUCT_NAME}.app`);
+  const identity = values.adhoc ? null : DEVELOPER_ID;
+  const work = mkdtempSync(join(tmpdir(), 'stripbay-app-'));
+  try {
+    await buildApp(app, updates, work, checkout);
+    await sign(app, identity, { updates, notarized: Boolean(values.notarize) }, work);
+    if (values.notarize) await notarize(app, values.notarize, work);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+  const signed = values.notarize ? 'notarized' : identity ? 'signed' : 'ad hoc';
+  console.log(`${app} (${await megabytes(app)} MB, ${signed})`);
+}
+
+// The commit is read first: a checkout that moves during the build gives an app that names the older one, and is
+// rebuilt.
+async function buildApp(app: string, updates: boolean, work: string, checkout: string | null): Promise<void> {
+  const built = await commitOf(ROOT);
   await run([BUN, 'install', '--frozen-lockfile'], ROOT);
   await run([BUN, 'install', '--frozen-lockfile'], WEB);
   const web = join(work, 'web');
@@ -83,7 +102,7 @@ async function buildApp(app: string, updates: boolean, work: string): Promise<vo
   const plist = infoPlist(place, { binary: PACKAGED_BINARY, updates: updates ? STRIPBAY_UPDATES : null });
   await assembleApp(app, plist, updates ? await sparkle() : null);
   const entry = join(work, 'entry.ts');
-  writeFileSync(entry, entrySource(await commitOf(ROOT), web, webFiles(web)));
+  writeFileSync(entry, entrySource({ ...built, checkout }, web, webFiles(web)));
   // Stripbay runs in the folders of other projects: their .env and bunfig.toml are none of its business.
   const flags = ['--target=bun-darwin-arm64', '--no-compile-autoload-dotenv', '--no-compile-autoload-bunfig'];
   await run([BUN, 'build', '--compile', ...flags, entry, '--outfile', packagedBinary(app)], ROOT);
@@ -91,10 +110,16 @@ async function buildApp(app: string, updates: boolean, work: string): Promise<vo
 
 // From the inside out, each under the hardened runtime notarization asks for: the binary and Sparkle, then the app,
 // whose signature seals theirs. Ad hoc without an identity. Bun appends what the binary carries after its linker
-// signed it: signed again, or macOS sees modified code.
-async function sign(app: string, identity: string | null, updates: boolean, work: string): Promise<void> {
+// signed it: signed again, or macOS sees modified code. Notarization asks for Apple's timestamp too, the only part of
+// the build that needs the network.
+async function sign(
+  app: string,
+  identity: string | null,
+  { updates, notarized }: { updates: boolean; notarized: boolean },
+  work: string,
+): Promise<void> {
   const codesign = ['codesign', '--force', '--options', 'runtime', '--sign', identity ?? '-'];
-  if (identity) codesign.push('--timestamp');
+  if (identity) codesign.push(notarized ? '--timestamp' : '--timestamp=none');
   const binary = packagedBinary(app);
   const binaryRights = entitlements(join(work, 'binary.entitlements'), BINARY_ENTITLEMENTS);
   await run([...codesign, '--identifier', `${BUNDLE_IDENTIFIER}.cli`, '--entitlements', binaryRights, binary], ROOT);
@@ -131,16 +156,17 @@ async function notarize(app: string, profile: string, work: string): Promise<voi
 }
 
 // The entry of the binary: it registers the files it carries, then runs the CLI.
-function entrySource(commit: string, web: string, files: string[]): string {
+function entrySource(built: Omit<Embedded, 'web'>, web: string, files: string[]): string {
   const q = (text: string) => JSON.stringify(text);
   const webMap = files.map((file, index) => `${q(file)}: web${index}`).join(', ');
+  const { commit, dirty, checkout } = built;
   return [
     '// Written by scripts/build-app.ts.',
     `import { embed } from ${q(join(ROOT, 'src/binary/embedded.ts'))};`,
     `import { runCli } from ${q(join(ROOT, 'src/cli/main.ts'))};`,
     ...files.map((file, index) => `import web${index} from ${q(join(web, file))} with { type: 'file' };`),
     '',
-    `embed({ commit: ${q(commit)}, web: { ${webMap} } });`,
+    `embed({ commit: ${q(commit)}, dirty: ${dirty}, checkout: ${checkout ? q(checkout) : 'null'}, web: { ${webMap} } });`,
     'runCli(Bun.argv.slice(2));',
     '',
   ].join('\n');
@@ -150,11 +176,22 @@ function webFiles(web: string): string[] {
   return [...new Bun.Glob('**/*').scanSync({ cwd: web, onlyFiles: true })].sort();
 }
 
-// The short commit, with -dirty when the checkout has changes the binary carries but no commit names.
-async function commitOf(root: string): Promise<string> {
-  const commit = (await run(['git', 'rev-parse', '--short', 'HEAD'], root)).trim();
-  const changes = (await run(['git', 'status', '--porcelain'], root)).trim();
-  return changes ? `${commit}-dirty` : commit;
+// Dirty when the checkout has changes to tracked files: the binary carries them, no commit names them.
+async function commitOf(root: string): Promise<{ commit: string; dirty: boolean }> {
+  const commit = (await run(['git', 'rev-parse', 'HEAD'], root)).trim();
+  const changes = (await run(['git', 'status', '--porcelain', '--untracked-files=no'], root)).trim();
+  return { commit, dirty: changes !== '' };
+}
+
+// The app follows the checkout it is built from: the main one (an agent's worktree never follows main), on main and
+// clean, as the self-update leaves it. The app then carries what main says, and nothing else.
+async function followedCheckout(root: string): Promise<string> {
+  const checkout = await mainWorktree(root);
+  if (!checkout) throw new Error(`--follow-main builds from the main checkout of Stripbay, not ${root}`);
+  const branch = (await run(['git', 'branch', '--show-current'], root)).trim();
+  if (branch !== 'main') throw new Error(`--follow-main builds from main, and ${root} is on ${branch || 'no branch'}`);
+  if ((await commitOf(root)).dirty) throw new Error(`--follow-main builds what main says: ${root} has changes`);
+  return checkout;
 }
 
 function entitlements(path: string, granted: string[]): string {
@@ -173,6 +210,13 @@ async function waited(command: string[]): Promise<string> {
   ]);
   if (code !== 0) throw new Error(`${command.slice(0, 3).join(' ')} failed:\n${stdout}${stderr}`);
   return stdout;
+}
+
+// The reason on the last line, where the self-update reads it, after all the failed command said.
+function failed(error: unknown): never {
+  if (error instanceof CommandError) console.error(error.output);
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
 }
 
 async function megabytes(app: string): Promise<number> {

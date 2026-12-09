@@ -21,6 +21,7 @@ import type { UsageReader } from '../core/usage';
 import type { Transcriber } from '../core/voice';
 import { claudeUsageReader } from '../claude/usage';
 import { setUpMachine } from '../cli/setup';
+import { embeddedFiles } from '../binary/embedded';
 import { packagedApp } from '../desktop/app';
 import { environmentDoctor } from '../doctor/checks';
 import { ghHost } from '../github/gh';
@@ -31,7 +32,8 @@ import { voiceTranscriber } from '../llm/transcriber';
 import { macTerminals } from '../terminal/mac';
 import { selfUpdateRoot } from '../update/checkout';
 import { PREFLIGHT, updateSteps } from '../update/steps';
-import { startUpdater, UPDATE_EVERY_MS, type Updater } from '../update/updater';
+import { appDeployment, appUpdateSteps } from '../update/app-update';
+import { sourcesDeployment, startUpdater, UPDATE_EVERY_MS, type Deployment, type Updater } from '../update/updater';
 import { agentRoutes, launchChosenAgents, resumeOnBlockedMerge } from './agents';
 import { appRoutes } from './apps';
 import { watchChanges } from './changes';
@@ -72,7 +74,7 @@ export interface ServerOptions {
   prHost?: PrHost | null; // reads and merges pull requests, off when absent
   launcher?: AgentLauncher | null; // starts an agent on a ticket, off when absent
   namer?: BranchNamer | null; // names in English the branch of a ticket without a slug, off when absent
-  selfUpdateRoot?: string | null; // the checkout this server runs from, kept on origin/main; off when absent
+  selfUpdateRoot?: string | null; // the checkout kept on origin/main, that this server or its app runs; off when absent
   notifier?: Notifier | null; // tells the owner when an agent hands a ticket over or stops on an error, off when absent
   transcriber?: Transcriber | null; // turns voice dictation into text, off when absent
   terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
@@ -97,7 +99,7 @@ export function startServer(options: ServerOptions): RunningServer {
   const loops = loopBoard();
   const restart = () => relaunch(running, store.home);
   const updater: Updater | null = root
-    ? startUpdater(root, updateSteps(root, store.home, restart), {
+    ? startUpdater(root, deploymentOf(root, store.home, restart), {
         onChange: changes.notify,
         journal: (note) => recordJournal(store, note),
         onChecked: loops.add('Self-update', UPDATE_EVERY_MS, () => (updater ? updateState(updater.status()) : '')),
@@ -220,6 +222,15 @@ export function startServer(options: ServerOptions): RunningServer {
     },
   };
   return running;
+}
+
+// A server run from the sources brings the commits of its checkout into service, one run from Stripbay.app gets a
+// new app built from them.
+function deploymentOf(root: string, home: string, restart: () => Promise<void>): Deployment {
+  const app = packagedApp();
+  const embedded = embeddedFiles();
+  if (app && embedded) return appDeployment(embedded.commit, appUpdateSteps(root, app, home, restart));
+  return sourcesDeployment(root, updateSteps(root, home, restart));
 }
 
 // What the self-update found on its last check, for the list of loops.

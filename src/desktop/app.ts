@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { version } from '../../package.json';
 import { embeddedFiles } from '../binary/embedded';
+import { defaultHome } from '../core/config';
 import { serverCommand, serverLog } from '../server/spawn';
 import { plistXml, type PlistValue } from '../service/plist';
 import { run } from '../update/run';
@@ -82,7 +83,7 @@ export async function installDesktopApp(home: string, port: number): Promise<str
   await removeFormerApp(home);
   await assembleApp(place.bundle, plist);
   await run(['codesign', '--force', '--sign', '-', place.bundle], place.bundle);
-  await run([LSREGISTER, '-f', place.bundle], place.bundle);
+  await registerApp(place.bundle);
   writeFileSync(stamp, hash);
   return executable;
 }
@@ -96,7 +97,7 @@ export function installedApp(home: string): string | null {
 export function appPlace(home: string): AppPlace {
   const packaged = packagedApp();
   if (packaged) return { bundle: packaged, identifier: BUNDLE_IDENTIFIER, name: PRODUCT_NAME };
-  if (home === join(homedir(), '.stripbay')) {
+  if (home === defaultHome()) {
     const bundle = join(homedir(), 'Applications', `${PRODUCT_NAME}.app`);
     return { bundle, identifier: BUNDLE_IDENTIFIER, name: PRODUCT_NAME };
   }
@@ -180,9 +181,21 @@ export async function assembleApp(bundle: string, plist: string, sparkle: string
   await run([executable, '--icon', join(bundle, 'Contents', 'Resources', 'AppIcon.icns')], bundle);
 }
 
-// Without its window, and without taking the front: what opens it at login.
-export function openInMenuBar(bundle: string): string[] {
-  return ['/usr/bin/open', '-g', bundle, '--args', '--background'];
+// macOS only lets an app it has indexed notify.
+export async function registerApp(bundle: string): Promise<void> {
+  await run([LSREGISTER, '-f', bundle], dirname(bundle));
+}
+
+// An app macOS forgets: one that carries the identifier of another, which a click on a notification could open.
+export async function unregisterApp(bundle: string): Promise<void> {
+  await run([LSREGISTER, '-u', bundle], dirname(bundle)).catch(() => {});
+}
+
+// Without its window, and without taking the front: what opens it at login. A package learns its server from its
+// environment: another home or port is given there.
+export function openInMenuBar(bundle: string, environment: Record<string, string> = {}): string[] {
+  const variables = Object.entries(environment).flatMap(([name, value]) => ['--env', `${name}=${value}`]);
+  return ['/usr/bin/open', '-g', ...variables, bundle, '--args', '--background'];
 }
 
 function appExecutable(bundle: string): string {
@@ -234,7 +247,7 @@ async function removeFormerApp(home: string): Promise<void> {
   const former = join(home, 'notifier');
   if (!existsSync(former)) return;
   const bundle = join(former, 'Stripbay.app');
-  if (existsSync(bundle)) await run([LSREGISTER, '-u', bundle], former).catch(() => {});
+  if (existsSync(bundle)) await unregisterApp(bundle);
   rmSync(former, { recursive: true, force: true });
 }
 

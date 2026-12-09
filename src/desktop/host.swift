@@ -11,6 +11,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
   private let opensWindow: Bool
   private let server: ServerHost
   private let builtFrom: String?  // what the stamp said when the app started
+  private let launchedFrom: Int?  // the file of its executable when the app started
   private var menuBar: MenuBarIcon?
   private var updates: Updates?  // a package that updates itself
   private var window: StripbayWindow?  // from its first showing until the UI is quit
@@ -23,6 +24,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     self.opensWindow = opensWindow
     server = ServerHost(plan: setup.server)
     builtFrom = setup.stamp.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+    launchedFrom = executableFile()
   }
 
   // Set before launching ends: the URL or the notification click that launches the app arrives in between.
@@ -138,20 +140,37 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     return window
   }
 
-  // The server built the app again: the new one takes over, once no page is left to lose. The server stays.
+  // The app was built again, or replaced: the new one takes over, once no page is left to lose. The server stays. A
+  // package learns its server from its environment: the new one is given the same.
   private func startAgainIfRebuilt() {
-    let stamp = setup.stamp.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
-    guard window == nil, let stamp, stamp != builtFrom, !startingAgain else { return }
+    guard window == nil, !startingAgain, rebuilt() else { return }
     startingAgain = true
+    let environment = setup.server.environment.sorted { $0.key < $1.key }.flatMap { ["--env", "\($0.key)=\($0.value)"] }
     let open = Process()
     open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    open.arguments = ["-n", "-g", Bundle.main.bundlePath, "--args", "--background"]
+    open.arguments = ["-n", "-g", Bundle.main.bundlePath] + environment + ["--args", "--background"]
     open.terminationHandler = { open in
       if open.terminationStatus == 0 { exit(0) }
       DispatchQueue.main.async { self.startingAgain = false }
     }
     do { try open.run() } catch { startingAgain = false }
   }
+
+  // From the sources, the server writes its stamp once the new app is whole. A package is swapped whole, by its
+  // updater: its executable is another file.
+  private func rebuilt() -> Bool {
+    if let path = setup.stamp {
+      let stamp = try? String(contentsOfFile: path, encoding: .utf8)
+      return stamp != nil && stamp != builtFrom
+    }
+    let file = executableFile()
+    return file != nil && file != launchedFrom
+  }
+}
+
+private func executableFile() -> Int? {
+  guard let path = Bundle.main.executablePath else { return nil }
+  return (try? FileManager.default.attributesOfItem(atPath: path))?[.systemFileNumber] as? Int
 }
 
 extension StripbayApp: UpdatesHost {

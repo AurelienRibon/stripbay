@@ -6,7 +6,12 @@ import { StripbayError } from './errors';
 export const DEFAULT_PORT = 7878;
 
 export function stripbayHome(): string {
-  return process.env.STRIPBAY_HOME || join(homedir(), '.stripbay');
+  return process.env.STRIPBAY_HOME || defaultHome();
+}
+
+// The owner's own Stripbay home: another one is a demo, a preview or a test, which keeps to itself.
+export function defaultHome(): string {
+  return join(homedir(), '.stripbay');
 }
 
 export function stripbayPort(): number {

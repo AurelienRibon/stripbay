@@ -1,18 +1,25 @@
 import { nowIso } from '../core/db';
 import { failureDetail, type JournalNote } from '../core/stripbay-journal';
 import type { JournalKind, UpdateStatus } from '../core/types';
-import { changedPaths, commitsBetween, headOf, pullMain } from './checkout';
+import { changedPaths, commitsBetween, headOf, holdCheckout, type PullHere } from './checkout';
 
-// Keeps the running server on origin/main: when the main branch moves, the checkout is fast-forwarded,
-// then whatever the new commits touched is brought into service.
+// Keeps the running server on origin/main: when the main branch moves, the checkout is fast-forwarded, then the new
+// commit is brought into service, by the sources or by a new Stripbay.app (app-update.ts).
 export interface Updater {
   status(): UpdateStatus;
   check(): Promise<void>; // looks for an update now; never settles when the update ends in a restart
   stop(): void;
 }
 
-// What bringing a commit into service takes. Each step rejects with a one-line reason, and all its command said
-// as the detail. The install and the build resolve to what their command said.
+// How the commits of main come into service: the commit in service when the server starts, and how a new one
+// takes its place. Bringing one in rejects with a one-line reason, and all its command said as the detail.
+export interface Deployment {
+  inService(): Promise<string>;
+  bringIntoService(from: string, to: string, note: Note): Promise<void>;
+}
+
+// What running from the sources takes to bring a commit into service. The install and the build resolve to what
+// their command said.
 export interface UpdateSteps {
   install(where: 'root' | 'web'): Promise<string>;
   buildWeb(): Promise<string>; // leaves the UI in service untouched when it fails
@@ -32,11 +39,11 @@ const WEB_DEPS = ['web/package.json', 'web/bun.lock'];
 
 export function startUpdater(
   root: string,
-  steps: UpdateSteps,
+  deployment: Deployment,
   { onChange, journal, onChecked = () => {} }: UpdaterHooks,
   everyMs = UPDATE_EVERY_MS,
 ): Updater {
-  let served = ''; // the commit this process has in service: the one checked out when it started
+  let served = ''; // the commit this process has in service
   let failed: string | null = null; // a commit that could not be brought into service: not tried again
   let status: UpdateStatus = { state: 'current', message: '', commit: served, checkedAt: null };
   let running: Promise<void> | null = null;
@@ -51,10 +58,12 @@ export function startUpdater(
     if (changed && state === 'blocked') note('problem', `Update blocked: ${message}`);
   };
 
-  // Whoever moved the checkout, this pull or someone else, the new commit is brought into service.
-  const update = async (): Promise<void> => {
-    served ||= await headOf(root);
-    const pull = await pullMain(root, (output) => note('problem', 'Could not fetch origin/main', output));
+  // Whoever moved the checkout, this pull or someone else, the new commit is brought into service. Nothing else
+  // here moves the checkout meanwhile: a pull after a merge waits, and its commit comes next.
+  const update = (): Promise<void> => holdCheckout(root, updateNow);
+  const updateNow = async (pullHere: PullHere): Promise<void> => {
+    served ||= await deployment.inService();
+    const pull = await pullHere((output) => note('problem', 'Could not fetch origin/main', output));
     if ('why' in pull) return set('blocked', pull.why);
     const head = await headOf(root);
     if (head === served) return set('current');
@@ -63,7 +72,7 @@ export function startUpdater(
     failed = head;
     note('action', `New version on main: ${short(head)}`, await commitsBetween(root, served, head));
     try {
-      await bringIntoService(root, steps, served, head, note);
+      await deployment.bringIntoService(served, head, note);
       served = head;
       failed = null;
       set('current');
@@ -88,11 +97,25 @@ export function startUpdater(
   return { status: () => status, check, stop: () => clearInterval(timer) };
 }
 
-type Note = (kind: JournalKind, title: string, detail?: string) => void;
+export type Note = (kind: JournalKind, title: string, detail?: string) => void;
+
+// A server run from the checkout: what is checked out is in service, once it is built.
+export function sourcesDeployment(root: string, steps: UpdateSteps): Deployment {
+  return {
+    inService: () => headOf(root),
+    bringIntoService: (from, to, note) => bringSourcesIntoService(root, steps, from, to, note),
+  };
+}
 
 // Does only what the commits between `from` and `to` call for, and journals each step. The UI imports its types
 // and rules from src/core, so a change there rebuilds it too.
-async function bringIntoService(root: string, steps: UpdateSteps, from: string, to: string, note: Note): Promise<void> {
+async function bringSourcesIntoService(
+  root: string,
+  steps: UpdateSteps,
+  from: string,
+  to: string,
+  note: Note,
+): Promise<void> {
   const paths = await changedPaths(root, from, to);
   const touched = (...prefixes: string[]) => paths.some((path) => prefixes.some((prefix) => path.startsWith(prefix)));
   const rootDeps = paths.some((path) => ROOT_DEPS.includes(path));
@@ -106,6 +129,6 @@ async function bringIntoService(root: string, steps: UpdateSteps, from: string, 
   await steps.restart();
 }
 
-function short(commit: string): string {
+export function short(commit: string): string {
   return commit.slice(0, 7);
 }

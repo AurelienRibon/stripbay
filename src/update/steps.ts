@@ -46,7 +46,7 @@ async function buildInto(bun: string, web: string, dist: string): Promise<string
 }
 
 // Says which step failed, with all its command wrote as the detail.
-async function named<T>(what: string, work: Promise<T>): Promise<T> {
+export async function named<T>(what: string, work: Promise<T>): Promise<T> {
   try {
     return await work;
   } catch (error) {

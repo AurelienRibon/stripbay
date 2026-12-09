@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import type { JournalNote } from '../src/core/stripbay-journal';
 import { StripbayError } from '../src/core/errors';
 import { headOf, pullMain, selfUpdateRoot } from '../src/update/checkout';
-import { startUpdater, type Updater, type UpdateSteps } from '../src/update/updater';
+import { appDeployment, type AppUpdateSteps } from '../src/update/app-update';
+import { sourcesDeployment, startUpdater, type Updater, type UpdateSteps } from '../src/update/updater';
 import { tempDir } from './helpers';
 import { commitAsync, gitAsync, pushAsync, repos } from './repos';
 
@@ -166,6 +167,78 @@ describe.concurrent('self update', () => {
   });
 });
 
+describe.concurrent('self update of Stripbay.app', () => {
+  test('rebuilds the app on any new commit, proves it starts, swaps it in and restarts on it', async () => {
+    const { checkout, author } = repos();
+    const { updater, calls, journaled, notes } = startApp(checkout, await headOf(checkout));
+    await updater.check();
+    expect(calls).toEqual([]);
+    const pushed = await pushAsync(author, { 'README.md': 'docs only' });
+    await updater.check();
+    expect(calls).toEqual(['build', 'preflight', 'swap', 'restart']);
+    const short = pushed.slice(0, 7);
+    expect(journaled()).toEqual([
+      `action: New version on main: ${short}`,
+      'action: Built Stripbay.app',
+      `action: Restarting on ${short}`,
+    ]);
+    expect(notes[1]?.detail).toBe('Stripbay.app (61 MB, signed)');
+  });
+
+  test('serves the commit its binary was built from: an app older than its checkout is rebuilt at once', async () => {
+    const { checkout, author } = repos();
+    const builtFrom = await headOf(checkout);
+    await pushAsync(author, { 'src/server/main.ts': 'merged while the app was off' });
+    await gitAsync(checkout, 'pull', '--quiet', '--ff-only');
+    const { updater, calls } = startApp(checkout, builtFrom);
+    await updater.check();
+    expect(calls).toEqual(['build', 'preflight', 'swap', 'restart']);
+  });
+
+  test('keeps the app in service when the new one does not build or start, and says why', async () => {
+    const { checkout, author } = repos();
+    const builtFrom = await headOf(checkout);
+    const { updater, calls, fail, journaled } = startApp(checkout, builtFrom);
+    await updater.check();
+    fail.build = 'error: cannot find type in scope';
+    const broken = await pushAsync(author, { 'src/desktop/host.swift': 'broken' });
+    await updater.check();
+    expect(calls).toEqual(['build']);
+    expect(updater.status()).toMatchObject({ state: 'failed', message: fail.build, commit: builtFrom });
+    expect(journaled().at(-1)).toBe(`problem: Update to ${broken.slice(0, 7)} failed: ${fail.build}`);
+
+    fail.build = null;
+    fail.preflight = 'the new app does not start: no such column: tickets.slug';
+    await pushAsync(author, { 'src/desktop/host.swift': 'fixed', 'src/core/db.ts': 'broken upgrade' });
+    await updater.check();
+    expect(calls).toEqual(['build', 'build', 'preflight']);
+    expect(updater.status()).toMatchObject({ state: 'failed', message: fail.preflight, commit: builtFrom });
+  });
+
+  test('holds its checkout while an app builds: the pull after the next merge waits, and its commit comes next', async () => {
+    const { checkout, author } = repos();
+    const { updater, calls, hold } = startApp(checkout, await headOf(checkout));
+    const first = await pushAsync(author, { 'src/server/a.ts': 'first merge' });
+    const release = hold();
+    const updating = updater.check();
+    while (!calls.includes('build')) await Bun.sleep(10);
+
+    const second = await pushAsync(author, { 'src/server/b.ts': 'second merge' });
+    let pulled = false;
+    const pull = pullMain(checkout).finally(() => (pulled = true));
+    await Bun.sleep(200);
+    expect([pulled, await headOf(checkout)]).toEqual([false, first]);
+
+    release();
+    await updating;
+    expect(await pull).toEqual({ state: 'pulled', from: first, to: second });
+    expect(updater.status()).toMatchObject({ state: 'current', commit: first });
+    await updater.check();
+    expect(updater.status()).toMatchObject({ state: 'current', commit: second });
+    expect(calls.filter((call) => call === 'swap')).toHaveLength(2);
+  });
+});
+
 describe.concurrent('pulling a checkout', () => {
   test('fast-forwards a clean main to origin/main', async () => {
     const { checkout, author } = repos();
@@ -241,8 +314,41 @@ function start(checkout: string) {
     restart: async () => void calls.push('restart'),
   };
   const hooks = { onChange: () => changes.count++, journal: (note: JournalNote) => notes.push(note) };
-  const updater = startUpdater(checkout, steps, hooks, NEVER_MS);
+  const updater = startUpdater(checkout, sourcesDeployment(checkout, steps), hooks, NEVER_MS);
   updaters.push(updater);
   const journaled = () => notes.map((note) => `${note.kind}: ${note.title}`);
   return { updater, calls, changes, fail, notes, journaled };
+}
+
+// The same for Stripbay.app built from `builtFrom` that follows the checkout.
+function startApp(checkout: string, builtFrom: string) {
+  const calls: string[] = [];
+  const notes: JournalNote[] = [];
+  const fail: { build: string | null; preflight: string | null } = { build: null, preflight: null };
+  let gate: Promise<void> | null = null;
+  // The next build waits until the function returned is called.
+  const hold = () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    gate = promise;
+    return resolve;
+  };
+  const steps: AppUpdateSteps = {
+    async build() {
+      calls.push('build');
+      await gate;
+      if (fail.build) throw new StripbayError('failed', fail.build, `swiftc\n${fail.build}`);
+      return 'Stripbay.app (61 MB, signed)';
+    },
+    async preflight() {
+      calls.push('preflight');
+      if (fail.preflight) throw new StripbayError('failed', fail.preflight);
+    },
+    swap: async () => void calls.push('swap'),
+    restart: async () => void calls.push('restart'),
+  };
+  const hooks = { onChange: () => {}, journal: (note: JournalNote) => notes.push(note) };
+  const updater = startUpdater(checkout, appDeployment(builtFrom, steps), hooks, NEVER_MS);
+  updaters.push(updater);
+  const journaled = () => notes.map((note) => `${note.kind}: ${note.title}`);
+  return { updater, calls, fail, hold, notes, journaled };
 }

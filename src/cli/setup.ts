@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import SKILL from '../../skill/SKILL.md' with { type: 'text' };
-import { claudeSkillsDir, commandLink } from '../core/config';
+import { claudeSkillsDir, commandLink, defaultHome, stripbayHome } from '../core/config';
 import { homePath } from '../core/stripbay-journal';
 import { packageOf, packagedApp } from '../desktop/app';
 import { expectPositionals, parseCommand } from './args';
@@ -33,9 +33,12 @@ export interface SetupStep {
 }
 
 // What agents need before they can work with Stripbay. The server of a Stripbay.app runs it at each start: the skill
-// follows the version of the app, the command follows the app where it is.
+// follows the version of the app, the command follows the app where it is. A package run on another home (a test)
+// leaves the owner's command alone.
 export function setUpMachine(): SetupStep[] {
-  return packagedApp() ? [installSkill(), linkCommand(realpathSync(process.execPath))] : [installSkill()];
+  if (!packagedApp()) return [installSkill()];
+  const command = stripbayHome() === defaultHome() ? linkCommand(realpathSync(process.execPath)) : notOwnHome();
+  return [installSkill(), command];
 }
 
 // A skill folder that is a link (a checkout of Stripbay gives its own) is left as it is.
@@ -65,6 +68,10 @@ function linkCommand(binary: string): SetupStep {
   rmSync(link, { force: true });
   symlinkSync(binary, link);
   return { line: `Command linked: ${shown} → ${homePath(binary)}`, changed: true };
+}
+
+function notOwnHome(): SetupStep {
+  return kept(`Command: ${homePath(commandLink())} left as it is, for the home ${homePath(stripbayHome())}`);
 }
 
 function kept(line: string): SetupStep {

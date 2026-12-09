@@ -34,8 +34,9 @@ and prints only what failed.
 
 Changes land through pull requests only, never by a local merge into `main`. The running server follows
 `origin/main` by itself, from the main checkout (`/Users/aurelien/Dev/my/docket`, which stays on `main`): within a
-minute of the merge it pulls, installs, rebuilds the UI and restarts as the commits require. Nothing to run, only
-to check: `curl -s localhost:7878/api/update`.
+minute of the merge it pulls. Run from Stripbay.app (`stripbay --version` names a commit), it then rebuilds the app and
+restarts on it, in a few minutes. Run from the sources (`from sources`), it installs, rebuilds the UI and restarts as
+the commits require. Nothing to run, only to check: `curl -s localhost:7878/api/update`.
 
 - `current`, on the merged commit: it is in service.
 - `blocked` (the main checkout is dirty or not on `main`): do not force it, tell the user.
@@ -45,8 +46,10 @@ to check: `curl -s localhost:7878/api/update`.
 Only when the server does not follow main (`null`, or no answer), do it by hand from the main checkout:
 
 1. `git pull --ff-only`. If the main checkout is dirty or not on `main`, do not force it: tell the user.
-2. `bun install` (root and `web/`) if dependencies changed.
-3. `bun run build:web` if `web/` changed (the server serves `web/dist`).
-4. Restart the server if `src/` changed: kill the process listening on 7878. Stripbay.app, when it is in the menu
+2. From the app: `bun scripts/run-from.ts app` rebuilds it and starts it again, nothing else to do. From the sources,
+   the steps below.
+3. `bun install` (root and `web/`) if dependencies changed.
+4. `bun run build:web` if `web/` changed (the server serves `web/dist`).
+5. Restart the server if `src/` changed: kill the process listening on 7878. Stripbay.app, when it is in the menu
    bar (`stripbay service status`), starts it again within seconds; otherwise run
    `nohup stripbay serve >> ~/.stripbay/server.log 2>&1 &`.
