@@ -1,7 +1,8 @@
 import { stripbayHome, stripbayPort } from '../core/config';
 import { StripbayError } from '../core/errors';
+import type { LoginState } from '../core/types';
 import { appPlace, installDesktopApp, installedApp, openInMenuBar, type AppPlace } from '../desktop/app';
-import { loginState, setOpenAtLogin, type LoginState } from '../desktop/login';
+import { loginState, setOpenAtLogin } from '../desktop/login';
 import { arg, expectPositionals, parseCommand } from './args';
 import { usageOf } from './help';
 import { isUp } from './server';

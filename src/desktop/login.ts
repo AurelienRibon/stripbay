@@ -1,14 +1,10 @@
 import { join } from 'node:path';
 import { StripbayError } from '../core/errors';
+import type { LoginState } from '../core/types';
 import { appExecutable, LOGIN_ITEM_KEY } from './app';
 
 // Whether Stripbay.app opens at login. Only the app can tell and change it (`Stripbay --open-at-login`): macOS then
 // lists it under its name and icon in Login Items, and opens it in the menu bar, without its window.
-//
-//   on         it opens at login
-//   approval   macOS waits for the owner to allow it, in System Settings → General → Login Items
-//   off
-export type LoginState = 'on' | 'approval' | 'off';
 
 // Login Items, in System Settings.
 export const LOGIN_ITEMS_SETTINGS = 'x-apple.systempreferences:com.apple.LoginItems-Settings.extension';

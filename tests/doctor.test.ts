@@ -7,10 +7,8 @@ import type { DoctorCheck, DoctorCheckId, DoctorReport, JournalPage } from '../s
 import { environmentDoctor } from '../src/doctor/checks';
 import type { ChangeHub } from '../src/server/changes';
 import { doctorState, watchDoctor } from '../src/server/doctor';
-import { LOGIN_ITEM_KEY } from '../src/desktop/app';
 import { startServer } from '../src/server/main';
-import { plistXml } from '../src/service/plist';
-import { fakeGh, linkScript, runCli, tempDir, testStore, until } from './helpers';
+import { fakeGh, fakeStripbayApp, linkScript, runCli, tempDir, testStore, until } from './helpers';
 
 const SKILL = join(import.meta.dir, '../skill/SKILL.md');
 const LOGGED_IN = JSON.stringify({
@@ -214,22 +212,22 @@ describe('start at login', () => {
       message: 'the server does not start at login',
       fix: 'stripbay service install',
     });
-    fakeApp(home, 'echo on');
+    fakeStripbayApp(home, 'echo on');
     expect(await serviceCheckOf(home)).toMatchObject({
       state: 'ok',
       message: 'Stripbay.app starts the server at login',
     });
-    fakeApp(home, 'echo approval');
+    fakeStripbayApp(home, 'echo approval');
     expect(await serviceCheckOf(home)).toMatchObject({
       state: 'warning',
       fix: 'open x-apple.systempreferences:com.apple.LoginItems-Settings.extension',
     });
-    fakeApp(home, 'echo Operation not permitted >&2; exit 1');
+    fakeStripbayApp(home, 'echo Operation not permitted >&2; exit 1');
     expect(await serviceCheckOf(home)).toMatchObject({
       state: 'warning',
       message: 'Stripbay.app could not tell whether it opens at login: Operation not permitted',
     });
-    fakeApp(home, 'echo on', false);
+    fakeStripbayApp(home, 'echo on', false);
     expect(await serviceCheckOf(home)).toMatchObject({
       state: 'info',
       message: 'Stripbay.app cannot tell, it is built from older sources',
@@ -238,14 +236,6 @@ describe('start at login', () => {
 
   async function serviceCheckOf(home: string): Promise<DoctorCheck | undefined> {
     return checksOf(await environmentDoctor(home)(), 'service')[0];
-  }
-
-  // The Stripbay.app of a home other than the owner's, inside it, whose executable runs `script`.
-  function fakeApp(home: string, script: string, answers = true): void {
-    const contents = join(home, 'Stripbay.app', 'Contents');
-    mkdirSync(join(contents, 'MacOS'), { recursive: true });
-    writeFileSync(join(contents, 'Info.plist'), plistXml(answers ? { [LOGIN_ITEM_KEY]: true } : {}));
-    writeFileSync(join(contents, 'MacOS', 'Stripbay'), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
   }
 });
 

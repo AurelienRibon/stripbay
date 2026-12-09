@@ -668,6 +668,20 @@ export interface TerminalPatch {
   chosen: TerminalApp;
 }
 
+// Whether Stripbay.app opens at login, as the app tells it.
+// approval: macOS waits for the owner to allow it, in System Settings → General → Login Items.
+export type LoginState = 'on' | 'approval' | 'off';
+
+// The Open at login switch of the Settings page (GET /api/settings/login).
+export interface LoginSettings {
+  state: LoginState | null; // null when this machine has no Stripbay.app, or one built before it could tell
+}
+
+// Body of PATCH /api/settings/login.
+export interface LoginPatch {
+  on: boolean;
+}
+
 // Where the server stands with origin/main, which it follows by itself (GET /api/update).
 // blocked: an update waits on the main checkout (wrong branch, uncommitted changes).
 // failed: a commit could not be brought into service, the previous version still runs.
