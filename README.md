@@ -622,6 +622,12 @@ command group), `src/server` (HTTP API, SSE stream, artifacts and static files, 
 `web/dist`: `views` per route, `overview`, `app`, `ticket` and `chat` for their parts, shared `components`, `composables`
 for live data and state, `styles/tokens.css` for the design tokens), `scripts/seed-demo.ts` (demo data).
 
+## Contributing
+
+Pull requests are welcome. On your first one, a bot asks you to sign the [Contributor License Agreement](CLA.md) with
+a comment, once for all. You keep the copyright of your work, and the maintainer keeps the option to change Stripbay's
+license later.
+
 ## License
 
 Copyright (C) 2026 Aurelien Ribon
