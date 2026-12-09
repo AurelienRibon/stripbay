@@ -95,26 +95,19 @@ func hexColor(_ hex: String) -> NSColor {
     blue: CGFloat(value & 0xff) / 255, alpha: 1)
 }
 
-// Stripbay's favicon on the macOS icon grid: a dark rounded square, a dot and two lines.
+// Stripbay's mark on the macOS icon grid: a bay in the brand color holding three strips, the middle one pulled out.
 func writeIcon(to path: String) {
   let icon = NSImage(size: NSSize(width: 1024, height: 1024), flipped: true) { _ in
-    let unit = 51.5  // one unit of the favicon's 20 unit viewBox, its 16 unit square spanning 824 px
-    func point(_ x: Double, _ y: Double) -> NSPoint { NSPoint(x: 100 + (x - 2) * unit, y: 100 + (y - 2) * unit) }
-    NSColor(srgbRed: 0x14 / 255, green: 0x17 / 255, blue: 0x18 / 255, alpha: 1).setFill()
-    NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 4.5 * unit, yRadius: 4.5 * unit)
-      .fill()
-    let ink = NSColor(srgbRed: 0xf0 / 255, green: 0xf2 / 255, blue: 0xf2 / 255, alpha: 1)
-    ink.set()
-    let dot = point(6.6, 6.6)
-    NSBezierPath(ovalIn: NSRect(x: dot.x - 1.5 * unit, y: dot.y - 1.5 * unit, width: 3 * unit, height: 3 * unit)).fill()
-    let lines = NSBezierPath()
-    lines.lineWidth = 1.6 * unit
-    lines.lineCapStyle = .round
-    lines.move(to: point(6, 11.2))
-    lines.line(to: point(14, 11.2))
-    lines.move(to: point(6, 14.2))
-    lines.line(to: point(11, 14.2))
-    lines.stroke()
+    let unit = 41.2  // one unit of the mark's 20 unit viewBox, which spans 824 px
+    func rect(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> NSRect {
+      NSRect(x: 100 + x * unit, y: 100 + y * unit, width: width * unit, height: height * unit)
+    }
+    hexColor("#fcdd5b").setFill()
+    NSBezierPath(roundedRect: rect(0, 0, 20, 20), xRadius: 5.5 * unit, yRadius: 5.5 * unit).fill()
+    hexColor("#141718").setFill()
+    for (x, y) in [(3.4, 4.1), (6.8, 8.4), (3.4, 12.7)] {
+      NSBezierPath(roundedRect: rect(x, y, 9.8, 3.2), xRadius: 1.3 * unit, yRadius: 1.3 * unit).fill()
+    }
     return true
   }
   let url = URL(fileURLWithPath: path) as CFURL

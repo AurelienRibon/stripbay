@@ -49,114 +49,140 @@ const litApp = computed(() =>
 
 <template>
   <aside class="sidebar">
-    <div class="brand">
-      <BrandMark />
-      <span>Stripbay</span>
-    </div>
+    <div class="scroll">
+      <div class="brand">
+        <BrandMark class="mark" />
+        <span>Stripbay</span>
+      </div>
 
-    <SearchBox />
-    <div class="new-group">
-      <button type="button" class="new" @click="newTicket.type(currentApp)">
-        <Plus />
-        <span>New ticket</span>
-        <kbd>C</kbd>
-      </button>
-      <button v-if="voiceReady" type="button" class="new" @click="newTicket.dictate(currentApp)">
-        <Mic />
-        <span>Dictate ticket</span>
-        <kbd>D</kbd>
-      </button>
-    </div>
-
-    <nav class="nav" aria-label="Main">
-      <RouterLink to="/" class="item" exact-active-class="active">
-        <LayoutGrid class="item-icon" />
-        <span class="item-name">Overview</span>
-        <span v-if="totalNeedsYou" class="attention num" v-tooltip="`${totalNeedsYou} need you`">{{
-          totalNeedsYou
-        }}</span>
-      </RouterLink>
-      <RouterLink to="/agents" class="item" active-class="active">
-        <Bot class="item-icon" />
-        <span class="item-name">Agents</span>
-      </RouterLink>
-      <RouterLink to="/journal" class="item" active-class="active">
-        <ScrollText class="item-icon" />
-        <span class="item-name">Journal</span>
-      </RouterLink>
-      <RouterLink
-        to="/settings"
-        :class="['item', settingsCall && ['calling', `tone-${settingsCall.tone}`]]"
-        active-class="active"
-      >
-        <Settings class="item-icon" />
-        <span class="item-name">Settings</span>
-        <TriangleAlert v-if="settingsCall" class="warning" v-tooltip="settingsCall.line" />
-      </RouterLink>
-
-      <h2 class="group">
-        Apps
-        <button type="button" class="group-add" v-tooltip="'New app'" aria-label="New app" @click="newApp.open()">
+      <SearchBox />
+      <div class="new-group">
+        <button type="button" class="new" @click="newTicket.type(currentApp)">
           <Plus />
+          <span>New ticket</span>
+          <kbd>C</kbd>
         </button>
-      </h2>
-      <template v-if="apps.loading.value">
-        <div v-for="n in 4" :key="n" class="item">
-          <span class="skeleton" :style="{ width: `${50 + n * 9}%`, height: '10px' }" />
-        </div>
-      </template>
-      <p v-else-if="noAppShown" class="hint">No apps yet.</p>
-      <div v-for="app in visibleApps" :key="app.key" class="app-row">
-        <RouterLink :to="`/a/${app.key}`" class="item" :class="{ active: app.key === litApp }" v-tooltip="app.name">
-          <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
-          <span class="item-name truncate">{{ app.name }}</span>
-          <span v-if="app.counts.doing" class="marker doing" v-tooltip="`${app.counts.doing} in progress`" />
-          <span v-if="stuckCount(app)" class="marker" v-tooltip="`${stuckCount(app)} need you`" />
-          <span v-if="reviewCount(app)" class="marker finished" v-tooltip="`${reviewCount(app)} finished, to review`" />
-          <span v-if="waitingCount(app)" class="marker waiting" v-tooltip="`${waitingCount(app)} waiting on others`" />
-          <RaisedHand
-            v-if="app.requests"
-            class="hand"
-            v-tooltip="`${app.requests} ${app.requests === 1 ? 'request' : 'requests'} waiting on you`"
-          />
-          <span class="count num">{{ openCount(app) || '' }}</span>
-        </RouterLink>
-        <button
-          type="button"
-          class="app-edit"
-          v-tooltip="'Edit app'"
-          :aria-label="`Edit ${app.name}`"
-          @click="editApp.open(app.key)"
-        >
-          <Pencil />
+        <button v-if="voiceReady" type="button" class="new" @click="newTicket.dictate(currentApp)">
+          <Mic />
+          <span>Dictate ticket</span>
+          <kbd>D</kbd>
         </button>
       </div>
-    </nav>
 
-    <div class="bottom">
-      <ClaudeUsage />
-      <UpdateNotice />
-      <footer class="foot">
-        <ThemeSwitch />
-        <PrivateToggle />
-        <span v-if="!connected" class="offline" v-tooltip="'Live updates paused, reconnecting'">Offline</span>
-      </footer>
+      <nav class="nav" aria-label="Main">
+        <RouterLink to="/" class="item" exact-active-class="active">
+          <LayoutGrid class="item-icon" />
+          <span class="item-name">Overview</span>
+          <span v-if="totalNeedsYou" class="attention num" v-tooltip="`${totalNeedsYou} need you`">{{
+            totalNeedsYou
+          }}</span>
+        </RouterLink>
+        <RouterLink to="/agents" class="item" active-class="active">
+          <Bot class="item-icon" />
+          <span class="item-name">Agents</span>
+        </RouterLink>
+        <RouterLink to="/journal" class="item" active-class="active">
+          <ScrollText class="item-icon" />
+          <span class="item-name">Journal</span>
+        </RouterLink>
+        <RouterLink
+          to="/settings"
+          :class="['item', settingsCall && ['calling', `tone-${settingsCall.tone}`]]"
+          active-class="active"
+        >
+          <Settings class="item-icon" />
+          <span class="item-name">Settings</span>
+          <TriangleAlert v-if="settingsCall" class="warning" v-tooltip="settingsCall.line" />
+        </RouterLink>
+
+        <h2 class="group">
+          Apps
+          <button type="button" class="group-add" v-tooltip="'New app'" aria-label="New app" @click="newApp.open()">
+            <Plus />
+          </button>
+        </h2>
+        <template v-if="apps.loading.value">
+          <div v-for="n in 4" :key="n" class="item">
+            <span class="skeleton" :style="{ width: `${50 + n * 9}%`, height: '10px' }" />
+          </div>
+        </template>
+        <p v-else-if="noAppShown" class="hint">No apps yet.</p>
+        <div v-for="app in visibleApps" :key="app.key" class="app-row">
+          <RouterLink :to="`/a/${app.key}`" class="item" :class="{ active: app.key === litApp }" v-tooltip="app.name">
+            <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
+            <span class="item-name truncate">{{ app.name }}</span>
+            <span v-if="app.counts.doing" class="marker doing" v-tooltip="`${app.counts.doing} in progress`" />
+            <span v-if="stuckCount(app)" class="marker" v-tooltip="`${stuckCount(app)} need you`" />
+            <span
+              v-if="reviewCount(app)"
+              class="marker finished"
+              v-tooltip="`${reviewCount(app)} finished, to review`"
+            />
+            <span
+              v-if="waitingCount(app)"
+              class="marker waiting"
+              v-tooltip="`${waitingCount(app)} waiting on others`"
+            />
+            <RaisedHand
+              v-if="app.requests"
+              class="hand"
+              v-tooltip="`${app.requests} ${app.requests === 1 ? 'request' : 'requests'} waiting on you`"
+            />
+            <span class="count num">{{ openCount(app) || '' }}</span>
+          </RouterLink>
+          <button
+            type="button"
+            class="app-edit"
+            v-tooltip="'Edit app'"
+            :aria-label="`Edit ${app.name}`"
+            @click="editApp.open(app.key)"
+          >
+            <Pencil />
+          </button>
+        </div>
+      </nav>
+
+      <div class="bottom">
+        <ClaudeUsage />
+        <UpdateNotice />
+        <footer class="foot">
+          <ThemeSwitch />
+          <PrivateToggle />
+          <span v-if="!connected" class="offline" v-tooltip="'Live updates paused, reconnecting'">Offline</span>
+        </footer>
+      </div>
     </div>
   </aside>
 </template>
 
 <style scoped>
+/* The bay: the brand color in the light theme, a dark tint of it in the dark one. The inks, the lines and the warm
+   tones are restated for that ground, for everything the sidebar holds. */
 .sidebar {
+  --chrome: light-dark(var(--brand), oklch(0.185 0.025 95));
+  --line: light-dark(oklch(0.82 0.13 95), oklch(0.26 0.03 95));
+  --ink-2: light-dark(oklch(0.3 0.05 90), oklch(0.82 0.03 95));
+  --ink-3: light-dark(oklch(0.4 0.07 90), oklch(0.68 0.04 95));
+  --amber: light-dark(oklch(0.43 0.11 55), #f2a950);
+  --red: light-dark(oklch(0.43 0.16 30), #ff8b74);
   position: sticky;
   top: 0;
+  height: 100vh;
+  border-right: 1px solid var(--line);
+  background: var(--chrome);
+}
+
+/* Wider than the sidebar by --strip-out, over the margin of the page: the item of the page shown sticks out of the
+   bay without being clipped. */
+.scroll {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  height: 100vh;
-  padding: var(--page-top) var(--s3) var(--s3);
-  border-right: 1px solid var(--line);
-  background: var(--chrome);
+  height: 100%;
+  margin-right: calc(-1 * var(--strip-out));
+  padding: var(--page-top) calc(var(--s3) + var(--strip-out)) var(--s3) var(--s3);
   overflow-y: auto;
+  scrollbar-width: none;
 }
 
 /* Out of the page transitions: the page moves, not the sidebar. */
@@ -167,13 +193,19 @@ const litApp = computed(() =>
 .brand {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 7px;
   height: var(--head-height);
-  padding: 0 6px;
+  padding: 0 4px;
   margin-bottom: var(--s1);
   font-size: var(--text-lg);
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+
+/* In the light theme its bay is the sidebar itself: the strips line up with the icons of the items. */
+.mark {
+  width: 24px;
+  height: 24px;
 }
 
 .new-group {
@@ -269,10 +301,16 @@ const litApp = computed(() =>
   color: var(--ink);
 }
 
+/* The page shown: its strip is pulled out of the bay, over the edge of the page. What it holds stays in line with
+   the other items. */
 .item.active {
+  margin-right: calc(-1 * (var(--s3) + var(--strip-out)));
+  padding-right: calc(8px + var(--s3) + var(--strip-out));
   background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow-md);
 }
 
 .item-icon {

@@ -53,6 +53,10 @@
   --ink-4: light-dark(#9aa1a3, #5c6366);
   --on-ink: light-dark(#ffffff, #141618);
 
+  /* The color of Stripbay, the same in both themes: its mark, and the sidebar of the light theme. Ink reads on it. */
+  --brand: #fcdd5b;
+  --on-brand: #141718;
+
   --accent: light-dark(#2f55d4, #8da6ff);
   --accent-soft: light-dark(#ebf0ff, #1d2440);
 
@@ -109,6 +113,9 @@
      centered: the brand, the title of a page and the head of a column on its right all sit on one line. */
   --page-top: 24px;
   --head-height: 32px;
+
+  /* How far the page shown sticks out of the sidebar, like the strip pulled out of the mark. */
+  --strip-out: 16px;
 }
 
 @media (max-width: 1000px) {

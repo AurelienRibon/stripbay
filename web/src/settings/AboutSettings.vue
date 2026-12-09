@@ -51,7 +51,7 @@ const STATES: Record<UpdateStatus['state'], { label: string; on: boolean }> = {
     :state="git ? STATES[git.state] : undefined"
     large-icon
   >
-    <template #icon><BrandMark app /></template>
+    <template #icon><BrandMark /></template>
     <template #intro>
       <span v-if="!info" class="skeleton line" />
       <template v-else>
