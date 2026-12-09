@@ -37,12 +37,14 @@ usePageTitle(() => 'Settings');
   flex-direction: column;
   gap: var(--s4);
   max-width: 1320px;
-  padding: var(--s8) var(--s10) var(--s12);
+  padding: var(--page-top) var(--s10) var(--s12);
 }
 
 .heading {
   font-size: var(--text-2xl);
-  letter-spacing: -0.01em;
+  font-weight: var(--title-weight);
+  line-height: var(--head-height);
+  letter-spacing: var(--title-tracking);
 }
 
 .columns {

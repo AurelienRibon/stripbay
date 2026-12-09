@@ -30,6 +30,7 @@ import {
   type VoiceProvider,
   type WaitingInput,
 } from '../core/types';
+import { isTint, tintPreset, type Tint, type TintSettings } from '../core/tint-rules';
 import { isRecord, parseEnum, parseStringList } from '../core/validate';
 
 // Validates request bodies into the core input shapes.
@@ -166,6 +167,29 @@ export function parseVoicePatch(body: unknown): VoicePatch {
 
 export function parseTerminalPatch(body: unknown): TerminalPatch {
   return { chosen: parseEnum(text(asFields(body), 'chosen'), TERMINAL_APPS, 'chosen') };
+}
+
+// `{ preset, custom }`: the key of a preset or null for the custom tint, and that tint or null when there is none.
+export function parseTintSettings(body: unknown): TintSettings {
+  const fields = asFields(body);
+  const custom = fields.custom === null ? null : parseTint(fields.custom);
+  if (fields.preset === null) {
+    if (!custom) throw new StripbayError('invalid', 'A custom tint is shown: expected one in "custom"');
+    return { preset: null, custom };
+  }
+  const preset = tintPreset(text(fields, 'preset'));
+  if (!preset) throw new StripbayError('invalid', `"${fields.preset}" is not a preset`);
+  return { preset: preset.key, custom };
+}
+
+function parseTint(body: unknown): Tint {
+  const { hue, lightness, chroma } = asFields(body);
+  if (typeof hue !== 'number' || typeof lightness !== 'number' || typeof chroma !== 'number') {
+    throw new StripbayError('invalid', 'A tint is { hue, lightness, chroma }, three numbers');
+  }
+  const tint = { hue, lightness, chroma };
+  if (!isTint(tint)) throw new StripbayError('invalid', 'This tint is out of range');
+  return tint;
 }
 
 export function parseLoginPatch(body: unknown): LoginPatch {

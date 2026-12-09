@@ -26,7 +26,7 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
   <div class="row">
     <div class="line">
       <AppDot v-if="app" :color="app.color" :size="8" />
-      <span class="id num">{{ ticket.id }}</span>
+      <span class="id callsign">{{ ticket.id }}</span>
       <RouterLink :to="`/t/${ticket.id}`" class="title truncate" data-nav>{{ ticket.title }}</RouterLink>
       <RaisedHand v-if="ticket.openRequests" class="hand" />
     </div>
@@ -85,7 +85,6 @@ const presence = computed(() => (session.value ? sessionPresence(session.value) 
 .id {
   flex: none;
   color: var(--ink-3);
-  font-size: var(--text-sm);
   font-weight: 500;
 }
 

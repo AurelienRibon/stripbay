@@ -62,42 +62,43 @@ final class MenuBarIcon {
     }
   }
 
-  // The dot of the glyph blinks while the server is on its way.
+  // The pulled strip of the glyph blinks while the server is on its way.
   private func startPulse() {
     var lit = false
     let beat = { [weak self] in
       lit.toggle()
-      self?.icon.button?.image = statusGlyph(dot: lit)
+      self?.icon.button?.image = statusGlyph(solid: lit)
     }
     beat()
     pulse = Timer.scheduledTimer(withTimeInterval: MenuBarIcon.pulseEvery, repeats: true) { _ in beat() }
   }
 }
 
-// The glyph of Stripbay's icon, a dot and two lines, as a template the menu bar colors. The dot is a ring when
-// not `dot`, and `badge` is a symbol of the system set in its lower right corner.
-func statusGlyph(dot: Bool = true, badge: String? = nil) -> NSImage {
+// The glyph of Stripbay's mark, three strips with the middle one pulled out, as a template the menu bar colors.
+// The middle strip is hollow when not `solid`, and `badge` is a symbol of the system set in its lower right corner.
+func statusGlyph(solid: Bool = true, badge: String? = nil) -> NSImage {
   let side = 18.0
   let glyph = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
-    let unit = 1.5  // one unit of the favicon's viewBox, its glyph centered on (9.95, 10.05)
-    func point(_ x: Double, _ y: Double) -> NSPoint {
-      NSPoint(x: side / 2 + (x - 9.95) * unit, y: side / 2 + (y - 10.05) * unit)
+    let unit = 1.1  // one unit of the mark's 20 unit viewBox, its strips centered on (10, 10)
+    func strip(_ x: Double, _ y: Double) -> NSBezierPath {
+      let frame = NSRect(
+        x: side / 2 + (x - 10) * unit, y: side / 2 + (y - 10) * unit, width: 9.8 * unit, height: 3.2 * unit)
+      return NSBezierPath(roundedRect: frame, xRadius: 1.3 * unit, yRadius: 1.3 * unit)
     }
     NSColor.black.set()
-    let center = point(6.6, 6.6)
-    let radius = (dot ? 1.5 : 1.1) * unit
-    let circle = NSBezierPath(
-      ovalIn: NSRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius))
-    circle.lineWidth = 0.8 * unit
-    dot ? circle.fill() : circle.stroke()
-    let lines = NSBezierPath()
-    lines.lineWidth = 1.6 * unit
-    lines.lineCapStyle = .round
-    lines.move(to: point(6, 11.2))
-    lines.line(to: point(14, 11.2))
-    lines.move(to: point(6, 14.2))
-    lines.line(to: point(11, 14.2))
-    lines.stroke()
+    strip(3.4, 4.1).fill()
+    strip(3.4, 12.7).fill()
+    let pulled = strip(6.8, 8.4)
+    if solid {
+      pulled.fill()
+    } else {
+      // Stroked inside its outline: a hollow strip is as tall as the two others.
+      NSGraphicsContext.saveGraphicsState()
+      pulled.addClip()
+      pulled.lineWidth = 2
+      pulled.stroke()
+      NSGraphicsContext.restoreGraphicsState()
+    }
     if let badge { draw(badge: badge, in: NSRect(x: side - 9.5, y: side - 9.5, width: 9.5, height: 9.5)) }
     return true
   }

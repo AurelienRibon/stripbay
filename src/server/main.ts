@@ -60,6 +60,7 @@ import { watchWorking } from './working';
 import { rewriteNewTickets } from './rewrite';
 import { TIDY_EVERY_MS, tidyFinishedWork } from './tidy';
 import { terminalRoutes } from './terminal';
+import { tintRoutes } from './tint';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 import { USAGE_EVERY_MS, usageRoutes, usageState, watchUsage } from './usage';
@@ -170,6 +171,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...anthropicRoutes(ctx),
       ...voiceRoutes(ctx),
       ...terminalRoutes(ctx),
+      ...tintRoutes(ctx),
       ...loginRoutes(ctx),
       ...feedRoutes(ctx),
       ...journalRoutes(ctx),

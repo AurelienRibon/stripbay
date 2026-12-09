@@ -39,7 +39,7 @@ const AUTHORS: Record<Author, string> = { user: 'You', agent: 'Agent', stripbay:
         <span class="kind">{{ kind.label }}</span>
         <span class="author">{{ AUTHORS[brief.author] }}</span>
         <span class="num">{{ relativeTime(brief.createdAt, now) }}</span>
-        <span class="ticket">{{ brief.ticketId }}</span>
+        <span class="ticket callsign">{{ brief.ticketId }}</span>
       </p>
       <p class="title">{{ brief.title }}</p>
     </div>

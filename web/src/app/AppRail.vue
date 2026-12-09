@@ -65,11 +65,16 @@ function byDay(moves: OwnerMove[], at: number): Day[] {
 /* Stuck where the page starts, as tall as the window leaves it. */
 .rail {
   position: sticky;
-  top: var(--s8);
+  top: var(--page-top);
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--s8) - var(--s12));
+  height: calc(100vh - var(--page-top) - var(--s12));
   min-width: 0;
+}
+
+/* Its heads are as tall as the header line: the first one sits on it, with the name of the app. */
+.rail :deep(.block-head) {
+  height: var(--head-height);
 }
 
 /* What the pins leave of the height. */

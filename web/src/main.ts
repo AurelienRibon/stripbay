@@ -14,9 +14,11 @@ import { startChat } from './composables/chat';
 import { startLiveUpdates } from './composables/live';
 import { installPageTransitions } from './composables/pageTransition';
 import { applyTheme } from './composables/theme';
+import { applyTint } from './composables/tint';
 import { router } from './router';
 
 applyTheme();
+applyTint();
 turnOffAutocorrect();
 startLiveUpdates();
 startChat();

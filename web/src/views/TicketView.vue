@@ -308,7 +308,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   gap: 10px;
   max-width: 820px;
   margin-bottom: var(--s2);
-  padding: var(--s6) 0 var(--s4);
+  padding: var(--page-top) 0 var(--s4);
   background: var(--canvas);
   container-type: scroll-state;
 }
@@ -334,13 +334,14 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   margin-bottom: var(--s6);
 }
 
+/* Its first label, a line of small text, is centered on the header line, with the crumbs. */
 .side {
   grid-area: side;
   align-self: start;
   position: sticky;
-  top: var(--s6);
+  top: var(--page-top);
   max-width: 360px;
-  padding-top: 34px;
+  padding-top: calc((var(--head-height) - var(--text-xs) * 1.45) / 2);
   container-type: inline-size;
 }
 
@@ -356,6 +357,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   display: flex;
   align-items: center;
   gap: 8px;
+  height: var(--head-height);
   color: var(--ink-3);
   font-size: var(--text-sm);
   font-weight: 500;

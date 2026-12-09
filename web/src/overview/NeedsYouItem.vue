@@ -104,7 +104,7 @@ const BODY_LINES = 12;
 
       <div class="column side">
         <span class="when">
-          <RouterLink :to="`/t/${ticket.id}`" class="id num">{{ ticket.id }}</RouterLink>
+          <RouterLink :to="`/t/${ticket.id}`" class="id callsign">{{ ticket.id }}</RouterLink>
           <RelTime :at="waitingSince(call)" />
         </span>
         <button
