@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { ExternalLink, FileCode2, X } from 'lucide-vue-next';
+import { computed } from 'vue';
 import type { Artifact } from '../../../src/core/types';
 import ModalDialog from '../components/ModalDialog.vue';
 
 // An HTML report in a large overlay, an artifact of a ticket or a pin. The server already sandboxes them; the iframe
-// does too. The actions slot holds what the page does with it, in its bar.
-defineProps<{ report: Pick<Artifact, 'name' | 'caption' | 'url'> | null }>();
+// does too. The actions slot holds what the page does with it, in its bar. Its title is its caption, or the name the
+// owner gave its pin, with its file name under it.
+const props = defineProps<{ report: Pick<Artifact, 'name' | 'caption' | 'url'> | null; title?: string }>();
 const emit = defineEmits<{ close: [] }>();
+
+const heading = computed(() => props.title ?? (props.report?.caption || props.report?.name));
 </script>
 
 <template>
@@ -15,8 +19,8 @@ const emit = defineEmits<{ close: [] }>();
       <header class="bar">
         <FileCode2 class="icon" />
         <span class="label">
-          <span class="title truncate">{{ report.caption || report.name }}</span>
-          <span v-if="report.caption" class="name truncate">{{ report.name }}</span>
+          <span class="title truncate">{{ heading }}</span>
+          <span v-if="heading !== report.name" class="name truncate">{{ report.name }}</span>
         </span>
         <slot name="actions" />
         <a :href="report.url" target="_blank" rel="noopener" class="btn btn-sm">
@@ -27,7 +31,7 @@ const emit = defineEmits<{ close: [] }>();
           <X />
         </button>
       </header>
-      <iframe :src="report.url" :title="report.caption || report.name" sandbox="allow-scripts allow-popups" />
+      <iframe :src="report.url" :title="heading" sandbox="allow-scripts allow-popups" />
     </div>
   </ModalDialog>
 </template>

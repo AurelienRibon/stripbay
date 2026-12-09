@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { artifactPath, freeName, getArtifact, sanitize } from './artifacts';
 import { nowIso, writeTx, type Store } from './db';
 import { StripbayError } from './errors';
+import { givenTitle } from './pin-rules';
 import type { Artifact, ArtifactKind, Pin } from './types';
 
 // Pins: the artifacts the owner keeps on the page of their app. Each one is a copy in <home>/pins/<app>/, under the
@@ -34,6 +35,14 @@ export function getPin(store: Store, id: number): Pin {
   const row = store.db.query<PinRow, [number]>('SELECT * FROM pins WHERE id = ?').get(id);
   if (!row) throw new StripbayError('not_found', `Pin ${id} not found`);
   return toPin(row);
+}
+
+// Gives the pin a name of its own on the page of its app, shadowing its caption or file name. An empty name, or its
+// own name again, gives it back the one it came with.
+export function renamePin(store: Store, id: number, title: string): Pin {
+  const pin = getPin(store, id);
+  store.db.query('UPDATE pins SET title = ? WHERE id = ?').run(givenTitle(pin, title), id);
+  return getPin(store, id);
 }
 
 // Deletes the pin and its copy. The artifact it was taken from stays in its ticket.
@@ -71,6 +80,7 @@ interface PinRow {
   kind: ArtifactKind;
   name: string;
   caption: string;
+  title: string | null;
   file: string | null;
   link: string | null;
   mime: string | null;
@@ -87,6 +97,7 @@ function toPin(row: PinRow): Pin {
     kind: row.kind,
     name: row.name,
     caption: row.caption,
+    title: row.title,
     url: row.file === null ? (row.link ?? '') : `/pins/${row.app}/${encodeURIComponent(row.file)}`,
     mime: row.mime,
     size: row.size,

@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS pins (
   kind        TEXT NOT NULL,
   name        TEXT NOT NULL,
   caption     TEXT NOT NULL DEFAULT '',
+  title       TEXT,           -- the name the owner gave it on the page, NULL to keep its own (caption, else name)
   file        TEXT,           -- file name inside <home>/pins/<app>/, NULL for links
   link        TEXT,           -- external URL, NULL for stored files
   mime        TEXT,

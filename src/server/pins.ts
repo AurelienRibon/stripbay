@@ -1,9 +1,10 @@
 import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
 import { revealPin } from '../core/finder';
-import { appPins, pinArtifact, pinsDir, unpin } from '../core/pins';
+import { appPins, pinArtifact, pinsDir, renamePin, unpin } from '../core/pins';
 import { storedFile } from './files';
 import { guarded, json, numericId, type ServerContext } from './http';
+import { parsePinTitle } from './input';
 import { inside } from './web-ui';
 
 type AppPinsRequest = BunRequest<'/api/apps/:key/pins'>;
@@ -30,6 +31,9 @@ export function pinRoutes(ctx: ServerContext) {
       POST: guarded(ctx, (req: ArtifactPinRequest) => json(pinArtifact(store, numericId(req.params.id)), 201)),
     },
     '/api/pins/:id': {
+      PATCH: guarded(ctx, async (req: PinRequest) =>
+        json(renamePin(store, numericId(req.params.id), parsePinTitle(await req.json()))),
+      ),
       DELETE: guarded(ctx, (req: PinRequest) => {
         unpin(store, numericId(req.params.id));
         return json({ ok: true });

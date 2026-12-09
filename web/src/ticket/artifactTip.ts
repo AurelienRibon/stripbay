@@ -1,6 +1,7 @@
-import { Download, ExternalLink, Maximize2, Pin as PinIcon, PinOff } from 'lucide-vue-next';
+import { Download, ExternalLink, Maximize2, Pencil, Pin as PinIcon, PinOff } from 'lucide-vue-next';
 import { h, type Component } from 'vue';
 import { opensInTab } from '../../../src/core/artifact-rules';
+import { ownTitle, pinTitle } from '../../../src/core/pin-rules';
 import { parsePrUrl } from '../../../src/core/pr-rules';
 import type { Artifact, Pin } from '../../../src/core/types';
 import FinderIcon from '../components/FinderIcon.vue';
@@ -36,13 +37,27 @@ export function artifactTip(artifact: Artifact, open?: () => void): TooltipConte
   ];
 }
 
-// A pin is on the page of its app already: it only unpins, which the page confirms.
-export function pinTip(pin: Pin, open: () => void, unpin: () => void): TooltipContent {
+// What the page of the app does with one of its pins, from its tooltip.
+export interface PinHandlers {
+  open: () => void;
+  rename: () => void;
+  unpin: () => void; // the page confirms it
+}
+
+// A pin is on the page of its app already: it is renamed there, or unpinned. One the owner renamed says what it was
+// called, under its new name.
+export function pinTip(pin: Pin, { open, rename, unpin }: PinHandlers): TooltipContent {
   return () => [
     h(ArtifactTip, {
-      title: pin.caption || pin.name,
+      title: pinTitle(pin),
+      note: pin.title === null ? undefined : ownTitle(pin),
       prUrl: prUrlOf(pin),
-      actions: [...openings(pin, open), ...finder(pinFile(pin)), { icon: PinOff, label: 'Unpin', run: unpin }],
+      actions: [
+        ...openings(pin, open),
+        ...finder(pinFile(pin)),
+        { icon: Pencil, label: 'Rename', run: rename },
+        { icon: PinOff, label: 'Unpin', run: unpin },
+      ],
     }),
   ];
 }

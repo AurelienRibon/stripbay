@@ -176,6 +176,11 @@ export function pinArtifact(artifactId: number): Promise<Pin> {
   return request('POST', `/api/artifacts/${artifactId}/pin`);
 }
 
+// Gives the pin a name of its own on the page of its app, or back its own one when the name is empty.
+export function renamePin(pinId: number, title: string): Promise<Pin> {
+  return request('PATCH', `/api/pins/${pinId}`, JSON.stringify({ title }));
+}
+
 // Deletes the pin and its copy, the original stays in its ticket.
 export function unpin(pinId: number): Promise<{ ok: boolean }> {
   return request('DELETE', `/api/pins/${pinId}`);

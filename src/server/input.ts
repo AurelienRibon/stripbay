@@ -138,6 +138,12 @@ export function parsePeerWake(body: unknown): PeerWake {
   };
 }
 
+// `{ title }`: the name the owner gives a pin, empty or null to give it back its own.
+export function parsePinTitle(body: unknown): string {
+  const fields = asFields(body);
+  return fields.title === null ? '' : text(fields, 'title');
+}
+
 export function parseAgentPresets(body: unknown): AgentLaunch[] {
   if (!Array.isArray(body)) throw new StripbayError('invalid', 'Expected a list of presets');
   return body.map(parseAgentLaunch);

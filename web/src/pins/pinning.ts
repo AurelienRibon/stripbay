@@ -3,7 +3,7 @@ import type { Artifact, Pin } from '../../../src/core/types';
 import { requestRefresh } from '../composables/live';
 import { pageData } from '../composables/resource';
 import { attempt, showToast } from '../composables/toast';
-import { fetchPins, pinArtifact, unpin } from '../lib/api';
+import { fetchPins, pinArtifact, renamePin, unpin } from '../lib/api';
 
 // The pins on the page of each app, by its key.
 export const appPins = pageData(fetchPins);
@@ -14,6 +14,14 @@ export async function pinToApp(artifact: Artifact, appName: string): Promise<Pin
   if (!pin) return null;
   showToast(`Pinned to ${appName}`, 'info', `/a/${pin.app}`);
   requestRefresh();
+  return pin;
+}
+
+// Names the pin, an empty name gives it back its own. Resolves to the pin renamed, null when it failed (a toast says
+// why).
+export async function namePin(pinId: number, title: string): Promise<Pin | null> {
+  const pin = await attempt(() => renamePin(pinId, title));
+  if (pin) requestRefresh();
   return pin;
 }
 

@@ -6,8 +6,9 @@ import { injectNonBreakingSpaces } from '../lib/format';
 import type { TipAction } from './artifactTip';
 
 // The tooltip of an artifact or a pin (artifactTip.ts): its title, or what GitHub says of a pull request, then its
-// actions, one under the other. Each one closes the bubble once done, as a menu would.
-defineProps<{ title: string; prUrl?: string; actions: TipAction[] }>();
+// actions, one under the other. Each one closes the bubble once done, as a menu would. The note goes under the
+// title: the name a renamed pin came with.
+defineProps<{ title: string; note?: string; prUrl?: string; actions: TipAction[] }>();
 
 const running = ref(false);
 
@@ -23,6 +24,7 @@ async function run(action: TipAction): Promise<void> {
   <div class="artifact-tip">
     <PrTip v-if="prUrl" :url="prUrl" class="head" />
     <p v-else class="head title">{{ injectNonBreakingSpaces(title) }}</p>
+    <p v-if="note" class="head note">{{ injectNonBreakingSpaces(note) }}</p>
     <ul class="actions">
       <li v-for="action in actions" :key="action.label">
         <a
@@ -64,6 +66,17 @@ async function run(action: TipAction): Promise<void> {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+.note {
+  display: -webkit-box;
+  margin-top: -2px;
+  padding-top: 0;
+  color: color-mix(in srgb, currentColor 60%, transparent);
+  font-size: var(--text-xs);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .actions {
