@@ -2,7 +2,8 @@
 import { useId } from 'vue';
 
 // A box of the Settings page, one per subject: its icon, its title with its state if it has one, what it does, its
-// action at the end of the line if it has one, then its parts.
+// action at the end of the line if it has one (under it when the line is too narrow: what it says never wraps for
+// it), then its parts.
 defineProps<{ title: string; state?: { label: string; on: boolean } }>();
 
 const titleId = useId();
@@ -10,7 +11,7 @@ const titleId = useId();
 
 <template>
   <section class="card" :aria-labelledby="titleId">
-    <header class="head">
+    <header :class="['head', { acting: $slots.action }]">
       <span class="badge"><slot name="icon" /></span>
       <div class="intro">
         <h2 :id="titleId">
@@ -70,6 +71,11 @@ const titleId = useId();
   max-width: 60ch;
   color: var(--ink-2);
   line-height: 1.4;
+}
+
+.head.acting {
+  flex-wrap: wrap;
+  row-gap: var(--s3);
 }
 
 .action {

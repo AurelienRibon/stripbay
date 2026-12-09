@@ -1,28 +1,27 @@
 <script setup lang="ts">
-import { ExternalLink, Github, RefreshCw } from 'lucide-vue-next';
+import { Github, RefreshCw } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { UpdateStatus } from '../../../src/core/types';
 import { REPO_URL } from '../../../src/desktop/product';
 import BrandMark from '../components/BrandMark.vue';
 import RelTime from '../components/RelTime.vue';
 import { useResource } from '../composables/resource';
+import { vTooltip } from '../composables/tooltip';
 import { checkingUpdates, checkUpdates, updateStatus } from '../composables/updates';
 import { fetchAbout } from '../lib/api';
 import { appBridge } from '../lib/app-bridge';
 import SettingsCard from './SettingsCard.vue';
 
-// Which Stripbay runs, and its check for updates, done the way this install updates. Following main, the server
-// checks origin/main and the card shows the outcome. Sparkle runs in Stripbay.app: its window asks the app, a browser
-// cannot reach it and says where to find it. Nothing to check when nothing updates it.
+// Which Stripbay runs, one fact per line, and its check for updates, done the way this install updates. Following
+// main, the server checks origin/main and the card shows the outcome. Sparkle runs in Stripbay.app: its window asks
+// the app, a browser cannot reach it and says where to find it. Nothing to check when nothing updates it. Next to it,
+// the repo on GitHub.
 const about = useResource(fetchAbout);
 const bridge = appBridge();
 const toldWhere = ref(false); // Sparkle was asked for from a browser
 
 const info = computed(() => about.data.value);
-const facts = computed(() => {
-  const known = info.value;
-  return known ? [`Build ${known.build}`, known.commit ?? 'from sources', UPDATED_BY[known.updates ?? 'none']] : [];
-});
+const built = computed(() => (info.value ? `Build ${info.value.build} · ${info.value.commit ?? 'from sources'}` : ''));
 const git = computed(() => (info.value?.updates === 'git' ? (updateStatus.data.value ?? null) : null));
 const trouble = computed(() => {
   const update = git.value;
@@ -37,14 +36,13 @@ function check(): void {
   else toldWhere.value = true;
 }
 
-const UPDATED_BY = { git: 'follows main', sparkle: 'updates with Sparkle', none: 'updates off' };
+const UPDATED_BY = { git: 'Follows main', sparkle: 'Updates with Sparkle', none: 'Updates off' };
 const STATES: Record<UpdateStatus['state'], { label: string; on: boolean }> = {
   current: { label: 'Up to date', on: true },
   updating: { label: 'Updating…', on: false },
   blocked: { label: 'Update blocked', on: false },
   failed: { label: 'Update failed', on: false },
 };
-const REPO_NAME = REPO_URL.replace(/^https:\/\//, '');
 </script>
 
 <template>
@@ -53,14 +51,28 @@ const REPO_NAME = REPO_URL.replace(/^https:\/\//, '');
     <template #intro>
       <span v-if="!info" class="skeleton line" />
       <template v-else>
-        {{ facts.join(' · ') }}<template v-if="git?.checkedAt">, checked <RelTime :at="git.checkedAt" /></template>
+        <span class="fact">{{ built }}</span>
+        <span v-if="git?.checkedAt" class="fact">Follows main, checked <RelTime :at="git.checkedAt" /></span>
+        <span v-else class="fact">{{ UPDATED_BY[info.updates ?? 'none'] }}</span>
       </template>
     </template>
-    <template v-if="info?.updates" #action>
-      <button type="button" class="btn btn-sm" :disabled="checkingUpdates" @click="check">
-        <RefreshCw :class="{ turning: checkingUpdates }" />
-        {{ checkingUpdates ? 'Checking…' : 'Check for updates' }}
-      </button>
+    <template #action>
+      <div class="actions">
+        <button v-if="info?.updates" type="button" class="btn btn-sm" :disabled="checkingUpdates" @click="check">
+          <RefreshCw :class="{ turning: checkingUpdates }" />
+          {{ checkingUpdates ? 'Checking…' : 'Check for updates' }}
+        </button>
+        <a
+          class="btn btn-sm btn-icon"
+          :href="REPO_URL"
+          target="_blank"
+          rel="noopener"
+          aria-label="Stripbay on GitHub"
+          v-tooltip="'Stripbay on GitHub'"
+        >
+          <Github />
+        </a>
+      </div>
     </template>
 
     <div v-if="trouble" :class="['notice', trouble.tone]" role="status">
@@ -72,18 +84,6 @@ const REPO_NAME = REPO_URL.replace(/^https:\/\//, '');
     <div v-else-if="toldWhere" class="notice tone-blue" role="status">
       <strong>Check from the menu bar.</strong>
       A browser cannot reach Sparkle: click Stripbay's icon in the menu bar, then Check for Updates…
-    </div>
-
-    <div class="repo">
-      <Github class="repo-icon" />
-      <div class="repo-text">
-        <span class="repo-name">{{ REPO_NAME }}</span>
-        <span class="repo-pitch">Open source: the code, its releases and its issues.</span>
-      </div>
-      <a class="btn btn-sm" :href="REPO_URL" target="_blank" rel="noopener">
-        Open
-        <ExternalLink />
-      </a>
     </div>
   </SettingsCard>
 </template>
@@ -113,37 +113,13 @@ const REPO_NAME = REPO_URL.replace(/^https:\/\//, '');
   font-weight: 600;
 }
 
-/* The line of the repo, across the whole box under a line, as the parts of the other boxes. */
-.repo {
+.fact {
+  display: block;
+}
+
+.actions {
   display: flex;
-  align-items: center;
-  gap: var(--s3);
-  margin-inline: calc(-1 * var(--s6));
-  padding: var(--s5) var(--s6) 0;
-  border-top: 1px solid var(--line);
-}
-
-.repo-icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--ink-2);
-}
-
-.repo-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.repo-name {
-  font-weight: 600;
-}
-
-.repo-pitch {
-  color: var(--ink-3);
-  font-size: var(--text-sm);
+  gap: var(--s2);
 }
 
 .turning {
