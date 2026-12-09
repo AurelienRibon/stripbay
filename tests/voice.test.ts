@@ -27,11 +27,11 @@ describe('.env file writes', () => {
 });
 
 describe('voice settings', () => {
-  test('start without keys, on the light model', () => {
+  test('start without keys, on the light model, with Stripbay as the only keyword', () => {
     expect(voiceSettings(tempDir())).toEqual({
       model: 'voxtral-mini-transcribe-3',
       keyHints: { mistral: null, openai: null },
-      keywords: [],
+      keywords: ['Stripbay'],
     });
   });
 
@@ -41,7 +41,11 @@ describe('voice settings', () => {
       apiKeys: { mistral: ' abcd1234WXYZ ', openai: 'sk-proj-a_b.c-9876' },
       model: 'gpt-transcribe',
     });
-    expect(saved).toEqual({ model: 'gpt-transcribe', keyHints: { mistral: 'WXYZ', openai: '9876' }, keywords: [] });
+    expect(saved).toEqual({
+      model: 'gpt-transcribe',
+      keyHints: { mistral: 'WXYZ', openai: '9876' },
+      keywords: ['Stripbay'],
+    });
     const env = readFileSync(join(home, '.env'), 'utf8');
     expect(env).toContain('MISTRAL_API_KEY=abcd1234WXYZ\n');
     expect(env).toContain('OPENAI_API_KEY=sk-proj-a_b.c-9876\n');
@@ -73,8 +77,13 @@ describe('voice settings', () => {
       'TRANSCRIBE_KEYWORDS=Stripbay, Claude Code, voxtral, Deckbook, STORM\n',
     );
     expect(updateVoiceSettings(home, { model: 'gpt-transcribe' }).keywords).toHaveLength(5);
+  });
+
+  test('keep the default keyword removed once the owner removes it', () => {
+    const home = tempDir();
     expect(updateVoiceSettings(home, { keywords: [] }).keywords).toEqual([]);
-    expect(readFileSync(join(home, '.env'), 'utf8')).toBe('TRANSCRIBE_MODEL=gpt-transcribe\n');
+    expect(readFileSync(join(home, '.env'), 'utf8')).toBe('TRANSCRIBE_KEYWORDS=\n');
+    expect(updateVoiceSettings(home, { model: 'gpt-transcribe' }).keywords).toEqual([]);
   });
 
   test('read the model where only Mistral kept it, until another one is chosen', () => {
@@ -214,7 +223,11 @@ describe('voice routes', () => {
   test('save the settings and never send the keys back', async () => {
     const patch = { apiKeys: { mistral: 'sk-secret-9876', openai: 'sk-proj-secret-5432' }, model: 'gpt-transcribe' };
     const saved = await call<VoiceSettings>('PATCH', '/api/settings/voice', JSON.stringify(patch));
-    expect(saved).toEqual({ model: 'gpt-transcribe', keyHints: { mistral: '9876', openai: '5432' }, keywords: [] });
+    expect(saved).toEqual({
+      model: 'gpt-transcribe',
+      keyHints: { mistral: '9876', openai: '5432' },
+      keywords: ['Stripbay'],
+    });
     const read = await fetch(`${base}/api/settings/voice`).then((response) => response.text());
     expect(JSON.parse(read)).toEqual(saved);
     expect(read).not.toContain('secret');
@@ -240,7 +253,7 @@ describe('voice routes', () => {
     await call('PATCH', '/api/settings/voice', JSON.stringify({ keywords: ['Voxtral', 'ui'] }));
     await call('POST', '/api/transcriptions', form);
     expect(heard).toEqual([
-      { name: 'dictation.webm', vocabulary: ['STORM', 'ui', 'charts'] },
+      { name: 'dictation.webm', vocabulary: ['Stripbay', 'STORM', 'ui', 'charts'] },
       { name: 'dictation.webm', vocabulary: ['Voxtral', 'ui', 'STORM', 'charts'] },
     ]);
     const empty = await fetch(`${base}/api/transcriptions`, { method: 'POST', body: new FormData() });
