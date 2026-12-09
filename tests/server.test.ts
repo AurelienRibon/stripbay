@@ -8,6 +8,7 @@ import { nowIso, openStore, writeTx, type Store } from '../src/core/db';
 import { listJournal, recordJournal } from '../src/core/stripbay-journal';
 import type { CallExplainer } from '../src/core/explain';
 import { addEntry } from '../src/core/journal';
+import { checkOwnerActions } from '../src/core/owner-actions';
 import { linkPr } from '../src/core/prs';
 import type { TicketDraft, TicketRewriter } from '../src/core/rewrite';
 import type {
@@ -409,6 +410,9 @@ describe('HTTP API', () => {
     expect(detail.events.slice(-2).map((event) => [event.kind, event.title])).toEqual([
       ['comment', 'Deleted'],
       ['system', 'Request handled: Delete the old bucket'],
+    ]);
+    expect(checkOwnerActions(store, [id], silent.id).actions).toMatchObject([
+      { kind: 'handled', comment: { title: 'Deleted', body: '0.83 TB freed.' }, note: 'Delete the old bucket' },
     ]);
     expect(await api<TicketSummary[]>('GET', '/api/tickets?requests=open')).toMatchObject([{ id, openRequests: 1 }]);
     const again = await fetch(`${base}/api/requests/${worded.id}/handle`, {

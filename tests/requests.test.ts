@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 import { listAppsWithCounts } from '../src/core/apps';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
@@ -65,7 +65,7 @@ describe('requests', () => {
     expect(listTickets(store, { requesting: true }, NO_LIVE).map((ticket) => ticket.id)).toEqual([approved]);
   });
 
-  test('the owner handling one is an action for the agent, with the words written just before', () => {
+  test('the owner handling one is an action for the agent, with the words he answered it with', () => {
     const store = testStore();
     const id = claimed(store, 'Replay 2022');
     const silent = addEntry(store, id, { kind: 'request', title: 'Rotate the key' }, AGENT);
@@ -73,8 +73,8 @@ describe('requests', () => {
     const cursor = checkOwnerActions(store, [id], null).since;
 
     handleRequest(store, silent.id, USER);
-    addEntry(store, id, { kind: 'comment', title: 'Deleted', body: '0.83 TB freed.' }, USER);
-    handleRequest(store, worded.id, USER);
+    const answer = addEntry(store, id, { kind: 'comment', title: 'Deleted', body: '0.83 TB freed.' }, USER);
+    handleRequest(store, worded.id, USER, '', null, answer.createdAt);
 
     expect(checkOwnerActions(store, [id], cursor)).toMatchObject({
       actions: [
@@ -83,6 +83,26 @@ describe('requests', () => {
       ],
       unsettled: false,
     });
+  });
+
+  test('words the owner wrote before ending one are words of their own, even just before', () => {
+    const store = testStore();
+    const id = claimed(store, 'Replay 2022');
+    const request = addEntry(store, id, { kind: 'request', title: 'Rotate the key' }, AGENT);
+    const cursor = checkOwnerActions(store, [id], null).since;
+
+    addEntry(store, id, { kind: 'comment', title: 'Also rename the bucket' }, USER);
+    setSystemTime(new Date(Date.now() + 1000));
+    try {
+      handleRequest(store, request.id, USER);
+    } finally {
+      setSystemTime();
+    }
+
+    expect(checkOwnerActions(store, [id], cursor).actions).toMatchObject([
+      { ticketId: id, kind: 'comment', comment: { title: 'Also rename the bucket' } },
+      { ticketId: id, kind: 'handled', comment: null, note: 'Rotate the key' },
+    ]);
   });
 
   test('the agent ending its own is no news to it', () => {
@@ -135,8 +155,8 @@ describe.concurrent('stripbay request', () => {
     const store = testStore();
     const id = claimed(store, 'Replay 2022');
     const request = addEntry(store, id, { kind: 'request', title: 'Delete the old bucket by hand' }, AGENT);
-    addEntry(store, id, { kind: 'comment', title: 'Deleted', body: '0.83 TB freed.' }, USER);
-    handleRequest(store, request.id, USER);
+    const answer = addEntry(store, id, { kind: 'comment', title: 'Deleted', body: '0.83 TB freed.' }, USER);
+    handleRequest(store, request.id, USER, '', null, answer.createdAt);
 
     const stdout = await claimHere(store.home, [id]);
 

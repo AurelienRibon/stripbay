@@ -23,13 +23,15 @@ export function openRequests(store: Store, ticketId: string): TicketEvent[] {
 
 // Ends a request and journals it: the timeline shows who lowered the hand, and the claim of the agent tells
 // it when the owner did. `note`: what the agent says unblocked it. `verdict`: what the owner says of the call
-// auto mode refused, when the request is of one.
+// auto mode refused, when the request is of one. `at`: when it ends, that of the comment the owner answers it with:
+// the same time tells his answer apart from words he wrote before it (owner-actions.ts).
 export function handleRequest(
   store: Store,
   eventId: number,
   caller: Caller,
   note = '',
   verdict: RequestVerdict | null = null,
+  at = nowIso(),
 ): TicketEvent {
   return writeTx(store, () => {
     const request = getEvent(store, eventId);
@@ -41,7 +43,6 @@ export function handleRequest(
         `Request ${eventRef(eventId)} is not of a call auto mode refused: nothing to be ${verdict}`,
       );
     }
-    const at = nowIso();
     recordAgent(store, request.ticketId, caller, at);
     store.db.query('UPDATE events SET handled_at = ?, handled_by = ? WHERE id = ?').run(at, caller.author, eventId);
     if (verdict) setVerdict(store, eventId, verdict);

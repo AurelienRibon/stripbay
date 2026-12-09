@@ -92,8 +92,8 @@ export function isFollowUp(action: OwnerAction): boolean {
   return action.kind === 'approved' && action.change?.to === 'doing';
 }
 
-// The owner's events as actions. A comment directly followed by a status change, or by a request he ended, is
-// one action with it.
+// The owner's events as actions. A comment directly followed by a status change is one action with it, and so is
+// the comment he answered a request with, and its end.
 function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
   return events.flatMap((event, index): OwnerAction[] => {
     const journaled = stripbayAction(ticketId, event);
@@ -103,10 +103,13 @@ function groupActions(ticketId: string, events: TicketEvent[]): OwnerAction[] {
     const change = ownerStatusChange(event);
     if (change) return [ownerAction(ticketId, change, comment, event.body.trim())];
     const ended = ownerEnded(event);
-    if (ended) return [{ ticketId, kind: ended.ending, change: null, comment, note: ended.title, journaled: null }];
+    if (ended) {
+      const answer = comment && isAnswer(comment, event) ? comment : null;
+      return [{ ticketId, kind: ended.ending, change: null, comment: answer, note: ended.title, journaled: null }];
+    }
     if (event.kind === 'request' && event.denied) return [requested(ticketId, event)];
     const next = events[index + 1];
-    const pairedWithNext = next !== undefined && (ownerStatusChange(next) !== null || ownerEnded(next) !== null);
+    const pairedWithNext = next !== undefined && (ownerStatusChange(next) !== null || isAnswer(event, next));
     return isOwnerWords(event) && !pairedWithNext ? [ownerAction(ticketId, null, event, '')] : [];
   });
 }
@@ -164,6 +167,13 @@ function ownerStatusChange(event: TicketEvent): StatusChange | null {
 // request has nothing to be told.
 function ownerEnded(event: TicketEvent): ReturnType<typeof endedRequest> {
   return event.author === 'user' ? endedRequest(event) : null;
+}
+
+// The owner's words are his answer to the request `end` ended when written with that end, at the same time
+// (handleAsOwner, server/tickets.ts). Words written before, even just before, are words of their own: a verdict on a
+// call auto mode refused may go without any.
+function isAnswer(words: TicketEvent, end: TicketEvent): boolean {
+  return ownerEnded(end) !== null && words.createdAt === end.createdAt;
 }
 
 // The request Stripbay made for the agent, of a call auto mode refused it: the agent learns the owner is asked.
