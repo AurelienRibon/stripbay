@@ -171,8 +171,9 @@ const journalData = pageData(fetchJournal);
   gap: 10px;
   margin-bottom: var(--s4);
   font-size: var(--text-2xl);
+  font-weight: var(--title-weight);
   line-height: var(--head-height);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--title-tracking);
 }
 
 .breakdown {

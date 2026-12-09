@@ -18,7 +18,7 @@ const app = computed(() => appsByKey.value.get(props.ticket.app));
     <div class="line">
       <StatusIcon :status="ticket.status" />
       <AppDot v-if="app" :color="app.color" :size="8" />
-      <span class="id num">{{ ticket.id }}</span>
+      <span class="id callsign">{{ ticket.id }}</span>
       <RouterLink :to="`/t/${ticket.id}`" class="title truncate" data-nav>{{ ticket.title }}</RouterLink>
       <RelTime :at="ticket.waiting?.since ?? ticket.updatedAt" class="time" />
     </div>
@@ -61,7 +61,6 @@ const app = computed(() => appsByKey.value.get(props.ticket.app));
 .id {
   flex: none;
   color: var(--ink-3);
-  font-size: var(--text-sm);
   font-weight: 500;
 }
 

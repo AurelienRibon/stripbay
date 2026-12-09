@@ -198,8 +198,8 @@ const litApp = computed(() =>
   padding: 0 4px;
   margin-bottom: var(--s1);
   font-size: var(--text-lg);
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
 }
 
 /* In the light theme its bay is the sidebar itself: the strips line up with the icons of the items. */

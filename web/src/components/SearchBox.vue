@@ -140,7 +140,7 @@ function rank(tickets: TicketSummary[], text: string): TicketSummary[] {
       @click="openTicket(ticket)"
     >
       <StatusIcon :status="ticket.status" />
-      <span class="id num">{{ ticket.id }}</span>
+      <span class="id callsign">{{ ticket.id }}</span>
       <span :class="['title', 'truncate', { closed: CLOSED.has(ticket.status) }]">{{ ticket.title }}</span>
       <span v-if="appsByKey.get(ticket.app)" class="app">
         <AppDot :color="appsByKey.get(ticket.app)?.color ?? ''" :size="7" />
@@ -242,7 +242,6 @@ kbd {
 .id {
   flex: none;
   color: var(--ink-3);
-  font-size: var(--text-sm);
   font-weight: 500;
 }
 

@@ -42,8 +42,9 @@ usePageTitle(() => 'Settings');
 
 .heading {
   font-size: var(--text-2xl);
+  font-weight: var(--title-weight);
   line-height: var(--head-height);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--title-tracking);
 }
 
 .columns {

@@ -69,9 +69,9 @@ function cancel(): void {
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   font-size: var(--text-3xl);
-  font-weight: 650;
+  font-weight: var(--title-weight);
   line-height: 1.25;
-  letter-spacing: -0.015em;
+  letter-spacing: var(--title-tracking);
   text-wrap: pretty;
   cursor: text;
   transition: background-color 150ms var(--ease-out);

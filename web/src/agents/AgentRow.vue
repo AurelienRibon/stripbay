@@ -96,7 +96,7 @@ function originOf(agent: Agent): Origin | null {
         <span class="status" v-tooltip="STATUS_META[ticket.status].label">
           <StatusIcon :status="ticket.status" :size="13" />
         </span>
-        <span class="id num">{{ ticket.id }}</span>
+        <span class="id callsign">{{ ticket.id }}</span>
         <RouterLink :to="`/t/${ticket.id}`" class="title truncate">{{ ticket.title }}</RouterLink>
         <PrBadge :prs="ticket.prs" />
       </p>
@@ -323,7 +323,6 @@ p + p {
 .id {
   flex: none;
   color: var(--ink-3);
-  font-size: var(--text-sm);
   font-weight: 500;
 }
 

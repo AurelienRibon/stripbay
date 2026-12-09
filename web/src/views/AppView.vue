@@ -261,8 +261,9 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
 
 h1 {
   font-size: var(--text-3xl);
+  font-weight: var(--title-weight);
   line-height: var(--head-height);
-  letter-spacing: -0.015em;
+  letter-spacing: var(--title-tracking);
 }
 
 .summary {

@@ -54,7 +54,7 @@ function describe(pin: Pin): string {
         {{ what }}
         <template v-if="pin.ticketId">
           ·
-          <RouterLink :to="`/t/${pin.ticketId}`" class="source num" v-tooltip="ticketTipOf(pin.ticketId)">{{
+          <RouterLink :to="`/t/${pin.ticketId}`" class="source callsign" v-tooltip="ticketTipOf(pin.ticketId)">{{
             pin.ticketId
           }}</RouterLink>
         </template>

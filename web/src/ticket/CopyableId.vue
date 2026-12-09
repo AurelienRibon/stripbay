@@ -19,7 +19,7 @@ async function copy(): Promise<void> {
 
 <template>
   <AppTooltip :text="copied ? 'Copied' : `Copy ${id}`" side="right">
-    <button type="button" class="num id" @click="copy">{{ id }}</button>
+    <button type="button" class="callsign id" @click="copy">{{ id }}</button>
   </AppTooltip>
 </template>
 
@@ -29,7 +29,6 @@ async function copy(): Promise<void> {
   border: 0;
   background: none;
   color: inherit;
-  font: inherit;
   cursor: pointer;
 }
 

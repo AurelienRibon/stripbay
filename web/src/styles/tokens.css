@@ -109,6 +109,10 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --sidebar-width: 244px;
 
+  /* The voice of a page title, and of the name of Stripbay: heavier and tighter than the text. */
+  --title-weight: 780;
+  --title-tracking: -0.025em;
+
   /* The header line. The sidebar and every page start at --page-top with a row of --head-height, its content
      centered: the brand, the title of a page and the head of a column on its right all sit on one line. */
   --page-top: 24px;
