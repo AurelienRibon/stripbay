@@ -11,4 +11,4 @@ export const RELEASES_URL = 'https://github.com/AurelienRibon/stripbay/releases'
 export const FEED_URL = `${RELEASES_URL}/latest/download/appcast.xml`;
 // The public half of the EdDSA key the versions are signed with, its private half in the owner's keychain (account
 // stripbay of Sparkle's generate_keys).
-export const UPDATES_PUBLIC_KEY = '';
+export const UPDATES_PUBLIC_KEY = '8lxn9WGMwPEjtOE+6sphZU960dZhnAlsHvplVi5MCGU=';
