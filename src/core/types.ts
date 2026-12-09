@@ -682,6 +682,16 @@ export interface LoginPatch {
   on: boolean;
 }
 
+// What Stripbay runs, as the Settings page tells it (GET /api/about), and how it is kept up to date. git: the server
+// follows origin/main by itself (/api/update). sparkle: its Stripbay.app updates itself, from the menu bar or the
+// window. null: nothing updates it, as a server run from a worktree.
+export interface About {
+  version: string; // of package.json
+  build: string; // CFBundleVersion of its Stripbay.app
+  commit: string | null; // the one in service, short; null from sources that follow no branch
+  updates: 'git' | 'sparkle' | null;
+}
+
 // Where the server stands with origin/main, which it follows by itself (GET /api/update).
 // blocked: an update waits on the main checkout (wrong branch, uncommitted changes).
 // failed: a commit could not be brought into service, the previous version still runs.

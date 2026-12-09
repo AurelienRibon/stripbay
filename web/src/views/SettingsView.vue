@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePageTitle } from '../composables/title';
+import AboutSettings from '../settings/AboutSettings.vue';
 import AgentSettings from '../settings/AgentSettings.vue';
 import LoginSettings from '../settings/LoginSettings.vue';
 import MachineSettings from '../settings/MachineSettings.vue';
@@ -7,8 +8,8 @@ import RewriteSettings from '../settings/RewriteSettings.vue';
 import TerminalSettings from '../settings/TerminalSettings.vue';
 import VoiceSettings from '../settings/VoiceSettings.vue';
 
-// How Stripbay works for its owner, one box per subject: what this Mac gives Stripbay on the left (the checks first, where
-// the sidebar sends a problem), how the owner and the agents work on the right. The two columns are about as tall.
+// How Stripbay works for its owner, one box per subject: which Stripbay runs and what this Mac gives it on the left (the
+// checks right under it, where the sidebar sends a problem), how the owner and the agents work on the right. The two columns are about as tall.
 // On a narrow screen the right column goes under the left one.
 usePageTitle(() => 'Settings');
 </script>
@@ -18,6 +19,7 @@ usePageTitle(() => 'Settings');
     <h1 class="heading">Settings</h1>
     <div class="columns">
       <div class="column">
+        <AboutSettings />
         <MachineSettings />
         <LoginSettings />
         <TerminalSettings />

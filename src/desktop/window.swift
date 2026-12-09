@@ -2,7 +2,8 @@ import AppKit
 import WebKit
 
 // The window of Stripbay: the UI of its server in a WKWebView. While it is open Stripbay has its Dock icon, with how
-// many tickets need the owner as its badge. Closed, it keeps its page for the next time it is shown.
+// many tickets need the owner as its badge. Closed, it keeps its page for the next time it is shown. Its pages may ask
+// the app to check for updates (AppBridge).
 final class StripbayWindow: NSObject, NSWindowDelegate {
   var onClose: () -> Void = {}
   private(set) var isOpen = false
@@ -11,9 +12,9 @@ final class StripbayWindow: NSObject, NSWindowDelegate {
   private let window: NSWindow
   private var titleWatch: NSKeyValueObservation?
 
-  init(server: URL) {
+  init(server: URL, checkForUpdates: @escaping () -> Void) {
     pages = PagePolicy(server: server)
-    web = makeWebView(pages)
+    web = makeWebView(pages, AppBridge(pages: pages, checkForUpdates: checkForUpdates))
     window = makeWindow(showing: web)
     super.init()
     window.delegate = self
@@ -72,8 +73,10 @@ final class StripbayWindow: NSObject, NSWindowDelegate {
   }
 }
 
-private func makeWebView(_ pages: PagePolicy) -> WKWebView {
-  let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+private func makeWebView(_ pages: PagePolicy, _ bridge: AppBridge) -> WKWebView {
+  let configuration = WKWebViewConfiguration()
+  configuration.userContentController.add(bridge, name: AppBridge.name)
+  let web = WKWebView(frame: .zero, configuration: configuration)
   web.navigationDelegate = pages
   web.uiDelegate = pages
   web.allowsBackForwardNavigationGestures = true
@@ -230,8 +233,29 @@ final class PagePolicy: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownload
     if ["http", "https", "mailto"].contains(url.scheme ?? "") { NSWorkspace.shared.open(url) }
   }
 
-  private func isServerHost(_ host: String?, _ port: Int) -> Bool {
+  func isServerHost(_ host: String?, _ port: Int) -> Bool {
     ["localhost", "127.0.0.1"].contains(host ?? "") && port == server.port ?? 80
+  }
+}
+
+// What the pages of the server may ask of the app, by window.webkit.messageHandlers.stripbay.postMessage(<what>):
+// "checkForUpdates", the check of the menu bar. Another page is not heard, a frame of a report neither.
+final class AppBridge: NSObject, WKScriptMessageHandler {
+  static let name = "stripbay"
+
+  private let pages: PagePolicy
+  private let checkForUpdates: () -> Void
+
+  init(pages: PagePolicy, checkForUpdates: @escaping () -> Void) {
+    self.pages = pages
+    self.checkForUpdates = checkForUpdates
+  }
+
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+    let origin = message.frameInfo.securityOrigin
+    guard message.frameInfo.isMainFrame, origin.protocol == "http", pages.isServerHost(origin.host, origin.port)
+    else { return }
+    if message.body as? String == "checkForUpdates" { checkForUpdates() }
   }
 }
 

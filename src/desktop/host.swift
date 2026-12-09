@@ -140,7 +140,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
   }
 
   private func makeWindow() -> StripbayWindow {
-    let window = StripbayWindow(server: setup.server.address)
+    let window = StripbayWindow(server: setup.server.address) { [weak self] in self?.updates?.check() }
     window.onClose = { NSApp.setActivationPolicy(.accessory) }
     return window
   }

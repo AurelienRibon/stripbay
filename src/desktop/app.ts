@@ -114,6 +114,13 @@ export function packagedApp(): string | null {
   return embeddedFiles() ? packageOf(realpathSync(process.execPath)) : null;
 }
 
+// The package this binary runs from carries Sparkle: it updates itself (scripts/build-app.ts). The owner's app follows
+// main instead.
+export function updatedBySparkle(): boolean {
+  const bundle = packagedApp();
+  return bundle !== null && existsSync(join(bundle, SPARKLE_IN_BUNDLE));
+}
+
 // The .app a binary sits in as its Contents/Helpers/stripbay, null when it sits anywhere else.
 export function packageOf(binary: string): string | null {
   const inside = `/Contents/${PACKAGED_BINARY}`;
@@ -240,7 +247,7 @@ function updateKeys(updates: Updates): Record<string, PlistValue> {
 
 // CFBundleVersion, which macOS and the updates compare: an integer that only goes up with the version, as
 // major * 10000 + minor * 100 + patch.
-function buildNumber(version: string): string {
+export function buildNumber(version: string): string {
   const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
   if (minor >= 100 || patch >= 100) throw new Error(`Version ${version}: the build number needs minor and patch < 100`);
   return String(major * 10_000 + minor * 100 + patch);
