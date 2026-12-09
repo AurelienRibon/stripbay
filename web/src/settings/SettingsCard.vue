@@ -3,8 +3,8 @@ import { useId } from 'vue';
 
 // A box of the Settings page, one per subject: its icon, its title with its state if it has one, what it does, its
 // action at the end of the line if it has one (under it when the line is too narrow: what it says never wraps for
-// it), then its parts.
-defineProps<{ title: string; state?: { label: string; on: boolean } }>();
+// it), then its parts. A large icon stands as tall as a title over two lines, without the tinted square.
+defineProps<{ title: string; state?: { label: string; on: boolean }; largeIcon?: boolean }>();
 
 const titleId = useId();
 </script>
@@ -12,7 +12,7 @@ const titleId = useId();
 <template>
   <section class="card" :aria-labelledby="titleId">
     <header :class="['head', { acting: $slots.action }]">
-      <span class="badge"><slot name="icon" /></span>
+      <span :class="['badge', { large: largeIcon }]"><slot name="icon" /></span>
       <div class="intro">
         <h2 :id="titleId">
           {{ title }}
@@ -58,6 +58,17 @@ const titleId = useId();
 .badge :slotted(svg) {
   width: 18px;
   height: 18px;
+}
+
+.badge.large {
+  width: 64px;
+  height: 64px;
+  background: none;
+}
+
+.badge.large :slotted(svg) {
+  width: 100%;
+  height: 100%;
 }
 
 .intro h2 {

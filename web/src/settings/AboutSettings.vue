@@ -46,8 +46,12 @@ const STATES: Record<UpdateStatus['state'], { label: string; on: boolean }> = {
 </script>
 
 <template>
-  <SettingsCard :title="info ? `Stripbay ${info.version}` : 'Stripbay'" :state="git ? STATES[git.state] : undefined">
-    <template #icon><BrandMark /></template>
+  <SettingsCard
+    :title="info ? `Stripbay ${info.version}` : 'Stripbay'"
+    :state="git ? STATES[git.state] : undefined"
+    large-icon
+  >
+    <template #icon><BrandMark app /></template>
     <template #intro>
       <span v-if="!info" class="skeleton line" />
       <template v-else>
