@@ -10,7 +10,7 @@ import { mainWorktree } from '../src/update/checkout';
 import { run } from '../src/update/run';
 import { updateSteps } from '../src/update/steps';
 
-// Which Stripbay the owner runs, from his main checkout of it. Either way it follows origin/main by itself.
+// Which Stripbay the owner runs, from the main checkout of it. Either way it follows origin/main by itself.
 //
 //   bun scripts/run-from.ts app       Stripbay.app built from this checkout (build:app --follow-main), the one people
 //                                     download but signed by its owner and rebuilt at each commit of main

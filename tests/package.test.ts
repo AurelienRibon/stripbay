@@ -129,7 +129,7 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
     Bun.spawnSync(['pkill', '-f', stripbay]);
   });
 
-  // The owner's command may link to his own app: a package tried on another home does not take it over.
+  // The owner's command may link to the owner's own app: a package tried on another home does not take it over.
   test('leaves the command alone when it runs on another home', async () => {
     const command = join(home, '.local/bin/stripbay');
     const owners = '/Applications/Stripbay.app/Contents/Helpers/stripbay';

@@ -6,9 +6,10 @@ import { run } from './run';
 import { named } from './steps';
 import { short, type Deployment } from './updater';
 
-// Stripbay.app as the owner runs it: the package built from his main checkout (build:app --follow-main), which git
-// updates instead of Sparkle. Each new commit gives a new app, built aside and proven to start on his data before it
-// takes the place of the one in service. A build or a binary that fails leaves the app in service as it is.
+// Stripbay.app as the owner runs it: the package built from the owner's main checkout (build:app --follow-main),
+// which git updates instead of Sparkle. Each new commit gives a new app, built aside and proven to start on the
+// owner's data before it takes the place of the one in service. A build or a binary that fails leaves the app in
+// service as it is.
 //
 //   new commit ─▶ build aside ─▶ its binary starts on the database ─▶ swap the apps ─▶ the server restarts on it
 
