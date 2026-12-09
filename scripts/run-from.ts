@@ -44,7 +44,7 @@ say(`Running from ${target}:`, (await run([stripbay, '--version'], home)).trim()
 async function runFromApp(checkout: string): Promise<string> {
   const steps = appUpdateSteps(checkout, app, home, async () => {});
   say('Building Stripbay.app from', checkout);
-  say(await steps.build());
+  say((await steps.build()).trim());
   await steps.preflight();
   await stopApp();
   await steps.swap();
