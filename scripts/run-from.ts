@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { commandLink, defaultHome, stripbayHome, stripbayPort } from '../src/core/config';
 import { homePath } from '../src/core/stripbay-journal';
+import type { UpdateStatus } from '../src/core/types';
 import { appPlace, appStamp, hostedServer, installDesktopApp, openInMenuBar, packagedBinary } from '../src/desktop/app';
 import { ROOT } from '../src/server/spawn';
 import { appUpdateSteps } from '../src/update/app-update';
@@ -67,12 +68,13 @@ async function runFromSources(checkout: string): Promise<string> {
 
 // The app goes first: it would start the server again.
 async function stopApp(): Promise<void> {
-  Bun.spawnSync(['pkill', '-f', join(app, 'Contents/MacOS/')]);
-  await until(STOP_TIMEOUT_MS, async () => Bun.spawnSync(['pgrep', '-f', join(app, 'Contents/MacOS/')]).exitCode !== 0);
+  const host = join(app, 'Contents/MacOS/');
+  const quit = Bun.spawnSync(['pkill', '-f', host]).exitCode === 0;
+  await until(STOP_TIMEOUT_MS, async () => Bun.spawnSync(['pgrep', '-f', host]).exitCode !== 0);
   const pid = (await health())?.pid;
   if (pid) process.kill(pid, 'SIGTERM');
   if (!(await until(STOP_TIMEOUT_MS, async () => !(await health())))) throw new Error(`The server on ${port} goes on`);
-  say('Stopped the app and its server');
+  if (quit || pid) say(`Stopped ${[quit && 'the app', pid && `the server ${pid}`].filter(Boolean).join(' and ')}`);
 }
 
 // Returns the stripbay it links.
@@ -93,16 +95,21 @@ function link(stripbay: string): string {
 async function openApp(): Promise<void> {
   const [open = '', ...args] = openInMenuBar(app, hostedServer(home, port).environment);
   await run([open, ...args], dirname(app));
-  if (!(await until(START_TIMEOUT_MS, async () => (await health()) !== null))) {
+  const checked = async () => {
+    const answer = await health();
+    return answer !== null && (answer.update === null || answer.update.checkedAt !== null);
+  };
+  if (!(await until(START_TIMEOUT_MS, checked))) {
     throw new Error(`The server does not answer on ${port}, see ${homePath(join(home, 'server.log'))}`);
   }
   const update = (await health())?.update;
   say('Self-update:', update ? `${update.state} on ${update.commit.slice(0, 7)}` : 'off');
 }
 
+// What GET /api/health says.
 interface Health {
   pid: number;
-  update: { state: string; commit: string } | null;
+  update: UpdateStatus | null;
 }
 
 async function health(): Promise<Health | null> {
