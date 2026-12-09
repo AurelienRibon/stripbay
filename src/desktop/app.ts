@@ -28,6 +28,7 @@ const SOURCES = [
   'menubar.swift',
   'window.swift',
   'notifier.swift',
+  'icon.swift',
   'updates.swift',
   'login.swift',
 ].map((file) => join(import.meta.dir, file));
