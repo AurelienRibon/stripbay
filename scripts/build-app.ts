@@ -57,13 +57,13 @@ const { values } = parseArgs({
   },
 });
 if (values.adhoc && values.notarize) throw new Error('--adhoc and --notarize do not go together');
+const updates = !values['no-updates'];
 // Sparkle refuses to start without the key, and says so at each launch of the app.
-if (!values['no-updates'] && !STRIPBAY_UPDATES.publicKey) {
+if (updates && !STRIPBAY_UPDATES.publicKey) {
   throw new Error('UPDATES_PUBLIC_KEY of src/desktop/product.ts is empty: set it, or build with --no-updates');
 }
 const app = values.out ?? join(ROOT, 'build', `${PRODUCT_NAME}.app`);
 const identity = values.adhoc ? null : DEVELOPER_ID;
-const updates = !values['no-updates'];
 const work = mkdtempSync(join(tmpdir(), 'stripbay-app-'));
 try {
   await buildApp(app, updates, work);
