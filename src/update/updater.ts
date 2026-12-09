@@ -8,6 +8,9 @@ import { changedPaths, commitsBetween, headOf, holdCheckout, type PullHere } fro
 export interface Updater {
   status(): UpdateStatus;
   check(): Promise<void>; // looks for an update now; never settles when the update ends in a restart
+  // Looks for an update now, and answers as soon as it knows: up to date, blocked, failed, or an update underway, which
+  // goes on without it.
+  checkNow(): Promise<UpdateStatus>;
   stop(): void;
 }
 
@@ -47,6 +50,10 @@ export function startUpdater(
   let failed: string | null = null; // a commit that could not be brought into service: not tried again
   let status: UpdateStatus = { state: 'current', message: '', commit: served, checkedAt: null };
   let running: Promise<void> | null = null;
+  const waiting: ((status: UpdateStatus) => void)[] = []; // checkNow() callers, answered at the next outcome
+  const answer = (): void => {
+    for (const resolve of waiting.splice(0)) resolve(status);
+  };
   const note: Note = (kind, title, detail = '') => journal({ source: 'update', kind, title, detail });
 
   // A blocked update is journaled when it starts being blocked, or for another reason: not at every check.
@@ -56,6 +63,7 @@ export function startUpdater(
     status = { state, message, commit: served, checkedAt: nowIso() };
     if (changed && !(first && state === 'current')) onChange(); // starting up to date is no news
     if (changed && state === 'blocked') note('problem', `Update blocked: ${message}`);
+    answer();
   };
 
   // Whoever moved the checkout, this pull or someone else, the new commit is brought into service. Nothing else
@@ -89,12 +97,20 @@ export function startUpdater(
       .catch((error: unknown) => note('problem', 'Update check failed', failureDetail(error)))
       .finally(() => {
         running = null;
+        answer();
         onChecked();
       }));
+  const checkNow = (): Promise<UpdateStatus> => {
+    if (status.state === 'updating') return Promise.resolve(status);
+    const { promise, resolve } = Promise.withResolvers<UpdateStatus>();
+    waiting.push(resolve);
+    void check();
+    return promise;
+  };
   const timer = setInterval(() => void check(), everyMs);
   void check();
 
-  return { status: () => status, check, stop: () => clearInterval(timer) };
+  return { status: () => status, check, checkNow, stop: () => clearInterval(timer) };
 }
 
 export type Note = (kind: JournalKind, title: string, detail?: string) => void;
