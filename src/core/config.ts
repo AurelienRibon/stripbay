@@ -39,12 +39,18 @@ export function commandLink(): string {
   return join(homedir(), '.local', 'bin', 'stripbay');
 }
 
-// The value of `NAME=value` in a .env file, without its quotes. Null when the file or the line is missing.
+// The value of `NAME=value` in a .env file, without its quotes. Null when the file or the line is missing, or the
+// value empty.
 export function envFileValue(path: string, name: string): string | null {
+  return envFileEntry(path, name) || null;
+}
+
+// Like envFileValue, but an empty value stays '': a line written `NAME=` says something its absence does not.
+export function envFileEntry(path: string, name: string): string | null {
   if (!existsSync(path)) return null;
   for (const line of readFileSync(path, 'utf8').split('\n')) {
     const match = ENV_LINE.exec(line);
-    if (match?.[1] === name) return (match[2] ?? '').replace(/^(["'])(.*)\1$/, '$2') || null;
+    if (match?.[1] === name) return (match[2] ?? '').replace(/^(["'])(.*)\1$/, '$2');
   }
   return null;
 }

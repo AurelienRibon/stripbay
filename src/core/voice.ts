@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { apiKeyHint, checkedApiKey, envFileValue, setEnvFileValue } from './config';
+import { apiKeyHint, checkedApiKey, envFileEntry, envFileValue, setEnvFileValue } from './config';
 import {
   VOICE_MODELS,
   VOICE_PROVIDER_NAMES,
@@ -27,6 +27,8 @@ const MODEL = 'TRANSCRIBE_MODEL';
 const MISTRAL_MODEL = 'MISTRAL_TRANSCRIBE_MODEL';
 // The owner's keywords, on one line: `TRANSCRIBE_KEYWORDS=Stripbay, Voxtral, Claude Code`.
 const KEYWORDS = 'TRANSCRIBE_KEYWORDS';
+// The keywords of a fresh install, until the owner edits the list: emptied, it is written empty and stays so.
+const DEFAULT_KEYWORDS = ['Stripbay'];
 const KEYWORD_SEPARATORS = /[,;\r\n]/;
 
 export function voiceSettings(home: string): VoiceSettings {
@@ -53,7 +55,7 @@ export function updateVoiceSettings(home: string, patch: VoicePatch): VoiceSetti
   }
   if (patch.keywords !== undefined) {
     const keywords = keywordList(patch.keywords);
-    setEnvFileValue(envFile(home), KEYWORDS, keywords.length ? keywords.join(', ') : null);
+    setEnvFileValue(envFile(home), KEYWORDS, keywords.join(', '));
   }
   return voiceSettings(home);
 }
@@ -70,7 +72,8 @@ export function voiceModel(home: string): VoiceModel {
 
 // The terms the owner wants spelled right, in the order they were added.
 export function voiceKeywords(home: string): string[] {
-  return keywordList([envFileValue(envFile(home), KEYWORDS) ?? '']);
+  const written = envFileEntry(envFile(home), KEYWORDS);
+  return written === null ? [...DEFAULT_KEYWORDS] : keywordList([written]);
 }
 
 // Every term once whatever its case, trimmed, split where a comma, a semicolon or a line break separates two: a
