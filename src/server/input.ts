@@ -18,6 +18,7 @@ import {
   type AppPatch,
   type AnthropicPatch,
   type ChatView,
+  type LoginPatch,
   type NewApp,
   type NewTicket,
   type TagEdit,
@@ -165,6 +166,12 @@ export function parseVoicePatch(body: unknown): VoicePatch {
 
 export function parseTerminalPatch(body: unknown): TerminalPatch {
   return { chosen: parseEnum(text(asFields(body), 'chosen'), TERMINAL_APPS, 'chosen') };
+}
+
+export function parseLoginPatch(body: unknown): LoginPatch {
+  const on = optBoolean(asFields(body), 'on');
+  if (on === undefined) throw new StripbayError('invalid', 'Expected "on": true or false');
+  return { on };
 }
 
 // Multipart with the recording in an `audio` file.

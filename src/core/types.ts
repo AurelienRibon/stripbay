@@ -668,6 +668,20 @@ export interface TerminalPatch {
   chosen: TerminalApp;
 }
 
+// Whether Stripbay.app opens at login, as the app tells it.
+// approval: macOS waits for the owner to allow it, in System Settings → General → Login Items.
+export type LoginState = 'on' | 'approval' | 'off';
+
+// The Open at login switch of the Settings page (GET /api/settings/login).
+export interface LoginSettings {
+  state: LoginState | null; // null when this machine has no Stripbay.app, or one built before it could tell
+}
+
+// Body of PATCH /api/settings/login.
+export interface LoginPatch {
+  on: boolean;
+}
+
 // What Stripbay runs, as the Settings page tells it (GET /api/about), and how it is kept up to date. git: the server
 // follows origin/main by itself (/api/update). sparkle: its Stripbay.app updates itself, from the menu bar or the
 // window. null: nothing updates it, as a server run from a worktree.

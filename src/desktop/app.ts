@@ -29,11 +29,14 @@ const SOURCES = [
   'window.swift',
   'notifier.swift',
   'updates.swift',
+  'login.swift',
 ].map((file) => join(import.meta.dir, file));
 const EXECUTABLE = PRODUCT_NAME;
 // The binary of Stripbay in a package, from its Contents: Helpers is where Apple puts the tools an app runs.
 export const PACKAGED_BINARY = 'Helpers/stripbay';
 export const SPARKLE_IN_BUNDLE = 'Contents/Frameworks/Sparkle.framework';
+// In Info.plist: the executable tells whether the app opens at login, and turns it on or off (login.swift).
+export const LOGIN_ITEM_KEY = 'StripbayLoginItem';
 // The window's web inspector needs 13.3, the binary of Bun 13.0.
 const MINIMUM_MACOS = '13.3';
 const LSREGISTER =
@@ -170,6 +173,7 @@ export function infoPlist(place: AppPlace, source: ServerSource): string {
     CFBundleVersion: buildNumber(version),
     LSMinimumSystemVersion: MINIMUM_MACOS,
     NSMicrophoneUsageDescription: 'Stripbay listens to your voice while you dictate a ticket.',
+    [LOGIN_ITEM_KEY]: true,
     ...server,
     LSUIElement: true,
   });
@@ -198,14 +202,14 @@ export async function unregisterApp(bundle: string): Promise<void> {
   await run([LSREGISTER, '-u', bundle], dirname(bundle)).catch(() => {});
 }
 
-// Without its window, and without taking the front: what opens it at login. A package learns its server from its
-// environment: another home or port is given there.
+// Without its window, and without taking the front. A package learns its server from its environment: another home or
+// port is given there.
 export function openInMenuBar(bundle: string, environment: Record<string, string> = {}): string[] {
   const variables = Object.entries(environment).flatMap(([name, value]) => ['--env', `${name}=${value}`]);
   return ['/usr/bin/open', '-g', ...variables, bundle, '--args', '--background'];
 }
 
-function appExecutable(bundle: string): string {
+export function appExecutable(bundle: string): string {
   return join(bundle, 'Contents', 'MacOS', EXECUTABLE);
 }
 

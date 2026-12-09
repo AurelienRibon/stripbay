@@ -44,6 +44,7 @@ import { explainDeniedCalls } from './explain';
 import { feedRoutes } from './feed';
 import { anthropicRoutes } from './anthropic';
 import { journalRoutes, watchJournal } from './journal';
+import { loginRoutes } from './login';
 import { loopBoard } from './loops';
 import { artifactRoutes, serveStatic } from './files';
 import { hookRoutes } from './hooks';
@@ -169,6 +170,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...anthropicRoutes(ctx),
       ...voiceRoutes(ctx),
       ...terminalRoutes(ctx),
+      ...loginRoutes(ctx),
       ...feedRoutes(ctx),
       ...journalRoutes(ctx),
       ...usageRoutes(ctx),
