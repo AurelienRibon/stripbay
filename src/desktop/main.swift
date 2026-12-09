@@ -3,7 +3,8 @@
 //   Stripbay                    Stripbay in the menu bar, with its server and its window: what the Dock, Spotlight,
 //                               `stripbay open` and a click on a notification launch (host.swift). Without the
 //                               window when macOS opens it at login.
-//   Stripbay --background       the same without the window: when the app starts again by itself
+//   Stripbay --background       the same without the window: opened by `stripbay service install`, and when the app
+//                               starts again by itself
 //   Stripbay '<notice json>'    posts the notice and exits (notifier.swift)
 //   Stripbay --open-at-login [on|off]
 //                               says whether macOS opens the app at login, after turning it on or off (login.swift)
