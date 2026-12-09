@@ -11,13 +11,18 @@ import { uiUrl } from './format';
 
 const STARTUP_TIMEOUT_MS = 5000;
 
-// stripbay serve [--port <n>] [--plan]
+// stripbay serve [--port <n>] [--plan|--preflight]
 export async function serve(args: string[]): Promise<string> {
-  const { values, positionals } = parseCommand(args, { port: { type: 'string' }, plan: { type: 'boolean' } });
+  const { values, positionals } = parseCommand(args, {
+    port: { type: 'string' },
+    plan: { type: 'boolean' },
+    preflight: { type: 'boolean' },
+  });
   expectPositionals('serve', positionals, 0, 0);
   const port = values.port === undefined ? stripbayPort() : Number(values.port);
   if (!Number.isInteger(port) || port <= 0) throw new StripbayError('invalid', `Invalid port "${values.port}"`);
   if (values.plan) return servePlan(port);
+  if (values.preflight) return preflight();
   // The server's modules load here only: the app asks for the plan at each launch.
   const { startStripbay } = await import('../server/main');
   const server = await startStripbay(openStore(), port);
@@ -30,6 +35,14 @@ function servePlan(port: number): string {
   const home = stripbayHome();
   mkdirSync(home, { recursive: true });
   return JSON.stringify(hostedServer(home, port));
+}
+
+// The dry run of an update to a new Stripbay.app, before the server in service stops: its binary loads the server
+// and brings the database to its schema.
+async function preflight(): Promise<string> {
+  await import('../server/main');
+  openStore().db.close();
+  return '';
 }
 
 // stripbay open [<id>|<app>]: in the window of Stripbay.app once the server has built it, in the browser before or

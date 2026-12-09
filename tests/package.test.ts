@@ -7,6 +7,7 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -79,6 +80,12 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
     });
   });
 
+  test('loads its server and brings a database to its schema, the dry run of an update, and serves nothing', async () => {
+    const other = join(tempDir(), 'home');
+    expect(await binary(['serve', '--preflight'], { STRIPBAY_HOME: other })).toMatchObject({ code: 0, stdout: '' });
+    expect(existsSync(join(other, 'stripbay.db'))).toBe(true);
+  });
+
   test('tells the app how to run its server, from the home it makes', async () => {
     const plan = JSON.parse((await binary(['serve', '--plan'])).stdout);
     expect(plan).toMatchObject({ url: `http://localhost:${port}`, command: [realpathSync(stripbay), 'serve'] });
@@ -120,6 +127,17 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
     expect(opened.stdout).toBe(`Opened http://localhost:${port}/ in Stripbay.app\n`);
     expect((await fetch(`http://localhost:${port}/api/apps`)).status).toBe(200);
     Bun.spawnSync(['pkill', '-f', stripbay]);
+  });
+
+  // The owner's command may link to his own app: a package tried on another home does not take it over.
+  test('leaves the command alone when it runs on another home', async () => {
+    const command = join(home, '.local/bin/stripbay');
+    const owners = '/Applications/Stripbay.app/Contents/Helpers/stripbay';
+    rmSync(command);
+    symlinkSync(owners, command);
+    const setup = await binary(['setup'], { STRIPBAY_HOME: join(tempDir(), 'other') });
+    expect(setup.stdout).toContain('Command: ~/.local/bin/stripbay left as it is, for the home ');
+    expect(readlinkSync(command)).toBe(owners);
   });
 
   test('writes nothing next to itself, nor inside', () => {

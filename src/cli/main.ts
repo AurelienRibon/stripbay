@@ -80,9 +80,11 @@ function waitIsClaim(): string {
   return 'stripbay wait is gone, stripbay claim listens now: run stripbay claim <id>... with the Monitor tool instead.';
 }
 
-// The version of package.json, and the commit of a binary.
+// The version of package.json, and the commit of a binary: the one in service, run through the link to the app.
 function versionText(): string {
-  return `stripbay ${version} (${embeddedFiles()?.commit ?? 'from sources'})`;
+  const embedded = embeddedFiles();
+  const built = embedded ? `${embedded.commit.slice(0, 7)}${embedded.dirty ? '-dirty' : ''}` : 'from sources';
+  return `stripbay ${version} (${built})`;
 }
 
 function print(text: string): void {

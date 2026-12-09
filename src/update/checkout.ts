@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { embeddedFiles } from '../binary/embedded';
+import { packagedApp } from '../desktop/app';
 import { CommandError, run } from './run';
 
 // How a checkout follows origin/main: the server's own, and those of the apps whose work Stripbay merges.
@@ -42,16 +43,25 @@ export async function changedPaths(dir: string, from: string, to: string): Promi
   return (await git(dir, 'diff', '--name-only', from, to)).split('\n').filter(Boolean);
 }
 
-// The checkout a server running from `root` keeps up to date, or null when it must leave it alone:
-// STRIPBAY_SELF_UPDATE=off, a linked worktree (an agent's, under .claude/worktrees), no repository, a binary.
+// The checkout a server keeps up to date, or null when it must leave it alone: STRIPBAY_SELF_UPDATE=off, a linked
+// worktree (an agent's, under .claude/worktrees), no repository. From the sources, the checkout at `root` it runs
+// from. From a binary, the one its Stripbay.app follows: none for the app people download, nor for a binary on
+// its own.
 export async function selfUpdateRoot(root: string): Promise<string | null> {
-  if (process.env.STRIPBAY_SELF_UPDATE === 'off' || embeddedFiles()) return null;
+  if (process.env.STRIPBAY_SELF_UPDATE === 'off') return null;
+  const embedded = embeddedFiles();
+  const checkout = embedded ? packagedApp() && embedded.checkout : root;
+  return checkout ? mainWorktree(checkout) : null;
+}
+
+// `dir` when it is the main worktree of a repository, null for a linked one or no repository.
+export async function mainWorktree(dir: string): Promise<string | null> {
   try {
     const [gitDir, commonDir] = await Promise.all([
-      git(root, 'rev-parse', '--absolute-git-dir'),
-      git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir'),
+      git(dir, 'rev-parse', '--absolute-git-dir'),
+      git(dir, 'rev-parse', '--path-format=absolute', '--git-common-dir'),
     ]);
-    return gitDir === commonDir ? root : null;
+    return gitDir === commonDir ? dir : null;
   } catch {
     return null;
   }
