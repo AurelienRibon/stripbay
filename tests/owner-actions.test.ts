@@ -14,7 +14,18 @@ import { ticketSessions } from '../src/core/sessions';
 import { createTicket, getTicket, getTicketDetail, setStatus, updateTicket } from '../src/core/tickets';
 import type { TicketSession, TicketStatus } from '../src/core/types';
 import { checkOwnerActions } from '../src/core/owner-actions';
-import { agent, claimHere, fakePrHost, NO_LIVE, QUICK_LISTENER, runCli, tempDir, testStore, until } from './helpers';
+import {
+  agent,
+  claimHere,
+  fakePrHost,
+  liveMap,
+  NO_LIVE,
+  QUICK_LISTENER,
+  runCli,
+  tempDir,
+  testStore,
+  until,
+} from './helpers';
 
 const AGENT = agent('s1');
 const PR = 'https://github.com/acme/storm/pull/7';
@@ -468,6 +479,29 @@ describe.concurrent('stripbay claim, listening', () => {
     );
     expect(await listen(store, [id], AGENT, { ...listening, timeoutMs: 50 }, listener)).toBeUndefined();
     expect(LIFE_MS).toBeLessThan(30 * 60_000);
+  });
+
+  test('when its time is up on a ticket in doing that nothing happened on, a session that sits is told to ask', async () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'storm', title: 'Chart' }, USER);
+    const other = createTicket(store, { app: 'storm', title: 'Legend' }, USER).id;
+    claimTicket(store, id, AGENT, NO_LIVE);
+    claimTicket(store, other, AGENT, NO_LIVE);
+    store.db.query('UPDATE events SET created_at = ?').run(hoursAgo(1));
+    const listening = { since: nowIso(), heard: checkOwnerActions(store, [id, other], null, 's1'), timeoutMs: null };
+    const quick = { ...QUICK_LISTENER, lifeMs: 50, say: async () => {} };
+    const again = `Not over: start stripbay claim ${id} ${other} again with the Monitor tool, without commenting. Nothing is repeated.`;
+    const sits = { ...quick, liveSessions: () => liveMap({ sessionId: 's1', status: 'shell' }) };
+    const works = { ...quick, liveSessions: () => liveMap({ sessionId: 's1', status: 'busy' }) };
+
+    const journaling = listen(store, [id, other], AGENT, listening, sits);
+    await Bun.sleep(10);
+    addEntry(store, other, { kind: 'progress', title: 'Legend moved' }, AGENT);
+    expect(await journaling).toBe(
+      `Your turn is over and nothing happened on ${id}, in doing, during this claim. Waiting for the owner? Ask ` +
+        `him with stripbay blocked first, even in a terminal: he may not be watching it.\n${again}`,
+    );
+    expect(await listen(store, [id, other], AGENT, listening, works)).toBe(again);
   });
 
   test('keeps listening on a ticket in doing, however long nothing is journaled on it', async () => {

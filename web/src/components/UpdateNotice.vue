@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import { CircleAlert, RefreshCw } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { useResource } from '../composables/resource';
 import { vTooltip } from '../composables/tooltip';
+import { updateStatus } from '../composables/updates';
 import { reloadNow, reloadPending } from '../composables/version';
-import { fetchUpdateStatus } from '../lib/api';
 
 // Stripbay follows its own main branch. Nothing shows while that works: only an update it cannot apply
 // (the main checkout is in the way, or the new version does not build), and a new version waiting for
 // the owner to reload.
-const status = useResource(fetchUpdateStatus);
-
 const trouble = computed(() => {
-  const update = status.data.value;
+  const update = updateStatus.data.value;
   if (update?.state === 'blocked') return { title: 'Update blocked', tone: 'tone-amber', message: update.message };
   if (update?.state === 'failed') return { title: 'Update failed', tone: 'tone-red', message: update.message };
   return null;
