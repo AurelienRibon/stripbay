@@ -37,8 +37,9 @@ func launchedAtLogin() -> Bool {
 func replaceLoginAgent() {
   let agent = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(
     "Library/LaunchAgents/dev.stripbay.app.plist")
+  let bundle = Bundle.main.bundleURL.resolvingSymlinksInPath().path
   guard let job = NSDictionary(contentsOf: agent), let program = job["ProgramArguments"] as? [String],
-    program.contains(Bundle.main.bundlePath)
+    program.contains(where: { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path == bundle })
   else { return }
   do {
     try SMAppService.mainApp.register()

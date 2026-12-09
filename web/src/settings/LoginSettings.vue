@@ -34,7 +34,7 @@ async function flip(): Promise<void> {
 <template>
   <SettingsCard title="Open at login">
     <template #icon><Power /></template>
-    <template #intro>Stripbay waits in the menu bar from the moment you log in, its server running.</template>
+    <template #intro>Stripbay waits in the menu bar from login on, its server running.</template>
 
     <StateMessage v-if="error" title="Could not load the settings" tone="error">{{ error }}</StateMessage>
     <div v-else-if="!settings" class="skeleton block" />
