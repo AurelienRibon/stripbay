@@ -6,7 +6,8 @@ import { embeddedFiles } from '../binary/embedded';
 import { serverCommand, serverLog } from '../server/spawn';
 import { plistXml, type PlistValue } from '../service/plist';
 import { run } from '../update/run';
-import { BUNDLE_IDENTIFIER, PRODUCT_NAME } from './product';
+import { sparkleFramework } from './sparkle';
+import { BUNDLE_IDENTIFIER, FEED_URL, PRODUCT_NAME, RELEASES_URL, UPDATES_PUBLIC_KEY } from './product';
 
 // Stripbay.app: Stripbay in the menu bar, where it keeps its server running, in a window of its own on the UI of that
 // server, and the notifications of macOS under Stripbay's name and icon. It comes two ways:
@@ -19,12 +20,19 @@ import { BUNDLE_IDENTIFIER, PRODUCT_NAME } from './product';
 //                  find it; another Stripbay home (a demo, a preview) keeps its own inside the home, under an
 //                  identifier of its own. macOS only lets an app it has indexed notify: not under /tmp.
 
-const SOURCES = ['main.swift', 'host.swift', 'server.swift', 'menubar.swift', 'window.swift', 'notifier.swift'].map(
-  (file) => join(import.meta.dir, file),
-);
+const SOURCES = [
+  'main.swift',
+  'host.swift',
+  'server.swift',
+  'menubar.swift',
+  'window.swift',
+  'notifier.swift',
+  'updates.swift',
+].map((file) => join(import.meta.dir, file));
 const EXECUTABLE = PRODUCT_NAME;
 // The binary of Stripbay in a package, from its Contents: Helpers is where Apple puts the tools an app runs.
 export const PACKAGED_BINARY = 'Helpers/stripbay';
+export const SPARKLE_IN_BUNDLE = 'Contents/Frameworks/Sparkle.framework';
 // The window's web inspector needs 13.3, the binary of Bun 13.0.
 const MINIMUM_MACOS = '13.3';
 const LSREGISTER =
@@ -46,8 +54,19 @@ export interface HostedServer {
 }
 
 // How the app learns its server: the sources write it into the app with the file that tells what they built it
-// from, a package names the binary in its Contents, which says it on the machine it runs on.
-export type ServerSource = { server: HostedServer; stamp: string } | { binary: string };
+// from, a package names the binary in its Contents, which says it on the machine it runs on. A package may update
+// itself.
+export type ServerSource = { server: HostedServer; stamp: string } | { binary: string; updates: Updates | null };
+
+// Where a package finds its new versions: the feed Sparkle reads, the key their archives are signed with, and the
+// page people download a version from by hand.
+export interface Updates {
+  feed: string;
+  publicKey: string;
+  releases: string;
+}
+
+export const STRIPBAY_UPDATES: Updates = { feed: FEED_URL, publicKey: UPDATES_PUBLIC_KEY, releases: RELEASES_URL };
 
 // Builds Stripbay.app from the sources when missing or stale, for the server on this port, and returns its
 // executable. A package is used as it is. Throws when it cannot be built.
@@ -131,7 +150,7 @@ export function infoPlist(place: AppPlace, source: ServerSource): string {
   const server: Record<string, PlistValue> =
     'server' in source
       ? { StripbayServer: { ...source.server }, StripbayAppStamp: source.stamp }
-      : { StripbayBinary: source.binary };
+      : { StripbayBinary: source.binary, ...(source.updates ? updateKeys(source.updates) : {}) };
   return plistXml({
     CFBundleIdentifier: place.identifier,
     CFBundleName: place.name,
@@ -148,14 +167,16 @@ export function infoPlist(place: AppPlace, source: ServerSource): string {
   });
 }
 
-// The bundle with its Info.plist, its executable compiled and its icon, not signed yet.
-export async function assembleApp(bundle: string, plist: string): Promise<void> {
+// The bundle with its Info.plist, its executable compiled and its icon, not signed yet. With `sparkle`, the folder of
+// a Sparkle release, the app carries the framework and its updater.
+export async function assembleApp(bundle: string, plist: string, sparkle: string | null = null): Promise<void> {
   rmSync(bundle, { recursive: true, force: true });
   mkdirSync(join(bundle, 'Contents', 'MacOS'), { recursive: true });
   mkdirSync(join(bundle, 'Contents', 'Resources'), { recursive: true });
   writeFileSync(join(bundle, 'Contents', 'Info.plist'), plist);
+  if (sparkle) await run(['ditto', sparkleFramework(sparkle), join(bundle, SPARKLE_IN_BUNDLE)], bundle);
   const executable = appExecutable(bundle);
-  await run(compileCommand(executable), bundle);
+  await run(compileCommand(executable, sparkle), bundle);
   await run([executable, '--icon', join(bundle, 'Contents', 'Resources', 'AppIcon.icns')], bundle);
 }
 
@@ -168,7 +189,7 @@ function appExecutable(bundle: string): string {
   return join(bundle, 'Contents', 'MacOS', EXECUTABLE);
 }
 
-function compileCommand(executable: string): string[] {
+function compileCommand(executable: string, sparkle: string | null): string[] {
   return [
     'swiftc',
     '-O',
@@ -176,10 +197,28 @@ function compileCommand(executable: string): string[] {
     '5',
     '-target',
     `arm64-apple-macos${MINIMUM_MACOS}`,
+    ...(sparkle ? sparkleFlags(sparkle) : []),
     ...SOURCES,
     '-o',
     executable,
   ];
+}
+
+// updates.swift compiles its updater, linked to the framework the app carries in Contents/Frameworks.
+function sparkleFlags(sparkle: string): string[] {
+  const rpath = ['-Xlinker', '-rpath', '-Xlinker', '@executable_path/../Frameworks'];
+  return ['-D', 'SPARKLE', '-F', sparkle, '-framework', 'Sparkle', ...rpath];
+}
+
+// Sparkle checks the feed once a day by itself, and installs only once the owner says so.
+function updateKeys(updates: Updates): Record<string, PlistValue> {
+  return {
+    SUFeedURL: updates.feed,
+    SUPublicEDKey: updates.publicKey,
+    SUEnableAutomaticChecks: true,
+    SUAllowsAutomaticUpdates: false,
+    StripbayReleases: updates.releases,
+  };
 }
 
 // CFBundleVersion, which macOS and the updates compare: an integer that only goes up with the version, as
