@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 import { version as packageVersion } from '../package.json';
-import { buildNumber } from '../src/desktop/app';
+import { buildNumber, unregisterApp } from '../src/desktop/app';
 import { DEVELOPER_ID, submitForNotarization } from '../src/desktop/apple';
 import {
   FEED_URL,
@@ -231,13 +231,17 @@ async function buildApp(commit: string, folder: string, profile: string | null, 
   return app;
 }
 
-// The app and a link to /Applications to drop it on. LZMA: the smallest, which macOS reads since 10.15.
+// The app and a link to /Applications to drop it on. LZMA: the smallest, which macOS reads since 10.15. The app
+// goes once inside: the build registered it with macOS under the identifier of the owner's app, and a click on one
+// of his notifications could open it.
 async function diskImage(app: string, dmg: string): Promise<void> {
   say(`Making ${basename(dmg)}`);
   const content = dirname(app);
   symlinkSync('/Applications', join(content, 'Applications'));
   const create = ['hdiutil', 'create', '-quiet', '-volname', PRODUCT_NAME, '-srcfolder', content, '-format', 'ULMO'];
   await runLong([...create, dmg], ROOT);
+  await unregisterApp(app);
+  rmSync(content, { recursive: true, force: true });
 }
 
 // The disk image too: Gatekeeper checks what people download, and the stapled ticket answers offline.
