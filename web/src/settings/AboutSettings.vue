@@ -26,8 +26,8 @@ const facts = computed(() => {
 const git = computed(() => (info.value?.updates === 'git' ? (updateStatus.data.value ?? null) : null));
 const trouble = computed(() => {
   const update = git.value;
-  if (update?.state === 'blocked') return { title: 'Update blocked', tone: 'tone-amber', message: update.message };
-  if (update?.state === 'failed') return { title: 'Update failed', tone: 'tone-red', message: update.message };
+  if (update?.state === 'blocked') return { tone: 'tone-amber', message: update.message };
+  if (update?.state === 'failed') return { tone: 'tone-red', message: update.message };
   return null;
 });
 
@@ -40,7 +40,7 @@ function check(): void {
 const UPDATED_BY = { git: 'follows main', sparkle: 'updates with Sparkle', none: 'updates off' };
 const STATES: Record<UpdateStatus['state'], { label: string; on: boolean }> = {
   current: { label: 'Up to date', on: true },
-  updating: { label: 'Updating', on: false },
+  updating: { label: 'Updating…', on: false },
   blocked: { label: 'Update blocked', on: false },
   failed: { label: 'Update failed', on: false },
 };
@@ -64,12 +64,10 @@ const REPO_NAME = REPO_URL.replace(/^https:\/\//, '');
     </template>
 
     <div v-if="trouble" :class="['notice', trouble.tone]" role="status">
-      <strong>{{ trouble.title }}</strong>
       Stripbay stays on the previous version: {{ trouble.message }}.
     </div>
     <div v-else-if="git?.state === 'updating'" class="notice tone-blue" role="status">
-      <strong>Updating to the latest version…</strong>
-      Stripbay restarts on it if it has to.
+      Stripbay installs the latest version of main, and restarts on it if it has to.
     </div>
     <div v-else-if="toldWhere" class="notice tone-blue" role="status">
       <strong>Check from the menu bar.</strong>
