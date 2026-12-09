@@ -110,9 +110,10 @@ export function ticketRoutes(ctx: ServerContext) {
   };
 }
 
-// The owner's words are a comment written just before the request is handled, in one write: the claim of the
-// agent tells it both at once. A request the agent made takes words: without them, it cannot tell whether he did
-// it, lets it go ahead, or refuses. A call auto mode refused takes his verdict, words or not.
+// The owner's words are a comment written with the end of the request, in one write and at the same time: the
+// claim of the agent tells both at once, as his answer. A request the agent made takes words: without them, it
+// cannot tell whether he did it, lets it go ahead, or refuses. A call auto mode refused takes his verdict, words
+// or not.
 function handleAsOwner(store: Store, requestId: number, words: NewEntry, verdict: RequestVerdict | null): TicketEvent {
   return writeTx(store, () => {
     const request = getEvent(store, requestId);
@@ -123,8 +124,9 @@ function handleAsOwner(store: Store, requestId: number, words: NewEntry, verdict
         'Tell the agent what you did, or whether it may go ahead: it waits for your words',
       );
     }
-    if (said && isOpenRequest(request)) addEntry(store, request.ticketId, { ...words, kind: 'comment' }, USER);
-    return handleRequest(store, requestId, USER, '', verdict);
+    const answer =
+      said && isOpenRequest(request) ? addEntry(store, request.ticketId, { ...words, kind: 'comment' }, USER) : null;
+    return handleRequest(store, requestId, USER, '', verdict, answer?.createdAt);
   });
 }
 

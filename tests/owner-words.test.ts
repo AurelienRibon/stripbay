@@ -192,11 +192,11 @@ async function launched() {
 }
 
 // The agent asks the owner to deploy, and he answers with his words, as the UI does: a comment, then the request
-// handled.
+// handled at the same time.
 function answerRequest(store: Store, id: string, words: string): void {
   const request = addEntry(store, id, { kind: 'request', title: 'Deploy the server' }, agent('s1'));
-  addEntry(store, id, { kind: 'comment', title: words }, USER);
-  handleRequest(store, request.id, USER);
+  const answer = addEntry(store, id, { kind: 'comment', title: words }, USER);
+  handleRequest(store, request.id, USER, '', null, answer.createdAt);
 }
 
 // What the claim of s1 prints, and the words it hands to the server, within `lifeMs`. The server brings them when
