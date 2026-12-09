@@ -94,6 +94,18 @@ describe.concurrent('self update', () => {
     expect(updater.status()).toMatchObject({ state: 'current', commit: pushed });
   });
 
+  test('answers a check asked now with why it is blocked', async () => {
+    const { checkout, author } = repos();
+    const { updater } = start(checkout);
+    await updater.check();
+    await gitAsync(checkout, 'checkout', '--quiet', '-b', 'feature');
+    await pushAsync(author, { 'src/server/main.ts': 'new server' });
+    expect(await updater.checkNow()).toMatchObject({
+      state: 'blocked',
+      message: 'the main checkout is on branch feature, not on main',
+    });
+  });
+
   test('leaves a checkout that is not on main alone', async () => {
     const { checkout, author } = repos();
     const { updater, calls } = start(checkout);
@@ -213,6 +225,20 @@ describe.concurrent('self update of Stripbay.app', () => {
     await updater.check();
     expect(calls).toEqual(['build', 'build', 'preflight']);
     expect(updater.status()).toMatchObject({ state: 'failed', message: fail.preflight, commit: builtFrom });
+  });
+
+  test('answers a check asked now as soon as it knows, not at the end of the update it starts', async () => {
+    const { checkout, author } = repos();
+    const builtFrom = await headOf(checkout);
+    const { updater, hold } = startApp(checkout, builtFrom);
+    await updater.check();
+    expect(await updater.checkNow()).toMatchObject({ state: 'current', commit: builtFrom });
+
+    await pushAsync(author, { 'src/server/a.ts': 'merged' });
+    const release = hold();
+    expect(await updater.checkNow()).toMatchObject({ state: 'updating', commit: builtFrom });
+    expect(await updater.checkNow()).toMatchObject({ state: 'updating' }); // the update underway, not a new check
+    release();
   });
 
   test('holds its checkout while an app builds: the pull after the next merge waits, and its commit comes next', async () => {

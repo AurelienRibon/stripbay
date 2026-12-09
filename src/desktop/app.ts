@@ -111,6 +111,13 @@ export function packagedApp(): string | null {
   return embeddedFiles() ? packageOf(realpathSync(process.execPath)) : null;
 }
 
+// The package this binary runs from carries Sparkle: it updates itself (scripts/build-app.ts). The owner's app follows
+// main instead.
+export function updatedBySparkle(): boolean {
+  const bundle = packagedApp();
+  return bundle !== null && existsSync(join(bundle, SPARKLE_IN_BUNDLE));
+}
+
 // The .app a binary sits in as its Contents/Helpers/stripbay, null when it sits anywhere else.
 export function packageOf(binary: string): string | null {
   const inside = `/Contents/${PACKAGED_BINARY}`;

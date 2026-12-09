@@ -5,8 +5,8 @@
 export const PRODUCT_NAME = 'Stripbay';
 export const BUNDLE_IDENTIFIER = 'com.aurelienribon.stripbay';
 
-// Versions come out on the GitHub Releases of the repo, each with the feed Sparkle reads (appcast.xml): the latest
-// release always serves the latest feed.
+// The public repo of Stripbay. Versions come out on its GitHub Releases, each with the feed Sparkle reads
+// (appcast.xml): the latest release always serves the latest feed.
 export const REPO = 'AurelienRibon/stripbay';
 export const REPO_URL = `https://github.com/${REPO}`;
 export const RELEASES_URL = `${REPO_URL}/releases`;

@@ -1,18 +1,24 @@
+import pkg from '../../package.json';
+import { builtCommit } from '../binary/embedded';
+import type { About } from '../core/types';
+import { buildNumber } from '../desktop/app';
 import { isLaunchdJob } from '../service/launchd';
+import { short } from '../update/updater';
 import { guarded, json, type ServerContext } from './http';
 import type { RunningServer } from './main';
 import { spawnServer } from './spawn';
 
-// GET: where the server stands with origin/main, null when it does not follow it. POST: check now,
-// without waiting for the outcome: an update may end in a restart, which no request can wait for.
+// /api/update, GET: where the server stands with origin/main, null when it does not follow it. POST: checks now, and
+// answers once the check knows: up to date, blocked, failed, or an update underway, which may end in a restart no
+// request can wait for. /api/about: what runs, and what keeps it up to date.
 export function updateRoutes(ctx: ServerContext) {
   return {
     '/api/update': {
       GET: guarded(ctx, () => json(ctx.updater?.status() ?? null)),
-      POST: guarded(ctx, () => {
-        void ctx.updater?.check();
-        return json(ctx.updater?.status() ?? null);
-      }),
+      POST: guarded(ctx, async () => json((await ctx.updater?.checkNow()) ?? null), { writes: false }),
+    },
+    '/api/about': {
+      GET: guarded(ctx, () => json(about(ctx))),
     },
   };
 }
@@ -27,3 +33,15 @@ export async function relaunch(server: RunningServer, home: string): Promise<nev
 }
 
 const STOP_TIMEOUT_MS = 2000;
+
+// The commit in service is the updater's when it follows main: from the sources, a change to the UI alone is served
+// without a restart.
+function about(ctx: ServerContext): About {
+  const served = ctx.updater?.status().commit;
+  return {
+    version: pkg.version,
+    build: buildNumber(pkg.version),
+    commit: served ? short(served) : builtCommit(),
+    updates: ctx.updater ? 'git' : ctx.sparkle ? 'sparkle' : null,
+  };
+}
