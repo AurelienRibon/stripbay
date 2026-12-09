@@ -29,9 +29,9 @@ export function notifyHandovers(store: Store, changes: ChangeHub, notify: Notifi
   });
 }
 
-// The notification center of macOS, through Stripbay.app once it is built (a click opens the ticket in its window),
-// through Script Editor before or without it (a click there opens Script Editor). Null elsewhere, and with
-// STRIPBAY_NOTIFY=off (a demo server).
+// The notification center of macOS, through Stripbay.app once it is built, or the package this server runs from (a
+// click opens the ticket in its window), through Script Editor before or without it (a click there opens Script
+// Editor). Null elsewhere, and with STRIPBAY_NOTIFY=off (a demo server).
 export function systemNotifier(store: Store, port: number): Notifier | null {
   if (process.platform !== 'darwin' || process.env.STRIPBAY_NOTIFY === 'off') return null;
   let app: string | null = null;

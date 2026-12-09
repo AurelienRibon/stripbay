@@ -25,16 +25,22 @@ ln -sf "$PWD/bin/stripbay" ~/.local/bin/stripbay   # any directory in PATH
 stripbay app add storm --name STORM --prefix STORM --path ~/Dev/storm
 ```
 
-### As one binary (macOS, Apple Silicon)
+### As Stripbay.app (macOS 13.3 and later, Apple Silicon)
 
-`bun run build:bin` writes `build/stripbay-darwin-arm64`: the CLI and the server in one file, with the UI, Stripbay.app
-and the skill inside. Copied alone on a Mac, it needs neither Bun nor Xcode. It does not update itself.
+`bun run build:app` writes `build/Stripbay.app`, the app people download: the menu bar host in `Contents/MacOS`, the
+binary of Stripbay in `Contents/Resources` (CLI, server, UI, skill). Copied alone into `/Applications`, it needs neither
+Bun nor Xcode. Its server installs the skill and links `~/.local/bin/stripbay` to its binary each time it starts, and
+the window opens on the UI, whose Settings page lists what else the machine needs (Claude Code, gh). It does not
+update itself yet.
 
-```sh
-cp build/stripbay-darwin-arm64 ~/.local/bin/stripbay
-stripbay setup      # installs the skill in ~/.claude/skills/stripbay
-stripbay doctor     # what else the machine needs: Claude Code, gh
-```
+| Command                                  | Signed with                                   | For             |
+| ---------------------------------------- | --------------------------------------------- | --------------- |
+| `bun run build:app --adhoc`              | nothing (ad hoc), no certificate needed       | tests, previews |
+| `bun run build:app`                      | the Developer ID Application of your keychain | your own Mac    |
+| `bun run build:app --notarize <profile>` | the same, then notarized by Apple and stapled | everyone else   |
+
+`<profile>` is a keychain profile of `xcrun notarytool store-credentials`. Both the app and its binary run under the
+hardened runtime, the binary with the JIT rights Bun needs.
 
 ## Commands
 
@@ -251,9 +257,10 @@ is installed, running and answering, `stripbay service uninstall` removes it.
 
 On macOS the server posts a notification when an agent asks a question, makes a request, hands a ticket over for review or
 answers on a ticket you approved, so the tab does not have to be watched. A ticket of a private app is named by its id only. `STRIPBAY_NOTIFY=off` turns it off.
-The notifications come from Stripbay.app, which the server builds from `src/desktop/*.swift` (Xcode command line tools)
-into `~/Applications`: they carry the app's name and color, and a click opens the ticket in its window. Without the
-tools they go through Script Editor, and a click opens Script Editor.
+The notifications come from Stripbay.app: they carry the app's name and color, and a click opens the ticket in its window.
+A server run from the sources builds the app from `src/desktop/*.swift` (Xcode command line tools) into `~/Applications`;
+without the tools they go through Script Editor, and a click opens Script Editor. A server run from the package uses
+the package where it is.
 
 ### Stripbay.app
 
@@ -283,8 +290,10 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
   time; Cmd-Q drops it. Open in Browser, in the menus of the menu bar icon and of the Dock icon and in View, shows
   the same page in your browser. The window loads the server, it carries no UI of its own, so a merged change of the
   UI reaches it like a tab.
-- The app is built again when its sources change, and the one in the menu bar starts again by itself on the new
-  build, as soon as no page is left open in it (after Cmd-Q). The server keeps running meanwhile.
+- From the sources, the app is built again when they change, and the one in the menu bar starts again by itself on the
+  new build, as soon as no page is left open in it (after Cmd-Q). The server keeps running meanwhile. The package
+  asks the binary inside it how to run the server (`stripbay serve --plan`), so it honors `STRIPBAY_HOME` and
+  `STRIPBAY_PORT` like the CLI.
 
 A Stripbay home other than `~/.stripbay` (a demo, a preview) keeps its own app inside the home, named after it, under an
 identifier of its own: `bun scripts/preview.ts <name>` prints the command that opens it.
@@ -348,7 +357,7 @@ $STRIPBAY_HOME (default ~/.stripbay)
 ├── pins/<app>/<file>             copies of the artifacts pinned to the page of an app, under their own name
 ├── backups/stripbay-<date>.db    daily snapshots of stripbay.db, the 7 most recent
 ├── server.log                    output of the server started by Stripbay.app or `stripbay open`
-├── desktop-app.sha256            what Stripbay.app was built from, the app is in ~/Applications
+├── desktop-app.sha256            what the sources built Stripbay.app from, the app is in ~/Applications
 ├── chat/                         where the agent of the chat runs: `session` names its conversation, `files/`
 │                                 holds what you attached to it
 └── .env                          the settings, set from the Settings page: `ANTHROPIC_API_KEY` for the quick add

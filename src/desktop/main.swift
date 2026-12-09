@@ -5,6 +5,9 @@
 //   Stripbay --background       the same without the window: at login, and when the app starts again by itself
 //   Stripbay '<notice json>'    posts the notice and exits (notifier.swift)
 //   Stripbay --icon <path>      writes the app icon (.icns), at build time
+//
+// Built from the sources by a server, the app finds that server in its Info.plist. Built as a package, it carries
+// the binary of Stripbay in Contents/Resources and asks it.
 
 import AppKit
 
