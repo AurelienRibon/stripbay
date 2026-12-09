@@ -33,11 +33,12 @@ Bun nor Xcode. Its server installs the skill and links `~/.local/bin/stripbay` t
 the window opens on the UI, whose Settings page lists what else the machine needs (Claude Code, gh). It does not
 update itself yet.
 
-| Command                                  | Signed with                                   | For             |
-| ---------------------------------------- | --------------------------------------------- | --------------- |
-| `bun run build:app --adhoc`              | nothing (ad hoc), no certificate needed       | tests, previews |
-| `bun run build:app`                      | the Developer ID Application of your keychain | your own Mac    |
-| `bun run build:app --notarize <profile>` | the same, then notarized by Apple and stapled | everyone else   |
+| Command                                  | Signed with                                   | For                                                       |
+| ---------------------------------------- | --------------------------------------------- | --------------------------------------------------------- |
+| `bun run build:app --adhoc`              | nothing (ad hoc), no certificate needed       | tests, previews                                           |
+| `bun run build:app`                      | the Developer ID Application of your keychain | your own Mac                                              |
+| `bun run build:app --notarize <profile>` | the same, then notarized by Apple and stapled | everyone else                                             |
+| `bun run build:app --follow-main`        | your Developer ID, no timestamp               | your own Stripbay, [rebuilt at each merge](#from-the-app) |
 
 `<profile>` is a keychain profile of `xcrun notarytool store-credentials`. Both the app and its binary run under the
 hardened runtime, the binary with the JIT rights Bun needs.
@@ -291,9 +292,9 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
   the same page in your browser. The window loads the server, it carries no UI of its own, so a merged change of the
   UI reaches it like a tab.
 - From the sources, the app is built again when they change, and the one in the menu bar starts again by itself on the
-  new build, as soon as no page is left open in it (after Cmd-Q). The server keeps running meanwhile. The package
-  asks the binary inside it how to run the server (`stripbay serve --plan`), so it honors `STRIPBAY_HOME` and
-  `STRIPBAY_PORT` like the CLI.
+  new build, as soon as no page is left open in it (after Cmd-Q). The server keeps running meanwhile. So does a
+  package replaced by a new one. The package asks the binary inside it how to run the server
+  (`stripbay serve --plan`), so it honors `STRIPBAY_HOME` and `STRIPBAY_PORT` like the CLI.
 
 A Stripbay home other than `~/.stripbay` (a demo, a preview) keeps its own app inside the home, named after it, under an
 identifier of its own: `bun scripts/preview.ts <name>` prints the command that opens it.
@@ -328,6 +329,33 @@ origin/main moves ──▶ on main, clean, no local commits? ──no──▶ 
 - A server run from a linked worktree (an agent's) never follows main. `STRIPBAY_SELF_UPDATE=off` turns it off anywhere.
 - `GET /api/update` tells where the server stands, `POST /api/update` makes it look now.
 
+### From the app
+
+The owner of a clone can run Stripbay.app instead of the sources, the app everyone gets, to meet the bugs of the
+package first. It is built from the clone with `--follow-main` and follows its `origin/main` the same way, but each new
+commit gives a new app, in a few minutes:
+
+```
+origin/main moves ──▶ fast-forward ─▶ build:app --follow-main, aside ─▶ its binary starts on your data ─▶ swap ─▶ restart
+                                              └──────────────────────────────┴──▶ "Update failed: <why>"
+                                                                                  the app in service stays
+```
+
+- The commit in service is the one its binary was built from: `stripbay --version` names it, through the link to the
+  app. An app left off while its clone moved is rebuilt as it starts.
+- Signed with your Developer ID Application, so macOS keeps the permissions you gave it (microphone, folders) from one
+  build to the next. Never notarized nor timestamped: the build needs no network, and the app is never published.
+- Sparkle stays out of it: git updates it. The app embeds the path of the clone it follows.
+- The menu bar app starts again on the new one once its window is closed, the server right away.
+
+From the main clone, on main and clean, one command switches, after proving the other one starts. The app and its
+server stop for a few seconds, the agents keep running.
+
+| Command                           | Then                                                                                       |
+| --------------------------------- | ------------------------------------------------------------------------------------------ |
+| `bun scripts/run-from.ts app`     | `~/Applications/Stripbay.app` is the package, `~/.local/bin/stripbay` links into it        |
+| `bun scripts/run-from.ts sources` | the server runs the clone with bun and builds its own app, the link goes to `bin/stripbay` |
+
 ## Journal
 
 The Journal page, between Agents and Settings, lists live what the server does on its own and the problems it meets:
@@ -357,7 +385,7 @@ $STRIPBAY_HOME (default ~/.stripbay)
 ├── pins/<app>/<file>             copies of the artifacts pinned to the page of an app, under their own name
 ├── backups/stripbay-<date>.db    daily snapshots of stripbay.db, the 7 most recent
 ├── server.log                    output of the server started by Stripbay.app or `stripbay open`
-├── desktop-app.sha256            what the sources built Stripbay.app from, the app is in ~/Applications
+├── desktop-app.sha256            what the sources built Stripbay.app from (the app is in ~/Applications), none for a package
 ├── chat/                         where the agent of the chat runs: `session` names its conversation, `files/`
 │                                 holds what you attached to it
 └── .env                          the settings, set from the Settings page: `ANTHROPIC_API_KEY` for the quick add

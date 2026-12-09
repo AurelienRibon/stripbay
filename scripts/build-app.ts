@@ -9,7 +9,7 @@ import { BUNDLE_IDENTIFIER, PRODUCT_NAME } from '../src/desktop/product';
 import { ROOT } from '../src/server/spawn';
 import { plistXml, type PlistValue } from '../src/service/plist';
 import { mainWorktree } from '../src/update/checkout';
-import { run } from '../src/update/run';
+import { CommandError, run } from '../src/update/run';
 
 // Stripbay.app as people download it, for macOS on Apple Silicon: the app hosts the menu bar and the window, the
 // binary of Stripbay in its Contents/Helpers runs the server and the CLI, with the UI and the skill inside.
@@ -47,24 +47,29 @@ const { values } = parseArgs({
     'follow-main': { type: 'boolean' },
   },
 });
-if (values.adhoc && values.notarize) throw new Error('--adhoc and --notarize do not go together');
-// Rebuilt at each commit, it keeps the permissions macOS gave it only under the owner's certificate. It is never
-// published: Apple has nothing to check.
-if (values['follow-main'] && (values.adhoc || values.notarize)) {
-  throw new Error('--follow-main is signed with your Developer ID, and never notarized');
+await main().catch(failed);
+
+async function main(): Promise<void> {
+  if (values.adhoc && values.notarize) throw new Error('--adhoc and --notarize do not go together');
+  // Rebuilt at each commit, it keeps the permissions macOS gave it only under the owner's certificate. It is never
+  // published: Apple has nothing to check.
+  if (values['follow-main'] && (values.adhoc || values.notarize)) {
+    throw new Error('--follow-main is signed with your Developer ID, and never notarized');
+  }
+  const checkout = values['follow-main'] ? await followedCheckout(ROOT) : null;
+  const app = values.out ?? join(ROOT, 'build', `${PRODUCT_NAME}.app`);
+  const identity = values.adhoc ? null : DEVELOPER_ID;
+  const work = mkdtempSync(join(tmpdir(), 'stripbay-app-'));
+  try {
+    await buildApp(app, work, checkout);
+    await sign(app, identity, Boolean(values.notarize), work);
+    if (values.notarize) await notarize(app, values.notarize, work);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+  const signed = values.notarize ? 'notarized' : identity ? 'signed' : 'ad hoc';
+  console.log(`${app} (${await megabytes(app)} MB, ${signed})`);
 }
-const checkout = values['follow-main'] ? await followedCheckout(ROOT) : null;
-const app = values.out ?? join(ROOT, 'build', `${PRODUCT_NAME}.app`);
-const identity = values.adhoc ? null : DEVELOPER_ID;
-const work = mkdtempSync(join(tmpdir(), 'stripbay-app-'));
-try {
-  await buildApp(app, work, checkout);
-  await sign(app, identity, Boolean(values.notarize), work);
-  if (values.notarize) await notarize(app, values.notarize, work);
-} finally {
-  rmSync(work, { recursive: true, force: true });
-}
-console.log(`${app} (${await megabytes(app)} MB, ${values.notarize ? 'notarized' : identity ? 'signed' : 'ad hoc'})`);
 
 // The commit is read first: a checkout that moves during the build gives an app that names the older one, and is
 // rebuilt.
@@ -140,11 +145,14 @@ async function commitOf(root: string): Promise<{ commit: string; dirty: boolean 
   return { commit, dirty: changes !== '' };
 }
 
-// The app follows the checkout it is built from, which has to be the main one: an agent's worktree never follows
-// main.
+// The app follows the checkout it is built from: the main one (an agent's worktree never follows main), on main and
+// clean, as the self-update leaves it. The app then carries what main says, and nothing else.
 async function followedCheckout(root: string): Promise<string> {
   const checkout = await mainWorktree(root);
   if (!checkout) throw new Error(`--follow-main builds from the main checkout of Stripbay, not ${root}`);
+  const branch = (await run(['git', 'branch', '--show-current'], root)).trim();
+  if (branch !== 'main') throw new Error(`--follow-main builds from main, and ${root} is on ${branch || 'no branch'}`);
+  if ((await commitOf(root)).dirty) throw new Error(`--follow-main builds what main says: ${root} has changes`);
   return checkout;
 }
 
@@ -164,6 +172,13 @@ async function waited(command: string[]): Promise<string> {
   ]);
   if (code !== 0) throw new Error(`${command.slice(0, 3).join(' ')} failed:\n${stdout}${stderr}`);
   return stdout;
+}
+
+// The reason on the last line, where the self-update reads it, after all the failed command said.
+function failed(error: unknown): never {
+  if (error instanceof CommandError) console.error(error.output);
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
 }
 
 async function megabytes(app: string): Promise<number> {
