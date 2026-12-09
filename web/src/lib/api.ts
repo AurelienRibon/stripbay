@@ -43,6 +43,7 @@ import type {
   VoiceSettings,
   WaitingInput,
 } from '../../../src/core/types';
+import type { TintSettings } from '../../../src/core/tint-rules';
 import { ApiError } from './api-error';
 import { recordingName } from './dictation';
 
@@ -323,6 +324,14 @@ export function fetchTerminalSettings(): Promise<TerminalSettings> {
 
 export function updateTerminalSettings(patch: TerminalPatch): Promise<TerminalSettings> {
   return request('PATCH', '/api/settings/terminal', JSON.stringify(patch));
+}
+
+export function fetchTintSettings(): Promise<TintSettings> {
+  return request('GET', '/api/settings/tint');
+}
+
+export function updateTintSettings(settings: TintSettings): Promise<TintSettings> {
+  return request('PUT', '/api/settings/tint', JSON.stringify(settings));
 }
 
 export function fetchLoginSettings(): Promise<LoginSettings> {

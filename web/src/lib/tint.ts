@@ -1,38 +1,6 @@
-// The tint of Stripbay: the color of its sidebar, in oklch, where a lightness means the same for every hue. The dark
-// theme takes its darkest shades.
-export interface Tint {
-  hue: number; // 0 to 360
-  lightness: number; // 0 to 1
-  chroma: number; // 0 to MAX_CHROMA
-}
+import type { Tint } from '../../../src/core/tint-rules';
 
-export interface TintPreset {
-  key: string;
-  name: string;
-  tint: Tint;
-}
-
-export const MIN_LIGHTNESS = 0.14;
-export const MAX_LIGHTNESS = 0.985;
-export const MAX_CHROMA = 0.2;
-
-// The color of Stripbay, until another one is picked.
-export const DEFAULT_PRESET: TintPreset = {
-  key: 'petrol',
-  name: 'Petrol',
-  tint: { hue: 219, lightness: 0.3, chroma: 0.055 },
-};
-
-export const TINT_PRESETS: TintPreset[] = [
-  DEFAULT_PRESET,
-  { key: 'butter', name: 'Butter', tint: { hue: 96, lightness: 0.955, chroma: 0.065 } },
-  { key: 'forest', name: 'Forest', tint: { hue: 160, lightness: 0.3, chroma: 0.06 } },
-  { key: 'sage', name: 'Sage', tint: { hue: 150, lightness: 0.93, chroma: 0.04 } },
-  { key: 'lavender', name: 'Lavender', tint: { hue: 295, lightness: 0.93, chroma: 0.037 } },
-  { key: 'sky', name: 'Sky', tint: { hue: 240, lightness: 0.93, chroma: 0.037 } },
-  { key: 'peach', name: 'Peach', tint: { hue: 55, lightness: 0.93, chroma: 0.041 } },
-  { key: 'sunflower', name: 'Sunflower', tint: { hue: 96, lightness: 0.9, chroma: 0.15 } },
-];
+// The color math of the tint, in oklch.
 
 // The tint a screen can show: its chroma lowered until it fits sRGB, its hue and its lightness kept.
 export function fitTint(tint: Tint): Tint {

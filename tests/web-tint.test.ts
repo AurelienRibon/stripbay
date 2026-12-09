@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { DEFAULT_PRESET, fitTint, TINT_PRESETS, tintHex, tintIsDark } from '../web/src/lib/tint';
+import { DEFAULT_PRESET, TINT_PRESETS } from '../src/core/tint-rules';
+import { fitTint, tintHex, tintIsDark } from '../web/src/lib/tint';
 
 describe('the tint of the sidebar', () => {
   test('the color of Stripbay is the first preset', () => {

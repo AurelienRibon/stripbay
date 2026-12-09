@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { SlidersHorizontal } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { customTint, pickCustom, pickPreset, tint, tintPreset } from '../composables/tint';
+import { MAX_CHROMA, MAX_LIGHTNESS, MIN_LIGHTNESS, TINT_PRESETS, type Tint } from '../../../src/core/tint-rules';
+import { customTint, pickCustom, pickPreset, shownPreset, tint } from '../composables/tint';
 import { vTooltip } from '../composables/tooltip';
-import { MAX_CHROMA, MAX_LIGHTNESS, MIN_LIGHTNESS, TINT_PRESETS, tintHex, tintIsDark, type Tint } from '../lib/tint';
+import { tintHex, tintIsDark } from '../lib/tint';
 import SettingsSection from './SettingsSection.vue';
 
 // The color of the sidebar: a preset, or one of the owner's own, set with three sliders that show while it is the one
@@ -17,7 +18,7 @@ interface Slider {
   track: string; // the colors the slider goes through, the other two values kept
 }
 
-const own = computed(() => tintPreset.value === null);
+const own = computed(() => shownPreset.value === null);
 const ownSwatch = computed(() => (customTint.value ? swatch(customTint.value) : undefined));
 
 const sliders = computed((): Slider[] => {
@@ -79,7 +80,7 @@ function ramp(at: (ratio: number) => Tint): string {
         class="swatch"
         :style="swatch(preset.tint)"
         :aria-label="preset.name"
-        :aria-pressed="tintPreset === preset.key"
+        :aria-pressed="shownPreset === preset.key"
         v-tooltip="preset.name"
         @click="pickPreset(preset.key)"
       />

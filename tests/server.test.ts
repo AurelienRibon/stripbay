@@ -656,6 +656,25 @@ describe('HTTP API', () => {
     await api('PUT', '/api/settings/scheduled-agent', { model: 'claude-opus-5-5', effort: 'xhigh' });
   });
 
+  test('keeps the tint of the sidebar, a preset or a custom one, and refuses what is neither', async () => {
+    expect(await api('GET', '/api/settings/tint')).toEqual({ preset: 'petrol', custom: null });
+    const coral = { hue: 20, lightness: 0.62, chroma: 0.16 };
+    expect(await api('PUT', '/api/settings/tint', { preset: null, custom: coral })).toEqual({
+      preset: null,
+      custom: coral,
+    });
+    expect(await api('PUT', '/api/settings/tint', { preset: 'sage', custom: coral })).toEqual({
+      preset: 'sage',
+      custom: coral,
+    });
+    await expect(api('PUT', '/api/settings/tint', { preset: 'mauve', custom: null })).rejects.toThrow('not a preset');
+    await expect(api('PUT', '/api/settings/tint', { preset: null, custom: null })).rejects.toThrow('custom');
+    const black = { ...coral, lightness: 0 };
+    await expect(api('PUT', '/api/settings/tint', { preset: null, custom: black })).rejects.toThrow('out of range');
+    expect(await api('GET', '/api/settings/tint')).toEqual({ preset: 'sage', custom: coral });
+    await api('PUT', '/api/settings/tint', { preset: 'petrol', custom: null });
+  });
+
   test('serves the conversation of a session that worked on the ticket', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Talkative' });

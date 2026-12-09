@@ -1,29 +1,39 @@
-import { computed, ref, watchEffect } from 'vue';
-import { DEFAULT_PRESET, fitTint, TINT_PRESETS, tintHex, tintIsDark, type Tint } from '../lib/tint';
+import { computed, ref, watch, watchEffect } from 'vue';
+import {
+  DEFAULT_TINT_SETTINGS,
+  isTint,
+  shownTint,
+  tintPreset,
+  type Tint,
+  type TintKey,
+  type TintSettings,
+} from '../../../src/core/tint-rules';
+import { fetchTintSettings, updateTintSettings } from '../lib/api';
+import { fitTint, tintHex, tintIsDark } from '../lib/tint';
+import { revision } from './live';
+import { attempt } from './toast';
 
-// The tint picked in Settings, kept in this browser like the theme: a preset, or the one tint of the owner's own,
-// which stays his while a preset is shown.
-interface TintChoice {
-  preset: string | null; // the key of a preset, null for the custom tint
-  custom: Tint | null;
-}
+// The tint chosen in Settings, a setting of the server every page shares. The last one known is kept in the browser
+// too: the page opens in its color, before the server answers.
+const CACHE_KEY = 'stripbay-tint';
 
-const STORAGE_KEY = 'stripbay-tint';
+const settings = ref<TintSettings>(cachedSettings() ?? DEFAULT_TINT_SETTINGS);
+let unsaved: TintSettings | null = null; // the latest choice the server does not have yet
+let saving = false;
+let edits = 0;
 
-const choice = ref<TintChoice>(storedChoice());
-
-export const tintPreset = computed(() => choice.value.preset);
-export const customTint = computed(() => choice.value.custom);
-export const tint = computed(() => fitTint(chosenTint(choice.value)));
+export const shownPreset = computed(() => settings.value.preset);
+export const customTint = computed(() => settings.value.custom);
+export const tint = computed(() => fitTint(shownTint(settings.value)));
 export const darkSidebar = computed(() => tintIsDark(tint.value));
 
-export function pickPreset(key: string): void {
-  save({ ...choice.value, preset: key });
+export function pickPreset(key: TintKey): void {
+  void save({ ...settings.value, preset: key });
 }
 
 // Shows the custom tint. A new one replaces it; with none yet, it starts from the tint shown.
-export function pickCustom(custom: Tint = choice.value.custom ?? tint.value): void {
-  save({ preset: null, custom });
+export function pickCustom(custom: Tint = settings.value.custom ?? tint.value): void {
+  void save({ preset: null, custom });
 }
 
 // The tokens derive the sidebar and the dark theme from these three, see tokens.css. `stripbayTheme()` in the
@@ -35,6 +45,7 @@ export function applyTint(): void {
     style.setProperty('--tint-l', String(tint.value.lightness));
     style.setProperty('--tint-c', String(tint.value.chroma));
   });
+  watch(revision, () => void refresh(), { immediate: true });
   window.stripbayTheme = exportedTheme;
 }
 
@@ -42,6 +53,33 @@ declare global {
   interface Window {
     stripbayTheme?: () => string;
   }
+}
+
+// Shown at once, then saved. While a slider moves, one save runs at a time and the next one sends the latest choice.
+async function save(next: TintSettings): Promise<void> {
+  show(next);
+  edits++;
+  unsaved = next;
+  if (saving) return;
+  saving = true;
+  while (unsaved) {
+    const sending = unsaved;
+    unsaved = null;
+    await attempt(() => updateTintSettings(sending));
+  }
+  saving = false;
+}
+
+// Takes the settings of the server, changed from another page or not: never over a choice made meanwhile.
+async function refresh(): Promise<void> {
+  const asked = edits;
+  const fetched = await fetchTintSettings().catch(() => null);
+  if (fetched && !saving && asked === edits) show(fetched);
+}
+
+function show(next: TintSettings): void {
+  settings.value = next;
+  localStorage.setItem(CACHE_KEY, JSON.stringify(next));
 }
 
 function exportedTheme(): string {
@@ -54,34 +92,24 @@ function round(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-function chosenTint({ preset, custom }: TintChoice): Tint {
-  if (preset === null) return custom ?? DEFAULT_PRESET.tint;
-  return (TINT_PRESETS.find((candidate) => candidate.key === preset) ?? DEFAULT_PRESET).tint;
-}
-
-function save(next: TintChoice): void {
-  choice.value = next;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-}
-
-function storedChoice(): TintChoice {
-  const fallback = { preset: DEFAULT_PRESET.key, custom: null };
+function cachedSettings(): TintSettings | null {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-    if (!isRecord(stored)) return fallback;
-    const custom = parseTint(stored.custom);
-    const preset = typeof stored.preset === 'string' ? stored.preset : null;
-    return preset === null && !custom ? fallback : { preset, custom };
+    const cached: unknown = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
+    if (!isRecord(cached)) return null;
+    const custom = cachedTint(cached.custom);
+    const preset = tintPreset(typeof cached.preset === 'string' ? cached.preset : null)?.key ?? null;
+    return preset === null && !custom ? null : { preset, custom };
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-function parseTint(value: unknown): Tint | null {
+function cachedTint(value: unknown): Tint | null {
   if (!isRecord(value)) return null;
   const { hue, lightness, chroma } = value;
   if (typeof hue !== 'number' || typeof lightness !== 'number' || typeof chroma !== 'number') return null;
-  return { hue, lightness, chroma };
+  const cached = { hue, lightness, chroma };
+  return isTint(cached) ? cached : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
