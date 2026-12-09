@@ -1,4 +1,4 @@
-// A property list of macOS as XML: what launchd reads of a job, and macOS of an app.
+// A property list of macOS as XML: what macOS reads of an app.
 export type PlistValue = string | boolean | PlistValue[] | { [key: string]: PlistValue };
 
 export function plistXml(root: { [key: string]: PlistValue }): string {
