@@ -160,6 +160,11 @@ function holdPlace(el: Element): void {
   max-height: 50%;
 }
 
+/* Only the pins give way, never their title. */
+.railed .block-head {
+  flex: none;
+}
+
 .grid {
   position: relative;
   display: grid;
