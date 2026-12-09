@@ -1,21 +1,22 @@
 <script setup lang="ts">
-import { Github, RefreshCw } from 'lucide-vue-next';
+import { RefreshCw } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { UpdateStatus } from '../../../src/core/types';
 import { REPO_URL } from '../../../src/desktop/product';
 import BrandMark from '../components/BrandMark.vue';
 import RelTime from '../components/RelTime.vue';
 import { useResource } from '../composables/resource';
-import { vTooltip } from '../composables/tooltip';
 import { checkingUpdates, checkUpdates, updateStatus } from '../composables/updates';
 import { fetchAbout } from '../lib/api';
 import { appBridge } from '../lib/app-bridge';
+import OpenAtLogin from './OpenAtLogin.vue';
 import SettingsCard from './SettingsCard.vue';
+import SettingsSection from './SettingsSection.vue';
 
-// Which Stripbay runs, one fact per line, and its check for updates, done the way this install updates. Following
-// main, the server checks origin/main and the card shows the outcome. Sparkle runs in Stripbay.app: its window asks
-// the app, a browser cannot reach it and says where to find it. Nothing to check when nothing updates it. Next to it,
-// the repo on GitHub.
+// Which Stripbay runs, with the repo on GitHub, then its options: opening at login, and the check for updates, done
+// the way this install updates. Following main, the server checks origin/main and the card shows the outcome. Sparkle
+// runs in Stripbay.app: its window asks the app, a browser cannot reach it and says where to find it. Nothing to check
+// when nothing updates it.
 const about = useResource(fetchAbout);
 const bridge = appBridge();
 const toldWhere = ref(false); // Sparkle was asked for from a browser
@@ -36,7 +37,7 @@ function check(): void {
   else toldWhere.value = true;
 }
 
-const UPDATED_BY = { git: 'Follows main', sparkle: 'Updates with Sparkle', none: 'Updates off' };
+const UPDATED_BY = { git: 'Follows main.', sparkle: 'Stripbay.app updates itself with Sparkle.', none: 'Off.' };
 const STATES: Record<UpdateStatus['state'], { label: string; on: boolean }> = {
   current: { label: 'Up to date', on: true },
   updating: { label: 'Updating…', on: false },
@@ -46,49 +47,40 @@ const STATES: Record<UpdateStatus['state'], { label: string; on: boolean }> = {
 </script>
 
 <template>
-  <SettingsCard
-    :title="info ? `Stripbay ${info.version}` : 'Stripbay'"
-    :state="git ? STATES[git.state] : undefined"
-    large-icon
-  >
+  <SettingsCard :title="info ? `Stripbay ${info.version}` : 'Stripbay'" :state="git ? STATES[git.state] : undefined">
     <template #icon><BrandMark app /></template>
     <template #intro>
       <span v-if="!info" class="skeleton line" />
       <template v-else>
-        <span class="fact">{{ built }}</span>
-        <span v-if="git?.checkedAt" class="fact">Follows main, checked <RelTime :at="git.checkedAt" /></span>
-        <span v-else class="fact">{{ UPDATED_BY[info.updates ?? 'none'] }}</span>
+        {{ built }}, open source on <a :href="REPO_URL" target="_blank" rel="noopener">GitHub</a>.
       </template>
     </template>
-    <template #action>
-      <div class="actions">
-        <button v-if="info?.updates" type="button" class="btn btn-sm" :disabled="checkingUpdates" @click="check">
+
+    <OpenAtLogin />
+
+    <SettingsSection title="Updates">
+      <template #description>
+        <template v-if="git?.checkedAt">Follows main, checked <RelTime :at="git.checkedAt" />.</template>
+        <template v-else-if="info">{{ UPDATED_BY[info.updates ?? 'none'] }}</template>
+      </template>
+      <template v-if="info?.updates" #control>
+        <button type="button" class="btn btn-sm" :disabled="checkingUpdates" @click="check">
           <RefreshCw :class="{ turning: checkingUpdates }" />
           {{ checkingUpdates ? 'Checking…' : 'Check for updates' }}
         </button>
-        <a
-          class="btn btn-sm btn-icon"
-          :href="REPO_URL"
-          target="_blank"
-          rel="noopener"
-          aria-label="Stripbay on GitHub"
-          v-tooltip="'Stripbay on GitHub'"
-        >
-          <Github />
-        </a>
-      </div>
-    </template>
+      </template>
 
-    <div v-if="trouble" :class="['notice', trouble.tone]" role="status">
-      Stripbay stays on the previous version: {{ trouble.message }}.
-    </div>
-    <div v-else-if="git?.state === 'updating'" class="notice tone-blue" role="status">
-      Stripbay installs the latest version of main, and restarts on it if it has to.
-    </div>
-    <div v-else-if="toldWhere" class="notice tone-blue" role="status">
-      <strong>Check from the menu bar.</strong>
-      A browser cannot reach Sparkle: click Stripbay's icon in the menu bar, then Check for Updates…
-    </div>
+      <div v-if="trouble" :class="['notice', trouble.tone]" role="status">
+        Stripbay stays on the previous version: {{ trouble.message }}.
+      </div>
+      <div v-else-if="git?.state === 'updating'" class="notice tone-blue" role="status">
+        Stripbay installs the latest version of main, and restarts on it if it has to.
+      </div>
+      <div v-else-if="toldWhere" class="notice tone-blue" role="status">
+        <strong>Check from the menu bar.</strong>
+        A browser cannot reach Sparkle: click Stripbay's icon in the menu bar, then Check for Updates…
+      </div>
+    </SettingsSection>
   </SettingsCard>
 </template>
 
@@ -117,13 +109,8 @@ const STATES: Record<UpdateStatus['state'], { label: string; on: boolean }> = {
   font-weight: 600;
 }
 
-.fact {
-  display: block;
-}
-
-.actions {
-  display: flex;
-  gap: var(--s2);
+a {
+  color: var(--accent);
 }
 
 .turning {

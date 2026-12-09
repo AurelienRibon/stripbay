@@ -1,14 +1,17 @@
 <script setup lang="ts">
-// One part of a settings box: its title and what it does, then its controls. The parts of a box are split by a line
-// across the whole box.
+// One part of a settings box: its title and what it does, then its controls. A single control (a switch, a button)
+// takes the end of that line instead. The parts of a box are split by a line across the whole box.
 defineProps<{ title: string }>();
 </script>
 
 <template>
   <section class="section">
     <header>
-      <h3>{{ title }}</h3>
-      <p><slot name="description" /></p>
+      <div>
+        <h3>{{ title }}</h3>
+        <p><slot name="description" /></p>
+      </div>
+      <slot name="control" />
     </header>
     <slot />
   </section>
@@ -22,6 +25,13 @@ defineProps<{ title: string }>();
   margin-inline: calc(-1 * var(--s6));
   padding: var(--s5) var(--s6) 0;
   border-top: 1px solid var(--line);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
 }
 
 h3 {
