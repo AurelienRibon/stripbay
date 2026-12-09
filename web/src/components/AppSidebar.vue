@@ -74,6 +74,7 @@ const SHOWN = 'active scheme-page';
 
       <nav class="nav" aria-label="Main">
         <RouterLink to="/" class="item" :exact-active-class="SHOWN">
+          <span class="strip scheme-page" />
           <LayoutGrid class="item-icon" />
           <span class="item-name">Overview</span>
           <span v-if="totalNeedsYou" class="attention num" v-tooltip="`${totalNeedsYou} need you`">{{
@@ -81,10 +82,12 @@ const SHOWN = 'active scheme-page';
           }}</span>
         </RouterLink>
         <RouterLink to="/agents" class="item" :active-class="SHOWN">
+          <span class="strip scheme-page" />
           <Bot class="item-icon" />
           <span class="item-name">Agents</span>
         </RouterLink>
         <RouterLink to="/journal" class="item" :active-class="SHOWN">
+          <span class="strip scheme-page" />
           <ScrollText class="item-icon" />
           <span class="item-name">Journal</span>
         </RouterLink>
@@ -93,6 +96,7 @@ const SHOWN = 'active scheme-page';
           :class="['item', settingsCall && ['calling', `tone-${settingsCall.tone}`]]"
           :active-class="SHOWN"
         >
+          <span class="strip scheme-page" />
           <Settings class="item-icon" />
           <span class="item-name">Settings</span>
           <TriangleAlert v-if="settingsCall" class="warning" v-tooltip="settingsCall.line" />
@@ -112,6 +116,7 @@ const SHOWN = 'active scheme-page';
         <p v-else-if="noAppShown" class="hint">No apps yet.</p>
         <div v-for="app in visibleApps" :key="app.key" class="app-row">
           <RouterLink :to="`/a/${app.key}`" class="item" :class="{ [SHOWN]: app.key === litApp }" v-tooltip="app.name">
+            <span class="strip scheme-page" />
             <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
             <span class="item-name truncate">{{ app.name }}</span>
             <span v-if="app.counts.doing" class="marker doing" v-tooltip="`${app.counts.doing} in progress`" />
@@ -163,7 +168,7 @@ const SHOWN = 'active scheme-page';
    theme of the page. Its inks, its lines and its surfaces are mixed from its ink and its ground, and the warm tones
    deepened on a light ground, where the ones of the page would fade. */
 .sidebar {
-  --bleed: 8px;
+  --bleed: 12px;
   --ink-2: color-mix(in oklab, var(--ink) 82%, var(--chrome));
   --ink-3: color-mix(in oklab, var(--ink) 64%, var(--chrome));
   --ink-4: color-mix(in oklab, var(--ink) 42%, var(--chrome));
@@ -185,7 +190,7 @@ const SHOWN = 'active scheme-page';
 }
 
 /* Wider than the sidebar, over the margin of the page: the item of the page shown sticks out of the bay by
-   --strip-out, and --bleed more leaves room for its shadow. */
+   --strip-out, and --bleed more leaves room for its overshoot and its shadow. */
 .scroll {
   display: flex;
   flex-direction: column;
@@ -294,7 +299,12 @@ const SHOWN = 'active scheme-page';
   height: 14px;
 }
 
+/* The inks of an item shift as its strip passes under them: at once onto a strip unrolling, once it has rolled
+   back off them. Under the pointer, at once. */
 .item {
+  --ink-shift: 80ms linear 130ms;
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -303,25 +313,49 @@ const SHOWN = 'active scheme-page';
   border-radius: var(--radius-sm);
   color: var(--ink-2);
   font-weight: 500;
-  transition: background-color 150ms var(--ease-out);
+  transition:
+    color var(--ink-shift),
+    background-color 150ms var(--ease-out);
 }
 
-.item:hover,
+.item:not(.active):hover,
 .app-row:hover > .item:not(.active) {
+  --ink-shift: 0s;
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--ink);
 }
 
-/* The page shown: its strip is pulled out of the bay, over the edge of the page. What it holds stays in line with
-   the other items. */
 .item.active {
-  margin-right: calc(-1 * (var(--s3) + var(--strip-out)));
-  padding-right: calc(7px + var(--s3) + var(--strip-out));
-  padding-left: 7px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
+  --ink-shift: 100ms ease-out;
   color: var(--ink);
+}
+
+/* The strip of an item, under what it holds and in the colors of the page. The one of the page shown unrolls out of
+   the bay, over the edge of the page, overshoots and settles; the one it replaces rolls back in meanwhile. */
+.strip {
+  --unroll: 520ms
+    linear(0, 0.35 10%, 0.64 20%, 0.84 30%, 0.96 40%, 1.025 50%, 1.04 58%, 1.032 68%, 1.01 80%, 0.998 90%, 1);
+  --roll-back: 220ms cubic-bezier(0.55, 0, 0.8, 0.4);
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: 0;
+  border: 1px solid var(--chrome);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   box-shadow: var(--shadow-md);
+  opacity: 0;
+  transition:
+    width var(--roll-back),
+    opacity 60ms linear 160ms;
+}
+
+.active > .strip {
+  width: calc(100% + var(--s3) + var(--strip-out));
+  opacity: 1;
+  transition:
+    width var(--unroll),
+    opacity 60ms linear;
 }
 
 .item-icon {
@@ -348,7 +382,9 @@ const SHOWN = 'active scheme-page';
   color: var(--ink-3);
   font-size: var(--text-sm);
   text-align: right;
-  transition: opacity 120ms var(--ease-out);
+  transition:
+    opacity 120ms var(--ease-out),
+    color var(--ink-shift);
 }
 
 /* An app of the list: its link, and its Edit app button, shown in place of the count while the row is
@@ -460,5 +496,14 @@ const SHOWN = 'active scheme-page';
   color: var(--amber);
   font-size: var(--text-xs);
   font-weight: 500;
+}
+
+/* Without motion the strip moves at once (base.css), and the inks with it. */
+@media (prefers-reduced-motion: reduce) {
+  .item,
+  .count,
+  .strip {
+    transition-delay: 0s;
+  }
 }
 </style>
