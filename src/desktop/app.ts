@@ -1,22 +1,32 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { version } from '../../package.json';
 import { embeddedFiles } from '../binary/embedded';
 import { serverCommand, serverLog } from '../server/spawn';
-import { plistXml } from '../service/plist';
+import { plistXml, type PlistValue } from '../service/plist';
 import { run } from '../update/run';
+import { BUNDLE_IDENTIFIER, PRODUCT_NAME } from './product';
 
 // Stripbay.app: Stripbay in the menu bar, where it keeps its server running, in a window of its own on the UI of that
-// server, and the notifications of macOS under Stripbay's name and icon. Built again when its executable changes:
-// the binary carries it compiled, the sources compile it with the Xcode command line tools. The owner's Stripbay
-// installs it in ~/Applications, where Spotlight and Launchpad find it; another Stripbay home (a demo, a preview)
-// keeps its own inside the home, under an identifier of its own. macOS only lets an app it has indexed notify:
-// not under /tmp.
+// server, and the notifications of macOS under Stripbay's name and icon. It comes two ways:
+//
+//   a package      built once by scripts/build-app.ts and signed, the binary of Stripbay inside it. Running from
+//                  that binary, Stripbay uses the package where it is, and the app asks the binary how to run the
+//                  server.
+//   from sources   built by the server of a checkout, for that server, again when its sources change (Xcode command
+//                  line tools). The owner's Stripbay installs it in ~/Applications, where Spotlight and Launchpad
+//                  find it; another Stripbay home (a demo, a preview) keeps its own inside the home, under an
+//                  identifier of its own. macOS only lets an app it has indexed notify: not under /tmp.
 
 const SOURCES = ['main.swift', 'host.swift', 'server.swift', 'menubar.swift', 'window.swift', 'notifier.swift'].map(
   (file) => join(import.meta.dir, file),
 );
-const EXECUTABLE = 'Stripbay';
+const EXECUTABLE = PRODUCT_NAME;
+// In Contents/Resources: the disk of a Mac does not tell it from Contents/MacOS/Stripbay by case.
+export const PACKAGED_BINARY = 'stripbay';
+// The window's web inspector needs 13.3, the binary of Bun 13.0.
+const MINIMUM_MACOS = '13.3';
 const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
@@ -35,18 +45,25 @@ export interface HostedServer {
   log: string; // stdout and stderr
 }
 
-// Builds Stripbay.app when missing or stale, for the server on this port, and returns its executable. Throws when
-// it cannot be built.
+// How the app learns its server: the sources write it into the app with the file that tells what they built it
+// from, a package names the binary in its Contents/Resources, which says it on the machine it runs on.
+export type ServerSource = { server: HostedServer; stamp: string } | { binary: string };
+
+// Builds Stripbay.app from the sources when missing or stale, for the server on this port, and returns its
+// executable. A package is used as it is. Throws when it cannot be built.
 export async function installDesktopApp(home: string, port: number): Promise<string> {
   const place = appPlace(home);
-  const executable = join(place.bundle, 'Contents', 'MacOS', EXECUTABLE);
+  const executable = appExecutable(place.bundle);
+  if (packagedApp()) return executable;
   const stamp = appStamp(home);
-  const plist = infoPlist(place, hostedServer(home, port), stamp);
+  const plist = infoPlist(place, { server: hostedServer(home, port), stamp });
   const hash = sourceHash(plist);
   if (existsSync(executable) && readOrNull(stamp) === hash) return executable;
   rmSync(stamp, { force: true });
   await removeFormerApp(home);
-  await build(place.bundle, executable, plist);
+  await assembleApp(place.bundle, plist);
+  await run(['codesign', '--force', '--sign', '-', place.bundle], place.bundle);
+  await run([LSREGISTER, '-f', place.bundle], place.bundle);
   writeFileSync(stamp, hash);
   return executable;
 }
@@ -54,21 +71,37 @@ export async function installDesktopApp(home: string, port: number): Promise<str
 // The installed Stripbay.app of this home, for `stripbay open`. Null when it is not built.
 export function installedApp(home: string): string | null {
   const { bundle } = appPlace(home);
-  return existsSync(join(bundle, 'Contents', 'MacOS', EXECUTABLE)) ? bundle : null;
+  return existsSync(appExecutable(bundle)) ? bundle : null;
 }
 
 export function appPlace(home: string): AppPlace {
+  const packaged = packagedApp();
+  if (packaged) return { bundle: packaged, identifier: BUNDLE_IDENTIFIER, name: PRODUCT_NAME };
   if (home === join(homedir(), '.stripbay')) {
-    // The identifier macOS knows Stripbay's notifications by: the owner keeps his notification settings.
-    return {
-      bundle: join(homedir(), 'Applications', 'Stripbay.app'),
-      identifier: 'dev.stripbay.notifier',
-      name: 'Stripbay',
-    };
+    const bundle = join(homedir(), 'Applications', `${PRODUCT_NAME}.app`);
+    return { bundle, identifier: BUNDLE_IDENTIFIER, name: PRODUCT_NAME };
   }
   const suffix = new Bun.CryptoHasher('sha256').update(home).digest('hex').slice(0, 8);
-  const identifier = `dev.stripbay.notifier.${suffix}`;
-  return { bundle: join(home, 'Stripbay.app'), identifier, name: `Stripbay (${basename(home)})` };
+  const identifier = `${BUNDLE_IDENTIFIER}.${suffix}`;
+  return { bundle: join(home, `${PRODUCT_NAME}.app`), identifier, name: `${PRODUCT_NAME} (${basename(home)})` };
+}
+
+// The package this binary runs from. Null from the sources, and for a binary on its own.
+export function packagedApp(): string | null {
+  return embeddedFiles() ? packageOf(realpathSync(process.execPath)) : null;
+}
+
+// The .app a binary sits in as its Contents/Resources/stripbay, null when it sits anywhere else.
+export function packageOf(binary: string): string | null {
+  const resources = dirname(binary);
+  const contents = dirname(resources);
+  const bundle = dirname(contents);
+  const packaged =
+    basename(binary) === PACKAGED_BINARY &&
+    basename(resources) === 'Resources' &&
+    basename(contents) === 'Contents' &&
+    bundle.endsWith('.app');
+  return packaged ? bundle : null;
 }
 
 // What the app was built from, written once it is whole: a running app that reads another one starts again.
@@ -94,14 +127,13 @@ export function hostedServer(home: string, port: number): HostedServer {
   };
 }
 
-// The command that compiles the executable of Stripbay.app, here or for the binary to carry it.
-export function compileCommand(executable: string): string[] {
-  return ['swiftc', '-O', '-swift-version', '5', ...SOURCES, '-o', executable];
-}
-
 // What macOS reads of the app, and what the app reads of its server. A background app: it lives in the menu bar,
 // the notifier shows no Dock icon, and the window gives itself one while it is open.
-export function infoPlist(place: AppPlace, server: HostedServer, stamp: string): string {
+export function infoPlist(place: AppPlace, source: ServerSource): string {
+  const server: Record<string, PlistValue> =
+    'server' in source
+      ? { StripbayServer: { ...source.server }, StripbayAppStamp: source.stamp }
+      : { StripbayBinary: source.binary };
   return plistXml({
     CFBundleIdentifier: place.identifier,
     CFBundleName: place.name,
@@ -109,24 +141,55 @@ export function infoPlist(place: AppPlace, server: HostedServer, stamp: string):
     CFBundleExecutable: EXECUTABLE,
     CFBundleIconFile: 'AppIcon',
     CFBundlePackageType: 'APPL',
-    CFBundleShortVersionString: '1.0',
-    CFBundleVersion: '1',
+    CFBundleShortVersionString: version,
+    CFBundleVersion: buildNumber(version),
+    LSMinimumSystemVersion: MINIMUM_MACOS,
     NSMicrophoneUsageDescription: 'Stripbay listens to your voice while you dictate a ticket.',
-    StripbayServer: { ...server },
-    StripbayAppStamp: stamp,
+    ...server,
     LSUIElement: true,
   });
 }
 
-async function build(bundle: string, executable: string, plist: string): Promise<void> {
+// The bundle with its Info.plist, its executable compiled and its icon, not signed yet.
+export async function assembleApp(bundle: string, plist: string): Promise<void> {
   rmSync(bundle, { recursive: true, force: true });
   mkdirSync(join(bundle, 'Contents', 'MacOS'), { recursive: true });
   mkdirSync(join(bundle, 'Contents', 'Resources'), { recursive: true });
   writeFileSync(join(bundle, 'Contents', 'Info.plist'), plist);
-  await writeExecutable(executable, bundle);
+  const executable = appExecutable(bundle);
+  await run(compileCommand(executable), bundle);
   await run([executable, '--icon', join(bundle, 'Contents', 'Resources', 'AppIcon.icns')], bundle);
-  await run(['codesign', '--force', '--sign', '-', bundle], bundle);
-  await run([LSREGISTER, '-f', bundle], bundle);
+}
+
+// Without its window, and without taking the front: what opens it at login.
+export function openInMenuBar(bundle: string): string[] {
+  return ['/usr/bin/open', '-g', bundle, '--args', '--background'];
+}
+
+function appExecutable(bundle: string): string {
+  return join(bundle, 'Contents', 'MacOS', EXECUTABLE);
+}
+
+function compileCommand(executable: string): string[] {
+  return [
+    'swiftc',
+    '-O',
+    '-swift-version',
+    '5',
+    '-target',
+    `arm64-apple-macos${MINIMUM_MACOS}`,
+    ...SOURCES,
+    '-o',
+    executable,
+  ];
+}
+
+// CFBundleVersion, which macOS and the updates compare: an integer that only goes up with the version, as
+// major * 10000 + minor * 100 + patch.
+function buildNumber(version: string): string {
+  const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
+  if (minor >= 100 || patch >= 100) throw new Error(`Version ${version}: the build number needs minor and patch < 100`);
+  return String(major * 10_000 + minor * 100 + patch);
 }
 
 // A Stripbay.app left in <home>/notifier shares the identifier: a click on a notification could launch it.
@@ -138,20 +201,9 @@ async function removeFormerApp(home: string): Promise<void> {
   rmSync(former, { recursive: true, force: true });
 }
 
-async function writeExecutable(executable: string, bundle: string): Promise<void> {
-  const compiled = embeddedFiles()?.desktopApp;
-  if (compiled) {
-    await Bun.write(executable, Bun.file(compiled));
-    chmodSync(executable, 0o755);
-  } else {
-    await run(compileCommand(executable), bundle);
-  }
-}
-
 function sourceHash(plist: string): string {
-  const compiled = embeddedFiles()?.desktopApp;
   const hasher = new Bun.CryptoHasher('sha256');
-  for (const file of compiled ? [compiled] : SOURCES) hasher.update(readFileSync(file));
+  for (const file of SOURCES) hasher.update(readFileSync(file));
   return hasher.update(plist).digest('hex');
 }
 

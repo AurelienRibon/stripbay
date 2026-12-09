@@ -23,23 +23,53 @@ if let notice {
 NSApplication.shared.delegate = role
 NSApplication.shared.run()
 
-// What the server wrote into Info.plist when it built the app.
-struct Setup: Decodable {
+// The server the app hosts, and the file that tells what the sources built the app from: a running app that reads
+// another one starts again. A package has none, its binary is the one it was signed with.
+struct Setup {
   let server: ServerPlan
-  let stamp: String  // the file that tells what the app was built from
+  let stamp: String?
+}
+
+// What Info.plist says of the server: the sources write it there when they build the app, a package names its
+// binary, which says how to run the server on this machine.
+private struct Info: Decodable {
+  let server: ServerPlan?
+  let stamp: String?
+  let binary: String?  // in Contents/Resources
 
   enum CodingKeys: String, CodingKey {
     case server = "StripbayServer"
     case stamp = "StripbayAppStamp"
+    case binary = "StripbayBinary"
   }
 }
 
 func readSetup() -> Setup {
   let plist = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")
   do {
-    return try PropertyListDecoder().decode(Setup.self, from: Data(contentsOf: plist))
+    let info = try PropertyListDecoder().decode(Info.self, from: Data(contentsOf: plist))
+    if let server = info.server { return Setup(server: server, stamp: info.stamp) }
+    if let binary = info.binary { return Setup(server: try serverPlan(of: binary), stamp: nil) }
+    fail("\(plist.path) names neither its server nor its binary")
   } catch {
-    FileHandle.standardError.write(Data("Stripbay.app: \(plist.path) does not name its server: \(error)\n".utf8))
-    exit(1)
+    fail("\(plist.path) does not tell how to run its server: \(error)")
   }
+}
+
+// What `stripbay serve --plan` says: the server of the home and port this app runs with, its environment included.
+private func serverPlan(of binary: String) throws -> ServerPlan {
+  let process = Process()
+  process.executableURL = Bundle.main.resourceURL!.appendingPathComponent(binary)
+  process.arguments = ["serve", "--plan"]
+  let output = Pipe()
+  process.standardOutput = output
+  try process.run()
+  let plan = output.fileHandleForReading.readDataToEndOfFile()
+  process.waitUntilExit()
+  return try JSONDecoder().decode(ServerPlan.self, from: plan)
+}
+
+private func fail(_ why: String) -> Never {
+  FileHandle.standardError.write(Data("Stripbay.app: \(why)\n".utf8))
+  exit(1)
 }

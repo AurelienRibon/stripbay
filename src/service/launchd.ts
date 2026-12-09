@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { StripbayError } from '../core/errors';
@@ -14,6 +15,15 @@ export interface LoginAgent {
 
 export function loginAgentPlist(agent: LoginAgent): string {
   return plistXml({ Label: agent.label, ProgramArguments: agent.program, RunAtLoad: true });
+}
+
+// What the installed job runs, as its plist says: empty when it cannot be read, null when it is not installed.
+export function loginAgentProgram(label: string): string[] | null {
+  const path = plistPath(label);
+  if (!existsSync(path)) return null;
+  const read = ['/usr/bin/plutil', '-extract', 'ProgramArguments', 'json', '-o', '-', path];
+  const result = Bun.spawnSync(read, { stdout: 'pipe', stderr: 'ignore' });
+  return result.exitCode === 0 ? (JSON.parse(result.stdout.toString()) as string[]) : [];
 }
 
 export function plistPath(label: string): string {

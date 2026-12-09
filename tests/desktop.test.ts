@@ -2,7 +2,16 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { appPlace, appStamp, hostedServer, infoPlist, installDesktopApp, installedApp } from '../src/desktop/app';
+import { version } from '../package.json';
+import {
+  appPlace,
+  appStamp,
+  hostedServer,
+  infoPlist,
+  installDesktopApp,
+  installedApp,
+  packageOf,
+} from '../src/desktop/app';
 import { run } from '../src/update/run';
 import { tempDir } from './helpers';
 
@@ -11,10 +20,10 @@ const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
 describe('Stripbay.app', () => {
-  test("of the owner's Stripbay goes to ~/Applications, under the identifier his notifications know", () => {
+  test("of the owner's Stripbay goes to ~/Applications, under the identifier of the package", () => {
     expect(appPlace(join(homedir(), '.stripbay'))).toEqual({
       bundle: join(homedir(), 'Applications', 'Stripbay.app'),
-      identifier: 'dev.stripbay.notifier',
+      identifier: 'com.aurelienribon.stripbay',
       name: 'Stripbay',
     });
   });
@@ -24,7 +33,7 @@ describe('Stripbay.app', () => {
     const place = appPlace(home);
     expect(place.bundle).toBe(join(home, 'Stripbay.app'));
     expect(place.name).toBe('Stripbay (stripbay-preview-bay-7)');
-    expect(place.identifier).toMatch(/^dev\.stripbay\.notifier\.[0-9a-f]{8}$/);
+    expect(place.identifier).toMatch(/^com\.aurelienribon\.stripbay\.[0-9a-f]{8}$/);
     expect(appPlace(join(tempDir(), 'other')).identifier).not.toBe(place.identifier);
   });
 
@@ -36,8 +45,8 @@ describe('Stripbay.app', () => {
       environment: { STRIPBAY_HOME: '/data', STRIPBAY_PORT: '7900' },
       log: '/data/server.log',
     };
-    const place = { bundle: '/x/Stripbay.app', identifier: 'dev.stripbay.notifier', name: 'A & B' };
-    const plist = infoPlist(place, server, '/data/desktop-app.sha256');
+    const place = { bundle: '/x/Stripbay.app', identifier: 'com.aurelienribon.stripbay', name: 'A & B' };
+    const plist = infoPlist(place, { server, stamp: '/data/desktop-app.sha256' });
     expect(plist).toContain('<key>url</key>\n      <string>http://localhost:7900</string>');
     expect(plist).toContain('<array>\n        <string>/bin/bun</string>\n        <string>--no-env-file</string>');
     expect(plist).toContain('<key>STRIPBAY_PORT</key>\n        <string>7900</string>');
@@ -45,6 +54,26 @@ describe('Stripbay.app', () => {
     expect(plist).toContain('<string>A &amp; B</string>');
     expect(plist).toContain('<key>NSMicrophoneUsageDescription</key>');
     expect(plist).toContain('<key>LSUIElement</key>\n    <true/>');
+    expect(plist).not.toContain('StripbayBinary');
+  });
+
+  test('as a package, names the binary that tells how to run the server, and carries the version', () => {
+    const place = { bundle: '/Applications/Stripbay.app', identifier: 'com.aurelienribon.stripbay', name: 'Stripbay' };
+    const plist = infoPlist(place, { binary: 'stripbay' });
+    expect(plist).toContain('<key>StripbayBinary</key>\n    <string>stripbay</string>');
+    expect(plist).not.toContain('StripbayServer');
+    expect(plist).toContain(`<key>CFBundleShortVersionString</key>\n    <string>${version}</string>`);
+    const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
+    const build = String(major * 10_000 + minor * 100 + patch);
+    expect(plist).toContain(`<key>CFBundleVersion</key>\n    <string>${build}</string>`);
+  });
+
+  test('is the package a binary sits in as its Contents/Resources/stripbay, and nothing else', () => {
+    expect(packageOf('/Applications/Stripbay.app/Contents/Resources/stripbay')).toBe('/Applications/Stripbay.app');
+    expect(packageOf('/Users/me/.local/bin/stripbay')).toBeNull();
+    expect(packageOf('/Applications/Stripbay.app/Contents/MacOS/stripbay')).toBeNull();
+    expect(packageOf('/opt/Stripbay/Contents/Resources/stripbay')).toBeNull();
+    expect(packageOf('/Applications/Stripbay.app/Contents/Resources/other')).toBeNull();
   });
 
   test('hosts a server like the one that builds it: its home, its port, its stand-ins for the tools', () => {
