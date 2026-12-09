@@ -186,7 +186,7 @@ extension StripbayApp: UpdatesHost {
 
   // A background app is launched behind the app in front, and its plain activate() is turned down.
   func comeForward() {
-    NSApp.setActivationPolicy(.regular)
+    takePlaceInDock()
     NSApp.activate(ignoringOtherApps: true)
   }
 
