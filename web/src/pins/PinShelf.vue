@@ -16,8 +16,9 @@ import { appPins, namePin, removePin } from './pinning';
 import UnpinDialog from './UnpinDialog.vue';
 
 // The artifacts kept on the page of the app, the latest first: hidden while there are none. They open as in a
-// ticket, in overlays the address holds (?report=<pin id>, ?media=<pin id>).
-const props = defineProps<{ app: App }>();
+// ticket, in overlays the address holds (?report=<pin id>, ?media=<pin id>). Above the list, or at the top of the
+// column beside it (`railed`).
+const props = defineProps<{ app: App; railed?: boolean }>();
 
 const pins = appPins.use(() => props.app.key);
 holdPage(() => !pins.loading.value);
@@ -97,7 +98,7 @@ function holdPlace(el: Element): void {
 
 <template>
   <Transition :css="false" @enter="growIn" @leave="shrinkOut">
-    <section v-if="list.length" ref="shelf" class="shelf" :aria-labelledby="headId">
+    <section v-if="list.length" ref="shelf" :class="['shelf', { railed }]" :aria-labelledby="headId">
       <BlockHead :id="headId" :icon="PinIcon" :note="list.length">Pinned</BlockHead>
       <TransitionGroup tag="ul" name="pin" class="grid" @before-leave="holdPlace">
         <li v-for="pin in list" :key="pin.id">
@@ -151,6 +152,19 @@ function holdPlace(el: Element): void {
   overflow: hidden;
 }
 
+/* In the column, the pins take half its height at most and scroll past it: the last moves keep the rest. */
+.railed {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: 50%;
+}
+
+/* Only the pins give way, never their title. */
+.railed .block-head {
+  flex: none;
+}
+
 .grid {
   position: relative;
   display: grid;
@@ -164,6 +178,18 @@ function holdPlace(el: Element): void {
 .grid li {
   display: grid;
   min-width: 0;
+}
+
+/* Its padding leaves room for the shadows of the cards, which its scroll would clip. The pins that do not fit fade
+   out under the last one, in the space above the last moves. */
+.railed .grid {
+  min-height: 0;
+  margin: -4px -8px calc(-1 * var(--s6));
+  padding: 4px 8px var(--s6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s6)), transparent);
 }
 
 .pin-enter-active,

@@ -139,6 +139,7 @@ function describe(pin: Pin): string {
   font-weight: 500;
   line-height: 1.3;
   text-align: left;
+  text-wrap: pretty;
   overflow: hidden;
   overflow-wrap: anywhere;
   cursor: pointer;
