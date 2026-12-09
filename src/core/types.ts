@@ -61,7 +61,7 @@ export const AGENT_MODEL_NAMES: Record<AgentModel, string> = {
 export const AGENT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type AgentEffort = (typeof AGENT_EFFORTS)[number];
 
-// Body of POST /api/tickets/:id/agent.
+// The agent to start on a ticket: its model, and how hard it thinks.
 export interface AgentLaunch {
   model: AgentModel;
   effort: AgentEffort;

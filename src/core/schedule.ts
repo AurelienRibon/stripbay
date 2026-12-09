@@ -1,4 +1,3 @@
-import { readAgentSetting, writeAgentSetting, type AgentSetting } from './agent-setting';
 import type { Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { StripbayError } from './errors';
@@ -6,7 +5,7 @@ import { insertEvent } from './events';
 import { dropSchedule } from './pending-agent';
 import { formatStartAt } from './start-time';
 import { changeStatus, getTicket } from './tickets';
-import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket, type TicketSchedule } from './types';
+import { AGENT_MODEL_NAMES, type Ticket, type TicketSchedule } from './types';
 
 // A ticket may start at a set time: Stripbay launches its agent then, by itself, as the owner would from the ticket
 // (server/agents.ts). It is to do until then, and `stripbay next` leaves it. One that leaves todo before its time
@@ -43,21 +42,6 @@ export function scheduleLabel(ticket: Pick<Ticket, 'startAt' | 'pendingAgent'>):
   const { model, effort } = ticket.pendingAgent;
   return `${formatStartAt(ticket.startAt)}, ${AGENT_MODEL_NAMES[model]} at ${effort} effort`;
 }
-
-// The agent a ticket scheduled without one chosen starts with: the one set in Settings.
-export function scheduledAgent(home: string): AgentLaunch {
-  return readAgentSetting(home, SCHEDULED_AGENT);
-}
-
-export function setScheduledAgent(home: string, agent: AgentLaunch): AgentLaunch {
-  return writeAgentSetting(home, SCHEDULED_AGENT, agent);
-}
-
-const SCHEDULED_AGENT: AgentSetting = {
-  model: 'SCHEDULED_AGENT_MODEL',
-  effort: 'SCHEDULED_AGENT_EFFORT',
-  fallback: { model: 'claude-opus-5-5', effort: 'xhigh' },
-};
 
 // A ticket still to do, at a time to come.
 function checkSchedulable(ticket: Ticket, startAt: string): void {

@@ -285,7 +285,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     explainer: claudeExplainer(store.home),
     prHost: ghHost(),
     launcher: claudeLauncher(url),
-    chat: claudeChat(url),
+    chat: claudeChat(port),
     namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     sparkle: updatedBySparkle(),

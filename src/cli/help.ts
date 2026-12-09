@@ -1,4 +1,6 @@
 import { StripbayError } from '../core/errors';
+import { AGENT_EFFORTS } from '../core/types';
+import { MODEL_FAMILIES } from './agent-options';
 
 // The canonical documentation agents read: `stripbay help` prints everything, `stripbay help <command>` one entry.
 
@@ -53,9 +55,9 @@ Conventions
   Statuses: backlog todo doing blocked review done dropped.`;
 
 const START_AT_NOTES = [
-  'At --start-at, Stripbay launches an agent on the ticket by itself, as the owner would: the one set in Settings,',
-  'which the owner changes in the UI. The time is in the zone of this machine unless one follows it',
-  '(America/New_York, +01:00, UTC). Until then the ticket stays todo, and stripbay next leaves it.',
+  'At --start-at, Stripbay launches an agent on the ticket by itself, as stripbay launch would: --model and --effort',
+  'choose it, the agent set in Settings for what they leave out. The time is in the zone of this machine unless one',
+  'follows it (America/New_York, +01:00, UTC). Until then the ticket stays todo, and stripbay next leaves it.',
 ];
 
 const ENTRIES: HelpEntry[] = [
@@ -91,7 +93,8 @@ const ENTRIES: HelpEntry[] = [
     command: 'add',
     usage: [
       'stripbay add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [-s backlog|todo]',
-      '             [--body <md> | --body-file <path|->] [--tag <t>]... [--start-at "<YYYY-MM-DD HH:MM> [zone]"]',
+      '             [--body <md> | --body-file <path|->] [--tag <t>]...',
+      '             [--start-at "<YYYY-MM-DD HH:MM> [zone]" [--model <m>] [--effort <e>]]',
     ],
     about: 'Create a ticket. Defaults: feature, normal, todo (ideas go to backlog).',
     notes: [
@@ -286,13 +289,13 @@ const ENTRIES: HelpEntry[] = [
     command: 'edit',
     usage: [
       'stripbay edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
-      '           [--tag <t>]... [--branch <b>] [--start-at "<YYYY-MM-DD HH:MM> [zone]"|none]',
-      '           [--waiting "<reason>"|none]',
+      '           [--tag <t>]... [--branch <b>] [--waiting "<reason>"|none]',
+      '           [--start-at "<YYYY-MM-DD HH:MM> [zone]"|none [--model <m>] [--effort <e>]]',
     ],
     about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --tag or --branch.',
     notes: [
       ...START_AT_NOTES,
-      '--start-at none removes it, a new time keeps the agent.',
+      'A new time keeps the agent of the schedule, but for what --model and --effort change. --start-at none removes it.',
       "--waiting, for the owner only: a ticket in review or blocked waits on someone else (a colleague's review,",
       'an answer from outside), the reason in one short line. It keeps its status and stops calling for him until',
       '--waiting none, or until its status changes.',
@@ -312,6 +315,16 @@ const ENTRIES: HelpEntry[] = [
       'a ticket in review or done goes back to doing. A plain comment wakes nobody. Refused, with nothing written,',
       'when no agent may be woken: none worked on it, it is yours, it listens already (its claim passes on the',
       "owner's words only), it runs in a terminal or in the middle of a turn, or the server is down.",
+    ],
+  },
+  {
+    command: 'launch',
+    usage: [`stripbay launch <id> [--model ${MODEL_FAMILIES.join('|')}] [--effort ${AGENT_EFFORTS.join('|')}]`],
+    about: 'Start an agent on the ticket now, in the background, as the owner does from its page.',
+    notes: [
+      'The agent set in Settings for what --model and --effort leave out: the owner changes it in the UI. On a ticket',
+      'still to do, or whose agent is gone. The Stripbay server starts it: refused when it does not answer. From a',
+      'session, the timeline of the ticket says you launched it.',
     ],
   },
   {
