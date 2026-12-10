@@ -1,7 +1,8 @@
 import { REPO_URL } from '../desktop/product';
 
 // The notes of a version: its section of CHANGELOG.md, written by hand in the pull request that bumps package.json.
-// They go on its GitHub release, and into the window Sparkle shows before it installs the version.
+// They go on its GitHub release, and into the window Sparkle shows before it installs the version. GitHub breaks the
+// line at each newline of a release: Prettier keeps CHANGELOG.md to one line per paragraph and item (.prettierrc).
 
 export const CHANGELOG = 'CHANGELOG.md';
 
