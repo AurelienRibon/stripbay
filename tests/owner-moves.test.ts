@@ -51,7 +51,7 @@ describe("the owner's moves on an app", () => {
     ]);
   });
 
-  test('are his latest gesture on each ticket, the last one first, with where the ticket stands now', () => {
+  test('are his gestures, the last one first, with where the ticket stands now', () => {
     const store = testStore();
     const [first, second] = [inReview(store, 'First', 90), inReview(store, 'Second', 80)];
     ago(store, 30, () => addEntry(store, first, { kind: 'comment', title: 'One thing' }, USER));
@@ -61,8 +61,30 @@ describe("the owner's moves on an app", () => {
     expect(brief(listOwnerMoves(store, 'storm', 10))).toEqual([
       ['approved', first, 'done', ''],
       ['approved', second, 'doing', ''],
+      ['commented', first, 'done', 'One thing'],
     ]);
     expect(brief(listOwnerMoves(store, 'storm', 1))).toEqual([['approved', first, 'done', '']]);
+  });
+
+  test('keep what he did on a ticket before approving it', () => {
+    const store = testStore();
+    const id = open(store, 'Chart', 90);
+    insertEvent(store, id, { kind: 'system', title: 'Agent launched: Opus 5.5, high effort' }, USER, at(90));
+    ago(store, 60, () => {
+      claimTicket(store, id, AGENT, NO_LIVE);
+      addEntry(store, id, { kind: 'summary', title: 'Fixed' }, AGENT);
+    });
+    ago(store, 40, () => {
+      addEntry(store, id, { kind: 'comment', title: 'Go A' }, USER);
+      updateTicket(store, id, { status: 'doing' }, USER);
+    });
+    ago(store, 20, () => addEntry(store, id, { kind: 'summary', title: 'Fixed for A' }, AGENT));
+    ago(store, 10, () => updateTicket(store, id, { status: 'done' }, USER));
+    expect(brief(listOwnerMoves(store, 'storm', 10))).toEqual([
+      ['approved', id, 'done', ''],
+      ['sent back', id, 'done', 'Go A'],
+      ['launched', id, 'done', ''],
+    ]);
   });
 
   test('read his events no further than the moves asked for need, as often as asked', () => {
@@ -80,18 +102,15 @@ describe("the owner's moves on an app", () => {
     expect(listOwnerMoves(store, 'storm', 10).map((move) => move.ticketId)).toEqual(ids.toReversed());
   });
 
-  test('read as many of his events as it takes, a ticket he wrote on at length included', () => {
+  test('read as many of his events as it takes, past many that are no move', () => {
     const store = testStore();
     const old = open(store, 'Old', 600);
     ago(store, 500, () => addEntry(store, old, { kind: 'comment', title: 'Long ago' }, USER));
-    const chatty = open(store, 'Chatty', 400);
+    const tagged = open(store, 'Tagged', 400);
     for (let minutes = 300; minutes > 0; minutes -= 0.5) {
-      ago(store, minutes, () => addEntry(store, chatty, { kind: 'comment', title: `Note ${minutes}` }, USER));
+      insertEvent(store, tagged, { kind: 'system', title: 'Tags: +ui' }, USER, at(minutes));
     }
-    expect(brief(listOwnerMoves(store, 'storm', 10))).toEqual([
-      ['commented', chatty, 'todo', 'Note 0.5'],
-      ['commented', old, 'todo', 'Long ago'],
-    ]);
+    expect(brief(listOwnerMoves(store, 'storm', 10))).toEqual([['commented', old, 'todo', 'Long ago']]);
   });
 
   test('name what he did with the status: approved, approved and sent back, answered, dropped, or moved', () => {
@@ -149,6 +168,7 @@ describe("the owner's moves on an app", () => {
       ['scheduled', scheduled, `${formatStartAt(startAt)}: Opus 5.5, high effort`, ''],
       ['handled', asked, 'Delete the bucket', 'Done, it is gone'],
       ['took back', taken, '', ''],
+      ['waiting', taken, '', ''],
       ['waiting', waiting, 'The review of a colleague', ''],
     ]);
     expect(listOwnerMoves(store, 'pitch', 10)).toEqual([]);
@@ -191,7 +211,10 @@ describe("the owner's moves on an app", () => {
       updateTicket(store, id, { status: 'done' }, USER);
       return lastEventIds(store, 1);
     });
-    expect(listOwnerMoves(store, 'storm', 10)).toMatchObject([{ kind: 'approved', words: '', eventId: status }]);
+    expect(listOwnerMoves(store, 'storm', 10)).toMatchObject([
+      { kind: 'approved', words: '', eventId: status },
+      { kind: 'commented', words: 'A note for later' },
+    ]);
   });
 
   test('cut long words short, on one line', () => {

@@ -9,7 +9,7 @@ import { guarded, json, type ServerContext } from './http';
 type AppMovesRequest = BunRequest<'/api/apps/:key/moves'>;
 
 const HEARTBEAT_MS = 20_000;
-const MOVES_LISTED = 40; // tickets: more than the page of an app shows without scrolling far
+const MOVES_LISTED = 40; // gestures: more than the page of an app shows without scrolling far
 
 export function feedRoutes(ctx: ServerContext) {
   return {

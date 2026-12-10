@@ -10,7 +10,7 @@ import MoveRow from './MoveRow.vue';
 import { appMoves } from './rail';
 
 // The column on the right of an app's list: its pins, then what the owner last did on its tickets, a row per
-// ticket, the last one first, day by day. Its size depends on the window only and it scrolls on its own: nothing in
+// gesture, the last one first, day by day. Its size depends on the window only and it scrolls on its own: nothing in
 // it ever moves the list, or the page.
 const props = defineProps<{ app: App }>();
 
@@ -49,7 +49,7 @@ function byDay(moves: OwnerMove[], at: number): Day[] {
         <section v-for="day in days" :key="day.label" class="day">
           <h3 class="day-label">{{ day.label }}</h3>
           <TransitionGroup name="move" tag="div" class="rows">
-            <MoveRow v-for="move in day.moves" :key="move.ticketId" :move="move" :today="day.today" />
+            <MoveRow v-for="move in day.moves" :key="move.eventId ?? move.ticketId" :move="move" :today="day.today" />
           </TransitionGroup>
         </section>
       </div>

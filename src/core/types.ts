@@ -771,7 +771,7 @@ export type OwnerMoveKind =
   | 'moved'
   | 'deleted';
 
-// The last thing the owner did on a ticket: one gesture, whatever the events it wrote.
+// One thing the owner did on a ticket: one gesture, whatever the events it wrote.
 export interface OwnerMove {
   kind: OwnerMoveKind;
   ticketId: string;
