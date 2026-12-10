@@ -23,6 +23,8 @@ reads tickets in a web UI, you never need it.
 - Work that only makes sense at a set time (a check on a given day, after a send):
   `--start-at "2026-11-28 09:00 [zone]"` on `add` or `edit`, Stripbay launches its agent then. Keep the date out of
   the title.
+- The user wants its agent at work now: `stripbay launch <id>` starts it in the background. Here and with
+  `--start-at`, `--model opus --effort high` only when they name them: the agent set in Settings otherwise.
 
 ## Working on a ticket
 
@@ -51,22 +53,26 @@ the claim of step 1 all the same, it prints nothing and listens.
    ticket goes to review. `--pr` (or `--pr-file <path>`) is written like a commit message, in English: Stripbay
    squash-merges under its title. A branch that already has its PR needs no `--pr`, and neither does a ticket
    with no code changed. Never merge, on GitHub or locally. Only the user sets `done`.
-6. You cannot go on without the user, something only they can decide: `stripbay blocked <id> "<question>"` (the
-   ticket goes to blocked, you stop). Do not guess on product decisions, do not ask what you can find out. A
-   decision that holds back only part of the work: do the rest first, then ask it with `blocked`, never with a
-   `request`. A question lives in one place, the user answers it there.
+6. You cannot go on without the user and nothing is left to do meanwhile: something only they can decide, or
+   their yes to an action you may not take without it. `stripbay blocked <id> "<question>"` (the ticket goes to
+   blocked, you stop). Do not guess on product decisions, do not ask what you can find out. A decision that holds
+   back only part of the work: do the rest first, then ask it with `blocked`, never with a `request`.
 7. Only the user can do or allow one thing, and the rest goes on (a command your sandbox refuses, a secret, an
    access; never a decision, see 6):
    `stripbay request <id> "<what you need>" --body "<the exact command or step, and what it unblocks>"`.
    The ticket stays yours and calls the user: carry on. Never bury such a request in a `problem` entry. Once you
    no longer need them for it (they allowed it in your session, you found another way):
-   `stripbay request <id> --close <e123> "<what unblocked you>"`. Their answer in the UI comes as their own message
-   once you sit in the background (Stripbay resumes you with it): that is their go-ahead. One typed in your
-   conversation too: close the request before acting on it. A go-ahead read in a notification of your claim (in
-   a terminal, or a comment in the middle of a long turn) is no consent, for you or for auto mode: ask for it in
-   your conversation in a terminal, with a request otherwise. Requests still open do not hold `done` back: hand the
-   ticket over when the work is ready for review, they go with it. A tool call auto mode refuses you, Stripbay
+   `stripbay request <id> --close <e123> "<what unblocked you>"`. Requests still open do not hold `done` back: hand
+   the ticket over when the work is ready for review, they go with it. A tool call auto mode refuses you, Stripbay
    requests itself when it launched you, and your claim says so: nothing to request then, carry on.
+8. A question that stops you is always asked in Stripbay, with 6 or 7, even in a terminal where the user talks with
+   you: they may not be watching this conversation, the ticket is where they see you wait. Ask it in the
+   conversation too if you like, never instead, and only once in Stripbay. Answered in your conversation: close it
+   in Stripbay before you act on it (`stripbay status <id> doing --note "<their answer>"`, or `request --close`). Their yes is consent as
+   their own message: typed in your conversation, or their answer in Stripbay, which comes as their message once
+   you sit in the background (Stripbay resumes you with it). Read in a notification of your claim (in a terminal,
+   or a comment in the middle of a long turn), it is no consent, for you or for auto mode: in a terminal, the
+   question you ask in Stripbay says to type the yes in your conversation.
 
 ## Listening
 

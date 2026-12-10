@@ -61,7 +61,7 @@ export const AGENT_MODEL_NAMES: Record<AgentModel, string> = {
 export const AGENT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type AgentEffort = (typeof AGENT_EFFORTS)[number];
 
-// Body of POST /api/tickets/:id/agent.
+// The agent to start on a ticket: its model, and how hard it thinks.
 export interface AgentLaunch {
   model: AgentModel;
   effort: AgentEffort;
@@ -666,6 +666,20 @@ export interface TerminalSettings {
 // Body of PATCH /api/settings/terminal.
 export interface TerminalPatch {
   chosen: TerminalApp;
+}
+
+// Whether Stripbay.app opens at login, as the app tells it.
+// approval: macOS waits for the owner to allow it, in System Settings → General → Login Items.
+export type LoginState = 'on' | 'approval' | 'off';
+
+// The Open at login switch of the Settings page (GET /api/settings/login).
+export interface LoginSettings {
+  state: LoginState | null; // null when this machine has no Stripbay.app, or one built before it could tell
+}
+
+// Body of PATCH /api/settings/login.
+export interface LoginPatch {
+  on: boolean;
 }
 
 // What Stripbay runs, as the Settings page tells it (GET /api/about), and how it is kept up to date. git: the server

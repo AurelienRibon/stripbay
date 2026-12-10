@@ -1,19 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import { updateApp } from '../src/core/apps';
 import { claimTicket, findNext } from '../src/core/claim';
+import { cliAgent, setCliAgent } from '../src/core/cli-agent';
 import { USER } from '../src/core/context';
 import { nowIso, openStore } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { startListening } from '../src/core/listeners';
 import { launchAgent } from '../src/core/launch';
 import { dueAgents, failPendingAgent, nextStartAt } from '../src/core/pending-agent';
-import {
-  scheduledAgent,
-  scheduleLabel,
-  scheduleTicket,
-  setScheduledAgent,
-  unscheduleTicket,
-} from '../src/core/schedule';
+import { scheduleLabel, scheduleTicket, unscheduleTicket } from '../src/core/schedule';
 import { formatStartAt, parseStartAt } from '../src/core/start-time';
 import { finishRewrite } from '../src/core/rewrite';
 import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
@@ -117,9 +112,9 @@ describe('schedule', () => {
 
   test('takes the agent set in Settings, Opus 5.5 at xhigh effort until one is', () => {
     const home = tempDir();
-    expect(scheduledAgent(home)).toEqual(OPUS);
-    expect(setScheduledAgent(home, SONNET)).toEqual(SONNET);
-    expect(scheduledAgent(home)).toEqual(SONNET);
+    expect(cliAgent(home)).toEqual(OPUS);
+    expect(setCliAgent(home, SONNET)).toEqual(SONNET);
+    expect(cliAgent(home)).toEqual(SONNET);
   });
 });
 

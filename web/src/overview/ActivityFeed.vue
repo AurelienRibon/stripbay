@@ -37,7 +37,7 @@ const days = computed(() => {
           </span>
           <span class="ticket">
             <AppDot :color="appsByKey.get(item.app)?.color ?? 'transparent'" :size="6" />
-            <span class="num">{{ item.ticketId }}</span>
+            <span class="callsign">{{ item.ticketId }}</span>
             <span class="truncate">{{ item.ticketTitle }}</span>
           </span>
         </span>
@@ -112,7 +112,7 @@ const days = computed(() => {
   font-size: var(--text-xs);
 }
 
-.ticket .num {
+.ticket .callsign {
   flex: none;
   font-weight: 500;
 }

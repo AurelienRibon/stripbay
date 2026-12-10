@@ -78,7 +78,8 @@ function onKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     const step = event.key === 'ArrowDown' ? 1 : -1;
     active.value = (active.value + step + results.value.length) % Math.max(results.value.length, 1);
-  } else if (event.key === 'Enter') {
+  } else if (event.key === 'Enter' && query.value.trim() && !event.isComposing) {
+    event.preventDefault(); // macOS beeps at a key the page left
     void openActive();
   } else if (event.key === 'Escape') {
     event.preventDefault();
@@ -140,7 +141,7 @@ function rank(tickets: TicketSummary[], text: string): TicketSummary[] {
       @click="openTicket(ticket)"
     >
       <StatusIcon :status="ticket.status" />
-      <span class="id num">{{ ticket.id }}</span>
+      <span class="id callsign">{{ ticket.id }}</span>
       <span :class="['title', 'truncate', { closed: CLOSED.has(ticket.status) }]">{{ ticket.title }}</span>
       <span v-if="appsByKey.get(ticket.app)" class="app">
         <AppDot :color="appsByKey.get(ticket.app)?.color ?? ''" :size="7" />
@@ -242,7 +243,6 @@ kbd {
 .id {
   flex: none;
   color: var(--ink-3);
-  font-size: var(--text-sm);
   font-weight: 500;
 }
 

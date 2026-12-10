@@ -14,7 +14,7 @@ describe.concurrent('CLI', () => {
     const env = { TZ: 'Europe/Paris' };
     const run = (args: string[]) => runCli(home, args, { env });
     await run(['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM']);
-    writeFileSync(join(home, '.env'), 'SCHEDULED_AGENT_MODEL=claude-sonnet-5-5\nSCHEDULED_AGENT_EFFORT=high\n');
+    writeFileSync(join(home, '.env'), 'CLI_AGENT_MODEL=claude-sonnet-5-5\nCLI_AGENT_EFFORT=high\n');
 
     const added = await run([
       'add',
@@ -40,6 +40,21 @@ describe.concurrent('CLI', () => {
     expect(moved.stdout.split('\n')[1]).toBe(
       'Its agent starts 2099-12-02 09:30 Europe/Paris, Sonnet 5.5 at high effort',
     );
+    const fable = await run(['edit', 'STORM-1', '--start-at', '2099-12-02 10:00', '--model', 'fable']);
+    expect(fable.stdout.split('\n')[1]).toBe(
+      'Its agent starts 2099-12-02 10:00 Europe/Paris, Fable 5.2 at high effort',
+    );
+    const kept = await run(['edit', 'STORM-1', '--start-at', '2099-12-03 10:00', '--effort', 'max']);
+    expect(kept.stdout.split('\n')[1]).toBe('Its agent starts 2099-12-03 10:00 Europe/Paris, Fable 5.2 at max effort');
+    const timeless =
+      'stripbay: --model and --effort go with --start-at "<time>": to start the agent now, stripbay launch <id>\n';
+    expect((await run(['edit', 'STORM-1', '--model', 'haiku'])).stderr).toBe(timeless);
+    expect((await run(['edit', 'STORM-1', '--start-at', 'none', '--effort', 'low'])).stderr).toBe(timeless);
+    expect((await run(['add', 'storm', 'Not scheduled', '--model', 'opus'])).stderr).toBe(timeless);
+    expect(
+      (await run(['edit', 'STORM-1', '--title', 'Renamed', '--start-at', '2099-12-04 10:00', '--model', 'gpt'])).stderr,
+    ).toBe('stripbay: Invalid model "gpt", expected one of: haiku, sonnet, opus, fable\n');
+    expect((await run(['show', 'STORM-1'])).stdout).toContain('Check the T+1 decoding');
     expect((await run(['edit', 'STORM-1', '--start-at', 'none'])).stdout).toContain(
       'STORM-1 starts no agent by itself anymore',
     );
@@ -47,6 +62,21 @@ describe.concurrent('CLI', () => {
       'stripbay: 2020-01-01 09:00 Europe/Paris is past\n',
     );
     expect((await run(['list', 'storm'])).stdout).not.toContain('Too late');
+    expect((await run(['list', 'storm'])).stdout).not.toContain('Not scheduled');
+  });
+
+  test('launch checks the agent it asks for, and says when the server is not there to start it', async () => {
+    const home = tempDir();
+    const run = (args: string[]) => runCli(home, args, { env: { STRIPBAY_PORT: '9' } });
+    await run(['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM']);
+    await run(['add', 'storm', 'For an agent']);
+    expect((await run(['launch', 'STORM-1', '--effort', 'huge'])).stderr).toBe(
+      'stripbay: Invalid effort "huge", expected one of: low, medium, high, xhigh, max\n',
+    );
+    expect((await run(['launch', 'STORM-1', '--model', 'claude-haiku-5-5'])).stderr).toBe(
+      'stripbay: The Stripbay server, which launches agents, does not answer on 9\n',
+    );
+    expect((await run(['launch', 'STORM-2'])).stderr).toBe('stripbay: Ticket STORM-2 not found\n');
   });
 
   test('runs the agent workflow with compact text output', async () => {

@@ -82,7 +82,7 @@ watch(
         <p v-if="otherTickets(pr).length" class="shared">
           Also for
           <template v-for="(id, index) in otherTickets(pr)" :key="id">
-            <RouterLink :to="`/t/${id}`" class="num other">{{ id }}</RouterLink>{{
+            <RouterLink :to="`/t/${id}`" class="callsign other">{{ id }}</RouterLink>{{
               index < otherTickets(pr).length - 1 ? ', ' : ''
             }}
           </template>

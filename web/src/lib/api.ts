@@ -18,6 +18,8 @@ import type {
   AnthropicSettings,
   JournalPage,
   LiveSession,
+  LoginPatch,
+  LoginSettings,
   NewApp,
   NewTicket,
   OwnerMove,
@@ -41,6 +43,7 @@ import type {
   VoiceSettings,
   WaitingInput,
 } from '../../../src/core/types';
+import type { TintSettings } from '../../../src/core/tint-rules';
 import { ApiError } from './api-error';
 import { recordingName } from './dictation';
 
@@ -131,13 +134,13 @@ export function unscheduleTicket(id: string): Promise<TicketDetail> {
   return request('DELETE', `${ticketPath(id)}/schedule`);
 }
 
-// The agent a ticket scheduled from the CLI starts with, chosen in Settings.
-export function fetchScheduledAgent(): Promise<AgentLaunch> {
-  return request('GET', '/api/settings/scheduled-agent');
+// The agent the CLI launches or schedules on a ticket when it names none, chosen in Settings.
+export function fetchCliAgent(): Promise<AgentLaunch> {
+  return request('GET', '/api/settings/cli-agent');
 }
 
-export function updateScheduledAgent(agent: AgentLaunch): Promise<AgentLaunch> {
-  return request('PUT', '/api/settings/scheduled-agent', JSON.stringify(agent));
+export function updateCliAgent(agent: AgentLaunch): Promise<AgentLaunch> {
+  return request('PUT', '/api/settings/cli-agent', JSON.stringify(agent));
 }
 
 // The setups one click away on the launcher, chosen in Settings.
@@ -321,6 +324,22 @@ export function fetchTerminalSettings(): Promise<TerminalSettings> {
 
 export function updateTerminalSettings(patch: TerminalPatch): Promise<TerminalSettings> {
   return request('PATCH', '/api/settings/terminal', JSON.stringify(patch));
+}
+
+export function fetchTintSettings(): Promise<TintSettings> {
+  return request('GET', '/api/settings/tint');
+}
+
+export function updateTintSettings(settings: TintSettings): Promise<TintSettings> {
+  return request('PUT', '/api/settings/tint', JSON.stringify(settings));
+}
+
+export function fetchLoginSettings(): Promise<LoginSettings> {
+  return request('GET', '/api/settings/login');
+}
+
+export function updateLoginSettings(patch: LoginPatch): Promise<LoginSettings> {
+  return request('PATCH', '/api/settings/login', JSON.stringify(patch));
 }
 
 // The server has the chosen model write the recording down: a long dictation takes longer than other requests.

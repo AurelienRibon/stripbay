@@ -115,13 +115,14 @@ build from a worktree of the commit ─▶ sign (Developer ID) ─▶ disk image
 | `stripbay status <id> <status> [--note]`                           | Set the status                                          |
 | `stripbay edit <id> [--title] [--body] [-t] [-p] [--tag]...`       | Edit fields, `--start-at <time>\|none` too              |
 | `stripbay comment <id> "<text>"`                                   | Comment on the timeline                                 |
+| `stripbay launch <id> [--model] [--effort]`                        | Start an agent on the ticket now                        |
 | `stripbay pin <id> <artifact>...`                                  | Keep artifacts of a ticket on the page of its app       |
 | `stripbay rm <id> --yes`                                           | Delete a ticket and its artifacts                       |
 | `stripbay serve [--port n]`                                        | Run the web UI and API (port 7878 or `$STRIPBAY_PORT`)  |
 | `stripbay open [<id>\|<app>]`                                      | Open the UI in Stripbay.app, starting the server if off |
 | `stripbay shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser           |
 | `stripbay clip <url> <out.gif> [--selector <s>] [--schemes both]`  | Film the animations of a web page into a looping GIF    |
-| `stripbay service install\|uninstall\|status [--label <l>]`        | Open Stripbay.app at login, in the menu bar (opt-in)    |
+| `stripbay service install\|uninstall\|status`                      | Open Stripbay.app at login, in the menu bar (opt-in)    |
 | `stripbay doctor [--json]`                                         | Check what Stripbay needs, each problem with its fix    |
 
 `stripbay clip` freezes the animations of the page (CSS animations and transitions, Web Animations) and plays them
@@ -299,9 +300,10 @@ back needs one, Cancel and close takes it as the reason.
 
 ## Keep the UI up
 
-On macOS, Stripbay.app lives in the menu bar and keeps the server running (below). `stripbay service install` opens it at
-login, in the menu bar only (`~/Library/LaunchAgents/dev.stripbay.app.plist`). `stripbay service status` tells whether it
-is installed, running and answering, `stripbay service uninstall` removes it.
+On macOS, Stripbay.app lives in the menu bar and keeps the server running (below). `stripbay service install`, or the
+Open at login switch in Settings, opens it at login, in the menu bar only: it adds itself to Login Items, under its name
+and icon. `stripbay service status` tells whether it opens at login, runs and answers, `stripbay service uninstall`
+removes it.
 
 On macOS the server posts a notification when an agent asks a question, makes a request, hands a ticket over for review or
 answers on a ticket you approved, so the tab does not have to be watched. A ticket of a private app is named by its id only. `STRIPBAY_NOTIFY=off` turns it off.
@@ -316,7 +318,7 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
 
 ```
  launched from Spotlight, the Dock, stripbay open ──▶ menu bar icon + server + window
- launched at login (stripbay service install)     ──▶ menu bar icon + server
+ opened at login (Settings, service install)      ──▶ menu bar icon + server
  Cmd-Q, or Quit on the Dock icon                  ──▶ the window and its Dock icon go, the rest stays
  Quit Stripbay and Its Server, in the menu bar    ──▶ everything stops
 ```
@@ -437,7 +439,7 @@ $STRIPBAY_HOME (default ~/.stripbay)
 │                                 holds what you attached to it
 └── .env                          the settings, set from the Settings page: `ANTHROPIC_API_KEY` for the quick add
                                   rewrite, `MISTRAL_API_KEY`, `OPENAI_API_KEY` and `TRANSCRIBE_MODEL` for dictation,
-                                  `SCHEDULED_AGENT_MODEL` and `SCHEDULED_AGENT_EFFORT` for scheduled tickets,
+                                  `CLI_AGENT_MODEL` and `CLI_AGENT_EFFORT` for the agents the CLI starts,
                                   `CHAT_AGENT_MODEL` and `CHAT_AGENT_EFFORT` for the chat
 ```
 
@@ -507,12 +509,16 @@ your Claude login, never on an API key, and outlives the server. The ticket goes
 once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
 again. `$STRIPBAY_CLAUDE` overrides the `claude` binary.
 
+`stripbay launch <id>` does the same from the CLI, for the chat or a session: the server starts the agent and the
+command says so, or why not. `--model opus --effort high` choose it, the agent set in Settings for what they leave out
+(Opus 5.5 at xhigh effort until another is). Launched by a session, the timeline of the ticket names it.
+
 A ticket may start at a set time: a check that only makes sense on a given day, a send planned Monday 18:00 ET.
 The clock next to Launch agent picks a time for the agent set on the card, and Stripbay launches it then, by itself,
 as above: the timeline says "Agent launched by its schedule". Until then the card shows when and with what, to
 change, remove or launch now, and the row of the ticket its time. `stripbay add|edit --start-at "2026-11-30 18:00
 America/New_York"` schedules from the CLI (the zone of the machine without one, `--start-at none` removes it), with
-the agent chosen in Settings, Opus 5.5 at xhigh effort until another is.
+the agent of `stripbay launch`: `--model` and `--effort`, the one set in Settings for what they leave out.
 
 - The server reads the clock at least every 30 seconds (a Mac asleep stops its timers). A time passed while it was
   down starts the ticket as it comes back, and the timeline says it was late.

@@ -44,6 +44,7 @@ import { explainDeniedCalls } from './explain';
 import { feedRoutes } from './feed';
 import { anthropicRoutes } from './anthropic';
 import { journalRoutes, watchJournal } from './journal';
+import { loginRoutes } from './login';
 import { loopBoard } from './loops';
 import { artifactRoutes, serveStatic } from './files';
 import { hookRoutes } from './hooks';
@@ -59,6 +60,7 @@ import { watchWorking } from './working';
 import { rewriteNewTickets } from './rewrite';
 import { TIDY_EVERY_MS, tidyFinishedWork } from './tidy';
 import { terminalRoutes } from './terminal';
+import { tintRoutes } from './tint';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 import { USAGE_EVERY_MS, usageRoutes, usageState, watchUsage } from './usage';
@@ -169,6 +171,8 @@ export function startServer(options: ServerOptions): RunningServer {
       ...anthropicRoutes(ctx),
       ...voiceRoutes(ctx),
       ...terminalRoutes(ctx),
+      ...tintRoutes(ctx),
+      ...loginRoutes(ctx),
       ...feedRoutes(ctx),
       ...journalRoutes(ctx),
       ...usageRoutes(ctx),
@@ -281,7 +285,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     explainer: claudeExplainer(store.home),
     prHost: ghHost(),
     launcher: claudeLauncher(url),
-    chat: claudeChat(url),
+    chat: claudeChat(port),
     namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     sparkle: updatedBySparkle(),

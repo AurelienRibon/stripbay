@@ -8,6 +8,7 @@ import { claim, next } from './claim';
 import { journal } from './stripbay-journal';
 import { edit, move, rm, status } from './edit';
 import { helpText } from './help';
+import { launch } from './launch';
 import { blocked, comment, done, log, request } from './journal';
 import { list } from './list';
 import { pin } from './pin';
@@ -36,6 +37,7 @@ const COMMANDS = new Map<string, Command>([
   ['status', status],
   ['edit', edit],
   ['comment', comment],
+  ['launch', launch],
   ['pin', pin],
   ['move', move],
   ['rm', rm],

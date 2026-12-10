@@ -36,7 +36,7 @@ final class StripbayWindow: NSObject, NSWindowDelegate {
       web.load(URLRequest(url: pages.server))
     }
     isOpen = true
-    NSApp.setActivationPolicy(.regular)
+    takePlaceInDock()
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }

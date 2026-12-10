@@ -99,7 +99,7 @@ function staying(box: HTMLElement): number {
                 <Info v-else />
               </span>
               <span :key="toast.message" class="text">
-                <strong v-if="toast.ticketId" class="ticket">{{ toast.ticketId }}</strong>
+                <strong v-if="toast.ticketId" class="ticket callsign">{{ toast.ticketId }}</strong>
                 {{ toast.message }}
               </span>
               <ChevronRight v-if="toast.to" class="go" />

@@ -1,4 +1,6 @@
 import { StripbayError } from '../core/errors';
+import { AGENT_EFFORTS } from '../core/types';
+import { MODEL_FAMILIES } from './agent-options';
 
 // The canonical documentation agents read: `stripbay help` prints everything, `stripbay help <command>` one entry.
 
@@ -19,8 +21,9 @@ Agent workflow
   stripbay log STORM-12 progress "Reproduced on iPhone 13" --attach shot.png::"before the fix"
   stripbay log STORM-12 decision "Keep the v1 endpoint" --body "Two clients still call it."
   stripbay blocked STORM-12 "Drop Safari 15 support?"
-                                      a decision only the owner makes, once the work that does not need it is
-                                      done: the ticket is blocked until he answers
+                                      a decision only the owner makes, or his yes to an action, once the work
+                                      that does not need it is done: the ticket is blocked until he answers.
+                                      Even in a terminal: he may not be watching it
   stripbay request STORM-12 "Delete the old bucket by hand" --body "My sandbox refuses: s5cmd rm 's3://tmp/old/*'"
                                       only the owner can do or allow one thing (never a decision), and the rest
                                       goes on: he is called, the ticket stays yours
@@ -52,9 +55,9 @@ Conventions
   Statuses: backlog todo doing blocked review done dropped.`;
 
 const START_AT_NOTES = [
-  'At --start-at, Stripbay launches an agent on the ticket by itself, as the owner would: the one set in Settings,',
-  'which the owner changes in the UI. The time is in the zone of this machine unless one follows it',
-  '(America/New_York, +01:00, UTC). Until then the ticket stays todo, and stripbay next leaves it.',
+  'At --start-at, Stripbay launches an agent on the ticket by itself, as stripbay launch would: --model and --effort',
+  'choose it, the agent set in Settings for what they leave out. The time is in the zone of this machine unless one',
+  'follows it (America/New_York, +01:00, UTC). Until then the ticket stays todo, and stripbay next leaves it.',
 ];
 
 const ENTRIES: HelpEntry[] = [
@@ -90,7 +93,8 @@ const ENTRIES: HelpEntry[] = [
     command: 'add',
     usage: [
       'stripbay add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [-s backlog|todo]',
-      '             [--body <md> | --body-file <path|->] [--tag <t>]... [--start-at "<YYYY-MM-DD HH:MM> [zone]"]',
+      '             [--body <md> | --body-file <path|->] [--tag <t>]...',
+      '             [--start-at "<YYYY-MM-DD HH:MM> [zone]" [--model <m>] [--effort <e>]]',
     ],
     about: 'Create a ticket. Defaults: feature, normal, todo (ideas go to backlog).',
     notes: [
@@ -197,6 +201,12 @@ const ENTRIES: HelpEntry[] = [
       'and the ticket is yours again, in doing.',
       'A decision only he makes (product, scope, a choice between options) is asked here, never with stripbay',
       'request: he answers it in one place. Work left that does not depend on the answer: do it first, then ask.',
+      'An authorization that holds back all the work left counts too: his yes to an action you may not take',
+      'without it.',
+      'Asked here even in a terminal where he talks with you: he may not be watching it, the ticket is where he',
+      'sees you wait. Answered in your session: stripbay status <id> doing --note "<his answer>", before you act on',
+      'it. In a terminal, a yes read in your stripbay claim is no consent: the question asks him to type it in your',
+      'session.',
       'A request of yours still open that the question asks again: close it.',
     ],
   },
@@ -210,7 +220,9 @@ const ENTRIES: HelpEntry[] = [
     notes: [
       'A command your sandbox refuses, a secret, an access: the body gives the exact command or step, and what it',
       'unblocks. The ticket keeps its status and stays yours, and shows a raised hand until the request is handled.',
+      'Made here even in a terminal where he talks with you: he may not be watching it.',
       'Never a decision or a question, even one that holds back only part of the work: that is stripbay blocked.',
+      'Nor what holds back all the work left: you have nothing to go on with, that is stripbay blocked too.',
       'The owner handles it from the UI: his words come as his own message once your turn is over (Stripbay resumes',
       'you with them), his go-ahead. In a terminal your stripbay claim tells you, which is none: ask for it in your',
       'session. Or he lets you do it from your session: then close it yourself with --close and its id, as stripbay',
@@ -277,13 +289,13 @@ const ENTRIES: HelpEntry[] = [
     command: 'edit',
     usage: [
       'stripbay edit <id> [--title <t>] [--body <md> | --body-file <path|->] [-t <type>] [-p <priority>]',
-      '           [--tag <t>]... [--branch <b>] [--start-at "<YYYY-MM-DD HH:MM> [zone]"|none]',
-      '           [--waiting "<reason>"|none]',
+      '           [--tag <t>]... [--branch <b>] [--waiting "<reason>"|none]',
+      '           [--start-at "<YYYY-MM-DD HH:MM> [zone]"|none [--model <m>] [--effort <e>]]',
     ],
     about: 'Edit ticket fields. --tag replaces the tag list; an empty value clears --tag or --branch.',
     notes: [
       ...START_AT_NOTES,
-      '--start-at none removes it, a new time keeps the agent.',
+      'A new time keeps the agent of the schedule, but for what --model and --effort change. --start-at none removes it.',
       "--waiting, for the owner only: a ticket in review or blocked waits on someone else (a colleague's review,",
       'an answer from outside), the reason in one short line. It keeps its status and stops calling for him until',
       '--waiting none, or until its status changes.',
@@ -303,6 +315,16 @@ const ENTRIES: HelpEntry[] = [
       'a ticket in review or done goes back to doing. A plain comment wakes nobody. Refused, with nothing written,',
       'when no agent may be woken: none worked on it, it is yours, it listens already (its claim passes on the',
       "owner's words only), it runs in a terminal or in the middle of a turn, or the server is down.",
+    ],
+  },
+  {
+    command: 'launch',
+    usage: [`stripbay launch <id> [--model ${MODEL_FAMILIES.join('|')}] [--effort ${AGENT_EFFORTS.join('|')}]`],
+    about: 'Start an agent on the ticket now, in the background, as the owner does from its page.',
+    notes: [
+      'The agent set in Settings for what --model and --effort leave out: the owner changes it in the UI. On a ticket',
+      'still to do, or whose agent is gone. The Stripbay server starts it: refused when it does not answer. From a',
+      'session, the timeline of the ticket says you launched it.',
     ],
   },
   {
@@ -365,12 +387,12 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'service',
-    usage: ['stripbay service install|uninstall|status [--label <label>]'],
+    usage: ['stripbay service install|uninstall|status'],
     about: 'Open Stripbay.app at login, in the menu bar, where it keeps the server running (macOS, opt-in).',
     notes: [
-      'install writes ~/Library/LaunchAgents/<label>.plist (default dev.stripbay.app), which launchd reads at the',
-      'next login, and opens Stripbay.app in the menu bar now. The app starts the server when none answers, and',
-      'again if it is gone; quitting it from the menu bar stops the server.',
+      'install has Stripbay.app add itself to Login Items, under its name, as the switch in Settings does, and opens',
+      'it in the menu bar now. The app starts the server when none answers, and again if it is gone; quitting it',
+      'from the menu bar stops the server.',
     ],
   },
   {

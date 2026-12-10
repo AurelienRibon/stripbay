@@ -40,7 +40,7 @@ const now = computed(() => {
       </span>
       <span class="ticket">
         <StatusIcon v-if="now" :status="now" :size="12" v-tooltip="`${STATUS_META[now].label} now`" />
-        <span class="num">{{ move.ticketId }}</span>
+        <span class="callsign">{{ move.ticketId }}</span>
         <span class="truncate">{{ move.ticketTitle }}</span>
       </span>
     </span>
@@ -110,7 +110,7 @@ a.move:hover {
   font-size: var(--text-xs);
 }
 
-.ticket .num {
+.ticket .callsign {
   flex: none;
   font-weight: 500;
 }

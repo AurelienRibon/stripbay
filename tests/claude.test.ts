@@ -13,6 +13,7 @@ import { linkScript, tempDir, until } from './helpers';
 
 const SESSION = 'ab12cd34-0000-4000-8000-000000000000';
 const SERVER = 'http://127.0.0.1:7878';
+const CHAT_PORT = 7879; // the server the chat runs under: its `stripbay launch` reaches that one
 const AGENTS = [
   { sessionId: 'an-interactive-session', cwd: tmpdir() },
   { id: 'ab12cd34', sessionId: SESSION, cwd: tmpdir() },
@@ -180,7 +181,7 @@ const CHAT_CLAUDE = `#!/bin/sh
 dir="\${0%/*}"
 printf '%s\n' "$*" > "$dir/args"
 pwd -P > "$dir/cwd"
-echo "home=$STRIPBAY_HOME owner=$STRIPBAY_FOR_OWNER key=$ANTHROPIC_API_KEY" > "$dir/env"
+echo "home=$STRIPBAY_HOME port=$STRIPBAY_PORT owner=$STRIPBAY_FOR_OWNER key=$ANTHROPIC_API_KEY" > "$dir/env"
 cat > "$dir/stdin"
 cat "$dir/output"
 THEN
@@ -207,7 +208,7 @@ describe('claude chat', () => {
     );
     const asked = turnRequest(false);
     const steps: ChatStep[] = [];
-    const turn = claudeChat(SERVER).turn(asked, (step) => steps.push(step));
+    const turn = claudeChat(CHAT_PORT).turn(asked, (step) => steps.push(step));
     expect(await turn.over).toBeNull();
     expect(steps).toMatchObject([{ type: 'entry', entry: { kind: 'reply', text: 'Done' } }]);
 
@@ -216,28 +217,28 @@ describe('claude chat', () => {
       '-p --output-format stream-json --verbose --include-partial-messages --model claude-sonnet-5-5 ' +
         '--effort medium --permission-mode auto --permission-prompts none --append-system-prompt You are the assistant',
     );
-    expect(args).toContain(`curl -s -X POST ${SERVER}/api/tickets/<id>/agent`);
+    expect(args).toContain('Launch an agent on a ticket now: `stripbay launch <id>`');
     expect(args).toEndWith(
       `--name Stripbay chat --session-id ${SESSION} --disallowedTools AskUserQuestion ScheduleWakeup Workflow ` +
         'ReportFindings SendFeedback PushNotification\n',
     );
     expect(readFileSync(join(dir, 'stdin'), 'utf8')).toBe('schedule this ticket');
     expect(readFileSync(join(dir, 'cwd'), 'utf8').trim()).toBe(asked.cwd);
-    expect(readFileSync(join(dir, 'env'), 'utf8').trim()).toBe(`home=${asked.home} owner=1 key=`);
+    expect(readFileSync(join(dir, 'env'), 'utf8').trim()).toBe(`home=${asked.home} port=${CHAT_PORT} owner=1 key=`);
   });
 
   test('continues the session once it had a turn', async () => {
     const dir = chatClaude('');
-    await claudeChat(SERVER).turn(turnRequest(true), () => {}).over;
+    await claudeChat(CHAT_PORT).turn(turnRequest(true), () => {}).over;
     expect(readFileSync(join(dir, 'args'), 'utf8')).toContain(`--resume ${SESSION} --disallowedTools`);
   });
 
   test('tells what made the turn fail, and nothing of a turn the owner stopped', async () => {
     chatClaude(record({ type: 'result', subtype: 'success', is_error: true, result: 'API Error: 529 Overloaded' }));
-    expect(await claudeChat(SERVER).turn(turnRequest(true), () => {}).over).toBe('API Error: 529 Overloaded');
+    expect(await claudeChat(CHAT_PORT).turn(turnRequest(true), () => {}).over).toBe('API Error: 529 Overloaded');
 
     chatClaude('', 'echo "No conversation found with session ID" >&2; exit 1');
-    expect(await claudeChat(SERVER).turn(turnRequest(true), () => {}).over).toBe(
+    expect(await claudeChat(CHAT_PORT).turn(turnRequest(true), () => {}).over).toBe(
       'No conversation found with session ID',
     );
 
@@ -246,7 +247,7 @@ describe('claude chat', () => {
       record({ type: 'stream_event', event: { type: 'content_block_start', content_block: { type: 'text' } } }),
       'exec sleep 30',
     );
-    const turn = claudeChat(SERVER).turn(turnRequest(true), (step) => steps.push(step));
+    const turn = claudeChat(CHAT_PORT).turn(turnRequest(true), (step) => steps.push(step));
     await until(() => steps.length === 1);
     turn.stop();
     expect(await turn.over).toBeNull();

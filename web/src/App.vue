@@ -21,6 +21,7 @@ const route = useRoute();
 const router = useRouter();
 const newTicket = useNewTicket();
 const chatDock = ref<InstanceType<typeof ChatDock>>();
+const leaveTicket = useLeaveTicket();
 
 watchEffect(() => (document.title = documentTitle.value));
 
@@ -31,7 +32,7 @@ useShortcuts({
   askAgent: () => void chatDock.value?.ask(),
   closeChat: () => chatDock.value?.dismiss() ?? false,
   goOverview: () => void router.push('/'),
-  back: useLeaveTicket(),
+  back,
 });
 
 // The app the user is looking at: the app page, or the app of the open ticket (by id prefix).
@@ -39,6 +40,13 @@ function currentAppKey(): string | null {
   if (route.name === 'app') return String(route.params.appKey);
   if (route.name === 'ticket') return visibleAppOfTicketId(String(route.params.ticketId))?.key ?? null;
   return null;
+}
+
+// Leaves the open ticket. Says whether there was one.
+function back(): boolean {
+  if (route.name !== 'ticket') return false;
+  void leaveTicket();
+  return true;
 }
 </script>
 

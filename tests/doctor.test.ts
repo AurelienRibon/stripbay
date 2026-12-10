@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { CLAUDE_MINIMUM, problemsLine, problemsOf } from '../src/core/doctor';
 import { listJournal } from '../src/core/stripbay-journal';
@@ -7,10 +7,8 @@ import type { DoctorCheck, DoctorCheckId, DoctorReport, JournalPage } from '../s
 import { environmentDoctor } from '../src/doctor/checks';
 import type { ChangeHub } from '../src/server/changes';
 import { doctorState, watchDoctor } from '../src/server/doctor';
-import { openInMenuBar } from '../src/desktop/app';
 import { startServer } from '../src/server/main';
-import { LOGIN_LABEL, loginAgentPlist } from '../src/service/launchd';
-import { fakeGh, linkScript, runCli, tempDir, testStore, until } from './helpers';
+import { fakeGh, fakeStripbayApp, linkScript, runCli, tempDir, testStore, until } from './helpers';
 
 const SKILL = join(import.meta.dir, '../skill/SKILL.md');
 const LOGGED_IN = JSON.stringify({
@@ -200,25 +198,44 @@ describe('where Stripbay.app puts things', () => {
     expect(outside?.fix).toContain('export PATH="$HOME/.local/bin:$PATH"');
   });
 
-  test('start at login: off, then on, then opening an app that moved away', async () => {
-    const env = { ...cliEnv(`${CLAUDE_MINIMUM} (Claude)`), HOME: machine };
-    expect(checksOf(await doctorOf(env), 'service')[0]).toMatchObject({ state: 'info' });
-    const app = join(machine, 'Applications/Stripbay.app');
-    const plist = join(machine, 'Library/LaunchAgents', `${LOGIN_LABEL}.plist`);
-    mkdirSync(app, { recursive: true });
-    mkdirSync(dirname(plist), { recursive: true });
-    writeFileSync(plist, loginAgentPlist({ label: LOGIN_LABEL, program: openInMenuBar(app) }));
-    expect(checksOf(await doctorOf(env), 'service')[0]).toMatchObject({ state: 'ok' });
-    rmSync(app, { recursive: true });
-    expect(checksOf(await doctorOf(env), 'service')[0]).toMatchObject({
-      state: 'warning',
-      message: 'opens ~/Applications/Stripbay.app at login, which is gone',
+  async function doctorOf(env: Record<string, string>): Promise<DoctorReport> {
+    return JSON.parse((await runCli(home, ['doctor', '--json'], { env })).stdout);
+  }
+});
+
+// Stripbay.app of the home tells whether it opens at login: a fake one answers here.
+describe('start at login', () => {
+  test('as Stripbay.app tells it: off without it, on, waiting for approval, failing, or built before it could tell', async () => {
+    fakeClaude(`${CLAUDE_MINIMUM} (Claude Code)`, LOGGED_IN);
+    expect(await serviceCheckOf(home)).toMatchObject({
+      state: 'info',
+      message: 'the server does not start at login',
       fix: 'stripbay service install',
+    });
+    fakeStripbayApp(home, 'echo on');
+    expect(await serviceCheckOf(home)).toMatchObject({
+      state: 'ok',
+      message: 'Stripbay.app starts the server at login',
+    });
+    fakeStripbayApp(home, 'echo approval');
+    expect(await serviceCheckOf(home)).toMatchObject({
+      state: 'warning',
+      fix: 'open x-apple.systempreferences:com.apple.LoginItems-Settings.extension',
+    });
+    fakeStripbayApp(home, 'echo Operation not permitted >&2; exit 1');
+    expect(await serviceCheckOf(home)).toMatchObject({
+      state: 'warning',
+      message: 'Stripbay.app could not tell whether it opens at login: Operation not permitted',
+    });
+    fakeStripbayApp(home, 'echo on', false);
+    expect(await serviceCheckOf(home)).toMatchObject({
+      state: 'info',
+      message: 'Stripbay.app cannot tell, it is built from older sources',
     });
   });
 
-  async function doctorOf(env: Record<string, string>): Promise<DoctorReport> {
-    return JSON.parse((await runCli(home, ['doctor', '--json'], { env })).stdout);
+  async function serviceCheckOf(home: string): Promise<DoctorCheck | undefined> {
+    return checksOf(await environmentDoctor(home)(), 'service')[0];
   }
 });
 

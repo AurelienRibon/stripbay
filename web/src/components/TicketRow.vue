@@ -110,7 +110,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
     @focusin="measure"
   >
     <PriorityMenu class="control" :priority="ticket.priority" @select="setPriority" />
-    <span class="id num">{{ ticket.id }}</span>
+    <span class="id callsign">{{ ticket.id }}</span>
     <StatusMenu class="control" :status="ticket.status" @select="setStatus" />
     <TypeIcon :type="ticket.type" class="type" />
 
@@ -255,7 +255,6 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 
 .id {
   color: var(--ink-3);
-  font-size: var(--text-sm);
   font-weight: 500;
 }
 

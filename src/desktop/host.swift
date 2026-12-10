@@ -17,6 +17,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
   private var window: StripbayWindow?  // from its first showing until the UI is quit
   private var quittingEverything = false
   private var startingAgain = false
+  private var atLogin = false
   private var awake: NSObjectProtocol?
 
   init(setup: Setup, opensWindow: Bool) {
@@ -31,9 +32,14 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSApp.mainMenu = mainMenu()
     UNUserNotificationCenter.current().delegate = self
+    atLogin = launchedAtLogin()
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    // The event that opens the app is not always there yet when it will finish launching.
+    atLogin = atLogin || launchedAtLogin()
+    replaceLoginAgent()
+    refreshIconCacheIfChanged()
     // macOS slows down the timers of an app without a window: the server would be checked late.
     awake = ProcessInfo.processInfo.beginActivity(
       options: .userInitiatedAllowingIdleSystemSleep, reason: "Keeps Stripbay's server running")
@@ -50,7 +56,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     Timer.scheduledTimer(withTimeInterval: StripbayApp.rebuiltCheckEvery, repeats: true) { [weak self] _ in
       self?.startAgainIfRebuilt()
     }
-    if opensWindow { DispatchQueue.main.async { self.present() } }
+    if opensWindow, !atLogin { DispatchQueue.main.async { self.present() } }
   }
 
   // Launched again while it runs, from Spotlight or the Dock.
@@ -180,7 +186,7 @@ extension StripbayApp: UpdatesHost {
 
   // A background app is launched behind the app in front, and its plain activate() is turned down.
   func comeForward() {
-    NSApp.setActivationPolicy(.regular)
+    takePlaceInDock()
     NSApp.activate(ignoringOtherApps: true)
   }
 

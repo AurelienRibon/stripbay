@@ -8,18 +8,18 @@ import { useResource } from '../composables/resource';
 import { attempt } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
 import { EFFORT_LABELS, modelTone, setupLabel } from '../lib/agent-setup';
-import { fetchScheduledAgent, updateScheduledAgent } from '../lib/api';
+import { fetchCliAgent, updateCliAgent } from '../lib/api';
 import AgentSliders from '../ticket/AgentSliders.vue';
 import SettingsCard from './SettingsCard.vue';
 import SettingsSection from './SettingsSection.vue';
 
-// The presets of the agent launcher: the cross removes one, the sliders and their button add one. Then the agent a
-// ticket scheduled from the CLI starts with. Each change saves at once.
+// The presets of the agent launcher: the cross removes one, the sliders and their button add one. Then the agent the
+// CLI launches or schedules when it names none. Each change saves at once.
 const presets = computed(() => agentPresets.data.value);
 const draft = ref<AgentLaunch>({ model: 'claude-opus-5-5', effort: 'high' });
 const saving = ref(false);
 
-const scheduled = useResource(fetchScheduledAgent);
+const cliAgent = useResource(fetchCliAgent);
 
 const taken = computed(() => presets.value?.some((preset) => sameSetup(preset, draft.value)) ?? false);
 
@@ -37,10 +37,10 @@ async function save(next: AgentLaunch[]): Promise<void> {
   saving.value = false;
 }
 
-async function saveScheduled(agent: AgentLaunch): Promise<void> {
-  scheduled.data.value = agent;
-  await attempt(() => updateScheduledAgent(agent));
-  await scheduled.reload();
+async function saveCliAgent(agent: AgentLaunch): Promise<void> {
+  cliAgent.data.value = agent;
+  await attempt(() => updateCliAgent(agent));
+  await cliAgent.reload();
 }
 
 function sameSetup(a: AgentLaunch, b: AgentLaunch): boolean {
@@ -84,14 +84,13 @@ function sameSetup(a: AgentLaunch, b: AgentLaunch): boolean {
       </form>
     </SettingsSection>
 
-    <SettingsSection v-if="scheduled.data.value" title="Scheduled tickets">
+    <SettingsSection v-if="cliAgent.data.value" title="Launched from the command line">
       <template #description>
-        The agent of a ticket scheduled from the command line. Change it on the ticket at any time; scheduled from the
-        ticket, you pick it there.
+        For an agent the chat or a session launches or schedules without naming one. From a ticket, you pick it there.
       </template>
       <div class="add">
         <div class="sliders">
-          <AgentSliders :model-value="scheduled.data.value" @update:model-value="saveScheduled" />
+          <AgentSliders :model-value="cliAgent.data.value" @update:model-value="saveCliAgent" />
         </div>
       </div>
     </SettingsSection>

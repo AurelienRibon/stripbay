@@ -1,7 +1,9 @@
 import type { Attachment, BytesAttachment } from '../core/artifacts';
 import type { NewChatMessage } from '../core/chat';
+import type { AgentCaller } from '../core/context';
 import { StripbayError } from '../core/errors';
 import type { NewEntry } from '../core/journal';
+import type { LaunchCall } from '../core/launch';
 import type { PeerWake } from '../core/resume';
 import {
   AGENT_EFFORTS,
@@ -18,6 +20,7 @@ import {
   type AppPatch,
   type AnthropicPatch,
   type ChatView,
+  type LoginPatch,
   type NewApp,
   type NewTicket,
   type TagEdit,
@@ -29,6 +32,7 @@ import {
   type VoiceProvider,
   type WaitingInput,
 } from '../core/types';
+import { isTint, tintPreset, type Tint, type TintSettings } from '../core/tint-rules';
 import { isRecord, parseEnum, parseStringList } from '../core/validate';
 
 // Validates request bodies into the core input shapes.
@@ -107,6 +111,13 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
   };
 }
 
+// The agent, with the session that asks for it as `stripbay` reads it (readCaller): none when the owner does.
+export function parseLaunchCall(body: unknown): LaunchCall {
+  const by = asFields(body).by;
+  const agent = parseAgentLaunch(body);
+  return by === undefined ? agent : { ...agent, by: parseAgentCaller(by) };
+}
+
 // The time comes from the browser as an instant: the owner picked it in his own zone.
 export function parseTicketSchedule(body: unknown): TicketSchedule {
   const fields = asFields(body);
@@ -122,20 +133,10 @@ export function parseWaiting(body: unknown): WaitingInput {
 // `{ comment, by }`: the comment, and the session that wrote it as `stripbay` reads it (readCaller).
 export function parsePeerWake(body: unknown): PeerWake {
   const fields = asFields(body);
-  const by = asFields(fields.by);
   const comment = fields.comment;
   if (typeof comment !== 'number' || !Number.isInteger(comment))
     throw new StripbayError('invalid', 'Missing "comment"');
-  return {
-    comment,
-    by: {
-      author: 'agent',
-      sessionId: text(by, 'sessionId'),
-      cwd: text(by, 'cwd'),
-      branch: optNullableText(by, 'branch') ?? null,
-      name: optNullableText(by, 'name') ?? null,
-    },
-  };
+  return { comment, by: parseAgentCaller(fields.by) };
 }
 
 // `{ title }`: the name the owner gives a pin, empty or null to give it back its own.
@@ -165,6 +166,35 @@ export function parseVoicePatch(body: unknown): VoicePatch {
 
 export function parseTerminalPatch(body: unknown): TerminalPatch {
   return { chosen: parseEnum(text(asFields(body), 'chosen'), TERMINAL_APPS, 'chosen') };
+}
+
+// `{ preset, custom }`: the key of a preset or null for the custom tint, and that tint or null when there is none.
+export function parseTintSettings(body: unknown): TintSettings {
+  const fields = asFields(body);
+  const custom = fields.custom === null ? null : parseTint(fields.custom);
+  if (fields.preset === null) {
+    if (!custom) throw new StripbayError('invalid', 'A custom tint is shown: expected one in "custom"');
+    return { preset: null, custom };
+  }
+  const preset = tintPreset(text(fields, 'preset'));
+  if (!preset) throw new StripbayError('invalid', `"${fields.preset}" is not a preset`);
+  return { preset: preset.key, custom };
+}
+
+function parseTint(body: unknown): Tint {
+  const { hue, lightness, chroma } = asFields(body);
+  if (typeof hue !== 'number' || typeof lightness !== 'number' || typeof chroma !== 'number') {
+    throw new StripbayError('invalid', 'A tint is { hue, lightness, chroma }, three numbers');
+  }
+  const tint = { hue, lightness, chroma };
+  if (!isTint(tint)) throw new StripbayError('invalid', 'This tint is out of range');
+  return tint;
+}
+
+export function parseLoginPatch(body: unknown): LoginPatch {
+  const on = optBoolean(asFields(body), 'on');
+  if (on === undefined) throw new StripbayError('invalid', 'Expected "on": true or false');
+  return { on };
 }
 
 // Multipart with the recording in an `audio` file.
@@ -327,4 +357,15 @@ function optList(fields: Fields, key: string): string[] | undefined {
     throw new StripbayError('invalid', `"${key}" must be an array of strings`);
   }
   return value;
+}
+
+function parseAgentCaller(body: unknown): AgentCaller {
+  const fields = asFields(body);
+  return {
+    author: 'agent',
+    sessionId: text(fields, 'sessionId'),
+    cwd: text(fields, 'cwd'),
+    branch: optNullableText(fields, 'branch') ?? null,
+    name: optNullableText(fields, 'name') ?? null,
+  };
 }

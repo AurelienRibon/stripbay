@@ -648,12 +648,59 @@ describe('HTTP API', () => {
     expect(removed.events.at(-1)?.title).toBe('Schedule removed');
   });
 
-  test('keeps the agent scheduled tickets start with, Opus 5.5 at xhigh effort until one is set', async () => {
-    expect(await api('GET', '/api/settings/scheduled-agent')).toEqual({ model: 'claude-opus-5-5', effort: 'xhigh' });
+  test('keeps the agent the CLI starts when it names none, Opus 5.5 at xhigh effort until one is set', async () => {
+    expect(await api('GET', '/api/settings/cli-agent')).toEqual({ model: 'claude-opus-5-5', effort: 'xhigh' });
     const sonnet = { model: 'claude-sonnet-5-5', effort: 'high' };
-    expect(await api('PUT', '/api/settings/scheduled-agent', sonnet)).toEqual(sonnet);
-    expect(await api('GET', '/api/settings/scheduled-agent')).toEqual(sonnet);
-    await api('PUT', '/api/settings/scheduled-agent', { model: 'claude-opus-5-5', effort: 'xhigh' });
+    expect(await api('PUT', '/api/settings/cli-agent', sonnet)).toEqual(sonnet);
+    expect(await api('GET', '/api/settings/cli-agent')).toEqual(sonnet);
+    await api('PUT', '/api/settings/cli-agent', { model: 'claude-opus-5-5', effort: 'xhigh' });
+  });
+
+  test('launches from the CLI the agent set in Settings for what it leaves out, signed by the session that asks', async () => {
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    await api('PUT', '/api/settings/cli-agent', { model: 'claude-sonnet-5-5', effort: 'high' });
+    const launch = (args: string[], sessionId?: string) =>
+      runCli(store.home, ['launch', ...args], { sessionId, env: { STRIPBAY_PORT: String(server.port) } });
+    const owned = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Launched by the owner' });
+    const asked = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Launched by a session' });
+
+    const byOwner = await launch([owned.id]);
+    expect(byOwner.stdout).toStartWith(`Agent launched on ${owned.id}: Sonnet 5.5 at high effort http://`);
+    expect(launcher.requests.at(-1)).toMatchObject({ model: 'claude-sonnet-5-5', effort: 'high' });
+    await api('PATCH', `/api/tickets/${owned.id}`, { status: 'review' });
+    expect((await launch([owned.id])).stderr).toBe(
+      `stripbay: No agent launched on ${owned.id}: ${owned.id} is in review: an agent starts on a ticket still to do\n`,
+    );
+
+    expect((await launch([asked.id, '--effort', 'max'], 'peer')).stdout).toContain('Sonnet 5.5 at max effort');
+    expect(launcher.requests.at(-1)).toMatchObject({ model: 'claude-sonnet-5-5', effort: 'max' });
+    const launched = await api<TicketDetail>('GET', `/api/tickets/${asked.id}`);
+    expect(launched.events.find((event) => event.title.startsWith('Agent launched'))).toMatchObject({
+      author: 'agent',
+      sessionId: 'peer',
+      title: 'Agent launched: Sonnet 5.5, max effort',
+    });
+    expect(launched.sessions.map((session) => session.sessionId)).not.toContain('peer');
+    await api('PUT', '/api/settings/cli-agent', { model: 'claude-opus-5-5', effort: 'xhigh' });
+  });
+
+  test('keeps the tint of the sidebar, a preset or a custom one, and refuses what is neither', async () => {
+    expect(await api('GET', '/api/settings/tint')).toEqual({ preset: 'petrol', custom: null });
+    const coral = { hue: 20, lightness: 0.62, chroma: 0.16 };
+    expect(await api('PUT', '/api/settings/tint', { preset: null, custom: coral })).toEqual({
+      preset: null,
+      custom: coral,
+    });
+    expect(await api('PUT', '/api/settings/tint', { preset: 'sage', custom: coral })).toEqual({
+      preset: 'sage',
+      custom: coral,
+    });
+    await expect(api('PUT', '/api/settings/tint', { preset: 'mauve', custom: null })).rejects.toThrow('not a preset');
+    await expect(api('PUT', '/api/settings/tint', { preset: null, custom: null })).rejects.toThrow('custom');
+    const black = { ...coral, lightness: 0 };
+    await expect(api('PUT', '/api/settings/tint', { preset: null, custom: black })).rejects.toThrow('out of range');
+    expect(await api('GET', '/api/settings/tint')).toEqual({ preset: 'sage', custom: coral });
+    await api('PUT', '/api/settings/tint', { preset: 'petrol', custom: null });
   });
 
   test('serves the conversation of a session that worked on the ticket', async () => {
