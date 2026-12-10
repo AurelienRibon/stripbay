@@ -55,6 +55,9 @@ export interface TicketFilter {
 
 const CLOSED_STATUSES: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 
+// The first entry of every timeline.
+export const CREATED = 'Created';
+
 // `attachments` (screenshots pasted with the ticket) are kept on its "Created" event. With them, the title may be
 // left empty: the rewrite writes it from what they show.
 export function createTicket(store: Store, input: NewTicket, caller: Caller, attachments: Attachment[] = []): Ticket {
@@ -91,7 +94,7 @@ export function createTicket(store: Store, input: NewTicket, caller: Caller, att
         pendingRewriteOf(input),
         input.agent ? JSON.stringify(input.agent) : null,
       );
-    const created = insertEvent(store, id, { kind: 'system', title: 'Created' }, caller, at);
+    const created = insertEvent(store, id, { kind: 'system', title: CREATED }, caller, at);
     storeAttachments(store, id, created, attachments, at);
     return getTicket(store, id);
   });

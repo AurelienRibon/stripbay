@@ -54,8 +54,8 @@ function byDay(moves: OwnerMove[], at: number): Day[] {
         </section>
       </div>
       <p v-else-if="moves.data.value" class="none">
-        Nothing yet. The tickets of {{ app.name }} you answer, approve, set aside or delete show here, the last one
-        first.
+        Nothing yet. The tickets of {{ app.name }} you create, answer, approve, set aside or delete show here, the last
+        one first.
       </p>
     </section>
   </aside>
