@@ -26,6 +26,7 @@ import {
 
 const OUT = join(ROOT, 'docs/images');
 const MARGIN = 16;
+const NOTCH = 12; // how far the app selected in the sidebar reaches over the page
 
 // Stills first: they show the demo as it is seeded. Then the launch, on a page where the answer moves a ticket.
 const MEDIA = { overview, request, timeline, review, agents, launch, answer };
@@ -109,7 +110,9 @@ async function agents(demo: string): Promise<void> {
 async function launch(demo: string): Promise<void> {
   await inStudio(demo, { width: 1080, height: 800 }, async (studio) => {
     await visit(studio, '/a/brickwise');
-    await film(studio, file('launch.gif'), await boxOf(studio, 'main'), async () => {
+    const page = await boxOf(studio, 'main');
+    const frame = { ...page, x: page.x + NOTCH, width: page.width - NOTCH };
+    await film(studio, file('launch.gif'), frame, async () => {
       await rest(1000);
       await click(studio, '.quick-add textarea');
       await type(studio, 'Tenants cannot upload a lease PDF over 10 MB');

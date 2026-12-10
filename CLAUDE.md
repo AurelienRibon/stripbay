@@ -1,7 +1,8 @@
 # Stripbay
 
 Local ticket manager: Bun + TypeScript + `bun:sqlite` in `src/` (core, CLI, server), Vue 3 + Vite in `web/`,
-agent skill in `skill/SKILL.md` (symlinked from `~/.claude/skills/stripbay`). See `README.md`.
+agent skill in `skill/SKILL.md` (symlinked from `~/.claude/skills/stripbay`). `README.md` says what it is for,
+`docs/` how it works.
 
 ## Never develop on the real data
 
@@ -23,6 +24,16 @@ The owner's tickets live in `~/.stripbay` and his server runs on port 7878, from
 - A change the owner can see gets a preview he can try: `bun scripts/preview.ts <ticket>` from your worktree
   (demo data and a port of its own) prints its URL, and the page of a demo app to capture. Link it on the ticket,
   and run it with `--stop` once the pull request is merged, before the worktree goes.
+
+## Where the documentation goes
+
+`README.md` is the page of the public: what Stripbay is for, a tour in images, how to get it. It stays short, with no
+technical detail.
+
+- How something works (a command, a page, a rule of the server) is written in `docs/`, on the page of its topic,
+  never in the README.
+- The README changes when a main feature appears, goes or looks different. Its images come from the demo:
+  `bun scripts/readme-media.ts` captures them again into `docs/images/`.
 
 ## Checks before each commit
 
@@ -56,7 +67,7 @@ Only when the server does not follow main (`null`, or no answer), do it by hand 
 
 ## Releasing a version
 
-Only on a ticket that asks for it. `README.md` (Releasing a version) explains the script, an agent goes this way:
+Only on a ticket that asks for it. `docs/releasing.md` explains the script, an agent goes this way:
 
 1. One pull request: the version the ticket names in `package.json`, and its section in `CHANGELOG.md`, in the same
    commit (the dry-run test of `bun run check` builds the version of the last commit, and needs its notes).
