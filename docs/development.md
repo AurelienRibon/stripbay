@@ -1,0 +1,67 @@
+# Development
+
+## From the sources
+
+Requires [Bun](https://bun.sh) 1.3.
+
+```sh
+bun install
+ln -sf "$PWD/bin/stripbay" ~/.local/bin/stripbay   # any directory in PATH
+stripbay app add storm --name STORM --prefix STORM --path ~/Dev/storm
+```
+
+`stripbay serve` then runs the server and the UI, once the UI is built (`bun run build:web`).
+
+## Tests and demo data
+
+```sh
+bun test            # each test uses its own temporary STRIPBAY_HOME
+bun run typecheck   # and bun run typecheck:web for the UI
+bun run check       # installs, then both, the tests and prettier at once: prints only what failed
+bun run format
+bun run serve       # API on http://localhost:7878, UI from web/dist when built
+```
+
+Working on the UI, against demo data rather than `~/.stripbay`:
+
+```sh
+(cd web && bun install)
+STRIPBAY_HOME=/tmp/stripbay-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 26 tickets
+STRIPBAY_HOME=/tmp/stripbay-demo CLAUDE_CONFIG_DIR=/tmp/stripbay-demo/claude STRIPBAY_GH=$PWD/scripts/demo/gh.ts \
+  STRIPBAY_CLAUDE=$PWD/scripts/demo/claude.ts \
+  STRIPBAY_SELF_UPDATE=off STRIPBAY_NOTIFY=off STRIPBAY_PORT=7879 stripbay serve # only the real server follows main
+                                                                                 # and notifies
+STRIPBAY_PORT=7879 bun run dev:web                             # Vite with hot reload, proxies /api, /artifacts, /pins
+                                                               # (STRIPBAY_PORT is required: never 7878 by accident)
+```
+
+`bun scripts/preview.ts <name>` does all of that for a branch to show: it seeds demo data of its own
+(`/tmp/stripbay-preview-<name>`), builds the UI and leaves a server running on a free port from 7900, whose URL it
+prints, with the page of a demo app. `--stop` stops it.
+
+`scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
+`/tmp/stripbay-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
+turning green, a conflict fixed). `scripts/demo/claude.ts` stands in for Claude Code: Launch agent starts no agent
+there, the session it shows as running is a file, and Stop removes it. In the chat it answers what a real agent
+would have been told, and changes nothing.
+
+Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,
+`?media=<artifact id>`, `?report=<artifact id>` (a pin id on the page of an app), `?chat=1` opens the chat, and `?theme=dark` forces a theme for one
+page load.
+
+## The images of the README
+
+`bun scripts/readme-media.ts` captures the images and the GIFs of `README.md` into `docs/images/`, from a demo of its
+own that it starts and stops (`bun scripts/readme-media.ts answer launch` for those two only). Stills are taken at
+twice the size, GIFs are filmed with a real pointer and keyboard, and each gets a thin border and rounded corners to
+stand out on the page of GitHub, light or dark. Each one is a short function of
+`scripts/readme-media.ts`: the page to open, the frame to keep, and for a film the gestures to play. It needs the
+browser `stripbay shot` uses. Run it again when the interface changed, and look at each file before committing it.
+
+## Layout
+
+`src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per
+command group), `src/server` (HTTP API, SSE stream, artifacts and static files, pull request sync), `src/github`
+(the `gh` calls), `src/update` (following `origin/main`), `src/release` (publishing a version), `web/` (Vue 3 UI, built to
+`web/dist`: `views` per route, `overview`, `app`, `ticket` and `chat` for their parts, shared `components`, `composables`
+for live data and state, `styles/tokens.css` for the design tokens), `scripts/seed-demo.ts` (demo data).

@@ -14,7 +14,7 @@ const PALETTE_SAMPLES = 4_000_000; // pixels the palette is computed from, at mo
 
 // A GIF that loops, played at fps. One palette for all frames, so colors never flicker from one to the next.
 // After the first frame, the pixels that did not change are transparent: they show the frame before, and
-// compress to almost nothing.
+// compress to almost nothing. What the film leaves see-through (alpha 0) in its first frame stays so in all.
 export function encodeGif(film: Film, fps: number): Uint8Array {
   const palette = paletteOf(film);
   const transparentIndex = palette.length;
@@ -28,7 +28,15 @@ export function encodeGif(film: Film, fps: number): Uint8Array {
       clearUnchanged(pixels, rgba, previous, transparentIndex);
       gif.writeFrame(pixels, film.width, film.height, { ...timing, transparent: true, transparentIndex });
     } else {
-      gif.writeFrame(pixels, film.width, film.height, { ...timing, palette: [...palette, [0, 0, 0]], repeat: 0 });
+      const colors: Color[] = [...palette, [0, 0, 0]];
+      const first = { ...timing, palette: colors, repeat: 0 };
+      const seeThrough = clearInvisible(pixels, rgba, transparentIndex);
+      gif.writeFrame(
+        pixels,
+        film.width,
+        film.height,
+        seeThrough ? { ...first, transparent: true, transparentIndex } : first,
+      );
     }
     previous = rgba;
   }
@@ -74,6 +82,17 @@ function clearUnchanged(pixels: Uint8Array, rgba: Uint8Array, previous: Uint8Arr
   const now = new Uint32Array(rgba.buffer);
   const before = new Uint32Array(previous.buffer);
   for (let i = 0; i < pixels.length; i++) if (now[i] === before[i]) pixels[i] = transparentIndex;
+}
+
+// Tells whether the frame has pixels with no opacity at all, and gives them the transparent entry.
+function clearInvisible(pixels: Uint8Array, rgba: Uint8Array, transparentIndex: number): boolean {
+  let found = false;
+  for (let i = 0; i < pixels.length; i++) {
+    if (rgba[i * 4 + 3] !== 0) continue;
+    pixels[i] = transparentIndex;
+    found = true;
+  }
+  return found;
 }
 
 // GIF delays are in hundredths of a second: rounded on the running total, so 30 fps plays 3, 4, 3 and keeps time.

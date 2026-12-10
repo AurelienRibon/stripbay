@@ -68,7 +68,7 @@ const NOTES: DemoNote[] = [
     source: 'notify',
     kind: 'action',
     title: 'Notified: STORM-4 needs your answer',
-    detail: 'Faut-il inclure les photos dans l’export PDF ?',
+    detail: 'Should the PDF export include the photos?',
     ticketId: 'STORM-4',
   },
   {

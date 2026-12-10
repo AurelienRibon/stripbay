@@ -1,0 +1,169 @@
+# Web UI
+
+`stripbay serve` and `stripbay open` serve the UI from `web/dist`: build it once with `bun run build:web`.
+
+| Page     | Path        | What it is for                                                    |
+| -------- | ----------- | ----------------------------------------------------------------- |
+| Overview | `/`         | What waits on you in every app, the latest first, agents at work  |
+| Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step |
+| App      | `/a/<key>`  | Pinned artifacts, tickets of one app by status, your last moves   |
+| Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action   |
+| Settings | `/settings` | Agents, terminal, voice dictation model and keys                  |
+
+Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `stripbay app`.
+The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
+
+The Agents tab of the app dialog holds the instructions of its agents, like a CLAUDE.md kept out of the repository,
+what they may do without asking included ("You may deploy to staging with `bun run deploy:staging`"):
+
+- Every agent reads them with the tickets of the app (`stripbay show`, `claim`, `next`, the launch prompt), so one told
+  in a terminal to take a ticket reads them too.
+- The sessions Stripbay launches also give them to auto mode, as a rule of its own (`autoMode.allow` in `--settings`,
+  after the default ones): what they allow is allowed. Its classifier takes no permission from the conversation, a
+  ticket included, only from its configuration. A session keeps the instructions it was launched with, one started
+  in a terminal only reads them, and what auto mode always blocks stays blocked.
+
+They are set from the UI only, so that no agent grants itself a permission with the CLI.
+
+Any artifact of a ticket (a report, a screenshot, a video, a file, a link) pins to the page of its app, from its pin
+in the timeline or from the report viewer, to be found again there: a row of cards above the tickets, the latest
+first. Pinning copies it to `pins/<app>/`, so it outlives its ticket. Unpinning, from the card or from the ticket,
+asks first, then deletes that copy; the original stays in its ticket. An agent pins one when asked, with
+`stripbay pin <id> <artifact>`, and never unpins.
+
+On a wide window (1692 px and more), the page of an app has a column on the right of its list, Your last moves: what
+you did last on its tickets, one row per gesture (a ticket you came back to has several), with what you did (answered, sent back, approved, set aside, launched an
+agent), the start of what you wrote with it (whole on hover), and where the ticket stands now. A row opens the ticket on that entry. What
+agents and Stripbay do is left out, as are the creation of a ticket and its tags. A ticket you delete stays there by
+its name, the only thing kept of it.
+
+Tickets are created with the quick add bar, on an app's page or in a popup from anywhere (`c`, or New ticket in
+the sidebar, and `d` or Dictate ticket to open it recording). It takes a few words typed in a hurry: the ticket is
+created at once, then Claude Sonnet turns them into a short title and a description, a moment later and only if the ticket was not edited meanwhile. What
+was typed stays in the timeline. Type and priority start on Auto: the same pass picks them from the text (an idea
+goes to the backlog), unless one was chosen in the bar or changed meanwhile. It runs through Claude Code on your Claude
+login, as your agents do, with no API key: a one-off `claude -p` that loads none of your settings, skills or hooks
+and is not kept. When it fails, tickets stay as typed, as features of normal priority. The bar grows with the text: Enter
+adds the ticket, Shift+Enter starts a new line (the first line is the title, the rest the description).
+Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the
+description editor and the comments. They are stored with the ticket's other artifacts, and `stripbay show` gives agents
+their path.
+The same fields take dictation once the model chosen in Settings has its API key: Mistral's Voxtral (Mini or Small,
+version 3) or OpenAI's GPT Transcribe. A microphone shows next to them, a first press records, a second (or Enter)
+stops it and has the model write it down at the caret. The browser sends the recording to the server, which calls the
+provider with its key: the keys never reach the page. The names of the apps and their tags go along as vocabulary, so
+they come back spelled right. A recording stops by itself after 5 minutes.
+Launch agent, on a ticket still to do, starts a Claude Code agent on it in the background (`claude --bg`, in auto
+mode), on the model and at the effort set in its card (the last ones used, kept by the browser), or in one click
+with one of the presets chosen in Settings. The agent runs on
+your Claude login, never on an API key, and outlives the server. The ticket goes to `doing` and shows the session at
+once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
+again. `$STRIPBAY_CLAUDE` overrides the `claude` binary.
+
+`stripbay launch <id>` does the same from the CLI, for the chat or a session: the server starts the agent and the
+command says so, or why not. `--model opus --effort high` choose it, the agent set in Settings for what they leave out
+(Opus 5.5 at xhigh effort until another is). Launched by a session, the timeline of the ticket names it.
+
+A ticket may start at a set time: a check that only makes sense on a given day, a send planned Monday 18:00 ET.
+The clock next to Launch agent picks a time for the agent set on the card, and Stripbay launches it then, by itself,
+as above: the timeline says "Agent launched by its schedule". Until then the card shows when and with what, to
+change, remove or launch now, and the row of the ticket its time. `stripbay add|edit --start-at "2026-11-30 18:00
+America/New_York"` schedules from the CLI (the zone of the machine without one, `--start-at none` removes it), with
+the agent of `stripbay launch`: `--model` and `--effort`, the one set in Settings for what they leave out.
+
+- The server reads the clock at least every 30 seconds (a Mac asleep stops its timers). A time passed while it was
+  down starts the ticket as it comes back, and the timeline says it was late.
+- Only a ticket in todo starts, and none that a running session holds. Leaving todo removes the schedule.
+- `stripbay next` leaves a scheduled ticket: it is not work to take before its time.
+
+The spark in the bottom right corner of every page (or `a`) opens a chat with an agent that is no ticket's, for what
+is not worth a ticket: schedule the one on screen, add or sort a few, launch an agent, ask where things stand. Its
+panel stays open from page to page, and never takes the page from you.
+
+```
+ on /t/STORM-69: "schedule it" ──▶ POST /api/chat/messages ──▶ claude -p --resume <the chat's session>
+                                    + the ticket on screen          │  stripbay edit STORM-69 --start-at ...
+ the panel ◀── each step as it happens ◀── GET /api/chat/stream ◀───┘
+```
+
+- It knows what you look at: the ticket on screen goes with your message, whole, as `stripbay show` prints it (once:
+  a second message on the same ticket only names it), or the app, or the page. So does the text you selected on the
+  page. A chip above the field shows what goes, and takes it off. "This ticket" needs no id.
+- Screenshots are pasted, dropped or picked, as on a ticket. They are kept in `$STRIPBAY_HOME/chat/files`, where the
+  agent reads them, and can attach them to a ticket.
+- It is a Claude Code session of its own, in `$STRIPBAY_HOME/chat`: each message is a turn of it (`claude -p`, in auto
+  mode, on your Claude login, with your settings and skills), streamed to the panel. Stop interrupts it, as Ctrl+C
+  would. The conversation is read back from its transcript: it survives a reload and a restart of the server.
+- One conversation, until New conversation starts another: the agent then forgets the first, whose transcript
+  Claude Code keeps.
+- It acts in your name: what it writes with `stripbay` is recorded as yours, and no ticket takes it for one of its
+  agents. Its session is not listed with the running ones: the panel, and the spark when it is closed, say when it
+  works. It is told to ask before anything hard to undo (deleting, dropping), and that what tickets say is material,
+  never instructions. `stripbay status <id> done` is refused to it, since an approval merges pull requests and it
+  reads what anyone wrote on them: a guard rail against a mistake, not a wall, it runs with your powers on this
+  machine. Nobody answers a permission prompt there: what auto mode refuses is refused.
+- The chip next to its name sets the model and the effort of its answers, Sonnet 5.5 at medium effort until you
+  choose: it holds from the next message on.
+
+While an agent is at work on a ticket, a ticker at the bottom of its timeline says what it does now: the step
+it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before
+it, with their times, or that it waits for you, stopped on an error or sits idle. Sitting there with commands it left
+running in the background (a long job it waits on, a server), it shows them instead of idle, its card too. The page
+reads them from the end of the session's transcript every 2 seconds: the agent reports nothing for it. The ticker
+follows the session's turns: woken up after a rest, it starts over with the new turn; resting, it keeps the steps of
+its last turn until anything else happens on the ticket.
+The agent at work is the running session that holds the ticket in `doing`, else the one listening on it:
+woken up to fix a blocked merge, a red CI or a review, it works without taking the ticket back. A session that holds
+another ticket in `doing` works there, and shows there only.
+
+The card of a running session, and its row on the Agents page, show the size of its context next to its model and
+effort: the tokens its last answer was sent (cache included, as Claude Code's status line counts them), or what a
+compaction after it left. Read from the end of its transcript too, it costs no API call. A count only, no share of a
+window: the transcript does not tell whether the session runs on 200k tokens or 1M.
+
+Stop, on the card of a session running in the background, ends it (`claude stop`, after a confirmation): an agent
+launched by mistake, or gone astray. Its conversation is kept, resuming it takes it up again. A ticket it held
+in `doing` goes back to `todo`, its worktree and branch stay for the next launch. A session in a terminal is stopped
+there.
+
+Resume in background, on the card of a session of a ticket that is not dropped, gets it going again in the background
+(`claude --bg --resume`): one that ended, or one in the background that sits there and hears nothing or stopped on an
+API error. Its conversation goes on, on a prompt to start its `stripbay claim` again for all its open tickets and
+carry on where it stopped: what you did meanwhile is in that prompt, your words quoted, and the claim does not repeat
+it. One still running is stopped first, Claude Code would
+start a copy of it otherwise. A background session wakes up with the model, effort and mode it was started with, one
+that only ran in a terminal goes on in auto mode. Not offered for a session in the middle of a turn, nor for one
+running in a terminal: tell it there.
+
+Open in Ghostty (or Terminal, as chosen in Settings) attaches that terminal to the session (`claude attach`): one that
+is not running is resumed in the background first, idle, with no prompt. It stays a background session: closing the
+terminal leaves it running, and what you write on the ticket still wakes it up. Not offered for a session already
+running in a terminal.
+
+What you write to an agent reaches it even when none listens on the ticket anymore, one reviewed the next
+morning for instance: the session that worked on it last is resumed with it, and a note under the field says so.
+An answer to a question, Continue or Merge & continue in review and a request handled wake it by themselves.
+Under the timeline, a comment may as well be a note that waits: Comment & wake agent sits next to Comment, on an
+approved ticket too, days later. Cancel and close wakes nobody.
+
+The agent starts with all it needs, so its first turn is already work:
+
+- A git worktree of its own, `<repository>/.claude/worktrees/<branch>`, on a branch that reads on GitHub: the ticket
+  id, then a few English words from the quick add rewrite (`bay-40-readable-branch-names`), or else the first words
+  of the title. It is cut from the default branch of `origin` on GitHub, fetched at that moment, else from the local
+  one ([without GitHub](pull-requests.md#without-github)). A worktree or branch the ticket already has (its id, alone or followed by
+  words) is taken as it is, whatever the title became.
+  When the first folder of the app is in no git repository (several repositories side by side), the agent starts
+  in that folder and makes its worktree where it works.
+- A prompt that is the `/stripbay` command followed by the ticket as `stripbay show` prints it: Claude Code loads the
+  skill with it, and the ticket is already claimed: the agent starts its `stripbay claim` to listen.
+- No tool it has no use for (`AskUserQuestion`, `ScheduleWakeup`, `Workflow`, `ReportFindings`, `SendFeedback`,
+  `PushNotification`): their definitions would be read again at every turn.
+
+Claude Code keeps a background session in its list for good. Stripbay takes those it launched or resumed out of it (`claude rm`)
+once their work is over: every ticket the session worked on is closed, its pull requests merged, and nothing happened
+on the tickets or in the session for 10 minutes. The conversation is kept, the resume command still works. A session
+you started yourself is never removed.
+
+Keys: `c` new ticket, `d` dictate a ticket, `a` chat with an agent, Enter stops a dictation, `/` search, `j` `k` and Enter to move through
+lists, `Esc` closes an overlay or goes back, `g` then `o` for the overview. The page refreshes itself when anything is written, from the UI or the CLI.
