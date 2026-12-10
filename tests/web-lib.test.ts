@@ -17,13 +17,17 @@ import type {
   LiveState,
   PullRequest,
   TicketEvent,
+  LocalMerge,
   TicketSession,
   TicketStatus,
   TicketSummary,
 } from '../src/core/types';
 import { GROUPS, groupOf } from '../web/src/app/groups';
 import {
+  awaitingLocalMerge,
   ciRepair,
+  localMergeFact,
+  localMergeProgress,
   mergeProgress,
   mergesOnApproval,
   prFacts,
@@ -148,6 +152,31 @@ describe('merge progress', () => {
     const waiting = { reason: 'A review of the pull request by a colleague', since: '2026-01-02T10:00:00Z' };
     expect(groupOf({ ...summaryOf('STORM-1', 'review'), waiting }, STORM)).toBe('waiting');
     expect(groupOf({ ...summaryOf('STORM-1', 'blocked'), waiting }, STORM)).toBe('waiting');
+  });
+
+  test('without GitHub, the branch tells where its merge stands, and an approved one waits in the banner', () => {
+    const branch: LocalMerge = {
+      branch: 'storm-1-chart',
+      base: 'main',
+      approved: false,
+      blocker: null,
+      fixingSince: null,
+      mergedAt: null,
+      mergeCommit: null,
+    };
+    expect(localMergeFact(branch)).toEqual({ label: 'Goes into main once approved', tone: 'muted' });
+    const blocked = { ...branch, approved: true, blocker: 'conflict' };
+    expect(localMergeFact(blocked)).toEqual({ label: 'Not merged: conflict', tone: 'red' });
+    expect(localMergeProgress({ ...blocked, fixingSince: '2026-01-01T10:00:00Z' }).label).toBe('Resolving conflict');
+    const merged = { ...branch, approved: true, mergedAt: '2026-01-01T10:00:00Z', mergeCommit: '4f2a9c1e0b' };
+    expect(localMergeFact(merged)).toEqual({ label: 'Merged into main as 4f2a9c1', tone: 'violet' });
+    expect(localMergeFact({ ...merged, mergeCommit: null }).label).toBe('Merged into main');
+
+    const ticket = (status: TicketStatus, localMerge: LocalMerge) => ({ status, localMerge });
+    expect(awaitingLocalMerge(ticket('done', blocked), STORM)).toBe(blocked);
+    expect(awaitingLocalMerge(ticket('review', blocked), STORM)).toBeNull();
+    expect(awaitingLocalMerge(ticket('done', merged), STORM)).toBeNull();
+    expect(awaitingLocalMerge(ticket('done', blocked), { ...STORM, manualMerge: true })).toBeNull();
   });
 
   test('a conflict GitHub checks again after a push is not shown as still there', () => {
