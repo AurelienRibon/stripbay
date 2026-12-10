@@ -334,14 +334,15 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   margin-bottom: var(--s6);
 }
 
-/* Its first label, a line of small text, is centered on the header line, with the crumbs. */
+/* Its first label, a line of small text, is centered on the header line, with the crumbs. Like the header, it
+   carries the page top in its padding and sticks at 0: it rests where it sticks, however short the main column. */
 .side {
   grid-area: side;
   align-self: start;
   position: sticky;
-  top: var(--page-top);
+  top: 0;
   max-width: 360px;
-  padding-top: calc((var(--head-height) - var(--text-xs) * 1.45) / 2);
+  padding-top: calc(var(--page-top) + (var(--head-height) - var(--text-xs) * 1.45) / 2);
   container-type: inline-size;
 }
 
