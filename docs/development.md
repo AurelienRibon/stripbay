@@ -53,7 +53,8 @@ page load.
 
 `bun scripts/readme-media.ts` captures the images and the GIFs of `README.md` into `docs/images/`, from a demo of its
 own that it starts and stops (`bun scripts/readme-media.ts answer launch` for those two only). Stills are taken at
-twice the size, GIFs are filmed with a real pointer and keyboard. Each one is a short function of
+twice the size, GIFs are filmed with a real pointer and keyboard, and each gets a thin border and rounded corners to
+stand out on the page of GitHub, light or dark. Each one is a short function of
 `scripts/readme-media.ts`: the page to open, the frame to keep, and for a film the gestures to play. It needs the
 browser `stripbay shot` uses. Run it again when the interface changed, and look at each file before committing it.
 

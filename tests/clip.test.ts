@@ -4,10 +4,12 @@ import { join } from 'node:path';
 import { GifReader } from 'omggif';
 import { findBrowser } from '../src/shot/browser';
 import { encodeGif } from '../src/shot/gif';
+import { decodePng, encodePng } from '../src/shot/png';
 import { runCli, tempDir } from './helpers';
 
 const RED = [255, 0, 0, 255];
 const WHITE = [255, 255, 255, 255];
+const CLEAR = [0, 0, 0, 0];
 
 describe('GIF encoding', () => {
   test('loops, keeps time at 30 fps, and decodes back to the frames', () => {
@@ -18,6 +20,24 @@ describe('GIF encoding', () => {
     expect(gif.frameInfo(0).transparent_index).toBeNull();
     expect(gif.frameInfo(1).transparent_index).toBe(2); // after the two colors of the palette
     expect(playedFrames(gif)).toEqual(frames);
+  });
+
+  test('keeps what the film leaves see-through', () => {
+    const frames = [0, 1].map((x) => Uint8Array.from([...CLEAR, ...strip(3, 1, x)])); // see-through, then the red one
+    const gif = new GifReader(encodeGif({ width: 4, height: 1, count: 2, frame: (i) => at(frames, i).slice() }, 30));
+    expect(gif.frameInfo(0).transparent_index).toBe(3); // after the three colors of the palette
+    expect(playedFrames(gif)).toEqual(frames);
+  });
+});
+
+describe('PNG encoding', () => {
+  test('decodes back to the image, transparency included', () => {
+    const image = {
+      width: 3,
+      height: 2,
+      data: Uint8Array.from([...RED, ...CLEAR, ...WHITE, 9, 8, 7, 128, ...WHITE, ...RED]),
+    };
+    expect(decodePng(encodePng(image))).toEqual(image);
   });
 });
 

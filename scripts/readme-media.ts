@@ -17,7 +17,7 @@ import {
 } from './readme/studio';
 
 // The images and the GIFs of README.md, captured from the demo into docs/images:
-//   bun scripts/readme-media.ts [name]...   all of them, or only the ones named (overview, answer...)
+//   bun scripts/readme-media.ts [name]...   all of them, or only the ones named (tickets, answer...)
 // Run it again when the interface changed. It starts a demo of its own on fresh data, since the films act on it
 // (they answer a question, launch an agent), and stops it when done. It needs a browser, as `stripbay shot` does.
 //
@@ -29,7 +29,7 @@ const MARGIN = 16;
 const NOTCH = 12; // how far the app selected in the sidebar reaches over the page
 
 // Stills first: they show the demo as it is seeded. Then the launch, on a page where the answer moves a ticket.
-const MEDIA = { overview, request, timeline, review, agents, launch, answer };
+const MEDIA = { tickets, request, timeline, review, agents, launch, answer };
 
 const names = Bun.argv.slice(2);
 const unknown = names.filter((name) => !(name in MEDIA));
@@ -47,13 +47,14 @@ try {
   await stopDemo();
 }
 
-// The page Stripbay opens on: what needs you, what is in progress. In both themes.
-async function overview(demo: string): Promise<void> {
+// The image the README opens on: the page of an app, its tickets by status and what each one waits for. In both
+// themes.
+async function tickets(demo: string): Promise<void> {
   await inStudio(demo, { width: 1280, height: 800 }, async (studio) => {
-    await visit(studio, '/', { scale: 2 });
-    await still(studio, file('overview.png'));
-    await visit(studio, '/', { scale: 2, dark: true });
-    await still(studio, file('overview-dark.png'));
+    await visit(studio, '/a/storm', { scale: 2 });
+    await still(studio, file('tickets.png'));
+    await visit(studio, '/a/storm', { scale: 2, dark: true });
+    await still(studio, file('tickets-dark.png'));
   });
 }
 
@@ -132,6 +133,7 @@ async function answer(demo: string): Promise<void> {
   await inStudio(demo, { width: 1440, height: 900 }, async (studio) => {
     await visit(studio, '/');
     await arrange(studio, `document.querySelector('.call.open .toggle').click()`); // the first call opens by itself
+    await arrange(studio, `document.querySelector('section.main').style.scrollMarginTop = '${MARGIN}px'`);
     await arrange(studio, `document.querySelector('section.main').scrollIntoView()`);
     await rest(600);
     const list = await boxOf(studio, 'section.main', MARGIN);

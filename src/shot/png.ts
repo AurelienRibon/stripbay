@@ -1,4 +1,4 @@
-import { inflateSync } from 'node:zlib';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { StripbayError } from '../core/errors';
 
 // An image as RGBA bytes, row after row, in a buffer of its own (gifenc reads the whole buffer).
@@ -8,7 +8,7 @@ export interface Rgba {
   data: Uint8Array;
 }
 
-const SIGNATURE_LENGTH = 8;
+const SIGNATURE = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
 const RGB = 2;
 const RGBA = 6;
 
@@ -31,13 +31,43 @@ export function decodePng(png: Uint8Array): Rgba {
   return { width, height, data: channels === 4 ? pixels : withAlpha(pixels) };
 }
 
+// Encodes an image as a PNG with its transparency. Rows go unfiltered: a capture of an interface compresses
+// better that way than through the filters.
+export function encodePng(image: Rgba): Uint8Array {
+  const stride = image.width * 4;
+  const rows = new Uint8Array((stride + 1) * image.height); // each row after its filter byte, left at 0
+  for (let y = 0; y < image.height; y++) {
+    rows.set(image.data.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(image.width, 0);
+  header.writeUInt32BE(image.height, 4);
+  header.set([8, RGBA], 8); // bit depth and color type, then the default compression, filter and interlace
+  const chunks = [
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(rows, { level: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ];
+  return Buffer.concat([SIGNATURE, ...chunks]);
+}
+
+// A chunk as PNG stores it: length, type, body, then the CRC of the type and the body.
+function chunk(type: string, body: Uint8Array): Uint8Array {
+  const out = Buffer.alloc(12 + body.length);
+  out.writeUInt32BE(body.length, 0);
+  out.write(type, 4, 'ascii');
+  out.set(body, 8);
+  out.writeUInt32BE(crc32(out.subarray(4, 8 + body.length)), 8 + body.length);
+  return out;
+}
+
 // The IHDR body, and the IDAT bodies joined: the zlib stream of the filtered rows.
 function readChunks(png: Uint8Array): { header: Uint8Array; data: Uint8Array } {
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
   const text = new TextDecoder('ascii');
   let header: Uint8Array | undefined;
   const data: Uint8Array[] = [];
-  for (let at = SIGNATURE_LENGTH; at + 8 <= png.length;) {
+  for (let at = SIGNATURE.length; at + 8 <= png.length;) {
     const length = view.getUint32(at);
     const type = text.decode(png.subarray(at + 4, at + 8));
     const body = png.subarray(at + 8, at + 8 + length);

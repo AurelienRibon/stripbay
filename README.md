@@ -20,8 +20,8 @@
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview.png" alt="The overview of Stripbay: eight tickets need you across five apps, with a refused command explained at the top, and five agents at work on the right.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/tickets-dark.png">
+  <img src="docs/images/tickets.png" alt="The page of an app in Stripbay: its tickets by status. One is ready for review with its Approve button, one waits for an answer, and two have an agent at work, one of them with a request.">
 </picture>
 
 ## Why

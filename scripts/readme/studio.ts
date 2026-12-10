@@ -3,7 +3,8 @@ import { dirname } from 'node:path';
 import { z } from 'zod';
 import { encodeGif, type Film } from '../../src/shot/gif';
 import { evaluate, loadPage, withHeadlessPage, type HeadlessPage } from '../../src/shot/page';
-import { decodePng } from '../../src/shot/png';
+import { decodePng, encodePng } from '../../src/shot/png';
+import { drawBorder } from './border';
 import { POINTER } from './pointer';
 
 // A page of the demo to photograph, and to film while a pointer and a keyboard play a scene on it: what a visitor
@@ -14,6 +15,7 @@ export interface Studio {
   page: HeadlessPage;
   base: string; // URL of the demo server
   view: Size;
+  scale: number; // device pixels per CSS pixel of the page it shows
   pointer: Point; // where the pointer is, in CSS pixels of the viewport
 }
 
@@ -54,16 +56,17 @@ const KEY_MS = 34;
 
 export function inStudio<T>(base: string, view: Size, work: (studio: Studio) => Promise<T>): Promise<T> {
   const task = { label: 'README media', budgetMs: BUDGET_MS };
-  return withHeadlessPage(view, task, (page) => work({ page, base, view, pointer: offStage(view) }));
+  return withHeadlessPage(view, task, (page) => work({ page, base, view, scale: 1, pointer: offStage(view) }));
 }
 
 // Opens a page of the demo, with the pointer of the scenes waiting under the viewport.
 export async function visit(studio: Studio, path: string, look: Look = {}): Promise<void> {
   const { page, base, view } = studio;
+  studio.scale = look.scale ?? 1;
   await loadPage(page, {
     url: base + path,
     ...view,
-    scale: look.scale ?? 1,
+    scale: studio.scale,
     dark: look.dark ?? false,
     waitMs: SETTLE_MS,
   });
@@ -71,14 +74,16 @@ export async function visit(studio: Studio, path: string, look: Look = {}): Prom
   studio.pointer = offStage(view);
 }
 
-// A PNG of the frame, or of the whole viewport.
+// A PNG of the frame, or of the whole viewport, with its border.
 export async function still(studio: Studio, out: string, frame?: Rect): Promise<void> {
   const clip = frame ? { clip: { ...frame, scale: 1 } } : {};
   const { data } = await studio.page.send('Page.captureScreenshot', { format: 'png', ...clip });
-  save(out, Buffer.from(data, 'base64'));
+  const image = decodePng(Buffer.from(data, 'base64'));
+  drawBorder(image, studio.scale);
+  save(out, encodePng(image));
 }
 
-// A GIF of the frame while the scene plays, in real time.
+// A GIF of the frame while the scene plays, in real time, with its border. The page is filmed at scale 1.
 export async function film(studio: Studio, out: string, frame: Rect, scene: () => Promise<void>): Promise<void> {
   const shots = await record(studio.page, scene);
   save(out, encodeGif(reel(shots, frame), FPS));
@@ -168,7 +173,8 @@ async function capture(page: HeadlessPage, start: number): Promise<Shot> {
   return { at, png: Buffer.from(data, 'base64') };
 }
 
-// The shots at a steady pace, cropped to the frame: each frame of the film is the last shot taken by its time.
+// The shots at a steady pace, cropped to the frame and bordered: each frame of the film is the last shot taken by
+// its time.
 function reel(shots: Shot[], frame: Rect): Film {
   const last = shots.at(-1);
   if (!last) throw new Error('The scene was over before the first capture');
@@ -184,12 +190,13 @@ function reel(shots: Shot[], frame: Rect): Film {
 
 function crop(png: Buffer, frame: Rect): Uint8Array {
   const image = decodePng(png);
-  const out = new Uint8Array(frame.width * frame.height * 4);
+  const data = new Uint8Array(frame.width * frame.height * 4);
   for (let y = 0; y < frame.height; y++) {
     const from = ((frame.y + y) * image.width + frame.x) * 4;
-    out.set(image.data.subarray(from, from + frame.width * 4), y * frame.width * 4);
+    data.set(image.data.subarray(from, from + frame.width * 4), y * frame.width * 4);
   }
-  return out;
+  drawBorder({ width: frame.width, height: frame.height, data }, 1, true);
+  return data;
 }
 
 async function mouse(studio: Studio, type: 'mouseMoved' | 'mousePressed' | 'mouseReleased'): Promise<void> {
