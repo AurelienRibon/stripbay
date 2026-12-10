@@ -12,6 +12,8 @@ import RevealInFinder from './RevealInFinder.vue';
 const props = defineProps<{ items: ViewerItem[]; currentId: string | null }>();
 const emit = defineEmits<{ close: []; show: [id: string] }>();
 
+const ARROWS: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
+
 const index = computed(() => props.items.findIndex((item) => item.id === props.currentId));
 const current = computed(() => props.items[index.value] ?? null);
 const open = computed(() => current.value !== null);
@@ -32,9 +34,12 @@ function move(step: number): void {
   if (next) emit('show', next.id);
 }
 
+// Taken when there is another item to show: macOS beeps at a key the page left.
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'ArrowRight') move(1);
-  else if (event.key === 'ArrowLeft') move(-1);
+  const step = ARROWS[event.key];
+  if (step === undefined || props.items.length < 2) return;
+  event.preventDefault();
+  move(step);
 }
 
 function onStageClick(event: MouseEvent): void {
