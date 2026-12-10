@@ -1,6 +1,8 @@
 # Asks each outside contributor to sign CLA.md once, by a comment on their pull request.
 # Signatures are committed to the cla-signatures branch, never to main.
 # pull_request_target runs with write access on pull requests from forks: never check out their code here.
+# GitHub refuses pull_request_target on a public repository unless an Actions policy allows it: the repository has one
+# for this file only (Settings > Actions > Policies). A fork that keeps this workflow needs the same.
 name: CLA
 
 on:
@@ -17,11 +19,13 @@ permissions:
 
 jobs:
   cla:
+    # Skipped on the owner's own pull requests: no runner starts. The allowlist still covers his commits on others'.
     if: >-
-      github.event_name == 'pull_request_target' ||
-      (github.event.issue.pull_request &&
-       (github.event.comment.body == 'recheck' ||
-        github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
+      (github.event.pull_request.user.login || github.event.issue.user.login) != github.repository_owner &&
+      (github.event_name == 'pull_request_target' ||
+       (github.event.issue.pull_request &&
+        (github.event.comment.body == 'recheck' ||
+         github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA')))
     runs-on: ubuntu-latest
     steps:
       - uses: DataDog/contributor-assistant-github-action@627250dcdab9def82b7078665b588f5bfc6015b4 # v2.6.2
