@@ -93,3 +93,17 @@ stripbay done ─▶ branch kept here, nothing pushed ─▶ review ─▶ Appro
 | Work at rest                   | Worktree and branch removed, as after a pull request                     |
 
 Worktrees there are cut from the local default branch, where the work lands.
+
+A folder in no git repository becomes one at the first agent launched in it, so that it works the same way:
+
+| The folder of the app                       | At the launch                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| In a repository                             | Nothing to do                                                             |
+| Holds repositories (the parent of several)  | Nothing: the agent works in it and makes its worktree in the one it picks |
+| The home folder, or 20,000 files / 500 MB + | No repository: the agent works in the folder itself, why on the ticket    |
+| Anything else                               | `git init` on main, the folder in a first commit, told on the ticket      |
+
+The first commit comes after a `.gitignore` that keeps dependencies, builds, caches, secrets (`.env*`, keys) and the
+worktrees of the agents out of git, and names each file over 10 MB. A `.gitignore` the folder had stays after it, with
+the last word. Where git has no name on the Mac, the repository goes by Stripbay's. An app is refused a path where no
+folder is.

@@ -20,7 +20,9 @@ import SystemLine from './SystemLine.vue';
 // messages, system events as one muted line. What calls for the owner is framed: the question or summary the ticket
 // waits on (`awaited`), a request still open. Once he answered it, it reads as a muted step of the story, and a
 // request says who ended it.
-// `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them.
+// `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them. The
+// receipt turns from on its way to reached in place, and leaves at once when newer words take it: kept for the frame
+// of a leave, a second receipt would push what is below down and back up.
 // The default slot closes the entry's content: the review actions under the summary being reviewed, the answer
 // box under the question waiting for one, the reply to a request.
 const props = defineProps<{ event: TicketEvent; awaited?: boolean; delivery?: Delivery }>();
@@ -45,6 +47,7 @@ const markerIcon = computed(() => {
   return byUser.value ? User : ClaudeMark;
 });
 const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.to.map(sessionLabel) ?? []));
+const leaveAtOnce = (_el: Element, done: () => void): void => done();
 </script>
 
 <script lang="ts">
@@ -90,14 +93,19 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
         @report="emit('report', $event)"
       />
       <slot />
-      <Transition name="receipt">
-        <p v-if="delivery?.pending" class="receipt" v-tooltip="'Its stripbay claim is passing it on to the agent'">
-          <LoaderCircle class="spinner" aria-hidden="true" />
-          Delivering to <strong>{{ receipt }}</strong>
-        </p>
-        <p v-else-if="delivery" class="receipt" v-tooltip="'Its stripbay claim passed it on: the agent has it'">
-          <CheckCheck aria-hidden="true" />
-          Delivered to <strong>{{ receipt }}</strong>
+      <Transition name="receipt" @leave="leaveAtOnce">
+        <p
+          v-if="delivery"
+          class="receipt"
+          v-tooltip="
+            delivery.pending
+              ? 'Its stripbay claim is passing it on to the agent'
+              : 'Its stripbay claim passed it on: the agent has it'
+          "
+        >
+          <LoaderCircle v-if="delivery.pending" class="spinner" aria-hidden="true" />
+          <CheckCheck v-else aria-hidden="true" />
+          {{ delivery.pending ? 'Delivering' : 'Delivered' }} to <strong>{{ receipt }}</strong>
         </p>
       </Transition>
     </div>

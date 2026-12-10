@@ -8,6 +8,7 @@ import { nowIso, writeTx, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { launchAgent, removeAgents, stopAgent } from '../src/core/launch';
 import { startListening } from '../src/core/listeners';
+import { listJournal } from '../src/core/stripbay-journal';
 import type { LiveMap } from '../src/core/live';
 import { dueAgents, failPendingAgent } from '../src/core/pending-agent';
 import { checkOwnerActions } from '../src/core/owner-actions';
@@ -86,7 +87,7 @@ describe('launch', () => {
   test('starts in the folder of the app when it is in no git repository', async () => {
     const { store, folder } = storeWithFolder();
     const launcher = fakeLauncher();
-    launcher.repository = false;
+    launcher.inRepository = false;
     const { id } = createTicket(store, { app: 'storm', title: 'Fix the chart' }, USER);
     const launched = await launchAgent(store, launcher, id, OPUS, () => NO_LIVE);
     expect(launcher.requests).toMatchObject([{ cwd: folder }]);
@@ -96,6 +97,35 @@ describe('launch', () => {
     );
     expect(launched.branch).toBeNull();
     expect(getTicketDetail(store, id, NO_LIVE).sessions).toMatchObject([{ sessionId: 's1', cwd: folder }]);
+  });
+
+  test('says on the ticket and in the journal that Stripbay made the folder a git repository', async () => {
+    const { store, folder } = storeWithFolder();
+    const launcher = fakeLauncher();
+    const largeFiles = [{ path: 'clips/intro.mp4', bytes: 120e6 }];
+    launcher.newRepository = { made: true, folder, commit: '1a2b3c4d5e6f', largeFiles, identity: true };
+    const { id } = createTicket(store, { app: 'storm', title: 'Fix the chart' }, USER);
+    await launchAgent(store, launcher, id, OPUS, () => NO_LIVE);
+    const title = `Git repository created in ${folder}, first commit 1a2b3c4`;
+    const [made] = getTicketDetail(store, id, NO_LIVE).events.slice(1);
+    expect(made).toMatchObject({ kind: 'system', author: 'stripbay', title });
+    expect(made?.body).toContain('and a large file: clips/intro.mp4 (120 MB).');
+    expect(made?.body).toContain('commits in this repository are signed Stripbay');
+    expect(listJournal(store, { limit: 5 })).toMatchObject([
+      { source: 'checkouts', kind: 'action', title, ticketId: id },
+    ]);
+  });
+
+  test('says why Stripbay made no git repository, as a problem in the journal', async () => {
+    const { store, folder } = storeWithFolder();
+    const launcher = fakeLauncher();
+    launcher.inRepository = false;
+    launcher.newRepository = { made: false, folder, why: 'it is the home folder, not a project' };
+    const { id } = createTicket(store, { app: 'storm', title: 'Fix the chart' }, USER);
+    await launchAgent(store, launcher, id, OPUS, () => NO_LIVE);
+    const title = `No git repository created in ${folder}: it is the home folder, not a project`;
+    expect(getTicketDetail(store, id, NO_LIVE).events[1]).toMatchObject({ author: 'stripbay', title });
+    expect(listJournal(store, { limit: 5 })).toMatchObject([{ source: 'checkouts', kind: 'problem', title }]);
   });
 
   test('is refused while a running session holds the ticket, and takes over once it ended', async () => {
@@ -119,7 +149,8 @@ describe('launch', () => {
     setStatus(store, id, 'review', USER);
     expect(launchAgent(store, launcher, id, OPUS, () => NO_LIVE)).rejects.toThrow(`${id} is in review`);
     setStatus(store, id, 'todo', USER);
-    updateApp(store, 'storm', { paths: ['/nowhere/at/all'] });
+    const [gone] = updateApp(store, 'storm', { paths: [tempDir()] }).paths;
+    rmSync(gone ?? '', { recursive: true });
     expect(launchAgent(store, launcher, id, OPUS, () => NO_LIVE)).rejects.toThrow('has no folder on this machine');
     expect(launcher.requests).toEqual([]);
   });
