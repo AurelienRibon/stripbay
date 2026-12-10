@@ -2,9 +2,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:te
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PRODUCT_NAME, RELEASES_URL, REPO, REPO_URL } from '../src/desktop/product';
+import { RELEASES_URL, REPO, REPO_URL } from '../src/desktop/product';
 import { appcastProblems, readAppcast, type Expected } from '../src/release/appcast';
-import { releaseNotes } from '../src/release/notes';
+import { CHANGELOG, releaseNotes, type ReleaseNotes } from '../src/release/notes';
 import { publishRelease } from '../src/release/publish';
 import { ROOT } from '../src/server/spawn';
 import type { FakeGitHub, FakeRelease } from './fixtures/gh-releases';
@@ -17,49 +17,62 @@ const FAKE_GH = join(ROOT, 'tests/fixtures/gh-releases.ts');
 const CAN_BUILD = process.platform === 'darwin' && process.arch === 'arm64' && Bun.which('swiftc') !== null;
 const DRY_RUN_TIMEOUT_MS = 5 * 60_000;
 // The version of the last commit, which the release builds and checks: changes not committed are no version.
-const version: string = JSON.parse(
-  Bun.spawnSync(['git', 'show', 'HEAD:package.json'], { cwd: ROOT }).stdout.toString(),
-).version;
+const version: string = JSON.parse(committed('package.json')).version;
 const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
 describe('releaseNotes', () => {
-  test('sorts the titles of the pull requests into features and fixes, chores left out', () => {
-    const notes = releaseNotes([
-      'feat: rebuild the app at each merge (#259)',
-      'chore: bump prettier (#260)',
-      'fix: tell the answer apart from earlier comments (#256)',
-      'feat(ui): a welcome page <for> newcomers (#258)',
-      'Move the tests',
-    ]);
-    expect(notes.markdown).toBe(
+  const changelog = [
+    '# Changelog',
+    '',
+    '## 0.2.0',
+    '',
+    'A welcome page <em>for</em> newcomers.',
+    '',
+    '### Fixes',
+    '',
+    '- Tell the answer apart from earlier comments (#256), see `stripbay show`.',
+    '',
+    '## 0.1.0',
+    '',
+    'The first release.',
+    '',
+    '## 0.0.1',
+    '',
+  ].join('\n');
+
+  test('takes the section of the version in CHANGELOG.md, up to the next version', () => {
+    const notes = releaseNotes(changelog, '0.2.0');
+    expect(notes?.markdown).toBe(
       [
-        '## Features',
+        'A welcome page <em>for</em> newcomers.',
         '',
-        '- Rebuild the app at each merge (#259)',
-        '- A welcome page <for> newcomers (#258)',
+        '### Fixes',
         '',
-        '## Fixes',
-        '',
-        '- Tell the answer apart from earlier comments (#256)',
+        '- Tell the answer apart from earlier comments (#256), see `stripbay show`.',
         '',
       ].join('\n'),
     );
-    expect(notes.html).toContain('<h2>Features</h2>');
-    expect(notes.html).toContain(
-      `<li>A welcome page &lt;for&gt; newcomers (<a href="${REPO_URL}/pull/258">#258</a>)</li>`,
-    );
-    expect(notes.html).not.toContain('prettier');
+    expect(releaseNotes(changelog, '0.1.0')?.markdown).toBe('The first release.\n');
   });
 
-  test('says when there is nothing to tell, and for the first version', () => {
-    expect(releaseNotes(['chore: bump prettier (#260)']).markdown).toBe(
-      'Maintenance only: nothing you would notice.\n',
+  test('renders it in HTML for Sparkle, each pull request linked', () => {
+    expect(releaseNotes(changelog, '0.2.0')?.html).toBe(
+      [
+        '<p>A welcome page <em>for</em> newcomers.</p>',
+        '<h3>Fixes</h3>',
+        '<ul>',
+        `<li>Tell the answer apart from earlier comments (<a href="${REPO_URL}/pull/256">#256</a>), see <code>stripbay show</code>.</li>`,
+        '</ul>',
+        '',
+      ].join('\n'),
     );
-    expect(releaseNotes(null)).toEqual({
-      markdown: `The first release of ${PRODUCT_NAME}.\n`,
-      html: `<p>The first release of ${PRODUCT_NAME}.</p>\n`,
-    });
+  });
+
+  test('has nothing for a version without a section, or an empty one', () => {
+    expect(releaseNotes(changelog, '0.3.0')).toBeNull();
+    expect(releaseNotes(changelog, '0.0.1')).toBeNull();
+    expect(releaseNotes('', '0.2.0')).toBeNull();
   });
 });
 
@@ -182,6 +195,7 @@ describe('scripts/release.ts', () => {
     const other = await release(github, ['8.0.0', '--dry-run']);
     expect(other.stderr).toContain(`v8.0.0 is refused: package.json says ${version}: the app takes its version there`);
     expect(other.stderr).toContain('it is not newer than 9.0.0, the latest version: Sparkle would not offer it');
+    expect(other.stderr).toContain(`${CHANGELOG} has no notes for 8.0.0: write them under "## 8.0.0"`);
     const again = await release(github, [version, '--notarize', 'profile']);
     expect(again.code).toBe(1);
     expect(again.stderr).toContain(`v${version} is refused: it is already published`);
@@ -207,8 +221,10 @@ describe.skipIf(!CAN_BUILD)('scripts/release.ts --dry-run', () => {
     expect(result.stdout).toMatch(new RegExp(`Stripbay-${version}\\.dmg +[\\d.]+ MB   the app, to download`));
     expect(result.stdout).toMatch(/appcast\.xml +[\d.]+ KB {3}the feed Sparkle reads/);
     expect(result.stdout).toContain(`  - a draft of v${version} waits on GitHub: delete it (gh release delete`);
-    expect(result.stdout).toContain(`Its notes:\n  The first release of ${PRODUCT_NAME}.\n`);
-    expect(readFileSync(join(out, 'notes.md'), 'utf8')).toBe(`The first release of ${PRODUCT_NAME}.\n`);
+    const notes = committedNotes().markdown;
+    const printed = notes.trimEnd().replace(/^(?=.)/gm, '  ');
+    expect(result.stdout).toContain(`Its notes:\n${printed}\n\nEverything is in`);
+    expect(readFileSync(join(out, 'notes.md'), 'utf8')).toBe(notes);
   });
 
   test('leaves an appcast of this version alone, its disk image signed and served by its release', () => {
@@ -217,7 +233,7 @@ describe.skipIf(!CAN_BUILD)('scripts/release.ts --dry-run', () => {
     const expected = { version, urlPrefix: prefix, deltasFrom: [], folder: join(out, 'archives'), publicKey: null };
     expect(appcastProblems(readAppcast(xml), expected)).toEqual([]);
     expect(readAppcast(xml).files.map((file) => file.url)).toEqual([`${prefix}Stripbay-${version}.dmg`]);
-    expect(xml).toContain(`<p>The first release of ${PRODUCT_NAME}.</p>`);
+    expect(xml).toContain(committedNotes().html.trim());
   });
 
   test('only reads from GitHub, and leaves the draft it found', () => {
@@ -274,4 +290,15 @@ function keyPair(): { privateKey: KeyObject; publicKey: string } {
   const { privateKey } = generateKeyPairSync('ed25519');
   const x = privateKey.export({ format: 'jwk' }).x ?? '';
   return { privateKey, publicKey: Buffer.from(x, 'base64url').toString('base64') };
+}
+
+// The notes of the version at the last commit, which the release publishes.
+function committedNotes(): ReleaseNotes {
+  const notes = releaseNotes(committed(CHANGELOG), version);
+  if (!notes) throw new Error(`${CHANGELOG} has no notes for ${version} at the last commit`);
+  return notes;
+}
+
+function committed(path: string): string {
+  return Bun.spawnSync(['git', 'show', `HEAD:${path}`], { cwd: ROOT }).stdout.toString();
 }
