@@ -1,5 +1,6 @@
 import { computed, inject, onUnmounted, provide, ref, type ComputedRef, type InjectionKey } from 'vue';
 import type { TicketDetail, TicketSession } from '../../../src/core/types';
+import { holdPage } from '../composables/pageReady';
 import { useResource } from '../composables/resource';
 import { fetchSessionActivity } from '../lib/api';
 import { tickerLines, type TickerLine } from '../lib/ticker';
@@ -22,11 +23,13 @@ export function provideAgentTicker(ticket: () => TicketDetail | undefined, goToE
     const current = ticket();
     return current ? workingSession(current.sessions) : null;
   });
-  const { data, reload } = useResource(
+  const { data, loading, reload } = useResource(
     () =>
       session.value ? fetchSessionActivity(session.value.ticketId, session.value.sessionId) : Promise.resolve(null),
     () => session.value?.sessionId,
   );
+  // The page comes in with what the agent does: the card of the agent is whole on its first frame.
+  holdPage(() => !loading.value);
   const now = ref(Date.now());
   // A tab in the background reads nothing: it catches up when shown again.
   const poll = () => {

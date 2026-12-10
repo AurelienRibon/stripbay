@@ -54,6 +54,11 @@ export function landScroll(scroll: () => void): void {
   else scroll();
 }
 
+// A page transition is under way: the page comes in or goes as a whole, nothing in it plays a motion of its own.
+export function pageTransitionPlaying(): boolean {
+  return current !== null;
+}
+
 // Resolves once the page transition under way, if any, is over: what a navigation starts plays after it.
 export async function transitionEnd(): Promise<void> {
   await current?.finished.catch(() => undefined);
