@@ -36,7 +36,7 @@ export const SYNC_PACE: PrSyncPace = { everyMs: SYNC_EVERY_MS, unsettledEveryMs:
 
 export interface PrSyncHooks {
   onMerged?: () => void; // a sync found or made one merged, and the checkouts of its apps were pulled
-  onBlocked?: (url: string) => void; // a sync found a new reason it cannot merge this one
+  onBlocked?: (ticketIds: string[]) => void; // a sync found a new reason it cannot merge a pull request of these
   onRun?: () => void; // a periodic sync is over
 }
 
@@ -79,7 +79,7 @@ export function startPrSync(
       const before = getPr(store, url)?.mergeBlocker ?? null;
       await syncPrs(store, host, [url]);
       const after = getPr(store, url)?.mergeBlocker ?? null;
-      if (after !== null && after !== before) onBlocked(url);
+      if (after !== null && after !== before) onBlocked((getPr(store, url)?.links ?? []).map((link) => link.ticketId));
     });
 
   // Closed once the sync in flight is over, which would otherwise save it as still open.

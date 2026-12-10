@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 32;
+const SCHEMA_VERSION = 33;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -258,6 +258,24 @@ const UPGRADES: Record<number, string[]> = {
     `UPDATE tickets SET created_by = 'stripbay' WHERE created_by = 'docket'`,
   ],
   32: ['ALTER TABLE pins ADD COLUMN title TEXT'],
+  33: [
+    `CREATE TABLE local_merges (
+       ticket_id TEXT PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
+       root TEXT NOT NULL,
+       branch TEXT NOT NULL,
+       base TEXT NOT NULL,
+       subject TEXT NOT NULL,
+       body TEXT NOT NULL DEFAULT '',
+       approved_at TEXT,
+       blocker TEXT,
+       fixing_since TEXT,
+       merged_head TEXT,
+       merge_commit TEXT,
+       merged_at TEXT,
+       tidied_at TEXT,
+       created_at TEXT NOT NULL
+     )`,
+  ],
 };
 
 export function openStore(home: string = stripbayHome()): Store {

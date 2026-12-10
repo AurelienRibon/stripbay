@@ -52,6 +52,7 @@ import { watchListeners } from './listeners';
 import { journaledNotifier, notifyHandovers, systemNotifier, type Notifier } from './notify';
 import { takeOwnerShellEnv } from './owner-shell';
 import { pinRoutes } from './pins';
+import { LOCAL_MERGES_EVERY_MS, startLocalMerges } from './local-merges';
 import { prRoutes, startPrSync, SYNC_EVERY_MS } from './prs';
 import { ROOT } from './spawn';
 import { STALLED_EVERY_MS, watchStalled } from './stalled';
@@ -123,11 +124,15 @@ export function startServer(options: ServerOptions): RunningServer {
     prs: options.prHost
       ? startPrSync(store, options.prHost, changes, {
           onMerged: checkForUpdate,
-          onBlocked: (url) => resumeOnBlockedMerge(ctx, url),
+          onBlocked: (ticketIds) => resumeOnBlockedMerge(ctx, ticketIds),
           onRun: loops.add('Pull requests', SYNC_EVERY_MS, () => watchedState(store)),
         })
       : null,
     prHost: options.prHost ?? null,
+    localMerges: startLocalMerges(store, live.read, changes, {
+      onBlocked: (ticketIds) => resumeOnBlockedMerge(ctx, ticketIds),
+      onRun: loops.add('Local merges', LOCAL_MERGES_EVERY_MS),
+    }),
     launcher: options.launcher ?? null,
     launching: new Set(),
     namer: options.namer ?? null,
@@ -218,6 +223,7 @@ export function startServer(options: ServerOptions): RunningServer {
       stopJournal();
       updater?.stop();
       ctx.prs?.stop();
+      ctx.localMerges.stop();
       ctx.usage?.stop();
       ctx.doctor?.stop();
       ctx.chat?.stop();

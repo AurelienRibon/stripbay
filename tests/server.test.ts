@@ -487,6 +487,7 @@ describe('HTTP API', () => {
     expect(page.entries.map((entry) => entry.title)).toContain(`Server started on port ${server.port}`);
     expect(page.loops.map((loop) => loop.name)).toEqual([
       'Pull requests',
+      'Local merges',
       'Database backup',
       'Agents stopped on an error',
       'Session cleanup',

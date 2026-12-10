@@ -488,25 +488,21 @@ describe('resume on a blocked merge', () => {
   }
 
   test('picks the session that worked last on each ticket, each session once', () => {
-    const {
-      store,
-      ids: [first, second],
-    } = blockedMerge('s1', 's1');
-    expect(sessionsToResumeOnBlockedMerge(store, PR, NO_LIVE)).toEqual([{ ticketId: first, sessionId: 's1' }]);
+    const { store, ids } = blockedMerge('s1', 's1');
+    const [first, second] = ids;
+    expect(sessionsToResumeOnBlockedMerge(store, ids, NO_LIVE)).toEqual([{ ticketId: first, sessionId: 's1' }]);
     addEntry(store, second, { kind: 'progress', title: 'p' }, agent('s2'));
-    expect(sessionsToResumeOnBlockedMerge(store, PR, NO_LIVE)).toEqual([
+    expect(sessionsToResumeOnBlockedMerge(store, ids, NO_LIVE)).toEqual([
       { ticketId: first, sessionId: 's1' },
       { ticketId: second, sessionId: 's2' },
     ]);
   });
 
   test('leaves a ticket an agent listens on: its claim tells it', () => {
-    const {
-      store,
-      ids: [first, second],
-    } = blockedMerge('s1', 's2');
+    const { store, ids } = blockedMerge('s1', 's2');
+    const [first, second] = ids;
     listenOn(store, second, 's2');
-    expect(sessionsToResumeOnBlockedMerge(store, PR, NO_LIVE)).toEqual([{ ticketId: first, sessionId: 's1' }]);
+    expect(sessionsToResumeOnBlockedMerge(store, ids, NO_LIVE)).toEqual([{ ticketId: first, sessionId: 's1' }]);
   });
 });
 

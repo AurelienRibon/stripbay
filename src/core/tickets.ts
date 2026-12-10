@@ -13,6 +13,7 @@ import { rememberDeleted } from './deleted-tickets';
 import { StripbayError } from './errors';
 import { insertEvent, listEvents } from './events';
 import type { LiveMap } from './live';
+import { localMergeOf, setLocalApproval } from './local-merges';
 import { isUnmerged } from './pr-rules';
 import { openThreads } from './pr-threads';
 import { dropOrphanPrs, MERGE_BLOCKED_SQL, prsByTicket, setPrApproval, ticketPrs } from './prs';
@@ -138,6 +139,7 @@ export function getTicketDetail(store: Store, ref: string, live: LiveMap): Ticke
     sessions: ticketSessions(store, ticket.id, live),
     prs: ticketPrs(store, ticket.id),
     threads: openThreads(store, ticket.id),
+    localMerge: localMergeOf(store, ticket.id),
   };
 }
 
@@ -420,10 +422,12 @@ function toSummary(row: SummaryRow, sessions: TicketSession[], prs: PullRequest[
 }
 
 // The owner approves the pull requests linked to the ticket by setting it done, or by sending it back to its agent
-// to follow up, and withdraws them by any other status change. An agent's changes leave his approval as it is: an
-// agent following up on an approved ticket does not stop its merge. In an app merged by hand, nothing is approved:
-// no order to merge is kept for the day the app changes mode.
+// to follow up, and withdraws them by any other status change. So with the branch it delivered where there is no
+// GitHub. An agent's changes leave his approval as it is: an agent following up on an approved ticket does not stop
+// its merge. In an app merged by hand, nothing is approved: no order to merge is kept for the day the app changes
+// mode.
 function decideApproval(store: Store, ticket: Ticket, approves: boolean, at: string): void {
   const approved = approves && !getApp(store, ticket.app).manualMerge;
   setPrApproval(store, ticket.id, approved ? at : null);
+  setLocalApproval(store, ticket.id, approved ? at : null);
 }

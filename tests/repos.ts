@@ -18,6 +18,14 @@ export function repos(): Repos {
   return { checkout, author };
 }
 
+// Has the checkout's origin read as the GitHub repository `url`, while git still reaches the local one: Stripbay
+// delivers its work as a pull request (git/target.ts). Otherwise it merges it on this machine.
+export async function onGitHub(checkout: string, url: string): Promise<void> {
+  const origin = join(dirname(checkout), ORIGIN);
+  await gitAsync(checkout, 'config', `url.${origin}.insteadOf`, `${url}.git`);
+  await gitAsync(checkout, 'remote', 'set-url', 'origin', `${url}.git`);
+}
+
 // Commits the files on main and pushes them to origin. Returns the new commit.
 export function push(author: string, files: Record<string, string>): string {
   const sha = commit(author, files);

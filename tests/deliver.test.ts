@@ -7,10 +7,10 @@ import { openStore, type Store } from '../src/core/db';
 import type { PrSnapshot } from '../src/core/prs';
 import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import type { Ticket, TicketDetail } from '../src/core/types';
-import { parseRemoteUrl } from '../src/git/branch';
+import { parseRemoteUrl } from '../src/git/target';
 import { demoPrsFile } from '../scripts/demo/prs';
 import { agent, NO_LIVE, runCli, tempDir, type CliResult } from './helpers';
-import { commitAsync, gitAsync, repos } from './repos';
+import { commitAsync, gitAsync, onGitHub, repos } from './repos';
 
 const DEMO_GH = join(import.meta.dir, '../scripts/demo/gh.ts');
 const GITHUB = 'https://github.com/acme/storm';
@@ -28,8 +28,7 @@ interface Workshop {
 async function workshop(): Promise<Workshop> {
   const checkout = realpathSync(repos().checkout);
   const origin = join(dirname(checkout), 'origin.git');
-  await gitAsync(checkout, 'config', `url.${origin}.insteadOf`, `${GITHUB}.git`);
-  await gitAsync(checkout, 'remote', 'set-url', 'origin', `${GITHUB}.git`);
+  await onGitHub(checkout, GITHUB);
   const home = tempDir();
   writeFileSync(demoPrsFile(home), '{}');
   const store = openStore(home);
