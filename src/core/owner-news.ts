@@ -178,7 +178,7 @@ const MERGE_YOURSELF =
 const OWNER_WORDS = [
   'The text is an instruction, and the ticket is yours again, in doing: do it, stripbay done again.',
 ];
-const TIDIED = 'Stripbay removes the worktree and the branches of a merged PR by itself';
+const TIDIED = 'Stripbay removes the worktree and the branches of what it merged by itself';
 const APPROVED = [
   'Accepted. A PR that Stripbay has to merge comes next, merged or not: wait for it.',
   `No such PR: stop its preview. ${TIDIED}: remove your worktree only if it never had a PR.`,
@@ -223,7 +223,8 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
     "Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
   ],
   'merge blocked': [
-    'Never merge it yourself. Repair it on the branch of the PR and push: Stripbay retries within seconds.',
+    'Never merge it yourself. Repair it on its branch and commit, then push the branch of a PR: Stripbay tries ' +
+      'again by itself.',
     'A conflict: merge the default branch in. Only the user can lift it: stripbay comment it once, keep waiting.',
   ],
   'ci failed': [

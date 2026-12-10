@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { GitBranch } from 'lucide-vue-next';
+import { computed } from 'vue';
 import type { TicketDetail } from '../../../src/core/types';
 import CopyButton from '../components/CopyButton.vue';
 import RelTime from '../components/RelTime.vue';
 import { vTooltip } from '../composables/tooltip';
+import { localMergeFact } from '../lib/prs';
 import { absoluteTime } from '../lib/time';
 import AgentSection from './AgentSection.vue';
 import DeleteTicket from './DeleteTicket.vue';
@@ -11,8 +13,9 @@ import MoveMenu from './MoveMenu.vue';
 import PullRequestList from './PullRequestList.vue';
 
 // Who works on it (the agent, started from here, and its sessions), where the work lives (branch, pull
-// requests), when, and the ticket's own actions.
-defineProps<{ ticket: TicketDetail }>();
+// requests), when, and the ticket's own actions. Where there is no GitHub, the branch says where its merge stands.
+const props = defineProps<{ ticket: TicketDetail }>();
+const localMerge = computed(() => (props.ticket.localMerge ? localMergeFact(props.ticket.localMerge) : null));
 </script>
 
 <template>
@@ -28,6 +31,7 @@ defineProps<{ ticket: TicketDetail }>();
         <CopyButton :text="ticket.branch" hint="Copy the branch name" />
       </p>
       <p v-else class="none">No branch yet</p>
+      <p v-if="localMerge" :class="['merge', `tone-${localMerge.tone}`]">{{ localMerge.label }}</p>
     </section>
 
     <PullRequestList :ticket="ticket" class="prs" />
@@ -100,6 +104,13 @@ h2 {
 .none {
   color: var(--ink-3);
   font-size: var(--text-sm);
+}
+
+.merge {
+  color: var(--tone);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-wrap: pretty;
 }
 
 .dates {

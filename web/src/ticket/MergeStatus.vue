@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { GitBranch } from 'lucide-vue-next';
 import { computed } from 'vue';
-import type { PullRequest } from '../../../src/core/types';
+import type { LocalMerge, PullRequest } from '../../../src/core/types';
 import { visibleAppOfTicketId } from '../composables/privacy';
-import { mergeProgress, PR_STATE_META, unapprovedTickets } from '../lib/prs';
+import { localMergeProgress, mergeProgress, PR_STATE_META, unapprovedTickets } from '../lib/prs';
 
-// Where the merge of each approved pull request stands: blocked and why, waiting and for what.
-const props = defineProps<{ ticketId: string; prs: PullRequest[] }>();
+// Where the merge of each approved pull request stands: blocked and why, waiting and for what. Where there is no
+// GitHub, that of the approved branch.
+const props = defineProps<{ ticketId: string; prs: PullRequest[]; localMerge?: LocalMerge | null }>();
 
 // A ticket of a hidden private app is not named.
 const lines = computed(() =>
@@ -27,6 +29,14 @@ const lines = computed(() =>
         <span v-if="pr.title" class="title truncate">{{ pr.title }}</span>
       </a>
       <span class="progress">{{ progress.label }}</span>
+    </li>
+    <li v-if="localMerge" :class="['merge', `tone-${localMergeProgress(localMerge).tone}`]">
+      <GitBranch class="icon" />
+      <span class="pr">
+        <span class="mono truncate">{{ localMerge.branch }}</span>
+        <span class="title">into {{ localMerge.base }}</span>
+      </span>
+      <span class="progress">{{ localMergeProgress(localMerge).label }}</span>
     </li>
   </ul>
 </template>
@@ -64,7 +74,7 @@ const lines = computed(() =>
   font-weight: 600;
 }
 
-.pr:hover {
+a.pr:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

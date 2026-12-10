@@ -182,7 +182,7 @@ describe.concurrent('stripbay claim, listening', () => {
         // Merged since: the conflict asks for no repair anymore.
         `${silent} approved, PR #7 not merged: conflict (${PR}) [PR now merged: for information only]`,
         `${silent} approved, PR #7 merged as 9d1e5b7 (${PR})`,
-        '    → Stop its preview. Stripbay removes the worktree and the branches of a merged PR by itself: leave them.',
+        '    → Stop its preview. Stripbay removes the worktree and the branches of what it merged by itself: leave them.',
         "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
         'Nothing left to listen for: every ticket is closed.',
         '',
@@ -586,7 +586,7 @@ const MERGE_YOURSELF =
   '    → Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.';
 const APPROVED = [
   '    → Accepted. A PR that Stripbay has to merge comes next, merged or not: wait for it.',
-  '    → No such PR: stop its preview. Stripbay removes the worktree and the branches of a merged PR by itself: remove your worktree only if it never had a PR.',
+  '    → No such PR: stop its preview. Stripbay removes the worktree and the branches of what it merged by itself: remove your worktree only if it never had a PR.',
 ];
 const LEFT_OPEN = [
   '    → Accepted without its PR: it stays open for others to take on, Stripbay does not merge it and neither do you.',

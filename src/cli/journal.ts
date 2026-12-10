@@ -5,14 +5,15 @@ import { StripbayError } from '../core/errors';
 import { eventRef, parseEventRef } from '../core/event-refs';
 import { addEntry } from '../core/journal';
 import { readLiveSessions } from '../core/live';
+import { localMergedHead, recordLocalDelivery, type LocalDelivery } from '../core/local-merges';
 import { linkPr, mergedHeads } from '../core/prs';
 import { handleRequest, openRequests } from '../core/requests';
 import { getTicket } from '../core/tickets';
-import type { EventKind, TicketEvent } from '../core/types';
+import type { EventKind, Ticket, TicketEvent } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { arg, ATTACH_OPTIONS, BODY_OPTIONS, expectPositionals, parseCommand, readAttachments, readBody } from './args';
 import { ghHost } from '../github/gh';
-import { deliver, readPrMessage } from './deliver';
+import { deliver, readPrMessage, type Delivery, type LocalBranch } from './deliver';
 import { uiUrl } from './format';
 import { closeCommand, withReminders } from './open-requests';
 import { planWake, wakeWith } from './wake';
@@ -69,7 +70,7 @@ export async function done(args: string[]): Promise<string> {
   const id = arg(positionals, 0);
   checkMayHandOver(id);
   const delivery = await deliver(process.cwd(), await readPrMessage(values), ghHost(), mergedOf(id));
-  const event = await writeEntry(id, 'summary', arg(positionals, 1), values, delivery.url);
+  const event = await writeEntry(id, 'summary', arg(positionals, 1), values, delivery);
   const handedOver = `${event.ticketId} handed over for review (${eventRef(event.id)}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
   return withReminders(`${handedOver}\n${delivery.said}`, event);
 }
@@ -92,13 +93,14 @@ interface EntryFlags {
   link?: string[];
 }
 
-// `prUrl`: the pull request `done` delivered the work in, linked to the ticket with the summary.
+// `delivery`: what `done` made of the work, kept with the summary: the pull request linked to the ticket, or the
+// branch Stripbay is to merge here.
 async function writeEntry(
   id: string,
   kind: EventKind,
   title: string,
   flags: EntryFlags,
-  prUrl: string | null = null,
+  delivery: Delivery | null = null,
 ): Promise<TicketEvent> {
   const store = openStore();
   const live = readLiveSessions();
@@ -108,9 +110,16 @@ async function writeEntry(
   if (kind !== 'comment') checkNotHeld(store, id, caller, live);
   const entry = { kind, title, body: await readBody(flags), attachments: readAttachments(flags) };
   return writeTx(store, () => {
-    if (prUrl) linkPr(store, ticket.id, prUrl, caller, nowIso());
+    const at = nowIso();
+    if (delivery?.url) linkPr(store, ticket.id, delivery.url, caller, at);
+    if (delivery?.local) recordLocalDelivery(store, ticket.id, localDelivery(ticket, delivery.local), at);
     return addEntry(store, id, entry, caller);
   });
+}
+
+// Its commit is named as a squashed pull request is: by the --pr title, else the ticket's, with its id.
+function localDelivery(ticket: Ticket, { message, ...branch }: LocalBranch): LocalDelivery {
+  return { ...branch, subject: `${message?.title ?? ticket.title} (${ticket.id})`, body: message?.body ?? '' };
 }
 
 // The agent no longer needs the owner for a request of its own: he allowed it in its session, or it found
@@ -138,10 +147,12 @@ function checkMayHandOver(id: string): void {
   checkNotHeld(store, getTicket(store, id).id, readCaller(live), live);
 }
 
-// The commits the merged pull requests of the ticket ended on.
+// The commits the merged pull requests of the ticket ended on, and its branch merged here.
 function mergedOf(id: string): Set<string> {
   const store = openStore();
-  return mergedHeads(store, getTicket(store, id).id);
+  const ticketId = getTicket(store, id).id;
+  const local = localMergedHead(store, ticketId);
+  return new Set([...mergedHeads(store, ticketId), ...(local ? [local] : [])]);
 }
 
 function artifactNote(event: TicketEvent): string {

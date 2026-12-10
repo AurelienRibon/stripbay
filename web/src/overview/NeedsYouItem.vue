@@ -16,7 +16,7 @@ import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
 import { injectNonBreakingSpaces } from '../lib/format';
 import type { Tone } from '../lib/meta';
-import { awaitingMerge } from '../lib/prs';
+import { awaitingLocalMerge, awaitingMerge } from '../lib/prs';
 import ArtifactThumb from '../ticket/ArtifactThumb.vue';
 import DeniedCall from '../ticket/DeniedCall.vue';
 import { foldAway, unfold } from '../ticket/fold';
@@ -44,10 +44,14 @@ const kind = computed(() => callKind(props.call));
 const mode = computed(() => MODES[kind.value]);
 const pivot = computed(() => pivotOf(props.call));
 const unmerged = computed(() => awaitingMerge(ticket.value, app.value));
+const localUnmerged = computed(() => awaitingLocalMerge(ticket.value, app.value));
 const key = computed(() => callKey(props.call));
 const open = computed(() => isOpen(key.value, props.first));
 // What the folded row says of the call, in one line.
-const ask = computed(() => (pivot.value ? requestHeadline(pivot.value) : 'Its pull request could not be merged'));
+const ask = computed(() => {
+  if (pivot.value) return requestHeadline(pivot.value);
+  return unmerged.value.length ? 'Its pull request could not be merged' : 'Its branch could not be merged';
+});
 const hasContext = computed(() => backstory(props.call).length > 0 || Boolean(ticket.value.body));
 const contextShown = ref(false);
 
@@ -143,7 +147,7 @@ const BODY_LINES = 12;
           <CallContext v-if="contextShown" :call="call" />
         </Transition>
 
-        <MergeStatus v-if="kind === 'unmerged'" :ticket-id="ticket.id" :prs="unmerged" />
+        <MergeStatus v-if="kind === 'unmerged'" :ticket-id="ticket.id" :prs="unmerged" :local-merge="localUnmerged" />
         <template v-else-if="pivot">
           <DeniedCall v-if="pivot.denied" :request="pivot" />
           <ClampedBlock v-else-if="pivot.body" :lines="BODY_LINES" class="text">

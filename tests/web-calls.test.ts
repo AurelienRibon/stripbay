@@ -143,6 +143,7 @@ function ticket(id: string, status: TicketStatus, updatedAt: string, events: Tic
     sessions: [],
     prs: [],
     threads: [],
+    localMerge: null,
   };
 }
 

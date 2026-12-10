@@ -2,23 +2,34 @@ import { resolve } from 'node:path';
 import { StripbayError } from '../core/errors';
 import { parsePrMessage, parsePrUrl, type PrMessage } from '../core/pr-rules';
 import type { PrHost } from '../core/pr-sync';
-import { pushBranch, readWorkBranch, uncommittedPaths } from '../git/branch';
+import { pushBranch, readWorkBranch, uncommittedPaths, type WorkBranch } from '../git/branch';
+import { mainCheckout } from '../git/tidy';
 
-// What `stripbay done` does with the work before it hands the ticket over: the branch the agent stands on is
-// pushed, and gets its pull request.
+// What `stripbay done` does with the work before it hands the ticket over. With origin on GitHub, the branch the
+// agent stands on is pushed, and gets its pull request. Anywhere else, Stripbay merges it on this machine once the
+// owner approves (core/local-merges.ts).
 
-// What became of the work: the pull request to link to the ticket, or why there is none.
+// What became of the work: the pull request to link to the ticket, the branch to merge here, or why there is none.
 export interface Delivery {
   url: string | null;
+  local: LocalBranch | null;
   said: string; // "PR #12 opened: <url>", to print after the hand-over
+}
+
+// A branch to merge on this machine, with the --pr message that names its commit, if any.
+export interface LocalBranch {
+  root: string; // the main checkout of the repository
+  branch: string;
+  base: string; // main
+  message: PrMessage | null;
 }
 
 const PATHS_NAMED = 5;
 
 // Pushes the branch of `cwd` and opens its pull request with the message, or updates the one it has: its
-// description too when a message is given. Nothing to deliver from a folder with no branch of work, or whose
-// branch a pull request of the ticket already merged (`merged`, the commits those ended on): the ticket went on
-// after its merge without code, a deploy or a check.
+// description too when a message is given. Without GitHub, hands the branch over for Stripbay to merge. Nothing to
+// deliver from a folder with no branch of work, or whose branch the ticket already merged (`merged`, the commits
+// those merges ended on): the ticket went on after its merge without code, a deploy or a check.
 export async function deliver(
   cwd: string,
   message: PrMessage | null,
@@ -28,22 +39,35 @@ export async function deliver(
   const branch = await readWorkBranch(cwd, merged);
   if ('why' in branch) {
     if (message) throw new StripbayError('invalid', `--pr has no pull request to open: ${branch.why}`);
-    return { url: null, said: `No pull request: ${branch.why}.` };
+    return { url: null, local: null, said: `No pull request: ${branch.why}.` };
   }
   refuseUncommitted(branch.root, await uncommittedPaths(branch.root));
-  const existing = await host.find(branch.remote, branch.name);
+  if (!branch.github) return deliverHere(branch, message);
+  const existing = await host.find(branch.github, branch.name);
   if (!existing && !message) throw new StripbayError('invalid', missingMessage(branch.name));
   await pushBranch(branch);
   if (!existing && message) {
-    const url = await host.open(branch.remote, branch.name, message);
-    return { url, said: `PR #${numberOf(url)} opened: ${url}` };
+    const url = await host.open(branch.github, branch.name, message);
+    return { url, local: null, said: `PR #${numberOf(url)} opened: ${url}` };
   }
   const pr = parsePrUrl(existing ?? '');
   if (!pr) throw new StripbayError('failed', `GitHub gave no pull request URL for ${branch.name}: ${existing}`);
   if (message) await host.edit(pr, message);
   return {
     url: pr.url,
+    local: null,
     said: `Pushed to PR #${pr.number}${message ? ', title and description updated' : ''}: ${pr.url}`,
+  };
+}
+
+// No host to push to: the branch stays here, and Stripbay squashes it into the default branch once the owner
+// approves the ticket. The --pr message, if any, names that commit.
+async function deliverHere(branch: WorkBranch, message: PrMessage | null): Promise<Delivery> {
+  const root = (await mainCheckout(branch.root)) ?? branch.root;
+  return {
+    url: null,
+    local: { root, branch: branch.name, base: branch.into, message },
+    said: `No GitHub, no pull request: Stripbay merges ${branch.name} into ${branch.into} once the owner approves.`,
   };
 }
 

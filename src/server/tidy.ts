@@ -109,6 +109,6 @@ async function remove(work: BranchWork, pr: PrToTidy, stopIn: FolderStopper): Pr
 }
 
 // A Claude Code session that runs in the folder, working or not: its owner is not done there.
-function hasSession(live: LiveMap, folder: string): boolean {
+export function hasSession(live: LiveMap, folder: string): boolean {
   return [...live.values()].some((session) => isInside(folder)(session.cwd));
 }

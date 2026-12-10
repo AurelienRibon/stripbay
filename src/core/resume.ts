@@ -12,7 +12,7 @@ import { recordLaunchedSession } from './launched';
 import { BUSY, isSitting, type LiveMap, type RunningSession } from './live';
 import { checkOwnerActions } from './owner-actions';
 import { markTold, newsLines } from './owner-news';
-import { getPr, hasPendingMerge } from './prs';
+import { hasPendingMerge } from './prs';
 import { resumeBlocker } from './resume-rules';
 import { currentTicket, ticketSession, ticketSessions } from './sessions';
 import { artifactLine, indent } from './ticket-text';
@@ -142,11 +142,12 @@ export async function deliverWords(
   await resumeWithNews(store, launcher, ticket, session, readLive, { prompt: deliveryPrompt, event: null });
 }
 
-// Stripbay could not merge the pull request: on each of its tickets that no agent listens on, the session that
-// worked on it last is to resume, each session once. Its prompt tells it why.
-export function sessionsToResumeOnBlockedMerge(store: Store, url: string, live: LiveMap): SessionOnTicket[] {
+// Stripbay could not merge the work of the tickets (a pull request, a branch where there is no GitHub): on each of
+// them that no agent listens on, the session that worked on it last is to resume, each session once. Its prompt
+// tells it why.
+export function sessionsToResumeOnBlockedMerge(store: Store, ticketIds: string[], live: LiveMap): SessionOnTicket[] {
   const picked: SessionOnTicket[] = [];
-  for (const { ticketId } of getPr(store, url)?.links ?? []) {
+  for (const ticketId of ticketIds) {
     const sessions = ticketSessions(store, ticketId, live);
     const last = sessions[0];
     if (!last || sessions.some((session) => session.listening)) continue;

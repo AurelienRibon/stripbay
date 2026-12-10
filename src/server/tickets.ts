@@ -130,9 +130,11 @@ function handleAsOwner(store: Store, requestId: number, words: NewEntry, verdict
   });
 }
 
-// The owner just approved the ticket: its pull requests are merged now, not at the next sync.
+// The owner just approved the ticket: its pull requests, or its branch where there is no GitHub, are merged now,
+// not at the next sync.
 function mergeInBackground(ctx: ServerContext, ticketId: string): void {
   ctx.prs?.refreshTicket(ticketId).catch(journalFailure(ctx, ticketId, `Pull requests of ${ticketId} not synced`));
+  ctx.localMerges.mergeTicket(ticketId).catch(journalFailure(ctx, ticketId, `Branch of ${ticketId} not merged`));
 }
 
 // The owner dropped the ticket: the pull requests it alone needed are closed, its branches kept.

@@ -227,6 +227,19 @@ export interface TicketDetail extends Ticket {
   sessions: TicketSession[];
   prs: PullRequest[]; // oldest link first
   threads: ReviewThread[]; // the review threads of its pull requests nobody resolved yet
+  localMerge: LocalMerge | null; // its branch, in a repository Stripbay opens no pull request for
+}
+
+// The branch of a ticket Stripbay merges into the default branch on this machine once the owner approves the
+// ticket: how the work is delivered in a repository whose origin is not on GitHub, or that has none.
+export interface LocalMerge {
+  branch: string;
+  base: string; // the default branch it goes into: main
+  approved: boolean;
+  blocker: string | null; // why the last try did not merge it
+  fixingSince: string | null; // when an agent was told of that blocker
+  mergedAt: string | null;
+  mergeCommit: string | null; // null until merged, and when the default branch had all of it already
 }
 
 // What a reference to a ticket shows on hover. Asked by a former id, it answers with the current one.
@@ -778,10 +791,11 @@ export interface OwnerMove {
 
 // Stripbay's own journal: what it does in the background, and the problems it meets on the way.
 // server: the server itself (start, internal errors). update: following origin/main. prs: reading, merging
-// and closing pull requests. checkouts: the apps' checkouts pulled after a merge. tidy: worktrees and branches
-// removed once their pull request is over. agents: launching, resuming, stopping. cleanup: finished sessions
-// removed from Claude Code. notify: notifications sent. rewrite: new tickets rewritten by a model. backup: the
-// daily snapshot of the database. usage: reading how much of the owner's Claude plan is used.
+// and closing pull requests, and merging branches on this machine where there is no GitHub. checkouts: the
+// apps' checkouts pulled after a merge. tidy: worktrees and branches removed once their pull request or merge is
+// over. agents: launching, resuming, stopping. cleanup: finished sessions removed from Claude Code. notify:
+// notifications sent. rewrite: new tickets rewritten by a model. backup: the daily snapshot of the database.
+// usage: reading how much of the owner's Claude plan is used.
 export const JOURNAL_SOURCES = [
   'server',
   'update',

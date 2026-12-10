@@ -433,7 +433,7 @@ describe.concurrent('an app merged by hand', () => {
     expect(await listen(store, id)).toBe(
       [
         `${id}: PR #1 merged as f00dfee (${PR_1})`,
-        '    → Stop its preview. Stripbay removes the worktree and the branches of a merged PR by itself: leave them.',
+        '    → Stop its preview. Stripbay removes the worktree and the branches of what it merged by itself: leave them.',
         "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
         '',
       ].join('\n'),
@@ -674,7 +674,7 @@ describe.concurrent('what GitHub says of a pull request', () => {
           '[PR now merged, 2 threads left open: for information only]',
         `${id}: PR #2: conflict with its base branch (${PR_2}) [PR now closed: for information only]`,
         `${id}: PR #1 merged as f00dfee (${PR_1})`,
-        '    → Stop its preview. Stripbay removes the worktree and the branches of a merged PR by itself: leave them.',
+        '    → Stop its preview. Stripbay removes the worktree and the branches of what it merged by itself: leave them.',
         "    → Apply the post-merge steps of the repo's CLAUDE.md, if any. Log nothing: the merge is journaled.",
         '',
       ].join('\n'),

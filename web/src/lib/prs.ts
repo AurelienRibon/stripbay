@@ -6,8 +6,9 @@ import {
   isRecheckingConflict,
   isUnmerged,
   mergeVerdict,
+  SHORT_SHA,
 } from '../../../src/core/pr-rules';
-import type { App, PrState, PullRequest, TicketDetail, TicketStatus } from '../../../src/core/types';
+import type { App, LocalMerge, PrState, PullRequest, TicketDetail, TicketStatus } from '../../../src/core/types';
 import type { Tone } from './meta';
 
 // How pull requests read on screen: labels and tones of their state, CI, reviews and merge.
@@ -118,6 +119,33 @@ export function ticketMergeProgress(
   );
   const tone = mostUrgent(progress.map((fact) => fact.tone));
   return progress.find((fact) => fact.tone === tone) ?? null;
+}
+
+// Where there is no GitHub, the approved branch of the ticket Stripbay has not merged yet (core/local-merges.ts).
+export function awaitingLocalMerge(
+  ticket: Pick<TicketDetail, 'status' | 'localMerge'>,
+  app: App | undefined,
+): LocalMerge | null {
+  const merge = ticket.localMerge;
+  if (!merge || !MERGE_SHOWN.has(ticket.status) || !app || app.manualMerge) return null;
+  return merge.approved && !merge.mergedAt ? merge : null;
+}
+
+// Where the merge of the approved branch stands. A blocker an agent is fixing needs nobody else.
+export function localMergeProgress(merge: LocalMerge): Fact {
+  if (merge.blocker && merge.fixingSince) return { label: fixingLabel(merge.blocker), tone: 'amber', working: true };
+  if (merge.blocker) return { label: `Not merged: ${merge.blocker}`, tone: 'red' };
+  return { label: 'Merging', tone: 'violet' };
+}
+
+// "Merged into main as 4f2a9c1": what became of the branch of the ticket, where there is no GitHub.
+export function localMergeFact(merge: LocalMerge): Fact {
+  const into = `into ${merge.base}`;
+  if (merge.mergedAt) {
+    const commit = merge.mergeCommit ? ` as ${merge.mergeCommit.slice(0, SHORT_SHA)}` : '';
+    return { label: `Merged ${into}${commit}`, tone: 'violet' };
+  }
+  return merge.approved ? localMergeProgress(merge) : { label: `Goes ${into} once approved`, tone: 'muted' };
 }
 
 // An agent fixing the red CI of a pull request of the ticket, before any merge is in sight.

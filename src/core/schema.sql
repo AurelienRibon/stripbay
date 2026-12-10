@@ -176,6 +176,25 @@ CREATE TABLE IF NOT EXISTS ticket_prs (
 );
 CREATE INDEX IF NOT EXISTS ticket_prs_pr ON ticket_prs(pr_url);
 
+-- The branch of a ticket that Stripbay merges into the default branch on this machine once the owner approves:
+-- the delivery of a repository it opens no pull request for (git/target.ts). One per ticket, its last.
+CREATE TABLE IF NOT EXISTS local_merges (
+  ticket_id    TEXT PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
+  root         TEXT NOT NULL,   -- the main checkout of the repository
+  branch       TEXT NOT NULL,
+  base         TEXT NOT NULL,   -- the default branch it goes into: main
+  subject      TEXT NOT NULL,   -- of the commit the merge makes
+  body         TEXT NOT NULL DEFAULT '',
+  approved_at  TEXT,            -- when the owner approved the ticket with it delivered
+  blocker      TEXT,            -- why the last try did not merge it
+  fixing_since TEXT,            -- when an agent was told of that blocker
+  merged_head  TEXT,            -- the last commit of the branch the merge took, NULL until merged
+  merge_commit TEXT,            -- the commit it made, NULL until merged and when the default branch had it all
+  merged_at    TEXT,
+  tidied_at    TEXT,            -- when Stripbay tidied up after it
+  created_at   TEXT NOT NULL
+);
+
 -- The setups one click away on the agent launcher, chosen in Settings.
 CREATE TABLE IF NOT EXISTS agent_presets (
   model  TEXT NOT NULL,

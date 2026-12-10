@@ -14,7 +14,7 @@ import { useLeaveTicket } from '../composables/leave';
 import { vTooltip } from '../composables/tooltip';
 import { useWaiting } from '../composables/waiting';
 import { injectNonBreakingSpaces } from '../lib/format';
-import { awaitingMerge } from '../lib/prs';
+import { awaitingLocalMerge, awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
 import { awaitedEvent } from './awaitedEvent';
 import { foldAway } from './fold';
@@ -39,8 +39,14 @@ const { asking, saving } = waiting;
 const blocked = computed(() => props.ticket.status === 'blocked');
 const pivot = computed(() => awaitedEvent(props.ticket));
 const merging = computed(() => awaitingMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
-const blockers = computed(() => merging.value.filter((pr) => pr.mergeBlocker !== null));
-const stuck = computed(() => blockers.value.some((pr) => pr.fixingSince === null));
+const local = computed(() => awaitingLocalMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
+const blockers = computed(() =>
+  [
+    ...merging.value.map((pr) => ({ blocker: pr.mergeBlocker, fixingSince: pr.fixingSince })),
+    ...(local.value ? [local.value] : []),
+  ].filter((merge) => merge.blocker !== null),
+);
+const stuck = computed(() => blockers.value.some((merge) => merge.fixingSince === null));
 const tone = computed(() => {
   if (props.ticket.waiting) return 'tone-teal';
   return blocked.value ? 'tone-amber' : 'tone-violet';
@@ -58,15 +64,15 @@ const merge = computed(() => {
 
 <template>
   <Transition :css="false" mode="out-in" @leave="foldAway">
-    <section v-if="merging.length" :class="['banner', merge.tone]">
+    <section v-if="merging.length || local" :class="['banner', merge.tone]">
       <header class="head">
         <StatusIcon :status="ticket.status" />
         <span class="label">{{ merge.label }}</span>
       </header>
-      <MergeStatus :ticket-id="ticket.id" :prs="merging" />
+      <MergeStatus :ticket-id="ticket.id" :prs="merging" :local-merge="local" />
       <p v-if="stuck" class="note">
-        The agent of this ticket is told, resumed first if it stopped listening. Stripbay merges the pull request once
-        it is fixed and pushed.
+        The agent of this ticket is told, resumed first if it stopped listening. Stripbay merges the
+        {{ merging.length ? 'pull request' : 'branch' }} once it is fixed.
       </p>
     </section>
 
