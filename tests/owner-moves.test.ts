@@ -65,6 +65,29 @@ describe("the owner's moves on an app", () => {
     expect(brief(listOwnerMoves(store, 'storm', 1))).toEqual([['approved', first, '']]);
   });
 
+  test('tell a ticket he wrote, named after its creation whatever comes with it, unless he closed it at once', () => {
+    const store = testStore();
+    const { id: typed } = ago(store, 30, () => createTicket(store, { app: 'storm', title: 'Typed' }, USER));
+    const [created] = lastEventIds(store, 1);
+    const scheduled = ago(store, 20, () => {
+      const { id } = createTicket(store, { app: 'storm', title: 'Scheduled' }, USER);
+      return scheduleTicket(store, id, { startAt: new Date(NOW + 3_600_000).toISOString(), agent: OPUS }, USER).id;
+    });
+    const dropped = ago(store, 15, () => {
+      const { id } = createTicket(store, { app: 'storm', title: 'Dropped' }, USER);
+      return updateTicket(store, id, { status: 'dropped' }, USER).id;
+    });
+    ago(store, 10, () => addEntry(store, typed, { kind: 'comment', title: 'And the legend' }, USER));
+    const moves = listOwnerMoves(store, 'storm', 10);
+    expect(moves.map((move) => [move.kind, move.ticketId, move.about, move.words])).toEqual([
+      ['commented', typed, '', 'And the legend'],
+      ['dropped', dropped, '', ''],
+      ['created', scheduled, '', ''],
+      ['created', typed, '', ''],
+    ]);
+    expect(moves[3]).toMatchObject({ ticketTitle: 'Typed', eventId: created, change: null, at: at(30) });
+  });
+
   test('keep what he did on a ticket before approving it', () => {
     const store = testStore();
     const id = open(store, 'Chart', 90);
@@ -158,7 +181,7 @@ describe("the owner's moves on an app", () => {
     finishRewrite(store, scheduled);
     const startAt = new Date(NOW + 3_600_000).toISOString();
     ago(store, 30, () => scheduleTicket(store, scheduled, { startAt, agent: OPUS }, USER));
-    const elsewhere = createTicket(store, { app: 'pitch', title: 'Moved' }, USER).id;
+    const elsewhere = createTicket(store, { app: 'pitch', title: 'Moved' }, AGENT).id;
     const moved = ago(store, 20, () => moveTicket(store, elsewhere, 'storm', USER)).id;
     expect(
       listOwnerMoves(store, 'storm', 10).map((move) => [move.kind, move.ticketId, move.about, move.words]),
@@ -189,10 +212,10 @@ describe("the owner's moves on an app", () => {
     ]);
   });
 
-  test('leave out what he did not do on a ticket: its creation, its tags, what agents and Stripbay wrote', () => {
+  test('leave out what he did not do on a ticket: its tags, the tickets agents added, what they and Stripbay wrote', () => {
     const store = testStore();
-    const created = open(store, 'Only created', 90);
-    ago(store, 50, () => updateTicket(store, created, { tags: ['ui'] }, USER));
+    const tagged = open(store, 'Tagged', 90);
+    ago(store, 50, () => updateTicket(store, tagged, { tags: ['ui'] }, USER));
     const worked = open(store, 'Worked on', 90);
     ago(store, 40, () => claimTicket(store, worked, AGENT, NO_LIVE));
     ago(store, 30, () => addEntry(store, worked, { kind: 'summary', title: 'Fixed' }, AGENT));
@@ -258,9 +281,9 @@ function brief(moves: OwnerMove[]): [string, string, string][] {
   return moves.map((move) => [move.kind, move.ticketId, move.words]);
 }
 
-// A ticket created that long ago.
+// A ticket an agent added that long ago: no move of the owner.
 function open(store: Store, title: string, minutesAgo: number): string {
-  return ago(store, minutesAgo, () => createTicket(store, { app: 'storm', title }, USER)).id;
+  return ago(store, minutesAgo, () => createTicket(store, { app: 'storm', title }, AGENT)).id;
 }
 
 // A ticket its agent handed over for review.

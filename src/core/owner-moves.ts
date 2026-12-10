@@ -4,15 +4,16 @@ import { actionKind } from './owner-actions';
 import { SCHEDULE_REMOVED } from './pending-agent';
 import { endedRequest } from './request-rules';
 import { parseStatusChange } from './status-rules';
+import { CREATED } from './tickets';
 import type { EventKind, OwnerMove, OwnerMoveKind, StatusChange } from './types';
 import { NO_LONGER_WAITING, waitingSince } from './waiting';
 
-// What the owner last did on the tickets of an app, for its page to remind him: the ticket he answered last, the
-// one he approved, set aside, or deleted. One move per gesture: a ticket he came back to has several, and approving
-// it hides nothing he did on it before. A gesture often writes several events (sending a ticket back: his comment,
-// the change of status, its agent resumed): those of a ticket that follow each other within GESTURE_MS are one
-// move, named after what matters most in it.
-// What Stripbay writes in his name without him acting on the ticket is no move: its creation, its rewrite, its tags.
+// What the owner last did on the tickets of an app, for its page to remind him: the ticket he wrote last, the one
+// he answered, approved, set aside, or deleted. One move per gesture: a ticket he came back to has several, and
+// approving it hides nothing he did on it before. A gesture often writes several events (sending a ticket back: his
+// comment, the change of status, its agent resumed): those of a ticket that follow each other within GESTURE_MS are
+// one move, named after what matters most in it.
+// What Stripbay writes in his name without him acting on the ticket is no move: its rewrite, its tags.
 
 const GESTURE_MS = 10_000;
 const WORDS_MAX = 280;
@@ -28,9 +29,11 @@ export function listOwnerMoves(store: Store, app: string, limit: number): OwnerM
 }
 
 // What names a gesture: the first of these lines it holds, and on a line what he did last. A change of status
-// that follows from what he did with the agent (one he stopped leaves its ticket to do) does not name it.
+// that follows from what he did with the agent (one he stopped leaves its ticket to do) does not name it. A ticket
+// he writes is created, whatever comes with it (its schedule, its agent), unless he closes it at once.
 const NAMES_IT: OwnerMoveKind[][] = [
   ['approved', 'dropped', 'sent back', 'answered'],
+  ['created'],
   ['allowed', 'refused', 'handled'],
   ['launched', 'resumed', 'stopped', 'agent deleted'],
   ['scheduled'],
@@ -158,6 +161,7 @@ function told(row: OwnerEventRow, withWords: boolean): Told | null {
     change,
     about,
   });
+  if (row.title === CREATED) return tell('created');
   const change = parseStatusChange(row.title);
   if (change) return tell(statusKind(change, withWords), '', change);
   const ended = endedRequest(row);

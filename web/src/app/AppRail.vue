@@ -54,8 +54,8 @@ function feedOf(moves: OwnerMove[], at: number): Entry[] {
       <BlockHead :id="headId" :icon="Footprints">Your last moves</BlockHead>
       <Transition :css="false" @leave="shrinkOut">
         <p v-if="moves.data.value && !feed.length" class="none">
-          Nothing yet. The tickets of {{ app.name }} you answer, approve, set aside or delete show here, the last one
-          first.
+          Nothing yet. The tickets of {{ app.name }} you create, answer, approve, set aside or delete show here, the
+          last one first.
         </p>
       </Transition>
       <TransitionGroup v-if="moves.data.value" tag="div" class="feed" :css="false" @enter="enter" @leave="shrinkOut">

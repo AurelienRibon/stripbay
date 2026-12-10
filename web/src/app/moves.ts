@@ -7,6 +7,7 @@ import {
   Import,
   MessageSquare,
   Play,
+  Plus,
   Trash2,
   Undo2,
   type LucideIcon,
@@ -17,7 +18,7 @@ import { STATUS_META, type Tone } from '../lib/meta';
 // How a move of the owner reads on the page of its app: a few words, and the mark of what he did.
 
 // status: the glyph of the status he moved the ticket to, when that is all the move is. An agent move takes the icon
-// of the button that does it, whatever the agent.
+// of the button that does it, whatever the agent, and a ticket he wrote the one of New ticket.
 export type MoveMark = { icon: LucideIcon; tone: Tone } | 'status';
 
 export function moveLabel(move: OwnerMove): string {
@@ -43,6 +44,7 @@ function approvalLabel({ change }: OwnerMove): string {
 }
 
 const LABELS: Record<OwnerMoveKind, string> = {
+  created: 'Created',
   approved: 'Approved',
   'sent back': 'Sent back',
   answered: 'Answered',
@@ -70,6 +72,7 @@ const WAIT: MoveMark = { icon: Hourglass, tone: 'teal' };
 const START: MoveMark = { icon: Play, tone: 'muted' };
 
 const MARKS: Record<OwnerMoveKind, MoveMark> = {
+  created: { icon: Plus, tone: 'muted' },
   approved: 'status',
   'sent back': { icon: Undo2, tone: 'muted' },
   answered: WORDS,

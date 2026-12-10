@@ -749,12 +749,13 @@ export interface StatusChange {
   prsLeftOpen: boolean;
 }
 
-// What the owner did on a ticket, as the page of its app reminds him (owner-moves.ts).
+// What the owner did on a ticket, as the page of its app reminds him (owner-moves.ts). created: he wrote it.
 // approved, sent back, answered, dropped, status: as an OwnerActionKind. commented: his words alone.
 // handled / allowed / refused: he ended a request of its agent. waiting / took back: he set it aside as waiting on
 // someone else, or took it back. launched / resumed / stopped / agent deleted: what he did with its agent.
 // scheduled / unscheduled: its start at a set time. moved: he brought it from another app. deleted: it is gone.
 export type OwnerMoveKind =
+  | 'created'
   | 'approved'
   | 'sent back'
   | 'answered'
