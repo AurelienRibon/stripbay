@@ -54,7 +54,7 @@ const LABELS: Record<OwnerMoveKind, string> = {
   refused: 'Refused a request',
   waiting: 'Set aside, waiting',
   'took back': 'Took back from waiting',
-  launched: 'Launched an agent',
+  launched: 'Launched',
   resumed: 'Resumed its agent',
   stopped: 'Stopped its agent',
   'agent deleted': 'Deleted its agent',
