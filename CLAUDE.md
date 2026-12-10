@@ -53,3 +53,23 @@ Only when the server does not follow main (`null`, or no answer), do it by hand 
 5. Restart the server if `src/` changed: kill the process listening on 7878. Stripbay.app, when it is in the menu
    bar (`stripbay service status`), starts it again within seconds; otherwise run
    `nohup stripbay serve >> ~/.stripbay/server.log 2>&1 &`.
+
+## Releasing a version
+
+Only on a ticket that asks for it. `README.md` (Releasing a version) explains the script, an agent goes this way:
+
+1. One pull request: the version the ticket names in `package.json`, and its section in `CHANGELOG.md`, in the same
+   commit (the dry-run test of `bun run check` builds the version of the last commit, and needs its notes).
+2. The section, in English: the main changes as the people who use Stripbay see them, never the PR titles. A lead
+   sentence for the headline, `### Features` and `### Fixes`, `(#123)` after each item, CI and chores left out. One
+   line per paragraph and item, which Prettier keeps: GitHub breaks a release at each newline.
+3. Before `stripbay done`, from the worktree: `bun scripts/release.ts <version> --dry-run` (GitHub read only). "Not at
+   origin/main" is the only refusal expected. Attach its output: the owner reviews the notes in the PR.
+4. Once the owner merged it and `curl -s localhost:7878/api/update` is `current` on the merge commit, from the main
+   checkout: the dry run again, then `bun scripts/release.ts <version> --notarize <profile>` in the background, about
+   3 minutes. `<profile>` is the owner's notarytool keychain profile, kept out of this public repo: ask the owner when
+   your memory does not have it. Stuck on "Signing the update": the keychain waits for the owner to allow
+   `generate_appcast`, ask it with `stripbay request`.
+5. The script checks each file, signature and the feed itself: a look at the release page is enough.
+6. A published version stays. Wrong notes: fix `CHANGELOG.md` in a PR, and `gh release edit v<version> --notes-file`
+   with the fixed section (the update window of the app keeps the old ones). A broken version: a new patch version.
