@@ -2,7 +2,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:te
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { version } from '../package.json';
 import { PRODUCT_NAME, RELEASES_URL, REPO, REPO_URL } from '../src/desktop/product';
 import { appcastProblems, readAppcast, type Expected } from '../src/release/appcast';
 import { releaseNotes } from '../src/release/notes';
@@ -17,6 +16,8 @@ import { tempDir } from './helpers';
 const FAKE_GH = join(ROOT, 'tests/fixtures/gh-releases.ts');
 const CAN_BUILD = process.platform === 'darwin' && process.arch === 'arm64' && Bun.which('swiftc') !== null;
 const DRY_RUN_TIMEOUT_MS = 5 * 60_000;
+// The version of the last commit, which the release builds and checks: changes not committed are no version.
+const { version } = JSON.parse(Bun.spawnSync(['git', 'show', 'HEAD:package.json'], { cwd: ROOT }).stdout.toString());
 const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
