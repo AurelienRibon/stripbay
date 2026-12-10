@@ -6,7 +6,7 @@ import { holdPage } from '../composables/pageReady';
 import { dayLabel, now, startOfDay } from '../lib/time';
 import PinShelf from '../pins/PinShelf.vue';
 import BlockHead from './BlockHead.vue';
-import { growIn, landIn, shrinkOut } from './motion';
+import { growIn, LANDING_MS, landIn, shrinkOut } from './motion';
 import MoveRow from './MoveRow.vue';
 import { appMoves } from './rail';
 
@@ -23,7 +23,7 @@ const headId = useId();
 
 function enter(el: Element, done: () => void): void {
   if (el.classList.contains('slot')) landIn(el, done);
-  else growIn(el, done);
+  else growIn(el, done, LANDING_MS.open);
 }
 </script>
 
@@ -114,7 +114,7 @@ function feedOf(moves: OwnerMove[], at: number): Entry[] {
   color: var(--ink-3);
   font-size: var(--text-xs);
   font-weight: 500;
-  transition: margin-top 380ms cubic-bezier(0.45, 0, 0.2, 1);
+  transition: margin-top 600ms cubic-bezier(0.45, 0, 0.2, 1);
 }
 
 .slot + .day .day-label {
@@ -138,8 +138,8 @@ function feedOf(moves: OwnerMove[], at: number): Entry[] {
   text-wrap: pretty;
 }
 
-/* A move just made: its place opens, dashed, the row drops into it once open, holds the color a moment, then lets
-   it fade. The dashed place and the color lie behind the row. */
+/* A move just made: its place opens, dashed (600 ms), the row drops into it once open (from 700 ms, as slowly),
+   holds the color a moment, then lets it fade. The dashed place and the color lie behind the row. */
 .landing::before,
 .landing::after {
   content: '';
@@ -153,7 +153,7 @@ function feedOf(moves: OwnerMove[], at: number): Entry[] {
   inset: 3px 0;
   border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
   background: color-mix(in srgb, var(--accent-soft) 65%, transparent);
-  animation: place 840ms ease-out both;
+  animation: place 1300ms ease-out both;
 }
 
 .landing::after {
@@ -161,12 +161,12 @@ function feedOf(moves: OwnerMove[], at: number): Entry[] {
   background: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--accent);
   animation:
-    show 320ms var(--ease-out) 520ms both,
-    tint-out 2400ms ease-in 1540ms forwards;
+    show 600ms cubic-bezier(0.45, 0, 0.2, 1) 700ms both,
+    tint-out 2400ms ease-in 2300ms forwards;
 }
 
 .landing > * {
-  animation: drop 320ms var(--ease-out) 520ms both;
+  animation: drop 600ms cubic-bezier(0.45, 0, 0.2, 1) 700ms both;
 }
 
 /* In while the place opens, out as the row drops in. */
@@ -174,8 +174,8 @@ function feedOf(moves: OwnerMove[], at: number): Entry[] {
   0% {
     opacity: 0;
   }
-  24%,
-  62% {
+  20%,
+  54% {
     opacity: 1;
   }
   100% {
@@ -198,7 +198,7 @@ function feedOf(moves: OwnerMove[], at: number): Entry[] {
 @keyframes drop {
   from {
     opacity: 0;
-    translate: 0 -6px;
+    translate: 0 -8px;
   }
 }
 </style>
