@@ -28,6 +28,12 @@ body {
   scrollbar-color: var(--line-strong) transparent;
 }
 
+/* No scrollbar that takes room from the page, as macOS shows them with a mouse plugged in (scrollbars.ts). */
+:root[data-classic-scrollbars],
+:root[data-classic-scrollbars] * {
+  scrollbar-width: none;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--accent) 24%, transparent);
 }

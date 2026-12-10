@@ -188,7 +188,6 @@ function holdPlace(el: Element): void {
   padding: 4px 8px var(--s6);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s6)), transparent);
 }
 

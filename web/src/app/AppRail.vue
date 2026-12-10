@@ -93,7 +93,6 @@ function byDay(moves: OwnerMove[], at: number): Day[] {
   padding: 0 8px var(--s10);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s10)), transparent);
 }
 
