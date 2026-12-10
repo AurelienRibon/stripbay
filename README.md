@@ -289,6 +289,28 @@ last commit of the pull request. It never forces: uncommitted changes, commits t
 session sitting in the worktree or the main checkout being on the branch leave everything in place, with the reason on
 the ticket. A pull request closed without merging only loses its worktree.
 
+### Without GitHub
+
+A repository whose `origin` is not on GitHub (another host, a folder), or that has none, gets no pull request: the
+work goes straight into the default branch on this machine, so that it always holds the latest version, with no git
+to know.
+
+```
+stripbay done ─▶ branch kept here, nothing pushed ─▶ review ─▶ Approve ─▶ squash commit made aside (merge-tree)
+                                                                          │
+              main fast-forwards in the checkout that has it  ◀───────────┘
+              (git refuses rather than overwrite a file changed by hand there)
+```
+
+| What happens                   | What Stripbay does                                                       |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| Approve                        | Merges at once, the commit named by `--pr`, else by the ticket title     |
+| Conflict, file changed by hand | Nothing touched: told once on the ticket, the agent resumed to repair it |
+| Repaired on the branch         | Merged at the next round, within a minute                                |
+| Work at rest                   | Worktree and branch removed, as after a pull request                     |
+
+Worktrees there are cut from the local default branch, where the work lands.
+
 Cancel and close, next to Approve, drops the ticket: it goes to Closed, and Stripbay closes its open pull requests on
 GitHub without merging, branches kept. So does dropping it from the status menu. A pull request another open ticket
 still covers stays open.
@@ -603,8 +625,9 @@ The agent starts with all it needs, so its first turn is already work:
 
 - A git worktree of its own, `<repository>/.claude/worktrees/<branch>`, on a branch that reads on GitHub: the ticket
   id, then a few English words from the quick add rewrite (`bay-40-readable-branch-names`), or else the first words
-  of the title. It is cut from the default branch of `origin`, fetched at that moment. A worktree or branch the
-  ticket already has (its id, alone or followed by words) is taken as it is, whatever the title became.
+  of the title. It is cut from the default branch of `origin` on GitHub, fetched at that moment, else from the local
+  one ([without GitHub](#without-github)). A worktree or branch the ticket already has (its id, alone or followed by
+  words) is taken as it is, whatever the title became.
   When the first folder of the app is in no git repository (several repositories side by side), the agent starts
   in that folder and makes its worktree where it works.
 - A prompt that is the `/stripbay` command followed by the ticket as `stripbay show` prints it: Claude Code loads the

@@ -7,10 +7,10 @@ import { openStore, type Store } from '../src/core/db';
 import type { PrSnapshot } from '../src/core/prs';
 import { createTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import type { Ticket, TicketDetail } from '../src/core/types';
-import { parseRemoteUrl } from '../src/git/branch';
+import { parseRemoteUrl } from '../src/git/target';
 import { demoPrsFile } from '../scripts/demo/prs';
 import { agent, NO_LIVE, runCli, tempDir, type CliResult } from './helpers';
-import { commitAsync, gitAsync, repos } from './repos';
+import { commitAsync, gitAsync, onGitHub, repos } from './repos';
 
 const DEMO_GH = join(import.meta.dir, '../scripts/demo/gh.ts');
 const GITHUB = 'https://github.com/acme/storm';
@@ -24,12 +24,11 @@ interface Workshop {
 }
 
 // A checkout whose origin reads as a GitHub repository and is a local one, and a Stripbay home with its app, whose
-// gh is the demo one: nothing leaves the machine.
-async function workshop(): Promise<Workshop> {
+// gh is the demo one: nothing leaves the machine. Off GitHub, origin is what it is: a folder.
+async function workshop({ github = true } = {}): Promise<Workshop> {
   const checkout = realpathSync(repos().checkout);
   const origin = join(dirname(checkout), 'origin.git');
-  await gitAsync(checkout, 'config', `url.${origin}.insteadOf`, `${GITHUB}.git`);
-  await gitAsync(checkout, 'remote', 'set-url', 'origin', `${GITHUB}.git`);
+  if (github) await onGitHub(checkout, GITHUB);
   const home = tempDir();
   writeFileSync(demoPrsFile(home), '{}');
   const store = openStore(home);
@@ -41,12 +40,26 @@ async function done(home: string, cwd: string, id: string, ...options: string[])
   return runCli(home, ['done', id, 'Fixed', ...options], { cwd, sessionId: 's1', env: { STRIPBAY_GH: DEMO_GH } });
 }
 
+// The same with no gh at all: a call to it fails.
+async function doneWithoutGh(home: string, cwd: string, id: string, ...options: string[]): Promise<CliResult> {
+  const env = { STRIPBAY_GH: join(home, 'no-gh') };
+  return runCli(home, ['done', id, 'Fixed', ...options], { cwd, sessionId: 's1', env });
+}
+
 function ticket(store: Store, title: string): Ticket {
   return createTicket(store, { app: 'storm', title }, USER);
 }
 
 function show(store: Store, id: string): TicketDetail {
   return getTicketDetail(store, id, NO_LIVE);
+}
+
+function commitOf(store: Store, id: string): { root: string; subject: string; body: string } | null {
+  return store.db
+    .query<{ root: string; subject: string; body: string }, [string]>(
+      'SELECT root, subject, body FROM local_merges WHERE ticket_id = ?',
+    )
+    .get(id);
 }
 
 function demoPrs(home: string): Record<string, PrSnapshot> {
@@ -108,6 +121,38 @@ describe.concurrent('stripbay done', () => {
     expect(deployed.stderr).toBe('');
     expect(deployed.stdout.split('\n')[1]).toBe('No pull request: the branch storm-1-chart is merged already.');
     expect(show(store, id).status).toBe('review');
+  }, 60_000);
+
+  test('without GitHub, leaves the branch here for Stripbay to merge once approved, --pr naming its commit', async () => {
+    const { home, store, checkout, origin } = await workshop({ github: false });
+    const [first, second] = [ticket(store, 'Chart'), ticket(store, 'Legend')];
+    await gitAsync(checkout, 'checkout', '--quiet', '-b', 'storm-1-chart');
+    await commitAsync(checkout, { 'chart.ts': 'points' });
+
+    const named = await doneWithoutGh(home, checkout, first.id, '--pr', MESSAGE);
+    expect(named.stderr).toBe('');
+    expect(named.stdout.split('\n')[1]).toBe(
+      'No GitHub, no pull request: Stripbay merges storm-1-chart into main once the owner approves.',
+    );
+    expect(await gitAsync(origin, 'branch', '--list', 'storm-1-chart')).toBe('');
+    expect(show(store, first.id)).toMatchObject({
+      status: 'review',
+      prs: [],
+      localMerge: { branch: 'storm-1-chart', base: 'main', approved: false, mergedAt: null },
+    });
+    expect(commitOf(store, first.id)).toEqual({
+      root: checkout,
+      subject: 'Keep the chart points between tabs (STORM-1)',
+      body: 'The points were dropped on `tabChange`.',
+    });
+
+    await gitAsync(checkout, 'remote', 'set-url', 'origin', 'git@gitlab.com:acme/storm.git');
+    await gitAsync(checkout, 'checkout', '--quiet', '-b', 'storm-2-legend', 'main');
+    await commitAsync(checkout, { 'legend.ts': 'labels' });
+    const untitled = await doneWithoutGh(home, checkout, second.id);
+    expect(untitled.stderr).toBe('');
+    expect(show(store, second.id).localMerge?.branch).toBe('storm-2-legend');
+    expect(commitOf(store, second.id)?.subject).toBe('Legend (STORM-2)');
   }, 60_000);
 
   test('hands a ticket over without a pull request when there is no branch of work, and says why', async () => {

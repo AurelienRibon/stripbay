@@ -3,13 +3,14 @@ import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentWorktree } from '../src/git/worktree';
 import { tempDir } from './helpers';
-import { commitAsync, gitAsync, pushAsync, repos } from './repos';
+import { commitAsync, gitAsync, onGitHub, pushAsync, repos } from './repos';
 
 const NAME = 'storm-12-chart-flicker';
 
 describe.concurrent('agent worktree', () => {
   test('is cut from the default branch of origin as it is now, on a branch that tracks nothing', async () => {
     const { checkout, author } = repos();
+    await onGitHub(checkout, 'https://github.com/acme/storm');
     const pushed = await pushAsync(author, { 'README.md': 'pushed since the checkout last fetched' });
     const worktree = await agentWorktree(checkout, 'storm-12', NAME);
     const cwd = join(realpathSync(checkout), `.claude/worktrees/${NAME}`);
@@ -17,6 +18,15 @@ describe.concurrent('agent worktree', () => {
     expect(await gitAsync(cwd, 'rev-parse', 'HEAD')).toBe(pushed);
     expect(await gitAsync(cwd, 'for-each-ref', '--format=%(upstream)', `refs/heads/${NAME}`)).toBe('');
     expect(await gitAsync(checkout, 'branch', '--show-current')).toBe('main');
+  });
+
+  test('is cut from the local default branch without GitHub: Stripbay merges the work there', async () => {
+    const { checkout, author } = repos();
+    await pushAsync(author, { 'README.md': 'pushed to an origin Stripbay never reads' });
+    const merged = await commitAsync(checkout, { 'chart.ts': 'merged here by Stripbay' });
+    await gitAsync(checkout, 'checkout', '--quiet', '-b', 'elsewhere');
+    const worktree = await agentWorktree(checkout, 'storm-12', NAME);
+    expect(await gitAsync(worktree?.cwd ?? checkout, 'rev-parse', 'HEAD')).toBe(merged);
   });
 
   test('is taken as it is when it exists, and checks out a branch that outlived it', async () => {

@@ -3,6 +3,7 @@ import { nowIso, writeTx, type Store } from './db';
 import { StripbayError } from './errors';
 import { insertEvent } from './events';
 import { isListening } from './listeners';
+import { noteLocalFixing } from './local-merges';
 import { isCiRed, parsePrUrl, whatToFix, type PrRef } from './pr-rules';
 import { saveThreads } from './pr-threads';
 import { recordAgent } from './sessions';
@@ -37,11 +38,13 @@ export interface PrSnapshot {
   threads: PrThread[]; // its review threads, resolved or not
 }
 
-// SQL condition on a ticket `t`: it is approved but one of its pull requests could not be merged, and no agent
-// is fixing it: the owner has to step in.
-export const MERGE_BLOCKED_SQL = `EXISTS (SELECT 1 FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
+// SQL condition on a ticket `t`: it is approved but one of its pull requests, or its branch where there is no
+// GitHub, could not be merged, and no agent is fixing it: the owner has to step in.
+export const MERGE_BLOCKED_SQL = `(EXISTS (SELECT 1 FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
   WHERE l.ticket_id = t.id AND l.approved_at IS NOT NULL AND p.merge_blocker IS NOT NULL
-    AND p.fixing_since IS NULL)`;
+    AND p.fixing_since IS NULL)
+  OR EXISTS (SELECT 1 FROM local_merges m WHERE m.ticket_id = t.id AND m.approved_at IS NOT NULL
+    AND m.merged_at IS NULL AND m.blocker IS NOT NULL AND m.fixing_since IS NULL))`;
 
 // Links the pull request to the ticket and journals it. Does nothing when it is already linked.
 // Runs inside the caller's transaction.
@@ -128,15 +131,17 @@ export function stripbayMayMerge(store: Store, url: string): boolean {
 }
 
 // The ticket is approved and Stripbay still has one of its pull requests to merge: an open one that
-// no app merged by hand keeps out of its reach.
+// no app merged by hand keeps out of its reach. Or its branch, where there is no GitHub.
 export function hasPendingMerge(store: Store, ticketId: string): boolean {
   const row = store.db
     .query<{ n: number }, [string]>(
-      `SELECT count(*) AS n FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
-       WHERE l.ticket_id = ? AND l.approved_at IS NOT NULL AND p.state NOT IN ('merged', 'closed')
-         AND NOT EXISTS (
-           SELECT 1 FROM ticket_prs o JOIN tickets t ON t.id = o.ticket_id JOIN apps a ON a.key = t.app
-           WHERE o.pr_url = l.pr_url AND a.manual_merge = 1 AND t.status != 'dropped')`,
+      `SELECT (SELECT count(*) FROM ticket_prs l JOIN pull_requests p ON p.url = l.pr_url
+         WHERE l.ticket_id = ?1 AND l.approved_at IS NOT NULL AND p.state NOT IN ('merged', 'closed')
+           AND NOT EXISTS (
+             SELECT 1 FROM ticket_prs o JOIN tickets t ON t.id = o.ticket_id JOIN apps a ON a.key = t.app
+             WHERE o.pr_url = l.pr_url AND a.manual_merge = 1 AND t.status != 'dropped'))
+       + (SELECT count(*) FROM local_merges WHERE ticket_id = ?1 AND approved_at IS NOT NULL AND merged_at IS NULL)
+       AS n`,
     )
     .get(ticketId);
   return (row?.n ?? 0) > 0;
@@ -212,8 +217,8 @@ export function setMergeBlocker(store: Store, url: string, blocker: string | nul
   return changes > 0;
 }
 
-// An agent was told of the red CI of the ticket's pull requests, or of what keeps Stripbay from merging them: it
-// is on it. The web UI shows it until that changes or goes, the timeline once.
+// An agent was told of the red CI of the ticket's pull requests, or of what keeps Stripbay from merging them or its
+// branch: it is on it. The web UI shows it until that changes or goes, the timeline once.
 export function noteFixing(store: Store, ticketId: string, caller: Caller): void {
   writeTx(store, () => {
     const at = nowIso();
@@ -222,6 +227,7 @@ export function noteFixing(store: Store, ticketId: string, caller: Caller): void
       const title = `Fixing PR #${pr.number}: ${whatToFix(pr)}`;
       insertEvent(store, ticketId, { kind: 'system', title, body: pr.url }, caller, at);
     }
+    noteLocalFixing(store, ticketId, caller, at);
   });
 }
 

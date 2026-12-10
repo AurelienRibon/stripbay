@@ -57,20 +57,29 @@ export function markTidied(store: Store, pr: PrRef, ticketIds: string[], tidied:
   writeTx(store, () => {
     const at = nowIso();
     store.db.query('UPDATE pull_requests SET tidied_at = ? WHERE url = ?').run(at, pr.url);
-    for (const { kind, title } of tidiedNews(pr.number, tidied)) {
-      for (const id of ticketIds) insertEvent(store, id, { kind: 'system', title, body: pr.url }, STRIPBAY, at);
-      recordJournal(store, { source: 'tidy', kind, title, detail: pr.url, ticketId: ticketIds[0] }, at);
-    }
+    journalTidied(store, `PR #${pr.number}`, ticketIds, tidied, pr.url, at);
   });
 }
 
-// What was removed is done; what stays is a problem, for whoever wants it gone.
-function tidiedNews(number: number, { removed, kept }: Tidied): { kind: JournalKind; title: string }[] {
-  const done = removed.length ? [`Tidied up after PR #${number}: removed ${removed.join(', ')}`] : [];
-  return [
+// "Tidied up after PR #12: removed ...": what was removed is done; what stays is a problem, for whoever wants it
+// gone. `after` names the work that is over. Runs inside the caller's transaction.
+export function journalTidied(
+  store: Store,
+  after: string,
+  ticketIds: string[],
+  { removed, kept }: Tidied,
+  body: string,
+  at: string,
+): void {
+  const done = removed.length ? [`Tidied up after ${after}: removed ${removed.join(', ')}`] : [];
+  const news: { kind: JournalKind; title: string }[] = [
     ...done.map((title) => ({ kind: 'action' as const, title })),
-    ...kept.map((why) => ({ kind: 'problem' as const, title: `Not tidied up after PR #${number}: ${why}` })),
+    ...kept.map((why) => ({ kind: 'problem' as const, title: `Not tidied up after ${after}: ${why}` })),
   ];
+  for (const { kind, title } of news) {
+    for (const id of ticketIds) insertEvent(store, id, { kind: 'system', title, body }, STRIPBAY, at);
+    recordJournal(store, { source: 'tidy', kind, title, detail: body, ticketId: ticketIds[0] }, at);
+  }
 }
 
 interface SettledRow {

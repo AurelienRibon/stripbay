@@ -174,12 +174,12 @@ function launchChosen(ctx: ServerContext, { ticketId, agent, startAt }: DueAgent
     .then(() => {});
 }
 
-// Stripbay could not merge the pull request: the agents of its tickets that hear nothing are resumed to fix it.
+// Stripbay could not merge the work of the tickets: their agents that hear nothing are resumed to fix it.
 // One Stripbay may not resume (in a terminal, in the middle of a turn, its folder gone) is left as it is: the
 // owner sees the merge blocked.
-export function resumeOnBlockedMerge(ctx: ServerContext, url: string): void {
+export function resumeOnBlockedMerge(ctx: ServerContext, ticketIds: string[]): void {
   if (!ctx.launcher) return;
-  for (const { ticketId, sessionId } of sessionsToResumeOnBlockedMerge(ctx.store, url, ctx.readLive())) {
+  for (const { ticketId, sessionId } of sessionsToResumeOnBlockedMerge(ctx.store, ticketIds, ctx.readLive())) {
     const why = 'to unblock its merge';
     resumeOnce(ctx, ticketId, sessionId, STRIPBAY).then(
       () => {

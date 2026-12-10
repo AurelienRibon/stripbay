@@ -1,6 +1,6 @@
 import { basename, dirname, sep } from 'node:path';
 import { run } from '../update/run';
-import { parseRemoteUrl, type RemoteRepo } from './branch';
+import { parseRemoteUrl, type RemoteRepo } from './target';
 
 // What a pull request left in a repository once its work is over: a worktree, its branch, the branch on
 // origin. Removed with the same care a person would take: nothing uncommitted, nothing unpushed, ever lost.
@@ -12,21 +12,26 @@ export interface BranchWork {
   local: boolean; // the repository has the branch
 }
 
-// Where the branch of a pull request lives in the repository the folder is in. Null when the folder is in no
-// repository, or in one of another origin than the pull request: nothing there belongs to it. Pruning first
-// forgets a worktree whose folder was deleted by hand.
-export async function findBranchWork(folder: string, origin: RemoteRepo, branch: string): Promise<BranchWork | null> {
+// Where the branch lives in the repository the folder is in. Null when the folder is in no repository, or in one
+// of another origin than the pull request: nothing there belongs to it. `origin` null for a branch merged on
+// this machine, of the repository the folder is in. Pruning first forgets a worktree whose folder was deleted by
+// hand.
+export async function findBranchWork(
+  folder: string,
+  origin: RemoteRepo | null,
+  branch: string,
+): Promise<BranchWork | null> {
   const root = await mainCheckout(folder);
   if (!root) return null;
   const remote = parseRemoteUrl((await git(root, 'config', '--get', 'remote.origin.url').catch(() => null)) ?? '');
-  if (remote?.host !== origin.host || remote.repo !== origin.repo) return null;
+  if (origin && (remote?.host !== origin.host || remote.repo !== origin.repo)) return null;
   await git(root, 'worktree', 'prune');
   const local =
     (await git(root, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).catch(() => null)) !== null;
   return { root, branch, worktree: await worktreeOf(root, branch), local };
 }
 
-// Why what the branch left must stay, null when it can go. `head` is the last commit of the pull request, and
+// Why what the branch left must stay, null when it can go. `head` is the last commit merged, and
 // `keepBranch` leaves the branch itself alone: only its worktree is in question then.
 export async function whyKeep(work: BranchWork, head: string | null, keepBranch: boolean): Promise<string | null> {
   if (work.worktree === work.root) return `the main checkout is on the branch ${work.branch}`;
@@ -39,7 +44,7 @@ export async function whyKeep(work: BranchWork, head: string | null, keepBranch:
   if (inside.length > 1) return `another worktree lives inside ${work.worktree}`;
   if (keepBranch || !work.local) return null;
   const reached = head !== null && (await isAncestor(work.root, `refs/heads/${work.branch}`, head));
-  return reached ? null : `the branch ${work.branch} has commits that never reached the pull request`;
+  return reached ? null : `the branch ${work.branch} has commits that were never merged`;
 }
 
 // Removes the worktree, then the branch here and on origin unless it is kept. The branch on origin goes only
@@ -72,13 +77,13 @@ async function removeFromOrigin(work: BranchWork, head: string): Promise<boolean
 }
 
 // The main checkout of the repository the folder is in, whether the folder is in it or in a linked worktree.
-async function mainCheckout(folder: string): Promise<string | null> {
+export async function mainCheckout(folder: string): Promise<string | null> {
   const commonDir = await git(folder, 'rev-parse', '--path-format=absolute', '--git-common-dir').catch(() => null);
   return commonDir && basename(commonDir) === '.git' ? dirname(commonDir) : null;
 }
 
 // The folder the branch is checked out in, the main checkout included.
-async function worktreeOf(root: string, branch: string): Promise<string | null> {
+export async function worktreeOf(root: string, branch: string): Promise<string | null> {
   const entry = (await worktreeEntries(root)).find((lines) => lines.includes(`branch refs/heads/${branch}`));
   return entry ? pathOf(entry) : null;
 }

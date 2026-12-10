@@ -142,7 +142,7 @@ describe.concurrent('tidying up after a pull request', () => {
     await tidy(shop);
     expect(existsSync(shop.worktree)).toBe(true);
     expect(journaled(shop.store, shop.id)).toEqual([
-      `Not tidied up after PR #1: the branch ${BRANCH} has commits that never reached the pull request`,
+      `Not tidied up after PR #1: the branch ${BRANCH} has commits that were never merged`,
     ]);
   });
 

@@ -196,6 +196,16 @@ export function notMergedTitle(number: number, why: string): string {
   return `PR #${number} not merged: ${why}`;
 }
 
+// "Branch storm-12-chart merged into main as 4f2a9c1": the merge Stripbay makes on this machine where there is no
+// GitHub (local-merges.ts), told to the agents as that of a pull request.
+export function localMergedTitle(branch: string, base: string, commit: string | null): string {
+  return `Branch ${branch} merged into ${base}${commit ? ` as ${commit.slice(0, SHORT_SHA)}` : ''}`;
+}
+
+export function localNotMergedTitle(branch: string, base: string, why: string): string {
+  return `Branch ${branch} not merged into ${base}: ${why}`;
+}
+
 export function closedTitle(number: number): string {
   return `PR #${number} closed`;
 }
@@ -206,7 +216,9 @@ export function notClosedTitle(number: number, why: string): string {
 
 export function parsePrTitle(title: string): PrEventKind | null {
   if (/^PR #\d+ merged( as [0-9a-f]+)?$/.test(title)) return 'merged';
+  if (/^Branch \S+ merged into \S+( as [0-9a-f]+)?$/.test(title)) return 'merged';
   if (/^PR #\d+ not merged: /.test(title)) return 'merge blocked';
+  if (/^Branch \S+ not merged into \S+: /.test(title)) return 'merge blocked';
   if (/^PR #\d+: CI failed /.test(title)) return 'ci failed';
   if (/^PR #\d+: conflict /.test(title)) return 'conflict';
   return /^PR #\d+: (review|comment) from /.test(title) ? 'feedback' : null;
