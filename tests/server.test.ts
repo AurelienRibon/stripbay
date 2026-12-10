@@ -1094,8 +1094,8 @@ describe('HTTP API', () => {
     await api('DELETE', '/api/tickets/MOVES-2');
     const moves = await api<OwnerMove[]>('GET', '/api/apps/moves/moves');
     expect(moves.sort((a, b) => a.ticketId.localeCompare(b.ticketId))).toMatchObject([
-      { kind: 'dropped', ticketId: 'MOVES-1', ticketTitle: 'Dropped', status: 'dropped' },
-      { kind: 'deleted', ticketId: 'MOVES-2', ticketTitle: 'Deleted', status: null },
+      { kind: 'dropped', ticketId: 'MOVES-1', ticketTitle: 'Dropped' },
+      { kind: 'deleted', ticketId: 'MOVES-2', ticketTitle: 'Deleted' },
     ]);
     expect((await fetch(`${base}/api/apps/nope/moves`)).status).toBe(404);
     await api('DELETE', '/api/tickets/MOVES-1');

@@ -4,7 +4,7 @@ import { actionKind } from './owner-actions';
 import { SCHEDULE_REMOVED } from './pending-agent';
 import { endedRequest } from './request-rules';
 import { parseStatusChange } from './status-rules';
-import type { EventKind, OwnerMove, OwnerMoveKind, StatusChange, TicketStatus } from './types';
+import type { EventKind, OwnerMove, OwnerMoveKind, StatusChange } from './types';
 import { NO_LONGER_WAITING, waitingSince } from './waiting';
 
 // What the owner last did on the tickets of an app, for its page to remind him: the ticket he answered last, the
@@ -60,7 +60,6 @@ interface OwnerEventRow {
   body: string;
   created_at: string;
   ticket_title: string;
-  status: TicketStatus;
 }
 
 // The events of one gesture, newest first.
@@ -104,7 +103,7 @@ function lastGestures(store: Store, app: string, limit: number): Gesture[] {
 // Page by page: the moves asked for seldom need more than the first.
 function* ownerEvents(store: Store, app: string): Generator<OwnerEventRow> {
   const page = store.db.query<OwnerEventRow, [string, number, number]>(
-    `SELECT e.id, e.ticket_id, e.kind, e.title, e.body, e.created_at, t.title AS ticket_title, t.status
+    `SELECT e.id, e.ticket_id, e.kind, e.title, e.body, e.created_at, t.title AS ticket_title
      FROM events e JOIN tickets t ON t.id = e.ticket_id
      WHERE t.app = ? AND e.author = 'user' AND e.id < ? ORDER BY e.id DESC LIMIT ?`,
   );
@@ -128,7 +127,6 @@ function gestureMove({ rows }: Gesture): OwnerMove {
     kind: named?.kind ?? 'commented',
     ticketId: last.ticket_id,
     ticketTitle: last.ticket_title,
-    status: last.status,
     eventId: (said ?? named?.row ?? last).id,
     change: named?.change ?? null,
     words: said ? excerpt(said) : '',
@@ -142,7 +140,6 @@ function deletedMove(ticket: DeletedTicket): OwnerMove {
     kind: 'deleted',
     ticketId: ticket.ticketId,
     ticketTitle: ticket.title,
-    status: null,
     eventId: null,
     change: null,
     words: '',

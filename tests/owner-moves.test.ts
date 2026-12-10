@@ -41,7 +41,6 @@ describe("the owner's moves on an app", () => {
         kind: 'sent back',
         ticketId: id,
         ticketTitle: 'Chart',
-        status: 'doing',
         eventId: comment,
         change: { from: 'review', to: 'doing', approved: false, prsLeftOpen: false },
         words: 'Keep the old colors All.',
@@ -51,7 +50,7 @@ describe("the owner's moves on an app", () => {
     ]);
   });
 
-  test('are his gestures, the last one first, with where the ticket stands now', () => {
+  test('are his gestures, the last one first', () => {
     const store = testStore();
     const [first, second] = [inReview(store, 'First', 90), inReview(store, 'Second', 80)];
     ago(store, 30, () => addEntry(store, first, { kind: 'comment', title: 'One thing' }, USER));
@@ -59,11 +58,11 @@ describe("the owner's moves on an app", () => {
     ago(store, 10, () => updateTicket(store, first, { status: 'done' }, USER));
     ago(store, 2, () => setStatus(store, second, 'doing', AGENT));
     expect(brief(listOwnerMoves(store, 'storm', 10))).toEqual([
-      ['approved', first, 'done', ''],
-      ['approved', second, 'doing', ''],
-      ['commented', first, 'done', 'One thing'],
+      ['approved', first, ''],
+      ['approved', second, ''],
+      ['commented', first, 'One thing'],
     ]);
-    expect(brief(listOwnerMoves(store, 'storm', 1))).toEqual([['approved', first, 'done', '']]);
+    expect(brief(listOwnerMoves(store, 'storm', 1))).toEqual([['approved', first, '']]);
   });
 
   test('keep what he did on a ticket before approving it', () => {
@@ -81,9 +80,9 @@ describe("the owner's moves on an app", () => {
     ago(store, 20, () => addEntry(store, id, { kind: 'summary', title: 'Fixed for A' }, AGENT));
     ago(store, 10, () => updateTicket(store, id, { status: 'done' }, USER));
     expect(brief(listOwnerMoves(store, 'storm', 10))).toEqual([
-      ['approved', id, 'done', ''],
-      ['sent back', id, 'done', 'Go A'],
-      ['launched', id, 'done', ''],
+      ['approved', id, ''],
+      ['sent back', id, 'Go A'],
+      ['launched', id, ''],
     ]);
   });
 
@@ -110,7 +109,7 @@ describe("the owner's moves on an app", () => {
     for (let minutes = 300; minutes > 0; minutes -= 0.5) {
       insertEvent(store, tagged, { kind: 'system', title: 'Tags: +ui' }, USER, at(minutes));
     }
-    expect(brief(listOwnerMoves(store, 'storm', 10))).toEqual([['commented', old, 'todo', 'Long ago']]);
+    expect(brief(listOwnerMoves(store, 'storm', 10))).toEqual([['commented', old, 'Long ago']]);
   });
 
   test('name what he did with the status: approved, approved and sent back, answered, dropped, or moved', () => {
@@ -184,11 +183,9 @@ describe("the owner's moves on an app", () => {
     await launchAgent(store, launcher, stopped, OPUS, () => NO_LIVE);
     const live = liveMap({ sessionId: 's2', name: 'storm - stopped', jobId: 'job2' });
     await stopAgent(store, launcher, stopped, 's2', () => live);
-    expect(
-      listOwnerMoves(store, 'storm', 10).map((move) => [move.kind, move.ticketId, move.status, move.about]),
-    ).toEqual([
-      ['stopped', stopped, 'todo', ''],
-      ['launched', launched, 'doing', 'Opus 5.5, high effort'],
+    expect(listOwnerMoves(store, 'storm', 10).map((move) => [move.kind, move.ticketId, move.about])).toEqual([
+      ['stopped', stopped, ''],
+      ['launched', launched, 'Opus 5.5, high effort'],
     ]);
   });
 
@@ -241,7 +238,7 @@ describe("the owner's moves on an app", () => {
     deleteTicket(store, open(store, 'Removed by an agent', 90), AGENT);
     const moves = listOwnerMoves(store, 'storm', 10);
     expect(moves).toMatchObject([
-      { kind: 'deleted', ticketId: gone, ticketTitle: 'Gone', status: null, eventId: null, words: '' },
+      { kind: 'deleted', ticketId: gone, ticketTitle: 'Gone', eventId: null, words: '' },
       { kind: 'approved', ticketId: kept },
     ]);
     expect(Date.parse(moves[0]?.at ?? '')).toBeGreaterThanOrEqual(NOW);
@@ -257,8 +254,8 @@ describe("the owner's moves on an app", () => {
   });
 });
 
-function brief(moves: OwnerMove[]): [string, string, string | null, string][] {
-  return moves.map((move) => [move.kind, move.ticketId, move.status, move.words]);
+function brief(moves: OwnerMove[]): [string, string, string][] {
+  return moves.map((move) => [move.kind, move.ticketId, move.words]);
 }
 
 // A ticket created that long ago.

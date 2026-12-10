@@ -766,7 +766,6 @@ export interface OwnerMove {
   kind: OwnerMoveKind;
   ticketId: string;
   ticketTitle: string;
-  status: TicketStatus | null; // where the ticket stands now, null once deleted
   eventId: number | null; // the entry of its timeline that tells it, his words when he wrote some: null once deleted
   change: StatusChange | null; // the change of status he made with it
   words: string; // what he wrote with it, cut short: empty when he wrote nothing
