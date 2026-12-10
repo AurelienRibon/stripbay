@@ -1,6 +1,9 @@
+import { pageTransitionPlaying } from '../composables/pageTransition';
+
 // Transition hooks for a block that leaves or comes back near the top of the page. Leaving, it fades then closes
 // its room (margin and the parent's gap included), so what is below glides up rather than jumps; coming back, it
-// opens its room then fades in. Out of sight or with reduced motion, it goes or comes at once.
+// opens its room then fades in. Out of sight, with reduced motion or while the page itself comes in or goes, it goes
+// or comes at once: played through a page transition, its motion shows torn, as a blink.
 
 const FADE_MS = 180;
 const FOLD_MS = 340;
@@ -40,7 +43,7 @@ function run(el: HTMLElement, done: () => void, keyframes: Keyframe[]): void {
 }
 
 function animated(el: HTMLElement): boolean {
-  return !still() && inSight(el.getBoundingClientRect());
+  return !still() && !pageTransitionPlaying() && inSight(el.getBoundingClientRect());
 }
 
 // Everything that takes vertical room, as it is now: `height` covers padding and border (border-box).
