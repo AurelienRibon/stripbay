@@ -67,9 +67,9 @@ export interface LaunchCall extends AgentLaunch {
 
 const BY_OWNER: LaunchOrigin = { by: 'owner' };
 
-// Starts an agent on the ticket, in a worktree of its own when the folder of its app is in a git repository,
-// made first for a folder in none, and claims the ticket for it: the session shows on the ticket at once, and no other agent picks the ticket
-// in the meantime. `readLive` reads the running sessions at the time it is called.
+// Starts an agent on the ticket, in a worktree of its own when the folder of its app is in a git repository (made
+// first for a folder in none), and claims the ticket for it: the session shows on the ticket at once, and no other
+// agent picks the ticket in the meantime. `readLive` reads the running sessions at the time it is called.
 export async function launchAgent(
   store: Store,
   launcher: AgentLauncher,

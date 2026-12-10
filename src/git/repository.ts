@@ -57,10 +57,7 @@ let queue: Promise<unknown> = Promise.resolve();
 // Makes the folder a repository on main, its content in a first commit, when it is in none and holds none. Null
 // when there is nothing to do, else what was made, or why nothing was.
 export function makeRepository(folder: string): Promise<NewRepository | null> {
-  const made = queue.then(
-    () => repositoryFor(folder),
-    () => repositoryFor(folder),
-  );
+  const made = queue.then(() => repositoryFor(folder));
   queue = made.catch(() => {});
   return made;
 }
