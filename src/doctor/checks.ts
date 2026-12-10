@@ -6,7 +6,6 @@ import { embeddedFiles } from '../binary/embedded';
 import { claudeBinary, claudeEnv } from '../claude/binary';
 import { claudeUsageReader } from '../claude/usage';
 import { shellWord } from '../cli/args';
-import { anthropicApiKey } from '../core/anthropic';
 import { claudeSkillsDir, commandLink } from '../core/config';
 import { nowIso } from '../core/db';
 import { CLAUDE_MINIMUM, type Doctor } from '../core/doctor';
@@ -27,7 +26,6 @@ export function environmentDoctor(home: string): Doctor {
       ghCheck(),
       skillCheck(),
       stripbayPathCheck(),
-      anthropicKeyCheck(home),
       serviceCheck(home),
       browserCheck(),
     ]);
@@ -132,11 +130,6 @@ async function stripbayPathCheck(): Promise<DoctorCheck> {
   return check('stripbay-path', 'warning', 'not in PATH: agents call stripbay by name', fix);
 }
 
-function anthropicKeyCheck(home: string): DoctorCheck {
-  if (anthropicApiKey(home)) return check('anthropic-key', 'ok', 'set');
-  return check('anthropic-key', 'info', 'none: new tickets stay as typed, add one in Settings');
-}
-
 // Stripbay.app starts the server at login once it opens at login, which only the app can tell.
 async function serviceCheck(home: string): Promise<DoctorCheck> {
   const app = installedApp(home);
@@ -172,7 +165,6 @@ const NAMES: Record<DoctorCheckId, string> = {
   gh: 'GitHub CLI',
   skill: 'Stripbay skill',
   'stripbay-path': 'stripbay command',
-  'anthropic-key': 'Anthropic key',
   service: 'Start at login',
   browser: 'Screenshot browser',
 };

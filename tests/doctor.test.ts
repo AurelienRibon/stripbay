@@ -136,14 +136,6 @@ describe('the rest of the machine', () => {
     const [lost] = checksOf(await environmentDoctor(home)(), 'stripbay-path');
     expect(lost).toMatchObject({ state: 'warning' });
   });
-
-  test('without an Anthropic key, Stripbay only says so', async () => {
-    const [none] = checksOf(await environmentDoctor(home)(), 'anthropic-key');
-    expect(none).toMatchObject({ state: 'info', fix: null });
-    writeFileSync(join(home, '.env'), 'ANTHROPIC_API_KEY=sk-test\n');
-    const [set] = checksOf(await environmentDoctor(home)(), 'anthropic-key');
-    expect(set).toMatchObject({ state: 'ok', message: 'set' });
-  });
 });
 
 describe('stripbay doctor', () => {
@@ -169,7 +161,6 @@ describe('stripbay doctor', () => {
       'gh',
       'skill',
       'stripbay-path',
-      'anthropic-key',
       'service',
       'browser',
     ]);

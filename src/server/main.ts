@@ -42,7 +42,6 @@ import { CLEANUP_EVERY_MS, cleanUpSessions } from './cleanup';
 import { DOCTOR_EVERY_MS, doctorRoutes, doctorState, watchDoctor } from './doctor';
 import { explainDeniedCalls } from './explain';
 import { feedRoutes } from './feed';
-import { anthropicRoutes } from './anthropic';
 import { journalRoutes, watchJournal } from './journal';
 import { loginRoutes } from './login';
 import { loopBoard } from './loops';
@@ -168,7 +167,6 @@ export function startServer(options: ServerOptions): RunningServer {
       ...agentRoutes(ctx),
       ...hookRoutes(ctx),
       ...updateRoutes(ctx),
-      ...anthropicRoutes(ctx),
       ...voiceRoutes(ctx),
       ...terminalRoutes(ctx),
       ...tintRoutes(ctx),
@@ -281,12 +279,12 @@ export async function startStripbay(store: Store, port: number): Promise<Running
   return startServer({
     store,
     port,
-    rewriter: claudeRewriter(store.home),
-    explainer: claudeExplainer(store.home),
+    rewriter: claudeRewriter(),
+    explainer: claudeExplainer(),
     prHost: ghHost(),
     launcher: claudeLauncher(url),
     chat: claudeChat(port),
-    namer: claudeBranchNamer(store.home),
+    namer: claudeBranchNamer(),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     sparkle: updatedBySparkle(),
     notifier: systemNotifier(store, port),

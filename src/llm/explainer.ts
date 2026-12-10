@@ -1,35 +1,22 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { anthropicApiKey } from '../core/anthropic';
+import { askClaude } from '../claude/ask';
 import { EXPLANATION, type CallBrief, type CallExplainer } from '../core/explain';
-import type { CallExplanation, ConversationEntry } from '../core/types';
+import type { ConversationEntry } from '../core/types';
 
 const MODEL = 'claude-sonnet-5-5';
 const TIMEOUT_MS = 30_000;
 const MESSAGE_MAX = 1200; // characters kept of each message of the session
 
-// Explains the calls auto mode refused with Claude Sonnet, in a few seconds. The key is read at each call, so it
-// can be added or changed while the server runs; without one, the requests stay as Stripbay wrote them.
-export function claudeExplainer(home: string): CallExplainer {
-  return async (brief) => {
-    const apiKey = anthropicApiKey(home);
-    return apiKey ? explain(new Anthropic({ apiKey, timeout: TIMEOUT_MS }), brief) : null;
-  };
-}
-
-async function explain(client: Anthropic, brief: CallBrief): Promise<CallExplanation | null> {
-  const response = await client.beta.messages.parse({
-    model: MODEL,
-    max_tokens: 8000,
-    system: SYSTEM,
-    messages: [{ role: 'user', content: describe(brief) }],
-    output_config: { effort: 'medium', format: betaZodOutputFormat(EXPLANATION) },
-    // A call that touches security can be declined by the safety classifiers: the API then retries it on the
-    // previous Sonnet by itself.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-  });
-  return response.parsed_output; // null when the model declined or was cut short
+// Explains the calls auto mode refused with Claude Sonnet, on the owner's Claude login, in a few seconds.
+export function claudeExplainer(): CallExplainer {
+  return (brief) =>
+    askClaude({
+      model: MODEL,
+      effort: 'medium',
+      system: SYSTEM,
+      content: [{ type: 'text', text: describe(brief) }],
+      answer: EXPLANATION,
+      timeoutMs: TIMEOUT_MS,
+    });
 }
 
 const SYSTEM = `You explain a tool call to the person who must allow or refuse it. A coding agent works alone on \

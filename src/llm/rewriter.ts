@@ -1,38 +1,25 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import type { BetaImageBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { z } from 'zod';
-import { anthropicApiKey } from '../core/anthropic';
-import type { DraftImage, TicketDraft, TicketRewrite, TicketRewriter } from '../core/rewrite';
+import { askClaude, type QuestionBlock } from '../claude/ask';
+import type { DraftImage, TicketDraft, TicketRewriter } from '../core/rewrite';
 import { PRIORITIES, TICKET_TYPES } from '../core/types';
 
 const MODEL = 'claude-sonnet-5-5';
 const TIMEOUT_MS = 30_000;
 
-// Rewrites new tickets with Claude Sonnet, which also tells their type and priority. The key is read at each call, so it can be added or changed
-// while the server runs; without one, tickets stay as typed. So does a ticket with nothing to read: files alone, none
-// of them an image the model reads.
-export function claudeRewriter(home: string): TicketRewriter {
+// Rewrites new tickets with Claude Sonnet, which also tells their type and priority, on the owner's Claude login.
+// A ticket with nothing to read stays as typed: files alone, none of them an image the model reads.
+export function claudeRewriter(): TicketRewriter {
   return async (draft) => {
-    const apiKey = anthropicApiKey(home);
-    const readable = draft.text || draft.images.length;
-    return apiKey && readable ? rewrite(new Anthropic({ apiKey, timeout: TIMEOUT_MS }), draft) : null;
+    if (!draft.text && !draft.images.length) return null;
+    return askClaude({
+      model: MODEL,
+      effort: 'low',
+      system: SYSTEM,
+      content: [...draft.images.map(imageBlock), { type: 'text', text: describe(draft) }],
+      answer: Rewrite,
+      timeoutMs: TIMEOUT_MS,
+    });
   };
-}
-
-async function rewrite(client: Anthropic, draft: TicketDraft): Promise<TicketRewrite | null> {
-  const response = await client.beta.messages.parse({
-    model: MODEL,
-    max_tokens: 4000,
-    system: SYSTEM,
-    messages: [{ role: 'user', content: [...draft.images.map(imageBlock), { type: 'text', text: describe(draft) }] }],
-    output_config: { effort: 'low', format: betaZodOutputFormat(Rewrite) },
-    // A ticket about security or model work can be declined by the safety classifiers: the API then
-    // retries it on the previous Sonnet by itself.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-  });
-  return response.parsed_output; // null when the model declined or was cut short
 }
 
 const Rewrite = z.object({
@@ -119,7 +106,7 @@ function written(draft: TicketDraft): string {
   return `No line typed, only the images.${language}`;
 }
 
-function imageBlock(image: DraftImage): BetaImageBlockParam {
+function imageBlock(image: DraftImage): QuestionBlock {
   const data = Buffer.from(image.data).toString('base64');
   return { type: 'image', source: { type: 'base64', media_type: image.type, data } };
 }

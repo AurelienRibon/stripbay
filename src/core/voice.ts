@@ -11,7 +11,7 @@ import {
 } from './types';
 
 // Voice dictation: the browser records, the server has the chosen model write it down, on its provider's key. The
-// keys, the model and the owner's keywords live in <home>/.env, next to the Anthropic key and out of the database
+// keys, the model and the owner's keywords live in <home>/.env, with the other settings and out of the database
 // backups. They are read at each use, so a change applies at once.
 
 // Turns a recording into text, or throws a StripbayError that says why it could not. The vocabulary lists words to
