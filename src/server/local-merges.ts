@@ -59,7 +59,7 @@ export function startLocalMerges(
     if (sweeping) return;
     sweeping = true;
     await merge(localMergesToMake(store))
-      .then(() => tidyAll(store, readLive(), stopIn))
+      .then(() => tidyLocalMerges(store, readLive(), stopIn))
       .then((tidied) => tidied && changes.notify())
       .catch((error: unknown) =>
         recordJournal(store, {
@@ -100,8 +100,8 @@ async function makeMerge(
 }
 
 // Each merge at rest whose worktree no session sits in: what it left goes, unless git or the work says it stays.
-// Returns whether any was tidied up after.
-async function tidyAll(store: Store, live: LiveMap, stopIn: FolderStopper): Promise<boolean> {
+// What still runs in a worktree is stopped with `stopIn` before it goes. Returns whether any was tidied up after.
+export async function tidyLocalMerges(store: Store, live: LiveMap, stopIn: FolderStopper): Promise<boolean> {
   let tidied = false;
   for (const merge of localMergesToTidy(store, live)) {
     const done = await tidyMerge(merge, live, stopIn);

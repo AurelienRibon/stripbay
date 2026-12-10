@@ -8,6 +8,7 @@ import { nowIso, openStore, writeTx, type Store } from '../src/core/db';
 import { listJournal, recordJournal } from '../src/core/stripbay-journal';
 import type { CallExplainer } from '../src/core/explain';
 import { addEntry } from '../src/core/journal';
+import { recordLocalDelivery } from '../src/core/local-merges';
 import { checkOwnerActions } from '../src/core/owner-actions';
 import { linkPr } from '../src/core/prs';
 import type { TicketDraft, TicketRewriter } from '../src/core/rewrite';
@@ -27,7 +28,7 @@ import type {
 import { startServer, type RunningServer } from '../src/server/main';
 import { headOf } from '../src/update/checkout';
 import { agent, fakeLauncher, fakePrHost, runCli, tempDir, testStore } from './helpers';
-import { push, repos } from './repos';
+import { commit, git, push, repos } from './repos';
 
 const prHost = fakePrHost();
 const launcher = fakeLauncher();
@@ -510,6 +511,27 @@ describe('HTTP API', () => {
     for (let attempt = 0; attempt < 100 && !pulled(); attempt++) await Bun.sleep(20);
     expect(await headOf(checkout)).toBe(merged);
     expect(pulled()).toMatch(new RegExp(`^Pulled /.*/checkout to ${merged.slice(0, 7)}$`));
+  }, 30_000);
+
+  test('approving a ticket merges its branch into main at once, where there is no GitHub', async () => {
+    const { checkout } = repos();
+    updateApp(store, 'storm', { paths: [checkout] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Merged here' });
+    const branch = `${id.toLowerCase()}-merged-here`;
+    git(checkout, 'checkout', '--quiet', '-b', branch);
+    commit(checkout, { 'src/chart.ts': 'the merged work' });
+    git(checkout, 'checkout', '--quiet', 'main');
+    const delivery = { root: checkout, branch, base: 'main', subject: `Merged here (${id})`, body: '' };
+    writeTx(cli, () => recordLocalDelivery(cli, id, delivery, nowIso()));
+    addEntry(cli, id, { kind: 'summary', title: 'Shipped' }, agent('s1'));
+    await api('PATCH', `/api/tickets/${id}`, { status: 'done' });
+    const merged = await waitForTicket(id, (ticket) => ticket.localMerge?.mergedAt != null);
+    const main = await headOf(checkout);
+    expect(merged.events.at(-1)).toMatchObject({
+      author: 'stripbay',
+      title: `Branch ${branch} merged into main as ${main.slice(0, 7)}`,
+    });
+    expect(git(checkout, 'log', '-1', '--format=%s')).toBe(`Merged here (${id})`);
   }, 30_000);
 
   test('dropping a ticket closes its pull request at once', async () => {

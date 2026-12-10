@@ -36,7 +36,9 @@ Pull requests are Stripbay's: stripbay done opens yours, stripbay claim tells yo
 with the end of its log, a conflict, a review with its threads, whole), with what to do about it. When the
 owner approves a ticket, Stripbay merges its PRs (or the owner does, in an app set to manual merge), then removes
 their worktree and branches. Never merge one yourself. A PR it cannot merge (conflict, red CI, draft, changes
-requested) comes back through stripbay claim: fix it on its branch and push, Stripbay retries.
+requested) comes back through stripbay claim: fix it on its branch and push, Stripbay retries. Without GitHub
+(origin elsewhere, or none), there is no PR: Stripbay merges the branch into the local default branch the same
+way, and a conflict comes back the same way: merge the default branch into yours and commit.
 Journal the major steps (progress, problem, solution, decision), not every command you run.
 Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
 
@@ -253,6 +255,9 @@ const ENTRIES: HelpEntry[] = [
       'it, printed after the summary. Close first those he allowed in your session or you no longer need.',
       'No pull request, and none needed, from a folder with no branch of work: outside a repository, on the',
       'default branch, or on a branch with no commit of its own. The second line of the output says which.',
+      'A repository whose origin is not on GitHub, or that has none, gets no pull request: nothing is pushed, and',
+      'Stripbay squashes the branch into the local default branch itself once the owner approves the ticket, then',
+      'tidies up after it. --pr is optional there: its title names that commit, else the ticket title does.',
     ],
   },
   {

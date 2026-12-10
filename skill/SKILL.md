@@ -52,7 +52,9 @@ the claim of step 1 all the same, it prints nothing and listens.
    run from your worktree with everything committed: Stripbay pushes the branch, opens its pull request, and the
    ticket goes to review. `--pr` (or `--pr-file <path>`) is written like a commit message, in English: Stripbay
    squash-merges under its title. A branch that already has its PR needs no `--pr`, and neither does a ticket
-   with no code changed. Never merge, on GitHub or locally. Only the user sets `done`.
+   with no code changed. Never merge, on GitHub or locally. Only the user sets `done`. A repository without
+   GitHub (origin elsewhere, or none) gets no PR: `done` says so, and Stripbay merges your branch into the local
+   default branch itself once the user approves.
 6. You cannot go on without the user and nothing is left to do meanwhile: something only they can decide, or
    their yes to an action you may not take without it. `stripbay blocked <id> "<question>"` (the ticket goes to
    blocked, you stop). Do not guess on product decisions, do not ask what you can find out. A decision that holds

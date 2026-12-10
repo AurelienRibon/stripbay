@@ -1,9 +1,9 @@
 import { artifactPath } from './artifacts';
 import { eventRef } from './event-refs';
-import { isRecheckingConflict, threadLines } from './pr-rules';
+import { isRecheckingConflict, SHORT_SHA, threadLines } from './pr-rules';
 import { isOpenRequest } from './request-rules';
 import { scheduleLabel } from './schedule';
-import type { Artifact, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
+import type { Artifact, LocalMerge, PullRequest, TicketDetail, TicketEvent, TicketSession } from './types';
 
 // A ticket as plain text meant to be read by LLM agents: what `stripbay show` prints, and what an agent
 // launched by the server gets in its prompt.
@@ -62,6 +62,7 @@ function factsSection(detail: TicketDetail): string {
     ...scheduleLines(detail),
     ...waitingLines(detail),
     ...prLines(detail),
+    ...localMergeLines(detail),
     ...requestLines(detail),
   );
   lines.push(datesLine(detail));
@@ -168,6 +169,17 @@ function prLine(pr: PullRequest, ticketId: string, threads: number): string {
   const others = pr.links.map((link) => link.ticketId).filter((id) => id !== ticketId);
   if (others.length) facts.push(`shared with ${others.join(', ')}`);
   return `pr: ${[...facts, pr.url].join(' · ')}`;
+}
+
+// "merge: storm-12-chart into main, NOT MERGED: conflict": its branch, where there is no GitHub (local-merges.ts).
+function localMergeLines({ localMerge: merge }: TicketDetail): string[] {
+  return merge ? [`merge: ${merge.branch} into ${merge.base}, ${localMergeState(merge)}`] : [];
+}
+
+function localMergeState(merge: LocalMerge): string {
+  if (merge.mergedAt) return merge.mergeCommit ? `merged as ${merge.mergeCommit.slice(0, SHORT_SHA)}` : 'merged';
+  if (merge.blocker) return `NOT MERGED: ${merge.blocker}${merge.fixingSince ? ', being fixed' : ''}`;
+  return merge.approved ? 'approved, Stripbay merges it' : 'Stripbay merges it once the owner approves';
 }
 
 function datesLine(detail: TicketDetail): string {
