@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   createApp,
@@ -74,9 +74,27 @@ describe('apps', () => {
 
   test('edit replaces the path list and keeps the prefix', () => {
     const store = testStore();
-    const updated = updateApp(store, 'storm', { name: 'Storm', paths: ['/a', '/b'], color: '#ABCDEF' });
-    expect(updated).toMatchObject({ name: 'Storm', prefix: 'STORM', paths: ['/a', '/b'], color: '#abcdef' });
-    expect(updateApp(store, 'storm', { paths: ['/c'] }).paths).toEqual(['/c']);
+    const [a, b, c] = [folder(), folder(), folder()];
+    const updated = updateApp(store, 'storm', { name: 'Storm', paths: [a, b], color: '#ABCDEF' });
+    expect(updated).toMatchObject({ name: 'Storm', prefix: 'STORM', paths: [a, b], color: '#abcdef' });
+    expect(updateApp(store, 'storm', { paths: [c] }).paths).toEqual([c]);
+  });
+
+  test('refuse a folder that does not exist or is a file, and keep one they have that is gone', () => {
+    const store = testStore();
+    const missing = join(folder(), 'stom');
+    const file = join(folder(), 'notes.md');
+    writeFileSync(file, 'notes');
+    const app = { key: 'luck', name: 'Luck', prefix: 'LUCK' };
+    expect(() => createApp(store, { ...app, paths: [missing] })).toThrow(
+      `No folder at ${missing}: create it first, or correct the path`,
+    );
+    expect(() => updateApp(store, 'storm', { paths: [file] })).toThrow(`${file} is a file: an app needs a folder`);
+    const gone = folder();
+    updateApp(store, 'storm', { paths: [gone] });
+    rmSync(gone, { recursive: true });
+    expect(updateApp(store, 'storm', { name: 'Storm', paths: [gone] }).paths).toEqual([gone]);
+    expect(() => updateApp(store, 'storm', { paths: [gone, missing] })).toThrow(`No folder at ${missing}`);
   });
 
   test('renamed, take their tickets along, which answer to their former ids too', () => {
@@ -243,4 +261,9 @@ describe('apps', () => {
 
 function png(name: string): Attachment {
   return { type: 'bytes', name, data: new Uint8Array([137, 80, 78, 71]), caption: '' };
+}
+
+// A folder of its own, as an app stores it: symlinks resolved.
+function folder(): string {
+  return realpathSync(tempDir());
 }

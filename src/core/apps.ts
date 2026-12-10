@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { moveTicketArtifacts } from './artifacts';
@@ -142,7 +142,7 @@ export function createApp(store: Store, input: NewApp): App {
       requireText(input.name, 'App name'),
       prefix,
       input.color === undefined ? leastUsedColor(APP_COLORS, usedColors) : checkColor(input.color),
-      JSON.stringify((input.paths ?? []).map(normalizePath)),
+      JSON.stringify(checkPaths(input.paths ?? [], [])),
       input.private ? 1 : 0,
       input.manualMerge ? 1 : 0,
       JSON.stringify(checkTags(colorTags(tagNames(input.tags ?? []), []), [])),
@@ -165,7 +165,7 @@ export function updateApp(store: Store, ref: string, patch: AppPatch): App {
       key: patch.key === undefined ? app.key : checkKey(patch.key),
       name: patch.name === undefined ? app.name : requireText(patch.name, 'App name'),
       color: patch.color === undefined ? app.color : checkColor(patch.color),
-      paths: patch.paths === undefined ? app.paths : patch.paths.map(normalizePath),
+      paths: patch.paths === undefined ? app.paths : checkPaths(patch.paths, app.paths),
       private: patch.private ?? app.private,
       manualMerge: patch.manualMerge ?? app.manualMerge,
       tags: retag?.tags ?? app.tags,
@@ -386,6 +386,22 @@ function checkColor(value: string): string {
     throw new StripbayError('invalid', `Invalid color "${value}", expected #rgb or #rrggbb`);
   }
   return color;
+}
+
+// The folders of the app, each one there on this machine: a path mistyped would leave its agents nowhere to work.
+// One the app already has stays, gone or not.
+function checkPaths(paths: string[], current: string[]): string[] {
+  return paths.map((path) => {
+    const folder = normalizePath(path);
+    if (!current.includes(folder)) checkFolder(path, folder);
+    return folder;
+  });
+}
+
+function checkFolder(given: string, folder: string): void {
+  const found = statSync(folder, { throwIfNoEntry: false });
+  if (!found) throw new StripbayError('invalid', `No folder at ${given}: create it first, or correct the path`);
+  if (!found.isDirectory()) throw new StripbayError('invalid', `${given} is a file: an app needs a folder`);
 }
 
 // Absolute, symlink-free form, so it compares with process.cwd() (which is always physical).

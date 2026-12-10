@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { StripbayError } from '../core/errors';
 import type { AgentLauncher } from '../core/launch';
 import { isAlive } from '../core/live';
+import { makeRepository } from '../git/repository';
 import { agentWorktree } from '../git/worktree';
 import { claudeBinary, claudeEnv } from './binary';
 import { sessionSettings } from './session-settings';
@@ -39,6 +40,7 @@ export function claudeLauncher(serverUrl: string): AgentLauncher {
   // what the instructions of the app allow.
   const unattended = (instructions: string) => [...AUTO_MODE, '--settings', sessionSettings(serverUrl, instructions)];
   return {
+    repository: makeRepository,
     worktree: agentWorktree,
     async launch(request) {
       const options = ['--model', request.model, '--effort', request.effort, ...unattended(request.instructions)];

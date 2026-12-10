@@ -20,6 +20,7 @@ import { openStore, type Store } from '../src/core/db';
 import { StripbayError } from '../src/core/errors';
 import type { AgentLauncher, LaunchRequest, ResumeRequest } from '../src/core/launch';
 import { isAlive, readLiveSessions, type LiveMap, type RunningSession } from '../src/core/live';
+import type { NewRepository } from '../src/core/new-repository';
 import type { PrHost } from '../src/core/pr-sync';
 import type { PrSnapshot } from '../src/core/prs';
 import { LOGIN_ITEM_KEY } from '../src/desktop/app';
@@ -231,7 +232,8 @@ export interface FakeLauncher extends AgentLauncher {
   resumed: ResumeRequest[];
   removed: string[]; // session ids, in order
   error: string | null; // when set, every launch, stop, resume and removal fails with it
-  repository: boolean; // whether the folders are in a git repository: a session then gets a worktree
+  inRepository: boolean; // whether the folders are in a git repository: a session then gets a worktree
+  newRepository: NewRepository | null; // what Stripbay makes of the folder before a launch
 }
 
 export function fakeLauncher(): FakeLauncher {
@@ -241,9 +243,13 @@ export function fakeLauncher(): FakeLauncher {
     resumed: [],
     removed: [],
     error: null,
-    repository: true,
+    inRepository: true,
+    newRepository: null,
+    async repository() {
+      return launcher.newRepository;
+    },
     async worktree(folder, _id, name) {
-      return launcher.repository ? { cwd: join(folder, 'worktrees', name), branch: name } : null;
+      return launcher.inRepository ? { cwd: join(folder, 'worktrees', name), branch: name } : null;
     },
     async launch(request) {
       if (launcher.error) throw new StripbayError('failed', launcher.error);
