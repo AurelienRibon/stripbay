@@ -17,7 +17,9 @@ const FAKE_GH = join(ROOT, 'tests/fixtures/gh-releases.ts');
 const CAN_BUILD = process.platform === 'darwin' && process.arch === 'arm64' && Bun.which('swiftc') !== null;
 const DRY_RUN_TIMEOUT_MS = 5 * 60_000;
 // The version of the last commit, which the release builds and checks: changes not committed are no version.
-const { version } = JSON.parse(Bun.spawnSync(['git', 'show', 'HEAD:package.json'], { cwd: ROOT }).stdout.toString());
+const version: string = JSON.parse(
+  Bun.spawnSync(['git', 'show', 'HEAD:package.json'], { cwd: ROOT }).stdout.toString(),
+).version;
 const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
