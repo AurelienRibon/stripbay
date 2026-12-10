@@ -8,9 +8,10 @@ import type { EventKind, OwnerMove, OwnerMoveKind, StatusChange, TicketStatus } 
 import { NO_LONGER_WAITING, waitingSince } from './waiting';
 
 // What the owner last did on the tickets of an app, for its page to remind him: the ticket he answered last, the
-// one he approved, set aside, or deleted. One move per ticket, his latest gesture on it. A gesture often writes
-// several events (sending a ticket back: his comment, the change of status, its agent resumed): those of a
-// ticket that follow each other within GESTURE_MS are one move, named after what matters most in it.
+// one he approved, set aside, or deleted. One move per gesture: a ticket he came back to has several, and approving
+// it hides nothing he did on it before. A gesture often writes several events (sending a ticket back: his comment,
+// the change of status, its agent resumed): those of a ticket that follow each other within GESTURE_MS are one
+// move, named after what matters most in it.
 // What Stripbay writes in his name without him acting on the ticket is no move: its creation, its rewrite, its tags.
 
 const GESTURE_MS = 10_000;
@@ -66,7 +67,6 @@ interface OwnerEventRow {
 interface Gesture {
   rows: OwnerEventRow[];
   from: number; // when its first event was written
-  whole: boolean; // an older event of the ticket came too long before: it is of another gesture
 }
 
 // What an event of a gesture tells of it.
@@ -77,26 +77,28 @@ interface Told {
   about: string;
 }
 
-// The latest gesture of the owner on each of the tickets he acted on last. His events are read newest first, and
-// no further than those gestures need.
+// The last gestures of the owner, newest first. His events are read newest first, and no further than those
+// gestures need.
 function lastGestures(store: Store, app: string, limit: number): Gesture[] {
-  const gestures = new Map<string, Gesture>();
+  const gestures: Gesture[] = [];
+  const open = new Map<string, Gesture>(); // the oldest gesture of each ticket so far: older events may join it
   let oldest = Infinity; // when the oldest event kept was written
   for (const row of ownerEvents(store, app)) {
     const at = Date.parse(row.created_at);
-    if (gestures.size === limit && oldest - at > GESTURE_MS) break;
+    if (gestures.length === limit && oldest - at > GESTURE_MS) break;
     if (!isWords(row) && !told(row, false)) continue;
-    const known = gestures.get(row.ticket_id);
-    if (!known && gestures.size === limit) continue;
-    const gesture = known ?? { rows: [], from: at, whole: false };
-    gesture.whole ||= gesture.from - at > GESTURE_MS;
-    if (gesture.whole) continue;
+    let gesture = open.get(row.ticket_id);
+    if (!gesture || gesture.from - at > GESTURE_MS) {
+      if (gestures.length === limit) continue;
+      gesture = { rows: [], from: at };
+      gestures.push(gesture);
+      open.set(row.ticket_id, gesture);
+    }
     gesture.rows.push(row);
     gesture.from = at;
-    gestures.set(row.ticket_id, gesture);
     oldest = Math.min(oldest, at);
   }
-  return [...gestures.values()];
+  return gestures;
 }
 
 // Page by page: the moves asked for seldom need more than the first.
