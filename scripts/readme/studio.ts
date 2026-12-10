@@ -54,8 +54,7 @@ const KEY_MS = 34;
 
 export function inStudio<T>(base: string, view: Size, work: (studio: Studio) => Promise<T>): Promise<T> {
   const task = { label: 'README media', budgetMs: BUDGET_MS };
-  const offStage = { x: view.width / 2, y: view.height + 40 };
-  return withHeadlessPage(view, task, (page) => work({ page, base, view, pointer: offStage }));
+  return withHeadlessPage(view, task, (page) => work({ page, base, view, pointer: offStage(view) }));
 }
 
 // Opens a page of the demo, with the pointer of the scenes waiting under the viewport.
@@ -69,7 +68,7 @@ export async function visit(studio: Studio, path: string, look: Look = {}): Prom
     waitMs: SETTLE_MS,
   });
   await evaluate(page, POINTER);
-  studio.pointer = { x: view.width / 2, y: view.height + 40 };
+  studio.pointer = offStage(view);
 }
 
 // A PNG of the frame, or of the whole viewport.
@@ -96,20 +95,6 @@ export async function boxOf(studio: Studio, target: Target, margin = 0): Promise
   const right = Math.min(studio.view.width, Math.ceil(box.x + box.width + margin));
   const bottom = Math.min(studio.view.height, Math.ceil(box.y + box.height + margin));
   return { x: left, y: top, width: right - left, height: bottom - top };
-}
-
-// Glides the pointer to the middle of the element.
-export async function point(studio: Studio, target: Target): Promise<void> {
-  const box = await boxOf(studio, target);
-  const from = studio.pointer;
-  const to = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const steps = Math.max(8, Math.round((Math.hypot(to.x - from.x, to.y - from.y) * MOVE_MS_PER_PX) / MOVE_STEP_MS));
-  for (let step = 1; step <= steps; step++) {
-    const eased = easeInOut(step / steps);
-    studio.pointer = { x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased };
-    await mouse(studio, 'mouseMoved');
-    await rest(MOVE_STEP_MS);
-  }
 }
 
 export async function click(studio: Studio, target: Target): Promise<void> {
@@ -142,6 +127,25 @@ export async function arrange(studio: Studio, script: string): Promise<void> {
 
 export function rest(ms: number): Promise<void> {
   return Bun.sleep(ms);
+}
+
+// Glides the pointer to the middle of the element.
+async function point(studio: Studio, target: Target): Promise<void> {
+  const box = await boxOf(studio, target);
+  const from = studio.pointer;
+  const to = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const steps = Math.max(8, Math.round((Math.hypot(to.x - from.x, to.y - from.y) * MOVE_MS_PER_PX) / MOVE_STEP_MS));
+  for (let step = 1; step <= steps; step++) {
+    const eased = easeInOut(step / steps);
+    studio.pointer = { x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased };
+    await mouse(studio, 'mouseMoved');
+    await rest(MOVE_STEP_MS);
+  }
+}
+
+// Where the pointer waits before a scene: under the viewport.
+function offStage(view: Size): Point {
+  return { x: view.width / 2, y: view.height + 40 };
 }
 
 // Captures the viewport as fast as the browser gives it, until the scene is over.
