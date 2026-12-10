@@ -23,7 +23,7 @@ const DEMO_CONVERSATIONS: DemoConversation[] = [
     hoursAgo: 2,
     messages: [
       {
-        text: 'Il en est où, le clignotement du graphique ?',
+        text: 'Where does the chart flicker stand?',
         view: { page: 'ticket', ticketId: 'STORM-3' },
         reply: 'STORM-3 is in review: the fix waits for your approval, its pull request is green.',
       },

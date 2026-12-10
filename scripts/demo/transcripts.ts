@@ -107,7 +107,7 @@ export function appendResumeTranscript(projectsDir: string, sessionId: string, c
   const context = (readContextSize(projectsDir, sessionId, cwd) ?? FIRST_CONTEXT) + 2 * RECORD_TOKENS;
   const records = [
     prompt(Date.now(), text),
-    answeredWith(reply(Date.now(), 'De retour : je relance mon écoute.'), setup, context),
+    answeredWith(reply(Date.now(), 'Back: I start listening again.'), setup, context),
   ];
   const lines = records.map((record) => JSON.stringify({ sessionId, cwd, ...record }));
   appendFileSync(transcriptPath(projectsDir, sessionId, cwd), `${lines.join('\n')}\n`);
@@ -141,7 +141,7 @@ function transcript(
       `<command-name>/stripbay</command-name>\n<command-args>Work on ${id} (${session.title}). It is already claimed for you.</command-args>`,
     ),
     skill(start),
-    reply(start + 5_000, 'Je lis le ticket et sa timeline avant de toucher au code.'),
+    reply(start + 5_000, 'I read the ticket and its timeline before touching the code.'),
     ...tool(
       start + 10_000,
       'Bash',
