@@ -1,1 +1,5 @@
-{ "printWidth": 120, "singleQuote": true }
+{
+  "printWidth": 120,
+  "singleQuote": true,
+  "overrides": [{ "files": "CHANGELOG.md", "options": { "proseWrap": "never" } }]
+}
