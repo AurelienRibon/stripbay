@@ -7,11 +7,23 @@ import { MS } from './glide';
 // With reduced motion, everything cuts.
 
 const EASE = 'cubic-bezier(0.45, 0, 0.2, 1)';
+// A landing takes its time, the eye has nothing else to follow. Its animations in AppRail.vue keep to these, in ms.
+export const LANDING_MS = { open: 600, total: 4800 };
 
-export function growIn(el: Element, done: () => void): void {
+export function growIn(el: Element, done: () => void, duration = MS.open): void {
   const box = el.getBoundingClientRect();
-  if (inSight(box) && !still()) resize(el, 0, box.height, MS.open, done);
+  if (inSight(box) && !still()) resize(el, 0, box.height, duration, done);
   else done();
+}
+
+// A move the owner just made, on top of his last moves: its place opens, dashed, the row drops into it and holds a
+// color a moment. The `landing` class plays it, for as long as its animations in AppRail.vue last.
+export function landIn(el: Element, done: () => void): void {
+  const box = el.getBoundingClientRect();
+  if (!inSight(box) || still()) return done();
+  el.classList.add('landing');
+  setTimeout(() => el.classList.remove('landing'), LANDING_MS.total);
+  resize(el, 0, box.height, LANDING_MS.open, done);
 }
 
 export function shrinkOut(el: Element, done: () => void): void {
