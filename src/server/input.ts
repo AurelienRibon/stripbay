@@ -18,7 +18,6 @@ import {
   VOICE_PROVIDERS,
   type AgentLaunch,
   type AppPatch,
-  type AnthropicPatch,
   type ChatView,
   type LoginPatch,
   type NewApp,
@@ -148,11 +147,6 @@ export function parsePinTitle(body: unknown): string {
 export function parseAgentPresets(body: unknown): AgentLaunch[] {
   if (!Array.isArray(body)) throw new StripbayError('invalid', 'Expected a list of presets');
   return body.map(parseAgentLaunch);
-}
-
-export function parseAnthropicPatch(body: unknown): AnthropicPatch {
-  const fields = asFields(body);
-  return { anthropicApiKey: fields.anthropicApiKey === null ? null : text(fields, 'anthropicApiKey') };
 }
 
 export function parseVoicePatch(body: unknown): VoicePatch {

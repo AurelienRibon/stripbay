@@ -73,8 +73,8 @@ const SESSION_PROMPT = 'Use the stripbay skill: take the next ticket.';
     </ol>
 
     <p class="extras">
-      <RouterLink to="/settings">Settings</RouterLink> has more for later: Sonnet to rewrite the tickets you type,
-      dictation, the terminal your sessions open in.
+      <RouterLink to="/settings">Settings</RouterLink> has more for later: dictation, the terminal your sessions open
+      in.
     </p>
   </section>
 </template>

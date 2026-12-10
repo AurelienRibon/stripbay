@@ -3,7 +3,6 @@ import { usePageTitle } from '../composables/title';
 import AboutSettings from '../settings/AboutSettings.vue';
 import AgentSettings from '../settings/AgentSettings.vue';
 import MachineSettings from '../settings/MachineSettings.vue';
-import RewriteSettings from '../settings/RewriteSettings.vue';
 import TerminalSettings from '../settings/TerminalSettings.vue';
 import VoiceSettings from '../settings/VoiceSettings.vue';
 
@@ -21,7 +20,6 @@ usePageTitle(() => 'Settings');
         <AboutSettings />
         <MachineSettings />
         <TerminalSettings />
-        <RewriteSettings />
       </div>
       <div class="column">
         <AgentSettings />

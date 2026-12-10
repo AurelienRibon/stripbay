@@ -11,8 +11,7 @@ import {
   stuckCount,
   waitingCount,
 } from '../composables/apps';
-import { anthropicKeyMissing } from '../composables/anthropic';
-import { machineCall, type SettingsCall } from '../composables/doctor';
+import { machineCall } from '../composables/doctor';
 import { connected } from '../composables/live';
 import { useNewTicket } from '../composables/newTicket';
 import { useOverlay } from '../composables/overlay';
@@ -30,12 +29,6 @@ import ThemeSwitch from './ThemeSwitch.vue';
 import UpdateNotice from './UpdateNotice.vue';
 
 const route = useRoute();
-// A problem of the machine first: it may stop Stripbay, a missing key only leaves new tickets as typed.
-const settingsCall = computed(
-  (): SettingsCall | null =>
-    machineCall.value ??
-    (anthropicKeyMissing.value ? { tone: 'amber', line: 'Add an Anthropic key: Sonnet rewrites new tickets' } : null),
-);
 const newTicket = useNewTicket();
 const newApp = useOverlay('new-app');
 const editApp = useOverlay('edit-app');
@@ -93,13 +86,13 @@ const SHOWN = 'active scheme-page';
         </RouterLink>
         <RouterLink
           to="/settings"
-          :class="['item', settingsCall && ['calling', `tone-${settingsCall.tone}`]]"
+          :class="['item', machineCall && ['calling', `tone-${machineCall.tone}`]]"
           :active-class="SHOWN"
         >
           <span class="strip scheme-page" />
           <Settings class="item-icon" />
           <span class="item-name">Settings</span>
-          <TriangleAlert v-if="settingsCall" class="warning" v-tooltip="settingsCall.line" />
+          <TriangleAlert v-if="machineCall" class="warning" v-tooltip="machineCall.line" />
         </RouterLink>
 
         <h2 class="group">

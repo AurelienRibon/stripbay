@@ -197,7 +197,7 @@ minute on a ticket: each action is a notification, in the middle of its work too
   what it allows in plain words: Claude Sonnet reads the call and the last messages of the session (not the results
   of its tools) and tells what the call does, why the agent makes it, what it risks, and its actions one by one when
   it chains several. The agent spends no token on it, and the call itself stays shown in full: it is what runs.
-  It needs the Anthropic API key of the ticket rewrite, and without it the request reads as before.
+  It runs on your Claude login, as the ticket rewrite does, and the request reads as before when it fails.
 - It remembers what it printed to the session, so starting it again repeats nothing but the open requests, prints
   no ticket again and leaves a ticket in review or blocked where it is.
 - A monitor lasts 30 minutes and delivers nothing of what its command prints as it is killed: the claim ends by
@@ -437,8 +437,8 @@ $STRIPBAY_HOME (default ~/.stripbay)
 ├── desktop-app.sha256            what the sources built Stripbay.app from (the app is in ~/Applications), none for a package
 ├── chat/                         where the agent of the chat runs: `session` names its conversation, `files/`
 │                                 holds what you attached to it
-└── .env                          the settings, set from the Settings page: `ANTHROPIC_API_KEY` for the quick add
-                                  rewrite, `MISTRAL_API_KEY`, `OPENAI_API_KEY` and `TRANSCRIBE_MODEL` for dictation,
+└── .env                          the settings, set from the Settings page: `MISTRAL_API_KEY`, `OPENAI_API_KEY` and
+                                  `TRANSCRIBE_MODEL` for dictation,
                                   `CLI_AGENT_MODEL` and `CLI_AGENT_EFFORT` for the agents the CLI starts,
                                   `CHAT_AGENT_MODEL` and `CHAT_AGENT_EFFORT` for the chat
 ```
@@ -457,7 +457,7 @@ Artifact and pin files are not in the snapshots.
 | Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step |
 | App      | `/a/<key>`  | Pinned artifacts, tickets of one app by status, your last moves   |
 | Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action   |
-| Settings | `/settings` | Anthropic API key, terminal, voice dictation model and keys       |
+| Settings | `/settings` | Agents, terminal, voice dictation model and keys                  |
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `stripbay app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
@@ -490,9 +490,9 @@ Tickets are created with the quick add bar, on an app's page or in a popup from 
 the sidebar, and `d` or Dictate ticket to open it recording). It takes a few words typed in a hurry: the ticket is
 created at once, then Claude Sonnet turns them into a short title and a description, a moment later and only if the ticket was not edited meanwhile. What
 was typed stays in the timeline. Type and priority start on Auto: the same pass picks them from the text (an idea
-goes to the backlog), unless one was chosen in the bar or changed meanwhile. It needs an Anthropic API key, set in
-Settings (Ticket rewrite) and kept in `$STRIPBAY_HOME/.env`, never read from an exported variable, which Claude Code would pick
-up too. Without it, tickets stay as typed, as features of normal priority, and Settings stands out in the sidebar. The bar grows with the text: Enter
+goes to the backlog), unless one was chosen in the bar or changed meanwhile. It runs through Claude Code on your Claude
+login, as your agents do, with no API key: a one-off `claude -p` that loads none of your settings, skills or hooks
+and is not kept. When it fails, tickets stay as typed, as features of normal priority. The bar grows with the text: Enter
 adds the ticket, Shift+Enter starts a new line (the first line is the title, the rest the description).
 Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the
 description editor and the comments. They are stored with the ticket's other artifacts, and `stripbay show` gives agents
