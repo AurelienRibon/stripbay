@@ -9,6 +9,7 @@ import { insertEvent, type EventInput } from './events';
 import { isLaunchable } from './launch-rules';
 import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
+import { journalRepository, type NewRepository } from './new-repository';
 import { clearPendingAgent } from './pending-agent';
 import { ticketSession, ticketSessions } from './sessions';
 import { formatStartAt } from './start-time';
@@ -18,6 +19,9 @@ import { AGENT_MODEL_NAMES, type AgentLaunch, type Ticket, type TicketDetail } f
 
 // Starts Claude Code sessions that work on their own, in the background.
 export interface AgentLauncher {
+  // Makes `folder` a git repository when it is in none and holds none (git/repository.ts). Null when there was
+  // nothing to do.
+  repository(folder: string): Promise<NewRepository | null>;
   // A git worktree for a session to work on the ticket `id` (bay-40) in, when `folder` is in a repository: the
   // one the ticket already has, else a new one named `name`. Null when there is no repository.
   worktree(folder: string, id: string, name: string): Promise<Worktree | null>;
@@ -64,7 +68,7 @@ export interface LaunchCall extends AgentLaunch {
 const BY_OWNER: LaunchOrigin = { by: 'owner' };
 
 // Starts an agent on the ticket, in a worktree of its own when the folder of its app is in a git repository,
-// and claims the ticket for it: the session shows on the ticket at once, and no other agent picks the ticket
+// made first for a folder in none, and claims the ticket for it: the session shows on the ticket at once, and no other agent picks the ticket
 // in the meantime. `readLive` reads the running sessions at the time it is called.
 export async function launchAgent(
   store: Store,
@@ -78,6 +82,8 @@ export async function launchAgent(
   checkLaunchable(store, ticket, readLive(), origin);
   const event = launchEvent(options, origin);
   const folder = appFolder(store, ticket);
+  const repository = await launcher.repository(folder);
+  if (repository) journalRepository(store, ticket.id, repository);
   const worktree = await launcher.worktree(folder, ticket.id.toLowerCase(), branchName(ticket));
   const cwd = worktree?.cwd ?? folder;
   const detail = getTicketDetail(store, ticket.id, readLive());

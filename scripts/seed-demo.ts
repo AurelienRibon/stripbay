@@ -69,7 +69,11 @@ reset(home);
 const store = openStore(home);
 if (Bun.argv.includes('--empty')) leaveEmpty();
 const asset = await makeAssets(join(home, 'seed-assets'));
-for (const app of DEMO_APPS) createApp(store, { ...app, paths: [projectDir(app.key)] });
+for (const app of DEMO_APPS) createApp(store, app);
+// Folders of no machine, for the pages to show: written past the check of createApp, which wants them there.
+for (const app of DEMO_APPS) {
+  store.db.run('UPDATE apps SET paths = ? WHERE key = ?', [JSON.stringify([projectDir(app.key)]), app.key]);
+}
 
 // Replaying every step in time order keeps event ids chronological across tickets, as in real use.
 const ids = new Map<DemoTicket, string>();

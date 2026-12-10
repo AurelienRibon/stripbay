@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { request } from 'node:http';
 import { updateApp } from '../src/core/apps';
@@ -605,7 +605,8 @@ describe('HTTP API', () => {
       { kind: 'problem', title: `Agent not launched on ${id}`, detail: 'Workspace not trusted' },
       { kind: 'action', title: `Agent launched on ${id}`, detail: 'Haiku 5.5, low effort' },
     ]);
-    updateApp(store, 'storm', { paths: [join(tempDir(), 'gone')] });
+    const [gone] = updateApp(store, 'storm', { paths: [tempDir()] }).paths;
+    rmSync(gone ?? '', { recursive: true });
     const refused = await fetch(`${base}${agentPath}`, {
       method: 'POST',
       body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
