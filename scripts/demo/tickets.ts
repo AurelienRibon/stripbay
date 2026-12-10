@@ -158,7 +158,15 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
   },
   'brick-energy-1': { name: 'brick-energy', app: 'brickwise', branch: 'feat/energy-dashboard' },
   'brick-energy-2': { name: 'brick-energy-tests', app: 'brickwise', branch: 'feat/energy-dashboard' },
-  'brick-mail': { name: 'brick-duplicate-mails', app: 'brickwise', branch: 'fix/duplicate-notifications' },
+  'brick-mail': {
+    name: 'brick-duplicate-mails',
+    app: 'brickwise',
+    branch: 'fix/duplicate-notifications',
+    live: 'idle',
+    setup: { model: 'claude-opus-5-5', effort: 'high' },
+    context: 95_000,
+    listening: true,
+  },
   'brick-uuid': {
     name: 'brick-uuid-migration',
     app: 'brickwise',
