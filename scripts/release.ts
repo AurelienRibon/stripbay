@@ -27,8 +27,8 @@ import {
 } from '../src/desktop/product';
 import { sparkle } from '../src/desktop/sparkle';
 import { appcastPaths, appcastProblems, readAppcast, type Appcast } from '../src/release/appcast';
-import { commitOfTag, downloadAssets, listReleases, type Release } from '../src/release/github';
-import { releaseNotes, type ReleaseNotes } from '../src/release/notes';
+import { downloadAssets, listReleases, type Release } from '../src/release/github';
+import { CHANGELOG, releaseNotes, type ReleaseNotes } from '../src/release/notes';
 import { publishRelease } from '../src/release/publish';
 import { ROOT } from '../src/server/spawn';
 import { CommandError, run, runLong } from '../src/update/run';
@@ -43,9 +43,9 @@ import { CommandError, run, runLong } from '../src/update/run';
 //     ─▶ draft release: disk image, deltas, appcast.xml, notes ─▶ each file checked on GitHub ─▶ published, latest
 //
 // <profile> is a keychain profile of `xcrun notarytool store-credentials`. The app is built from the commit of the
-// checkout, which a real run wants at origin/main: the tag names that commit. The deltas update from the disk images
-// of the previous versions, downloaded from their releases. Everything it makes stays in build/release-<version>, or
-// --out.
+// checkout, which a real run wants at origin/main: the tag names that commit. Its notes are the section of the version
+// in CHANGELOG.md, at that commit too. The deltas update from the disk images of the previous versions, downloaded
+// from their releases. Everything it makes stays in build/release-<version>, or --out.
 
 const DELTAS = 5; // the previous versions an update has a delta from, Sparkle's default
 const DRY_RUN_KEY = 'dry-run.key'; // a key of its own, which no published app accepts
@@ -65,6 +65,7 @@ interface Plan {
   version: string;
   notarize: string | null; // the notarytool profile, null in a dry run
   target: string; // the commit the app is built from, which the tag names
+  notes: ReleaseNotes; // the section of the version in CHANGELOG.md
   previous: string[]; // the latest published versions, newest first, which the update has a delta from
   blocked: string[]; // what a real run would refuse, listed by a dry run
 }
@@ -72,7 +73,6 @@ interface Plan {
 interface Made {
   folder: string;
   files: string[]; // what the release carries: the disk image, the deltas, appcast.xml
-  notes: ReleaseNotes;
 }
 
 const { values, positionals } = parseArgs({
@@ -99,11 +99,12 @@ async function planOf(version: string, notarize: string | null): Promise<Plan> {
   const previous = publishedVersions(releases).slice(0, DELTAS);
   const target = (await git(['rev-parse', 'HEAD'])).trim();
   const packaged = PackageJson.parse(JSON.parse(await git(['show', `${target}:package.json`]))).version;
-  const refused = versionProblems(version, packaged, previous[0] ?? null, releases);
-  if (refused.length > 0) throw new Error(`${tagOf(version)} is refused: ${refused.join('; ')}`);
+  const notes = releaseNotes(await git(['show', `${target}:${CHANGELOG}`]).catch(() => ''), version);
+  const refused = versionProblems(version, { packaged, notes }, previous[0] ?? null, releases);
+  if (!notes || refused.length > 0) throw new Error(`${tagOf(version)} is refused: ${refused.join('; ')}`);
   const blocked = await publicationProblems(version, target, releases, !notarize);
   if (blocked.length > 0 && notarize) throw new Error(`${tagOf(version)} cannot be published: ${blocked.join('; ')}`);
-  return { version, notarize, target, previous, blocked };
+  return { version, notarize, target, notes, previous, blocked };
 }
 
 // The files of the version, checked as Sparkle will read them.
@@ -112,14 +113,13 @@ async function makeVersion(plan: Plan): Promise<Made> {
   const archives = join(folder, 'archives');
   mkdirSync(archives);
   await downloadPrevious(plan.previous, archives);
-  const notes = await notesSince(plan.previous[0] ?? null, plan.target);
   const key = plan.notarize ? OWNER_KEY : dryRunKey(folder);
   const app = await buildApp(plan.target, folder, plan.notarize, key.publicKey);
   const dmg = join(archives, `${PRODUCT_NAME}-${plan.version}.dmg`);
   await diskImage(app, dmg);
   if (plan.notarize) await notarizeDiskImage(dmg, plan.notarize);
-  writeFileSync(dmg.replace(/\.dmg$/, '.html'), notes.html);
-  writeFileSync(join(folder, 'notes.md'), notes.markdown);
+  writeFileSync(dmg.replace(/\.dmg$/, '.html'), plan.notes.html);
+  writeFileSync(join(folder, 'notes.md'), plan.notes.markdown);
   const appcast = await generateAppcast(archives, plan.version, key.args);
   const problems = appcastProblems(appcast, {
     version: plan.version,
@@ -129,7 +129,7 @@ async function makeVersion(plan: Plan): Promise<Made> {
     publicKey: plan.notarize ? key.publicKey : null,
   });
   if (problems.length > 0) throw new Error(`The appcast is not ready: ${problems.join('; ')}`);
-  return { folder, notes, files: [...appcastPaths(appcast, archives), join(archives, 'appcast.xml')] };
+  return { folder, files: [...appcastPaths(appcast, archives), join(archives, 'appcast.xml')] };
 }
 
 async function publish(plan: Plan, made: Made): Promise<void> {
@@ -147,12 +147,21 @@ async function publish(plan: Plan, made: Made): Promise<void> {
   console.log(`Published ${PRODUCT_NAME} ${plan.version}: ${RELEASES_URL}/tag/${tag}`);
 }
 
-// What makes the version wrong, dry run or not. `packaged`: what package.json says at the commit built.
-function versionProblems(version: string, packaged: string, latest: string | null, releases: Release[]): string[] {
+// What makes the version wrong, dry run or not. `packaged` and `notes`: what package.json and CHANGELOG.md say at the
+// commit built.
+function versionProblems(
+  version: string,
+  { packaged, notes }: { packaged: string; notes: ReleaseNotes | null },
+  latest: string | null,
+  releases: Release[],
+): string[] {
   if (!parseVersion(version)) return [`${version} is not a version like 1.2.3`];
   const problems: string[] = [];
   if (version !== packaged) {
     problems.push(`package.json says ${packaged}: the app takes its version there, bump it in a pull request`);
+  }
+  if (!notes) {
+    problems.push(`${CHANGELOG} has no notes for ${version}: write them under "## ${version}" in that pull request`);
   }
   try {
     buildNumber(version);
@@ -193,16 +202,6 @@ async function downloadPrevious(versions: string[], archives: string): Promise<v
     say(`Downloading ${PRODUCT_NAME} ${version}, to compute the update from it`);
     await downloadAssets(tagOf(version), `${PRODUCT_NAME}-${version}.dmg`, archives);
   }
-}
-
-// From the titles of the pull requests merged since the previous version: one commit each on main.
-async function notesSince(previous: string | null, target: string): Promise<ReleaseNotes> {
-  if (!previous) return releaseNotes(null);
-  const commit = await commitOfTag(tagOf(previous));
-  const log = await git(['log', '--first-parent', '--format=%s', `${commit}..${target}`]).catch(() => {
-    throw new Error(`The commit of ${tagOf(previous)} (${commit}) is not in this checkout: git fetch origin`);
-  });
-  return releaseNotes(log.split('\n').filter(Boolean));
 }
 
 // A dry run signs the updates with a key of its own, which its app carries: generate_appcast only signs, and only
@@ -281,7 +280,7 @@ async function checkOnline(version: string): Promise<void> {
   throw new Error(`${tagOf(version)} is published, but ${FEED_URL} does not serve its appcast yet: check it`);
 }
 
-function printDryRun({ version, target, blocked, previous }: Plan, { files, notes, folder }: Made): void {
+function printDryRun({ version, target, notes, blocked, previous }: Plan, { files, folder }: Made): void {
   const versionOfBuild = new Map(previous.map((old) => [buildNumber(old), old]));
   const lines = [
     `Dry run of ${PRODUCT_NAME} ${version}, from ${target.slice(0, 7)}: signed ad hoc and with a key of its own,`,

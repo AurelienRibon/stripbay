@@ -31,7 +31,6 @@ const ReleaseView = z.object({
   isDraft: z.boolean(),
   assets: z.array(z.object({ name: z.string(), size: z.number(), state: z.string() })),
 });
-const Commit = z.object({ sha: z.string() });
 
 export async function listReleases(): Promise<Release[]> {
   const output = await release(['list', '--json', 'tagName,isDraft,isPrerelease', '--limit', '1000']);
@@ -49,11 +48,6 @@ export async function releaseAssets(tag: string): Promise<{ draft: boolean; asse
 
 export async function downloadAssets(tag: string, pattern: string, folder: string): Promise<void> {
   await release(['download', tag, '--pattern', pattern, '--dir', folder]);
-}
-
-// The commit a published tag names.
-export async function commitOfTag(tag: string): Promise<string> {
-  return Commit.parse(JSON.parse(await gh(['api', `repos/${REPO}/commits/${tag}`]))).sha;
 }
 
 // A draft has no tag yet, and nobody but the owner sees it.
