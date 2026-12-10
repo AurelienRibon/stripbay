@@ -1,6 +1,8 @@
 # Asks each outside contributor to sign CLA.md once, by a comment on their pull request.
 # Signatures are committed to the cla-signatures branch, never to main.
 # pull_request_target runs with write access on pull requests from forks: never check out their code here.
+# GitHub refuses pull_request_target on a public repository unless an Actions policy allows it: the repository has one
+# for this file only (Settings > Actions > Policies). A fork that keeps this workflow needs the same.
 name: CLA
 
 on:
