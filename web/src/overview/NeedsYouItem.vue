@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowUpRight, ChevronDown, History } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { requestHeadline } from '../../../src/core/request-rules';
 import type { Artifact } from '../../../src/core/types';
@@ -30,7 +30,8 @@ import { isOpen, keepOpen, toggleCall } from './state';
 // A call for the owner, as a row of the list: whose app it is, the ticket, what waits and since when. Unfolded,
 // it holds what he needs to act without opening the ticket: the agent's question and an answer box, or the
 // summary, its evidence and the review buttons, or the approved pull requests Stripbay could not merge, or a
-// request of the agent and the way to end it. The color is the app's: the kind of call is a glyph and a word.
+// request of the agent and the way to end it. Unfolded by the owner, its text box takes the focus, the page left
+// where it was. The color is the app's: the kind of call is a glyph and a word.
 // Three columns: whose it is and why, what it is about, then which ticket and since when. The title, what is
 // asked and the text under them share one edge. Unfolded, the last column stacks the ways out under the button
 // that unfolded the row: how the ticket got there, on demand, and the ticket itself.
@@ -54,6 +55,14 @@ const ask = computed(() => {
 });
 const hasContext = computed(() => backstory(props.call).length > 0 || Boolean(ticket.value.body));
 const contextShown = ref(false);
+const body = ref<HTMLElement>();
+
+async function toggle(): Promise<void> {
+  toggleCall(key.value, props.first);
+  if (!open.value) return;
+  await nextTick();
+  body.value?.querySelector('textarea')?.focus({ preventScroll: true });
+}
 
 // A row the owner works in stays open when another call takes the top of the list.
 function stay(): void {
@@ -117,7 +126,7 @@ const BODY_LINES = 12;
           data-nav
           :aria-expanded="open"
           :aria-label="`${mode.label} on ${ticket.id}: ${ticket.title}`"
-          @click="toggleCall(key, first)"
+          @click="toggle"
         >
           <ChevronDown aria-hidden="true" />
         </button>
@@ -142,7 +151,7 @@ const BODY_LINES = 12;
     </header>
 
     <Transition :css="false" @enter="unfold" @leave="foldAway">
-      <div v-if="open" class="body" @focusin="stay">
+      <div v-if="open" ref="body" class="body" @focusin="stay">
         <Transition :css="false" @enter="unfold" @leave="foldAway">
           <CallContext v-if="contextShown" :call="call" />
         </Transition>
@@ -172,7 +181,6 @@ const BODY_LINES = 12;
           placeholder="Your answer. The ticket goes back to todo for an agent."
           then="todo"
           require-text
-          compact
           :rows="2"
           :agent-of="ticket"
         />
