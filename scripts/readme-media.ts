@@ -2,19 +2,7 @@
 import { join } from 'node:path';
 import { ROOT } from '../src/server/spawn';
 import { startDemo, stopDemo } from './readme/demo';
-import {
-  arrange,
-  boxOf,
-  click,
-  film,
-  inStudio,
-  pressEnter,
-  rest,
-  still,
-  type,
-  visit,
-  type Rect,
-} from './readme/studio';
+import { boxOf, click, film, inStudio, pressEnter, rest, still, type, visit, type Rect } from './readme/studio';
 
 // The images and the GIFs of README.md, captured from the demo into docs/images:
 //   bun scripts/readme-media.ts [name]...   all of them, or only the ones named (tickets, answer...)
@@ -58,13 +46,17 @@ async function tickets(demo: string): Promise<void> {
   });
 }
 
-// A command auto mode refused, explained before you allow it: the call at the top of the list, which opens by
-// itself.
+// A command auto mode refused, explained before you allow it: the sheet of the strip at the top of the rack, in
+// hand by itself, down to its buttons.
 async function request(demo: string): Promise<void> {
   await inStudio(demo, { width: 1440, height: 2000 }, async (studio) => {
     await visit(studio, '/', { scale: 2 });
-    const call = await boxOf(studio, '.call.open');
-    await still(studio, file('request.png'), upTo(await boxOf(studio, '.call.open', MARGIN), bottom(call)));
+    const reply = await boxOf(studio, '[data-strip-sheet] .composer');
+    await still(
+      studio,
+      file('request.png'),
+      upTo(await boxOf(studio, '[data-strip-sheet]', MARGIN), bottom(reply) + MARGIN),
+    );
   });
 }
 
@@ -130,23 +122,17 @@ async function launch(demo: string): Promise<void> {
 
 // An agent asks a question: you read what it was doing, answer, and it is back at work.
 async function answer(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1440, height: 900 }, async (studio) => {
+  await inStudio(demo, { width: 1280, height: 900 }, async (studio) => {
     await visit(studio, '/');
-    await arrange(studio, `document.querySelector('.call.open .toggle').click()`); // the first call opens by itself
-    await arrange(studio, `document.querySelector('section.main').style.scrollMarginTop = '${MARGIN}px'`);
-    await arrange(studio, `document.querySelector('section.main').scrollIntoView()`);
-    await rest(600);
-    const list = await boxOf(studio, 'section.main', MARGIN);
-    await film(studio, file('answer.gif'), { ...list, height: 720 }, async () => {
+    const desk = await boxOf(studio, '.desk', MARGIN);
+    await film(studio, file('answer.gif'), { ...desk, height: 720 }, async () => {
       await rest(1200);
-      await click(studio, '.toggle[aria-label^="Question on BRICK-4"]');
-      await rest(1800);
-      await click(studio, { css: '.call.open .action', text: 'Show context' });
-      await rest(2600);
-      await click(studio, '.call.open textarea');
+      await click(studio, '[data-strip="call:BRICK-4"]');
+      await rest(3200);
+      await click(studio, '[data-strip-sheet] textarea');
       await type(studio, 'Dedupe on the server, with an idempotency key.');
       await rest(600);
-      await click(studio, { css: '.call.open button', text: 'Answer' });
+      await click(studio, { css: '[data-strip-sheet] button', text: 'Answer' });
       await rest(2600);
     });
   });

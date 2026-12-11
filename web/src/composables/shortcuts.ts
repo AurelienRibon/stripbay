@@ -62,11 +62,13 @@ function run(event: KeyboardEvent, action: () => void): void {
   action();
 }
 
-// j/k walk the [data-nav] elements of the page (ticket links), in document order.
+// j/k walk the [data-nav] elements of the page (ticket links, strips), in document order. With the focus on none
+// of them, from the one the page marks as current.
 function moveFocus(step: number): void {
   const items = [...document.querySelectorAll<HTMLElement>('main [data-nav]')];
   if (!items.length) return;
-  const current = items.findIndex((item) => item === document.activeElement);
+  const focused = items.findIndex((item) => item === document.activeElement);
+  const current = focused === -1 ? items.findIndex((item) => item.getAttribute('aria-current') === 'true') : focused;
   const next = current === -1 ? (step > 0 ? 0 : items.length - 1) : current + step;
   const target = items[Math.min(Math.max(next, 0), items.length - 1)];
   target?.focus();
