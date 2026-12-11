@@ -3,6 +3,7 @@ import { deletedTickets, type DeletedTicket } from './deleted-tickets';
 import { actionKind } from './owner-actions';
 import { SCHEDULE_REMOVED } from './pending-agent';
 import { endedRequest } from './request-rules';
+import { RESET } from './reset-rules';
 import { parseStatusChange } from './status-rules';
 import { CREATED } from './tickets';
 import type { EventKind, OwnerMove, OwnerMoveKind, StatusChange } from './types';
@@ -40,6 +41,7 @@ const NAMES_IT: OwnerMoveKind[][] = [
   ['waiting', 'took back'],
   ['status'],
   ['moved'],
+  ['reset'],
   ['commented'],
   ['unscheduled'],
 ];
@@ -171,6 +173,7 @@ function told(row: OwnerEventRow, withWords: boolean): Told | null {
   if (row.title === NO_LONGER_WAITING) return tell('took back');
   if (row.title === SCHEDULE_REMOVED) return tell('unscheduled');
   if (row.title.startsWith(MOVED)) return tell('moved', row.title.slice(MOVED.length));
+  if (row.title === RESET) return tell('reset');
   const agent = AGENT_TITLES.find(({ prefix }) => row.title.startsWith(prefix));
   return agent ? tell(agent.kind, agent.told ? row.title.slice(agent.prefix.length) : '') : null;
 }

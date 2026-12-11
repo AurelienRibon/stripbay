@@ -1,9 +1,8 @@
 import { rmSync } from 'node:fs';
-import { artifactPath, artifactsByEvent } from './artifacts';
 import { USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { StripbayError } from './errors';
-import { insertEvent } from './events';
+import { deleteEvents, insertEvent } from './events';
 import type { LiveMap } from './live';
 import { ticketSession } from './sessions';
 import { changeStatus, getTicket } from './tickets';
@@ -38,9 +37,7 @@ function deleteEntries(store: Store, ticketId: string, sessionId: string): strin
     .query<{ id: number }, [string, string]>('SELECT id FROM events WHERE ticket_id = ? AND session_id = ?')
     .all(ticketId, sessionId)
     .map((row) => row.id);
-  const artifacts = [...artifactsByEvent(store, eventIds).values()].flat();
-  store.db.query('DELETE FROM events WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(eventIds));
-  return artifacts.flatMap((artifact) => artifactPath(store.home, artifact) ?? []);
+  return deleteEvents(store, eventIds);
 }
 
 // The ticket keeps a branch another of its sessions works on.

@@ -93,13 +93,13 @@ async function worktrees(root: string): Promise<string[]> {
   return (await worktreeEntries(root)).map(pathOf);
 }
 
-// What git says of each worktree: "worktree <path>", then its commit and its branch.
-async function worktreeEntries(root: string): Promise<string[][]> {
+// What git says of each worktree, the main checkout first: "worktree <path>", then its commit and its branch.
+export async function worktreeEntries(root: string): Promise<string[][]> {
   const listed = await git(root, 'worktree', 'list', '--porcelain');
   return listed.split('\n\n').map((entry) => entry.split('\n'));
 }
 
-function pathOf(entry: string[]): string {
+export function pathOf(entry: string[]): string {
   return (entry[0] ?? '').replace(/^worktree /, '');
 }
 
