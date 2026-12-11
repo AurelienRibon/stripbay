@@ -42,7 +42,6 @@ const props = defineProps<{
   requireText?: boolean;
   autofocus?: boolean;
   rows?: number;
-  compact?: boolean; // one line until focused, for lists of composers
 }>();
 const emit = defineEmits<{ done: [] }>();
 
@@ -57,16 +56,8 @@ const text = useDraft(() => props.ticketId, [props.submitLabel, props.handles].f
 const attachments = useAttachments(() => artifactNames(props.agentOf?.events ?? []));
 const { pending, files, dragging } = attachments;
 const sending = ref(false);
-const focused = ref(false);
-const form = ref<HTMLFormElement>();
 const field = ref<HTMLTextAreaElement>();
 const dictation = useDictation(field);
-
-// A dictation keeps the composer open: its button is the way to stop it.
-const expanded = computed(
-  () =>
-    !props.compact || focused.value || text.value !== '' || files.value.length > 0 || dictation.state.value !== 'idle',
-);
 
 // Words the agent waits for, or that hand the ticket back to it: not a comment that may be a mere note.
 const answers = computed(() => props.then !== undefined || props.handles !== undefined);
@@ -127,19 +118,12 @@ function empty(): void {
   text.value = '';
   attachments.clear();
 }
-
-function onFocusOut(event: FocusEvent): void {
-  if (!(event.relatedTarget instanceof Node && form.value?.contains(event.relatedTarget))) focused.value = false;
-}
 </script>
 
 <template>
   <form
-    ref="form"
-    :class="['composer', { dragging, collapsed: !expanded }]"
+    :class="['composer', { dragging }]"
     @submit.prevent="send()"
-    @focusin="focused = true"
-    @focusout="onFocusOut"
     @dragover.prevent="dragging = true"
     @dragleave.self="dragging = false"
     @drop.prevent="attachments.onDrop"
@@ -148,7 +132,7 @@ function onFocusOut(event: FocusEvent): void {
       ref="field"
       v-model="text"
       class="text"
-      :rows="expanded ? (rows ?? 3) : 1"
+      :rows="rows ?? 3"
       :placeholder="placeholder"
       :aria-label="placeholder"
       @paste="attachments.onPaste"
@@ -158,11 +142,11 @@ function onFocusOut(event: FocusEvent): void {
 
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
 
-    <p v-if="wakeNote" v-show="expanded" :class="['wake-note', { terminal: wakeNote === NOTE_TERMINAL }]">
+    <p v-if="wakeNote" :class="['wake-note', { terminal: wakeNote === NOTE_TERMINAL }]">
       <SquareTerminal v-if="wakeNote === NOTE_TERMINAL" />{{ wakeNote }}
     </p>
 
-    <div v-show="expanded" class="bar">
+    <div class="bar">
       <span class="tools">
         <AttachButton @pick="attachments.add" />
         <DictateButton :dictation="dictation" />
@@ -223,11 +207,6 @@ function onFocusOut(event: FocusEvent): void {
   line-height: 1.5;
   resize: none;
   field-sizing: content;
-}
-
-.collapsed .text {
-  min-height: 0;
-  padding-bottom: 9px;
 }
 
 .text:focus {
