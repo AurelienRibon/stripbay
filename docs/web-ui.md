@@ -10,6 +10,15 @@
 | Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action   |
 | Settings | `/settings` | Agents, terminal, voice dictation model and keys                  |
 
+The Overview is a strip board. Every ticket that moves, in every app, is a strip of one rack, under three
+designators: Needs you (the agents' questions and requests, work to review, approved pull requests that could not be
+merged), In progress and Done today, each with its count. One strip is in hand, joined to its sheet beside the rack:
+what the agent wrote, the box or the buttons to answer it, then what the ticket asks and its last steps, so a call is
+handled without opening its ticket. The first strip is in hand by itself, a click or `j` and `k` pick another, and
+Enter goes to the box of its sheet. The calls waiting for more than 3 days, and the tickets set aside as waiting on
+others, pile up behind one line each. Under the rack: the last journal entries of every app, and the Claude Code
+sessions running without a ticket.
+
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `stripbay app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
 

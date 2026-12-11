@@ -51,7 +51,7 @@ journal, so you know what it was in the middle of without opening its terminal. 
 your words and picks up where it stopped.
 
 <p align="center">
-  <img src="docs/images/answer.gif" width="748" alt="A question is opened in the list of what needs you, its context shows the last steps of the agent, an answer is typed and sent, and the ticket leaves the list.">
+  <img src="docs/images/answer.gif" width="748" alt="A question is picked in the rack of what needs you, its sheet shows the last steps of the agent, an answer is typed and sent, and its strip leaves the rack.">
 </p>
 
 ### The journal, not the scrollback
