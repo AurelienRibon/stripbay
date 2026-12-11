@@ -14,6 +14,7 @@ import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
+import { useHeightMorph } from '../composables/morph';
 import { injectNonBreakingSpaces } from '../lib/format';
 import type { Tone } from '../lib/meta';
 import { awaitingLocalMerge, awaitingMerge } from '../lib/prs';
@@ -34,7 +35,8 @@ import { isOpen, keepOpen, toggleCall } from './state';
 // where it was. The color is the app's: the kind of call is a glyph and a word.
 // Three columns: whose it is and why, what it is about, then which ticket and since when. The title, what is
 // asked and the text under them share one edge. Unfolded, the last column stacks the ways out under the button
-// that unfolded the row: how the ticket got there, on demand, and the ticket itself.
+// that unfolded the row: how the ticket got there, on demand, and the ticket itself. Unfolding moves no line in
+// sight: the head glides to its new height, and so does a title that wraps, taking the ask down with it.
 // `first`: it is at the top of the list.
 const props = defineProps<{ call: Call; first: boolean }>();
 
@@ -48,14 +50,21 @@ const unmerged = computed(() => awaitingMerge(ticket.value, app.value));
 const localUnmerged = computed(() => awaitingLocalMerge(ticket.value, app.value));
 const key = computed(() => callKey(props.call));
 const open = computed(() => isOpen(key.value, props.first));
-// What the folded row says of the call, in one line.
+// What the row says under its title, folded or open: what the agent wrote, else what waits on the owner, in the
+// words of the ticket's banner.
 const ask = computed(() => {
   if (pivot.value) return requestHeadline(pivot.value);
+  if (kind.value === 'question') return 'Waiting for your answer';
+  if (kind.value === 'review') return 'Ready for your review';
   return unmerged.value.length ? 'Its pull request could not be merged' : 'Its branch could not be merged';
 });
 const hasContext = computed(() => backstory(props.call).length > 0 || Boolean(ticket.value.body));
 const contextShown = ref(false);
+const head = ref<HTMLElement>();
+const subject = ref<HTMLElement>();
 const body = ref<HTMLElement>();
+
+useHeightMorph([head, subject], open);
 
 async function toggle(): Promise<void> {
   toggleCall(key.value, props.first);
@@ -93,7 +102,7 @@ const BODY_LINES = 12;
 
 <template>
   <article :class="['call', { open }]" :style="{ '--app': app?.color }">
-    <header class="head">
+    <header ref="head" class="head">
       <div class="column">
         <span class="app">
           <AppDot v-if="app" :color="app.color" :size="8" />
@@ -107,12 +116,12 @@ const BODY_LINES = 12;
       </div>
 
       <div class="column">
-        <span class="subject">
+        <span ref="subject" class="subject">
           <span class="title">{{ injectNonBreakingSpaces(ticket.title) }}</span>
           <PriorityIcon v-if="ticket.priority === 'urgent'" priority="urgent" />
         </span>
         <p v-if="open && pivot" class="ask"><RequestHeadline :request="pivot" links /></p>
-        <p v-else-if="!open" class="ask truncate">{{ injectNonBreakingSpaces(ask) }}</p>
+        <p v-else :class="['ask', { truncate: !open }]">{{ injectNonBreakingSpaces(ask) }}</p>
       </div>
 
       <div class="column side">
@@ -220,36 +229,26 @@ const BODY_LINES = 12;
   background: color-mix(in srgb, var(--ink) 3%, transparent);
 }
 
-/* Folded, a row is two lines its three columns share. Open, each column stacks its own lines from the top: a
-   title on two lines pushes nothing in the others. */
+/* Each column stacks its own lines from the top, their first lines on one baseline. The same folded or open: a
+   title on two lines pushes nothing in the others, and unfolding moves no line already in sight. */
 .head {
   position: relative;
   display: grid;
   grid-template-columns: var(--gutter) minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  gap: var(--line-gap) var(--gap);
+  column-gap: var(--gap);
   align-items: baseline;
 }
 
 .column {
   display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
+  align-content: start;
   align-items: baseline;
+  row-gap: var(--line-gap);
   min-width: 0;
 }
 
-.open .head {
-  grid-template-rows: auto;
-}
-
-.open .column {
-  grid-row: auto;
-  grid-template-rows: none;
-  align-content: start;
-  row-gap: var(--line-gap);
-}
-
+/* The pill takes the room of a line of text, its padding spills over it: the line under it falls on the
+   baseline of the ask beside it. */
 .app {
   display: inline-flex;
   align-items: center;
@@ -257,6 +256,7 @@ const BODY_LINES = 12;
   min-width: 0;
   max-width: 100%;
   justify-self: start;
+  margin-block: -1px;
   padding: 1px 8px 1px 7px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--app, var(--ink)) 13%, transparent);
@@ -315,12 +315,15 @@ const BODY_LINES = 12;
   font-size: var(--text-sm);
 }
 
-/* Its links are followed: above the button. */
 .open .ask {
-  position: relative;
-  z-index: 1;
   color: var(--ink);
   text-wrap: pretty;
+}
+
+/* Its links are followed: above the button. The rest of it folds the row, as the whole head does. */
+.ask :deep(a) {
+  position: relative;
+  z-index: 1;
 }
 
 /* Which ticket and since when, then the ways out of the row: their words end on one edge, their glyphs stack

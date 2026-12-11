@@ -1,3 +1,4 @@
+import { nextTick } from 'vue';
 import { pageTransitionPlaying } from '../composables/pageTransition';
 
 // Transition hooks for a block that leaves or comes back near the top of the page. Leaving, it fades then closes
@@ -25,7 +26,14 @@ export function foldAway(el: Element, done: () => void): void {
   ]);
 }
 
+// Its room is measured once Vue has rendered what its content changed on mount (a clamped text that shows its
+// button), still before anything is painted: measured earlier, the room comes short and the content jumps into place
+// once the motion is over.
 export function unfold(el: Element, done: () => void): void {
+  void nextTick(() => grow(el, done));
+}
+
+function grow(el: Element, done: () => void): void {
   if (!(el instanceof HTMLElement) || !animated(el)) return done();
   const open = openBox(el);
   el.style.overflow = 'clip';
@@ -48,11 +56,12 @@ function animated(el: HTMLElement): boolean {
   return !still() && !pageTransitionPlaying() && inSight(el.getBoundingClientRect());
 }
 
-// Everything that takes vertical room, as it is now: `height` covers padding and border (border-box).
+// Everything that takes vertical room, as it is now: `height` covers padding and border (border-box), to the
+// fraction of a pixel.
 function openBox(el: HTMLElement): Keyframe {
   const style = getComputedStyle(el);
   return {
-    height: `${el.offsetHeight}px`,
+    height: style.height,
     paddingTop: style.paddingTop,
     paddingBottom: style.paddingBottom,
     borderTopWidth: style.borderTopWidth,

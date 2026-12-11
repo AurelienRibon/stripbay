@@ -11,7 +11,12 @@ export function useOverflow(box: Ref<HTMLElement | undefined>, expanded: Ref<boo
   }
 
   const observer = new ResizeObserver(measure);
-  onMounted(() => box.value && observer.observe(box.value));
+  // Measured on mount too, not a frame later: the button shows in the same render as the box, so a block that
+  // unfolds around it makes room for it from the start.
+  onMounted(() => {
+    measure();
+    if (box.value) observer.observe(box.value);
+  });
   onScopeDispose(() => observer.disconnect());
   return overflows;
 }
