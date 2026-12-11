@@ -1,8 +1,9 @@
-import { stripbayHome, stripbayPort } from '../core/config';
+import { askedPort, stripbayHome, stripbayPort } from '../core/config';
 import { StripbayError } from '../core/errors';
 import type { LoginState } from '../core/types';
 import { appPlace, installDesktopApp, installedApp, openInMenuBar, type AppPlace } from '../desktop/app';
 import { loginState, setOpenAtLogin } from '../desktop/login';
+import { portToServe } from '../server/port';
 import { arg, expectPositionals, parseCommand } from './args';
 import { usageOf } from './help';
 import { isUp } from './server';
@@ -31,13 +32,14 @@ export async function service(args: string[]): Promise<string> {
 // The app registers itself with macOS, then goes to the menu bar now, unless it is there already. The app a server
 // built stays as it is: it starts that server again, with the tools it was given. A package is opened where it is.
 async function install(): Promise<string> {
-  const port = stripbayPort();
-  if (!installedApp(stripbayHome())) await installDesktopApp(stripbayHome(), port);
-  const place = appPlace(stripbayHome());
+  const home = stripbayHome();
+  if (!installedApp(home)) await installDesktopApp(home, await portToServe(home, askedPort()));
+  const place = appPlace(home);
   const state = await setOpenAtLogin(place.bundle, true);
   if (!appRuns(place)) Bun.spawn(openInMenuBar(place.bundle), { stdout: 'ignore', stderr: 'ignore' });
-  const answering = await waitFor(() => isUp(port));
-  const where = answering ? `http://localhost:${port} is up` : `the server does not answer yet`;
+  // On the port the app took for its server.
+  const answering = await waitFor(() => isUp());
+  const where = answering ? `http://localhost:${stripbayPort()} is up` : `the server does not answer yet`;
   if (state === 'approval') return `${where}. ${APPROVAL}, then Stripbay.app opens at login.`;
   return `Installed: ${where}. Stripbay.app opens at login, in the menu bar, and keeps the server running.`;
 }

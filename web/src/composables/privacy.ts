@@ -1,23 +1,20 @@
-import { computed, readonly, ref } from 'vue';
+import { computed } from 'vue';
 import type { AppWithCounts } from '../../../src/core/types';
 import { appOfTicketId, apps } from './apps';
+import { saveUiSettings, uiSettings } from './ui-settings';
 
 // "Hide private apps", for screenshots: while it is on, nothing of a private app reaches the screen.
 // Views read apps, tickets, activity and sessions through here. While hiding, only apps known to be
-// public pass, so data arriving before the app list stays hidden too.
+// public pass, so data arriving before the app list stays hidden too. A setting of the server: every page open
+// hides them, none is left showing private apps by mistake.
 
-const STORAGE_KEY = 'stripbay-hide-private';
-
-const hideRef = ref(localStorage.getItem(STORAGE_KEY) === 'true');
-
-export const hidePrivate = readonly(hideRef);
+export const hidePrivate = computed(() => uiSettings.value.hidePrivate);
 
 export function setHidePrivate(hide: boolean): void {
-  hideRef.value = hide;
-  localStorage.setItem(STORAGE_KEY, String(hide));
+  saveUiSettings({ hidePrivate: hide });
 }
 
-export const visibleApps = computed(() => (apps.data.value ?? []).filter((app) => !hideRef.value || !app.private));
+export const visibleApps = computed(() => (apps.data.value ?? []).filter((app) => !hidePrivate.value || !app.private));
 
 export const visibleAppsByKey = computed(() => new Map(visibleApps.value.map((app) => [app.key, app])));
 
@@ -33,7 +30,7 @@ export const visibleTicketPrefixes = computed<readonly string[]>((previous) => {
 
 // A ticket or an activity item.
 export function isVisible(item: { app: string }): boolean {
-  return !hideRef.value || visibleAppsByKey.value.has(item.app);
+  return !hidePrivate.value || visibleAppsByKey.value.has(item.app);
 }
 
 export function visibleAppOfTicketId(ticketId: string): AppWithCounts | undefined {
@@ -44,15 +41,10 @@ export function visibleAppOfTicketId(ticketId: string): AppWithCounts | undefine
 // While hiding, a session shows only inside a directory of a public app (the longest registered path
 // wins, as when the CLI infers the app): personal work often runs where no app is registered.
 export function isVisibleSession(session: { cwd: string }): boolean {
-  if (!hideRef.value) return true;
+  if (!hidePrivate.value) return true;
   const app = appOfDirectory(session.cwd);
   return app !== undefined && !app.private;
 }
-
-// Toggling in another tab applies here too: no tab left showing private apps by mistake.
-window.addEventListener('storage', (event) => {
-  if (event.key === STORAGE_KEY) hideRef.value = event.newValue === 'true';
-});
 
 function appOfDirectory(dir: string): AppWithCounts | undefined {
   let best: { app: AppWithCounts; length: number } | undefined;

@@ -280,12 +280,16 @@ const UPGRADES: Record<number, string[]> = {
 
 export function openStore(home: string = stripbayHome()): Store {
   mkdirSync(home, { recursive: true });
-  const db = new Database(join(home, 'stripbay.db'), { create: true, strict: true });
+  const db = new Database(databaseFile(home), { create: true, strict: true });
   db.run('PRAGMA busy_timeout = 5000');
   enableWal(db);
   db.run('PRAGMA foreign_keys = ON');
   migrate(db);
   return { db, home };
+}
+
+export function databaseFile(home: string): string {
+  return join(home, 'stripbay.db');
 }
 
 // BEGIN IMMEDIATE takes the write lock up front, so concurrent processes serialize instead of failing

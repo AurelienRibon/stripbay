@@ -42,6 +42,7 @@ import type {
   WaitingInput,
 } from '../../../src/core/types';
 import type { TintSettings } from '../../../src/core/tint-rules';
+import type { UiSettings } from '../../../src/core/ui-settings-rules';
 import { ApiError } from './api-error';
 import { recordingName } from './dictation';
 
@@ -327,6 +328,14 @@ export function fetchTintSettings(): Promise<TintSettings> {
 
 export function updateTintSettings(settings: TintSettings): Promise<TintSettings> {
   return request('PUT', '/api/settings/tint', JSON.stringify(settings));
+}
+
+export function fetchUiSettings(): Promise<UiSettings> {
+  return request('GET', '/api/settings/ui');
+}
+
+export function updateUiSettings(patch: Partial<UiSettings>): Promise<UiSettings> {
+  return request('PATCH', '/api/settings/ui', JSON.stringify(patch));
 }
 
 export function fetchLoginSettings(): Promise<LoginSettings> {

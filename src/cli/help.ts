@@ -1,6 +1,7 @@
 import { StripbayError } from '../core/errors';
 import { AGENT_EFFORTS } from '../core/types';
 import { MODEL_FAMILIES } from './agent-options';
+import { uiUrl } from './format';
 
 // The canonical documentation agents read: `stripbay help` prints everything, `stripbay help <command>` one entry.
 
@@ -374,12 +375,14 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'serve',
     usage: ['stripbay serve [--port <n>] [--plan|--preflight]'],
-    about: 'Run the web UI and API in the foreground (default port 7878, or $STRIPBAY_PORT).',
+    about: 'Run the web UI and API in the foreground, on port 7878, or $STRIPBAY_PORT.',
     notes: [
       'Run from a clone of Stripbay on main, the server follows origin/main by itself: it pulls, installs,',
       'rebuilds the UI and restarts as the new commits require. STRIPBAY_SELF_UPDATE=off turns that off.',
       'Stripbay.app as people download it updates itself with Sparkle. Built from that clone instead',
       '(bun scripts/run-from.ts app), it follows the clone: each commit rebuilds the app.',
+      'With no port asked, a 7878 that another program listens on is left to it: the server takes the first',
+      'free port from 7880 for this run, and writes it in <home>/port, where the CLI and Stripbay.app find it.',
       '--plan prints how Stripbay.app starts this server, as JSON, and serves nothing. --preflight loads the',
       'server and upgrades the database, then exits: the dry run of an update.',
     ],
@@ -456,13 +459,13 @@ const ENTRIES: HelpEntry[] = [
   },
 ];
 
-const OUTRO = 'Data: $STRIPBAY_HOME (default ~/.stripbay). Web UI: http://localhost:7878/t/<id>.';
+const outro = () => `Data: $STRIPBAY_HOME (default ~/.stripbay). Web UI: ${uiUrl('/t/<id>')}.`;
 
 // Commands that changed name, still called by sessions that read the skill before.
 const FORMER_NAMES: Record<string, string> = { ask: 'blocked' };
 
 export function helpText(command?: string): string {
-  if (!command) return [INTRO, '', 'Commands', ...ENTRIES.flatMap(summaryLines), '', OUTRO].join('\n');
+  if (!command) return [INTRO, '', 'Commands', ...ENTRIES.flatMap(summaryLines), '', outro()].join('\n');
   return summaryLines(findEntry(command)).join('\n');
 }
 

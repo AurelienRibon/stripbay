@@ -4,7 +4,7 @@ import { BACKUP_EVERY_MS, scheduleBackups } from '../core/backup';
 import type { BranchNamer } from '../core/branch-name';
 import type { ChatAgent } from '../core/chat';
 import { withoutChatSession } from '../core/chat-conversations';
-import { stripbayPort } from '../core/config';
+import { askedPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
 import { failureDetail, recordJournal } from '../core/stripbay-journal';
 import type { Doctor } from '../core/doctor';
@@ -52,6 +52,7 @@ import { watchListeners } from './listeners';
 import { journaledNotifier, notifyHandovers, systemNotifier, type Notifier } from './notify';
 import { takeOwnerShellEnv } from './owner-shell';
 import { pinRoutes } from './pins';
+import { portToServe } from './port';
 import { LOCAL_MERGES_EVERY_MS, startLocalMerges } from './local-merges';
 import { prRoutes, startPrSync, SYNC_EVERY_MS } from './prs';
 import { ROOT } from './spawn';
@@ -61,6 +62,7 @@ import { rewriteNewTickets } from './rewrite';
 import { TIDY_EVERY_MS, tidyFinishedWork } from './tidy';
 import { terminalRoutes } from './terminal';
 import { tintRoutes } from './tint';
+import { uiSettingsRoutes } from './ui-settings';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 import { USAGE_EVERY_MS, usageRoutes, usageState, watchUsage } from './usage';
@@ -165,6 +167,9 @@ export function startServer(options: ServerOptions): RunningServer {
     hostname: '127.0.0.1',
     port: options.port,
     development: false,
+    // Bun shares the port between servers out of development: a second server of the home would start beside the
+    // first, and another program could answer in its place.
+    reusePort: false,
     routes: {
       ...appRoutes(ctx),
       ...ticketRoutes(ctx),
@@ -175,6 +180,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...voiceRoutes(ctx),
       ...terminalRoutes(ctx),
       ...tintRoutes(ctx),
+      ...uiSettingsRoutes(ctx),
       ...loginRoutes(ctx),
       ...feedRoutes(ctx),
       ...journalRoutes(ctx),
@@ -270,7 +276,7 @@ if (import.meta.main) {
   const store = openStore();
   // The updater's dry run: getting here proves this code loads and its schema is in place.
   if (Bun.argv.includes(PREFLIGHT)) process.exit(0);
-  const server = await startStripbay(store, stripbayPort());
+  const server = await startStripbay(store, await portToServe(store.home, askedPort()));
   console.log(`Stripbay listening on ${server.url}`);
 }
 
@@ -298,7 +304,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     terminals: macTerminals(),
     finder: macFinder(),
     usage: claudeUsageReader(),
-    doctor: environmentDoctor(store.home),
+    doctor: environmentDoctor(store.home, port),
   });
 }
 

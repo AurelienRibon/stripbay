@@ -16,10 +16,12 @@ import { startLiveUpdates } from './composables/live';
 import { installPageTransitions } from './composables/pageTransition';
 import { applyTheme } from './composables/theme';
 import { applyTint } from './composables/tint';
+import { followUiSettings } from './composables/ui-settings';
 import { router } from './router';
 
 applyTheme();
 applyTint();
+followUiSettings();
 turnOffAutocorrect();
 hideClassicScrollbars();
 startLiveUpdates();

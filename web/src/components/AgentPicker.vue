@@ -3,7 +3,7 @@ import { Play } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { AGENT_EFFORTS, AGENT_MODEL_NAMES, AGENT_MODELS, type AgentLaunch } from '../../../src/core/types';
 import { vTooltip } from '../composables/tooltip';
-import { storeChoice, storedChoice } from '../lib/agent-choice';
+import { lastAgent, rememberAgent } from '../composables/ui-settings';
 import { EFFORT_LABELS, modelTone, setupLabel } from '../lib/agent-setup';
 import AgentSetup from '../ticket/AgentSetup.vue';
 import CardPopover from './CardPopover.vue';
@@ -21,7 +21,7 @@ const CHIP_LABELS = [
   ...AGENT_MODELS.flatMap((model) => AGENT_EFFORTS.map((effort) => setupLabel({ model, effort }))),
 ];
 
-const draft = ref(storedChoice());
+const draft = ref(lastAgent());
 const title = computed(() =>
   agent.value
     ? `${AGENT_MODEL_NAMES[agent.value.model]}, ${EFFORT_LABELS[agent.value.effort]} effort: launched once the ticket is added`
@@ -29,13 +29,13 @@ const title = computed(() =>
 );
 
 function open(toggle: () => void): void {
-  draft.value = agent.value ? { ...agent.value } : storedChoice();
+  draft.value = agent.value ? { ...agent.value } : lastAgent();
   toggle();
 }
 
 function pick(close: () => void): void {
   agent.value = { ...draft.value };
-  storeChoice(draft.value);
+  rememberAgent(draft.value);
   close();
   emit('picked');
 }

@@ -120,7 +120,12 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
       expect(tickets).toMatchObject([{ id: 'DEMO-1', title: 'First ticket' }]);
       expect(existsSync(join(home, '.claude/skills/stripbay/SKILL.md'))).toBe(true);
       expect(readlinkSync(join(home, '.local/bin/stripbay'))).toBe(realpathSync(stripbay));
+      // Asked for no port, the binary finds its running server on the port written in the home.
+      writeFileSync(join(home, '.stripbay/port'), `${port}\n`);
+      const plan = JSON.parse((await binary(['serve', '--plan'], { STRIPBAY_PORT: '' })).stdout);
+      expect(plan).toMatchObject({ url: `http://localhost:${port}`, environment: { STRIPBAY_PORT: String(port) } });
     } finally {
+      rmSync(join(home, '.stripbay/port'), { force: true });
       server.kill();
       await server.exited;
     }

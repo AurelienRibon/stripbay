@@ -32,6 +32,7 @@ import {
   type WaitingInput,
 } from '../core/types';
 import { isTint, tintPreset, type Tint, type TintSettings } from '../core/tint-rules';
+import { THEMES, type UiSettings } from '../core/ui-settings-rules';
 import { isRecord, parseEnum, parseStringList } from '../core/validate';
 
 // Validates request bodies into the core input shapes.
@@ -183,6 +184,16 @@ function parseTint(body: unknown): Tint {
   const tint = { hue, lightness, chroma };
   if (!isTint(tint)) throw new StripbayError('invalid', 'This tint is out of range');
   return tint;
+}
+
+// The settings of the pages to change: the others stay.
+export function parseUiSettingsPatch(body: unknown): Partial<UiSettings> {
+  const fields = asFields(body);
+  return {
+    theme: optEnum(fields, 'theme', THEMES),
+    hidePrivate: optBoolean(fields, 'hidePrivate'),
+    agent: fields.agent === undefined ? undefined : parseAgentLaunch(fields.agent),
+  };
 }
 
 export function parseLoginPatch(body: unknown): LoginPatch {

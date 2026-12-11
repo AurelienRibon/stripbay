@@ -29,7 +29,8 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
 - From the sources, the app is built again when they change, and the one in the menu bar starts again by itself on the
   new build, as soon as no page is left open in it (after Cmd-Q). The server keeps running meanwhile. So does a
   package replaced by a new one. The package asks the binary inside it how to run the server
-  (`stripbay serve --plan`), so it honors `STRIPBAY_HOME` and `STRIPBAY_PORT` like the CLI.
+  (`stripbay serve --plan`), so it honors `STRIPBAY_HOME` and `STRIPBAY_PORT` like the CLI, and like it leaves a 7878
+  that another program has for a [free port](cli.md).
 
 A Stripbay home other than `~/.stripbay` (a demo, a preview) keeps its own app inside the home, named after it, under an
 identifier of its own: `bun scripts/preview.ts <name>` prints the command that opens it.
