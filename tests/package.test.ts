@@ -101,6 +101,17 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
     expect(existsSync(join(home, '.stripbay'))).toBe(true);
   });
 
+  test('asked for no port, plans its server on the one its home moved to', async () => {
+    const other = tempDir();
+    const moved = freePort();
+    writeFileSync(join(other, 'port'), `${moved}\n`);
+    const ran = await binary(['serve', '--plan'], { STRIPBAY_HOME: other, STRIPBAY_PORT: '' });
+    expect(JSON.parse(ran.stdout)).toMatchObject({
+      url: `http://localhost:${moved}`,
+      environment: { STRIPBAY_PORT: String(moved) },
+    });
+  });
+
   slowTest('keeps tickets and serves them with its UI, the skill and the command put back as it starts', async () => {
     rmSync(join(home, '.claude/skills/stripbay'), { recursive: true });
     rmSync(join(home, '.local/bin/stripbay'));

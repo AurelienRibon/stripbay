@@ -166,6 +166,9 @@ export function startServer(options: ServerOptions): RunningServer {
     hostname: '127.0.0.1',
     port: options.port,
     development: false,
+    // Bun shares the port between servers out of development: a second server of the home would start beside the
+    // first, and another program could answer in its place.
+    reusePort: false,
     routes: {
       ...appRoutes(ctx),
       ...ticketRoutes(ctx),

@@ -162,6 +162,7 @@ describe('stripbay doctor', () => {
       'skill',
       'stripbay-path',
       'service',
+      'port',
       'browser',
     ]);
   });

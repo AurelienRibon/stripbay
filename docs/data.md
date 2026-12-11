@@ -7,6 +7,7 @@ $STRIPBAY_HOME (default ~/.stripbay)
 ├── pins/<app>/<file>             copies of the artifacts pinned to the page of an app, under their own name
 ├── backups/stripbay-<date>.db    daily snapshots of stripbay.db, the 7 most recent
 ├── server.log                    output of the server started by Stripbay.app or `stripbay open`
+├── port                          the port the server moved to because another program had 7878, none on 7878
 ├── desktop-app.sha256            what the sources built Stripbay.app from (the app is in ~/Applications), none for a package
 ├── chat/                         where the agent of the chat runs: `session` names its conversation, `files/`
 │                                 holds what you attached to it

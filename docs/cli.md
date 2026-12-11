@@ -45,6 +45,19 @@ frame by frame, so the GIF is smooth whatever the capture speed. `--before <js>`
 browser builds can hang in headless mode on some macOS versions: the headless shell is the reliable choice, and a run
 that hangs is killed after 20 seconds.
 
+The server answers on port 7878. When another program listens on 7878 as it starts, on any address, the server takes
+the first free port from 7880 instead and writes it in the `port` file of the home. The home stays on that port, since
+the pages of the UI keep their settings per port, and `stripbay`, Stripbay.app and the links they print find the
+server there. Settings names the program that has 7878, and says how to go back once it is free. A port asked for
+(`--port`, `$STRIPBAY_PORT`) is that one or none: the server refuses to start while another program listens on it.
+
+```
+ no port asked ──▶ port of the home (7878, or the `port` file)
+                     ├─ free, or its own server ──▶ that one
+                     └─ another program         ──▶ first free of 7878, 7880…7899, kept in the `port` file
+ port asked    ──▶ that one, or an error naming the program that has it
+```
+
 A ticket belongs to the session that claimed it, while it is in `doing` and that session runs, or while that
 session listens on it (below). Other sessions can comment on the ticket, but `claim`, `log`, `blocked`, `request`, `done`,
 `status` and `pr` are refused (`stripbay claim --force` takes the ticket over, for when the user asks for it). The user is never refused. A value starting with `-` goes last, after the options and `--`:

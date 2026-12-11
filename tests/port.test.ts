@@ -6,6 +6,7 @@ import { DEFAULT_PORT, homePort, portFile, setHomePort, stripbayPort } from '../
 import { openStore, type Store } from '../src/core/db';
 import { listJournal } from '../src/core/stripbay-journal';
 import { environmentDoctor } from '../src/doctor/checks';
+import { startServer } from '../src/server/main';
 import { portToServe, portUse, type Ports } from '../src/server/port';
 import { runCli, tempDir } from './helpers';
 
@@ -14,6 +15,9 @@ const HOLD = `
   console.log('listening');
   await new Promise(() => {});
 `;
+
+// As the server of Stripbay listens: out of development, where Bun lets servers share a port unless told not to.
+const SHARING = HOLD.replace('fetch:', 'development: false, fetch:');
 
 const closing: (() => unknown)[] = [];
 afterEach(async () => {
@@ -56,9 +60,9 @@ describe('who has a port', () => {
   test('another program, on localhost in IPv4 or in IPv6 alone', async () => {
     const [v4, v6] = freePorts(2);
     const onV4 = await otherProgram('127.0.0.1', v4);
-    const onV6 = await otherProgram('::1', v6);
+    const onV6 = await otherProgram('::1', v6!);
     expect(await portUse(tempDir(), v4)).toEqual({ state: 'taken', by: { pid: onV4, command: 'bun' } });
-    expect(await portUse(tempDir(), v6)).toEqual({ state: 'taken', by: { pid: onV6, command: 'bun' } });
+    expect(await portUse(tempDir(), v6!)).toEqual({ state: 'taken', by: { pid: onV6, command: 'bun' } });
   });
 });
 
@@ -105,10 +109,10 @@ describe('the port a server starts on', () => {
 
   test('a port asked for is that one or none: taken, the home does not move', async () => {
     const [free, taken] = freePorts(2);
-    const pid = await otherProgram('::1', taken);
+    const pid = await otherProgram('::1', taken!);
     const home = tempDir();
     expect(await portToServe(home, free, freePorts(1))).toBe(free);
-    await expect(portToServe(home, taken, freePorts(1))).rejects.toThrow(
+    await expect(portToServe(home, taken!, freePorts(1))).rejects.toThrow(
       `Port ${taken} is used by bun (pid ${pid}): Stripbay cannot serve on it`,
     );
     expect(existsSync(portFile(home))).toBe(false);
@@ -120,6 +124,16 @@ describe('the port a server starts on', () => {
     const ran = await runCli(tempDir(), ['serve', '--plan'], { env: { STRIPBAY_PORT: String(port) } });
     expect(ran).toMatchObject({ code: 1, stdout: '' });
     expect(ran.stderr).toContain(`Port ${port} is used by bun (pid ${pid})`);
+  });
+});
+
+describe('the port of a running server', () => {
+  test('is its own: a second server of the home does not start beside it', async () => {
+    const [port] = freePorts(1);
+    await otherProgram('127.0.0.1', port, SHARING);
+    // The store stays open: what the server started before it was refused keeps reading it.
+    const store = openStore(tempDir());
+    expect(() => startServer({ store, port })).toThrow(`Is port ${port} in use?`);
   });
 });
 
@@ -160,9 +174,9 @@ function serving(port: number): Store {
 }
 
 // A program of its own that listens on the port. Returns its pid.
-async function otherProgram(hostname: string, port: number): Promise<number> {
+async function otherProgram(hostname: string, port: number, source = HOLD): Promise<number> {
   const script = join(tempDir(), 'hold.ts');
-  writeFileSync(script, HOLD);
+  writeFileSync(script, source);
   const child = Bun.spawn([process.execPath, script, hostname, String(port)], { stdout: 'pipe', stderr: 'inherit' });
   closing.push(async () => {
     child.kill();
