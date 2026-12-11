@@ -773,6 +773,7 @@ export type OwnerMoveKind =
   | 'scheduled'
   | 'unscheduled'
   | 'moved'
+  | 'reset'
   | 'deleted';
 
 // One thing the owner did on a ticket: one gesture, whatever the events it wrote.

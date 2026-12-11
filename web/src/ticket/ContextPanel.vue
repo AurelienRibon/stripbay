@@ -11,6 +11,7 @@ import AgentSection from './AgentSection.vue';
 import DeleteTicket from './DeleteTicket.vue';
 import MoveMenu from './MoveMenu.vue';
 import PullRequestList from './PullRequestList.vue';
+import ResetTicket from './ResetTicket.vue';
 
 // Who works on it (the agent, started from here, and its sessions), where the work lives (branch, pull
 // requests), when, and the ticket's own actions. Where there is no GitHub, the branch says where its merge stands.
@@ -55,6 +56,7 @@ const localMerge = computed(() => (props.ticket.localMerge ? localMergeFact(prop
 
     <div class="actions">
       <MoveMenu :ticket="ticket" />
+      <ResetTicket :ticket="ticket" />
       <DeleteTicket :ticket="ticket" />
     </div>
   </aside>

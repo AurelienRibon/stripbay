@@ -192,7 +192,7 @@ export function resumeOnBlockedMerge(ctx: ServerContext, ticketIds: string[]): v
   }
 }
 
-interface AgentWork {
+export interface AgentWork {
   done: string;
   failed: string;
   detail?: string;
@@ -209,7 +209,12 @@ function launchWork(ticketId: string, options: AgentLaunch): Required<AgentWork>
 // An agent launched, resumed or stopped by the owner is journaled. So is a failure of the tools behind it (git,
 // Claude Code): the owner gets one line, the journal all they said. Stripbay's own refusals (the ticket is held, the
 // folder is gone) are the owner's to read, and are no news for the journal.
-async function journaled<T>(ctx: ServerContext, ticketId: string, work: AgentWork, run: () => Promise<T>): Promise<T> {
+export async function journaled<T>(
+  ctx: ServerContext,
+  ticketId: string,
+  work: AgentWork,
+  run: () => Promise<T>,
+): Promise<T> {
   try {
     const result = await run();
     noteAgent(ctx, ticketId, 'action', work.done, work.detail);

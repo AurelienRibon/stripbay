@@ -15,7 +15,9 @@ const FADE_AT = FADE_MS / (FADE_MS + FOLD_MS);
 export function foldAway(el: Element, done: () => void): void {
   if (!(el instanceof HTMLElement) || !animated(el)) return done();
   const open = openBox(el);
-  el.style.overflow = 'hidden'; // the content would spill out of the closing box
+  // The content would spill out of the closing box. Clipped, not hidden: a field typed in during the motion cannot
+  // scroll the box to its caret, which would slide the content.
+  el.style.overflow = 'clip';
   run(el, done, [
     { ...open, ...SHOWN, easing: 'ease-out' },
     { ...open, ...FADED, offset: FADE_AT, easing: FOLD_EASE },
@@ -26,7 +28,7 @@ export function foldAway(el: Element, done: () => void): void {
 export function unfold(el: Element, done: () => void): void {
   if (!(el instanceof HTMLElement) || !animated(el)) return done();
   const open = openBox(el);
-  el.style.overflow = 'hidden';
+  el.style.overflow = 'clip';
   run(el, () => {
     el.style.overflow = '';
     done();

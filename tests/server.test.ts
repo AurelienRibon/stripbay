@@ -804,6 +804,47 @@ describe('HTTP API', () => {
     expect((await fetch(`${base}/api/tickets/${id}/sessions/${sessionId}`, { method: 'DELETE' })).status).toBe(404);
   });
 
+  test('resets a ticket: its background agent stops, its worktree goes, or nothing moves when one resists', async () => {
+    const { checkout } = repos();
+    updateApp(store, 'storm', { paths: [checkout] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Wrong description' });
+    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    const branch = `${id.toLowerCase()}-wrong-description`;
+    git(checkout, 'worktree', 'add', '--quiet', '-b', branch, join(checkout, '.claude', 'worktrees', branch));
+    const worktree = realpathSync(join(checkout, '.claude', 'worktrees', branch));
+    const previous = process.env.CLAUDE_CONFIG_DIR;
+    const runningUntilStopped = launcher.stop;
+    process.env.CLAUDE_CONFIG_DIR = runningSession({ pid: process.pid, sessionId, jobId: 'job-wrong' });
+    launcher.stop = async (jobId, pid) => {
+      await runningUntilStopped(jobId, pid);
+      process.env.CLAUDE_CONFIG_DIR = runningSession({});
+    };
+    try {
+      launcher.error = 'Claude Code is not answering';
+      expect((await fetch(`${base}/api/tickets/${id}/reset`, { method: 'POST' })).status).toBe(502);
+      expect(journalOf(id)[0]?.title).toBe(`${id} not reset`);
+      expect((await api<TicketDetail>('GET', `/api/tickets/${id}`)).sessions).toHaveLength(1);
+      launcher.error = null;
+
+      const reset = await api<TicketDetail>('POST', `/api/tickets/${id}/reset`);
+      expect(launcher.stopped.at(-1)).toBe('job-wrong');
+      expect(launcher.removed.at(-1)).toBe(sessionId);
+      expect(reset).toMatchObject({ status: 'todo', sessions: [], branch: null });
+      expect(reset.events.map(({ title, body }) => [title, body])).toEqual([
+        ['Created', ''],
+        ['Ticket reset', `Removed the worktree ${worktree}, the branch ${branch}.`],
+      ]);
+      expect(git(checkout, 'worktree', 'list')).not.toContain(worktree);
+      expect(journalOf(id)[0]?.title).toBe(`${id} reset`);
+    } finally {
+      launcher.error = null;
+      launcher.stop = runningUntilStopped;
+      if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = previous;
+    }
+  });
+
   test('resumes the session of a ticket that ended, once', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Left alone' });

@@ -1,4 +1,4 @@
-import { artifactsByEvent } from './artifacts';
+import { artifactPath, artifactsByEvent } from './artifacts';
 import { callerSessionId, type Caller } from './context';
 import type { Store } from './db';
 import { StripbayError } from './errors';
@@ -28,6 +28,14 @@ export function insertEvent(store: Store, ticketId: string, input: EventInput, c
     .get(ticketId, input.kind, caller.author, input.title, input.body ?? '', callerSessionId(caller), at);
   if (!row) throw new Error('Event insert returned no id');
   return row.id;
+}
+
+// Deletes the events, their artifacts with them. Returns the files those artifacts kept, to remove once the
+// deletion is committed. Runs inside the caller's transaction.
+export function deleteEvents(store: Store, eventIds: number[]): string[] {
+  const artifacts = [...artifactsByEvent(store, eventIds).values()].flat();
+  store.db.query('DELETE FROM events WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(eventIds));
+  return artifacts.flatMap((artifact) => artifactPath(store.home, artifact) ?? []);
 }
 
 // Events of a ticket with an id greater than `afterId`, oldest first.

@@ -126,6 +126,19 @@ launched by mistake, or gone astray. Its conversation is kept, resuming it takes
 in `doing` goes back to `todo`, its worktree and branch stay for the next launch. A session in a terminal is stopped
 there.
 
+Reset ticket, under the dates of a ticket, starts it over when its description or its app was wrong, after a
+confirmation:
+
+| Goes                                                    | Stays                                    |
+| ------------------------------------------------------- | ---------------------------------------- |
+| Its timeline but its creation, and the files of entries | Title, description, type, priority, tags |
+| Its agents (those in the background stop first)         | The screenshots it was written with      |
+| Their worktree and branch, uncommitted work included    | One "Ticket reset" line, with what went  |
+| Its claim, branch, schedule, pull request links         | Its id and app                           |
+
+It goes back to `todo` (an idea stays in the backlog), and can move to another app again. Not offered while a pull
+request is open or merged, nor while an agent runs in a terminal: close it, or stop it there, first.
+
 Resume in background, on the card of a session of a ticket that is not dropped, gets it going again in the background
 (`claude --bg --resume`): one that ended, or one in the background that sits there and hears nothing or stopped on an
 API error. Its conversation goes on, on a prompt to start its `stripbay claim` again for all its open tickets and
