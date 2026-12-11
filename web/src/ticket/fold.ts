@@ -39,6 +39,28 @@ export function unfold(el: Element, done: () => void): void {
   ]);
 }
 
+// A line whose height changed at once as the block under it unfolds or folds (a title that wraps once its row is
+// open): from the height it had, it goes to its own in step with the room of that block, so what is under the line
+// glides with the rest.
+export function glide(el: Element, from: number, folding: boolean): void {
+  if (!(el instanceof HTMLElement)) return;
+  el.getAnimations().forEach((animation) => animation.cancel());
+  const to = el.getBoundingClientRect().height;
+  if (Math.abs(to - from) < 0.5 || !animated(el)) return;
+  el.style.overflow = 'clip';
+  const animation = el.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+    duration: FOLD_MS,
+    delay: folding ? FADE_MS : 0,
+    easing: FOLD_EASE,
+    fill: 'backwards',
+  });
+  void animation.finished
+    .catch(() => undefined)
+    .then(() => {
+      if (!el.getAnimations().length) el.style.overflow = '';
+    });
+}
+
 function run(el: HTMLElement, done: () => void, keyframes: Keyframe[]): void {
   const animation = el.animate(keyframes, { duration: FADE_MS + FOLD_MS });
   void animation.finished.catch(() => undefined).then(done);
