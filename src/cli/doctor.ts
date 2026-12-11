@@ -1,4 +1,4 @@
-import { stripbayHome } from '../core/config';
+import { stripbayHome, stripbayPort } from '../core/config';
 import { problemsLine, problemsOf } from '../core/doctor';
 import type { DoctorCheck, DoctorReport } from '../core/types';
 import { environmentDoctor } from '../doctor/checks';
@@ -10,7 +10,7 @@ import { toJson } from './format';
 export async function doctor(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, JSON_OPTION);
   expectPositionals('doctor', positionals, 0, 0);
-  const report = await environmentDoctor(stripbayHome())();
+  const report = await environmentDoctor(stripbayHome(), stripbayPort())();
   if (report.checks.some((check) => check.state === 'blocking')) process.exitCode = 1;
   return values.json ? toJson(report) : reportText(report);
 }

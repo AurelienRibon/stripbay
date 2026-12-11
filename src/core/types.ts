@@ -876,4 +876,13 @@ export interface DoctorCheck {
 export type CheckState = 'ok' | 'blocking' | 'warning' | 'info';
 
 export type DoctorCheckId =
-  'git' | 'claude' | 'claude-version' | 'claude-login' | 'gh' | 'skill' | 'stripbay-path' | 'service' | 'browser';
+  | 'git'
+  | 'claude'
+  | 'claude-version'
+  | 'claude-login'
+  | 'gh'
+  | 'skill'
+  | 'stripbay-path'
+  | 'service'
+  | 'port'
+  | 'browser';

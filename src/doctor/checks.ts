@@ -6,19 +6,21 @@ import { embeddedFiles } from '../binary/embedded';
 import { claudeBinary, claudeEnv } from '../claude/binary';
 import { claudeUsageReader } from '../claude/usage';
 import { shellWord } from '../cli/args';
-import { claudeSkillsDir, commandLink } from '../core/config';
+import { claudeSkillsDir, commandLink, DEFAULT_PORT, homePort, movedPort, portFile } from '../core/config';
 import { nowIso } from '../core/db';
 import { CLAUDE_MINIMUM, type Doctor } from '../core/doctor';
 import type { CheckState, DoctorCheck, DoctorCheckId } from '../core/types';
 import { installedApp } from '../desktop/app';
 import { LOGIN_ITEMS_SETTINGS, loginState } from '../desktop/login';
 import { ghBinary } from '../github/gh';
+import { portUse, programName } from '../server/port';
 import { ROOT } from '../server/spawn';
 import { findBrowser } from '../shot/browser';
 
 // What Stripbay needs of the machine it runs on, checked for `stripbay doctor`, the server and its Settings page. The
-// binaries are the ones Stripbay runs: $STRIPBAY_CLAUDE and $STRIPBAY_GH stand in for Claude Code and gh.
-export function environmentDoctor(home: string): Doctor {
+// binaries are the ones Stripbay runs: $STRIPBAY_CLAUDE and $STRIPBAY_GH stand in for Claude Code and gh. `port` is
+// the one the server of the home listens on.
+export function environmentDoctor(home: string, port: number = homePort(home)): Doctor {
   return async () => {
     const checks = await Promise.all([
       gitCheck(),
@@ -27,6 +29,7 @@ export function environmentDoctor(home: string): Doctor {
       skillCheck(),
       stripbayPathCheck(),
       serviceCheck(home),
+      portCheck(home, port),
       browserCheck(),
     ]);
     return { checks: checks.flat(), checkedAt: nowIso() };
@@ -147,6 +150,18 @@ async function serviceCheck(home: string): Promise<DoctorCheck> {
   }
 }
 
+// A home that left 7878 to another program stays on the port it moved to, where all of Stripbay finds it: nothing
+// to fix. Once 7878 is free again, the owner may bring the home back.
+async function portCheck(home: string, port: number): Promise<DoctorCheck> {
+  if (port !== movedPort(home)) return check('port', 'ok', String(port));
+  const usual = await portUse(home, DEFAULT_PORT);
+  if (usual.state === 'taken') {
+    return check('port', 'info', `${port}, as ${programName(usual.by)} uses ${DEFAULT_PORT}`);
+  }
+  const free = `${port}, kept since another program used ${DEFAULT_PORT}. To go back, run this and restart Stripbay`;
+  return check('port', 'info', free, `rm ${shellPath(portFile(home))}`);
+}
+
 function browserCheck(): DoctorCheck {
   try {
     return check('browser', 'ok', homePath(findBrowser()));
@@ -166,6 +181,7 @@ const NAMES: Record<DoctorCheckId, string> = {
   skill: 'Stripbay skill',
   'stripbay-path': 'stripbay command',
   service: 'Start at login',
+  port: 'Server port',
   browser: 'Screenshot browser',
 };
 
