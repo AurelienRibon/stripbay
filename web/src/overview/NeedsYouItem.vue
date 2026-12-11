@@ -50,9 +50,12 @@ const unmerged = computed(() => awaitingMerge(ticket.value, app.value));
 const localUnmerged = computed(() => awaitingLocalMerge(ticket.value, app.value));
 const key = computed(() => callKey(props.call));
 const open = computed(() => isOpen(key.value, props.first));
-// What the folded row says of the call, in one line.
+// What the row says under its title, folded or open: what the agent wrote, else what waits on the owner, in the
+// words of the ticket's banner.
 const ask = computed(() => {
   if (pivot.value) return requestHeadline(pivot.value);
+  if (kind.value === 'question') return 'Waiting for your answer';
+  if (kind.value === 'review') return 'Ready for your review';
   return unmerged.value.length ? 'Its pull request could not be merged' : 'Its branch could not be merged';
 });
 const hasContext = computed(() => backstory(props.call).length > 0 || Boolean(ticket.value.body));
@@ -118,7 +121,7 @@ const BODY_LINES = 12;
           <PriorityIcon v-if="ticket.priority === 'urgent'" priority="urgent" />
         </span>
         <p v-if="open && pivot" class="ask"><RequestHeadline :request="pivot" links /></p>
-        <p v-else-if="!open" class="ask truncate">{{ injectNonBreakingSpaces(ask) }}</p>
+        <p v-else :class="['ask', { truncate: !open }]">{{ injectNonBreakingSpaces(ask) }}</p>
       </div>
 
       <div class="column side">
