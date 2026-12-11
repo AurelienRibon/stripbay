@@ -19,7 +19,7 @@ import type { Tone } from '../lib/meta';
 import { awaitingLocalMerge, awaitingMerge } from '../lib/prs';
 import ArtifactThumb from '../ticket/ArtifactThumb.vue';
 import DeniedCall from '../ticket/DeniedCall.vue';
-import { foldAway, unfold } from '../ticket/fold';
+import { foldAway, glide, unfold } from '../ticket/fold';
 import MergeStatus from '../ticket/MergeStatus.vue';
 import RequestHeadline from '../ticket/RequestHeadline.vue';
 import RequestReply from '../ticket/RequestReply.vue';
@@ -48,7 +48,8 @@ const unmerged = computed(() => awaitingMerge(ticket.value, app.value));
 const localUnmerged = computed(() => awaitingLocalMerge(ticket.value, app.value));
 const key = computed(() => callKey(props.call));
 const open = computed(() => isOpen(key.value, props.first));
-// What the folded row says of the call, in one line.
+// What the row says of the call under its title: one line folded, whole open, where the agent's own headline
+// takes its place, with its links.
 const ask = computed(() => {
   if (pivot.value) return requestHeadline(pivot.value);
   return unmerged.value.length ? 'Its pull request could not be merged' : 'Its branch could not be merged';
@@ -56,11 +57,14 @@ const ask = computed(() => {
 const hasContext = computed(() => backstory(props.call).length > 0 || Boolean(ticket.value.body));
 const contextShown = ref(false);
 const body = ref<HTMLElement>();
+const lines = ref<HTMLElement>();
 
 async function toggle(): Promise<void> {
+  const heights = lineHeights();
   toggleCall(key.value, props.first);
-  if (!open.value) return;
   await nextTick();
+  glideLines(heights);
+  if (!open.value) return;
   body.value?.querySelector('textarea')?.focus({ preventScroll: true });
 }
 
@@ -75,6 +79,17 @@ function openArtifact(artifact: Artifact): void {
     const param = artifact.kind === 'html' ? 'report' : 'media';
     void router.push({ path: `/t/${ticket.value.id}`, query: { [param]: String(artifact.id) } });
   }
+}
+
+// The title and the ask, the lines of the middle column, change height with the row: open, the title wraps and the
+// ask shows whole. From the height each had, they glide to their new one with the body, so the ask and what is
+// under it slide rather than jump.
+function glideLines(before: number[]): void {
+  [...(lines.value?.children ?? [])].forEach((line, i) => glide(line, before[i] ?? 0, !open.value));
+}
+
+function lineHeights(): number[] {
+  return [...(lines.value?.children ?? [])].map((line) => line.getBoundingClientRect().height);
 }
 </script>
 
@@ -106,13 +121,13 @@ const BODY_LINES = 12;
         </span>
       </div>
 
-      <div class="column">
+      <div ref="lines" class="column">
         <span class="subject">
           <span class="title">{{ injectNonBreakingSpaces(ticket.title) }}</span>
           <PriorityIcon v-if="ticket.priority === 'urgent'" priority="urgent" />
         </span>
         <p v-if="open && pivot" class="ask"><RequestHeadline :request="pivot" links /></p>
-        <p v-else-if="!open" class="ask truncate">{{ injectNonBreakingSpaces(ask) }}</p>
+        <p v-else :class="['ask', { truncate: !open }]">{{ injectNonBreakingSpaces(ask) }}</p>
       </div>
 
       <div class="column side">
@@ -220,36 +235,27 @@ const BODY_LINES = 12;
   background: color-mix(in srgb, var(--ink) 3%, transparent);
 }
 
-/* Folded, a row is two lines its three columns share. Open, each column stacks its own lines from the top: a
-   title on two lines pushes nothing in the others. */
+/* Folded or open, each column stacks its own lines from the top, the first one line of the title tall (1lh: the
+   columns keep the font of the row). Their second lines start on one edge, unfolding the row moves none of them,
+   and a title on two lines pushes only what is under it. */
 .head {
   position: relative;
   display: grid;
   grid-template-columns: var(--gutter) minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  gap: var(--line-gap) var(--gap);
-  align-items: baseline;
+  column-gap: var(--gap);
+  align-items: start;
 }
 
 .column {
   display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  align-items: baseline;
+  grid-template-rows: minmax(1lh, auto);
+  align-content: start;
+  align-items: center;
+  row-gap: var(--line-gap);
   min-width: 0;
 }
 
-.open .head {
-  grid-template-rows: auto;
-}
-
-.open .column {
-  grid-row: auto;
-  grid-template-rows: none;
-  align-content: start;
-  row-gap: var(--line-gap);
-}
-
+/* As tall as the line of the title, with no padding of its own to make it taller. */
 .app {
   display: inline-flex;
   align-items: center;
@@ -257,7 +263,8 @@ const BODY_LINES = 12;
   min-width: 0;
   max-width: 100%;
   justify-self: start;
-  padding: 1px 8px 1px 7px;
+  align-self: stretch;
+  padding: 0 8px 0 7px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--app, var(--ink)) 13%, transparent);
   color: var(--ink);
@@ -330,13 +337,13 @@ const BODY_LINES = 12;
   column-gap: 8px;
   justify-items: end;
   color: var(--ink-3);
-  font-size: var(--text-sm);
 }
 
 .when {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  font-size: var(--text-sm);
 }
 
 .id {
@@ -407,6 +414,7 @@ const BODY_LINES = 12;
   background: none;
   color: var(--ink-3);
   font: inherit;
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
 }
