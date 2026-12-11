@@ -315,12 +315,15 @@ const BODY_LINES = 12;
   font-size: var(--text-sm);
 }
 
-/* Its links are followed: above the button. */
 .open .ask {
-  position: relative;
-  z-index: 1;
   color: var(--ink);
   text-wrap: pretty;
+}
+
+/* Its links are followed: above the button. The rest of it folds the row, as the whole head does. */
+.ask :deep(a) {
+  position: relative;
+  z-index: 1;
 }
 
 /* Which ticket and since when, then the ways out of the row: their words end on one edge, their glyphs stack
