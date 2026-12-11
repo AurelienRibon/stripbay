@@ -12,6 +12,7 @@ import { GROUP_BY_KEY, GROUPS, groupOf, inGroup, isStuck } from '../app/groups';
 import { growIn, shrinkOut } from '../app/motion';
 import { appMoves, RAIL_QUERY } from '../app/rail';
 import StatusGroup from '../app/StatusGroup.vue';
+import { appTickets } from '../app/tickets';
 import AppDot from '../components/AppDot.vue';
 import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
@@ -20,9 +21,7 @@ import { useMediaQuery } from '../composables/mediaQuery';
 import { useOverlay } from '../composables/overlay';
 import { holdPage } from '../composables/pageReady';
 import { visibleAppsByKey } from '../composables/privacy';
-import { pageData } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
-import { fetchTickets } from '../lib/api';
 import { TYPE_META, TYPES } from '../lib/meta';
 import { appPins } from '../pins/pinning';
 import PinShelf from '../pins/PinShelf.vue';
@@ -97,8 +96,6 @@ function clearFilters(): void {
 </script>
 
 <script lang="ts">
-const appTickets = pageData((app: string) => fetchTickets({ app }));
-
 const TYPE_FILTERS: { value: TicketType | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   ...TYPES.map((value) => ({ value, label: plural(value) })),
@@ -229,13 +226,14 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
   padding: var(--page-top) var(--s10) var(--s12);
 }
 
-/* The list keeps its width up to 1160 px, the column on its right 360 px: neither depends on what they show. */
+/* The list keeps its width up to 1160 px, the column on its right 360 px: neither depends on what they show. The
+   page stops with them, for a wider window to center it (App.vue). */
 .railed {
   display: grid;
   grid-template-columns: minmax(0, 1160px) 360px;
   column-gap: var(--s12);
   align-items: start;
-  max-width: none;
+  max-width: calc(1160px + 360px + var(--s12) + 2 * var(--s10));
 }
 
 /* The toasts center on the list, not on the whole page with its column (App.vue). */

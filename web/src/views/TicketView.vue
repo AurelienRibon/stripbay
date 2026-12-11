@@ -9,6 +9,7 @@ import PriorityMenu from '../components/PriorityMenu.vue';
 import StateMessage from '../components/StateMessage.vue';
 import StatusMenu from '../components/StatusMenu.vue';
 import TypeMenu from '../components/TypeMenu.vue';
+import { appTickets } from '../app/tickets';
 import { apps, appsByKey } from '../composables/apps';
 import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
@@ -20,6 +21,7 @@ import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
 import { pageData } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { attempt } from '../composables/toast';
+import { useWideLayout, wideLayout } from '../composables/wideLayout';
 import { addEntry, fetchTicket, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
 import PinToggle from '../pins/PinToggle.vue';
@@ -39,6 +41,7 @@ import RequestBanner from '../ticket/RequestBanner.vue';
 import { TICKET_HEADER_ID } from '../ticket/revealEvent';
 import StatusBanner from '../ticket/StatusBanner.vue';
 import TagEditor from '../ticket/TagEditor.vue';
+import TicketNav from '../ticket/TicketNav.vue';
 import TicketTimeline from '../ticket/TicketTimeline.vue';
 
 const props = defineProps<{ ticketId: string }>();
@@ -57,6 +60,8 @@ const app = computed(() => (ticket.value ? appsByKey.value.get(ticket.value.app)
 holdPage(() => !detail.loading.value);
 // The timeline, the longest part of a ticket, comes once the ticket has landed on screen.
 const landed = useLanded(() => props.ticketId);
+// A wide window centers the ticket, or shows the tickets of its app beside it.
+const wide = useWideLayout();
 
 // An id the ticket had under a former prefix of its app finds it: the address takes its current one.
 const route = useRoute();
@@ -87,7 +92,8 @@ const retrying = ref(false);
 // box makes way. One being written when the agent hands over stays, to be sent.
 const awaited = computed(() => (ticket.value ? awaitedEvent(ticket.value) : null));
 const commentDraft = useDraft(() => ticket.value?.id ?? props.ticketId, COMMENT);
-// A comment just posted is followed: the page glides down to it and goes Live for the replies.
+// A comment just posted is followed: the page glides down to it and goes Live for the replies. Each ticket gets a
+// control of its own: another ticket opened from this one starts at its top, whatever this one followed.
 const latest = ref<InstanceType<typeof LatestControl>>();
 // What the agent at work does now, at the bottom of the timeline and in its card, which takes the owner down there.
 provideAgentTicker(
@@ -127,13 +133,20 @@ function openArtifact(artifact: Artifact): void {
 <script lang="ts">
 const ticketData = pageData(fetchTicket);
 
-function prefetch(to: RouteLocationNormalized): Promise<void> {
-  return ticketData.prefetch(String(to.params.ticketId));
+async function prefetch(to: RouteLocationNormalized): Promise<void> {
+  const id = String(to.params.ticketId);
+  await Promise.all([ticketData.prefetch(id), prefetchBeside(id)]);
+}
+
+// The tickets beside it come with the ticket: the page shows whole.
+function prefetchBeside(ticketId: string): Promise<void> | null {
+  const app = visibleAppOfTicketId(ticketId);
+  return app && wideLayout() === 'beside' ? appTickets.prefetch(app.key) : null;
 }
 </script>
 
 <template>
-  <div class="page">
+  <div :class="['page', wide]">
     <StateMessage v-if="missing" :title="`${ticketId.toUpperCase()} not found`" class="missing">
       It was deleted, or never existed.
       <RouterLink v-if="missingApp" :to="`/a/${missingApp.key}`" class="btn btn-sm"
@@ -168,6 +181,8 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
         <button type="button" class="btn btn-sm" :disabled="retrying" @click="retry">Retry</button>
       </div>
 
+      <TicketNav v-if="wide === 'beside' && app" :app="app" :current="ticket.id" class="nav" />
+
       <div class="main">
         <header :id="TICKET_HEADER_ID" class="header">
           <nav class="crumbs" aria-label="Breadcrumb">
@@ -185,7 +200,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
             </RouterLink>
             <span class="sep">/</span>
             <CopyableId :id="ticket.id" />
-            <LatestControl ref="latest" :whole="landed" class="to-end" />
+            <LatestControl ref="latest" :key="ticket.id" :whole="landed" class="to-end" />
           </nav>
           <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
           <div class="fields">
@@ -263,6 +278,26 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   grid-template-rows: auto 1fr;
   column-gap: var(--s12);
   padding: 0 var(--s10) var(--s12);
+}
+
+/* A wide window: the page stops with its two columns, for App.vue to center it. */
+.centered {
+  max-width: calc(820px + 360px + var(--s12) + 2 * var(--s10));
+}
+
+/* The same with the tickets of the app on the left, the page as wide as the list of the app with its column: both
+   start at the same place. */
+.beside {
+  grid-template-columns: 292px minmax(0, 820px) 360px;
+  grid-template-areas:
+    'nav stale stale'
+    'nav main side';
+  max-width: calc(292px + 820px + 360px + 2 * var(--s12) + 2 * var(--s10));
+}
+
+.nav {
+  grid-area: nav;
+  align-self: start;
 }
 
 /* The main column takes its 820 px first, the context panel what is left, from 288 up to 360 px: both depend on

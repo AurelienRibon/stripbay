@@ -22,6 +22,15 @@
   animation: none;
 }
 
+/* From one ticket to the next, the tickets beside them stay put, shown as they are live (TicketNav). */
+::view-transition-old(ticket-nav) {
+  display: none;
+}
+
+::view-transition-new(ticket-nav) {
+  animation: none;
+}
+
 /* A ticket coming in shows its pictures once it has landed, fading in: WebKit decodes every picture it draws to
    capture the page, before the first frame, and a ticket full of screenshots would lose its motion to that. A
    picture at no opacity is not drawn. */

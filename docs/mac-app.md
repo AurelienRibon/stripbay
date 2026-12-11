@@ -25,7 +25,9 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
   attachments, downloads, zoom and back and forward work as in a tab. Closing the window keeps its page for the next
   time; Cmd-Q drops it. Open in Browser, in the menus of the menu bar icon and of the Dock icon and in View, shows
   the same page in your browser. The window loads the server, it carries no UI of its own, so a merged change of the
-  UI reaches it like a tab.
+  UI reaches it like a tab. With Option held, Actual Size in View becomes As on a 2560 px Screen (Option-Cmd-0): the
+  pages are laid out as a 2560 px wide screen shows them, zoomed out to fit the window, to look at wide layouts from
+  a laptop. The same again, or Actual Size, comes back.
 - From the sources, the app is built again when they change, and the one in the menu bar starts again by itself on the
   new build, as soon as no page is left open in it (after Cmd-Q). The server keeps running meanwhile. So does a
   package replaced by a new one. The package asks the binary inside it how to run the server

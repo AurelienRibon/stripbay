@@ -60,6 +60,13 @@ final class StripbayWindow: NSObject, NSWindowDelegate {
   @objc func zoomOut(_ sender: Any?) { setZoom(web.pageZoom / 1.1) }
   @objc func actualSize(_ sender: Any?) { setZoom(1) }
 
+  // The pages as a 2560 px screen lays them out, whatever the size of this window: a look at wide layouts from a
+  // laptop. Again, or Actual Size, comes back. Not kept from one launch to the next.
+  @objc func wideScreen(_ sender: Any?) {
+    let wide = web.bounds.width / 2560
+    web.pageZoom = abs(web.pageZoom - wide) < 0.001 ? keptZoom() : wide
+  }
+
   // The title of the page, "(3) STORM-12 … | Stripbay": what needs the owner becomes the badge of the Dock icon.
   private func show(title: String) {
     window.title = title
@@ -81,12 +88,17 @@ private func makeWebView(_ pages: PagePolicy, _ bridge: AppBridge) -> WKWebView 
   web.uiDelegate = pages
   web.allowsBackForwardNavigationGestures = true
   web.isInspectable = true
-  let zoom = UserDefaults.standard.double(forKey: "pageZoom")
-  web.pageZoom = zoom > 0 ? zoom : 1
+  web.pageZoom = keptZoom()
   return web
 }
 
 // Closing it hides it: the page stays for the next time it is shown.
+// The zoom the owner left the pages at, 1 until he sets one.
+private func keptZoom() -> CGFloat {
+  let zoom = UserDefaults.standard.double(forKey: "pageZoom")
+  return zoom > 0 ? zoom : 1
+}
+
 private func makeWindow(showing web: WKWebView) -> NSWindow {
   let window = NSWindow(
     contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
@@ -299,7 +311,8 @@ func mainMenu() -> NSMenu {
   ])
   bar.add("View", [
     item("Reload", "reload:", "r"), item("Back", "goBack:", "["), item("Forward", "goForward:", "]"), .separator(),
-    item("Actual Size", "actualSize:", "0"), item("Zoom In", "zoomIn:", "+"), item("Zoom Out", "zoomOut:", "-"),
+    item("Actual Size", "actualSize:", "0"), alternate("As on a 2560 px Screen", "wideScreen:", "0"),
+    item("Zoom In", "zoomIn:", "+"), item("Zoom Out", "zoomOut:", "-"),
     .separator(), item("Open in Browser", "openInBrowser:"),
   ])
   NSApp.windowsMenu = bar.add("Window", [
@@ -314,6 +327,13 @@ func item(
   let item = NSMenuItem(title: title, action: Selector(action), keyEquivalent: key)
   item.keyEquivalentModifierMask = modifiers
   return item
+}
+
+// Takes the place of the item before it while Option is held: same key, with Option.
+func alternate(_ title: String, _ action: String, _ key: String) -> NSMenuItem {
+  let entry = item(title, action, key, [.command, .option])
+  entry.isAlternate = true
+  return entry
 }
 
 extension NSMenu {
