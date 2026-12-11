@@ -34,6 +34,11 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
 A Stripbay home other than `~/.stripbay` (a demo, a preview) keeps its own app inside the home, named after it, under an
 identifier of its own: `bun scripts/preview.ts <name>` prints the command that opens it.
 
+A server has one app in the menu bar. Another copy launched for the same port (a build of the app that macOS picks for a
+click on a notification, a second copy found by Spotlight) hands what it was opened for to the app in place, which shows
+it, and quits at once. Building the app leaves it unknown to macOS until it is installed, so a build in progress is
+never the one a click opens.
+
 ## At login, and notifications
 
 On macOS, Stripbay.app lives in the menu bar and keeps the server running (above). `stripbay service install`, or the
