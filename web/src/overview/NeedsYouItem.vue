@@ -220,36 +220,26 @@ const BODY_LINES = 12;
   background: color-mix(in srgb, var(--ink) 3%, transparent);
 }
 
-/* Folded, a row is two lines its three columns share. Open, each column stacks its own lines from the top: a
-   title on two lines pushes nothing in the others. */
+/* Each column stacks its own lines from the top, their first lines on one baseline. The same folded or open: a
+   title on two lines pushes nothing in the others, and unfolding moves no line already in sight. */
 .head {
   position: relative;
   display: grid;
   grid-template-columns: var(--gutter) minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  gap: var(--line-gap) var(--gap);
+  column-gap: var(--gap);
   align-items: baseline;
 }
 
 .column {
   display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
+  align-content: start;
   align-items: baseline;
+  row-gap: var(--line-gap);
   min-width: 0;
 }
 
-.open .head {
-  grid-template-rows: auto;
-}
-
-.open .column {
-  grid-row: auto;
-  grid-template-rows: none;
-  align-content: start;
-  row-gap: var(--line-gap);
-}
-
+/* The pill takes the room of a line of text, its padding spills over it: the line under it falls on the
+   baseline of the ask beside it. */
 .app {
   display: inline-flex;
   align-items: center;
@@ -257,6 +247,7 @@ const BODY_LINES = 12;
   min-width: 0;
   max-width: 100%;
   justify-self: start;
+  margin-block: -1px;
   padding: 1px 8px 1px 7px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--app, var(--ink)) 13%, transparent);
