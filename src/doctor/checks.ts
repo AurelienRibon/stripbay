@@ -6,7 +6,7 @@ import { embeddedFiles } from '../binary/embedded';
 import { claudeBinary, claudeEnv } from '../claude/binary';
 import { claudeUsageReader } from '../claude/usage';
 import { shellWord } from '../cli/args';
-import { claudeSkillsDir, commandLink, DEFAULT_PORT, homePort, movedPort, portFile } from '../core/config';
+import { claudeSkillsDir, commandLink, DEFAULT_PORT, homePort, movedPort } from '../core/config';
 import { nowIso } from '../core/db';
 import { CLAUDE_MINIMUM, type Doctor } from '../core/doctor';
 import type { CheckState, DoctorCheck, DoctorCheckId } from '../core/types';
@@ -150,16 +150,15 @@ async function serviceCheck(home: string): Promise<DoctorCheck> {
   }
 }
 
-// A home that left 7878 to another program stays on the port it moved to, where all of Stripbay finds it: nothing
-// to fix. Once 7878 is free again, the owner may bring the home back.
+// A server that left 7878 to another program is found on its port by all of Stripbay: nothing to fix. It takes
+// 7878 again at the first start that finds it free.
 async function portCheck(home: string, port: number): Promise<DoctorCheck> {
   if (port !== movedPort(home)) return check('port', 'ok', String(port));
   const usual = await portUse(home, DEFAULT_PORT);
   if (usual.state === 'taken') {
     return check('port', 'info', `${port}, as ${programName(usual.by)} uses ${DEFAULT_PORT}`);
   }
-  const free = `${port}, kept since another program used ${DEFAULT_PORT}. To go back, run this and restart Stripbay`;
-  return check('port', 'info', free, `rm ${shellPath(portFile(home))}`);
+  return check('port', 'info', `${port} until Stripbay starts again: ${DEFAULT_PORT} is free now`);
 }
 
 function browserCheck(): DoctorCheck {

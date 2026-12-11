@@ -1,23 +1,13 @@
 import { computed, ref, watch, watchEffect } from 'vue';
-import {
-  DEFAULT_TINT_SETTINGS,
-  isTint,
-  shownTint,
-  tintPreset,
-  type Tint,
-  type TintKey,
-  type TintSettings,
-} from '../../../src/core/tint-rules';
+import { shownTint, type Tint, type TintKey, type TintSettings } from '../../../src/core/tint-rules';
 import { fetchTintSettings, updateTintSettings } from '../lib/api';
+import { boot } from '../lib/boot';
 import { fitTint, tintHex, tintIsDark } from '../lib/tint';
 import { revision } from './live';
 import { attempt } from './toast';
 
-// The tint chosen in Settings, a setting of the server every page shares. The last one known is kept in the browser
-// too: the page opens in its color, before the server answers.
-const CACHE_KEY = 'stripbay-tint';
-
-const settings = ref<TintSettings>(cachedSettings() ?? DEFAULT_TINT_SETTINGS);
+// The tint chosen in Settings, a setting of the server every page shares, there when the page opens.
+const settings = ref<TintSettings>(boot.tint);
 let unsaved: TintSettings | null = null; // the latest choice the server does not have yet
 let saving = false;
 let edits = 0;
@@ -57,7 +47,7 @@ declare global {
 
 // Shown at once, then saved. While a slider moves, one save runs at a time and the next one sends the latest choice.
 async function save(next: TintSettings): Promise<void> {
-  show(next);
+  settings.value = next;
   edits++;
   unsaved = next;
   if (saving) return;
@@ -74,12 +64,7 @@ async function save(next: TintSettings): Promise<void> {
 async function refresh(): Promise<void> {
   const asked = edits;
   const fetched = await fetchTintSettings().catch(() => null);
-  if (fetched && !saving && asked === edits) show(fetched);
-}
-
-function show(next: TintSettings): void {
-  settings.value = next;
-  localStorage.setItem(CACHE_KEY, JSON.stringify(next));
+  if (fetched && !saving && asked === edits) settings.value = fetched;
 }
 
 function exportedTheme(): string {
@@ -90,28 +75,4 @@ function exportedTheme(): string {
 
 function round(value: number): number {
   return Math.round(value * 1000) / 1000;
-}
-
-function cachedSettings(): TintSettings | null {
-  try {
-    const cached: unknown = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
-    if (!isRecord(cached)) return null;
-    const custom = cachedTint(cached.custom);
-    const preset = tintPreset(typeof cached.preset === 'string' ? cached.preset : null)?.key ?? null;
-    return preset === null && !custom ? null : { preset, custom };
-  } catch {
-    return null;
-  }
-}
-
-function cachedTint(value: unknown): Tint | null {
-  if (!isRecord(value)) return null;
-  const { hue, lightness, chroma } = value;
-  if (typeof hue !== 'number' || typeof lightness !== 'number' || typeof chroma !== 'number') return null;
-  const cached = { hue, lightness, chroma };
-  return isTint(cached) ? cached : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }

@@ -7,14 +7,16 @@ import { recordJournal } from '../core/stripbay-journal';
 // Which port a server listens on, and what happens when another program has it.
 //
 //   a port asked for (--port, $STRIPBAY_PORT) ──▶ that one, refused when another program listens on it
-//   none asked ──▶ the port of the home ─┬─ free, or held by the server of the home ──▶ that one
-//                                        └─ another program listens on it ──▶ the first of Stripbay's ports that
-//                                                                              is not taken, which the home keeps
+//   none asked ──▶ the server of the home runs ──▶ the port it is on
+//                  └─ else ──▶ the first of Stripbay's ports no other program listens on: 7878 whenever it can
+//
+// The port of a start says nothing of the next one: the pages keep nothing per port. A server off 7878 writes its
+// port in the home, where the CLI and the app find it.
 //
 // Another program takes a port by listening on it on any address: one on [::1]:7878 or *:7878 leaves 127.0.0.1:7878
 // free to bind, and still answers http://localhost:7878 in the place of Stripbay.
 
-// 7878, then the ports a home moves to. 7879 is left to the demo, 7900 and above to the previews.
+// 7878, then the ports a server takes when it is not free. 7879 is left to the demo, 7900 and above to the previews.
 export const STRIPBAY_PORTS: Ports = [DEFAULT_PORT, ...Array.from({ length: 20 }, (_, index) => 7880 + index)];
 
 export type Ports = [usual: number, ...spare: number[]];
@@ -28,18 +30,21 @@ export interface Listener {
 // when this user cannot see it (another user's, the system's).
 export type PortUse = { state: 'free' } | { state: 'own' } | { state: 'taken'; by: Listener | null };
 
-// The port to start the server of a home on, or to find it on when it runs. A home that moves is journaled.
+// The port to start the server of a home on, or to find it on when it runs. Leaving the usual port for another is
+// journaled, once per port.
 export async function portToServe(home: string, asked: number | null, ports: Ports = STRIPBAY_PORTS): Promise<number> {
   if (asked !== null) return checkedPort(home, asked);
-  const current = movedPort(home) ?? ports[0];
-  let holder: Listener | null = null;
-  for (const port of new Set([current, ...ports])) {
+  const last = movedPort(home);
+  if (last !== null && (await portUse(home, last)).state === 'own') return last;
+  let holder: Listener | null = null; // of the usual port
+  for (const port of ports) {
     const use = await portUse(home, port);
     if (use.state === 'taken') {
-      if (port === current) holder = use.by;
+      if (port === ports[0]) holder = use.by;
       continue;
     }
-    if (port !== current) moveHome(home, { from: current, holder, to: port });
+    setHomePort(home, port === ports[0] ? DEFAULT_PORT : port);
+    if (port !== ports[0] && port !== last) journalMove(home, { from: ports[0], holder, to: port });
     return port;
   }
   throw new StripbayError('conflict', `Other programs use every port of Stripbay, ${ports[0]} to ${ports.at(-1)}`);
@@ -70,13 +75,12 @@ async function checkedPort(home: string, port: number): Promise<number> {
 
 interface Move {
   from: number;
-  holder: Listener | null; // who has the port the home leaves
+  holder: Listener | null; // who has the port the server leaves
   to: number;
 }
 
 // The journal never stops a server from starting: a line it cannot write is lost.
-function moveHome(home: string, move: Move): void {
-  setHomePort(home, move.to);
+function journalMove(home: string, move: Move): void {
   const title = `Port ${move.from} is used by ${programName(move.holder)}: Stripbay serves on port ${move.to}`;
   console.error(title);
   try {

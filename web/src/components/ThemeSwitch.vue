@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Monitor, Moon, Sun } from 'lucide-vue-next';
-import { setTheme, theme, type ThemeChoice } from '../composables/theme';
+import type { ThemeChoice } from '../../../src/core/ui-settings-rules';
+import { setTheme, theme } from '../composables/theme';
 import { vTooltip } from '../composables/tooltip';
 
 const CHOICES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [

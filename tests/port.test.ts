@@ -76,29 +76,35 @@ describe('the port a server starts on', () => {
     expect([home, store.home].map((moved) => existsSync(portFile(moved)))).toEqual([false, false]);
   });
 
-  test('taken by another program: the first free one, kept by the home and journaled', async () => {
+  test('taken by another program: the first free one, written in the home and journaled once', async () => {
     const ports = freePorts(3);
     const [usual, spare, next] = ports;
     const pid = await otherProgram('::1', usual);
     await otherProgram('127.0.0.1', spare!);
     const home = tempDir();
     expect(await portToServe(home, null, ports)).toBe(next!);
+    expect(await portToServe(home, null, ports)).toBe(next!);
     expect(homePort(home)).toBe(next!);
     const store = openStore(home);
     closing.push(() => store.db.close());
-    expect(listJournal(store, { problemsOnly: true, limit: 5 })).toMatchObject([
-      { source: 'server', title: `Port ${usual} is used by bun (pid ${pid}): Stripbay serves on port ${next}` },
-    ]);
+    const title = `Port ${usual} is used by bun (pid ${pid}): Stripbay serves on port ${next}`;
+    expect(listJournal(store, { problemsOnly: true, limit: 5 })).toMatchObject([{ source: 'server', title, count: 1 }]);
   });
 
-  test('a home that moved stays where it is, the usual port free again or not', async () => {
-    const ports = freePorts(3);
+  test('the usual one again at the first start that finds it free: nothing is left in the home', async () => {
+    const ports = freePorts(2);
     const home = tempDir();
     setHomePort(home, ports[1]!);
-    expect(await portToServe(home, null, ports)).toBe(ports[1]!);
-    await otherProgram('127.0.0.1', ports[1]!);
     expect(await portToServe(home, null, ports)).toBe(ports[0]);
-    expect(homePort(home)).toBe(ports[0]);
+    expect(existsSync(portFile(home))).toBe(false);
+  });
+
+  test('the one its server runs on, the usual port free again or not', async () => {
+    const ports = freePorts(2);
+    const store = serving(ports[1]!);
+    setHomePort(store.home, ports[1]!);
+    expect(await portToServe(store.home, null, ports)).toBe(ports[1]!);
+    expect(homePort(store.home)).toBe(ports[1]!);
   });
 
   test('none left: it says so', async () => {
@@ -160,7 +166,10 @@ describe('the check of the machine', () => {
     setHomePort(home, 7885);
     const moved = (await environmentDoctor(home)()).checks.find((check) => check.id === 'port');
     // 7878 belongs to whatever runs on the machine of the test: taken or free again, the home says where it is.
-    expect(moved).toMatchObject({ state: 'info', message: expect.stringMatching(/^7885, (as .+ uses|kept since)/) });
+    expect(moved).toMatchObject({
+      state: 'info',
+      message: expect.stringMatching(/^7885(, as .+ uses 7878| until Stripbay starts again)/),
+    });
   });
 });
 

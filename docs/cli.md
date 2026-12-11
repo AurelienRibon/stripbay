@@ -46,15 +46,15 @@ browser builds can hang in headless mode on some macOS versions: the headless sh
 that hangs is killed after 20 seconds.
 
 The server answers on port 7878. When another program listens on 7878 as it starts, on any address, the server takes
-the first free port from 7880 instead and writes it in the `port` file of the home. The home stays on that port, since
-the pages of the UI keep their settings per port, and `stripbay`, Stripbay.app and the links they print find the
-server there. Settings names the program that has 7878, and says how to go back once it is free. A port asked for
-(`--port`, `$STRIPBAY_PORT`) is that one or none: the server refuses to start while another program listens on it.
+the first free port from 7880 for that run and writes it in the `port` file of the home: `stripbay`, Stripbay.app and
+the links they print find the server there. It is back on 7878 at the first start that finds it free. Nothing is lost
+with the port: the theme and the other choices of the pages are settings of the server (`.env`), not of the browser.
+Settings names the program that has 7878. A port asked for (`--port`, `$STRIPBAY_PORT`) is that one or none: the
+server refuses to start while another program listens on it.
 
 ```
- no port asked ──▶ port of the home (7878, or the `port` file)
-                     ├─ free, or its own server ──▶ that one
-                     └─ another program         ──▶ first free of 7878, 7880…7899, kept in the `port` file
+ no port asked ──▶ its server runs  ──▶ the port it is on
+                   └─ else          ──▶ first of 7878, 7880…7899 no other program has, written in `port` off 7878
  port asked    ──▶ that one, or an error naming the program that has it
 ```
 

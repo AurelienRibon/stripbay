@@ -24,19 +24,18 @@ export function askedPort(): number | null {
   return validPort(process.env.STRIPBAY_PORT);
 }
 
-// The port of a home: 7878, or the one its server moved to because another program held 7878.
+// The port of a home: 7878, or the one its server took at its last start because another program had 7878.
 export function homePort(home: string): number {
   return movedPort(home) ?? DEFAULT_PORT;
 }
 
-// The port a home moved to, null while it is on 7878.
+// The port the server of a home took in the place of 7878, null on 7878.
 export function movedPort(home: string): number | null {
   const file = portFile(home);
   return existsSync(file) ? validPort(readFileSync(file, 'utf8')) : null;
 }
 
-// Keeps the port a home moved to, so that it stays there: the pages of the UI keep their settings per port. Back on
-// 7878, nothing is kept.
+// Writes in the home where its server starts, for the CLI and the app to find it. On 7878, nothing is written.
 export function setHomePort(home: string, port: number): void {
   if (port === DEFAULT_PORT) rmSync(portFile(home), { force: true });
   else writeFileSync(portFile(home), `${port}\n`);

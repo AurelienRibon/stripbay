@@ -101,17 +101,6 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
     expect(existsSync(join(home, '.stripbay'))).toBe(true);
   });
 
-  test('asked for no port, plans its server on the one its home moved to', async () => {
-    const other = tempDir();
-    const moved = freePort();
-    writeFileSync(join(other, 'port'), `${moved}\n`);
-    const ran = await binary(['serve', '--plan'], { STRIPBAY_HOME: other, STRIPBAY_PORT: '' });
-    expect(JSON.parse(ran.stdout)).toMatchObject({
-      url: `http://localhost:${moved}`,
-      environment: { STRIPBAY_PORT: String(moved) },
-    });
-  });
-
   slowTest('keeps tickets and serves them with its UI, the skill and the command put back as it starts', async () => {
     rmSync(join(home, '.claude/skills/stripbay'), { recursive: true });
     rmSync(join(home, '.local/bin/stripbay'));
@@ -131,7 +120,12 @@ describe.skipIf(!CAN_BUILD)('Stripbay.app, the package', () => {
       expect(tickets).toMatchObject([{ id: 'DEMO-1', title: 'First ticket' }]);
       expect(existsSync(join(home, '.claude/skills/stripbay/SKILL.md'))).toBe(true);
       expect(readlinkSync(join(home, '.local/bin/stripbay'))).toBe(realpathSync(stripbay));
+      // Asked for no port, the binary finds its running server on the port written in the home.
+      writeFileSync(join(home, '.stripbay/port'), `${port}\n`);
+      const plan = JSON.parse((await binary(['serve', '--plan'], { STRIPBAY_PORT: '' })).stdout);
+      expect(plan).toMatchObject({ url: `http://localhost:${port}`, environment: { STRIPBAY_PORT: String(port) } });
     } finally {
+      rmSync(join(home, '.stripbay/port'), { force: true });
       server.kill();
       await server.exited;
     }

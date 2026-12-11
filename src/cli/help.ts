@@ -382,7 +382,7 @@ const ENTRIES: HelpEntry[] = [
       'Stripbay.app as people download it updates itself with Sparkle. Built from that clone instead',
       '(bun scripts/run-from.ts app), it follows the clone: each commit rebuilds the app.',
       'With no port asked, a 7878 that another program listens on is left to it: the server takes the first',
-      'free port from 7880, and keeps it (<home>/port). The CLI and Stripbay.app find it there.',
+      'free port from 7880 for this run, and writes it in <home>/port, where the CLI and Stripbay.app find it.',
       '--plan prints how Stripbay.app starts this server, as JSON, and serves nothing. --preflight loads the',
       'server and upgrades the database, then exits: the dry run of an update.',
     ],

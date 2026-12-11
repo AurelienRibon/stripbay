@@ -62,6 +62,7 @@ import { rewriteNewTickets } from './rewrite';
 import { TIDY_EVERY_MS, tidyFinishedWork } from './tidy';
 import { terminalRoutes } from './terminal';
 import { tintRoutes } from './tint';
+import { uiSettingsRoutes } from './ui-settings';
 import { relaunch, updateRoutes } from './update';
 import { ticketRoutes } from './tickets';
 import { USAGE_EVERY_MS, usageRoutes, usageState, watchUsage } from './usage';
@@ -179,6 +180,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ...voiceRoutes(ctx),
       ...terminalRoutes(ctx),
       ...tintRoutes(ctx),
+      ...uiSettingsRoutes(ctx),
       ...loginRoutes(ctx),
       ...feedRoutes(ctx),
       ...journalRoutes(ctx),

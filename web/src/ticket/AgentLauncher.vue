@@ -6,7 +6,7 @@ import { requestRefresh } from '../composables/live';
 import { endLaunch, isLaunching, startLaunch } from '../composables/launches';
 import { vTooltip } from '../composables/tooltip';
 import { attempt, showTicketToast } from '../composables/toast';
-import { storeChoice, storedChoice } from '../lib/agent-choice';
+import { lastAgent, rememberAgent } from '../composables/ui-settings';
 import { launchAgent, scheduleTicket, unscheduleTicket } from '../lib/api';
 import { localInputValue, startTime } from '../lib/time';
 import AgentSetup from './AgentSetup.vue';
@@ -23,7 +23,7 @@ const props = defineProps<{
   leave: () => void | Promise<void>;
 }>();
 
-const choice = ref(storedChoice());
+const choice = ref(lastAgent());
 const later = ref(false); // the card schedules the agent instead of launching it
 const editing = ref(false); // the card is open on the schedule of the ticket, to change it
 const startAt = ref('');
@@ -38,7 +38,7 @@ const schedule = computed(() =>
 );
 const startValid = computed(() => startAt.value !== '' && new Date(startAt.value).getTime() > Date.now());
 
-watch(choice, storeChoice);
+watch(choice, rememberAgent);
 
 async function launch(options: AgentLaunch = choice.value): Promise<void> {
   const { id } = props.ticket;
