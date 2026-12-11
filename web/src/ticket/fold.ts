@@ -56,11 +56,12 @@ function animated(el: HTMLElement): boolean {
   return !still() && !pageTransitionPlaying() && inSight(el.getBoundingClientRect());
 }
 
-// Everything that takes vertical room, as it is now: `height` covers padding and border (border-box).
+// Everything that takes vertical room, as it is now: `height` covers padding and border (border-box), to the
+// fraction of a pixel.
 function openBox(el: HTMLElement): Keyframe {
   const style = getComputedStyle(el);
   return {
-    height: `${el.offsetHeight}px`,
+    height: style.height,
     paddingTop: style.paddingTop,
     paddingBottom: style.paddingBottom,
     borderTopWidth: style.borderTopWidth,

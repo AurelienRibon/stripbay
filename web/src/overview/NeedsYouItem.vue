@@ -14,6 +14,7 @@ import RelTime from '../components/RelTime.vue';
 import ReviewActions from '../components/ReviewActions.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
+import { useHeightMorph } from '../composables/morph';
 import { injectNonBreakingSpaces } from '../lib/format';
 import type { Tone } from '../lib/meta';
 import { awaitingLocalMerge, awaitingMerge } from '../lib/prs';
@@ -34,7 +35,8 @@ import { isOpen, keepOpen, toggleCall } from './state';
 // where it was. The color is the app's: the kind of call is a glyph and a word.
 // Three columns: whose it is and why, what it is about, then which ticket and since when. The title, what is
 // asked and the text under them share one edge. Unfolded, the last column stacks the ways out under the button
-// that unfolded the row: how the ticket got there, on demand, and the ticket itself.
+// that unfolded the row: how the ticket got there, on demand, and the ticket itself. Unfolding moves no line in
+// sight: the head glides to its new height, and so does a title that wraps, taking the ask down with it.
 // `first`: it is at the top of the list.
 const props = defineProps<{ call: Call; first: boolean }>();
 
@@ -55,7 +57,11 @@ const ask = computed(() => {
 });
 const hasContext = computed(() => backstory(props.call).length > 0 || Boolean(ticket.value.body));
 const contextShown = ref(false);
+const head = ref<HTMLElement>();
+const subject = ref<HTMLElement>();
 const body = ref<HTMLElement>();
+
+useHeightMorph([head, subject], open);
 
 async function toggle(): Promise<void> {
   toggleCall(key.value, props.first);
@@ -93,7 +99,7 @@ const BODY_LINES = 12;
 
 <template>
   <article :class="['call', { open }]" :style="{ '--app': app?.color }">
-    <header class="head">
+    <header ref="head" class="head">
       <div class="column">
         <span class="app">
           <AppDot v-if="app" :color="app.color" :size="8" />
@@ -107,7 +113,7 @@ const BODY_LINES = 12;
       </div>
 
       <div class="column">
-        <span class="subject">
+        <span ref="subject" class="subject">
           <span class="title">{{ injectNonBreakingSpaces(ticket.title) }}</span>
           <PriorityIcon v-if="ticket.priority === 'urgent'" priority="urgent" />
         </span>
