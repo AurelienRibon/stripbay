@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Play,
   Plus,
+  RotateCcw,
   Trash2,
   Undo2,
   type LucideIcon,
@@ -63,6 +64,7 @@ const LABELS: Record<OwnerMoveKind, string> = {
   scheduled: 'Scheduled its start',
   unscheduled: 'Removed its schedule',
   moved: 'Moved here',
+  reset: 'Reset',
   deleted: 'Deleted',
 };
 
@@ -91,5 +93,6 @@ const MARKS: Record<OwnerMoveKind, MoveMark> = {
   scheduled: { icon: CalendarClock, tone: 'muted' },
   unscheduled: { icon: CalendarX2, tone: 'muted' },
   moved: { icon: Import, tone: 'muted' },
+  reset: { icon: RotateCcw, tone: 'muted' },
   deleted: { icon: Trash2, tone: 'muted' },
 };

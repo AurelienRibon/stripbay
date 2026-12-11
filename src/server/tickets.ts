@@ -31,6 +31,7 @@ import {
 import { parseEnum } from '../core/validate';
 import { setWaiting, stopWaiting } from '../core/waiting';
 import { removeTicketAgents } from './agents';
+import { resetTicketWork } from './reset';
 import { guarded, json, type ServerContext } from './http';
 import { parseNewEntry, parseNewTicketRequest, parseTicketMove, parseTicketPatch, parseWaiting } from './input';
 
@@ -91,6 +92,12 @@ export function ticketRoutes(ctx: ServerContext) {
         const ticket = moveTicket(store, req.params.id, app, USER);
         return json(getTicketDetail(store, ticket.id, ctx.live()));
       }),
+    },
+    // The owner starts a ticket over (reset.ts): the UI shows it as new.
+    '/api/tickets/:id/reset': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/reset'>) =>
+        json(await resetTicketWork(ctx, req.params.id)),
+      ),
     },
     '/api/tickets/:id/events': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/events'>) =>

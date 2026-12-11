@@ -279,6 +279,11 @@ export function moveTicket(id: string, app: string): Promise<TicketDetail> {
   return request('POST', `${ticketPath(id)}/move`, JSON.stringify(move));
 }
 
+// Starts the ticket over: its agents running in the background are stopped first.
+export function resetTicket(id: string): Promise<TicketDetail> {
+  return request('POST', `${ticketPath(id)}/reset`);
+}
+
 // `withAgents`: its agents running in the background are stopped and removed from Claude Code first.
 export function deleteTicket(id: string, withAgents: boolean): Promise<{ ok: boolean }> {
   return request('DELETE', withAgents ? `${ticketPath(id)}?agents=remove` : ticketPath(id));
