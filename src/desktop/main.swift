@@ -4,14 +4,15 @@
 //                               `stripbay open` and a click on a notification launch (host.swift). Without the
 //                               window when macOS opens it at login.
 //   Stripbay --background       the same without the window: opened by `stripbay service install`, and when the app
-//                               starts again by itself
+//                               starts again by itself (with --successor)
 //   Stripbay '<notice json>'    posts the notice and exits (notifier.swift)
 //   Stripbay --open-at-login [on|off]
 //                               says whether macOS opens the app at login, after turning it on or off (login.swift)
 //   Stripbay --icon <path>      writes the app icon (.icns), at build time
 //
 // Built from the sources by a server, the app finds that server in its Info.plist. Built as a package, it carries
-// the binary of Stripbay in Contents/Helpers and asks it.
+// the binary of Stripbay in Contents/Helpers and asks it. A server has one app: a copy launched for a server that has
+// its app hands over to it and quits (instance.swift).
 
 import AppKit
 
@@ -26,7 +27,11 @@ let role: NSApplicationDelegate
 if let notice {
   role = Notifier(notice: notice)
 } else {
-  role = StripbayApp(setup: readSetup(), opensWindow: !args.contains("--background"))
+  let setup = readSetup()
+  let opensWindow = !args.contains("--background")
+  let host = StripbayApp(setup: setup, opensWindow: opensWindow)
+  let hosts = host.hostServer(successor: args.contains("--successor"))
+  role = hosts ? host : Copy(server: setup.server, opensWindow: opensWindow)
 }
 NSApplication.shared.delegate = role
 NSApplication.shared.run()

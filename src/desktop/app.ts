@@ -24,6 +24,7 @@ import { BUNDLE_IDENTIFIER, FEED_URL, PRODUCT_NAME, RELEASES_URL, UPDATES_PUBLIC
 const SOURCES = [
   'main.swift',
   'host.swift',
+  'instance.swift',
   'server.swift',
   'menubar.swift',
   'window.swift',
@@ -181,7 +182,9 @@ export function infoPlist(place: AppPlace, source: ServerSource): string {
 }
 
 // The bundle with its Info.plist, its executable compiled and its icon, not signed yet. With `sparkle`, the folder of
-// a Sparkle release, the app carries the framework and its updater.
+// a Sparkle release, the app carries the framework and its updater. Running its executable registers the app with
+// macOS, under the identifier of the one in service: a click on a notification could open this build (a release, a
+// test), and macOS forgets it at once. The app that goes into service is registered once in place.
 export async function assembleApp(bundle: string, plist: string, sparkle: string | null = null): Promise<void> {
   rmSync(bundle, { recursive: true, force: true });
   mkdirSync(join(bundle, 'Contents', 'MacOS'), { recursive: true });
@@ -191,6 +194,7 @@ export async function assembleApp(bundle: string, plist: string, sparkle: string
   const executable = appExecutable(bundle);
   await run(compileCommand(executable, sparkle), bundle);
   await run([executable, '--icon', join(bundle, 'Contents', 'Resources', 'AppIcon.icns')], bundle);
+  await unregisterApp(bundle);
 }
 
 // macOS only lets an app it has indexed notify.

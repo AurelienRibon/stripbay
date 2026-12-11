@@ -12,6 +12,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
   private let server: ServerHost
   private let builtFrom: String?  // what the stamp said when the app started
   private let launchedFrom: Int?  // the file of its executable when the app started
+  private var name: AppName?  // held while the app hosts the server
   private var menuBar: MenuBarIcon?
   private var updates: Updates?  // a package that updates itself
   private var window: StripbayWindow?  // from its first showing until the UI is quit
@@ -26,6 +27,19 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     server = ServerHost(plan: setup.server)
     builtFrom = setup.stamp.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
     launchedFrom = executableFile()
+  }
+
+  // Takes the name of the server's app, under which copies send what they were opened for (instance.swift). The app
+  // that starts again in the place of this one takes it once this one has quit. False when another app hosts the
+  // server.
+  func hostServer(successor: Bool) -> Bool {
+    let name = AppName(of: setup.server) { [weak self] opening in self?.open(opening) }
+    self.name = name
+    if successor {
+      name.takeOnceFree()
+      return true
+    }
+    return name.take()
   }
 
   // Set before launching ends: the URL or the notification click that launches the app arrives in between.
@@ -75,12 +89,7 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler done: @escaping () -> Void
   ) {
-    let info = response.notification.request.content.userInfo
-    if info["update"] != nil {
-      updates?.check()
-    } else {
-      present((info["url"] as? String).flatMap(URL.init(string:)))
-    }
+    open(Opening(response.notification.request.content.userInfo))
     done()
   }
 
@@ -134,6 +143,14 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
     NSApp.terminate(nil)
   }
 
+  // A click on a notification, or what a copy of the app was opened for.
+  private func open(_ opening: Opening) {
+    switch opening {
+    case .page(let page): present(page)
+    case .update: updates?.check()
+    }
+  }
+
   private func present(_ page: URL? = nil) {
     let window = self.window ?? makeWindow()
     self.window = window
@@ -147,14 +164,15 @@ final class StripbayApp: NSObject, NSApplicationDelegate, UNUserNotificationCent
   }
 
   // The app was built again, or replaced: the new one takes over, once no page is left to lose. The server stays. A
-  // package learns its server from its environment: the new one is given the same.
+  // package learns its server from its environment: the new one is given the same. It hosts the server as the
+  // successor of this one, which quits once it is launched.
   private func startAgainIfRebuilt() {
     guard window == nil, !startingAgain, rebuilt() else { return }
     startingAgain = true
     let environment = setup.server.environment.sorted { $0.key < $1.key }.flatMap { ["--env", "\($0.key)=\($0.value)"] }
     let open = Process()
     open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    open.arguments = ["-n", "-g", Bundle.main.bundlePath] + environment + ["--args", "--background"]
+    open.arguments = ["-n", "-g", Bundle.main.bundlePath] + environment + ["--args", "--background", "--successor"]
     open.terminationHandler = { open in
       if open.terminationStatus == 0 { exit(0) }
       DispatchQueue.main.async { self.startingAgain = false }

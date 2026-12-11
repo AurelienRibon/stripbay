@@ -234,8 +234,8 @@ async function buildApp(commit: string, folder: string, profile: string | null, 
 }
 
 // The app and a link to /Applications to drop it on. LZMA: the smallest, which macOS reads since 10.15. The app
-// goes once inside: the build registered it with macOS under the identifier of the owner's app, and a click on one
-// of his notifications could open it.
+// goes once inside, and macOS forgets it: it carries the identifier of the owner's app, and a click on one of his
+// notifications must not open it.
 async function diskImage(app: string, dmg: string): Promise<void> {
   say(`Making ${basename(dmg)}`);
   const content = dirname(app);
