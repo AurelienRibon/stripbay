@@ -45,7 +45,9 @@ origin/main moves ──▶ fast-forward ─▶ build:app --follow-main, aside �
 - Signed with your Developer ID Application, so macOS keeps the permissions you gave it (microphone, folders) from one
   build to the next. Never notarized nor timestamped: the build needs no network, and the app is never published.
 - Sparkle stays out of it: git updates it. The app embeds the path of the clone it follows.
-- The menu bar app starts again on the new one once its window is closed, the server right away.
+- The menu bar app starts again on the new one once its window is quit (Cmd-Q), the server right away. Until then the
+  app it replaced stays in `~/Applications/.stripbay-update`, and goes at the next update: macOS refuses the
+  microphone to an app whose files are gone, and dictation would record silence.
 
 From the main clone, on main and clean, one command switches, after proving the other one starts. The app and its
 server stop for a few seconds, the agents keep running.

@@ -1,7 +1,7 @@
-import { existsSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { StripbayError } from '../core/errors';
-import { packagedBinary, registerApp, unregisterApp } from '../desktop/app';
+import { appExecutable, packagedBinary, registerApp, unregisterApp } from '../desktop/app';
 import { run } from './run';
 import { named } from './steps';
 import { short, type Deployment } from './updater';
@@ -80,9 +80,10 @@ async function startsOn(app: string, home: string): Promise<void> {
 }
 
 // Two renames in one folder: whichever moment the app is looked at, it is whole. The binary in service runs on from
-// the previous app, gone from the disk, until the restart.
+// the previous app until the restart, and the menu bar host until its window is quit: the previous app stays aside
+// meanwhile, under a name of its own, as a host may still run from the one an earlier swap set aside.
 async function swapApps(next: string, app: string): Promise<void> {
-  const previous = join(dirname(next), `previous-${basename(app)}`);
+  const previous = join(dirname(next), `previous-${Date.now()}-${basename(app)}`);
   await unregisterApp(next);
   if (existsSync(app)) renameSync(app, previous);
   try {
@@ -94,13 +95,23 @@ async function swapApps(next: string, app: string): Promise<void> {
   await registerApp(app);
 }
 
-// A new app left aside carries the identifier of the one in service: macOS forgets it before it goes.
+// The apps aside carry the identifier of the one in service: macOS forgets them, then they go, but for one a process
+// still runs. macOS refuses the microphone to a process whose executable is gone from the disk, so dictation would
+// record silence in the window of a menu bar host whose app was removed.
 async function discard(aside: string): Promise<void> {
   if (!existsSync(aside)) return;
-  for (const entry of new Bun.Glob('*.app').scanSync({ cwd: aside, onlyFiles: false })) {
-    await unregisterApp(join(aside, entry));
+  for (const entry of readdirSync(aside)) {
+    const path = join(aside, entry);
+    if (entry.endsWith('.app')) await unregisterApp(path);
+    if (!(await running(path))) rmSync(path, { recursive: true, force: true });
   }
-  rmSync(aside, { recursive: true, force: true });
+  if (readdirSync(aside).length === 0) rmSync(aside, { recursive: true, force: true });
+}
+
+// A process runs the executable of the app: lsof finds it wherever the app was moved since.
+async function running(bundle: string): Promise<boolean> {
+  const pids = await run(['lsof', '-t', appExecutable(bundle)], dirname(bundle)).catch(() => '');
+  return pids.trim() !== '';
 }
 
 async function discardOnFailure<T>(aside: string, work: Promise<T>): Promise<T> {
