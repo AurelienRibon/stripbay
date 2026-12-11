@@ -43,7 +43,7 @@ async function stopAgents(ctx: ServerContext, ticket: TicketDetail): Promise<voi
 async function removeWork(ctx: ServerContext, ticket: TicketDetail): Promise<string[]> {
   const removed: string[] = [];
   for (const root of await repositories(ctx, ticket)) {
-    const work = await findTicketWork(root, ticket.id);
+    const work = await findTicketWork(root, ticket.id.toLowerCase());
     for (const worktree of work.worktrees) await stopProcessesIn(worktree);
     removed.push(...(await removeTicketWork(work)));
   }
