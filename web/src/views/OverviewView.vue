@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
 import { holdPage } from '../composables/pageReady';
@@ -7,17 +7,22 @@ import { isVisible, isVisibleSession, noAppShown } from '../composables/privacy'
 import { pageData } from '../composables/resource';
 import { isJournaled } from '../lib/activity';
 import { fetchActivity, fetchLiveSessions, fetchTicket, fetchTickets } from '../lib/api';
-import { now, relativeTime, startOfDay } from '../lib/time';
+import { now, startOfDay } from '../lib/time';
 import ActivityFeed from '../overview/ActivityFeed.vue';
-import { callKey, callsOf, splitByAge, waitingSince, type Call } from '../overview/calls';
+import { callsOf, splitByAge, type Call } from '../overview/calls';
 import FirstLaunch from '../overview/FirstLaunch.vue';
-import FoldLine from '../overview/FoldLine.vue';
+import { useStripJoin } from '../overview/liquid';
 import LiveSessions from '../overview/LiveSessions.vue';
-import NeedsYouItem from '../overview/NeedsYouItem.vue';
 import SituationHeader from '../overview/SituationHeader.vue';
-import { olderShown } from '../overview/state';
-import WaitingOnOthers from '../overview/WaitingOnOthers.vue';
-import WorkingRow from '../overview/WorkingRow.vue';
+import { olderShown, onOthersShown, useStripInHand } from '../overview/state';
+import StripRack from '../overview/StripRack.vue';
+import { callStrip, stripSince, ticketStrip, type Strip } from '../overview/strips';
+import StripSheet from '../overview/StripSheet.vue';
+
+// The Overview, as the strip board of every app: a rack of strips on the left (what needs the owner, what the
+// agents work on, what was closed today), and on the right the sheet of the strip in hand, where he reads and
+// answers without opening the ticket. Under them, what the agents journaled last, and the sessions running
+// without a ticket.
 
 // Sessions start and stop without touching the database, so they are polled on top of live updates.
 const SESSION_POLL_MS = 10_000;
@@ -37,14 +42,38 @@ holdPage(() => [needsYou, working, done, sessions, activity].every((resource) =>
 const poll = setInterval(() => void sessions.reload(), SESSION_POLL_MS);
 onBeforeUnmount(() => clearInterval(poll));
 
-const waiting = computed(() => (needsYou.data.value?.calls ?? []).filter((call) => isVisible(call.ticket)));
-const onOthers = computed(() => (needsYou.data.value?.onOthers ?? []).filter(isVisible));
-const byAge = computed(() => splitByAge(waiting.value, now.value));
-const oldest = computed(() => byAge.value.older.map(waitingSince).sort()[0]);
-const workingSorted = computed(() =>
-  (working.data.value ?? []).filter(isVisible).sort((a, b) => lastMove(b).localeCompare(lastMove(a))),
+const calls = computed(() => (needsYou.data.value?.calls ?? []).filter((call) => isVisible(call.ticket)));
+const loading = computed(() => [needsYou, working, done].some((resource) => resource.loading.value));
+const rack = computed(() => {
+  const byAge = splitByAge(calls.value, now.value);
+  const strips = (group: 'working' | 'done' | 'waiting', tickets: TicketSummary[] = []) =>
+    tickets.filter(isVisible).map((ticket) => ticketStrip(group, ticket));
+  return {
+    fresh: byAge.fresh.map(callStrip),
+    older: byAge.older.map(callStrip),
+    // The one waiting the longest first: the one to chase.
+    onOthers: strips('waiting', needsYou.data.value?.onOthers).sort((a, b) =>
+      stripSince(a).localeCompare(stripSince(b)),
+    ),
+    working: strips('working', working.data.value).sort((a, b) => stripSince(b).localeCompare(stripSince(a))),
+    done: strips('done', done.data.value),
+  };
+});
+// The strips in sight, in the order of the rack. None while a list loads: the first strip is picked among all.
+const strips = computed<Strip[]>(() => {
+  if (loading.value) return [];
+  const { fresh, older, onOthers, working: atWork, done: closed } = rack.value;
+  return [...fresh, ...(olderShown.value ? older : []), ...(onOthersShown.value ? onOthers : []), ...atWork, ...closed];
+});
+const inHand = useStripInHand(() => strips.value);
+const desk = ref<HTMLElement>();
+const sheet = ref<InstanceType<typeof StripSheet>>();
+useStripJoin(
+  desk,
+  () => inHand.value?.key ?? null,
+  () => strips.value.map((strip) => strip.key).join(' '),
 );
-const doneToday = computed(() => (done.data.value ?? []).filter(isVisible));
+
 const untracked = computed(() =>
   (sessions.data.value ?? []).filter((session) => !session.ticketIds.length && isVisibleSession(session)),
 );
@@ -91,10 +120,6 @@ async function loadNeedsYou(): Promise<NeedsYou> {
   const ids = new Set([...byStatus, ...requesting.map((ticket) => ticket.id)]);
   return { calls: callsOf(await Promise.all([...ids].map(fetchTicket)), byStatus), onOthers };
 }
-
-function lastMove(ticket: TicketSummary): string {
-  return ticket.lastEvent?.createdAt ?? ticket.updatedAt;
-}
 </script>
 
 <template>
@@ -104,79 +129,40 @@ function lastMove(ticket: TicketSummary): string {
     <FirstLaunch v-if="noAppShown" />
 
     <template v-else>
-      <SituationHeader
-        :calls="waiting"
-        :older="byAge.older.length"
-        :doing="workingSorted"
-        :done-today="doneToday"
-        class="situation"
-      />
+      <SituationHeader :calls="calls" :working="rack.working.length" />
 
-      <div class="layout">
-        <section class="main">
-          <h2 class="heading">Needs you</h2>
-          <StateMessage v-if="needsYou.error.value && !needsYou.data.value" title="Could not load" tone="error">
-            {{ needsYou.error.value }}
+      <div ref="desk" class="desk">
+        <div class="side">
+          <StripRack
+            v-bind="rack"
+            :loading="loading"
+            :calls-error="needsYou.data.value ? null : needsYou.error.value"
+            :working-error="working.data.value ? null : working.error.value"
+            @open="sheet?.write()"
+          />
+          <p class="keys">
+            <span><kbd>j</kbd><kbd>k</kbd>next, previous strip</span>
+            <span><kbd>↵</kbd>write in its sheet</span>
+          </p>
+        </div>
+        <StripSheet ref="sheet" :strip="inHand" />
+      </div>
+
+      <div class="below">
+        <section>
+          <h2 class="heading">Activity</h2>
+          <StateMessage v-if="activity.error.value && !activity.data.value" title="Could not load" tone="error">
+            {{ activity.error.value }}
           </StateMessage>
-          <div v-else-if="needsYou.loading.value" class="skeleton block" style="height: 180px" />
-          <template v-else>
-            <p v-if="!waiting.length" class="quiet">
-              Nothing waits on you. Agent questions and requests, finished work to review and pull requests that could
-              not be merged show up here.
-            </p>
-            <template v-else>
-              <div class="panel">
-                <NeedsYouItem
-                  v-for="(call, index) in byAge.fresh"
-                  :key="callKey(call)"
-                  :call="call"
-                  :first="index === 0"
-                />
-              </div>
-              <template v-if="byAge.older.length">
-                <FoldLine :open="olderShown" class="older" @toggle="olderShown = !olderShown">
-                  <span class="older-count num">{{ byAge.older.length }} waiting for more than 3 days</span>
-                  <span v-if="oldest" class="num">the oldest since {{ relativeTime(oldest, now) }}</span>
-                </FoldLine>
-                <div v-if="olderShown" class="panel">
-                  <NeedsYouItem v-for="call in byAge.older" :key="callKey(call)" :call="call" :first="false" />
-                </div>
-              </template>
-            </template>
-            <WaitingOnOthers v-if="onOthers.length" :tickets="onOthers" />
-          </template>
+          <div v-else-if="activity.loading.value" class="skeleton block" style="height: 240px" />
+          <p v-else-if="!journal.length" class="quiet">What the agents journal, in every app, will appear here.</p>
+          <ActivityFeed v-else :items="journal" />
         </section>
 
-        <aside class="rail">
-          <section class="section">
-            <h2 class="heading small">In progress</h2>
-            <StateMessage v-if="working.error.value && !working.data.value" title="Could not load" tone="error">
-              {{ working.error.value }}
-            </StateMessage>
-            <div v-else-if="working.loading.value" class="skeleton block" style="height: 120px" />
-            <p v-else-if="!workingSorted.length" class="quiet">
-              No agent is on a ticket right now. To start one, copy the agent prompt of a ticket into a session.
-            </p>
-            <div v-else class="panel">
-              <WorkingRow v-for="ticket in workingSorted" :key="ticket.id" :ticket="ticket" />
-            </div>
-          </section>
-
-          <section class="section">
-            <h2 class="heading small">Activity</h2>
-            <StateMessage v-if="activity.error.value && !activity.data.value" title="Could not load" tone="error">
-              {{ activity.error.value }}
-            </StateMessage>
-            <div v-else-if="activity.loading.value" class="skeleton block" style="height: 240px" />
-            <p v-else-if="!journal.length" class="quiet">What the agents journal, in every app, will appear here.</p>
-            <ActivityFeed v-else :items="journal" />
-          </section>
-
-          <section v-if="untracked.length" class="section quiet-section">
-            <h2 class="heading small">Running without a ticket</h2>
-            <LiveSessions :sessions="untracked" />
-          </section>
-        </aside>
+        <section v-if="untracked.length" class="untracked">
+          <h2 class="heading">Running without a ticket</h2>
+          <LiveSessions :sessions="untracked" />
+        </section>
       </div>
     </template>
   </div>
@@ -188,61 +174,50 @@ function lastMove(ticket: TicketSummary): string {
   padding: var(--page-top) var(--s10) var(--s12);
 }
 
-.situation {
-  margin-bottom: var(--s8);
-}
-
-.layout {
+/* The rack and the sheet of the strip in hand, as tall as each other: a strip joins the sheet wherever it is. */
+.desk,
+.below {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: var(--s10);
-  align-items: start;
+  grid-template-columns: 432px minmax(0, 1fr);
+  column-gap: 26px;
 }
 
-.section + .section {
+.desk {
+  margin-top: var(--s5);
+}
+
+.keys {
+  display: flex;
+  gap: var(--s4);
+  margin: 10px 0 0;
+  padding: 0 4px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.keys kbd {
+  margin-right: 4px;
+}
+
+/* What is not a strip, under the rack and the sheet, on their columns. */
+.below {
+  align-items: start;
+  row-gap: var(--s8);
   margin-top: var(--s10);
 }
 
 .heading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: var(--s4);
-  font-size: var(--text-2xl);
-  letter-spacing: -0.01em;
-}
-
-.heading.small {
   margin-bottom: var(--s3);
   font-size: var(--text-lg);
-  letter-spacing: 0;
 }
 
-.quiet-section .heading {
+.untracked {
+  max-width: 520px;
+}
+
+.untracked .heading {
   color: var(--ink-3);
   font-size: var(--text-sm);
-}
-
-/* The calls folded for their age: how many, and since when, always in sight. */
-.older {
-  margin-top: var(--s3);
-}
-
-.older-count {
-  color: var(--ink-2);
-  font-weight: 600;
-}
-
-.older + .panel {
-  margin-top: var(--s2);
-}
-
-.panel {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
 }
 
 .quiet {
@@ -250,32 +225,27 @@ function lastMove(ticket: TicketSummary): string {
   color: var(--ink-3);
 }
 
-.quiet code,
-.state code {
-  font-size: 0.86em;
-}
-
 .block {
   border-radius: var(--radius-md);
 }
 
-.rail {
-  padding-top: 5px;
-}
-
-.rail .quiet-section {
-  margin-top: var(--s8);
-}
-
 @media (max-width: 1180px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
+  .desk,
+  .below {
+    grid-template-columns: 340px minmax(0, 1fr);
   }
 }
 
-@media (max-width: 1000px) {
+/* A narrow page: the sheet goes under the rack, nothing joins them. */
+@media (max-width: 900px) {
   .page {
     padding: var(--page-top) var(--s6) var(--s10);
+  }
+
+  .desk,
+  .below {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s5);
   }
 }
 </style>

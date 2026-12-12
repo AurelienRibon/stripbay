@@ -124,6 +124,30 @@
   --context-8: light-dark(oklch(0.55 0.15 302), oklch(0.8 0.14 302));
   --context-9: light-dark(oklch(0.55 0.15 280), oklch(0.8 0.14 280));
 
+  /* The strip board of the Overview, in shades of the tint. The bay is what the strips rest in, sunk into it
+     (--strip-rest). The one in hand comes up to the color of a surface, and one line (--hand-line), in the color
+     of the sidebar, runs around it and its sheet. */
+  --bay: light-dark(
+    oklch(0.948 calc(var(--tint-c) * 0.25) var(--tint-h)),
+    oklch(0.172 min(var(--tint-c) * 0.5, 0.028) var(--tint-h))
+  );
+  --bay-line: light-dark(
+    oklch(0.9 calc(var(--tint-c) * 0.4) var(--tint-h)),
+    oklch(0.27 min(var(--tint-c), 0.035) var(--tint-h))
+  );
+  --bay-ink: light-dark(oklch(0.3 var(--tint-c) var(--tint-h)), oklch(0.88 min(var(--tint-c), 0.035) var(--tint-h)));
+  --bay-ink-2: light-dark(
+    oklch(0.48 calc(var(--tint-c) * 0.72) var(--tint-h)),
+    oklch(0.68 min(var(--tint-c), 0.035) var(--tint-h))
+  );
+  --strip: light-dark(#ffffff, oklch(0.245 var(--shade-c) var(--tint-h)));
+  --strip-rest: color-mix(in oklab, var(--strip) 30%, var(--bay));
+  --strip-line: light-dark(
+    oklch(0.87 calc(var(--tint-c) * 0.36) var(--tint-h)),
+    oklch(0.34 min(var(--tint-c) * 0.55, 0.03) var(--tint-h))
+  );
+  --hand-line: light-dark(oklch(0.34 var(--tint-c) var(--tint-h)), oklch(0.74 min(var(--tint-c), 0.035) var(--tint-h)));
+
   --shadow-color: light-dark(rgb(18 24 26 / 0.07), rgb(0 0 0 / 0.38));
   --shadow-strong: light-dark(rgb(18 24 26 / 0.16), rgb(0 0 0 / 0.55));
   --shadow-sm: 0 1px 2px var(--shadow-color);

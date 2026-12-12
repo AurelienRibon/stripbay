@@ -58,12 +58,6 @@ export function splitByAge(calls: Call[], at: number): { fresh: Call[]; older: C
   return fresh.length ? { fresh, older: calls.filter((call) => !isFresh(call)) } : { fresh: calls, older: [] };
 }
 
-// What was journaled on the ticket besides what the call shows, oldest first: how it got there.
-export function backstory(call: Call): TicketEvent[] {
-  const pivot = pivotOf(call);
-  return call.ticket.events.filter((event) => event.kind !== 'system' && event.id !== pivot?.id);
-}
-
 function isUrgent(call: Call): boolean {
   return call.ticket.priority === 'urgent';
 }

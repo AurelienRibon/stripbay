@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { EventKind, RequestEnd, TicketDetail, TicketEvent, TicketStatus } from '../src/core/types';
-import { backstory, callKey, callKind, callsOf, splitByAge, waitingSince, type Call } from '../web/src/overview/calls';
-import { isOpen, keepOpen, toggleCall } from '../web/src/overview/state';
+import { callKey, callKind, callsOf, splitByAge, waitingSince, type Call } from '../web/src/overview/calls';
 
 describe('what needs the owner', () => {
   test('lists the calls by when they started waiting, the latest first, whatever their kind', () => {
@@ -78,37 +77,6 @@ describe('the calls that fold for their age', () => {
   test('an urgent ticket never folds', () => {
     const urgent: Call = { ...old, ticket: { ...old.ticket, priority: 'urgent' } };
     expect(splitByAge([fresh, urgent], at)).toEqual({ fresh: [fresh, urgent], older: [] });
-  });
-});
-
-describe('how a call got there', () => {
-  test('tells the steps journaled besides the one the call shows, the oldest first', () => {
-    const blocked = ticket('STORM-1', 'blocked', '2026-01-03T00:00:00Z', [
-      event(1, 'system', '2026-01-01T00:00:00Z'),
-      event(2, 'question', '2026-01-01T01:00:00Z'),
-      event(3, 'comment', '2026-01-01T02:00:00Z'),
-      event(4, 'progress', '2026-01-02T00:00:00Z'),
-      event(5, 'question', '2026-01-03T00:00:00Z'),
-    ]);
-    expect(backstory({ ticket: blocked, request: null }).map((step) => step.id)).toEqual([2, 3, 4]);
-  });
-});
-
-describe('which calls are open', () => {
-  test('the one at the top is open by itself, until the owner folds it', () => {
-    expect(isOpen('TOP-1', true)).toBe(true);
-    expect(isOpen('TOP-1', false)).toBe(false);
-    toggleCall('TOP-1', true);
-    expect(isOpen('TOP-1', true)).toBe(false);
-    toggleCall('TOP-1', true);
-    expect(isOpen('TOP-1', true)).toBe(true);
-  });
-
-  test('one the owner works in stays open when another takes the top', () => {
-    keepOpen('TOP-2');
-    expect(isOpen('TOP-2', false)).toBe(true);
-    toggleCall('TOP-2', false);
-    expect(isOpen('TOP-2', false)).toBe(false);
   });
 });
 

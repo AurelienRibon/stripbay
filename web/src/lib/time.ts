@@ -19,6 +19,11 @@ export function relativeTime(iso: string, at: number): string {
   return shortDate(iso, at);
 }
 
+// The same in a column of ages, where "ago" goes without saying: "12 min", "3 h", "yesterday", "5 Dec".
+export function age(iso: string, at: number): string {
+  return relativeTime(iso, at).replace(' ago', '');
+}
+
 // The age of what an agent just did, to the second: "now", "12s ago", "3 min ago".
 export function secondsAgo(ms: number): string {
   if (ms < 5_000) return 'now';
