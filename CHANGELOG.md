@@ -2,6 +2,22 @@
 
 The main changes of each version of Stripbay.app. Each section is the note of its release on GitHub, and what the app shows before it installs that version.
 
+## 1.3.0
+
+The Overview moves instead of jumping, and wide screens get put to use: a ticket opens beside the list of its app, and the Overview gives its Activity a column of its own.
+
+### Features
+
+- On a window of 2152 px and more, a ticket picked in the list of an app opens on its right, and the list stays put. Answer, approve and follow its agent there, `Esc` lets go of it, Open ticket goes to its page. In Stripbay.app, View > Actual Size with Option held shows the page as on a 2560 px screen, to try it on a laptop. (#301)
+- From 1872 px wide, the Overview puts Activity and the sessions running without a ticket in a column on the right of the sheet, instead of under the rack. (#306)
+- Nothing in the Overview jumps anymore: a strip that arrives, leaves, changes place or goes behind a pile glides there, and the sheet turns from one strip to the next. (#302)
+- The sheet of the strip in hand is as tall as what it says instead of the whole rack, comes down beside a strip low in the rack, and glides to each new height: a long ticket, images, Show more. (#305)
+
+### Fixes
+
+- `localhost` stays on Stripbay when another program takes its port in IPv6: the app window and the browser no longer land on that program. (#304)
+- A ticket opened from another ticket starts at its top, instead of following the end of the previous one. (#301)
+
 ## 1.2.0
 
 The Overview becomes a strip board: what waits on you in every app sits in one rack, and you answer the strip in hand right beside it, without opening its ticket.
