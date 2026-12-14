@@ -93,7 +93,7 @@ function journalMove(home: string, move: Move): void {
 }
 
 // The programs of this user that listen on the port, on any address.
-async function listenersOn(port: number): Promise<Listener[]> {
+export async function listenersOn(port: number): Promise<Listener[]> {
   const listeners: Listener[] = [];
   for (const line of await lsof(['+c', '0', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fpc'])) {
     if (line.startsWith('p')) listeners.push({ pid: Number(line.slice(1)), command: '' });
@@ -105,7 +105,7 @@ async function listenersOn(port: number): Promise<Listener[]> {
 
 // The server of a home is the program that keeps its database open while it listens: it tells it from the server of
 // another home, and from a server too busy to answer.
-async function servesHome(pid: number, home: string): Promise<boolean> {
+export async function servesHome(pid: number, home: string): Promise<boolean> {
   const database = databaseFile(home);
   if (!existsSync(database)) return false;
   const open = await lsof(['-a', '-p', String(pid), '-Fn']);

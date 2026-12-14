@@ -6,7 +6,7 @@ import { isOnWay, pointerWay } from '../web/src/lib/pointer-way';
 import { popoverSpot } from '../web/src/lib/popover-spot';
 import { sessionPresence, ticketPresence } from '../web/src/lib/presence';
 import { springAt } from '../web/src/lib/spring';
-import { localInputValue, startTime, timeUntil } from '../web/src/lib/time';
+import { age, localInputValue, startTime, timeUntil } from '../web/src/lib/time';
 import { tooltipSpot } from '../web/src/lib/tooltip-spot';
 import { keepIndents } from '../web/src/lib/typed-text';
 import type {
@@ -39,6 +39,14 @@ import { latestDelivery, sessionToWake, workingSession } from '../web/src/ticket
 import { resumeCommand } from '../src/core/resume-rules';
 
 describe('web helpers', () => {
+  test('an age is a relative time without its "ago"', () => {
+    const at = Date.parse('2026-01-10T12:00:00Z');
+    expect(age('2026-01-10T11:48:00Z', at)).toBe('12 min');
+    expect(age('2026-01-10T09:00:00Z', at)).toBe('3 h');
+    expect(age('2026-01-07T12:00:00Z', at)).toBe('3 days');
+    expect(age('2026-01-10T11:59:50Z', at)).toBe('just now');
+  });
+
   test('the resume command quotes the directory and the session id', () => {
     const session = { ...ticketSession("x'; rm -rf ~ #", 0), cwd: '/Users/me/My Repo' };
     expect(resumeCommand(session)).toBe(`cd '/Users/me/My Repo' && claude --resume 'x'\\''; rm -rf ~ #'`);

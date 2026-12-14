@@ -37,7 +37,8 @@ STRIPBAY_PORT=7879 bun run dev:web                             # Vite with hot r
 
 `bun scripts/preview.ts <name>` does all of that for a branch to show: it seeds demo data of its own
 (`/tmp/stripbay-preview-<name>`), builds the UI and leaves a server running on a free port from 7900, whose URL it
-prints, with the page of a demo app. `--stop` stops it.
+prints, with the page of a demo app. `--stop` stops it, as a new start does first: only the servers of its own home,
+never another preview that took its port since.
 
 `scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
 `/tmp/stripbay-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI

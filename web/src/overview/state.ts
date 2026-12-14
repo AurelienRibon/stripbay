@@ -1,4 +1,5 @@
-import { reactive, ref } from 'vue';
+import { computed, ref, watch, type ComputedRef } from 'vue';
+import { stripToHold, type Strip } from './strips';
 
 // How the owner left the Overview, for as long as the app is open: back from a ticket, the page is as it was.
 
@@ -8,23 +9,26 @@ export const olderShown = ref(false);
 // Whether the tickets waiting on someone else are shown.
 export const onOthersShown = ref(false);
 
-const opened = reactive(new Set<string>()); // those the owner unfolded, or works in
-const folded = reactive(new Set<string>()); // those he folded himself
+// The key of the strip in hand.
+export const inHand = ref<string | null>(null);
+let place = 0; // where it is in the rack
 
-// The call at the top of the list (`first`) is open by itself: answered, the next one opens in its place. So a
-// call that arrives does not leave a pile of open ones behind it.
-export function isOpen(key: string, first: boolean): boolean {
-  return opened.has(key) || (first && !folded.has(key));
+// From a component's setup: the strip in hand among those of the rack, the first one until the owner picks
+// another. An empty rack forgets nothing: it may only be loading.
+export function useStripInHand(strips: () => Strip[]): ComputedRef<Strip | null> {
+  watch(
+    [strips, inHand],
+    ([rack]) => {
+      const strip = stripToHold(rack, inHand.value, place);
+      if (!strip) return;
+      inHand.value = strip.key;
+      place = rack.indexOf(strip);
+    },
+    { immediate: true },
+  );
+  return computed(() => strips().find((strip) => strip.key === inHand.value) ?? null);
 }
 
-export function toggleCall(key: string, first: boolean): void {
-  const open = isOpen(key, first);
-  (open ? opened : folded).delete(key);
-  (open ? folded : opened).add(key);
-}
-
-// The owner works in an open call: it stays open when another takes the top of the list, nothing folds under
-// his hands.
-export function keepOpen(key: string): void {
-  opened.add(key);
+export function pickStrip(strip: Strip): void {
+  inHand.value = strip.key;
 }
