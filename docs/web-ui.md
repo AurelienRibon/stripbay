@@ -17,7 +17,8 @@ what the agent wrote, the box or the buttons to answer it, then what the ticket 
 handled without opening its ticket. The first strip is in hand by itself, a click or `j` and `k` pick another, and
 Enter goes to the box of its sheet. The calls waiting for more than 3 days, and the tickets set aside as waiting on
 others, pile up behind one line each. Under the rack: the last journal entries of every app, and the Claude Code
-sessions running without a ticket.
+sessions running without a ticket. On a wide window (1872 px and more), they stand in a column on the right of the
+sheet instead.
 
 Nothing in the rack jumps: it moves as the ticket list of an app does. A strip that changes designator (an agent asks
 a question, you approve its work) flies to its new place, which opens first, then the gap it left closes. One that

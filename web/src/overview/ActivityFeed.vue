@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { requestHeadline } from '../../../src/core/request-rules';
 import type { ActivityItem } from '../../../src/core/types';
+import { useContentGlide } from '../app/motion';
 import AppDot from '../components/AppDot.vue';
 import RelTime from '../components/RelTime.vue';
 import { appsByKey } from '../composables/apps';
@@ -9,8 +10,16 @@ import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
 import { dayLabel, now } from '../lib/time';
 
-// Journal entries across apps, newest first, grouped by day.
+// Journal entries across apps, newest first, grouped by day. The feed glides to its height as entries come and go,
+// and what stands under it with it.
 const props = defineProps<{ items: ActivityItem[] }>();
+const feed = ref<HTMLElement>();
+const content = ref<HTMLElement>();
+
+useContentGlide(
+  () => feed.value,
+  () => content.value,
+);
 
 const days = computed(() => {
   const groups: { label: string; items: ActivityItem[] }[] = [];
@@ -25,29 +34,36 @@ const days = computed(() => {
 </script>
 
 <template>
-  <div class="feed">
-    <section v-for="day in days" :key="day.label" class="day">
-      <h3 class="day-label">{{ day.label }}</h3>
-      <RouterLink v-for="item in day.items" :key="item.id" :to="`/t/${item.ticketId}`" class="entry">
-        <component :is="KIND_META[item.kind].icon" :class="['kind', `tone-${KIND_META[item.kind].tone}`]" />
-        <span class="text">
-          <span class="title">
-            <span v-if="item.author === 'user'" class="you">You:</span>
-            {{ injectNonBreakingSpaces(requestHeadline(item)) }}
+  <div ref="feed">
+    <div ref="content">
+      <section v-for="day in days" :key="day.label" class="day">
+        <h3 class="day-label">{{ day.label }}</h3>
+        <RouterLink v-for="item in day.items" :key="item.id" :to="`/t/${item.ticketId}`" class="entry">
+          <component :is="KIND_META[item.kind].icon" :class="['kind', `tone-${KIND_META[item.kind].tone}`]" />
+          <span class="text">
+            <span class="title">
+              <span v-if="item.author === 'user'" class="you">You:</span>
+              {{ injectNonBreakingSpaces(requestHeadline(item)) }}
+            </span>
+            <span class="ticket">
+              <AppDot :color="appsByKey.get(item.app)?.color ?? 'transparent'" :size="6" />
+              <span class="callsign">{{ item.ticketId }}</span>
+              <span class="truncate">{{ item.ticketTitle }}</span>
+            </span>
           </span>
-          <span class="ticket">
-            <AppDot :color="appsByKey.get(item.app)?.color ?? 'transparent'" :size="6" />
-            <span class="callsign">{{ item.ticketId }}</span>
-            <span class="truncate">{{ item.ticketTitle }}</span>
-          </span>
-        </span>
-        <RelTime :at="item.createdAt" class="time" />
-      </RouterLink>
-    </section>
+          <RelTime :at="item.createdAt" class="time" />
+        </RouterLink>
+      </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
+/* The entries keep their hover background, over the sides, while the feed glides. */
+.resizing {
+  overflow: visible clip;
+}
+
 .day + .day {
   margin-top: var(--s4);
 }
@@ -96,6 +112,7 @@ const days = computed(() => {
   font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--ink);
+  text-wrap: pretty;
 }
 
 .you {
