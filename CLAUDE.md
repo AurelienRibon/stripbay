@@ -25,6 +25,19 @@ The owner's tickets live in `~/.stripbay` and his server runs on port 7878, from
   (demo data and a port of its own) prints its URL, and the page of a demo app to capture. Link it on the ticket,
   and run it with `--stop` once the pull request is merged, before the worktree goes.
 
+## Nothing jumps on screen
+
+The owner follows what happens without reading the page again: what changes moves there.
+
+- What appears, leaves or changes place is animated, and what it pushes glides. No row, block or panel pops in or
+  out, whatever the reason: his own click, an agent, the server.
+- What takes the place of something else (a panel that shows another ticket) turns into it, fast enough for the
+  keyboard.
+- Lists of tickets move with `web/src/app/glide.ts`, heights with `web/src/app/motion.ts`: use them before writing
+  another.
+- Look at it frame by frame in a browser, in WebKit too (the engine of Stripbay.app), and attach a GIF to the ticket
+  (`stripbay clip`).
+
 ## Where the documentation goes
 
 `README.md` is the page of the public: what Stripbay is for, a tour in images, how to get it. It stays short, with no

@@ -19,6 +19,13 @@ Enter goes to the box of its sheet. The calls waiting for more than 3 days, and 
 others, pile up behind one line each. Under the rack: the last journal entries of every app, and the Claude Code
 sessions running without a ticket.
 
+Nothing in the rack jumps: it moves as the ticket list of an app does. A strip that changes designator (an agent asks
+a question, you approve its work) flies to its new place, which opens first, then the gap it left closes. One that
+arrives gets its place opened, one that leaves closes its gap, one that goes behind a pile sinks into it, and a pile
+lays its strips out or takes them back. The strip in hand is let go by its sheet before it leaves, the next one takes
+the hand, and the sheet turns from one to the other: what it said goes the way the hand went along the rack, what it
+says comes in after it.
+
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `stripbay app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
 

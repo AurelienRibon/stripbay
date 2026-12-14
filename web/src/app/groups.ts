@@ -1,6 +1,7 @@
 import type { App, TicketStatus, TicketSummary } from '../../../src/core/types';
 import { STATUSES, type Tone } from '../lib/meta';
 import { awaitingMerge, ticketMergeProgress } from '../lib/prs';
+import type { Move } from './placement';
 
 // The sections of an app's ticket list: what the owner set aside as waiting on someone else at the top, in sight,
 // then what needs him (work to review, then work stuck on him), the approved work Stripbay is still merging, closed
@@ -59,6 +60,11 @@ export function inGroup(tickets: TicketSummary[], group: Group, app: App | undef
   if (group.closing) return members.sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
   const rank = (ticket: TicketSummary) => STATUSES.indexOf(ticket.status);
   return members.sort((a, b) => rank(a) - rank(b));
+}
+
+// Stripbay merged the pull requests of an approved ticket: it says so in place before it leaves.
+export function isMerge(move: Move<GroupKey>): boolean {
+  return move.from.group === 'merging' && move.to.group === 'closed';
 }
 
 // An approved ticket whose merge someone has to unblock: a red CI, a conflict, a review asking for changes.

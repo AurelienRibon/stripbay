@@ -42,13 +42,18 @@ export function useHeightGlide(el: () => HTMLElement | null | undefined, source:
     source,
     () => {
       const node = el();
-      if (!node || !from) return;
-      resizes.get(node)?.cancel();
-      const to = node.offsetHeight;
-      if (to !== from && inSight(node.getBoundingClientRect()) && !still()) resize(node, from, to, MS.open);
+      if (node) glideFrom(node, from);
     },
     { flush: 'post' },
   );
+}
+
+// The element glides from the height it had, `from`, to the one it has now.
+export function glideFrom(el: HTMLElement, from: number): void {
+  if (!from) return;
+  resizes.get(el)?.cancel();
+  const to = el.offsetHeight;
+  if (to !== from && inSight(el.getBoundingClientRect()) && !still()) resize(el, from, to, MS.open);
 }
 
 function inSight(box: DOMRect): boolean {

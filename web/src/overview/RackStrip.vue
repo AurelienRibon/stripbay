@@ -11,8 +11,9 @@ import { stripMode, stripSince, type Strip } from './strips';
 // A ticket as a strip of the rack, on one line: its id at the head, on the color of its app, why it is there as a
 // glyph, its title, and since when (the time it was closed at, for one done). In hand, it is drawn joined to the
 // sheet by the layer under the strips (liquid.ts). j and k walk the strips, and the one that takes the focus is
-// picked. A click opens it: picked, and its sheet ready to write in.
-const props = defineProps<{ strip: Strip }>();
+// picked. A click opens it: picked, and its sheet ready to write in. `flying`: drawn on its way from one place of
+// the rack to another, above it, where nothing picks it.
+const props = defineProps<{ strip: Strip; flying?: boolean }>();
 const emit = defineEmits<{ open: [] }>();
 
 const ticket = computed(() => props.strip.ticket);
@@ -30,11 +31,12 @@ function open(): void {
   <button
     type="button"
     class="strip"
-    data-nav
+    :data-nav="flying ? undefined : ''"
     :data-strip="strip.key"
+    :data-strip-id="strip.id"
     :aria-current="held"
     :aria-label="`${stripMode(strip).label}, ${ticket.id}: ${ticket.title}`"
-    :tabindex="held ? 0 : -1"
+    :tabindex="held && !flying ? 0 : -1"
     :style="{ '--app': app?.color }"
     @focus="pickStrip(strip)"
     @click="open"
@@ -59,7 +61,7 @@ function open(): void {
   grid-template-columns: 88px 30px minmax(0, 1fr) auto;
   align-items: center;
   width: 100%;
-  height: 38px;
+  height: var(--strip-height);
   padding: 0;
   border: 1px solid var(--strip-line);
   border-radius: var(--radius-sm);

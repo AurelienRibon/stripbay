@@ -1,4 +1,5 @@
-import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
+import { shrinkOut } from '../app/motion';
 
 // The join of the strip in hand to its sheet. A layer under the strips of the rack draws the strip held: picked,
 // it shoots a tab of its own height to the sheet and settles on it, quick, nothing liquid. Let go, it leaves like
@@ -6,42 +7,80 @@ import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 // sheet flattens. Time is read on a Web Animation: a capture that seeks the animations of the page films it frame
 // by frame. With reduced motion, a strip is joined or not, nothing moves.
 //
+// The join follows its strip while the rack moves (rackGlide.ts). A strip that flies is drawn above the rack, then
+// in the place it lands in: its join goes with it from one to the next, by the name they share (data-strip-id).
+// In hand, the strip flies joined to the sheet. Let go as it takes off, it finishes leaving the sheet on its way.
+// One that arrives is joined once its place has opened.
+//
 // From a component's setup: the strip of the key `held` is joined to the sheet, inside `desk`, which holds the
-// layer (data-strip-join), the strips (data-strip, their key) and the sheet (data-strip-sheet). `rack` changes
-// when the strips do: they are measured again, as they are when the desk changes size.
+// layers (data-strip-join under the strips, data-strip-air above them), the strips (data-strip, their key) and the
+// sheet (data-strip-sheet). `rack` changes when the rack draws other strips, or the same ones elsewhere: they are
+// measured again, as they are when the desk changes size, and on every frame for as long as something moves.
 export function useStripJoin(desk: Ref<HTMLElement | undefined>, held: () => string | null, rack: () => string): void {
   let join: StripJoin | null = null;
   let layer: SVGSVGElement | null = null;
+  let frame = 0;
   const sizes = new ResizeObserver(() => follow());
 
   // The layer comes and goes with the rack: a join drawn in one that is gone is made again, in place.
   function follow(): void {
     const found = desk.value?.querySelector<SVGSVGElement>('[data-strip-join]') ?? null;
+    const air = desk.value?.querySelector<SVGSVGElement>('[data-strip-air]') ?? null;
     const sheet = desk.value?.querySelector<HTMLElement>('[data-strip-sheet]') ?? null;
     const fresh = found !== layer;
     if (fresh) {
       join?.dispose();
       layer = found;
-      join = found && sheet ? stripJoin(found, sheet) : null;
+      join = found && air && sheet ? stripJoin(found, air, sheet) : null;
     }
     join?.remeasure();
+    join?.hold(stripToJoin(), fresh);
+    if (!frame && desk.value?.querySelector(MOVING)) frame = requestAnimationFrame(again);
+  }
+
+  function again(): void {
+    frame = 0;
+    follow();
+  }
+
+  // The strip held, once it is at rest in the rack or in flight: not while its place opens.
+  function stripToJoin(): HTMLElement | null {
     const key = held();
-    join?.hold(
-      key ? (desk.value?.querySelector<HTMLElement>(`[data-strip="${CSS.escape(key)}"]`) ?? null) : null,
-      fresh,
-    );
+    const strip = key ? desk.value?.querySelector<HTMLElement>(`[data-strip="${CSS.escape(key)}"]`) : null;
+    return strip && !strip.closest(OPENING) ? strip : null;
   }
 
   onMounted(() => {
     follow();
     if (desk.value) sizes.observe(desk.value);
   });
-  watch([held, rack], follow, { flush: 'post' });
+  // A tick after the page drew them: the rack places a strip that takes off once it is drawn (glide.ts).
+  watch([held, rack], () => void nextTick(follow), { flush: 'post' });
   onBeforeUnmount(() => {
+    cancelAnimationFrame(frame);
     sizes.disconnect();
     join?.dispose();
   });
 }
+
+// The leave hook of a strip's place in the rack: the strip in hand is let go by its join first, then its place
+// closes, once the strip has sprung back from the sheet.
+export function stripOut(el: Element, done: () => void): void {
+  el.setAttribute('data-leaving', '');
+  const until = performance.now() + MS.neck + SPRING_BACK_MS;
+  const joined = (): boolean => el.querySelector('[data-liquid]') !== null && performance.now() < until;
+  if (!joined()) return shrinkOut(el, done);
+  lettingGo.value++;
+  const wait = (): void => {
+    if (joined()) return void requestAnimationFrame(wait);
+    lettingGo.value--;
+    shrinkOut(el, done);
+  };
+  requestAnimationFrame(wait);
+}
+
+// How many strips are still in the rack for their join to let them go: its group is not empty yet.
+export const lettingGo = ref(0);
 
 export interface StripJoin {
   // Joins this strip to the sheet and lets go of the one held before. `still`: with no motion.
@@ -51,9 +90,9 @@ export interface StripJoin {
   dispose: () => void;
 }
 
-// `layer` lies under the strips, at the top left of what positions them. A strip drawn by it is marked
-// `data-liquid`: it shows through.
-export function stripJoin(layer: SVGSVGElement, sheet: HTMLElement): StripJoin {
+// `layer` lies under the strips and `air` above them, both at the same place: the first draws a strip of the
+// rack, the second one in flight (data-flyer). A strip drawn by them is marked `data-liquid`: it shows through.
+export function stripJoin(layer: SVGSVGElement, air: SVGSVGElement, sheet: HTMLElement): StripJoin {
   const blobs = new Map<HTMLElement, Blob>();
   const hand = layer.appendChild(svg('g')); // what the clock runs on
   let clock: Animation | null = null;
@@ -85,12 +124,26 @@ export function stripJoin(layer: SVGSVGElement, sheet: HTMLElement): StripJoin {
 
   function remeasure(): void {
     for (const blob of [...blobs.values()]) {
-      if (!blob.el.isConnected || !besideSheet()) drop(blob);
+      if (!besideSheet() || blob.el.closest(CLOSING) || (!blob.el.isConnected && !moveOn(blob))) drop(blob);
       else {
         blob.box = measure(blob.el);
         if (blob.motion.phase === 'attached') paint(blob, attached(blob.box));
       }
     }
+  }
+
+  // Its strip left the page: it goes on with the one drawn in its stead, in flight or landed. False with none.
+  function moveOn(blob: Blob): boolean {
+    const next = blob.id
+      ? layer.parentElement?.querySelector<HTMLElement>(`[data-strip-id="${CSS.escape(blob.id)}"]`)
+      : null;
+    if (!next || blobs.has(next)) return false;
+    blobs.delete(blob.el);
+    blob.el = next;
+    blobs.set(next, blob);
+    layerOf(next).appendChild(blob.group);
+    next.dataset.liquid = '';
+    return true;
   }
 
   function dispose(): void {
@@ -139,7 +192,7 @@ export function stripJoin(layer: SVGSVGElement, sheet: HTMLElement): StripJoin {
   }
 
   function addBlob(el: HTMLElement): Blob {
-    const group = layer.appendChild(svg('g'));
+    const group = layerOf(el).appendChild(svg('g'));
     group.setAttribute('class', 'blob');
     const path = (name: string): SVGPathElement => {
       const node = group.appendChild(svg('path'));
@@ -147,7 +200,8 @@ export function stripJoin(layer: SVGSVGElement, sheet: HTMLElement): StripJoin {
       return node;
     };
     const paths = { wallFill: path('wall-fill'), wallEdge: path('wall-edge'), fill: path('fill'), edge: path('edge') };
-    const blob: Blob = { el, group, paths, box: measure(el), motion: { phase: 'idle' }, at: AT_REST };
+    const id = el.dataset.stripId ?? null;
+    const blob: Blob = { el, id, group, paths, box: measure(el), motion: { phase: 'idle' }, at: AT_REST };
     el.dataset.liquid = '';
     blobs.set(el, blob);
     paint(blob, AT_REST);
@@ -161,21 +215,29 @@ export function stripJoin(layer: SVGSVGElement, sheet: HTMLElement): StripJoin {
     blobs.delete(blob.el);
   }
 
-  // The strip and the edge of the sheet, in the space of the layer, at the middle of their borders.
+  // The strip, where it stands without its lean, and the edge of the sheet, in the space of the layers, at the
+  // middle of their borders.
   function measure(el: HTMLElement): Box {
-    const top = el.offsetTop + 0.5;
-    const bot = el.offsetTop + el.offsetHeight - 0.5;
+    const origin = layer.getBoundingClientRect();
+    const strip = el.getBoundingClientRect();
+    const left = strip.left - origin.left - (parseFloat(el.style.translate) || 0);
+    const top = strip.top - origin.top + 0.5;
+    const bot = strip.bottom - origin.top - 0.5;
     const line = sheet.clientLeft;
     return {
-      xl: el.offsetLeft + 0.5,
-      xr: el.offsetLeft + el.offsetWidth - 0.5,
+      xl: left + 0.5,
+      xr: left + strip.width - 0.5,
       top,
       bot,
       yc: (top + bot) / 2,
       hh: (bot - top) / 2,
-      wall: sheet.getBoundingClientRect().left - layer.getBoundingClientRect().left + line / 2,
+      wall: sheet.getBoundingClientRect().left - origin.left + line / 2,
       line,
     };
+  }
+
+  function layerOf(el: HTMLElement): SVGSVGElement {
+    return el.closest('[data-flyer]') ? air : layer;
   }
 
   // On a narrow page the sheet goes under the rack: nothing to join.
@@ -241,6 +303,7 @@ interface Box {
 
 interface Blob {
   el: HTMLElement;
+  id: string | null; // the name its strip keeps from one place of the rack to another
   group: SVGGElement;
   paths: { wallFill: SVGPathElement; wallEdge: SVGPathElement; fill: SVGPathElement; edge: SVGPathElement };
   box: Box;
@@ -249,6 +312,10 @@ interface Blob {
 }
 
 const MS = { reach: 70, merge: 130, neck: 208, recoil: 328 };
+const SPRING_BACK_MS = 150; // its neck broken, a strip is back in the rack to the eye: one that leaves goes then
+const CLOSING = '[data-leaving].resizing'; // the place of a strip that leaves, once it shrinks: nothing is drawn of it
+const MOVING = '.resizing, [data-leaving], [data-flyer]'; // what the rack and the sheet show while they move
+const OPENING = '.resizing, .hidden'; // the place of a strip that arrives, until it is whole
 const CLOCK_MS = 600_000; // longer than any run of picks
 const CORNER = 5.5; // the corner of a strip, at the middle of its border
 const TAPER = 12; // how far inside the strip its liquid end starts

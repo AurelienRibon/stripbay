@@ -7,8 +7,8 @@ import QuickAdd from '../components/QuickAdd.vue';
 import AppRail from '../app/AppRail.vue';
 import DeleteApp from '../app/DeleteApp.vue';
 import FlightLayer from '../app/FlightLayer.vue';
-import { useGlide } from '../app/glide';
-import { GROUP_BY_KEY, GROUPS, groupOf, inGroup, isStuck } from '../app/groups';
+import { useGlide, type GlideGroup } from '../app/glide';
+import { GROUP_BY_KEY, GROUPS, groupOf, inGroup, isMerge, isStuck, type GroupKey } from '../app/groups';
 import { growIn, shrinkOut } from '../app/motion';
 import { PLACE_PARAM, PLACE_QUERY, PLACE_SCROLLER, PLACED_TICKET, placedTicketOf, withoutPlace } from '../app/place';
 import { appMoves, RAIL_QUERY } from '../app/rail';
@@ -111,14 +111,14 @@ const filtered = computed(() =>
   ),
 );
 const groups = computed(() =>
-  GROUPS.map((group) => ({ key: group.key, tickets: inGroup(filtered.value, group, app.value) })).filter(
-    (group) => group.tickets.length,
+  GROUPS.map((group) => ({ key: group.key, items: inGroup(filtered.value, group, app.value) })).filter(
+    (group) => group.items.length,
   ),
 );
 const callsByGroup = computed(
   () =>
     new Map(
-      groups.value.map((group) => [group.key, group.tickets.reduce((sum, ticket) => sum + ticket.openRequests, 0)]),
+      groups.value.map((group) => [group.key, group.items.reduce((sum, ticket) => sum + ticket.openRequests, 0)]),
     ),
 );
 const filtering = computed(() => typeFilter.value !== 'all' || textFilter.value.trim() !== '');
@@ -130,12 +130,21 @@ const stuckMerges = computed(
 // The list on screen glides to the groups above rather than jumping. It waits for the app: the Merging group
 // depends on it.
 const list = ref<HTMLElement | null>(null);
-const { scene, open, ticketOf, toggleFold, showMore } = useGlide(
+const open = ref(false); // Closed unfolded, as asked
+const {
+  scene,
+  itemOf: ticketOf,
+  showMore,
+} = useGlide(
   {
+    layout: LAYOUT,
     groups: () => (app.value && tickets.data.value ? groups.value : undefined),
     context: () => [props.appKey, typeFilter.value, textFilter.value].join('\n'),
-    foldable: () => !filtering.value,
+    // Not while filtering: Closed shows its matches.
+    unfolded: () => open.value || filtering.value,
+    words: (ticket) => `${ticket.priority}\n${ticket.title}\n${ticket.body}\n${ticket.waiting?.reason ?? ''}`,
     stuck: (ticket) => isStuck(ticket, app.value),
+    merged: isMerge,
   },
   list,
 );
@@ -148,6 +157,14 @@ function clearFilters(): void {
 
 <script lang="ts">
 const appTickets = pageData((app: string) => fetchTickets({ app }));
+
+// Folded, Closed keeps what just closed in sight for a while before taking it in.
+const LAYOUT: GlideGroup<GroupKey>[] = GROUPS.map(({ key, tone, collapsible }) => ({
+  key,
+  tone,
+  folds: collapsible,
+  lingers: collapsible,
+}));
 
 const TYPE_FILTERS: { value: TicketType | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -263,7 +280,7 @@ async function prefetch(to: RouteLocationNormalized, from: RouteLocationNormaliz
                 :open="open"
                 :note="group.key === 'merging' && stuckMerges ? `${stuckMerges} stuck` : undefined"
                 :calls="callsByGroup.get(group.key)"
-                @toggle="toggleFold"
+                @toggle="open = !open"
                 @more="showMore(group.key)"
               />
             </TransitionGroup>

@@ -2,8 +2,8 @@
 import { ref, watch } from 'vue';
 
 // A count that rolls: the old number leaves upward and the new one comes from below, the other way round
-// when it drops. Zero shows nothing.
-const props = defineProps<{ value: number }>();
+// when it drops. Zero shows nothing, unless `zero` asks for it.
+const props = defineProps<{ value: number; zero?: boolean }>();
 
 const rising = ref(true);
 watch(
@@ -15,7 +15,7 @@ watch(
 <template>
   <span class="rolling num">
     <Transition :name="rising ? 'rise' : 'fall'">
-      <span :key="value">{{ value || '' }}</span>
+      <span :key="value">{{ value || zero ? value : '' }}</span>
     </Transition>
   </span>
 </template>
