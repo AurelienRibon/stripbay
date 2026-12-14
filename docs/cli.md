@@ -50,7 +50,8 @@ the first free port from 7880 for that run and writes it in the `port` file of t
 the links they print find the server there. It is back on 7878 at the first start that finds it free. Nothing is lost
 with the port: the theme and the other choices of the pages are settings of the server (`.env`), not of the browser.
 Settings names the program that has 7878. A port asked for (`--port`, `$STRIPBAY_PORT`) is that one or none: the
-server refuses to start while another program listens on it.
+server refuses to start while another program listens on it. Once started, the server holds its port on 127.0.0.1 and
+on [::1], where `localhost` goes first: a program started after it cannot answer `http://localhost:7878` in its place.
 
 ```
  no port asked ──▶ its server runs  ──▶ the port it is on

@@ -84,7 +84,7 @@ export function guarded<P extends string>(
 // Browsers let any site reach localhost: only accept our own Host (no DNS rebinding) and, for writes,
 // no foreign Origin (no cross-site requests).
 export function rejectForeign(req: Request, port: number | undefined): Response | null {
-  const hosts = [`localhost:${port}`, `127.0.0.1:${port}`];
+  const hosts = [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`];
   if (!hosts.includes(req.headers.get('host') ?? '')) return json({ error: 'Forbidden host' }, 403);
   const origin = req.headers.get('origin');
   if (MUTATIONS.has(req.method) && origin !== null && !hosts.some((host) => origin === `http://${host}`)) {
