@@ -203,7 +203,13 @@ export function useGlide<K extends string, T extends { id: string }>(
 
   // One wave of changes: places open where rows land (and new sections), rows fly there, the gaps they left
   // close (and emptied sections). With no row to fly, the gaps of the rows gone close at once.
-  async function wave(s: Scene<K>, moves: Move<K>[], enters: Diff<K>['enters'], exits: Diff<K>['exits'], target: Target<K>) {
+  async function wave(
+    s: Scene<K>,
+    moves: Move<K>[],
+    enters: Diff<K>['enters'],
+    exits: Diff<K>['exits'],
+    target: Target<K>,
+  ) {
     if (!moves.length && !enters.length && !exits.length) return;
     const flights = moves.map((move) => takeOff(s, move, target));
     const arrivals = enters.map((enter) => arrive(s, enter.id, enter.to, target));
@@ -336,7 +342,12 @@ export function useGlide<K extends string, T extends { id: string }>(
     fadeTint(slot, MS.hold);
   }
 
-  async function closeGaps(s: Scene<K>, flights: Flight<K>[], exits: Diff<K>['exits'], target: Target<K>): Promise<void> {
+  async function closeGaps(
+    s: Scene<K>,
+    flights: Flight<K>[],
+    exits: Diff<K>['exits'],
+    target: Target<K>,
+  ): Promise<void> {
     if (!alive(s)) return;
     for (const flight of flights) {
       const group = groupOfScene(s, flight.from.group);

@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import { shrinkOut } from '../app/motion';
 
 // The join of the strip in hand to its sheet. A layer under the strips of the rack draws the strip held: picked,
@@ -54,7 +54,8 @@ export function useStripJoin(desk: Ref<HTMLElement | undefined>, held: () => str
     follow();
     if (desk.value) sizes.observe(desk.value);
   });
-  watch([held, rack], follow, { flush: 'post' });
+  // A tick after the page drew them: the rack places a strip that takes off once it is drawn (glide.ts).
+  watch([held, rack], () => void nextTick(follow), { flush: 'post' });
   onBeforeUnmount(() => {
     cancelAnimationFrame(frame);
     sizes.disconnect();
@@ -62,10 +63,11 @@ export function useStripJoin(desk: Ref<HTMLElement | undefined>, held: () => str
   });
 }
 
-// The leave hook of a strip's place in the rack: the strip is let go by its join first, then its place closes.
+// The leave hook of a strip's place in the rack: the strip in hand is let go by its join first, then its place
+// closes, once the strip has sprung back from the sheet.
 export function stripOut(el: Element, done: () => void): void {
   el.setAttribute('data-leaving', '');
-  const until = performance.now() + MS.neck + MS.recoil + LET_GO_SLACK_MS;
+  const until = performance.now() + MS.neck + SPRING_BACK_MS;
   const wait = (): void => {
     if (el.querySelector('[data-liquid]') && performance.now() < until) requestAnimationFrame(wait);
     else shrinkOut(el, done);
@@ -115,7 +117,7 @@ export function stripJoin(layer: SVGSVGElement, air: SVGSVGElement, sheet: HTMLE
 
   function remeasure(): void {
     for (const blob of [...blobs.values()]) {
-      if (!besideSheet() || (!blob.el.isConnected && !moveOn(blob))) drop(blob);
+      if (!besideSheet() || blob.el.closest(CLOSING) || (!blob.el.isConnected && !moveOn(blob))) drop(blob);
       else {
         blob.box = measure(blob.el);
         if (blob.motion.phase === 'attached') paint(blob, attached(blob.box));
@@ -125,7 +127,9 @@ export function stripJoin(layer: SVGSVGElement, air: SVGSVGElement, sheet: HTMLE
 
   // Its strip left the page: it goes on with the one drawn in its stead, in flight or landed. False with none.
   function moveOn(blob: Blob): boolean {
-    const next = blob.id ? layer.parentElement?.querySelector<HTMLElement>(`[data-strip-id="${CSS.escape(blob.id)}"]`) : null;
+    const next = blob.id
+      ? layer.parentElement?.querySelector<HTMLElement>(`[data-strip-id="${CSS.escape(blob.id)}"]`)
+      : null;
     if (!next || blobs.has(next)) return false;
     blobs.delete(blob.el);
     blob.el = next;
@@ -301,7 +305,8 @@ interface Blob {
 }
 
 const MS = { reach: 70, merge: 130, neck: 208, recoil: 328 };
-const LET_GO_SLACK_MS = 150; // a strip leaving waits this much longer for its join to let go, then leaves anyway
+const SPRING_BACK_MS = 150; // its neck broken, a strip is back in the rack to the eye: one that leaves goes then
+const CLOSING = '[data-leaving].resizing'; // the place of a strip that leaves, once it shrinks: nothing is drawn of it
 const MOVING = '.resizing, [data-leaving], [data-flyer]'; // what the rack and the sheet show while they move
 const OPENING = '.resizing, .hidden'; // the place of a strip that arrives, until it is whole
 const CLOCK_MS = 600_000; // longer than any run of picks

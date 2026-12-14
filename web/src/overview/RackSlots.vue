@@ -77,8 +77,8 @@ const slots = computed(() => (props.group?.slots ?? []).map((slot) => ({ slot, s
 }
 
 .pad > .seat {
-  border: 1.5px dashed color-mix(in srgb, var(--tone) 55%, transparent);
-  background: color-mix(in srgb, var(--tone) 9%, transparent);
+  border: 1.5px dashed color-mix(in oklab, var(--tone) 60%, var(--strip));
+  background: color-mix(in oklab, var(--tone) 13%, var(--strip));
 }
 
 .trail > .seat {

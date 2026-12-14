@@ -36,7 +36,9 @@ export function useRackGlide(rack: () => Rack | null, root: Ref<HTMLElement | nu
       layout: LAYOUT,
       groups: () => {
         const strips = rack();
-        return strips ? LAYOUT.map(({ key }) => ({ key, items: strips[key] })).filter((group) => group.items.length) : undefined;
+        return strips
+          ? LAYOUT.map(({ key }) => ({ key, items: strips[key] })).filter((group) => group.items.length)
+          : undefined;
       },
       context: () => '',
       unfolded: (key) => (key === 'older' ? olderShown.value : onOthersShown.value),

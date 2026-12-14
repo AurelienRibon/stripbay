@@ -49,10 +49,7 @@ function beatClass(name: string, beat: Beat | null): string[] {
       data-head
       @click="toggle"
     >
-      <span
-        :class="['halo', group.aim && ['aim', `tone-${group.aim}`], ...beatClass('glow', group.glow)]"
-        data-pill
-      />
+      <span :class="['halo', group.aim && ['aim', `tone-${group.aim}`], ...beatClass('glow', group.glow)]" data-pill />
       <ChevronRight v-if="foldable" :class="['chevron', { open }]" />
       <span :class="['icon', ...beatClass('ping', group.ping)]">
         <GitMerge v-if="meta.icon === 'merging'" class="merging tone-violet" />

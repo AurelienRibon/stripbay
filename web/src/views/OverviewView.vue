@@ -56,9 +56,7 @@ const rack = computed<Rack>(() => {
     onOthers: strips('waiting', tickets.data.value?.onOthers).sort((a, b) =>
       stripSince(a).localeCompare(stripSince(b)),
     ),
-    working: strips('working', tickets.data.value?.working).sort((a, b) =>
-      stripSince(b).localeCompare(stripSince(a)),
-    ),
+    working: strips('working', tickets.data.value?.working).sort((a, b) => stripSince(b).localeCompare(stripSince(a))),
     done: strips('done', tickets.data.value?.done),
   };
 });
