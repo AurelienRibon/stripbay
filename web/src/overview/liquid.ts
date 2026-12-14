@@ -15,7 +15,8 @@ import { shrinkOut } from '../app/motion';
 // From a component's setup: the strip of the key `held` is joined to the sheet, inside `desk`, which holds the
 // layers (data-strip-join under the strips, data-strip-air above them), the strips (data-strip, their key) and the
 // sheet (data-strip-sheet). `rack` changes when the rack draws other strips, or the same ones elsewhere: they are
-// measured again, as they are when the desk changes size, and on every frame for as long as something moves.
+// measured again, as they are when the rack changes size (the edge of the sheet goes with its width), and on every
+// frame for as long as something moves.
 export function useStripJoin(desk: Ref<HTMLElement | undefined>, held: () => string | null, rack: () => string): void {
   let join: StripJoin | null = null;
   let layer: SVGSVGElement | null = null;
@@ -32,6 +33,8 @@ export function useStripJoin(desk: Ref<HTMLElement | undefined>, held: () => str
       join?.dispose();
       layer = found;
       join = found && air && sheet ? stripJoin(found, air, sheet) : null;
+      sizes.disconnect();
+      if (found) sizes.observe(found); // as large as the rack
     }
     join?.remeasure();
     join?.hold(stripToJoin(), fresh);
@@ -50,10 +53,7 @@ export function useStripJoin(desk: Ref<HTMLElement | undefined>, held: () => str
     return strip && !strip.closest(OPENING) ? strip : null;
   }
 
-  onMounted(() => {
-    follow();
-    if (desk.value) sizes.observe(desk.value);
-  });
+  onMounted(follow);
   // A tick after the page drew them: the rack places a strip that takes off once it is drawn (glide.ts).
   watch([held, rack], () => void nextTick(follow), { flush: 'post' });
   onBeforeUnmount(() => {
@@ -314,8 +314,8 @@ interface Blob {
 const MS = { reach: 70, merge: 130, neck: 208, recoil: 328 };
 const SPRING_BACK_MS = 150; // its neck broken, a strip is back in the rack to the eye: one that leaves goes then
 const CLOSING = '[data-leaving].resizing'; // the place of a strip that leaves, once it shrinks: nothing is drawn of it
-const MOVING = '.resizing, [data-leaving], [data-flyer]'; // what the rack and the sheet show while they move
-const OPENING = '.resizing, .hidden'; // the place of a strip that arrives, until it is whole
+export const MOVING = '.resizing, [data-leaving], [data-flyer]'; // what the rack and the sheet show while they move
+export const OPENING = '.resizing, .hidden'; // the place of a strip that arrives, until it is whole
 const CLOCK_MS = 600_000; // longer than any run of picks
 const CORNER = 5.5; // the corner of a strip, at the middle of its border
 const TAPER = 12; // how far inside the strip its liquid end starts
