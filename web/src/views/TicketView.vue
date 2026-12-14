@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ArrowLeft } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { ArrowLeft, ArrowUpRight, X } from 'lucide-vue-next';
+import { computed, inject, ref, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationNormalized } from 'vue-router';
 import type { Artifact, TicketPatch } from '../../../src/core/types';
+import { PLACE_COLUMNS_QUERY, PLACE_SCROLLER } from '../app/place';
 import AppDot from '../components/AppDot.vue';
 import EntryComposer from '../components/EntryComposer.vue';
 import PriorityMenu from '../components/PriorityMenu.vue';
@@ -14,13 +15,13 @@ import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
 import { useOverlay } from '../composables/overlay';
 import { useLeaveTicket } from '../composables/leave';
+import { useMediaQuery } from '../composables/mediaQuery';
 import { holdPage } from '../composables/pageReady';
 import { useLanded } from '../composables/pageTransition';
 import { isVisible, visibleAppOfTicketId } from '../composables/privacy';
-import { pageData } from '../composables/resource';
 import { usePageTitle } from '../composables/title';
 import { attempt } from '../composables/toast';
-import { addEntry, fetchTicket, updateTicket } from '../lib/api';
+import { addEntry, updateTicket } from '../lib/api';
 import { commentEntry } from '../lib/entry';
 import PinToggle from '../pins/PinToggle.vue';
 import { provideAgentTicker } from '../ticket/agentTicker';
@@ -39,13 +40,21 @@ import RequestBanner from '../ticket/RequestBanner.vue';
 import { TICKET_HEADER_ID } from '../ticket/revealEvent';
 import StatusBanner from '../ticket/StatusBanner.vue';
 import TagEditor from '../ticket/TagEditor.vue';
+import { ticketData } from '../ticket/ticketData';
 import TicketTimeline from '../ticket/TicketTimeline.vue';
 
+// The page of a ticket. Beside the list of its app (app/place.ts), it is the same ticket in the place the list
+// gives it: scrolled by the place, with the way out of it and to its own page in its header.
 const props = defineProps<{ ticketId: string }>();
 
 const COMMENT = 'Comment'; // the label of the comment box, which keeps its draft under it (EntryComposer)
 
 defineOptions({ beforeRouteEnter: prefetch, beforeRouteUpdate: prefetch });
+
+const scroller = inject(PLACE_SCROLLER, null);
+const placed = scroller !== null;
+// One column, the context panel between the banner and the content: in a narrow window, or a narrow place.
+const narrow = useMediaQuery(placed ? `not ${PLACE_COLUMNS_QUERY}` : '(max-width: 1180px)');
 
 const detail = ticketData.use(() => props.ticketId);
 // A ticket of a hidden private app reads as missing, once the apps tell which ones are private.
@@ -65,12 +74,14 @@ const leave = useLeaveTicket();
 watch(
   () => detail.data.value?.id,
   (id) => {
-    if (id && id !== props.ticketId.toUpperCase())
+    if (id && id !== props.ticketId.toUpperCase() && !placed)
       void router.replace({ name: 'ticket', params: { ticketId: id }, query: route.query, hash: route.hash });
   },
   { immediate: true },
 );
-usePageTitle(() => (ticket.value ? `${ticket.value.id} ${ticket.value.title}` : props.ticketId.toUpperCase()));
+// In the place, the title of the tab stays the one of the list.
+if (!placed)
+  usePageTitle(() => (ticket.value ? `${ticket.value.id} ${ticket.value.title}` : props.ticketId.toUpperCase()));
 
 // Overlays are query parameters (?media=<artifact id>, ?report=<artifact id>): deep-linkable.
 const mediaOverlay = useOverlay('media');
@@ -91,10 +102,14 @@ const commentDraft = useDraft(() => ticket.value?.id ?? props.ticketId, COMMENT)
 // control of its own: another ticket opened from this one starts at its top, whatever this one followed.
 const latest = ref<InstanceType<typeof LatestControl>>();
 // What the agent at work does now, at the bottom of the timeline and in its card, which takes the owner down there.
-provideAgentTicker(
-  () => ticket.value,
-  () => latest.value?.goToEnd(),
-);
+provideAgentTicker(() => ticket.value, goToEnd);
+
+// Down to the latest entries and the comment box: the page follows from there, the place only goes there.
+function goToEnd(): void {
+  const place = scroller?.value;
+  if (place) place.scrollTo({ top: place.scrollHeight, behavior: 'instant' });
+  else latest.value?.goToEnd();
+}
 
 async function retry(): Promise<void> {
   retrying.value = true;
@@ -126,15 +141,13 @@ function openArtifact(artifact: Artifact): void {
 </script>
 
 <script lang="ts">
-const ticketData = pageData(fetchTicket);
-
 function prefetch(to: RouteLocationNormalized): Promise<void> {
   return ticketData.prefetch(String(to.params.ticketId));
 }
 </script>
 
 <template>
-  <div class="page">
+  <div :class="['page', { stacked: narrow }]">
     <StateMessage v-if="missing" :title="`${ticketId.toUpperCase()} not found`" class="missing">
       It was deleted, or never existed.
       <RouterLink v-if="missingApp" :to="`/a/${missingApp.key}`" class="btn btn-sm"
@@ -173,22 +186,29 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
         <header :id="TICKET_HEADER_ID" class="header">
           <nav class="crumbs" aria-label="Breadcrumb">
             <button type="button" class="btn btn-sm back" aria-keyshortcuts="Escape Backspace" @click="leave">
-              <ArrowLeft />
-              Back
+              <X v-if="placed" />
+              <ArrowLeft v-else />
+              {{ placed ? 'Close' : 'Back' }}
               <span class="keys">
                 <kbd>Esc</kbd>
                 <kbd aria-label="Delete">⌫</kbd>
               </span>
             </button>
-            <RouterLink v-if="app" :to="`/a/${app.key}`" class="crumb">
-              <AppDot :color="app.color" />
-              {{ app.name }}
-            </RouterLink>
-            <span class="sep">/</span>
+            <template v-if="app && !placed">
+              <RouterLink :to="`/a/${app.key}`" class="crumb">
+                <AppDot :color="app.color" />
+                {{ app.name }}
+              </RouterLink>
+              <span class="sep">/</span>
+            </template>
             <CopyableId :id="ticket.id" />
-            <LatestControl ref="latest" :key="ticket.id" :whole="landed" class="to-end" />
+            <RouterLink v-if="placed" :to="`/t/${ticket.id}`" class="btn btn-sm btn-ghost to-end own-page">
+              Open ticket
+              <ArrowUpRight />
+            </RouterLink>
+            <LatestControl v-else ref="latest" :key="ticket.id" :whole="landed" class="to-end" />
           </nav>
-          <InlineTitle :title="ticket.title" :save="(title) => save({ title })" />
+          <InlineTitle :title="ticket.title" :save="(title) => save({ title })" :still="placed" />
           <div class="fields">
             <StatusMenu :status="ticket.status" labelled @select="save({ status: $event })" />
             <TypeMenu :type="ticket.type" labelled @select="save({ type: $event })" />
@@ -227,7 +247,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
                 placeholder="Comment for the agents on this ticket. They read it before resuming."
                 :agent-of="ticket"
                 class="composer"
-                @done="latest?.goToEnd()"
+                @done="goToEnd"
               />
             </section>
           </Transition>
@@ -473,30 +493,36 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   width: fit-content;
 }
 
-@media (max-width: 1180px) {
-  /* One column, the context panel between the banner and the content: a flex column keeps the header sticky. */
-  .page {
-    display: flex;
-    flex-direction: column;
-  }
+/* One column, the context panel between the banner and the content: a flex column keeps the header sticky. */
+.stacked {
+  display: flex;
+  flex-direction: column;
+}
 
-  .main {
-    display: contents;
-    anchor-name: none;
-  }
+.stacked .main {
+  display: contents;
+  anchor-name: none;
+}
 
-  .content {
-    order: 1;
-  }
+.stacked .content {
+  order: 1;
+}
 
-  .side {
-    align-self: stretch;
-    position: static;
-    max-width: none;
-    padding: var(--s4) 0 var(--s5);
-    margin-bottom: var(--s6);
-    border-block: 1px solid var(--line);
-  }
+.stacked .side {
+  align-self: stretch;
+  position: static;
+  max-width: none;
+  padding: var(--s4) 0 var(--s5);
+  margin-bottom: var(--s6);
+  border-block: 1px solid var(--line);
+}
+
+.own-page {
+  color: var(--ink-3);
+}
+
+.own-page:hover {
+  color: var(--ink);
 }
 
 @media (max-width: 1000px) {

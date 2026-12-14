@@ -10,7 +10,7 @@ import StateMessage from './components/StateMessage.vue';
 import ToastStack from './components/ToastStack.vue';
 import TooltipLayer from './components/TooltipLayer.vue';
 import { apps } from './composables/apps';
-import { useLeaveTicket } from './composables/leave';
+import { ticketOpen, useLeaveTicket } from './composables/leave';
 import { useNewTicket } from './composables/newTicket';
 import { visibleAppOfTicketId } from './composables/privacy';
 import { useShortcuts } from './composables/shortcuts';
@@ -44,7 +44,7 @@ function currentAppKey(): string | null {
 
 // Leaves the open ticket. Says whether there was one.
 function back(): boolean {
-  if (route.name !== 'ticket') return false;
+  if (!ticketOpen(route)) return false;
   void leaveTicket();
   return true;
 }

@@ -46,6 +46,12 @@ agent), the start of what you wrote with it (whole on hover), and where the tick
 agents and Stripbay do is left out, as are the creation of a ticket and its tags. A ticket you delete stays there by
 its name, the only thing kept of it.
 
+On a wider one (2152 px and more), a ticket picked in the list opens on its right, where that column stood, and the
+list stays as it is, to pick the next one from: a click on a row, or `j` `k` and Enter. It is the whole ticket,
+scrolling on its own, on two columns from 2532 px. `Esc` or Close takes it away, Open ticket goes to its page, and a
+click with Cmd still opens that page in a tab. The address names it (`/a/storm?ticket=STORM-3`). In a narrower
+window nothing changes: a ticket opens as its page.
+
 Tickets are created with the quick add bar, on an app's page or in a popup from anywhere (`c`, or New ticket in
 the sidebar, and `d` or Dictate ticket to open it recording). It takes a few words typed in a hurry: the ticket is
 created at once, then Claude Sonnet turns them into a short title and a description, a moment later and only if the ticket was not edited meanwhile. What
