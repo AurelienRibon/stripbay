@@ -2,9 +2,9 @@ import { onBeforeUnmount, onMounted, watch, type WatchSource } from 'vue';
 import { MS } from './glide';
 
 // Transition hooks of the page of an app: a section or a row grows in from nothing and shrinks out to nothing, a
-// block glides to its new height or its new place, so what is below glides rather than jumps. An element on its way out is marked:
-// flights do not aim at it. Out of sight, nothing animates: unfolding a long Closed only moves what can be seen.
-// With reduced motion, everything cuts.
+// block glides to its new height or its new place, so what is below glides rather than jumps. An element on its way
+// out is marked: flights do not aim at it. Out of sight, nothing animates: unfolding a long Closed only moves what
+// can be seen. With reduced motion, everything cuts.
 
 const EASE = 'cubic-bezier(0.45, 0, 0.2, 1)';
 // A landing takes its time, the eye has nothing else to follow. Its animations in AppRail.vue keep to these, in ms.

@@ -51,8 +51,8 @@ export function useStripJoin(desk: Ref<HTMLElement | undefined>, held: () => str
   function stripToJoin(): HTMLElement | null {
     const key = held();
     const strip = key ? desk.value?.querySelector<HTMLElement>(`[data-strip="${CSS.escape(key)}"]`) : null;
-    const sheet = desk.value?.querySelector<HTMLElement>('[data-strip-sheet]');
     if (!strip || strip.closest(OPENING)) return null;
+    const sheet = desk.value?.querySelector<HTMLElement>('[data-strip-sheet]');
     return 'liquid' in strip.dataset || !sheet || !sheetComing(sheet, strip) ? strip : null;
   }
 
@@ -328,7 +328,8 @@ const MS = { reach: 70, merge: 130, neck: 208, recoil: 328 };
 const SPRING_BACK_MS = 150; // its neck broken, a strip is back in the rack to the eye: one that leaves goes then
 const CLOSING = '[data-leaving].resizing'; // the place of a strip that leaves, once it shrinks: nothing is drawn of it
 const SLIDING = '.sliding'; // the sheet on its way along the rack
-export const MOVING = `.resizing, ${SLIDING}, [data-leaving], [data-flyer]`; // what the rack and the sheet show while they move
+// What the rack and the sheet show while they move.
+export const MOVING = `.resizing, ${SLIDING}, [data-leaving], [data-flyer]`;
 export const OPENING = '.resizing, .hidden'; // the place of a strip that arrives, until it is whole
 const CLOCK_MS = 600_000; // longer than any run of picks
 const CORNER = 5.5; // the corner of a strip, at the middle of its border
