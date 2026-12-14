@@ -72,13 +72,22 @@ export function glideFrom(el: HTMLElement, from: number): number {
   return to;
 }
 
-// The element glides from where its top stood, `top` (in the window), to where it stands now. Moved again on the
-// way, it starts over from where it is: read `top` before moving it.
+// The element glides from where its top stood, `top` (in the window), to where it stands now, marked `sliding` on
+// the way. Moved again on the way, it starts over from where it is: read `top` before moving it.
 export function slideFrom(el: HTMLElement, top: number): void {
   slides.get(el)?.cancel();
   const by = top - el.getBoundingClientRect().top;
   if (Math.abs(by) < 0.5 || still()) return;
-  slides.set(el, el.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: MS.open, easing: EASE }));
+  el.classList.add('sliding');
+  const animation = el.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: MS.open, easing: EASE });
+  slides.set(el, animation);
+  void animation.finished
+    .catch(() => undefined)
+    .then(() => {
+      if (slides.get(el) !== animation) return;
+      slides.delete(el);
+      el.classList.remove('sliding');
+    });
 }
 
 function inSight(box: DOMRect): boolean {

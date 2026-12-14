@@ -15,13 +15,32 @@ export function useSheetBeside(
   rack: () => string,
 ): void {
   let drop = 0; // how far under the top of the desk the sheet stands
+  let tall = 0; // how tall the sheet is once glided to what it says, as last measured
   let frame = 0;
-  const said = new ResizeObserver(() => place(true)); // what the sheet says, which a narrow page also wraps again
+  const said = new ResizeObserver(() => settle(true)); // what the sheet says, which a narrow page also wraps again
 
-  // `glide`: it goes there from where it stands. Otherwise at once, along with the strip the rack moves.
-  function place(glide: boolean): void {
+  // What the sheet says changed, or the strip it says it for: it is measured again, and goes to its new place,
+  // gliding from where it stands or at once.
+  function settle(glide: boolean): void {
     const sheet = sheetIn(desk.value);
     if (!sheet) return;
+    tall = restingHeight(sheet);
+    place(sheet, glide);
+  }
+
+  // The rack moved: the sheet moves at once along with the strip, as tall as it was measured. What it says may
+  // have changed already, its observer settles that after.
+  function follow(): void {
+    const sheet = sheetIn(desk.value);
+    if (sheet) place(sheet, false);
+  }
+
+  function again(): void {
+    frame = 0;
+    follow();
+  }
+
+  function place(sheet: HTMLElement, glide: boolean): void {
     const to = dropBeside(sheet);
     if (to !== null && to !== drop) {
       const top = sheet.getBoundingClientRect().top;
@@ -30,11 +49,6 @@ export function useSheetBeside(
       if (glide) slideFrom(sheet, top);
     }
     if (!frame && desk.value?.querySelector(MOVING)) frame = requestAnimationFrame(again);
-  }
-
-  function again(): void {
-    frame = 0;
-    place(false);
   }
 
   // Where the sheet reaches the strip held, from the top of the desk. Null while that strip has no place to
@@ -46,7 +60,7 @@ export function useSheetBeside(
     if (!box) return null;
     if (sheet.getBoundingClientRect().left < box.right) return 0; // a narrow page: the sheet is under the rack
     const below = box.bottom + REACH - desk.value.getBoundingClientRect().top;
-    return Math.max(0, Math.round(below - restingHeight(sheet)));
+    return Math.max(0, Math.round(below - tall));
   }
 
   // The desk comes and goes with the apps shown: what is watched goes with it, and the sheet is first placed at once.
@@ -57,14 +71,14 @@ export function useSheetBeside(
       drop = 0;
       const content = sheetIn(el)?.querySelector('[data-strip-said]');
       if (!content) return;
-      place(false);
+      settle(false);
       said.observe(content);
     },
     { flush: 'post', immediate: true },
   );
   // A tick after the page drew them, as the join does: the strip held is in its place.
-  watch(held, () => void nextTick(() => place(true)), { flush: 'post' });
-  watch(rack, () => void nextTick(() => place(false)), { flush: 'post' });
+  watch(held, () => void nextTick(() => settle(true)), { flush: 'post' });
+  watch(rack, () => void nextTick(follow), { flush: 'post' });
   onBeforeUnmount(() => {
     cancelAnimationFrame(frame);
     said.disconnect();

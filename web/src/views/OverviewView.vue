@@ -75,12 +75,13 @@ const { scene, itemOf: stripOf } = useRackGlide(
   () => (tickets.data.value ? rack.value : null),
   computed<HTMLElement | null>(() => bay.value?.$el ?? null),
 );
-useStripJoin(
+// The sheet first: a strip it slides to waits for it to be there before joining it.
+useSheetBeside(
   desk,
   () => inHand.value?.key ?? null,
   () => sceneShape(scene.value),
 );
-useSheetBeside(
+useStripJoin(
   desk,
   () => inHand.value?.key ?? null,
   () => sceneShape(scene.value),

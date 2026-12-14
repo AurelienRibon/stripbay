@@ -46,11 +46,14 @@ export function useStripJoin(desk: Ref<HTMLElement | undefined>, held: () => str
     follow();
   }
 
-  // The strip held, once it is at rest in the rack or in flight: not while its place opens.
+  // The strip held, once it is at rest in the rack or in flight: not while its place opens, nor while the sheet
+  // comes along the rack to it, unless it holds to the sheet already.
   function stripToJoin(): HTMLElement | null {
     const key = held();
     const strip = key ? desk.value?.querySelector<HTMLElement>(`[data-strip="${CSS.escape(key)}"]`) : null;
-    return strip && !strip.closest(OPENING) ? strip : null;
+    const sheet = desk.value?.querySelector<HTMLElement>('[data-strip-sheet]');
+    if (!strip || strip.closest(OPENING)) return null;
+    return 'liquid' in strip.dataset || !sheet || !sheetComing(sheet, strip) ? strip : null;
   }
 
   onMounted(follow);
@@ -61,6 +64,16 @@ export function useStripJoin(desk: Ref<HTMLElement | undefined>, held: () => str
     sizes.disconnect();
     join?.dispose();
   });
+}
+
+// The sheet slides along the rack to the strip (sheetBeside.ts) and does not reach it yet: where they would join, its
+// edge is not there, or rounds into a corner.
+function sheetComing(sheet: HTMLElement, strip: HTMLElement): boolean {
+  if (!sheet.matches(SLIDING)) return false;
+  const edge = sheet.getBoundingClientRect();
+  const box = strip.getBoundingClientRect();
+  const margin = SHEET_CORNER + FLARE;
+  return box.top - margin < edge.top || box.bottom + margin > edge.bottom;
 }
 
 // The leave hook of a strip's place in the rack: the strip in hand is let go by its join first, then its place
@@ -314,13 +327,15 @@ interface Blob {
 const MS = { reach: 70, merge: 130, neck: 208, recoil: 328 };
 const SPRING_BACK_MS = 150; // its neck broken, a strip is back in the rack to the eye: one that leaves goes then
 const CLOSING = '[data-leaving].resizing'; // the place of a strip that leaves, once it shrinks: nothing is drawn of it
-export const MOVING = '.resizing, [data-leaving], [data-flyer]'; // what the rack and the sheet show while they move
+const SLIDING = '.sliding'; // the sheet on its way along the rack
+export const MOVING = `.resizing, ${SLIDING}, [data-leaving], [data-flyer]`; // what the rack and the sheet show while they move
 export const OPENING = '.resizing, .hidden'; // the place of a strip that arrives, until it is whole
 const CLOCK_MS = 600_000; // longer than any run of picks
 const CORNER = 5.5; // the corner of a strip, at the middle of its border
 const TAPER = 12; // how far inside the strip its liquid end starts
 const PULL = 5; // how far the strip held leans to the sheet
 const FLARE = 4; // the meniscus where the join meets the sheet
+const SHEET_CORNER = 11; // the round of the corners of the sheet
 const PINCH = 0.6; // where the neck breaks, from the strip to the sheet
 const AT_REST: Nose = { bridge: false, dx: 0, L: 0, B: 0, s: 0, p: 0, bh: 8, mix: 0 };
 
