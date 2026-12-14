@@ -3,6 +3,7 @@ import { DEFAULT_PORT, movedPort, setHomePort } from '../core/config';
 import { databaseFile, openStore } from '../core/db';
 import { StripbayError } from '../core/errors';
 import { recordJournal } from '../core/stripbay-journal';
+import { loopbackAddresses } from './loopback';
 
 // Which port a server listens on, and what happens when another program has it.
 //
@@ -13,8 +14,8 @@ import { recordJournal } from '../core/stripbay-journal';
 // The port of a start says nothing of the next one: the pages keep nothing per port. A server off 7878 writes its
 // port in the home, where the CLI and the app find it.
 //
-// Another program takes a port by listening on it on any address: one on [::1]:7878 or *:7878 leaves 127.0.0.1:7878
-// free to bind, and still answers http://localhost:7878 in the place of Stripbay.
+// Another program takes a port by listening on it on any address, the wildcard *:7878 too, which the server could bind
+// beside it: the port stays that program's. The server holds both loopback addresses once started (./loopback.ts).
 
 // 7878, then the ports a server takes when it is not free. 7879 is left to the demo, 7900 and above to the previews.
 export const STRIPBAY_PORTS: Ports = [DEFAULT_PORT, ...Array.from({ length: 20 }, (_, index) => 7880 + index)];
@@ -112,14 +113,16 @@ export async function servesHome(pid: number, home: string): Promise<boolean> {
   return open.includes(`n${realpathSync(database)}`);
 }
 
-// Bound by a program lsof does not show.
+// Bound by a program lsof does not show, on one of the addresses the server listens on.
 function canListen(port: number): boolean {
-  try {
-    Bun.listen({ hostname: '127.0.0.1', port, socket: { data() {} } }).stop(true);
-    return true;
-  } catch {
-    return false;
-  }
+  return loopbackAddresses().every((hostname) => {
+    try {
+      Bun.listen({ hostname, port, socket: { data() {} } }).stop(true);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 // The lines lsof prints, in its format for programs (-F). None when it finds nothing, or does not run.

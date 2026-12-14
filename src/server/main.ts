@@ -49,6 +49,7 @@ import { artifactRoutes, serveStatic } from './files';
 import { hookRoutes } from './hooks';
 import { errorResponse, type ServerContext } from './http';
 import { watchListeners } from './listeners';
+import { serveOnLoopback } from './loopback';
 import { journaledNotifier, notifyHandovers, systemNotifier, type Notifier } from './notify';
 import { takeOwnerShellEnv } from './owner-shell';
 import { pinRoutes } from './pins';
@@ -163,36 +164,39 @@ export function startServer(options: ServerOptions): RunningServer {
     chat: options.chat ? openChatDesk(store, options.chat, live.get) : null,
     loops,
   };
-  const server = Bun.serve({
-    hostname: '127.0.0.1',
-    port: options.port,
-    development: false,
-    // Bun shares the port between servers out of development: a second server of the home would start beside the
-    // first, and another program could answer in its place.
-    reusePort: false,
-    routes: {
-      ...appRoutes(ctx),
-      ...ticketRoutes(ctx),
-      ...prRoutes(ctx),
-      ...agentRoutes(ctx),
-      ...hookRoutes(ctx),
-      ...updateRoutes(ctx),
-      ...voiceRoutes(ctx),
-      ...terminalRoutes(ctx),
-      ...tintRoutes(ctx),
-      ...uiSettingsRoutes(ctx),
-      ...loginRoutes(ctx),
-      ...feedRoutes(ctx),
-      ...journalRoutes(ctx),
-      ...usageRoutes(ctx),
-      ...doctorRoutes(ctx),
-      ...chatRoutes(ctx),
-      ...artifactRoutes(ctx),
-      ...pinRoutes(ctx),
-    },
-    fetch: (req, srv) => serveStatic(ctx, req, srv),
-    error: errorResponse, // anything a handler did not catch: a JSON message, never a stack or a path
-  });
+  const routes = {
+    ...appRoutes(ctx),
+    ...ticketRoutes(ctx),
+    ...prRoutes(ctx),
+    ...agentRoutes(ctx),
+    ...hookRoutes(ctx),
+    ...updateRoutes(ctx),
+    ...voiceRoutes(ctx),
+    ...terminalRoutes(ctx),
+    ...tintRoutes(ctx),
+    ...uiSettingsRoutes(ctx),
+    ...loginRoutes(ctx),
+    ...feedRoutes(ctx),
+    ...journalRoutes(ctx),
+    ...usageRoutes(ctx),
+    ...doctorRoutes(ctx),
+    ...chatRoutes(ctx),
+    ...artifactRoutes(ctx),
+    ...pinRoutes(ctx),
+  };
+  const servers = serveOnLoopback(options.port, (hostname, port) =>
+    Bun.serve({
+      hostname,
+      port,
+      development: false,
+      // Bun shares the port between servers out of development: a second server of the home would start beside the
+      // first, and another program could answer in its place.
+      reusePort: false,
+      routes,
+      fetch: (req, srv) => serveStatic(ctx, req, srv),
+      error: errorResponse, // anything a handler did not catch: a JSON message, never a stack or a path
+    }),
+  );
   const stopBackups = scheduleBackups(store, loops.add('Database backup', BACKUP_EVERY_MS));
   const stopRewrites = rewriteNewTickets(ctx);
   const stopExplanations = explainDeniedCalls(ctx);
@@ -210,7 +214,7 @@ export function startServer(options: ServerOptions): RunningServer {
     ? tidyFinishedWork(store, options.prHost, live.read, changes, loops.add('Tidying up', TIDY_EVERY_MS))
     : () => {};
   const stopJournal = watchJournal(store, changes);
-  const port = server.port ?? options.port;
+  const port = servers[0]?.port ?? options.port;
   recordJournal(store, { source: 'server', kind: 'action', title: `Server started on port ${port}` });
   const running: RunningServer = {
     port,
@@ -234,7 +238,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ctx.doctor?.stop();
       ctx.chat?.stop();
       ctx.changes.stop();
-      await server.stop(true);
+      await Promise.all(servers.map((server) => server.stop(true)));
     },
   };
   return running;

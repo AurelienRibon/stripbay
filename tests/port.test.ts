@@ -1,23 +1,33 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { existsSync, writeFileSync } from 'node:fs';
+import type { NetworkInterfaceInfo } from 'node:os';
 import { join } from 'node:path';
 import { isUp } from '../src/cli/server';
 import { DEFAULT_PORT, homePort, portFile, setHomePort, stripbayPort } from '../src/core/config';
 import { openStore, type Store } from '../src/core/db';
 import { listJournal } from '../src/core/stripbay-journal';
 import { environmentDoctor } from '../src/doctor/checks';
+import { loopbackAddresses } from '../src/server/loopback';
 import { startServer } from '../src/server/main';
 import { portToServe, portUse, type Ports } from '../src/server/port';
 import { runCli, tempDir } from './helpers';
 
 const HOLD = `
-  Bun.serve({ hostname: Bun.argv[2], port: Number(Bun.argv[3]), fetch: () => new Response('not Stripbay') });
-  console.log('listening');
+  try {
+    Bun.serve({ hostname: Bun.argv[2], port: Number(Bun.argv[3]), fetch: () => new Response('not Stripbay') });
+    console.log('listening');
+  } catch {
+    console.log('refused');
+    process.exit();
+  }
   await new Promise(() => {});
 `;
 
 // As the server of Stripbay listens: out of development, where Bun lets servers share a port unless told not to.
 const SHARING = HOLD.replace('fetch:', 'development: false, fetch:');
+
+// What the machine says of an address of its loopback interface, beside the address itself.
+const LOOPBACK = { netmask: '255.0.0.0', mac: '00:00:00:00:00:00', internal: true, cidr: null };
 
 const closing: (() => unknown)[] = [];
 afterEach(async () => {
@@ -141,6 +151,39 @@ describe('the port of a running server', () => {
     const store = openStore(tempDir());
     expect(() => startServer({ store, port })).toThrow(`Is port ${port} in use?`);
   });
+
+  test('holds localhost in IPv6 too: a program started after it never answers in its place', async () => {
+    const store = openStore(tempDir());
+    const server = startServer({ store, port: 0 });
+    closing.push(() => store.db.close());
+    closing.push(() => server.stop());
+    expect((await startProgram('::1', server.port)).listening).toBe(false);
+    await startProgram('::', server.port); // Node's default: it may listen, localhost goes to the precise address
+    for (const host of ['127.0.0.1', '[::1]']) {
+      const health = await fetch(`http://${host}:${server.port}/api/health`);
+      expect(await health.json()).toMatchObject({ ok: true, pid: process.pid });
+    }
+  });
+
+  test('lets go of both addresses when it stops, and of 127.0.0.1 when [::1] is taken', async () => {
+    const stopped = openStore(tempDir());
+    closing.push(() => stopped.db.close());
+    const server = startServer({ store: stopped, port: 0 });
+    await server.stop();
+    expect(await portUse(stopped.home, server.port)).toEqual({ state: 'free' });
+    const [port] = freePorts(1);
+    await otherProgram('::1', port, SHARING);
+    // Left open, as above: what the server started before it was refused keeps reading it.
+    expect(() => startServer({ store: openStore(tempDir()), port })).toThrow(`Is port ${port} in use?`);
+    expect(() => Bun.listen({ hostname: '127.0.0.1', port, socket: { data() {} } }).stop(true)).not.toThrow();
+  });
+
+  test('listens on 127.0.0.1 alone on a machine without IPv6', () => {
+    const v4: NetworkInterfaceInfo = { address: '127.0.0.1', family: 'IPv4', ...LOOPBACK };
+    const v6: NetworkInterfaceInfo = { address: '::1', family: 'IPv6', scopeid: 0, ...LOOPBACK };
+    expect(loopbackAddresses({ lo: [v4] })).toEqual(['127.0.0.1']);
+    expect(loopbackAddresses({ lo0: [v4, v6] })).toEqual(['127.0.0.1', '::1']);
+  });
 });
 
 describe('what answers on the port', () => {
@@ -184,6 +227,17 @@ function serving(port: number): Store {
 
 // A program of its own that listens on the port. Returns its pid.
 async function otherProgram(hostname: string, port: number, source = HOLD): Promise<number> {
+  const program = await startProgram(hostname, port, source);
+  if (!program.listening) throw new Error(`The other program could not listen on ${hostname} port ${port}`);
+  return program.pid;
+}
+
+// A program of its own that tries to listen on the port, and keeps listening when it could.
+async function startProgram(
+  hostname: string,
+  port: number,
+  source = HOLD,
+): Promise<{ pid: number; listening: boolean }> {
   const script = join(tempDir(), 'hold.ts');
   writeFileSync(script, source);
   const child = Bun.spawn([process.execPath, script, hostname, String(port)], { stdout: 'pipe', stderr: 'inherit' });
@@ -191,8 +245,8 @@ async function otherProgram(hostname: string, port: number, source = HOLD): Prom
     child.kill();
     await child.exited;
   });
-  await child.stdout.getReader().read();
-  return child.pid;
+  const { value } = await child.stdout.getReader().read();
+  return { pid: child.pid, listening: new TextDecoder().decode(value).startsWith('listening') };
 }
 
 function freePorts(count: number): Ports {
