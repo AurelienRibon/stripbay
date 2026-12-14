@@ -24,7 +24,9 @@ a question, you approve its work) flies to its new place, which opens first, the
 arrives gets its place opened, one that leaves closes its gap, one that goes behind a pile sinks into it, and a pile
 lays its strips out or takes them back. The strip in hand is let go by its sheet before it leaves, the next one takes
 the hand, and the sheet turns from one to the other: what it said goes the way the hand went along the rack, what it
-says comes in after it.
+says comes in after it. The sheet is as tall as what it says and glides to it whenever that changes (another strip, a
+text that loads or unfolds). It stays beside the strip in hand: when that strip is lower than its bottom, the sheet
+comes down the rack to it, and the strip joins it once it is there.
 
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `stripbay app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.

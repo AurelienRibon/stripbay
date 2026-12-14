@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowUpRight } from 'lucide-vue-next';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { glideFrom } from '../app/motion';
+import { computed, nextTick, ref } from 'vue';
+import { useContentGlide } from '../app/motion';
 import PriorityIcon from '../components/PriorityIcon.vue';
 import RelTime from '../components/RelTime.vue';
 import StateMessage from '../components/StateMessage.vue';
@@ -15,12 +15,12 @@ import { handWay } from './state';
 import StripGlyph from './StripGlyph.vue';
 import { stripMode, stripSince, type Strip } from './strips';
 
-// The sheet of the strip in hand, beside the rack and as tall as it: the strip joins it wherever it is. Its head
-// is the one of the strip, larger: the id on the color of the app, the title, why it is there and since when, and
-// the way to the ticket. Under it, what there is to read and to do (SheetBody.vue). What it says follows the page
-// as it scrolls: its top stays in sight, or its bottom when it is taller than the window.
+// The sheet of the strip in hand, beside the rack and joined to the strip (sheetBeside.ts places it). Its head is
+// the one of the strip, larger: the id on the color of the app, the title, why it is there and since when, and the
+// way to the ticket. Under it, what there is to read and to do (SheetBody.vue). It is as tall as what it says, and
+// glides to it whenever that grows or shrinks: what loads into it, what unfolds, the next strip.
 // From one strip to the next, it turns: what it said leaves the way the hand went along the rack, what it says
-// comes in from the other side, and it glides to its new height.
+// comes in from the other side.
 const props = defineProps<{ strip: Strip | null }>();
 
 const ticket = computed(() => props.strip?.ticket ?? null);
@@ -32,14 +32,13 @@ const detail = computed(() => {
 });
 const sheet = ref<HTMLElement>();
 const content = ref<HTMLElement>();
-const height = ref(0);
-const sizes = new ResizeObserver(() => (height.value = content.value?.offsetHeight ?? 0));
 let turning = false; // what it said is on its way out
-let tall = 0; // how tall it was before what it says changed
 let toWrite = false; // the box of the strip it turns to takes the focus once there
 
-onMounted(() => content.value && sizes.observe(content.value));
-onBeforeUnmount(() => sizes.disconnect());
+useContentGlide(
+  () => sheet.value,
+  () => content.value,
+);
 
 // The owner opened a strip: the box to answer it takes the focus, the page left where it is.
 async function write(): Promise<void> {
@@ -54,20 +53,10 @@ function focusBox(): void {
 
 function leave(): void {
   turning = true;
-  measure();
-}
-
-function measure(): void {
-  tall = sheet.value?.offsetHeight ?? 0;
-}
-
-function settle(): void {
-  if (sheet.value) glideFrom(sheet.value, tall);
 }
 
 function arrive(): void {
   turning = false;
-  settle();
   if (toWrite) focusBox();
   toWrite = false;
 }
@@ -81,14 +70,8 @@ const details = pageData((id: string | null) => (id ? fetchTicket(id) : Promise.
 </script>
 
 <template>
-  <section
-    ref="sheet"
-    class="sheet"
-    data-strip-sheet
-    aria-label="The strip in hand"
-    :style="{ '--content': `${height}px`, '--way': handWay }"
-  >
-    <div ref="content" class="content">
+  <section ref="sheet" class="sheet" data-strip-sheet aria-label="The strip in hand" :style="{ '--way': handWay }">
+    <div ref="content" class="said" data-strip-said>
       <Transition name="turn" mode="out-in" @before-leave="leave" @enter="arrive">
         <div v-if="strip && ticket" :key="strip.key">
           <header class="head" :style="{ '--app': app?.color }">
@@ -116,7 +99,7 @@ const details = pageData((id: string | null) => (id ? fetchTicket(id) : Promise.
             </RouterLink>
           </header>
 
-          <Transition name="fill" @before-leave="measure" @enter="settle">
+          <Transition name="fill">
             <div v-if="detail">
               <SheetBody :strip="strip" :ticket="detail" />
             </div>
@@ -143,14 +126,14 @@ const details = pageData((id: string | null) => (id ? fetchTicket(id) : Promise.
   box-shadow: var(--shadow-md);
 }
 
-/* Gliding to another height, it cuts what does not fit yet, and what it says still follows the page. */
+/* Gliding to another height, it cuts what does not fit yet. */
 .sheet.resizing {
   overflow: clip;
 }
 
-.content {
-  position: sticky;
-  top: min(var(--s4), calc(100vh - var(--content) - var(--s4)));
+/* What it says holds the margins of what is in it: it is as tall as the sheet once glided. */
+.said {
+  display: flow-root;
 }
 
 /* From one strip to the next: out quick, the way the hand went (--way: 1 down the rack, -1 up), then in. */

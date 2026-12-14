@@ -15,6 +15,7 @@ import { useStripJoin } from '../overview/liquid';
 import LiveSessions from '../overview/LiveSessions.vue';
 import { sceneShape, useRackGlide, type Rack } from '../overview/rackGlide';
 import SituationHeader from '../overview/SituationHeader.vue';
+import { useSheetBeside } from '../overview/sheetBeside';
 import { olderShown, onOthersShown, useStripInHand } from '../overview/state';
 import StripRack from '../overview/StripRack.vue';
 import { callStrip, stripSince, ticketStrip, type Strip } from '../overview/strips';
@@ -24,7 +25,7 @@ import StripSheet from '../overview/StripSheet.vue';
 // agents work on, what was closed today), and on the right the sheet of the strip in hand, where he reads and
 // answers without opening the ticket. Under them, what the agents journaled last, and the sessions running
 // without a ticket. The rack glides from what it showed to what it shows (rackGlide.ts), and the sheet turns from
-// one strip to the next.
+// one strip to the next, beside it (sheetBeside.ts).
 
 // Sessions start and stop without touching the database, so they are polled on top of live updates.
 const SESSION_POLL_MS = 10_000;
@@ -73,6 +74,12 @@ const sheet = ref<InstanceType<typeof StripSheet>>();
 const { scene, itemOf: stripOf } = useRackGlide(
   () => (tickets.data.value ? rack.value : null),
   computed<HTMLElement | null>(() => bay.value?.$el ?? null),
+);
+// The sheet first: a strip it slides to waits for it to be there before joining it.
+useSheetBeside(
+  desk,
+  () => inHand.value?.key ?? null,
+  () => sceneShape(scene.value),
 );
 useStripJoin(
   desk,
@@ -189,11 +196,12 @@ async function loadNeedsYou(): Promise<NeedsYou> {
   padding: var(--page-top) var(--s10) var(--s12);
 }
 
-/* The rack and the sheet of the strip in hand, as tall as each other: a strip joins the sheet wherever it is. */
+/* The rack, and the sheet of the strip in hand beside it, each as tall as what it holds. */
 .desk,
 .below {
   display: grid;
   grid-template-columns: 432px minmax(0, 1fr);
+  align-items: start;
   column-gap: 26px;
 }
 
@@ -216,7 +224,6 @@ async function loadNeedsYou(): Promise<NeedsYou> {
 
 /* What is not a strip, under the rack and the sheet, on their columns. */
 .below {
-  align-items: start;
   row-gap: var(--s8);
   margin-top: var(--s10);
 }

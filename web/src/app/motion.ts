@@ -1,10 +1,10 @@
-import { watch, type WatchSource } from 'vue';
+import { onBeforeUnmount, onMounted, watch, type WatchSource } from 'vue';
 import { MS } from './glide';
 
 // Transition hooks of the page of an app: a section or a row grows in from nothing and shrinks out to nothing, a
-// block glides to its new height, so what is below glides rather than jumps. An element on its way out is marked:
-// flights do not aim at it. Out of sight, nothing animates: unfolding a long Closed only moves what can be seen.
-// With reduced motion, everything cuts.
+// block glides to its new height or its new place, so what is below glides rather than jumps. An element on its way
+// out is marked: flights do not aim at it. Out of sight, nothing animates: unfolding a long Closed only moves what
+// can be seen. With reduced motion, everything cuts.
 
 const EASE = 'cubic-bezier(0.45, 0, 0.2, 1)';
 // A landing takes its time, the eye has nothing else to follow. Its animations in AppRail.vue keep to these, in ms.
@@ -48,12 +48,46 @@ export function useHeightGlide(el: () => HTMLElement | null | undefined, source:
   );
 }
 
-// The element glides from the height it had, `from`, to the one it has now.
-export function glideFrom(el: HTMLElement, from: number): void {
-  if (!from) return;
+// From a component's setup: `el` holds `content`, and nothing else in it changes height. Whatever makes the content
+// taller or shorter (what it shows, what loads into it, what unfolds), `el` glides to it, from where it stands.
+export function useContentGlide(el: () => HTMLElement | undefined, content: () => HTMLElement | undefined): void {
+  let rest = 0; // the height of `el` once its last glide is over
+  const sizes = new ResizeObserver(() => {
+    const node = el();
+    if (node) rest = glideFrom(node, resizes.has(node) ? node.offsetHeight : rest);
+  });
+  onMounted(() => {
+    const box = content();
+    if (box) sizes.observe(box);
+  });
+  onBeforeUnmount(() => sizes.disconnect());
+}
+
+// The element glides from the height it had, `from`, to the one it has now, which it returns.
+export function glideFrom(el: HTMLElement, from: number): number {
+  if (!from) return el.offsetHeight;
   resizes.get(el)?.cancel();
   const to = el.offsetHeight;
   if (to !== from && inSight(el.getBoundingClientRect()) && !still()) resize(el, from, to, MS.open);
+  return to;
+}
+
+// The element glides from where its top stood, `top` (in the window), to where it stands now, marked `sliding` on
+// the way. Moved again on the way, it starts over from where it is: read `top` before moving it.
+export function slideFrom(el: HTMLElement, top: number): void {
+  slides.get(el)?.cancel();
+  const by = top - el.getBoundingClientRect().top;
+  if (Math.abs(by) < 0.5 || still()) return;
+  el.classList.add('sliding');
+  const animation = el.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: MS.open, easing: EASE });
+  slides.set(el, animation);
+  void animation.finished
+    .catch(() => undefined)
+    .then(() => {
+      if (slides.get(el) !== animation) return;
+      slides.delete(el);
+      el.classList.remove('sliding');
+    });
 }
 
 function inSight(box: DOMRect): boolean {
@@ -86,3 +120,4 @@ function resize(el: Element, from: number, to: number, duration: number, done = 
 }
 
 const resizes = new WeakMap<Element, Animation>(); // the height animation of each element, its last one
+const slides = new WeakMap<Element, Animation>(); // the same for its place
