@@ -5,12 +5,15 @@ import { callKey, callKind, pivotOf, waitingSince, type Call, type CallKind } fr
 
 // A strip of the rack: a call for the owner, a ticket in the hands of an agent, one closed today, or one he set
 // aside as waiting on someone else. A call comes with its whole ticket, the others with what a list knows of
-// theirs.
+// theirs. `key` names it for what it is: answered or closed, it is another strip. `id` names it as it moves in
+// the rack: the ticket for the strip that follows its status from one designator to the next, which flies there,
+// the strip itself for a call that comes on top of it (a request, a pull request that could not be merged).
 export type Strip = CallStrip | TicketStrip;
 
 export interface CallStrip {
   group: 'call';
   key: string;
+  id: string;
   ticket: TicketDetail;
   call: Call;
 }
@@ -18,15 +21,18 @@ export interface CallStrip {
 export interface TicketStrip {
   group: 'working' | 'done' | 'waiting';
   key: string;
+  id: string;
   ticket: TicketSummary;
 }
 
 export function callStrip(call: Call): CallStrip {
-  return { group: 'call', key: `call:${callKey(call)}`, ticket: call.ticket, call };
+  const key = `call:${callKey(call)}`;
+  const onTop = call.request !== null || callKind(call) === 'unmerged';
+  return { group: 'call', key, id: onTop ? key : call.ticket.id, ticket: call.ticket, call };
 }
 
 export function ticketStrip(group: TicketStrip['group'], ticket: TicketSummary): TicketStrip {
-  return { group, key: `${group}:${ticket.id}`, ticket };
+  return { group, key: `${group}:${ticket.id}`, id: ticket.id, ticket };
 }
 
 // The strip to hold among those of the rack: the one held, as long as it is there, whatever arrives above it.

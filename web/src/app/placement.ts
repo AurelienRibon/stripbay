@@ -1,10 +1,8 @@
-import type { GroupKey } from './groups';
+// Where each ticket of a list sits and how it reads: what the list compares between two refreshes to
+// animate the difference rather than jump to it. `K` names its groups.
 
-// Where each ticket of the list sits and how it reads: what the list compares between two refreshes to
-// animate the difference rather than jump to it.
-
-export interface Spot {
-  group: GroupKey;
+export interface Spot<K extends string> {
+  group: K;
   at: SpotAt;
   words: string; // priority, title, description, what it waits for: the row flashes when they change
   stuck: boolean; // its merge waits for the owner
@@ -13,24 +11,24 @@ export interface Spot {
 // A row; folded into the header of its group; past the rows its group shows, in its Show more button.
 export type SpotAt = 'row' | 'head' | 'more';
 
-export type Placement = ReadonlyMap<string, Spot>;
+export type Placement<K extends string> = ReadonlyMap<string, Spot<K>>;
 
-export interface Move {
+export interface Move<K extends string> {
   id: string;
-  from: Spot;
-  to: Spot;
+  from: Spot<K>;
+  to: Spot<K>;
 }
 
-export interface Diff {
-  moves: Move[]; // to another group, into its header or its Show more button or out (outOfOrder: inside it)
-  enters: { id: string; to: Spot }[]; // new in the list
-  exits: { id: string; from: Spot }[]; // gone from it
+export interface Diff<K extends string> {
+  moves: Move<K>[]; // to another group, into its header or its Show more button or out (outOfOrder: inside it)
+  enters: { id: string; to: Spot<K> }[]; // new in the list
+  exits: { id: string; from: Spot<K> }[]; // gone from it
   edits: string[]; // same place, new words
   stuck: string[]; // same place, its merge just got stuck
 }
 
-export function diffPlacements(before: Placement, after: Placement): Diff {
-  const diff: Diff = { moves: [], enters: [], exits: [], edits: [], stuck: [] };
+export function diffPlacements<K extends string>(before: Placement<K>, after: Placement<K>): Diff<K> {
+  const diff: Diff<K> = { moves: [], enters: [], exits: [], edits: [], stuck: [] };
   for (const [id, to] of after) {
     const from = before.get(id);
     if (!from) diff.enters.push({ id, to });
@@ -54,11 +52,6 @@ export function placeRows<T>(items: T[], page: number, folded: boolean, inSight:
     rows++;
     return 'row';
   }
-}
-
-// Stripbay merged the pull requests of an approved ticket: it says so in place before it leaves.
-export function isMerge(move: Move): boolean {
-  return move.from.group === 'merging' && move.to.group === 'closed';
 }
 
 // The rows that change place inside their group (a new priority), to fly there: all but the longest run of

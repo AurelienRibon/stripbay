@@ -1,29 +1,40 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { growIn, shrinkOut } from '../app/motion';
+import RollingCount from '../app/RollingCount.vue';
+import { groupOfScene, type Scene } from '../app/scene';
 import StateMessage from '../components/StateMessage.vue';
+import RackFlights from './RackFlights.vue';
+import type { RackGroup } from './rackGlide';
 import RackPile from './RackPile.vue';
-import RackStrip from './RackStrip.vue';
+import RackSlots from './RackSlots.vue';
 import { olderShown, onOthersShown } from './state';
-import type { CallStrip, TicketStrip } from './strips';
+import type { Strip } from './strips';
 
 // The rack of the Overview: one bay holding every ticket that moves as a strip, under three designators. What
 // needs the owner, the calls waiting for long piled up behind the fresh ones, and under them the tickets he set
 // aside as waiting on someone else. Then what the agents work on, then what was closed today. Each designator
-// counts its strips. The layer under them draws the one in hand, joined to its sheet (liquid.ts).
-// `callsError` and `workingError`: why a list could not be loaded. `loading`: nothing is known yet.
+// counts its strips. It draws `scene`, which glides from what the rack showed to what it shows (rackGlide.ts):
+// nothing in it jumps. The layer under the strips draws the one in hand, joined to its sheet, and the one above
+// them a strip that flies with its join (liquid.ts).
+// `error`: why the rack could not be loaded. `loading`: nothing is known yet.
 const props = defineProps<{
-  fresh: CallStrip[];
-  older: CallStrip[];
-  onOthers: TicketStrip[];
-  working: TicketStrip[];
-  done: TicketStrip[];
+  scene: Scene<RackGroup>;
+  stripOf: (id: string) => Strip | undefined;
   loading: boolean;
-  callsError: string | null;
-  workingError: string | null;
+  error: string | null;
 }>();
 const emit = defineEmits<{ open: [] }>(); // the owner opened a strip, to write in its sheet
 
-const calls = computed(() => props.fresh.length + props.older.length);
+const groups = computed(() => ({
+  fresh: groupOfScene(props.scene, 'fresh'),
+  older: groupOfScene(props.scene, 'older'),
+  onOthers: groupOfScene(props.scene, 'onOthers'),
+  working: groupOfScene(props.scene, 'working'),
+  done: groupOfScene(props.scene, 'done'),
+}));
+const calls = computed(() => (groups.value.fresh?.count ?? 0) + (groups.value.older?.count ?? 0));
+const known = computed(() => !props.loading && !props.error);
 </script>
 
 <template>
@@ -32,63 +43,83 @@ const calls = computed(() => props.fresh.length + props.older.length);
 
     <h2 class="designator">
       Needs you
-      <span :class="['count num', { calling: calls }]">{{ calls }}</span>
+      <RollingCount :value="calls" zero :class="['count', { calling: calls }]" />
     </h2>
-    <StateMessage v-if="callsError" title="Could not load" tone="error">{{ callsError }}</StateMessage>
+    <StateMessage v-if="error" title="Could not load" tone="error" class="block">{{ error }}</StateMessage>
     <div v-else-if="loading" class="skeleton block" style="height: 120px" />
     <template v-else>
-      <p v-if="!calls" class="quiet">
-        Nothing waits on you. Agent questions and requests, finished work to review and pull requests that could not be
-        merged show up here.
-      </p>
-      <RackStrip v-for="strip in fresh" :key="strip.key" :strip="strip" @open="emit('open')" />
-      <template v-if="older.length">
-        <RackPile :count="older.length" :open="olderShown" @toggle="olderShown = !olderShown">
-          waiting for more than 3 days
-        </RackPile>
-        <template v-if="olderShown">
-          <RackStrip v-for="strip in older" :key="strip.key" :strip="strip" @open="emit('open')" />
-        </template>
-      </template>
-      <template v-if="onOthers.length">
-        <RackPile :count="onOthers.length" :open="onOthersShown" @toggle="onOthersShown = !onOthersShown">
-          waiting on others
-        </RackPile>
-        <template v-if="onOthersShown">
-          <RackStrip v-for="strip in onOthers" :key="strip.key" :strip="strip" @open="emit('open')" />
-        </template>
-      </template>
+      <Transition :css="false" @enter="growIn" @leave="shrinkOut">
+        <div v-if="!groups.fresh && !groups.older" class="quiet">
+          <p>
+            Nothing waits on you. Agent questions and requests, finished work to review and pull requests that could not
+            be merged show up here.
+          </p>
+        </div>
+      </Transition>
+      <RackSlots data-group="fresh" :group="groups.fresh" :strip-of="stripOf" @open="emit('open')" />
+      <RackPile
+        name="older"
+        :group="groups.older"
+        :open="olderShown"
+        :strip-of="stripOf"
+        @toggle="olderShown = !olderShown"
+        @open="emit('open')"
+      >
+        waiting for more than 3 days
+      </RackPile>
+      <RackPile
+        name="onOthers"
+        :group="groups.onOthers"
+        :open="onOthersShown"
+        :strip-of="stripOf"
+        @toggle="onOthersShown = !onOthersShown"
+        @open="emit('open')"
+      >
+        waiting on others
+      </RackPile>
     </template>
 
     <h2 class="designator">
       In progress
-      <span class="count num">{{ working.length }}</span>
+      <RollingCount :value="groups.working?.count ?? 0" zero class="count" />
     </h2>
-    <StateMessage v-if="workingError" title="Could not load" tone="error">{{ workingError }}</StateMessage>
-    <div v-else-if="loading" class="skeleton block" style="height: 80px" />
-    <p v-else-if="!working.length" class="quiet">
-      No agent is on a ticket right now. To start one, copy the agent prompt of a ticket into a session.
-    </p>
-    <RackStrip v-for="strip in working" :key="strip.key" :strip="strip" @open="emit('open')" />
+    <div v-if="loading" class="skeleton block" style="height: 80px" />
+    <template v-else-if="known">
+      <Transition :css="false" @enter="growIn" @leave="shrinkOut">
+        <div v-if="!groups.working" class="quiet">
+          <p>No agent is on a ticket right now. To start one, copy the agent prompt of a ticket into a session.</p>
+        </div>
+      </Transition>
+      <RackSlots data-group="working" :group="groups.working" :strip-of="stripOf" @open="emit('open')" />
+    </template>
 
     <h2 class="designator">
       Done today
-      <span class="count num">{{ done.length }}</span>
+      <RollingCount :value="groups.done?.count ?? 0" zero class="count" />
     </h2>
-    <p v-if="!loading && !done.length" class="quiet">Nothing closed yet.</p>
-    <RackStrip v-for="strip in done" :key="strip.key" :strip="strip" @open="emit('open')" />
+    <template v-if="known">
+      <Transition :css="false" @enter="growIn" @leave="shrinkOut">
+        <div v-if="!groups.done" class="quiet"><p>Nothing closed yet.</p></div>
+      </Transition>
+      <RackSlots data-group="done" :group="groups.done" :strip-of="stripOf" @open="emit('open')" />
+    </template>
+
+    <svg class="join air" data-strip-air aria-hidden="true" />
+    <RackFlights :flights="scene.flights" :strip-of="stripOf" />
   </div>
 </template>
 
 <style scoped>
-/* Above the sheet: the join of the strip in hand runs over its edge. */
+/* Above the sheet: the join of the strip in hand runs over its edge. Each of its parts brings the space under it:
+   one that grows in or shrinks out takes it along. */
 .rack {
+  --strip-height: 38px;
+  --strip-gap: 3px;
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 8px;
+  padding: 8px 8px calc(8px - var(--strip-gap));
   border: 1px solid var(--bay-line);
   border-radius: 11px;
   background: var(--bay);
@@ -99,6 +130,7 @@ const calls = computed(() => props.fresh.length + props.older.length);
   align-items: center;
   gap: 9px;
   min-height: 30px;
+  margin-bottom: var(--strip-gap);
   padding: 0 4px 3px;
   color: var(--bay-ink);
   font-size: var(--text-lg);
@@ -117,6 +149,9 @@ const calls = computed(() => props.fresh.length + props.older.length);
   background: color-mix(in srgb, var(--bay-ink) 11%, transparent);
   font: 650 var(--text-sm) / 20px var(--font-mono);
   text-align: center;
+  transition:
+    background 300ms var(--ease-out),
+    color 300ms var(--ease-out);
 }
 
 /* The one place of the page in the yellow of Stripbay: how many strips call for the owner. */
@@ -125,16 +160,21 @@ const calls = computed(() => props.fresh.length + props.older.length);
   color: var(--on-brand);
 }
 
-.quiet {
+.quiet p {
   max-width: 52ch;
   margin: 0;
-  padding: 2px 4px 4px;
+  padding: 2px 4px calc(4px + var(--strip-gap));
   color: var(--bay-ink-2);
   font-size: var(--text-sm);
   text-wrap: pretty;
 }
 
+.resizing {
+  overflow: hidden;
+}
+
 .block {
+  margin-bottom: var(--strip-gap);
   border-radius: var(--radius-sm);
 }
 
@@ -148,6 +188,11 @@ const calls = computed(() => props.fresh.length + props.older.length);
   height: 100%;
   overflow: visible;
   pointer-events: none;
+}
+
+/* Above the strips: a strip that flies with its join passes over the others. */
+.join.air {
+  z-index: 2;
 }
 
 /* The strip in hand goes from a strip of the rack to a part of the sheet, as --mix says. Where its join opens

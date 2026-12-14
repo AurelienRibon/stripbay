@@ -6,7 +6,7 @@ import RaisedHand from '../components/RaisedHand.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import TicketRow from '../components/TicketRow.vue';
 import { PAGE } from './glide';
-import { GROUP_BY_KEY } from './groups';
+import { GROUP_BY_KEY, type GroupKey } from './groups';
 import { growIn, shrinkOut } from './motion';
 import RollingCount from './RollingCount.vue';
 import type { Beat, SceneGroup } from './scene';
@@ -15,7 +15,7 @@ import type { Beat, SceneGroup } from './scene';
 // count ticks as rows land and leave, the icon rings in the color of what landed. Folded, the header takes in
 // the rows that go into it; past its page, a Show more button below the rows does.
 const props = defineProps<{
-  group: SceneGroup;
+  group: SceneGroup<GroupKey>;
   ticketOf: (id: string) => TicketSummary | undefined;
   foldable: boolean;
   open: boolean;
@@ -49,7 +49,10 @@ function beatClass(name: string, beat: Beat | null): string[] {
       data-head
       @click="toggle"
     >
-      <span :class="['halo', group.aim && ['aim', `tone-${group.aim}`], ...beatClass('glow', group.glow)]" />
+      <span
+        :class="['halo', group.aim && ['aim', `tone-${group.aim}`], ...beatClass('glow', group.glow)]"
+        data-pill
+      />
       <ChevronRight v-if="foldable" :class="['chevron', { open }]" />
       <span :class="['icon', ...beatClass('ping', group.ping)]">
         <GitMerge v-if="meta.icon === 'merging'" class="merging tone-violet" />
@@ -80,7 +83,7 @@ function beatClass(name: string, beat: Beat | null): string[] {
     <Transition :css="false" @enter="growIn" @leave="shrinkOut">
       <div v-if="group.more" class="foot">
         <button type="button" class="more" data-more @click="emit('more')">
-          <span :class="['halo', ...beatClass('glow', group.moreGlow)]" />
+          <span :class="['halo', ...beatClass('glow', group.moreGlow)]" data-pill />
           <Ellipsis class="dots" />
           Show {{ Math.min(PAGE, group.more) }} more
           <span v-if="group.more > PAGE" class="of">of {{ group.more }}</span>

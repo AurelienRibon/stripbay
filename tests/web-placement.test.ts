@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import type { GroupKey } from '../web/src/app/groups';
-import { diffPlacements, insertionIndex, isMerge, outOfOrder, placeRows, type Spot } from '../web/src/app/placement';
+import { isMerge, type GroupKey } from '../web/src/app/groups';
+import { diffPlacements, insertionIndex, outOfOrder, placeRows, type Spot } from '../web/src/app/placement';
 
-function spot(group: GroupKey, extra: Partial<Spot> = {}): Spot {
+function spot(group: GroupKey, extra: Partial<Spot<GroupKey>> = {}): Spot<GroupKey> {
   return { group, at: 'row', words: 'normal\nTitle\n', stuck: false, ...extra };
 }
 

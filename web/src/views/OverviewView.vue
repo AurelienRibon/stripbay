@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import StateMessage from '../components/StateMessage.vue';
 import { holdPage } from '../composables/pageReady';
@@ -13,6 +13,7 @@ import { callsOf, splitByAge, type Call } from '../overview/calls';
 import FirstLaunch from '../overview/FirstLaunch.vue';
 import { useStripJoin } from '../overview/liquid';
 import LiveSessions from '../overview/LiveSessions.vue';
+import { sceneShape, useRackGlide, type Rack } from '../overview/rackGlide';
 import SituationHeader from '../overview/SituationHeader.vue';
 import { olderShown, onOthersShown, useStripInHand } from '../overview/state';
 import StripRack from '../overview/StripRack.vue';
@@ -22,7 +23,8 @@ import StripSheet from '../overview/StripSheet.vue';
 // The Overview, as the strip board of every app: a rack of strips on the left (what needs the owner, what the
 // agents work on, what was closed today), and on the right the sheet of the strip in hand, where he reads and
 // answers without opening the ticket. Under them, what the agents journaled last, and the sessions running
-// without a ticket.
+// without a ticket. The rack glides from what it showed to what it shows (rackGlide.ts), and the sheet turns from
+// one strip to the next.
 
 // Sessions start and stop without touching the database, so they are polled on top of live updates.
 const SESSION_POLL_MS = 10_000;
@@ -32,46 +34,52 @@ const ACTIVITY_SHOWN = 12;
 const today = computed(() => startOfDay(now.value));
 
 defineOptions({ beforeRouteEnter: prefetch });
-const needsYou = overview.needsYou.use(() => null);
-const working = overview.working.use(() => null);
-const done = overview.done.use(() => today.value);
+const tickets = overview.tickets.use(() => null);
+watch(today, () => void tickets.reload());
 const sessions = overview.sessions.use(() => null);
 const activity = overview.activity.use(() => null);
-holdPage(() => [needsYou, working, done, sessions, activity].every((resource) => !resource.loading.value));
+holdPage(() => [tickets, sessions, activity].every((resource) => !resource.loading.value));
 
 const poll = setInterval(() => void sessions.reload(), SESSION_POLL_MS);
 onBeforeUnmount(() => clearInterval(poll));
 
-const calls = computed(() => (needsYou.data.value?.calls ?? []).filter((call) => isVisible(call.ticket)));
-const loading = computed(() => [needsYou, working, done].some((resource) => resource.loading.value));
-const rack = computed(() => {
+const calls = computed(() => (tickets.data.value?.calls ?? []).filter((call) => isVisible(call.ticket)));
+const loading = computed(() => tickets.loading.value);
+const rack = computed<Rack>(() => {
   const byAge = splitByAge(calls.value, now.value);
-  const strips = (group: 'working' | 'done' | 'waiting', tickets: TicketSummary[] = []) =>
-    tickets.filter(isVisible).map((ticket) => ticketStrip(group, ticket));
+  const strips = (group: 'working' | 'done' | 'waiting', of: TicketSummary[] = []) =>
+    of.filter(isVisible).map((ticket) => ticketStrip(group, ticket));
   return {
     fresh: byAge.fresh.map(callStrip),
     older: byAge.older.map(callStrip),
     // The one waiting the longest first: the one to chase.
-    onOthers: strips('waiting', needsYou.data.value?.onOthers).sort((a, b) =>
+    onOthers: strips('waiting', tickets.data.value?.onOthers).sort((a, b) =>
       stripSince(a).localeCompare(stripSince(b)),
     ),
-    working: strips('working', working.data.value).sort((a, b) => stripSince(b).localeCompare(stripSince(a))),
-    done: strips('done', done.data.value),
+    working: strips('working', tickets.data.value?.working).sort((a, b) =>
+      stripSince(b).localeCompare(stripSince(a)),
+    ),
+    done: strips('done', tickets.data.value?.done),
   };
 });
-// The strips in sight, in the order of the rack. None while a list loads: the first strip is picked among all.
+// The strips in sight, in the order of the rack. None while they load: the first strip is picked among all.
 const strips = computed<Strip[]>(() => {
   if (loading.value) return [];
-  const { fresh, older, onOthers, working: atWork, done: closed } = rack.value;
-  return [...fresh, ...(olderShown.value ? older : []), ...(onOthersShown.value ? onOthers : []), ...atWork, ...closed];
+  const { fresh, older, onOthers, working, done } = rack.value;
+  return [...fresh, ...(olderShown.value ? older : []), ...(onOthersShown.value ? onOthers : []), ...working, ...done];
 });
 const inHand = useStripInHand(() => strips.value);
 const desk = ref<HTMLElement>();
+const bay = ref<InstanceType<typeof StripRack>>();
 const sheet = ref<InstanceType<typeof StripSheet>>();
+const { scene, itemOf: stripOf } = useRackGlide(
+  () => (tickets.data.value ? rack.value : null),
+  computed<HTMLElement | null>(() => bay.value?.$el ?? null),
+);
 useStripJoin(
   desk,
   () => inHand.value?.key ?? null,
-  () => strips.value.map((strip) => strip.key).join(' '),
+  () => sceneShape(scene.value),
 );
 
 const untracked = computed(() =>
@@ -84,27 +92,35 @@ const journal = computed(() =>
 
 <script lang="ts">
 const overview = {
-  needsYou: pageData(loadNeedsYou),
-  working: pageData(() => fetchTickets({ statuses: ['doing'] })),
-  done: pageData((day: string) => fetchTickets({ statuses: ['done'], closedSince: day })),
+  tickets: pageData(loadRack),
   sessions: pageData(fetchLiveSessions),
   activity: pageData(() => fetchActivity(120)),
 };
 
 async function prefetch(): Promise<void> {
-  const { needsYou, working, done, sessions, activity } = overview;
-  await Promise.all([
-    needsYou.prefetch(null),
-    working.prefetch(null),
-    done.prefetch(startOfDay(now.value)),
-    sessions.prefetch(null),
-    activity.prefetch(null),
-  ]);
+  const { tickets, sessions, activity } = overview;
+  await Promise.all([tickets.prefetch(null), sessions.prefetch(null), activity.prefetch(null)]);
 }
 
 interface NeedsYou {
   calls: Call[];
   onOthers: TicketSummary[]; // set aside by the owner, waiting on someone else
+}
+
+interface RackTickets extends NeedsYou {
+  working: TicketSummary[];
+  done: TicketSummary[]; // closed today
+}
+
+// The tickets of the rack, as one: a ticket that goes from a designator to another leaves one and shows under the
+// other at once, and its strip flies there.
+async function loadRack(): Promise<RackTickets> {
+  const [needsYou, working, done] = await Promise.all([
+    loadNeedsYou(),
+    fetchTickets({ statuses: ['doing'] }),
+    fetchTickets({ statuses: ['done'], closedSince: startOfDay(now.value) }),
+  ]);
+  return { ...needsYou, working, done };
 }
 
 // The tickets that wait by their status, unless the owner set them aside, and those whose agent made a request it
@@ -134,10 +150,11 @@ async function loadNeedsYou(): Promise<NeedsYou> {
       <div ref="desk" class="desk">
         <div class="side">
           <StripRack
-            v-bind="rack"
+            ref="bay"
+            :scene="scene"
+            :strip-of="stripOf"
             :loading="loading"
-            :calls-error="needsYou.data.value ? null : needsYou.error.value"
-            :working-error="working.data.value ? null : working.error.value"
+            :error="tickets.data.value ? null : tickets.error.value"
             @open="sheet?.write()"
           />
           <p class="keys">

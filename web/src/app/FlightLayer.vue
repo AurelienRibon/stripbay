@@ -2,10 +2,11 @@
 import { computed } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import TicketRow from '../components/TicketRow.vue';
+import type { GroupKey } from './groups';
 import type { Flight } from './scene';
 
 // The rows in flight between two places of the list, above it. flight.ts plays their trips.
-const props = defineProps<{ flights: Flight[]; ticketOf: (id: string) => TicketSummary | undefined }>();
+const props = defineProps<{ flights: Flight<GroupKey>[]; ticketOf: (id: string) => TicketSummary | undefined }>();
 
 const flyers = computed(() => props.flights.map((flight) => ({ flight, ticket: props.ticketOf(flight.id) })));
 </script>

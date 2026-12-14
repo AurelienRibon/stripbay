@@ -5,7 +5,7 @@ import type { Flight, Slot } from './scene';
 // sampled into the keyframes of a transform, which the browser plays off the main thread, at the rate of the
 // screen. Both places are measured again every frame: a section growing or shrinking meanwhile moves one, and the
 // trip is planned again from there, so it never lands beside its place. Into a folded header or a Show more button,
-// it shrinks into that pill near the end of its trip.
+// it shrinks into that pill near the end of its trip: the element marked data-pill there, else the whole of it.
 
 interface Box {
   x: number; // left, from the left of the list
@@ -35,7 +35,7 @@ interface Pose {
 const SAMPLES = 32; // keyframes along the path: between two of them, a straight line
 
 // Before it lifts off, the flyer covers the place it leaves, wherever the list pushes it.
-export function holdFlyer(root: HTMLElement, flight: Flight): void {
+export function holdFlyer(root: HTMLElement, flight: Flight<string>): void {
   const flyer = flyerOf(root, flight);
   const ends = measure(root, flight);
   if (!flyer || !ends) return;
@@ -50,7 +50,7 @@ export function holdFlyer(root: HTMLElement, flight: Flight): void {
 // starts the trip, plans it again when one of its places moved, and sinks it into a folded header on its way.
 export function steer(
   root: HTMLElement,
-  flight: Flight,
+  flight: Flight<string>,
   trip: Trip | undefined,
   start: number,
   duration: number,
@@ -67,9 +67,9 @@ export function steer(
 }
 
 // The row leading in the direction of travel leaves first: a train of rows never piles up.
-export function leadOrder(root: HTMLElement, flights: Flight[]): Flight[] {
+export function leadOrder<F extends Flight<string>>(root: HTMLElement, flights: F[]): F[] {
   const list = root.getBoundingClientRect();
-  const lead = (flight: Flight): number => {
+  const lead = (flight: F): number => {
     const from = anchorBox(root, list, flight.from, flight.origin);
     const to = anchorBox(root, list, flight.to, flight.pad);
     if (!from || !to) return 0;
@@ -136,7 +136,7 @@ function poseAt(start: Box, end: Box, progress: number): Pose {
   return { x, y, w, h, scale, rowOpacity: 1 - smooth((morph - 0.55) / 0.45), sinking: morph > 0.55 };
 }
 
-function measure(root: HTMLElement, flight: Flight): { from: Box; to: Box } | null {
+function measure(root: HTMLElement, flight: Flight<string>): { from: Box; to: Box } | null {
   const list = root.getBoundingClientRect();
   const from = anchorBox(root, list, flight.from, flight.origin);
   const to = anchorBox(root, list, flight.to, flight.pad);
@@ -147,20 +147,19 @@ function measure(root: HTMLElement, flight: Flight): { from: Box; to: Box } | nu
 
 // Where a ticket sits on screen: its slot, the header of its folded group or the Show more button below its
 // rows. Sections and rows on their way out are left aside.
-function anchorBox(root: HTMLElement, list: DOMRect, spot: Spot, slot: Slot | null): Box | null {
+function anchorBox(root: HTMLElement, list: DOMRect, spot: Spot<string>, slot: Slot | null): Box | null {
   const group = root.querySelector(`[data-group="${spot.group}"]:not([data-leaving])`);
   const element =
     spot.at === 'row'
       ? slot && group?.querySelector(`[data-slot="${slot.key}"]:not([data-leaving])`)
       : group?.querySelector(spot.at === 'head' ? '[data-head]' : '[data-more]');
   if (!element) return null;
-  const rect = element.getBoundingClientRect();
-  const cy = rect.top - list.top + rect.height / 2;
-  if (spot.at === 'row') return { x: rect.left - list.left, w: rect.width, h: rect.height, cy, pill: false };
-  return { x: rect.left - list.left - 6, w: rect.width + 16, h: 30, cy, pill: true };
+  const pill = spot.at !== 'row';
+  const rect = ((pill && element.querySelector('[data-pill]')) || element).getBoundingClientRect();
+  return { x: rect.left - list.left, w: rect.width, h: rect.height, cy: rect.top - list.top + rect.height / 2, pill };
 }
 
-function flyerOf(root: HTMLElement, flight: Flight): HTMLElement | null {
+function flyerOf(root: HTMLElement, flight: Flight<string>): HTMLElement | null {
   return root.querySelector<HTMLElement>(`[data-flyer="${flight.id}"]`);
 }
 
