@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appPlace, installDesktopApp } from '../src/desktop/app';
+import { listenersOn, servesHome } from '../src/server/port';
 import { ROOT, serverLog, spawnServer } from '../src/server/spawn';
 import { run } from '../src/update/run';
 import { DEMO_APPS } from './demo/tickets';
@@ -73,29 +74,21 @@ function demoAppLine(url: string): string[] {
   return app && !empty ? [`Demo app: ${url}/a/${app.key}`] : [];
 }
 
-// Stripbay.app first: it would start the server again. Then the server it may have started since, and the one
-// the preview started.
+// Stripbay.app first: it would start the server again. Then the server on its port, which the app may have started
+// since, and the one the preview started. Once this preview stopped, another may have taken its port or its pid:
+// only a server of this home goes.
 async function stop(): Promise<void> {
   Bun.spawnSync(['pkill', '-f', join(appPlace(home).bundle, 'Contents')]);
   if (!existsSync(stateFile)) return;
   const preview: Preview = JSON.parse(readFileSync(stateFile, 'utf8'));
-  for (const pid of [await answeringPid(preview.port), preview.pid]) {
+  const listeners = await listenersOn(preview.port);
+  for (const pid of new Set([...listeners.map((listener) => listener.pid), preview.pid])) {
+    if (!(await servesHome(pid, home))) continue;
     try {
-      if (pid) process.kill(pid);
+      process.kill(pid);
     } catch {
       // already gone
     }
-  }
-}
-
-async function answeringPid(port: number): Promise<number | null> {
-  try {
-    const response = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(500) });
-    const health: unknown = await response.json();
-    const answers = typeof health === 'object' && health !== null && 'pid' in health;
-    return answers && typeof health.pid === 'number' ? health.pid : null;
-  } catch {
-    return null;
   }
 }
 
