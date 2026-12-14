@@ -25,6 +25,22 @@ describe('the strip in hand', () => {
   });
 });
 
+describe('the name a strip keeps as it moves in the rack', () => {
+  test('the strip that follows the status of its ticket keeps it: it flies from one designator to the next', () => {
+    const question = callStrip({ ticket: detail('STORM-1', 'blocked', []), request: null });
+    const review = callStrip({ ticket: detail('STORM-1', 'review', []), request: null });
+    const names = [question, review, ...GROUPS.map((group) => ticketStrip(group, summary('STORM-1')))];
+    expect(names.map((strip) => strip.id)).toEqual(Array(5).fill('STORM-1'));
+  });
+
+  test('a call that comes on top of it is a strip of its own', () => {
+    const working = detail('STORM-1', 'doing', []);
+    const request = callStrip({ ticket: working, request: event(7, 'request', '2026-01-01T00:00:00Z') });
+    const unmerged = callStrip({ ticket: detail('STORM-1', 'done', []), request: null });
+    expect([request.id, unmerged.id]).toEqual(['call:STORM-1/7', 'call:STORM-1']);
+  });
+});
+
 describe('what the sheet of a strip leads with', () => {
   const events = [
     event(1, 'system', '2026-01-01T00:00:00Z'),
@@ -74,6 +90,8 @@ describe('since when a strip is where it is', () => {
     expect(stripSince(callStrip({ ticket: blocked, request: null }))).toBe('2026-01-05T00:00:00Z');
   });
 });
+
+const GROUPS = ['working', 'done', 'waiting'] as const;
 
 const TICKET = {
   app: 'storm',

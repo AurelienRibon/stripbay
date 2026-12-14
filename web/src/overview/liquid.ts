@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import { shrinkOut } from '../app/motion';
 
 // The join of the strip in hand to its sheet. A layer under the strips of the rack draws the strip held: picked,
@@ -68,12 +68,19 @@ export function useStripJoin(desk: Ref<HTMLElement | undefined>, held: () => str
 export function stripOut(el: Element, done: () => void): void {
   el.setAttribute('data-leaving', '');
   const until = performance.now() + MS.neck + SPRING_BACK_MS;
+  const joined = (): boolean => el.querySelector('[data-liquid]') !== null && performance.now() < until;
+  if (!joined()) return shrinkOut(el, done);
+  lettingGo.value++;
   const wait = (): void => {
-    if (el.querySelector('[data-liquid]') && performance.now() < until) requestAnimationFrame(wait);
-    else shrinkOut(el, done);
+    if (joined()) return void requestAnimationFrame(wait);
+    lettingGo.value--;
+    shrinkOut(el, done);
   };
-  wait();
+  requestAnimationFrame(wait);
 }
+
+// How many strips are still in the rack for their join to let them go: its group is not empty yet.
+export const lettingGo = ref(0);
 
 export interface StripJoin {
   // Joins this strip to the sheet and lets go of the one held before. `still`: with no motion.

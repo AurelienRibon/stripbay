@@ -4,6 +4,7 @@ import { growIn, shrinkOut } from '../app/motion';
 import RollingCount from '../app/RollingCount.vue';
 import { groupOfScene, type Scene } from '../app/scene';
 import StateMessage from '../components/StateMessage.vue';
+import { lettingGo } from './liquid';
 import RackFlights from './RackFlights.vue';
 import type { RackGroup } from './rackGlide';
 import RackPile from './RackPile.vue';
@@ -35,6 +36,12 @@ const groups = computed(() => ({
 }));
 const calls = computed(() => (groups.value.fresh?.count ?? 0) + (groups.value.older?.count ?? 0));
 const known = computed(() => !props.loading && !props.error);
+// What a designator says of a group with no strip, once the last one has left.
+const quiet = computed(() => ({
+  calls: !groups.value.fresh && !groups.value.older && !lettingGo.value,
+  working: !groups.value.working && !lettingGo.value,
+  done: !groups.value.done && !lettingGo.value,
+}));
 </script>
 
 <template>
@@ -49,7 +56,7 @@ const known = computed(() => !props.loading && !props.error);
     <div v-else-if="loading" class="skeleton block" style="height: 120px" />
     <template v-else>
       <Transition :css="false" @enter="growIn" @leave="shrinkOut">
-        <div v-if="!groups.fresh && !groups.older" class="quiet">
+        <div v-if="quiet.calls" class="quiet">
           <p>
             Nothing waits on you. Agent questions and requests, finished work to review and pull requests that could not
             be merged show up here.
@@ -86,7 +93,7 @@ const known = computed(() => !props.loading && !props.error);
     <div v-if="loading" class="skeleton block" style="height: 80px" />
     <template v-else-if="known">
       <Transition :css="false" @enter="growIn" @leave="shrinkOut">
-        <div v-if="!groups.working" class="quiet">
+        <div v-if="quiet.working" class="quiet">
           <p>No agent is on a ticket right now. To start one, copy the agent prompt of a ticket into a session.</p>
         </div>
       </Transition>
@@ -99,7 +106,7 @@ const known = computed(() => !props.loading && !props.error);
     </h2>
     <template v-if="known">
       <Transition :css="false" @enter="growIn" @leave="shrinkOut">
-        <div v-if="!groups.done" class="quiet"><p>Nothing closed yet.</p></div>
+        <div v-if="quiet.done" class="quiet"><p>Nothing closed yet.</p></div>
       </Transition>
       <RackSlots data-group="done" :group="groups.done" :strip-of="stripOf" @open="emit('open')" />
     </template>

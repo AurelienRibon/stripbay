@@ -3,7 +3,8 @@ import { computed } from 'vue';
 import { now } from '../lib/time';
 import { callKind, type Call, type CallKind } from './calls';
 
-// Where things stand, in one line above the rack, which counts the rest: what matters most, and the day.
+// Where things stand, in one line above the rack, which counts the rest: what matters most, and the day. A new
+// verdict takes the place of the last one, which fades out first.
 const props = defineProps<{
   calls: Call[]; // what waits on the owner
   working: number; // how many tickets are in the hands of agents
@@ -24,7 +25,9 @@ const verdict = computed(() => {
 
 <template>
   <header class="situation">
-    <p class="verdict">{{ verdict }}</p>
+    <Transition name="verdict" mode="out-in">
+      <p :key="verdict" class="verdict">{{ verdict }}</p>
+    </Transition>
     <p class="day">{{ today }}</p>
   </header>
 </template>
@@ -44,6 +47,25 @@ const verdict = computed(() => {
   line-height: var(--head-height);
   letter-spacing: var(--title-tracking);
   text-wrap: balance;
+}
+
+.verdict-leave-active {
+  transition: opacity 140ms ease-in;
+}
+
+.verdict-enter-active {
+  transition:
+    opacity 320ms var(--ease-out),
+    translate 320ms var(--ease-out);
+}
+
+.verdict-leave-to {
+  opacity: 0;
+}
+
+.verdict-enter-from {
+  opacity: 0;
+  translate: 0 6px;
 }
 
 .day {
