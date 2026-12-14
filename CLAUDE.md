@@ -87,6 +87,8 @@ Only on a ticket that asks for it. `docs/releasing.md` explains the script, an a
 2. The section, in English: the main changes as the people who use Stripbay see them, never the PR titles. A lead
    sentence for the headline, `### Features` and `### Fixes`, `(#123)` after each item, CI and chores left out. One
    line per paragraph and item, which Prettier keeps: GitHub breaks a release at each newline.
+   A patch version repeats the notes of its minor under its own items: the app shows only the notes of the version
+   it installs, and whoever skipped the minor reads them there.
 3. Before `stripbay done`, from the worktree: `bun scripts/release.ts <version> --dry-run` (GitHub read only). "Not at
    origin/main" is the only refusal expected. Attach its output: the owner reviews the notes in the PR.
 4. Once the owner merged it and `curl -s localhost:7878/api/update` is `current` on the merge commit, from the main

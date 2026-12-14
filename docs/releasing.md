@@ -28,6 +28,8 @@ build from a worktree of the commit ─▶ sign (Developer ID) ─▶ disk image
 - The notes are the section of the version in `CHANGELOG.md`: the body of its release on GitHub, and the window
   Sparkle shows before it installs it (in HTML, each `#123` linked to its pull request). One line per paragraph and
   item, which Prettier keeps: GitHub breaks the line at each newline of a release.
+- A patch version (`1.2.1`) repeats the notes of its minor (`1.2.0`) under its own items: the window of Sparkle shows
+  only the notes of the version it installs, and whoever skipped the minor reads them there.
 - Everything it makes stays in `build/release-<version>` (`--out` for another folder).
 - A draft that fails on the way is deleted, and `releases/latest/download/appcast.xml` never names a missing file. A
   published version cannot be taken back cleanly: dry-run first.
