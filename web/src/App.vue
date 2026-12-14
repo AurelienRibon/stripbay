@@ -15,7 +15,6 @@ import { useNewTicket } from './composables/newTicket';
 import { visibleAppOfTicketId } from './composables/privacy';
 import { useShortcuts } from './composables/shortcuts';
 import { documentTitle } from './composables/title';
-import { useWideLayout } from './composables/wideLayout';
 import UnpinPrompt from './pins/UnpinPrompt.vue';
 
 const route = useRoute();
@@ -23,7 +22,6 @@ const router = useRouter();
 const newTicket = useNewTicket();
 const chatDock = ref<InstanceType<typeof ChatDock>>();
 const leaveTicket = useLeaveTicket();
-const wide = useWideLayout();
 
 watchEffect(() => (document.title = documentTitle.value));
 
@@ -55,7 +53,7 @@ function back(): boolean {
 <template>
   <div class="shell">
     <AppSidebar />
-    <main :class="['main', { wide }]">
+    <main class="main">
       <!-- Every page needs the apps: without them, say so rather than show an empty Stripbay. -->
       <div v-if="apps.error.value && !apps.data.value" class="unreachable">
         <StateMessage title="Could not load Stripbay" tone="error">
@@ -84,11 +82,6 @@ function back(): boolean {
 
 .main {
   min-width: 0;
-}
-
-/* In a window wider than its pages, each one sits in the middle of what the sidebar leaves. */
-.main.wide > :deep(*) {
-  margin-inline: auto;
 }
 
 /* The page shown, which stops at its own max width: the toasts center on it. A page with a column on its right
