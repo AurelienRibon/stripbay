@@ -5,8 +5,9 @@ import { vTooltip } from '../composables/tooltip';
 import { injectNonBreakingSpaces } from '../lib/format';
 
 // The ticket title, edited in place: click, type, Enter saves, Esc cancels. The field stays open with
-// the draft until the save succeeds.
-const props = defineProps<{ title: string; save: (title: string) => Promise<boolean> }>();
+// the draft until the save succeeds. `still`, it takes no part in the page transitions: the title of a ticket beside
+// its list, where the row of the list is the one that flies.
+const props = defineProps<{ title: string; save: (title: string) => Promise<boolean>; still?: boolean }>();
 
 const EDIT_TIP = keyTip([{ keys: [KEYS.click], action: 'Edit the title' }]);
 
@@ -56,7 +57,7 @@ function cancel(): void {
     @blur="commit"
   />
   <h1 v-else class="title" tabindex="0" v-tooltip="EDIT_TIP" @click="edit" @keydown.enter.prevent="edit">
-    <span class="text">{{ injectNonBreakingSpaces(title) }}</span>
+    <span :class="['text', { flies: !still }]">{{ injectNonBreakingSpaces(title) }}</span>
   </h1>
 </template>
 
@@ -87,8 +88,8 @@ h1.title:hover {
   display: inline-block;
 }
 
-:root[data-page-transition='open'] .text,
-:root[data-page-transition='close'] .text {
+:root[data-page-transition='open'] .flies,
+:root[data-page-transition='close'] .flies {
   view-transition-name: ticket-title;
 }
 

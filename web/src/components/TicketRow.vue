@@ -9,9 +9,10 @@ import {
   TriangleAlert,
   Undo2,
 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, inject, ref } from 'vue';
 import { isWaitingStatus } from '../../../src/core/status-rules';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
+import { PLACED_TICKET } from '../app/place';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { isLaunching } from '../composables/launches';
@@ -53,6 +54,9 @@ import WaitingReason from './WaitingReason.vue';
 const props = defineProps<{ ticket: TicketSummary; showApp?: boolean; merged?: boolean }>();
 
 const retyped = useRetypedTitle(() => props.ticket);
+// Open beside the list it is in (app/place.ts): its row says so.
+const placedTicket = inject(PLACED_TICKET, null);
+const placed = computed(() => placedTicket?.value === props.ticket.id);
 const presence = computed(() => ticketPresence(props.ticket.status, props.ticket.sessions));
 const apiError = computed(() => props.ticket.sessions.find((session) => session.live?.apiError)?.live?.apiError);
 const app = computed(() => appsByKey.value.get(props.ticket.app));
@@ -105,7 +109,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 
 <template>
   <div
-    :class="['row', { closed, roomy: inTitle, tall: ticket.waiting || asking }]"
+    :class="['row', { closed, placed, roomy: inTitle, tall: ticket.waiting || asking }]"
     @pointerenter="measure"
     @focusin="measure"
   >
@@ -122,6 +126,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
         :to="`/t/${ticket.id}`"
         class="link truncate"
         :aria-label="retyped === null ? undefined : ticket.title"
+        :aria-current="placed ? 'true' : undefined"
         data-nav
         @keydown.t.exact.prevent="tags?.open()"
         @keydown.w.exact.prevent="ask"
@@ -223,6 +228,10 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
 
 .row:hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.row.placed {
+  background: var(--accent-soft);
 }
 
 /* Its first line as every row's, what it waits for on the line below, from the start of the title. */

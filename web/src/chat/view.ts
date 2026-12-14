@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { useRoute } from 'vue-router';
 import type { ChatPage, ChatView } from '../../../src/core/types';
+import { placedTicketOf } from '../app/place';
 import { apps } from '../composables/apps';
 
 // What the owner has on screen, as the agent of the chat is told with each message.
@@ -21,8 +22,10 @@ export function useSeenView(): ComputedRef<SeenView | null> {
   const route = useRoute();
   return computed(() => {
     const { name } = route;
-    if (name === 'ticket') {
-      const ticketId = String(route.params.ticketId).toUpperCase();
+    // A ticket beside the list of its app is the one he looks at.
+    const placed = placedTicketOf(route);
+    if (name === 'ticket' || placed) {
+      const ticketId = placed ?? String(route.params.ticketId).toUpperCase();
       return { view: { page: 'ticket', ticketId }, label: ticketId };
     }
     if (name === 'app') {

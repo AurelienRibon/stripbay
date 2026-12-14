@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Hourglass, Pencil, Search } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
-import type { RouteLocationNormalized } from 'vue-router';
+import { computed, provide, ref, watch } from 'vue';
+import { useRoute, useRouter, type RouteLocationNormalized } from 'vue-router';
 import type { TicketSummary, TicketType } from '../../../src/core/types';
 import QuickAdd from '../components/QuickAdd.vue';
 import AppRail from '../app/AppRail.vue';
@@ -10,12 +10,21 @@ import FlightLayer from '../app/FlightLayer.vue';
 import { useGlide } from '../app/glide';
 import { GROUP_BY_KEY, GROUPS, groupOf, inGroup, isStuck } from '../app/groups';
 import { growIn, shrinkOut } from '../app/motion';
+import { PLACE_PARAM, PLACE_QUERY, PLACE_SCROLLER, PLACED_TICKET, placedTicketOf, withoutPlace } from '../app/place';
 import { appMoves, RAIL_QUERY } from '../app/rail';
 import StatusGroup from '../app/StatusGroup.vue';
 import AppDot from '../components/AppDot.vue';
 import StateMessage from '../components/StateMessage.vue';
 import TypeIcon from '../components/TypeIcon.vue';
-import { apps, openCount, reviewCount, stuckCount, ticketCount, waitingCount } from '../composables/apps';
+import {
+  appOfTicketId,
+  apps,
+  openCount,
+  reviewCount,
+  stuckCount,
+  ticketCount,
+  waitingCount,
+} from '../composables/apps';
 import { useMediaQuery } from '../composables/mediaQuery';
 import { useOverlay } from '../composables/overlay';
 import { holdPage } from '../composables/pageReady';
@@ -26,6 +35,8 @@ import { fetchTickets } from '../lib/api';
 import { TYPE_META, TYPES } from '../lib/meta';
 import { appPins } from '../pins/pinning';
 import PinShelf from '../pins/PinShelf.vue';
+import { ticketData } from '../ticket/ticketData';
+import TicketView from './TicketView.vue';
 
 const props = defineProps<{ appKey: string }>();
 // The navigation waits for the tickets, the pins and the owner's moves (pageData). Another app keeps this page: its
@@ -41,6 +52,45 @@ holdPage(() => !tickets.loading.value && !apps.loading.value);
 
 // A wide window gives the list a column on its right, which takes the pins (rail.ts).
 const railed = useMediaQuery(RAIL_QUERY);
+
+// A wider one gives a ticket picked in the list its place there too, instead of the column (place.ts).
+const roomy = useMediaQuery(PLACE_QUERY);
+const route = useRoute();
+const router = useRouter();
+const place = useOverlay(PLACE_PARAM);
+const placedId = computed(() => {
+  const id = place.value.value?.toUpperCase();
+  return id && appOfTicketId(id)?.key === app.value?.key ? id : null;
+});
+const placed = computed(() => (roomy.value ? placedId.value : null));
+const placeScroller = ref<HTMLElement>();
+provide(PLACED_TICKET, placed);
+provide(PLACE_SCROLLER, placeScroller);
+// A window too narrow for the place, at once or once resized: the ticket stays open, as its own page.
+watch(
+  [placedId, roomy],
+  ([id, room]) => {
+    if (id && !room) void openAsPage(id);
+  },
+  { immediate: true },
+);
+
+// The list stays behind the page: Back returns to it.
+async function openAsPage(id: string): Promise<void> {
+  await router.replace({ query: withoutPlace(route) });
+  await router.push(`/t/${id}`);
+}
+
+// A click on a ticket of the list, or Enter on it: it opens in the place. A click that asks for a tab or a window
+// keeps its link, to the page of the ticket.
+function pick(event: MouseEvent): void {
+  if (!roomy.value || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target instanceof Element ? event.target.closest('a[data-nav]') : null;
+  const id = link?.getAttribute('href')?.match(/^\/t\/([^/?#]+)$/)?.[1];
+  if (!id) return;
+  event.preventDefault(); // the link stands down
+  place.open(id);
+}
 
 const typeFilter = ref<TicketType | 'all'>('all');
 const textFilter = ref('');
@@ -114,10 +164,14 @@ function plural(type: TicketType): string {
   return `${TYPE_META[type].label}s`;
 }
 
-async function prefetch(to: RouteLocationNormalized): Promise<void> {
+async function prefetch(to: RouteLocationNormalized, from: RouteLocationNormalized): Promise<void> {
   const app = String(to.params.appKey);
+  const placedId = placedTicketOf(to);
+  const ticket = placedId && matchMedia(PLACE_QUERY).matches ? ticketData.prefetch(placedId) : null;
+  // The same list, only its place changes: the ticket alone is waited for.
+  if (to.path === from.path) return void (await ticket);
   const moves = matchMedia(RAIL_QUERY).matches ? appMoves.prefetch(app) : null;
-  await Promise.all([appTickets.prefetch(app), appPins.prefetch(app), moves]);
+  await Promise.all([appTickets.prefetch(app), appPins.prefetch(app), moves, ticket]);
 }
 </script>
 
@@ -177,7 +231,7 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
           </label>
         </div>
 
-        <div ref="list" class="list">
+        <div ref="list" class="list" @click.capture="pick">
           <StateMessage
             v-if="tickets.error.value && !tickets.data.value"
             title="Could not load the tickets"
@@ -218,7 +272,10 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
         </div>
       </div>
 
-      <AppRail v-if="railed && app" :key="app.key" :app="app" />
+      <div v-if="placed" :key="placed" ref="placeScroller" class="place">
+        <TicketView :ticket-id="placed" class="ticket" />
+      </div>
+      <AppRail v-else-if="railed && app" :key="app.key" :app="app" class="rail" />
     </template>
   </div>
 </template>
@@ -229,13 +286,50 @@ async function prefetch(to: RouteLocationNormalized): Promise<void> {
   padding: var(--page-top) var(--s10) var(--s12);
 }
 
-/* The list keeps its width up to 1160 px, the column on its right 360 px: neither depends on what they show. */
+/* The list takes its 1160 px first, what stands on its right the rest, from 360 px: neither depends on what they
+   show. */
 .railed {
   display: grid;
-  grid-template-columns: minmax(0, 1160px) 360px;
+  grid-template-columns: minmax(0, 1160px) minmax(360px, 1fr);
   column-gap: var(--s12);
   align-items: start;
   max-width: none;
+}
+
+.rail {
+  max-width: 360px;
+}
+
+/* The place of a ticket: as tall as the window, over the margins of the page, and scrolling on its own. A rule
+   parts it from the list, in the middle of their gap. */
+.place {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  max-width: calc(820px + 360px + var(--s12) * 1.5);
+  margin: calc(-1 * var(--page-top)) 0 calc(-1 * var(--s12)) calc(var(--s12) / -2);
+  padding-left: calc(var(--s12) / 2);
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The ticket keeps no margin of a page there, the list has them. The toasts stay centered on the list. */
+.place > .ticket {
+  max-width: none;
+  padding: 0 0 var(--s12);
+  animation: place-in 200ms var(--ease-out);
+}
+
+.place :deep(.main) {
+  anchor-name: none;
+}
+
+@keyframes place-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
 }
 
 /* The toasts center on the list, not on the whole page with its column (App.vue). */
