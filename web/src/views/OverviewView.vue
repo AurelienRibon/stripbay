@@ -23,8 +23,8 @@ import StripSheet from '../overview/StripSheet.vue';
 
 // The Overview, as the strip board of every app: a rack of strips on the left (what needs the owner, what the
 // agents work on, what was closed today), and on the right the sheet of the strip in hand, where he reads and
-// answers without opening the ticket. Under them, what the agents journaled last, and the sessions running
-// without a ticket. The rack glides from what it showed to what it shows (rackGlide.ts), and the sheet turns from
+// answers without opening the ticket. Under them, or on their right in a wide window, what the agents journaled
+// last, and the sessions running without a ticket. The rack glides from what it showed to what it shows (rackGlide.ts), and the sheet turns from
 // one strip to the next, beside it (sheetBeside.ts).
 
 // Sessions start and stop without touching the database, so they are polled on top of live updates.
@@ -255,6 +255,31 @@ async function loadNeedsYou(): Promise<NeedsYou> {
   .desk,
   .below {
     grid-template-columns: 340px minmax(0, 1fr);
+  }
+}
+
+/* A wide window: what is not a strip stands on the right of the desk, which keeps its width when it can. From the
+   sidebar (244), the desk from 1100 px (its sheet from 642), the column from 400, with the margins and the gap. */
+@media (min-width: 1872px) {
+  .page {
+    display: grid;
+    grid-template-columns: minmax(0, 1240px) minmax(400px, 1fr);
+    column-gap: var(--s12);
+    align-items: start;
+    max-width: none;
+  }
+
+  /* The toasts center on the desk, not on the whole page with its column (App.vue). */
+  .desk {
+    grid-column: 1;
+    anchor-name: --page;
+  }
+
+  .below {
+    grid-area: 2 / 2;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 520px;
+    margin-top: var(--s5);
   }
 }
 
