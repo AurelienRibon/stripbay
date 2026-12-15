@@ -61,8 +61,7 @@ async function askAgain(): Promise<void> {
           <span class="skeleton bar" />
           <span class="skeleton bar short" />
         </div>
-        <!-- It fades in, and leaves at once: the room glides to a height measured without it. -->
-        <Transition name="answered" @leave="(_, done) => done()">
+        <Transition name="answered">
           <MarkdownView
             v-if="aside.answer !== null && !aside.asking"
             :source="aside.answer"

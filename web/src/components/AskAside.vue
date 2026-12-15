@@ -36,7 +36,8 @@ async function ask(): Promise<void> {
   const question = words.value;
   if (!question || asking.value) return;
   asking.value = true;
-  const posted = await attempt(() => askAside(props.ticketId, question.entry));
+  const { title, body } = question.entry;
+  const posted = await attempt(() => askAside(props.ticketId, { title, body }));
   asking.value = false;
   if (!posted) return;
   question.sent();
