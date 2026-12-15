@@ -352,7 +352,7 @@ function inReview(store: Store): string {
   claimTicket(store, id, FIRST, NO_LIVE);
   addEntry(store, id, { kind: 'progress', title: 'Reproduced' }, FIRST);
   store.db.run(`UPDATE sessions SET last_seen_at = '2026-01-01T00:00:00Z' WHERE session_id = ?`, [FIRST.sessionId]);
-  claimTicket(store, id, LAST, NO_LIVE, { force: true });
+  claimTicket(store, id, LAST, NO_LIVE);
   addEntry(store, id, { kind: 'summary', title: 'Fixed' }, LAST);
   return id;
 }
