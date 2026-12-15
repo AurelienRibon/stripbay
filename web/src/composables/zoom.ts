@@ -6,10 +6,10 @@ import { confine, FIT, zoomAround, zoomLimits, type Frame, type Point, type View
 // scroll or a drag moves the image. A double click zooms in on its point, or back to fit. Pinched out past fit, the
 // image glides back to it. Another image starts at fit.
 export interface Zoom {
-  transform: Ref<string>;
-  zoomed: Ref<boolean>;
-  dragging: Ref<boolean>;
-  gliding: Ref<boolean>; // the image glides to its next view rather than following a finger
+  transform: Readonly<Ref<string>>;
+  zoomed: Readonly<Ref<boolean>>;
+  dragging: Readonly<Ref<boolean>>;
+  gliding: Readonly<Ref<boolean>>; // the image glides to its next view rather than following a finger
   dragged: () => boolean; // the last press moved the image: the click that ends it is not one
 }
 
@@ -61,7 +61,12 @@ export function useZoom(stage: Ref<HTMLElement | undefined>, image: Ref<HTMLImag
     el.addEventListener('pointerup', onPointerEnd, options);
     el.addEventListener('pointercancel', onPointerEnd, options);
     el.addEventListener('dblclick', onDoubleClick, options);
-    onCleanup(() => listening.abort());
+    const resizes = new ResizeObserver(keepInside);
+    resizes.observe(el);
+    onCleanup(() => {
+      listening.abort();
+      resizes.disconnect();
+    });
   });
   onScopeDispose(() => clearTimeout(wheelPinchEnd));
 
@@ -92,8 +97,8 @@ export function useZoom(stage: Ref<HTMLElement | undefined>, image: Ref<HTMLImag
 
   // Ctrl held: a pinch, which WebKit sends as gestures instead. Otherwise a scroll, which moves a zoomed image.
   function onWheel(event: WheelEvent): void {
-    const measures = measure();
-    if (!measures || (!event.ctrlKey && !zoomed.value)) return;
+    const measures = event.ctrlKey || zoomed.value ? measure() : null;
+    if (!measures) return;
     event.preventDefault();
     const [dx, dy] = wheelPixels(event);
     if (event.ctrlKey) wheelPinch(dy, focusOf(event, measures), measures);
@@ -121,6 +126,12 @@ export function useZoom(stage: Ref<HTMLElement | undefined>, image: Ref<HTMLImag
     if (view.value.scale < SNAP) show(FIT, true);
   }
 
+  // A window resized under a zoomed image: its edges stay out of the stage.
+  function keepInside(): void {
+    const measures = zoomed.value ? measure() : null;
+    if (measures) show(confine(view.value, measures.frame));
+  }
+
   function onPointerDown(event: PointerEvent): void {
     moved = false;
     if (!zoomed.value || event.button !== 0 || isControl(event.target)) return;
@@ -129,8 +140,8 @@ export function useZoom(stage: Ref<HTMLElement | undefined>, image: Ref<HTMLImag
 
   // Under the slop, the press may still be a click: the pointer is only taken past it.
   function onPointerMove(event: PointerEvent): void {
-    const measures = measure();
-    if (!press || event.pointerId !== press.id || !measures) return;
+    const measures = press?.id === event.pointerId ? measure() : null;
+    if (!press || !measures) return;
     const dx = event.clientX - press.x;
     const dy = event.clientY - press.y;
     if (!moved) {

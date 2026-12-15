@@ -50,6 +50,11 @@ first. Pinning copies it to `pins/<app>/`, so it outlives its ticket. Unpinning,
 asks first, then deletes that copy; the original stays in its ticket. An agent pins one when asked, with
 `stripbay pin <id> <artifact>`, and never unpins.
 
+Images and videos open full size in a viewer: the arrows go from one to the next, `Esc` closes it. A pinch on the
+trackpad zooms an image around the pointer; zoomed in, two fingers or a drag move it, and its edges never come
+inside the viewer. A double click zooms in on its point, to the pixels of the capture (twice the size at least), or
+back to fit. Pinched out past fit, the image glides back, and the next one always starts at fit.
+
 On a wide window (1692 px and more), the page of an app has a column on the right of its list, Your last moves: what
 you did last on its tickets, one row per gesture (a ticket you came back to has several), with what you did (answered, sent back, approved, set aside, launched an
 agent), the start of what you wrote with it (whole on hover), and where the ticket stands now. A row opens the ticket on that entry. What
