@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The end of a Claude Code transcript, where what a session does now is told. Transcripts grow to tens of MB:
@@ -6,14 +6,26 @@ import { join } from 'node:path';
 const FIRST_WINDOW = 64 * 1024;
 const MAX_WINDOW = 4 * 1024 * 1024;
 
-// Claude Code files a transcript under the folder the session runs in, every character but letters and
-// digits turned into a dash.
+// Claude Code files a transcript under the folder the session started in, every character but letters and
+// digits turned into a dash. Resumed in another one (Stripbay resumes from the main checkout a session that started
+// in a worktree), it goes on writing there: when the folder of `cwd` has none, all of them are looked in.
 export function transcriptPath(projectsDir: string, sessionId: string, cwd: string): string {
-  return join(transcriptsFolder(projectsDir, cwd), `${sessionId}.jsonl`);
+  const path = join(transcriptsFolder(projectsDir, cwd), `${sessionId}.jsonl`);
+  return existsSync(path) ? path : (findTranscript(projectsDir, sessionId) ?? path);
 }
 
 export function transcriptsFolder(projectsDir: string, cwd: string): string {
   return join(projectsDir, cwd.replace(/[^a-zA-Z0-9]/g, '-'));
+}
+
+// The transcript of the session in whichever folder it is, the last written when several hold one. Null when none
+// does.
+export function findTranscript(projectsDir: string, sessionId: string): string | null {
+  if (!/^[\w-]+$/.test(sessionId)) return null;
+  const paths = listFolders(projectsDir)
+    .map((folder) => join(projectsDir, folder, `${sessionId}.jsonl`))
+    .filter((path) => existsSync(path));
+  return paths.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
 }
 
 // What `pick` makes of the last line it picks one from, going up from the end of the transcript. Null when it
@@ -61,4 +73,12 @@ function completeLines(fd: number, start: number, end: number): string[] {
   readSync(fd, buffer, 0, buffer.length, start);
   const lines = buffer.toString('utf8').split('\n');
   return start === 0 ? lines : lines.slice(1);
+}
+
+function listFolders(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
 }
