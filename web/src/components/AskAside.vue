@@ -14,7 +14,13 @@ import WhyDisabled from './WhyDisabled.vue';
 // in the timeline, from what that session knows. The agent itself is told nothing and the ticket stays as it is,
 // unlike the other buttons of the composer. `take`: what is written, null when nothing is.
 // Shows on the page of a ticket only, where the answer comes, and when a session worked on it: the last one answers.
-const props = defineProps<{ ticketId: string; sessions: TicketSession[]; take: () => WrittenComment | null }>();
+// `icon`: among buttons that wear one.
+const props = defineProps<{
+  ticketId: string;
+  sessions: TicketSession[];
+  take: () => WrittenComment | null;
+  icon?: boolean;
+}>();
 
 const goToAside = useAsides();
 const asked = computed(() => props.sessions[0] ?? null);
@@ -42,7 +48,7 @@ async function ask(): Promise<void> {
 <template>
   <WhyDisabled v-if="goToAside && asked" :hint="hint" :reason="reason">
     <button type="button" class="btn btn-sm" :disabled="!words || reason !== null || asking" @click="ask">
-      <MessageSquareDashed />
+      <MessageSquareDashed v-if="icon" />
       Ask on the side
     </button>
   </WhyDisabled>

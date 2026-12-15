@@ -229,9 +229,11 @@ function empty(): void {
   padding: 4px 8px;
 }
 
+/* Buttons that find no room on the line go to the next one, on their side of the box. */
 .bar {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
   padding: 6px 6px 6px 4px;
@@ -242,10 +244,23 @@ function empty(): void {
   gap: 4px;
 }
 
+/* Takes the room the buttons leave, and shows whole or not at all: one line high, it opens on an empty item as
+   tall, and text that does not fit beside it wraps to a second line, out of sight. */
 .hint {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
   color: var(--ink-3);
   font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.hint::before {
+  content: '';
+  height: 1lh;
 }
 
 .wake-note {
