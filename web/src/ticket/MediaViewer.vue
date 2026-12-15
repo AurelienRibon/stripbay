@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import ModalDialog from '../components/ModalDialog.vue';
 import { vTooltip } from '../composables/tooltip';
+import { useZoom } from '../composables/zoom';
 import { injectNonBreakingSpaces } from '../lib/format';
 import type { ViewerItem } from './media';
 import RevealInFinder from './RevealInFinder.vue';
 
 // Lightbox over images and videos: those of the ticket in timeline order, the pins of an app, or the files about to
-// be sent. Arrows move, Esc closes. A file Stripbay keeps shows in the Finder from its bar.
+// be sent. Arrows move, Esc closes. A file Stripbay keeps shows in the Finder from its bar. An image zooms with a
+// pinch and moves once zoomed in (composables/zoom.ts).
 const props = defineProps<{ items: ViewerItem[]; currentId: string | null }>();
 const emit = defineEmits<{ close: []; show: [id: string] }>();
 
@@ -17,6 +19,9 @@ const ARROWS: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
 const index = computed(() => props.items.findIndex((item) => item.id === props.currentId));
 const current = computed(() => props.items[index.value] ?? null);
 const open = computed(() => current.value !== null);
+const stage = ref<HTMLElement>();
+const image = ref<HTMLImageElement>();
+const { transform, zoomed, dragging, gliding, dragged } = useZoom(stage, image);
 
 watch(
   open,
@@ -42,8 +47,9 @@ function onKeydown(event: KeyboardEvent): void {
   move(step);
 }
 
+// A drag released over the background is no click on it.
 function onStageClick(event: MouseEvent): void {
-  if (event.target === event.currentTarget) emit('close');
+  if (event.target === event.currentTarget && !dragged()) emit('close');
 }
 </script>
 
@@ -67,12 +73,21 @@ function onStageClick(event: MouseEvent): void {
         <button type="button" class="tool" aria-label="Close" @click="emit('close')"><X /></button>
       </header>
 
-      <div class="stage" @click="onStageClick">
+      <div ref="stage" :class="['stage', { zoomed, dragging }]" @click="onStageClick">
         <button v-if="items.length > 1" type="button" class="nav prev" aria-label="Previous" @click="move(-1)">
           <ChevronLeft />
         </button>
         <video v-if="current.video" :key="current.id" :src="current.url" controls autoplay playsinline class="media" />
-        <img v-else :key="current.id" :src="current.url" :alt="current.caption || current.name" class="media" />
+        <img
+          v-else
+          ref="image"
+          :key="current.id"
+          :src="current.url"
+          :alt="current.caption || current.name"
+          :draggable="!zoomed"
+          :class="['media', { gliding }]"
+          :style="{ transform }"
+        />
         <button v-if="items.length > 1" type="button" class="nav next" aria-label="Next" @click="move(1)">
           <ChevronRight />
         </button>
@@ -134,18 +149,32 @@ function onStageClick(event: MouseEvent): void {
 
 .stage {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 0;
+  overflow: hidden;
+  user-select: none;
 }
 
-/* The dialog is the viewport minus 48px; the bar and the caption take about 130px of it. */
+.stage.zoomed {
+  cursor: grab;
+}
+
+.stage.dragging {
+  cursor: grabbing;
+}
+
 .media {
   max-width: calc(100% - 120px);
-  max-height: calc(100vh - 180px);
+  max-height: 100%;
   border-radius: var(--radius-sm);
   box-shadow: 0 20px 60px -10px rgb(0 0 0 / 0.6);
   animation: appear 200ms var(--ease-out);
+}
+
+.media.gliding {
+  transition: transform 280ms var(--ease-out);
 }
 
 @keyframes appear {
@@ -157,6 +186,7 @@ function onStageClick(event: MouseEvent): void {
 
 .nav {
   position: absolute;
+  z-index: 1;
   top: 50%;
   display: grid;
   place-items: center;
