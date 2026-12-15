@@ -131,6 +131,18 @@ describe('live sessions', () => {
     expect(readLive(dir).get('s1')?.setup).toEqual({ model: 'claude-fable-5-2', effort: 'high' });
   });
 
+  test('read the transcript a session resumed from the main checkout goes on writing in its worktree folder', () => {
+    const dir = tempDir();
+    sessionFile(dir, process.pid, { sessionId: 's1', cwd: '/Users/me/storm' });
+    transcript(dir, '/Users/me/storm/.claude/worktrees/bay-1', 's1', [
+      sent('claude-opus-5-5', { input_tokens: 5, cache_read_input_tokens: 40_000 }),
+    ]);
+    expect(readLive(dir).get('s1')).toMatchObject({
+      setup: { model: 'claude-opus-5-5', effort: 'high' },
+      context: 40_005,
+    });
+  });
+
   test('find the last answer behind a long tail, and do without effort or transcript', () => {
     const dir = tempDir();
     sessionFile(dir, process.pid, { sessionId: 's1' });

@@ -1,16 +1,15 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { claudeProjectsDir } from './config';
 import type { Store } from './db';
 import { StripbayError } from './errors';
 import { workedOn } from './sessions';
 import { getTicket } from './tickets';
-import { readFromEnd } from './transcript-tail';
+import { findTranscript, readFromEnd } from './transcript-tail';
 import type { ConversationEntry, ConversationTool } from './types';
 import { isRecord } from './validate';
 
 // The conversation of a Claude Code session, read from the transcript Claude Code writes as it goes:
-// `<projects>/<folder of the working directory>/<session id>.jsonl`, one JSON record per line. Like the
+// `<projects>/<folder of the directory it started in>/<session id>.jsonl`, one JSON record per line. Like the
 // live session files, the format is internal to Claude Code: only the messages are read (they follow the
 // Messages API), anything else is skipped, never an error. Tool inputs and outputs are cut to their start.
 
@@ -32,7 +31,7 @@ export function ticketConversation(store: Store, ref: string, sessionId: string)
 }
 
 export function readConversation(sessionId: string, dir: string = claudeProjectsDir()): ConversationEntry[] {
-  const path = transcriptPath(sessionId, dir);
+  const path = findTranscript(dir, sessionId);
   if (!path) throw new StripbayError('not_found', `Claude Code keeps no transcript of the session ${sessionId}`);
   return conversationAt(path);
 }
@@ -49,7 +48,7 @@ export function recentConversation(
   count: number,
   dir: string = claudeProjectsDir(),
 ): ConversationEntry[] {
-  const path = transcriptPath(sessionId, dir);
+  const path = findTranscript(dir, sessionId);
   if (!path) return [];
   const lastEntries = (lines: string[], last: boolean): ConversationEntry[] | null => {
     const entries = entriesOf(lines);
@@ -59,23 +58,6 @@ export function recentConversation(
 }
 
 export type JsonRecord = Record<string, unknown>;
-
-// The folder depends on where the session started (a worktree, the main checkout): look in all of them.
-function transcriptPath(sessionId: string, dir: string): string | null {
-  if (!/^[\w-]+$/.test(sessionId)) return null;
-  const paths = listFolders(dir)
-    .map((folder) => join(dir, folder, `${sessionId}.jsonl`))
-    .filter((path) => existsSync(path));
-  return paths.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
-}
-
-function listFolders(dir: string): string[] {
-  try {
-    return readdirSync(dir);
-  } catch {
-    return [];
-  }
-}
 
 // The last line may be half written while the session works.
 export function parseRecord(line: string): JsonRecord | null {
