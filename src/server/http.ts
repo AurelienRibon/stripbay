@@ -1,4 +1,5 @@
 import type { BunRequest, Server } from 'bun';
+import type { AsideAnswerer } from '../core/asides';
 import type { BranchNamer } from '../core/branch-name';
 import type { Store } from '../core/db';
 import { recordJournal } from '../core/stripbay-journal';
@@ -30,6 +31,9 @@ export interface ServerContext {
   rewriting: Set<string>; // ids of the tickets the rewriter is working on, not to start them twice
   explainer: CallExplainer | null; // null leaves the calls auto mode refused as Stripbay requested them
   explaining: Set<number>; // ids of the requests the explainer is working on, not to start them twice
+  asides: AsideAnswerer | null; // null answers no side question
+  asking: Set<number>; // ids of the side questions being answered, not to answer them twice
+  copies: Set<string>; // ids of the copies of sessions answering them: no running session a page lists
   prs: PrSync | null; // null leaves pull requests as last read, and merges none
   prHost: PrHost | null; // null reads no pull request for the tooltip of its link
   localMerges: LocalMerges; // the branches merged on this machine, where there is no GitHub

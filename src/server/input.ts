@@ -21,6 +21,7 @@ import {
   type ChatView,
   type LoginPatch,
   type NewApp,
+  type NewAside,
   type NewTicket,
   type TagEdit,
   type TerminalPatch,
@@ -234,6 +235,12 @@ export async function parseNewEntry(req: Request): Promise<NewEntry> {
     body: formText(form, 'body'),
     attachments: await uploadedFiles(form),
   };
+}
+
+// `{ title, body? }`: a side question, written as a comment is.
+export function parseNewAside(body: unknown): NewAside {
+  const fields = asFields(body);
+  return { title: text(fields, 'title'), body: optText(fields, 'body') };
 }
 
 // Multipart: `text`, `selection`, the `view` as JSON when the owner sends what he looks at, and `files`.

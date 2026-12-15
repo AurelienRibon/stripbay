@@ -36,13 +36,20 @@ export async function askClaude<T>(question: ClaudeQuestion<T>): Promise<T | nul
     new Response(child.stderr).text(),
     child.exited,
   ]);
+  const result = sessionResult(stdout, stderr, child, question.timeoutMs);
+  return result.structured_output === undefined ? null : question.answer.parse(result.structured_output);
+}
+
+// How a print session ended, from what it printed on stream-json. Throws what Claude Code said when it failed, or
+// said nothing.
+export function sessionResult(stdout: string, stderr: string, child: Bun.Subprocess, timeoutMs: number): SessionResult {
   const result = stdout
     .split('\n')
     .map(resultRecord)
     .findLast((record) => record !== null);
-  if (!result) throw new StripbayError('failed', failure(child, stderr, question.timeoutMs), stderr.trim());
-  if (result.is_error) throw new StripbayError('failed', `Claude Code: ${result.result || result.subtype}`);
-  return result.structured_output === undefined ? null : question.answer.parse(result.structured_output);
+  if (!result) throw new StripbayError('failed', failure(child, stderr, timeoutMs), stderr.trim());
+  if (result.is_error) throw new StripbayError('failed', `Claude Code: ${whyFailed(result)}`);
+  return result;
 }
 
 // Images only pass as content blocks of a message on stream-json, which is then the output format too. Claude Code
@@ -68,12 +75,20 @@ const Result = z.object({
   subtype: z.string(),
   is_error: z.boolean(),
   result: z.string().optional(),
+  errors: z.array(z.string()).optional(),
   structured_output: z.unknown().optional(),
 });
 
-function resultRecord(line: string): z.infer<typeof Result> | null {
+export type SessionResult = z.infer<typeof Result>;
+
+function resultRecord(line: string): SessionResult | null {
   const parsed = Result.safeParse(parseRecord(line));
   return parsed.success ? parsed.data : null;
+}
+
+// A session that failed before its first turn (no such conversation to resume) says why in `errors` only.
+function whyFailed(result: SessionResult): string {
+  return result.result || result.errors?.[0] || result.subtype;
 }
 
 // Killed at the end of its time, Claude Code says nothing.

@@ -120,6 +120,16 @@ CREATE TABLE IF NOT EXISTS denied_calls (
 );
 CREATE INDEX IF NOT EXISTS denied_calls_session ON denied_calls(session_id, tool);
 
+-- The side questions of the owner to the agent of a ticket, each with the event that holds his words. A copy of
+-- the conversation of a session answers, and the session itself is told nothing (asides.ts).
+CREATE TABLE IF NOT EXISTS asides (
+  event_id   INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE, -- the question
+  session_id TEXT NOT NULL,   -- the session whose conversation answers
+  answer     TEXT,            -- markdown, NULL until it came
+  error      TEXT,            -- why none came, NULL otherwise
+  asking     INTEGER NOT NULL DEFAULT 1 -- 1 while the answer is on its way
+);
+
 CREATE TABLE IF NOT EXISTS sessions (
   ticket_id     TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
   session_id    TEXT NOT NULL,

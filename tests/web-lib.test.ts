@@ -61,6 +61,13 @@ describe('web helpers', () => {
     expect(latestDelivery([event(1, 'system')], [caught])).toBeNull();
   });
 
+  test('a question asked on the side is no word to a session: the receipt stays under his last comment', () => {
+    const events = [event(1, 'comment'), event(2, 'aside')];
+    const caught = ticketSession('caught-up', 1);
+    expect(latestDelivery(events, [caught])).toEqual({ eventId: 1, to: [caught], pending: false });
+    expect(latestDelivery([event(1, 'aside')], [{ ...caught, listening: true }])).toBeNull();
+  });
+
   test('words no session has yet are on their way to the sessions listening, delivered once one has them', () => {
     const events = [event(1, 'comment'), event(2, 'progress', 'agent'), event(3, 'comment')];
     const listening = { ...ticketSession('listening', 2), listening: true };
@@ -395,7 +402,16 @@ function running(status: string, apiError: ApiError | null = null): LiveState {
 }
 
 function event(id: number, kind: EventKind, author: Author = 'user'): TicketEvent {
-  const blank = { title: '', body: '', sessionId: null, artifacts: [], createdAt: '', handled: null, denied: null };
+  const blank = {
+    title: '',
+    body: '',
+    sessionId: null,
+    artifacts: [],
+    createdAt: '',
+    handled: null,
+    denied: null,
+    aside: null,
+  };
   return { id, ticketId: 'STORM-1', kind, author, ...blank };
 }
 

@@ -13,6 +13,7 @@ import { addEntry, handleRequest, updateTicket } from '../lib/api';
 import { commentEntry, type WrittenComment } from '../lib/entry';
 import { artifactNames } from '../ticket/media';
 import { sessionToWake } from '../ticket/sessions';
+import AskAside from './AskAside.vue';
 import AttachButton from './AttachButton.vue';
 import DictateButton from './DictateButton.vue';
 import PendingFiles from './PendingFiles.vue';
@@ -30,7 +31,8 @@ import WakeRing from './WakeRing.vue';
 // gets a second button for that, it may as well be a note that waits. A note above the buttons says no agent
 // listens: the one place that tells it, under every composer. On a ticket in review or closed,
 // that button also takes it back to doing, like Continue in review. Images pasted are numbered after the images
-// of that ticket.
+// of that ticket. On the page of the ticket, what is written may as well be asked on the side (AskAside): the agent
+// is told nothing then.
 const props = defineProps<{
   ticketId: string;
   submitLabel: string;
@@ -154,6 +156,12 @@ function empty(): void {
       <slot name="actions" :take="take" :can-send="canSend" :written="written" :wakes="sendWakes">
         <span class="hint">Markdown. Paste or drop images.</span>
         <slot name="extra" />
+        <AskAside
+          v-if="agentOf && handles === undefined"
+          :ticket-id="ticketId"
+          :sessions="agentOf.sessions"
+          :take="take"
+        />
         <WakeRing v-if="toWake && !answers" :wakes="toWake" :hint="wakeHint">
           <button type="button" class="btn btn-sm" :disabled="!canSend" @click="send(true)">
             {{ submitLabel }} &amp; wake agent

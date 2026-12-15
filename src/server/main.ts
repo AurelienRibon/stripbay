@@ -1,5 +1,7 @@
+import { claudeAsides } from '../claude/aside';
 import { claudeChat } from '../claude/chat';
 import { claudeLauncher } from '../claude/launcher';
+import type { AsideAnswerer } from '../core/asides';
 import { BACKUP_EVERY_MS, scheduleBackups } from '../core/backup';
 import type { BranchNamer } from '../core/branch-name';
 import type { ChatAgent } from '../core/chat';
@@ -36,6 +38,7 @@ import { appDeployment, appUpdateSteps } from '../update/app-update';
 import { sourcesDeployment, startUpdater, UPDATE_EVERY_MS, type Deployment, type Updater } from '../update/updater';
 import { agentRoutes, launchChosenAgents, resumeOnBlockedMerge } from './agents';
 import { appRoutes } from './apps';
+import { answerAsides, asideRoutes } from './asides';
 import { watchChanges } from './changes';
 import { chatRoutes, openChatDesk } from './chat';
 import { CLEANUP_EVERY_MS, cleanUpSessions } from './cleanup';
@@ -76,6 +79,7 @@ export interface ServerOptions {
   webDist?: string;
   rewriter?: TicketRewriter | null; // rewrites new tickets, off when absent
   explainer?: CallExplainer | null; // tells the owner what a call auto mode refused does, off when absent
+  asides?: AsideAnswerer | null; // answers the side questions of the owner from a copy of a session, off when absent
   prHost?: PrHost | null; // reads and merges pull requests, off when absent
   launcher?: AgentLauncher | null; // starts an agent on a ticket, off when absent
   namer?: BranchNamer | null; // names in English the branch of a ticket without a slug, off when absent
@@ -89,6 +93,7 @@ export interface ServerOptions {
   doctor?: Doctor | null; // checks what Stripbay needs of the machine, off when absent
   chat?: ChatAgent | null; // runs the agent the owner chats with, off when absent
   changesEveryMs?: number; // how often the database is looked at for writes of other processes
+  liveCacheMs?: number; // how long the running sessions read from Claude Code are kept
 }
 
 export interface RunningServer {
@@ -113,7 +118,8 @@ export function startServer(options: ServerOptions): RunningServer {
     : null;
   // A pull request Stripbay merges may be one of its own: the update does not wait for the next check.
   const checkForUpdate = () => void updater?.check();
-  const live = cachedLiveSessions(LIVE_CACHE_MS, store.home);
+  const copies = new Set<string>();
+  const live = cachedLiveSessions(options.liveCacheMs ?? LIVE_CACHE_MS, store.home, copies);
   const ctx: ServerContext = {
     store,
     live: live.get,
@@ -124,6 +130,9 @@ export function startServer(options: ServerOptions): RunningServer {
     rewriting: new Set(),
     explainer: options.explainer ?? null,
     explaining: new Set(),
+    asides: options.asides ?? null,
+    asking: new Set(),
+    copies,
     prs: options.prHost
       ? startPrSync(store, options.prHost, changes, {
           onMerged: checkForUpdate,
@@ -169,6 +178,7 @@ export function startServer(options: ServerOptions): RunningServer {
     ...ticketRoutes(ctx),
     ...prRoutes(ctx),
     ...agentRoutes(ctx),
+    ...asideRoutes(ctx),
     ...hookRoutes(ctx),
     ...updateRoutes(ctx),
     ...voiceRoutes(ctx),
@@ -200,6 +210,7 @@ export function startServer(options: ServerOptions): RunningServer {
   const stopBackups = scheduleBackups(store, loops.add('Database backup', BACKUP_EVERY_MS));
   const stopRewrites = rewriteNewTickets(ctx);
   const stopExplanations = explainDeniedCalls(ctx);
+  const stopAsides = answerAsides(ctx);
   const stopLaunches = launchChosenAgents(ctx);
   const stopListeners = watchListeners(store, changes);
   const notifier = options.notifier ? journaledNotifier(store, options.notifier) : null;
@@ -223,6 +234,7 @@ export function startServer(options: ServerOptions): RunningServer {
       stopBackups();
       stopRewrites();
       stopExplanations();
+      stopAsides();
       stopLaunches();
       stopListeners();
       stopStalled();
@@ -266,12 +278,19 @@ function watchedState(store: Store): string {
   return `${watched} watched`;
 }
 
-// The running sessions, read at most every `maxAgeMs` unless asked to read them now.
-function cachedLiveSessions(maxAgeMs: number, home: string): { get: () => LiveMap; read: () => LiveMap } {
+// The running sessions the pages list, read at most every `maxAgeMs` unless asked to read them now. The copies of
+// sessions that answer side questions (`copies`, by id) are none of them: each lives for one answer.
+function cachedLiveSessions(
+  maxAgeMs: number,
+  home: string,
+  copies: ReadonlySet<string>,
+): { get: () => LiveMap; read: () => LiveMap } {
   let cached: { at: number; live: LiveMap } | null = null;
   const read = () => {
-    cached = { at: Date.now(), live: withoutChatSession(readLiveSessions(), home) };
-    return cached.live;
+    const live = withoutChatSession(readLiveSessions(), home);
+    for (const copyId of copies) live.delete(copyId);
+    cached = { at: Date.now(), live };
+    return live;
   };
   return { get: () => (cached && Date.now() - cached.at <= maxAgeMs ? cached.live : read()), read };
 }
@@ -297,6 +316,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     port,
     rewriter: claudeRewriter(),
     explainer: claudeExplainer(),
+    asides: claudeAsides(),
     prHost: ghHost(),
     launcher: claudeLauncher(url),
     chat: claudeChat(port),

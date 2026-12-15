@@ -26,6 +26,7 @@ import { commentEntry } from '../lib/entry';
 import PinToggle from '../pins/PinToggle.vue';
 import { provideAgentTicker } from '../ticket/agentTicker';
 import ArtifactStrip from '../ticket/ArtifactStrip.vue';
+import { provideAsides } from '../ticket/asides';
 import { awaitedEvent } from '../ticket/awaitedEvent';
 import ContextPanel from '../ticket/ContextPanel.vue';
 import CopyableId from '../ticket/CopyableId.vue';
@@ -103,6 +104,8 @@ const commentDraft = useDraft(() => ticket.value?.id ?? props.ticketId, COMMENT)
 const latest = ref<InstanceType<typeof LatestControl>>();
 // What the agent at work does now, at the bottom of the timeline and in its card, which takes the owner down there.
 provideAgentTicker(() => ticket.value, goToEnd);
+// A side question just asked is the last entry of the timeline, its answer on its way.
+provideAsides(goToEnd);
 
 // Down to the latest entries and the comment box: the page follows from there, the place only goes there.
 function goToEnd(): void {

@@ -1,0 +1,77 @@
+import type { BunRequest } from 'bun';
+import {
+  askAgain,
+  askAside,
+  pendingAsides,
+  setAsideAnswer,
+  setAsideError,
+  type AsideAnswerer,
+  type PendingAside,
+} from '../core/asides';
+import { StripbayError } from '../core/errors';
+import { failureDetail, recordJournal } from '../core/stripbay-journal';
+import { guarded, json, numericId, type ServerContext } from './http';
+import { parseNewAside } from './input';
+
+// The side questions of the owner to the agents of his tickets (core/asides.ts), served: he asks from the page of a
+// ticket, and the answer joins the timeline when it comes.
+export function asideRoutes(ctx: ServerContext) {
+  const requireAnswerer = () => {
+    if (!ctx.asides) throw new StripbayError('invalid', 'This server runs no agent to ask');
+  };
+  return {
+    '/api/tickets/:id/asides': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/asides'>) => {
+        requireAnswerer();
+        return json(askAside(ctx.store, req.params.id, parseNewAside(await req.json())), 201);
+      }),
+    },
+    // Asks again a question that got no answer.
+    '/api/asides/:id/ask': {
+      POST: guarded(ctx, (req: BunRequest<'/api/asides/:id/ask'>) => {
+        requireAnswerer();
+        return json(askAgain(ctx.store, numericId(req.params.id)));
+      }),
+    },
+  };
+}
+
+// Every side question gets its answer from a copy of the session it asks: the server answers what waits, at start
+// (a restart cut the copy short) and after each change. Returns how to stop. Without an agent to ask, nothing waits.
+export function answerAsides(ctx: ServerContext): () => void {
+  const answerer = ctx.asides;
+  if (!answerer) return () => {};
+  const answerWaiting = () => {
+    for (const pending of pendingAsides(ctx.store)) {
+      if (!ctx.asking.has(pending.eventId)) answerInBackground(ctx, answerer, pending);
+    }
+  };
+  answerWaiting();
+  return ctx.changes.subscribe(answerWaiting);
+}
+
+// Answers a side question without making anything wait for the model. The copy of the session runs under an id of
+// its own, kept out of the running sessions the pages list. A failure is told on the question, where the owner asks
+// again, and journaled.
+function answerInBackground(ctx: ServerContext, answerer: AsideAnswerer, pending: PendingAside): void {
+  const { eventId, ...brief } = pending;
+  const copyId = crypto.randomUUID();
+  ctx.asking.add(eventId);
+  ctx.copies.add(copyId);
+  Promise.resolve()
+    .then(() => answerer(brief, copyId))
+    .then(
+      (answer) => setAsideAnswer(ctx.store, eventId, answer),
+      (error: unknown) => {
+        setAsideError(ctx.store, eventId, error instanceof Error ? error.message : String(error));
+        const title = `Side question on ${brief.ticketId} not answered`;
+        const detail = failureDetail(error);
+        recordJournal(ctx.store, { source: 'agents', kind: 'problem', title, detail, ticketId: brief.ticketId });
+      },
+    )
+    .finally(() => {
+      ctx.asking.delete(eventId);
+      ctx.copies.delete(copyId);
+      ctx.changes.notify();
+    });
+}

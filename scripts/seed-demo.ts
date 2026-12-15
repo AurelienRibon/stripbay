@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setAgentPresets } from '../src/core/agent-presets';
 import { createApp } from '../src/core/apps';
+import { askAside, setAsideAnswer } from '../src/core/asides';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
 import { STRIPBAY, USER, type AgentCaller, type Caller } from '../src/core/context';
@@ -137,6 +138,7 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
   else if (step.do === 'handle') handleLastRequest(store, id, step);
   else if (step.do === 'denied') requestDeniedCommand(store, step);
   else if (step.do === 'wait') setWaiting(store, id, step.reason, USER);
+  else if (step.do === 'aside') setAsideAnswer(store, askAside(store, id, { title: step.question }).id, step.answer);
   else if (step.do === 'news')
     insertEvent(store, id, { kind: 'system', title: step.title, body: step.url }, STRIPBAY, nowIso());
   else {

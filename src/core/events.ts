@@ -4,7 +4,7 @@ import type { Store } from './db';
 import { StripbayError } from './errors';
 import { eventRef } from './event-refs';
 import { parseExplanation } from './explain';
-import type { ActivityItem, Author, DeniedCall, EventKind, TicketEvent } from './types';
+import type { ActivityItem, Aside, Author, DeniedCall, EventKind, TicketEvent } from './types';
 
 export interface EventInput {
   kind: EventKind;
@@ -76,10 +76,12 @@ export function listActivity(store: Store, filter: ActivityFilter): ActivityItem
   return withArtifacts(store, rows, toActivityItem);
 }
 
-// Each event with the call auto mode refused, when it is the request Stripbay made of one.
+// Each event with the call auto mode refused, when it is the request Stripbay made of one, and with its answer,
+// when it is a side question.
 const EVENT_COLUMNS = `e.*, d.tool AS denied_tool, d.action AS denied_action, d.allowed AS denied_allowed,
-  d.explanation AS denied_explanation, d.explaining AS denied_explaining`;
-const EVENTS = 'events e LEFT JOIN denied_calls d ON d.event_id = e.id';
+  d.explanation AS denied_explanation, d.explaining AS denied_explaining,
+  a.session_id AS aside_session, a.answer AS aside_answer, a.error AS aside_error, a.asking AS aside_asking`;
+const EVENTS = 'events e LEFT JOIN denied_calls d ON d.event_id = e.id LEFT JOIN asides a ON a.event_id = e.id';
 const SELECT_EVENTS = `SELECT ${EVENT_COLUMNS} FROM ${EVENTS}`;
 
 interface EventRow {
@@ -98,6 +100,10 @@ interface EventRow {
   denied_allowed: number | null; // 0 or 1, null without a verdict
   denied_explanation: string | null; // JSON
   denied_explaining: number | null; // 0 or 1
+  aside_session: string | null;
+  aside_answer: string | null;
+  aside_error: string | null;
+  aside_asking: number | null; // 0 or 1
 }
 
 interface ActivityRow extends EventRow {
@@ -132,6 +138,7 @@ function toEvent(row: EventRow, artifacts: TicketEvent['artifacts']): TicketEven
     createdAt: row.created_at,
     handled: row.handled_at && row.handled_by ? { at: row.handled_at, by: row.handled_by } : null,
     denied: deniedCall(row),
+    aside: asideOf(row),
   };
 }
 
@@ -144,5 +151,15 @@ function deniedCall(row: EventRow): DeniedCall | null {
     allowed,
     explanation: parseExplanation(row.denied_explanation),
     explaining: row.denied_explaining === 1,
+  };
+}
+
+function asideOf(row: EventRow): Aside | null {
+  if (row.aside_session === null) return null;
+  return {
+    sessionId: row.aside_session,
+    answer: row.aside_answer,
+    error: row.aside_error,
+    asking: row.aside_asking === 1,
   };
 }

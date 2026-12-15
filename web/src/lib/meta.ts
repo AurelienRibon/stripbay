@@ -7,6 +7,7 @@ import {
   Lightbulb,
   MessageCircleQuestion,
   MessageSquare,
+  MessageSquareDashed,
   Puzzle,
   Signpost,
   TriangleAlert,
@@ -63,6 +64,7 @@ export const KIND_META: Record<EventKind, IconMeta> = {
   request: { label: 'Request', tone: 'amber', icon: Hand },
   comment: { label: 'Comment', tone: 'neutral', icon: MessageSquare },
   summary: { label: 'Summary', tone: 'violet', icon: Flag },
+  aside: { label: 'Side question', tone: 'neutral', icon: MessageSquareDashed },
   system: { label: 'Update', tone: 'muted', icon: Check },
 };
 

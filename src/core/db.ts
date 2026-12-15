@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 33;
+const SCHEMA_VERSION = 34;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -274,6 +274,15 @@ const UPGRADES: Record<number, string[]> = {
        merged_at TEXT,
        tidied_at TEXT,
        created_at TEXT NOT NULL
+     )`,
+  ],
+  34: [
+    `CREATE TABLE asides (
+       event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+       session_id TEXT NOT NULL,
+       answer TEXT,
+       error TEXT,
+       asking INTEGER NOT NULL DEFAULT 1
      )`,
   ],
 };
