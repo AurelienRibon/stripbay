@@ -1,4 +1,8 @@
-// HTML mockups of the demo apps, rendered to PNG by assets.ts so tickets carry realistic screenshots.
+import { islandFrames, islandLanes, islandStrip, islandSymmetric, STRIP } from './island-mockups';
+import { AGENT_VIEW_TXT, claRun, prReviewTimeline, PR_REPORT_HTML, widePlaced, wideVariants } from './stripbay-mockups';
+
+// HTML mockups of the demo apps, rendered to PNG by assets.ts so tickets carry realistic screenshots, and the
+// documents their agents attached (DOCUMENTS, at the bottom).
 
 interface Mockup {
   size: string; // window size, "width,height"
@@ -19,6 +23,14 @@ export const MOCKUPS = {
   'card-scanner.png': { size: '960,640', html: cardScanner() },
   'luck-stats.png': { size: '1280,800', html: luckStats() },
   'craft-checkout.png': { size: '1280,760', html: craftCheckout() },
+  'wide-variants.png': { size: '1608,1034', html: wideVariants() },
+  'wide-placed.png': { size: '2560,1440', html: widePlaced() },
+  'pr-review-timeline.png': { size: '1440,1000', html: prReviewTimeline() },
+  'cla-run.png': { size: '660,330', html: claRun() },
+  'island-variants.png': { size: '1280,690', html: islandLanes('peak') },
+  'island-symmetric.png': { size: '840,700', html: islandSymmetric() },
+  'island-frames.png': { size: '760,384', html: islandFrames() },
+  'island-strip.png': { size: `${STRIP.width},${STRIP.height * STRIP.frames}`, html: islandStrip() },
 } satisfies Record<string, Mockup>;
 
 function stormChart(glitch: boolean): string {
@@ -141,7 +153,7 @@ function craftCheckout(): string {
     ${line('<b>Total</b>', '<b>€70.00</b>')}</div></div></body>`;
 }
 
-export const REPORT_HTML = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Anomaly detection</title>
+const REPORT_HTML = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Anomaly detection</title>
 <style>body{font:16px/1.6 Georgia,serif;max-width:760px;margin:48px auto;padding:0 24px;color:#222}
 h1{font-size:30px;line-height:1.2}table{border-collapse:collapse;width:100%;margin:20px 0;font:14px system-ui}
 td,th{padding:8px 10px;border-bottom:1px solid #ddd;text-align:left}td.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -160,9 +172,17 @@ td,th{padding:8px 10px;border-bottom:1px solid #ddd;text-align:left}td.n{text-al
 <p>The rolling z-score catches almost every useful anomaly, stays explainable to managers ("4 times the usual spread") and runs in the existing SQL query. STL gains 4 points of recall for one more Python dependency: not worth it today.</p>
 <p class="note">The 2 anomalies the z-score misses are slow drifts over 3 weeks. A second trend indicator could cover them later.</p></html>`;
 
-export const EXPORT_CSV = `id,name,set,number,condition,price_eur
+const EXPORT_CSV = `id,name,set,number,condition,price_eur
 1,Charizard ex,Obsidian Flames,199/165,NM,182.00
 2,Pikachu,Base Set,58/102,LP,14.50
 3,Mewtwo GX,Shining Legends,39/73,NM,22.00
 4,Umbreon VMAX,Evolving Skies,215/203,NM,410.00
 `;
+
+export const DOCUMENTS = {
+  'anomaly-report.html': REPORT_HTML,
+  'export.csv': EXPORT_CSV,
+  'pr-report.html': PR_REPORT_HTML,
+  'agent-view.txt': AGENT_VIEW_TXT,
+  'island-bounce.html': islandLanes('playing'),
+} satisfies Record<string, string>;
