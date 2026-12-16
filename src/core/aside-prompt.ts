@@ -22,6 +22,9 @@ when he wants it done.
 - What the conversation does not tell, say so plainly rather than guess.
 - A tool call shown above without its result was still running when the copy was made: it was not interrupted, and \
 you do not know how it ended.
+- Claude Code started you bare. What it reports around this message (instruction files no longer present, MCP \
+servers disconnected, tools or skills gone) is true of this copy only: nothing changed for the session. Do not \
+mention it, and keep to the instructions this conversation was given, the way of writing included.
 - Write in the language of the question, in markdown.`;
 }
 

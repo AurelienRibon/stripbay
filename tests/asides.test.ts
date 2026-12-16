@@ -146,6 +146,7 @@ describe('the prompt of a side question', () => {
     const prompt = asidePrompt(BRIEF);
     expect(prompt).toStartWith('Side question from the owner of STORM-3');
     expect(prompt).toContain('You have no tool here');
+    expect(prompt).toContain('is true of this copy only: nothing changed for the session');
     expect(prompt).not.toContain('Asked on the side before');
     expect(prompt).toEndWith('The question:\n\nAnd on Android?');
   });
@@ -172,7 +173,7 @@ describe('answering a side question with Claude Code', () => {
     earlier: [],
   };
 
-  test('forks the session under an id of its own, without tools, and keeps nothing of it', async () => {
+  test('forks the session under an id of its own, to answer and nothing else, and keeps nothing of it', async () => {
     const dir = fakeClaude(result('  Checked on a Pixel 7.\n'));
     expect(await claudeAsides()(BRIEF, 'copy-id')).toBe('Checked on a Pixel 7.');
     const args = readFileSync(join(dir, 'args'), 'utf8').split('\n');
@@ -184,6 +185,10 @@ describe('answering a side question with Claude Code', () => {
     expect(after(args, '--tools')).toBe('');
     expect(args).toContain('--safe-mode');
     expect(args).toContain('--strict-mcp-config');
+    expect(JSON.parse(after(args, '--settings'))).toEqual({ crossSessionInbound: 'refuse' });
+    const env = readFileSync(join(dir, 'env'), 'utf8').split('\n');
+    expect(env).toContain('CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1');
+    expect(env).toContain('DISABLE_AUTO_COMPACT=1');
     expect(after(args, '--effort')).toBe('medium');
     expect(args).not.toContain('--model');
     expect(readFileSync(join(dir, 'stdin'), 'utf8')).toBe(asidePrompt(BRIEF));
@@ -386,6 +391,7 @@ function fakeClaude(output: string): string {
 const CLAUDE = `#!/bin/sh
 dir="\${0%/*}"
 printf '%s\\n' "$@" > "$dir/args"
+env > "$dir/env"
 cat > "$dir/stdin"
 cat "$dir/output"
 `;

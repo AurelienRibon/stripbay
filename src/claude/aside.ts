@@ -11,14 +11,20 @@ import { claudeBinary, claudeEnv } from './binary';
 // Answers the side questions with Claude Code: a print session that forks the conversation of the session
 // (`--resume <id> --fork-session`) under an id of its own, and answers once. Nothing of it is kept
 // (`--no-session-persistence`): the transcript of the session does not change, whether it runs or not. The copy has
-// no tool, no MCP server and none of the owner's settings, hooks or skills: all it can do is write its answer. It
-// thinks with the model of the session, as its transcript names it.
+// no tool, no MCP server and none of the owner's settings, hooks or skills: all it can do is write its answer, in
+// one request to the model (ANSWER_ONLY, QUIET). It thinks with the model of the session, as its transcript names it.
 // On the owner's Claude login. Without the tools of the session, the copy shares no prompt cache with it: the first
 // question reads the whole conversation again, the next ones within the hour read the cache the first one left.
 
 const EFFORT = 'medium';
 // A long conversation read whole, then the answer.
 const TIMEOUT_MS = 180_000;
+// What Claude Code would do around the answer, on its own: have a stronger model advise the copy (a tool of the API,
+// which `--tools ''` leaves in), and summarize a conversation close to its limit before answering from the summary.
+const ANSWER_ONLY = { CLAUDE_CODE_DISABLE_ADVISOR_TOOL: '1', DISABLE_AUTO_COMPACT: '1' };
+// A print session listens to the other sessions of the machine as any other does: a message of one of them would
+// be a second turn of the copy, and its answer.
+const QUIET = { crossSessionInbound: 'refuse' };
 
 export function claudeAsides(): AsideAnswerer {
   return async (brief, copyId) => {
@@ -28,7 +34,7 @@ export function claudeAsides(): AsideAnswerer {
       stdout: 'pipe',
       stderr: 'pipe',
       timeout: TIMEOUT_MS,
-      env: claudeEnv(),
+      env: { ...claudeEnv(), ...ANSWER_ONLY },
     });
     const [stdout, stderr] = await Promise.all([
       new Response(child.stdout).text(),
@@ -51,6 +57,7 @@ function copyArgs(brief: AsideBrief, copyId: string): string[] {
     ...(model ? ['--model', model] : []),
     ...['--effort', EFFORT],
     ...['--tools', '', '--safe-mode', '--strict-mcp-config'],
+    ...['--settings', JSON.stringify(QUIET)],
   ];
 }
 
