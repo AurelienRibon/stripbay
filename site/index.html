@@ -8,14 +8,19 @@
       name="description"
       content="A free, open source Mac app. Each task is a ticket, and each agent reports on its ticket, not in a terminal."
     />
+    <link rel="canonical" href="https://aurelienribon.github.io/stripbay/" />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://aurelienribon.github.io/stripbay/" />
     <meta property="og:title" content="Stripbay" />
     <meta
       property="og:description"
       content="Run a dozen Claude Code agents at once. Read only what needs you. A free, open source Mac app."
     />
-    <meta property="og:image" content="https://aurelienribon.github.io/stripbay/images/tickets.png" />
+    <meta property="og:image" content="https://aurelienribon.github.io/stripbay/images/card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://aurelienribon.github.io/stripbay/images/card.png" />
     <link rel="icon" href="favicon.svg" />
     <link
       rel="preload"
@@ -68,14 +73,13 @@
           </p>
           <p class="fine">macOS 13.3 or later, Apple Silicon. Signed and notarized. No account, no telemetry.</p>
         </div>
-        <div class="shot">
-          <img
-            src="images/tickets.png"
-            width="1280"
-            height="800"
-            alt="The page of an app in Stripbay: its tickets by status. One is ready for review with its Approve button, one waits for an answer, and two have an agent at work, one of them with a request."
-          />
-        </div>
+        <img
+          class="shot"
+          src="images/tickets-list.png"
+          width="1024"
+          height="800"
+          alt="The page of an app in Stripbay: its tickets by status. One is ready for review with its Approve button, one waits for an answer, and two have an agent at work, one of them with a request."
+        />
       </header>
 
       <section id="why" class="why">
@@ -175,10 +179,10 @@
         </div>
         <img
           src="images/answer.gif"
-          width="988"
-          height="720"
+          width="652"
+          height="700"
           loading="lazy"
-          alt="A question is picked in the list of what needs you, its sheet shows the last steps of the agent, an answer is typed and sent, and the question leaves the list."
+          alt="The timeline of a ticket, under its title: two steps of the agent, then its question on a yellow ground. An answer is typed and sent, the question turns answered, and the ticket goes back to an agent."
         />
       </section>
 
@@ -282,7 +286,7 @@
         </div>
       </section>
 
-      <section id="mac" class="stop wide">
+      <section id="mac" class="stop">
         <div class="say">
           <h2>What it does on your Mac</h2>
           <p>Stripbay runs agents on your code: you should know what it touches.</p>
@@ -291,6 +295,10 @@
             <li>It is made for one person on one Mac: no team, no sync.</li>
             <li>
               Agents work unattended, in Claude Code's auto mode. Stripbay shows what they do. It is not a sandbox.
+            </li>
+            <li>
+              Pull requests need GitHub. For a repository hosted elsewhere, or with no remote, Stripbay merges the work
+              into its local default branch when you approve.
             </li>
           </ul>
         </div>
@@ -308,7 +316,9 @@
                 <td>The database, the attached files, a backup a day, your settings</td>
               </tr>
               <tr>
-                <td><code>~/.claude/skills/stripbay</code></td>
+                <td>
+                  <code>~/.claude/<wbr />skills/<wbr />stripbay</code>
+                </td>
                 <td>The skill agents read to work with Stripbay</td>
               </tr>
               <tr>

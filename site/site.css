@@ -81,6 +81,11 @@ body {
   border-radius: 6px;
 }
 
+/* On the ground of the sidebar, the ring takes the color of its text. */
+:is(.rail, .hero) :focus-visible {
+  outline-color: var(--on-chrome);
+}
+
 h1,
 h2 {
   margin: 0;
@@ -102,8 +107,14 @@ h2 {
 }
 
 p,
-li {
+li,
+figcaption {
   text-wrap: pretty;
+}
+
+td,
+small {
+  text-wrap: balance;
 }
 
 p {
@@ -307,23 +318,11 @@ main {
   font-size: 0.875rem;
 }
 
-/* The capture is the whole window of the app: its sidebar is left out, the rail of the page stands for it. */
+/* The page of an app without its sidebar: the rail of the page stands for it. */
 .shot {
-  --window: 1280;
-  --sidebar: 258; /* with the notch of its selected app */
-  overflow: hidden;
-  width: min(100%, 1036px);
-  aspect-ratio: calc(var(--window) - var(--sidebar)) / 800;
   margin-top: clamp(32px, 5vw, 56px);
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
+  border-radius: 10px;
   box-shadow: var(--shadow);
-}
-
-.shot img {
-  width: calc(100% * var(--window) / (var(--window) - var(--sidebar)));
-  max-width: none;
-  margin-left: calc(-100% * var(--sidebar) / (var(--window) - var(--sidebar)));
 }
 
 /* A stop of the tour: what it is in a column that stays in view, and the app doing it beside. */
@@ -372,10 +371,11 @@ section {
   font-weight: 650;
 }
 
-/* Why: the same afternoon of an agent, as its terminal tells it and as its ticket does. */
+/* Why: the same afternoon of an agent, as its terminal tells it and as its ticket does. Side by side when both
+   have room, one above the other otherwise. */
 .versus {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 20px;
   align-items: start;
 }
@@ -616,26 +616,20 @@ footer {
   font-size: 0.875rem;
 }
 
-/* The other first screen: the pitch on the ground of the page. */
-:root[data-hero='paper'] .hero {
-  background: none;
+/* Without room for a capture beside the text: the tour reads in one column, each text above its capture. */
+@media (max-width: 1239px) {
+  .stop,
+  .why {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .say {
+    position: static;
+    max-width: 40rem;
+  }
 }
 
-:root[data-hero='paper'] .hero h1 {
-  color: var(--ink);
-}
-
-:root[data-hero='paper'] :is(.lede, .fine) {
-  color: var(--ink-2);
-}
-
-:root[data-hero='paper'] .hero .button:not(.primary) {
-  border-color: var(--line-strong);
-  background: var(--surface);
-  color: var(--ink);
-}
-
-/* Without room for the rail, and as the other layout: a bar at the top, which keeps the mark and the download. */
+/* Without room for the rail: a bar at the top, which keeps the mark and the download. */
 @media (max-width: 900px) {
   :root {
     --rail: 0px;
@@ -670,12 +664,6 @@ footer {
     scroll-padding-top: 72px;
   }
 
-  .stop,
-  .why,
-  .versus {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   /* The capture keeps a size its text reads at, and runs off the edge of the window. */
   .hero {
     overflow: hidden;
@@ -683,60 +671,7 @@ footer {
 
   .shot {
     width: max(100%, 700px);
-  }
-
-  .say {
-    position: static;
-  }
-}
-
-@media (min-width: 901px) {
-  :root[data-layout='bar'] {
-    --rail: 0px;
-    scroll-padding-top: 84px;
-  }
-
-  :root[data-layout='bar'] .rail {
-    position: sticky;
-    inset: 0 0 auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 24px;
-    width: auto;
-    padding: 10px var(--gutter);
-  }
-
-  :root[data-layout='bar'] .stops {
-    flex-direction: row;
-    gap: 0;
-  }
-
-  :root[data-layout='bar'] :is(.group, .tab, .quiet) {
-    display: none;
-  }
-
-  :root[data-layout='bar'] .stops a {
-    padding: 6px 9px;
-    font-size: 0.875rem;
-    white-space: nowrap;
-  }
-
-  :root[data-layout='bar'] .stops a[aria-current] {
-    color: var(--brand);
-  }
-
-  :root[data-layout='bar'] .rail-foot {
-    margin: 0 0 0 auto;
-  }
-
-  :root[data-layout='bar'] .rail .button {
-    min-height: 36px;
-    padding: 0 14px;
-    font-size: 0.875rem;
-  }
-
-  :root[data-layout='bar'] .say {
-    top: 88px;
+    max-width: none;
   }
 }
 

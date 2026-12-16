@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- The image a link to the site shows when shared (docs/images/card.png), captured at 1200x630: see docs/site.md. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Stripbay, the share card</title>
+    <style>
+      @font-face {
+        font-family: 'Schibsted Grotesk Variable';
+        font-weight: 400 900;
+        src: url('fonts/schibsted-grotesk-latin-wght-normal.woff2') format('woff2-variations');
+      }
+
+      body {
+        position: relative;
+        overflow: hidden;
+        width: 1200px;
+        height: 630px;
+        margin: 0;
+        padding: 60px 72px;
+        box-sizing: border-box;
+        background: oklch(0.3 0.055 219);
+        color: oklch(0.96 0.012 219);
+        font-family: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 32px;
+        font-weight: 780;
+        letter-spacing: -0.02em;
+      }
+
+      h1 {
+        margin: 30px 0 0;
+        font-size: 54px;
+        font-weight: 780;
+        line-height: 1.06;
+        letter-spacing: -0.028em;
+      }
+
+      /* The ticket list of the hero capture, from its first status down, running off the edges of the card. */
+      .piece {
+        position: absolute;
+        top: 290px;
+        left: 72px;
+        width: 1200px;
+        height: 400px;
+        overflow: hidden;
+        border-radius: 12px 0 0;
+        background: #f9fafa;
+        box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.55);
+      }
+
+      .piece img {
+        display: block;
+        width: 1160px;
+        height: auto;
+        margin: -334px 0 0 -2px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="brand"><img src="favicon.svg" alt="" width="44" height="44" />Stripbay</div>
+    <h1>Run a dozen Claude Code agents at once.<br />Read only what needs you.</h1>
+    <div class="piece"><img src="images/tickets-list.png" alt="" width="1024" height="800" /></div>
+  </body>
+</html>
