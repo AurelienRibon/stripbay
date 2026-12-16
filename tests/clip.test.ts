@@ -157,7 +157,7 @@ describe.skipIf(!hasBrowser())('stripbay clip', () => {
           '--schemes',
           'both',
           '--duration',
-          '40',
+          '20',
           '--scale',
           '1',
         ];
@@ -183,6 +183,39 @@ describe.skipIf(!hasBrowser())('stripbay clip', () => {
       });
     },
     30_000,
+  );
+});
+
+describe.skipIf(!hasBrowser())('stripbay clip pops', () => {
+  // The cases of DOCK-351: a row shows up in a list. clip prints its lines after the one of the GIF.
+  const clickAt300 = "document.body.animate([], 300).finished.then(() => document.querySelector('button').click())";
+  test.concurrent.each([
+    [
+      'a row that shows up in one frame',
+      POP,
+      [],
+      /^Pop at frame 26 \(0\.52 s\), center, \d+% of the area: look at frames 25-27\.$/,
+    ],
+    [
+      'the same in a GIF at 25 fps',
+      POP,
+      ['--fps', '25'],
+      /^Pop at frame 13 \(0\.52 s\), center, .*: look at frames 12-14\.$/,
+    ],
+    ['a row that fades in, the rows below jumping', FADE_PUSH, [], /^Pop at frame 16 \(0\.32 s\), center, /],
+    ['a row that grows in ease-out', SMOOTH, [], /^No pop found, measured at 50 fps\.$/],
+    ['a row that slides in and stops dead', LINEAR, [], /^No pop found, measured at 50 fps\.$/],
+    ['a row added by a click at 300 ms of the clip', CLICK, ['--before', clickAt300], /^Pop at frame 15 \(0\.30 s\), /],
+  ])(
+    'measures %s',
+    async (_, page, options, line) => {
+      await withPage(page, async (url, dir) => {
+        const args = ['--size', '600x400', '--duration', '1200', '--scale', '1', '--wait', '0', ...options];
+        const result = await runCli(dir, ['clip', url, 'list.gif', ...args]);
+        expect(result.stdout.trim().split('\n').slice(1)).toEqual([expect.stringMatching(line)]);
+      });
+    },
+    60_000,
   );
 });
 
@@ -242,3 +275,31 @@ function hasBrowser(): boolean {
     return false;
   }
 }
+
+const LIST = `<style>body { margin: 0; font: 15px system-ui; background: #f6f6f4 } .list { width: 520px; margin: 40px }
+.row { height: 44px; margin-bottom: 8px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px #0002;
+  display: flex; align-items: center; padding: 0 14px } .new { background: #e8f0ff }</style>
+<div class="list"><div class="row">DOCK-1 Chart switch no longer glitches</div><div class="row">DOCK-2 Rack keeps its order</div>
+<div class="row new">DOCK-3 New ticket</div><div class="row">DOCK-4 Settings card shape</div>
+<div class="row">DOCK-5 No orphan words</div></div>`;
+
+// At 500 ms, the new row and the space it takes, in one frame.
+const POP = `${LIST}<style>.new { animation: appear 1ms linear 500ms both; overflow: hidden }
+@keyframes appear { from { height: 0; margin-bottom: 0; opacity: 0 } to { height: 44px; margin-bottom: 8px; opacity: 1 } }</style>`;
+
+// At 300 ms, the space of the new row opens in one frame, and the row fades in it.
+const FADE_PUSH = `${LIST.replace('<div class="row new">DOCK-3 New ticket</div>', '<div class="slot"><div class="row new">DOCK-3 New ticket</div></div>')}
+<style>.slot { animation: open 1ms linear 300ms both; overflow: hidden } @keyframes open { from { height: 0 } to { height: 52px } }
+.slot .row { animation: fade 450ms cubic-bezier(.16,1,.3,1) 300ms both } @keyframes fade { from { opacity: 0 } }</style>`;
+
+// From 300 ms, the new row grows and fades in, what it pushes glides.
+const SMOOTH = `${LIST}<style>.new { animation: grow 450ms cubic-bezier(.16,1,.3,1) 300ms both; overflow: hidden }
+@keyframes grow { from { height: 0; margin-bottom: 0; opacity: 0; transform: translateY(-8px) } }</style>`;
+
+// From 300 ms, the new row slides in at a constant speed, and stops dead.
+const LINEAR = `${LIST}<style>.new { animation: slide 500ms linear 300ms both }
+@keyframes slide { from { transform: translateX(-300px) } }</style>`;
+
+// A click on the button adds the new row, at once.
+const CLICK = `${LIST.replace('<div class="row new">DOCK-3 New ticket</div>', '<button>Add</button>')}
+<script>document.querySelector('button').onclick = (event) => event.target.outerHTML = '<div class="row new">DOCK-3 New ticket</div>';</script>`;

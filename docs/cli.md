@@ -32,7 +32,7 @@ same core library on SQLite, and writes are safe across concurrent processes.
 | `stripbay serve [--port n]`                                        | Run the web UI and API (port 7878 or `$STRIPBAY_PORT`)  |
 | `stripbay open [<id>\|<app>]`                                      | Open the UI in Stripbay.app, starting the server if off |
 | `stripbay shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser           |
-| `stripbay clip <url> <out.gif> [--selector <s>] [--schemes both]`  | Film the animations of a web page into a looping GIF    |
+| `stripbay clip <url> <out.gif> [--selector <s>] [--schemes both]`  | Film the animations of a page into a GIF, list its pops |
 | `stripbay service install\|uninstall\|status`                      | Open Stripbay.app at login, in the menu bar (opt-in)    |
 | `stripbay doctor [--json]`                                         | Check what Stripbay needs, each problem with its fix    |
 
@@ -41,6 +41,23 @@ frame by frame, so the GIF is smooth whatever the capture speed. An animation pl
 live: what the page chains on it (a navigation, the next motion) plays too, from the frame it shows up in.
 `--before <js>` reaches the state to film, `--schemes both` puts light and dark side by side. The GIF is encoded in
 JavaScript, no ffmpeg needed.
+
+Then it lists the pops, the jumps an eye misses in a GIF that plays: a part of the area that changes at once, in one
+to three frames, calm the frames before and after. Each with the frame that shows it (counted from 0), its time,
+where it sits and the frames to look at:
+
+```
+Saved /tmp/list.gif (1200x800, 60 frames, 152 KB)
+Pop at frame 26 (0.52 s), center, 30% of the area: look at frames 25-27.
+```
+
+It measures the first scheme at 50 fps, whatever `--fps`: slower, the first frame of a fast transition (140 ms in
+ease-out) holds most of its motion, and passes for a pop. Hence 50 fps by default for the GIF too, its limit: GIF delays
+are in hundredths of a second, and browsers slow any of 1 or less to 10. A pop is a frame to look at, not a verdict (a
+focus ring shows at once on purpose), and motion that stops dead is no pop. It needs calm frames around: a jump in the
+middle of a page-wide fade goes unseen. A change made by `--before` is in frame 0 already, where nothing shows a pop:
+make it later in the time of the clip, `document.body.animate([], 300).finished.then(() => button.click())` clicks at
+300 ms.
 
 `stripbay shot` and `stripbay clip` use `$STRIPBAY_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
 (`bunx playwright install chromium-headless-shell`), else Chrome, Chromium, Brave or Edge from `/Applications`. Full

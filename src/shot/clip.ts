@@ -61,6 +61,12 @@ export interface Pop {
   share: number; // of that area, 0 to 1
 }
 
+// What to film in a scheme, in order.
+interface Plan {
+  scheme: Scheme;
+  shots: Shot[];
+}
+
 // What to capture at a time of the clip: a frame of the GIF, a sample of the measure, or both.
 interface Shot {
   time: number;
@@ -76,12 +82,8 @@ const FRAME_BUDGET_MS = 1000;
 // the motion, and encodes the frames into a GIF that loops. The first scheme is also measured at MOTION_FPS,
 // whatever the fps of the GIF, for the pops a viewer would miss in it.
 export async function takeClip(options: ClipOptions): Promise<Clip> {
-  const times = frameTimes(options.durationMs, options.fps);
-  const measured = frameTimes(options.durationMs, MOTION_FPS);
-  const plans = options.schemes.map((_, index) => shotsOf(times, index === 0 ? measured : []));
-  const shots = plans.reduce((total, plan) => total + plan.length, 0);
-  const budgetMs = options.schemes.length * (SETUP_BUDGET_MS + options.waitMs) + shots * FRAME_BUDGET_MS;
-  const task = { label: 'Clip', budgetMs };
+  const plans = options.schemes.map((scheme, index) => ({ scheme, shots: shotsOf(options, index === 0) }));
+  const task = { label: 'Clip', budgetMs: budgetOf(plans, options) };
   const { reels, samples, size } = await withHeadlessPage(options, task, (page) => filmSchemes(page, options, plans));
   const film = sideBySide(reels, size);
   const gif = encodeGif(film, options.fps);
@@ -96,21 +98,16 @@ export async function takeClip(options: ClipOptions): Promise<Clip> {
 async function filmSchemes(
   page: HeadlessPage,
   options: ClipOptions,
-  plans: Shot[][],
+  plans: Plan[],
 ): Promise<{ reels: Frame[][]; samples: Sample[]; size: Size }> {
   const reels: Frame[][] = [];
   const samples: Sample[] = [];
   let area: Rect | null | undefined;
-  for (const [index, scheme] of options.schemes.entries()) {
-    const shots = plans[index] ?? [];
+  for (const { scheme, shots } of plans) {
     await loadPage(page, { ...options, dark: scheme === 'dark' });
     if (options.before) await evaluate(page, options.before);
     await installPlayer(page);
-    const found = await areaToFilm(
-      page,
-      options,
-      shots.map((shot) => shot.time),
-    );
+    const found = await areaToFilm(page, options, timesInGif(shots));
     if (area === undefined) area = found;
     const reel = await film(page, shots, area && inDevicePixels(area, options.scale));
     reels.push(reel.frames);
@@ -185,14 +182,23 @@ function frameTimes(durationMs: number, fps: number): number[] {
   return Array.from({ length: count }, (_, index) => (index * 1000) / fps);
 }
 
-// The times of the GIF and of the measure, in order. A time on both is the same number: each is a whole number of
-// milliseconds divided by its fps.
-function shotsOf(gif: number[], measured: number[]): Shot[] {
-  const inGif = new Set(gif);
-  const measuredSet = new Set(measured);
-  return [...new Set([...gif, ...measured])]
+// The times of the GIF and, when measured, of the measure, in order. A time on both is the same number: each is a
+// whole number of milliseconds divided by its fps.
+function shotsOf(options: ClipOptions, measured: boolean): Shot[] {
+  const inGif = new Set(frameTimes(options.durationMs, options.fps));
+  const inMeasure = new Set(measured ? frameTimes(options.durationMs, MOTION_FPS) : []);
+  return [...new Set([...inGif, ...inMeasure])]
     .toSorted((a, b) => a - b)
-    .map((time) => ({ time, inGif: inGif.has(time), measured: measuredSet.has(time) }));
+    .map((time) => ({ time, inGif: inGif.has(time), measured: inMeasure.has(time) }));
+}
+
+function budgetOf(plans: Plan[], options: ClipOptions): number {
+  const shots = plans.reduce((total, plan) => total + plan.shots.length, 0);
+  return plans.length * (SETUP_BUDGET_MS + options.waitMs) + shots * FRAME_BUDGET_MS;
+}
+
+function timesInGif(shots: Shot[]): number[] {
+  return shots.filter((shot) => shot.inGif).map((shot) => shot.time);
 }
 
 // A pop of the measure in frames of the GIF: the first one that shows the change, and those to look at, from the

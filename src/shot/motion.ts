@@ -98,8 +98,8 @@ function poppingCells(steps: Float64Array[], start: number, end: number, thresho
     const after = peakOf(end + 1, end + CALM);
     const floor = Math.max(3, threshold * 5, before * 5, after * 5);
     const sharp = value(start) > peak * 0.35 && value(end) > peak * 0.35;
-    const flash = end - start < 2 || value(start + 1) < peak * 0.25;
-    return peak > floor && sharp && flash;
+    const calmMiddle = end - start < 2 || value(start + 1) < peak * 0.25;
+    return peak > floor && sharp && calmMiddle;
   });
 }
 
