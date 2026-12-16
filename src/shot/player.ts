@@ -14,6 +14,9 @@ const ElementBoxSchema = z.object({
 // Takes the running animations of the page out of real time (CSS animations and transitions, Web Animations) to
 // play them by hand: each from its start, at the time of the clip it shows up at. Those not running (finished,
 // paused by the page) stay as they are. Motion driven by timers or requestAnimationFrame keeps real time.
+// An animation played past its end is finished for real, then left as it is: paused, it would never resolve its
+// finished promise, and what the page chains after it (a page transition navigates once the old page has gone)
+// would never come.
 //
 // Chrome draws a frame only while something runs, and a seek of a paused animation is not enough: a capture
 // would wait for that frame forever. So one animation keeps running, on a pixel too faint to change any color
@@ -42,6 +45,16 @@ const PLAYER = `window.__stripbayClip = (() => {
   const keep = keeper.animate([{ opacity: 0.001 }, { opacity: 0.0015 }], { duration: 1000, iterations: Infinity });
   const starts = new Map([[keep, null]]); // animation: time of the clip it started at, null when left as it is
   function seek(time) {
+    for (const animation of place(time)) {
+      if (!pastEnd(animation)) continue;
+      animation.finish();
+      starts.delete(animation); // seen again, it is left as it is, unless the page plays it once more
+    }
+  }
+  // Puts each animation played by hand at a time of the clip, and returns them. None is finished: a measure goes
+  // back and forth.
+  function place(time) {
+    const placed = [];
     for (const animation of document.getAnimations()) {
       if (!starts.has(animation)) {
         const running = animation.playState === 'running';
@@ -49,8 +62,15 @@ const PLAYER = `window.__stripbayClip = (() => {
         starts.set(animation, running ? time : null);
       }
       const start = starts.get(animation);
-      if (start !== null) animation.currentTime = time - start;
+      if (start === null) continue;
+      animation.currentTime = time - start;
+      placed.push(animation);
     }
+    return placed;
+  }
+  function pastEnd(animation) {
+    const end = animation.effect?.getComputedTiming().endTime;
+    return Number.isFinite(end) && animation.currentTime >= end;
   }
   function measure(selector, times) {
     const element = document.querySelector(selector);
@@ -58,14 +78,14 @@ const PLAYER = `window.__stripbayClip = (() => {
     element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     for (const time of times) {
-      seek(time);
+      place(time);
       const box = element.getBoundingClientRect();
       left = Math.min(left, box.left);
       top = Math.min(top, box.top);
       right = Math.max(right, box.right);
       bottom = Math.max(bottom, box.bottom);
     }
-    seek(times[0]);
+    place(times[0]);
     return { left, top, right, bottom };
   }
   return { seek, measure };
@@ -75,7 +95,7 @@ export async function installPlayer(page: HeadlessPage): Promise<void> {
   await evaluate(page, PLAYER);
 }
 
-// Puts every animation at timeMs of the clip.
+// Puts every animation at timeMs of the clip, and finishes those it takes past their end.
 export async function seek(page: HeadlessPage, timeMs: number): Promise<void> {
   await evaluate(page, `window.__stripbayClip.seek(${timeMs})`);
 }

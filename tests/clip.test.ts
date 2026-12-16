@@ -75,6 +75,32 @@ describe.skipIf(!hasBrowser())('stripbay clip', () => {
   );
 
   test.concurrent(
+    'finishes an animation played to its end, so what the page chains after it plays too',
+    async () => {
+      // The second square shows up once the first one has moved, at 300ms, and is played from the next frame on.
+      const page = `<style>body { margin: 0; background: #fff }
+      div { position: absolute; left: 0; width: 20px; height: 20px; background: #f00 }
+      #second { top: 30px; display: none }</style><div></div><div id="second"></div>`;
+      const before = `const move = (element, to, duration) =>
+        element.animate([{ transform: 'none' }, { transform: \`translateX(\${to}px)\` }], { duration, fill: 'forwards' });
+      move(document.querySelector('div'), 100, 300).finished.then(() => {
+        const second = document.querySelector('#second');
+        second.style.display = 'block';
+        move(second, 400, 2000);
+      });`;
+      await withPage(page, async (url, dir) => {
+        const args = ['--size', '300x60', '--duration', '1000', '--fps', '10', '--scale', '1', '--wait', '0'];
+        await runCli(dir, ['clip', url, 'chain.gif', ...args, '--before', before]);
+        const gif = new GifReader(readFileSync(join(dir, 'chain.gif')));
+        const lefts = playedFrames(gif).map((frame) => firstRed(frame, gif.width, 40));
+        expect(lefts.slice(0, 3)).toEqual([-1, -1, -1]);
+        expect(lefts.slice(4)).toEqual([0, 20, 40, 60, 80, 100]);
+      });
+    },
+    60_000,
+  );
+
+  test.concurrent(
     'frames an element over its whole motion, after the before script, light and dark side by side',
     async () => {
       // 20px at (100, 50), twice as big at 1s: 40px from (90, 40), then 24px of margin, at scale 2.
