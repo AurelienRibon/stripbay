@@ -59,6 +59,12 @@ stand out on the page of GitHub, light or dark. Each one is a short function of
 `scripts/readme-media.ts`: the page to open, the frame to keep, and for a film the gestures to play. It needs the
 browser `stripbay shot` uses. Run it again when the interface changed, and look at each file before committing it.
 
+`bun scripts/film-demo.ts [out.mp4]` shoots the 30 second film of a post, silent and readable on a phone: a ticket
+typed in the bar of an app, its agent at work, a command allowed, the work handed over, approved and merged. It starts
+and stops a demo of its own, plays the agent and GitHub on it (`scripts/film/stage.ts`), and films the browser as it
+paints, at 1920 x 1080 and 30 fps. The MP4 goes to `/tmp/stripbay-film/stripbay-demo.mp4` unless named, never into
+the repository. It needs `ffmpeg` (`$FFMPEG`, else Homebrew's) and the same browser.
+
 ## Layout
 
 `src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per

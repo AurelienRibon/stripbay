@@ -29,7 +29,7 @@ export interface Size {
   height: number;
 }
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
@@ -53,10 +53,26 @@ const FPS = 15;
 const MOVE_STEP_MS = 16;
 const MOVE_MS_PER_PX = 1.1;
 const KEY_MS = 34;
+const BROWSER_BARS = 240; // taken off the height of a headless window for bars it does not draw, and more
+const WAIT_STEP_MS = 50;
 
 export function inStudio<T>(base: string, view: Size, work: (studio: Studio) => Promise<T>): Promise<T> {
   const task = { label: 'README media', budgetMs: BUDGET_MS };
   return withHeadlessPage(view, task, (page) => work({ page, base, view, scale: 1, pointer: offStage(view) }));
+}
+
+// A studio whose browser draws at `scale` device pixels per CSS pixel from its start, for a film recorded as the
+// browser paints (scripts/film/camera.ts): Chrome screencasts at the scale it started with, never at an emulated
+// one. Its window is taller than the view, so that no part of the view hides under its bars.
+export function inFilmStudio<T>(
+  base: string,
+  view: Size,
+  scale: number,
+  work: (studio: Studio) => Promise<T>,
+): Promise<T> {
+  const flags = [`--force-device-scale-factor=${scale}`, `--window-size=${view.width},${view.height + BROWSER_BARS}`];
+  const task = { label: 'Film', budgetMs: BUDGET_MS, flags };
+  return withHeadlessPage(view, task, (page) => work({ page, base, view, scale, pointer: offStage(view) }));
 }
 
 // Opens a page of the demo, with the pointer of the scenes waiting under the viewport.
@@ -91,15 +107,21 @@ export async function film(studio: Studio, out: string, frame: Rect, scene: () =
 
 // Where the element is in the viewport, grown by the margin.
 export async function boxOf(studio: Studio, target: Target, margin = 0): Promise<Rect> {
-  const { css, text } = typeof target === 'string' ? { css: target, text: '' } : target;
-  const script = `window.__studio.box(${JSON.stringify(css)}, ${JSON.stringify(text)})`;
-  const box = RectSchema.nullable().parse(await evaluate(studio.page, script));
-  if (!box) throw new Error(`No element matches ${JSON.stringify(target)}`);
+  const box = await layoutOf(studio, target);
   const left = Math.max(0, Math.floor(box.x - margin));
   const top = Math.max(0, Math.floor(box.y - margin));
   const right = Math.min(studio.view.width, Math.ceil(box.x + box.width + margin));
   const bottom = Math.min(studio.view.height, Math.ceil(box.y + box.height + margin));
   return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+// Waits for the element to show in the page, as the app draws it: the scene goes on from there.
+export async function waitFor(studio: Studio, target: Target, timeoutMs = 15_000): Promise<void> {
+  const deadline = performance.now() + timeoutMs;
+  while (!(await isThere(studio, target))) {
+    if (performance.now() > deadline) throw new Error(`${JSON.stringify(target)} did not show in ${timeoutMs} ms`);
+    await rest(WAIT_STEP_MS);
+  }
 }
 
 export async function click(studio: Studio, target: Target): Promise<void> {
@@ -135,10 +157,14 @@ export function rest(ms: number): Promise<void> {
 }
 
 // Glides the pointer to the middle of the element.
-async function point(studio: Studio, target: Target): Promise<void> {
+export async function point(studio: Studio, target: Target): Promise<void> {
   const box = await boxOf(studio, target);
+  await glide(studio, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+}
+
+// Glides the pointer to a point of the viewport, in CSS pixels.
+export async function glide(studio: Studio, to: Point): Promise<void> {
   const from = studio.pointer;
-  const to = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const steps = Math.max(8, Math.round((Math.hypot(to.x - from.x, to.y - from.y) * MOVE_MS_PER_PX) / MOVE_STEP_MS));
   for (let step = 1; step <= steps; step++) {
     const eased = easeInOut(step / steps);
@@ -146,6 +172,40 @@ async function point(studio: Studio, target: Target): Promise<void> {
     await mouse(studio, 'mouseMoved');
     await rest(MOVE_STEP_MS);
   }
+}
+
+// Scrolls the page under the pointer by `dy` CSS pixels, down when positive, as a trackpad does: small steps that
+// slow down at the end.
+export async function scroll(studio: Studio, dy: number, ms = 600): Promise<void> {
+  const steps = Math.max(1, Math.round(ms / MOVE_STEP_MS));
+  let done = 0;
+  for (let step = 1; step <= steps; step++) {
+    const to = Math.round(dy * easeOut(step / steps));
+    const wheel = { type: 'mouseWheel', ...studio.pointer, deltaX: 0, deltaY: to - done };
+    await studio.page.send('Input.dispatchMouseEvent', wheel);
+    done = to;
+    await rest(MOVE_STEP_MS);
+  }
+}
+
+// How far the element is below the top of the viewport, in CSS pixels: negative when it starts above.
+export async function topOf(studio: Studio, target: Target): Promise<number> {
+  return (await layoutOf(studio, target)).y;
+}
+
+// Where the element is laid out, relative to the viewport, in or out of it.
+async function layoutOf(studio: Studio, target: Target): Promise<Rect> {
+  const { css, text } = typeof target === 'string' ? { css: target, text: '' } : target;
+  const script = `window.__studio.box(${JSON.stringify(css)}, ${JSON.stringify(text)})`;
+  const box = RectSchema.nullable().parse(await evaluate(studio.page, script));
+  if (!box) throw new Error(`No element matches ${JSON.stringify(target)}`);
+  return box;
+}
+
+async function isThere(studio: Studio, target: Target): Promise<boolean> {
+  const { css, text } = typeof target === 'string' ? { css: target, text: '' } : target;
+  const script = `window.__studio.box(${JSON.stringify(css)}, ${JSON.stringify(text)}) !== null`;
+  return (await evaluate(studio.page, script)) === true;
 }
 
 // Where the pointer waits before a scene: under the viewport.
@@ -206,6 +266,10 @@ async function mouse(studio: Studio, type: 'mouseMoved' | 'mousePressed' | 'mous
 
 function easeInOut(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+}
+
+function easeOut(t: number): number {
+  return 1 - (1 - t) ** 3;
 }
 
 function save(out: string, bytes: Uint8Array): void {
