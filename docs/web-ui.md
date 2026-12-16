@@ -72,8 +72,8 @@ the sidebar, and `d` or Dictate ticket to open it recording). It takes a few wor
 created at once, then Claude Sonnet turns them into a short title and a description, a moment later and only if the ticket was not edited meanwhile. What
 was typed stays in the timeline. Type and priority start on Auto: the same pass picks them from the text (an idea
 goes to the backlog), unless one was chosen in the bar or changed meanwhile. It runs through Claude Code on your Claude
-login, as your agents do, with no API key: a one-off `claude -p` that loads none of your settings, skills or hooks
-and is not kept. When it fails, tickets stay as typed, as features of normal priority. The bar grows with the text: Enter
+login, as your agents do, with no API key: a one-off `claude -p` that loads none of your settings, skills or hooks,
+takes no message from your other sessions, asks no advisor model, and is not kept. When it fails, tickets stay as typed, as features of normal priority. The bar grows with the text: Enter
 adds the ticket, Shift+Enter starts a new line (the first line is the title, the rest the description).
 Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the
 description editor and the comments. They are stored with the ticket's other artifacts, and `stripbay show` gives agents

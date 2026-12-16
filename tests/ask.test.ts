@@ -45,7 +45,15 @@ describe('asking Claude through Claude Code', () => {
     expect(after(args, '--tools')).toBe('');
     expect(args).toContain('--safe-mode');
     expect(args).toContain('--no-session-persistence');
-    expect(readFileSync(join(dir, 'env'), 'utf8')).toBe('key=\n');
+    expect(readFileSync(join(dir, 'env'), 'utf8')).toStartWith('key=\n');
+  });
+
+  test('answers alone: no advisor model, and the messages of the other sessions are refused', async () => {
+    const dir = fakeClaude(result({ slug: 'chart-flicker' }));
+    await askClaude(QUESTION);
+    const args = readFileSync(join(dir, 'args'), 'utf8').split('\n');
+    expect(JSON.parse(after(args, '--settings'))).toEqual({ crossSessionInbound: 'refuse' });
+    expect(readFileSync(join(dir, 'env'), 'utf8')).toContain('advisor=1\n');
   });
 
   test('sends the text and the images as one message on stream-json', async () => {
@@ -104,6 +112,7 @@ dir="\${0%/*}"
 printf '%s\\n' "$@" > "$dir/args"
 cat > "$dir/stdin"
 echo "key=$ANTHROPIC_API_KEY" >> "$dir/env"
+echo "advisor=$CLAUDE_CODE_DISABLE_ADVISOR_TOOL" >> "$dir/env"
 read -r pause < "$dir/sleep"
 if [ "$pause" != 0 ]; then exec sleep "$pause"; fi
 read -r code < "$dir/code"
