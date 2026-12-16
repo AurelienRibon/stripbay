@@ -19,7 +19,7 @@ export function artifactRoutes(ctx: ServerContext) {
     const { ticketId } = req.params;
     const file = storedPath(req, STORED_NAME);
     if (!/^[A-Z][A-Z0-9]*-\d+$/.test(ticketId) || file === null) return json({ error: 'Not found' }, 404);
-    return storedFile(req, inside(ticketArtifactsDir(ctx.store.home, ticketId), file));
+    return storedFile(req, inside(ticketArtifactsDir(ctx.store.home, ticketId), file), file.includes('/'));
   });
   // Shows the file in the Finder of this machine, to hand it over from there.
   const reveal = guarded(
@@ -37,9 +37,11 @@ export function artifactRoutes(ctx: ServerContext) {
 }
 
 // A file an agent or the owner gave, served so that it cannot call the API. 404 without a path, or a file there.
-export async function storedFile(req: Request, path: string | null): Promise<Response> {
+// A file of a folder keeps its own type, which the page that loads it needs (a script, a style sheet): only a file
+// opened by itself shows any text as plain text.
+export async function storedFile(req: Request, path: string | null, ofFolder = false): Promise<Response> {
   if (!path || !(await Bun.file(path).exists())) return json({ error: 'Not found' }, 404);
-  const type = artifactMime(path);
+  const type = ofFolder ? Bun.file(path).type : artifactMime(path);
   const sandbox = type.startsWith('application/pdf') ? {} : ARTIFACT_CSP;
   return fileResponse(req, Bun.file(path), { 'Content-Type': type, ...sandbox });
 }

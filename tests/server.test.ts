@@ -1069,12 +1069,13 @@ describe('HTTP API', () => {
     expect((await fetch(`${base}/api/apps/nope/pins`)).status).toBe(404);
   });
 
-  test('serves a folder attached whole, the files its page loads with it, and pins it whole', async () => {
+  test('serves a folder attached whole, the files its page loads with their own type, and pins it whole', async () => {
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Folder' });
     const site = join(tempDir(), 'site');
     mkdirSync(join(site, 'shots'), { recursive: true });
     writeFileSync(join(site, 'index.html'), '<img src="shots/a b.png">');
     writeFileSync(join(site, 'shots', 'a b.png'), 'png');
+    writeFileSync(join(site, 'data.js'), 'window.D = 1;');
     const attachment = { type: 'file' as const, path: site, caption: '' };
     const entry = addEntry(store, id, { kind: 'comment', title: 'Pages', attachments: [attachment] }, USER);
     const [report] = entry.artifacts;
@@ -1084,6 +1085,8 @@ describe('HTTP API', () => {
     const image = await fetch(new URL('shots/a%20b.png', `${base}${report?.url}`));
     expect(image.headers.get('content-type')).toBe('image/png');
     expect(await image.text()).toBe('png');
+    const script = await fetch(new URL('data.js', `${base}${report?.url}`));
+    expect(script.headers.get('content-type')).toStartWith('text/javascript');
     const folder = `/artifacts/${id}/${entry.id}-site`;
     for (const path of [`${folder}/..%2F..%2F..%2Fstripbay.db`, `${folder}/shots/`, `${folder}/shots//a%20b.png`]) {
       expect((await fetch(`${base}${path}`)).status).toBe(404);

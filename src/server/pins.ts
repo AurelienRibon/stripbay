@@ -20,7 +20,7 @@ export function pinRoutes(ctx: ServerContext) {
     const { app } = req.params;
     const file = storedPath(req, /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
     if (!/^[a-z0-9][a-z0-9_-]*$/.test(app) || file === null) return json({ error: 'Not found' }, 404);
-    return storedFile(req, inside(pinsDir(store.home, app), file));
+    return storedFile(req, inside(pinsDir(store.home, app), file), file.includes('/'));
   });
   return {
     '/api/apps/:key/pins': {
