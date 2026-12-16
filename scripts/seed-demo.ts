@@ -204,12 +204,7 @@ function withSummaryRef(store: Store, ticketId: string, content: ConclusionConte
     .query<{ id: number }, [string]>(`SELECT max(id) AS id FROM events WHERE ticket_id = ? AND kind = 'summary'`)
     .get(ticketId);
   const cite = (text: string) => text.replaceAll('{summary}', row ? `e${row.id}` : '').trim();
-  return {
-    outcome: cite(content.outcome),
-    changes: content.changes.map(cite),
-    effects: content.effects.map(({ state, text }) => ({ state, text: cite(text) })),
-    left: content.left.map(cite),
-  };
+  return { done: content.done.map(cite), left: content.left.map(cite) };
 }
 
 function pinDemoArtifacts(store: Store): void {

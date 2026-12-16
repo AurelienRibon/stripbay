@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, LoaderCircle, RefreshCw, Sparkles, X } from 'lucide-vue-next';
+import { Check, LoaderCircle, RefreshCw, Sparkles } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { TicketDetail } from '../../../src/core/types';
 import { useContentGlide } from '../app/motion';
@@ -11,10 +11,11 @@ import { attempt } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
 import { askConclusion } from '../lib/api';
 
-// What a ticket closed as done came to, at its top, for the owner who comes back to check one thing: what it
-// changed in the end, what happened around it (a pull request merged, a server deployed, a report delivered) and
-// what it left to him. A language model writes it once the ticket is at rest, from its timeline and the last words
-// of its agent, and again when something new is told of it: the banner says one is on its way meanwhile.
+// What a ticket closed as done came to, at its top, for the owner who comes back to check one thing: two lists,
+// what it did and produced in the end (a result, a report, a server deployed, an app built) and what it left to
+// do, often nothing. The pull requests are not told again: the page lists them beside. A language model writes it
+// once the ticket is at rest, from its timeline and the last words of its agent, and again when something new is
+// told of it: the banner says one is on its way meanwhile.
 // A ticket closed before Stripbay wrote them offers to write its own. The owner asks for another whenever he
 // doubts the one he reads. The banner glides to its height as the conclusion comes or changes.
 const props = defineProps<{ ticket: TicketDetail }>();
@@ -68,33 +69,17 @@ const WRITTEN_FROM = 'From its timeline and the last words of its agent';
 
       <Transition name="swap" mode="out-in">
         <div v-if="content" :key="conclusion?.writtenAt ?? ''" class="conclusion">
-          <MarkdownView :source="content.outcome" :ticket-id="ticket.id" class="outcome" />
-          <div class="parts">
-            <section v-if="content.changes.length" class="part">
-              <h3>What changed</h3>
-              <ul>
-                <li v-for="(change, index) in content.changes" :key="index" class="item">
-                  <span class="dot" aria-hidden="true" />
-                  <MarkdownView :source="change" :ticket-id="ticket.id" small />
-                </li>
-              </ul>
-            </section>
-            <section v-if="content.effects.length" class="part">
-              <h3>What happened</h3>
-              <ul>
-                <li v-for="(effect, index) in content.effects" :key="index" :class="['item', effect.state]">
-                  <component
-                    :is="effect.state === 'done' ? Check : X"
-                    class="mark"
-                    :aria-label="effect.state === 'done' ? 'Done' : 'Not done'"
-                  />
-                  <MarkdownView :source="effect.text" :ticket-id="ticket.id" small />
-                </li>
-              </ul>
-            </section>
-          </div>
+          <section class="part">
+            <h3>What was done</h3>
+            <ul>
+              <li v-for="(item, index) in content.done" :key="index" class="item">
+                <Check class="mark" aria-hidden="true" />
+                <MarkdownView :source="item" :ticket-id="ticket.id" small />
+              </li>
+            </ul>
+          </section>
           <section v-if="content.left.length" class="part left">
-            <h3>Left to you</h3>
+            <h3>Left to do</h3>
             <ul>
               <li v-for="(item, index) in content.left" :key="index" class="item">
                 <span class="dot" aria-hidden="true" />
@@ -103,7 +88,7 @@ const WRITTEN_FROM = 'From its timeline and the last words of its agent';
             </ul>
           </section>
           <p class="byline">
-            Written by a language model
+            <template v-if="!content.left.length">Nothing left to do. </template>Written by a language model
             <RelTime v-if="conclusion?.writtenAt" :at="conclusion.writtenAt" v-tooltip="WRITTEN_FROM" />
           </p>
         </div>
@@ -123,7 +108,6 @@ const WRITTEN_FROM = 'From its timeline and the last words of its agent';
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--tone-soft);
-  container-type: inline-size;
 }
 
 /* Clipped while it glides to its height. */
@@ -181,27 +165,6 @@ const WRITTEN_FROM = 'From its timeline and the last words of its agent';
   gap: 12px;
 }
 
-.outcome {
-  max-width: none;
-  font-size: var(--text-lg);
-  font-weight: 600;
-  line-height: 1.4;
-  text-wrap: pretty;
-}
-
-/* Side by side while each column keeps a readable line. */
-.parts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px var(--s8);
-}
-
-@container (min-width: 640px) {
-  .parts:has(.part + .part) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-
 .part h3 {
   margin-bottom: 4px;
   color: var(--ink-3);
@@ -233,11 +196,11 @@ const WRITTEN_FROM = 'From its timeline and the last words of its agent';
 }
 
 .dot {
-  width: 4px;
-  height: 4px;
-  margin: 9px auto 0;
+  width: 5px;
+  height: 5px;
+  margin: 8px auto 0;
   border-radius: 50%;
-  background: var(--ink-4);
+  background: var(--amber);
 }
 
 .mark {
@@ -245,14 +208,6 @@ const WRITTEN_FROM = 'From its timeline and the last words of its agent';
   height: 14px;
   margin-top: 4px;
   color: var(--green);
-}
-
-.not_done .mark {
-  color: var(--amber);
-}
-
-.left .dot {
-  background: var(--amber);
 }
 
 .byline,

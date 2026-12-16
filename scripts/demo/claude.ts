@@ -42,7 +42,7 @@ else if (args[0] === '--bg') start();
 else if (args[0] === 'agents' && args[1] === '--json') console.log(JSON.stringify(agents()));
 else if (args[0] === 'stop' && args[1]) stop(args[1]);
 else if (args[0] === 'rm' && args[1]) remove(args[1]);
-else if (args[0] === '-p' && option('--json-schema').includes('"outcome"')) await conclusion();
+else if (args[0] === '-p' && option('--json-schema').includes('"left"')) await conclusion();
 else if (args[0] === '-p' && args.includes('--json-schema')) noAnswer();
 else if (args[0] === '-p' && args.includes('--fork-session')) await aside();
 else if (args[0] === '-p' && args.includes('--no-session-persistence')) usage();
@@ -144,8 +144,7 @@ async function aside(): Promise<void> {
 }
 
 // The conclusion of a closed ticket, after the moment a model takes to read it: made of the ticket as Stripbay
-// gives it on stdin, its last summary for the outcome, its journal for the changes, its pull requests for what
-// happened.
+// gives it on stdin, the titles its agent journaled for what was done, the newest first.
 async function conclusion(): Promise<void> {
   const ticket = ticketText(await Bun.stdin.text());
   await Bun.sleep(CONCLUSION_MS);
@@ -153,17 +152,9 @@ async function conclusion(): Promise<void> {
     [...ticket.matchAll(new RegExp(`^### (e\\d+) \\S+ \\S+ ${kind} \\(agent\\) (.+)$`, 'gm'))].map(
       ([, ref, title]) => `${title} ${ref}`,
     );
-  const prs = [...ticket.matchAll(/^pr: #(\d+) (\w+)/gm)].map(([, number, state]) => ({
-    state: state === 'merged' ? ('done' as const) : ('not_done' as const),
-    text: `#${number} ${state}`,
-  }));
+  const done = [...titles('summary').reverse(), ...titles('solution'), ...titles('progress')].slice(0, 4);
   const structured_output = {
-    outcome:
-      titles('summary')
-        .at(-1)
-        ?.replace(/ e\d+$/, '') ?? 'Closed with no summary of its agent',
-    changes: [...titles('solution'), ...titles('progress')].slice(0, 4),
-    effects: prs,
+    done: done.length ? done : ['Closed with nothing journaled by its agent'],
     left: ['No model runs in the demo: this conclusion is made of the titles of the timeline'],
   };
   console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, structured_output }));

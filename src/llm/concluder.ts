@@ -4,16 +4,16 @@ import { CONCLUSION, formatConclusion } from '../core/conclusions';
 import { shortDate } from '../core/ticket-text';
 import type { AgentWords, ConclusionContent } from '../core/types';
 
-const MODEL = 'claude-sonnet-5-5';
-const TIMEOUT_MS = 90_000;
+const MODEL = 'claude-opus-5-5';
+const TIMEOUT_MS = 120_000;
 
-// Writes the conclusions of the closed tickets with Claude Sonnet, on the owner's Claude login: a whole timeline
-// read, a few lines written.
+// Writes the conclusions of the closed tickets with Claude Opus, on the owner's Claude login: a whole timeline
+// read, a few lines written. Opus, since a deploy or a file told once in a long timeline must not be missed.
 export function claudeConcluder(): Concluder {
   return (brief) =>
     askClaude({
       model: MODEL,
-      effort: 'low',
+      effort: 'medium',
       system: SYSTEM,
       content: [{ type: 'text', text: describeBrief(brief) }],
       answer: CONCLUSION,
@@ -23,55 +23,59 @@ export function claudeConcluder(): Concluder {
 
 export const SYSTEM = `You write the conclusion of a ticket of a personal ticket manager, once its owner closed it \
 as done. Coding agents work on the tickets and journal their work on the timeline of each. The owner comes back to \
-a closed ticket days or weeks later to check one thing, fast: what did it change in the end, was the server \
-deployed, was the report he asked for delivered, is the pull request merged. Your conclusion sits at the top of the \
-ticket, so that he never reads a timeline down to its end to find out.
+a closed ticket days or weeks later to check one thing, fast: what did it produce in the end, was the server \
+deployed, was the app built and sent, was the report he asked for delivered, is anything left for him to do. Your \
+conclusion sits at the top of the ticket, so that he never scrolls a timeline down to its end to find out.
 
-You are given the ticket as its agents read it: its facts (status, pull requests as GitHub tells them now, \
-sessions), its description, then its whole timeline, oldest first. After it, when there is any, what its agent \
-wrote in its own conversation once the ticket closed: an agent often goes on then (it checks the merge, waits for \
-a deploy, stops a preview, publishes a release) and tells it there only. Last, when there is one, the conclusion \
-written earlier, from what was known then.
+You are given the ticket as its agents read it: its facts, its description, then its whole timeline, oldest \
+first. After it, when there is any, what its agent wrote in its own conversation once the ticket closed: an agent \
+often goes on then (it waits for a deploy, checks it, stops a preview, publishes a release) and tells it there \
+only. Last, when there is one, the conclusion written earlier, from what was known then.
 
-Return four fields:
-- outcome: what the ticket delivered in the end, in one sentence of twenty-five words at most, without a final \
-period. The result, not the story: "Tickets in progress show where they stand at their top: the last request, the \
-steps since, the last sentence of the agent". When the ticket ended without what it asked for (dropped on the way, \
-answered by an explanation, nothing to change), the sentence says that.
-- changes: the main changes as they stand at the end, two to five items, the most important first. Only the final \
-version: what was tried, reworked, replaced or reverted on the way is left out, and when the owner sent the work \
-back, what came out of it replaces what he refused. What matters to the person who uses the result comes before \
-how it is built. A ticket that changed nothing (an investigation, a question, a report) lists what was found or \
-decided instead.
-- effects: what happened beyond the changes themselves, and what the ticket was asked to produce. A pull request \
-merged or not, a server or an app deployed, updated or restarted, a release published, a migration run, data \
-changed, a message sent, a report or a file delivered, a preview stopped, a worktree or branches removed, another \
-ticket created. One item each, the ones the owner would check first at the top. "state" is "done" when you are \
-told it happened. It is "not_done" when you are told it did not happen, and when the owner asked for it and \
-nothing tells it happened: then "text" says that nothing tells it. "text" names the thing with what identifies \
-it: the number of the pull request and its commit, the version, the machine, the name of the file.
-- left: what is left to the owner, or still open: something to do by hand, a check nobody made, a decision left \
-to him, a known limit he may run into. Four items at most, the ones he would regret not knowing, the most pressing \
-first. Empty when nothing is left: most small tickets leave nothing.
+Return two lists:
+- done: what the ticket did and produced, as it stands at the end, the most important first. Three to eight \
+items, fewer for a small ticket. It holds:
+  - what works or exists now that did not before, said as the person who uses it sees it, in one or two items. A \
+ticket that changed nothing (an investigation, a question) says what was found or decided instead;
+  - everything that was produced: a report, a page, a file, a document, a build of an app, a version, a release, \
+another ticket, each named with what identifies it (its file name, its version, its build number);
+  - everything that was done for real outside the code: a server or a site deployed, updated or restarted, an app \
+built, bundled, installed on a device or sent to a store, a migration run, data changed, a setting changed in a \
+console, a message sent, each with what identifies it (the machine, the environment, the version, the commit) and \
+whether it was checked afterwards when the ticket tells it.
+- left: what is left to do, or still open. Something the ticket asked for or announced and that nothing tells was \
+done, a step left to the owner by hand, a check nobody made, a decision left to him, a known limit he may run \
+into. Four items at most, the most pressing first. Empty when nothing is left: most tickets leave nothing.
 
-Everything you write comes from what you are given. Never conclude that something happened because it was planned, \
-or because it usually follows: a merge is not a deploy, a deploy started is not a deploy checked, a request to the \
-owner is not his answer. What is told later wins over what was told before, and the state of the pull requests in \
-the facts at the top wins over the timeline. The words of the agent after the close count as much as the \
+Go through the whole timeline before you write, and through the words of the agent after the close: a deploy, a \
+build or a file produced is often told in the middle of a long entry, or only once the ticket was closed. Missing \
+one is the worst mistake you can make, the owner comes for exactly that. Each one gets its own item: never fold a \
+deploy or a build into the item of the change it carries.
+
+Only the final state counts: what was tried, reworked, replaced or reverted on the way is left out, and when the \
+owner sent the work back, what came out of it replaces what he refused. A server deployed three times is one \
+item, with its last version.
+
+Everything you write comes from what you are given. Never write that something happened because it was planned, \
+or because it usually follows: a merge is not a deploy, a deploy started is not a deploy checked, a build started \
+is not a build delivered, a request to the owner is not his answer. When the ticket asked for it or announced it \
+and nothing tells it happened, it goes to "left", worded as what it is: that nothing tells it happened. The same \
+goes, in one item, for a ticket that changed what runs somewhere (a server, a site, an app on phones) and tells \
+nothing of putting it there. What is told later wins over what was told before. The words of the agent after the close count as much as the \
 timeline, but its session may work on several tickets: leave out what is about another one.
 
-Leave out what nobody would miss: a status change, a tag, a session started or resumed, how the ticket was \
-handled. An effect is "not_done" only when the ticket asked for it or announced it: what simply does not apply to \
-this ticket (no pull request on an investigation, no deploy on a change of documentation) is not written at all. \
-Never repeat in one field what another already says.
+Leave out what the page already shows beside the conclusion, and what nobody would miss: the pull requests, their \
+merge, their reviews and their CI, the branches, the worktrees and their removal, a preview started or stopped, \
+the tests that passed, a status change, a tag, a session started or resumed, how the ticket was handled. Never \
+say the same thing twice.
 
-Each item is one line of sixteen words at most, without a final period: a fact in plain words, with its figure \
-when it has one. Count the words, and cut what is detail. Inline markdown only: \`code\` for a command, a file, a \
-commit, an identifier. No bold, no link, no list, no parenthesis around a reference.
+Each item is one line of twenty words at most, without a final period: a fact in plain words, with its figure \
+when it has one. Inline markdown only: \`code\` for a command, a file, a commit, an identifier. No bold, no link, \
+no list, no parenthesis around a reference.
 
 End an item with the entry of the timeline that tells it, when one does, by its id as written there, alone after \
-the last word: "Server 2.20.0 deployed from main e2651". One entry, two when it takes two. Write a pull request \
-as its number, #314. Both become links.
+the last word: "Server 2.20.0 deployed on the production machine, checked with its health page e2651". One entry, \
+two when it takes two. It becomes a link to that entry, where its files are.
 
 When a conclusion written earlier comes with the ticket, write the conclusion again whole from what you are given \
 now. Keep the wording of the earlier one where what it says still holds, so that the owner finds it as he left it, \

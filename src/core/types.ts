@@ -243,22 +243,11 @@ export interface Conclusion {
   pending: boolean; // one is on its way: the first, or the one the owner asked for
 }
 
+// Two lists, each item a line of inline markdown. The pull requests are not told: the page lists them beside.
 export interface ConclusionContent {
-  outcome: string; // what the ticket delivered in the end, in a sentence
-  changes: string[]; // the main changes as they stand at the end, each a line of inline markdown
-  effects: ConclusionEffect[]; // what happened outside the code, and what the ticket was asked to produce
-  left: string[]; // what is left to the owner or still open, empty when nothing is
+  done: string[]; // what the ticket did and produced, as it stands at the end: a result, a file, a server deployed
+  left: string[]; // what is left to do or still open, empty when nothing is
 }
-
-// A pull request merged, a server deployed, a report delivered: whether the ticket tells it happened.
-export interface ConclusionEffect {
-  state: ConclusionEffectState;
-  text: string; // a line of inline markdown
-}
-
-// not_done: the ticket tells it did not happen, or it was asked for and nothing tells it did.
-export const CONCLUSION_EFFECT_STATES = ['done', 'not_done'] as const;
-export type ConclusionEffectState = (typeof CONCLUSION_EFFECT_STATES)[number];
 
 // The branch of a ticket Stripbay merges into the default branch on this machine once the owner approves the
 // ticket: how the work is delivered in a repository whose origin is not on GitHub, or that has none.

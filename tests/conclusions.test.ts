@@ -29,12 +29,7 @@ const AGENT = agent('the-session');
 const PR = 'https://github.com/acme/storm/pull/7';
 const SECOND = 1000;
 const WRITTEN: ConclusionContent = {
-  outcome: 'The chart no longer flickers on phones',
-  changes: ['The tab transition plays once e2'],
-  effects: [
-    { state: 'done', text: '#7 merged' },
-    { state: 'not_done', text: 'Nothing tells the server was deployed' },
-  ],
+  done: ['The chart no longer flickers on phones: the tab transition plays once e2', 'Server 2.4 deployed e2'],
   left: ['Check it on an iPhone'],
 };
 
@@ -263,19 +258,15 @@ describe('the conclusion of a ticket', () => {
     write(store, dueAt(store, close(store, id) + QUIET_MS));
     const text = formatTicketDetail(getTicketDetail(store, id, NO_LIVE), store.home, 'all');
     expect(text).toContain('## Conclusion (written by a language model on ');
-    expect(text).toContain(`The chart no longer flickers on phones
+    expect(text).toContain(`What was done:
+- The chart no longer flickers on phones: the tab transition plays once e2
+- Server 2.4 deployed e2
 
-What changed:
-- The tab transition plays once e2
-
-What happened:
-- done: #7 merged
-- not done: Nothing tells the server was deployed
-
-Left to the owner:
+Left to do:
 - Check it on an iPhone
 
 ## Timeline`);
+    expect(formatConclusion({ ...WRITTEN, left: [] })).toEndWith('- Server 2.4 deployed e2\n\nNothing left to do.');
   });
 });
 
@@ -318,22 +309,15 @@ describe('what the model reads', () => {
 describe('what the model wrote', () => {
   test('is tidied: no empty line, no list longer than the top of a ticket holds', () => {
     const many = Array.from({ length: 20 }, (_, index) => ` item ${index} `);
-    const tidy = tidyConclusion({
-      outcome: '  Done  ',
-      changes: ['', ...many],
-      effects: [{ state: 'done', text: ' ' }, ...many.map((text) => ({ state: 'done' as const, text }))],
-      left: many,
-    });
-    expect(tidy?.outcome).toBe('Done');
-    expect(tidy?.changes).toHaveLength(8);
-    expect(tidy?.changes[0]).toBe('item 0');
-    expect(tidy?.effects).toHaveLength(12);
-    expect(tidy?.effects[0]).toEqual({ state: 'done', text: 'item 0' });
+    const tidy = tidyConclusion({ done: ['', ...many], left: [' ', ...many] });
+    expect(tidy?.done).toHaveLength(10);
+    expect(tidy?.done[0]).toBe('item 0');
     expect(tidy?.left).toHaveLength(6);
+    expect(tidy?.left[0]).toBe('item 0');
   });
 
-  test('is nothing without an outcome', () => {
-    expect(tidyConclusion({ ...WRITTEN, outcome: ' ' })).toBeNull();
+  test('is nothing when it tells nothing the ticket did', () => {
+    expect(tidyConclusion({ done: [' '], left: ['Check it on an iPhone'] })).toBeNull();
   });
 });
 
@@ -358,7 +342,7 @@ describe('the server', () => {
   test('writes the conclusion the owner asks for in the background, and journals it', async () => {
     const id = inReview(store);
     close(store, id);
-    conclude = async () => ({ ...WRITTEN, changes: [' The tab transition plays once e2 ', ''] });
+    conclude = async () => ({ ...WRITTEN, done: WRITTEN.done.map((item) => ` ${item} `).concat('') });
     const asked = await api<TicketDetail>('POST', `/api/tickets/${id}/conclusion`);
     expect(asked.conclusion).toMatchObject({ content: null, pending: true });
 

@@ -485,18 +485,12 @@ export const DEMO_TICKETS: DemoTicket[] = [
       },
       status('done'),
       conclude({
-        outcome: 'STORM runs on Expo SDK 54, with iOS and Android builds green and a bundle 6% lighter',
-        changes: [
-          'Expo SDK 54 installed, with 3 native dependencies updated {summary}',
+        done: [
+          'STORM runs on Expo SDK 54, with 3 native dependencies updated {summary}',
           "Profile gradients drawn by Expo's `LinearGradient`, since `react-native-svg` 15 broke them",
-          'The 4 main screens tested on both platforms {summary}',
+          'iOS and Android builds green, the 4 main screens tested on both, bundle 6% lighter {summary}',
         ],
-        effects: [
-          { state: 'done', text: '#209 merged' },
-          { state: 'done', text: 'iOS and Android builds green on the merged commit {summary}' },
-          { state: 'not_done', text: 'Nothing tells a build went to TestFlight or to the Play internal track' },
-        ],
-        left: ['Send a build to the testers before the next release: no device beyond the simulators ran it'],
+        left: ['Nothing tells a build went to TestFlight or to the Play internal track: no real device ran it'],
       }),
     ],
   },

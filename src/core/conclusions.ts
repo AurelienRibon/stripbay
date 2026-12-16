@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import type { Store } from './db';
-import { CONCLUSION_EFFECT_STATES, type Conclusion, type ConclusionContent, type Ticket } from './types';
+import type { Conclusion, ConclusionContent, Ticket } from './types';
 
-// The conclusion of a ticket closed as done, as Stripbay keeps it: what the ticket changed in the end and what
-// happened around it (a pull request merged, a server deployed, a report delivered), told at its top so the owner
-// checks it weeks later without reading the timeline down to its end. A language model writes it (conclude.ts
-// says when, and from what), and the last one written stays until the next replaces it.
+// The conclusion of a ticket closed as done, as Stripbay keeps it: what the ticket did and produced in the end (a
+// result, a report, a server deployed, an app built) and what it left to do, told at its top so the owner checks
+// it weeks later without reading the timeline down to its end. A language model writes it (conclude.ts says when,
+// and from what), and the last one written stays until the next replaces it.
 // A ticket closed before Stripbay wrote them has none, until the owner asks for it.
 
 // What a conclusion was written from: something new since then calls for another.
@@ -22,14 +22,11 @@ export interface KeptConclusion extends Omit<Conclusion, 'pending'> {
 }
 
 export const CONCLUSION = z.object({
-  outcome: z.string(),
-  changes: z.array(z.string()),
-  effects: z.array(z.object({ state: z.enum(CONCLUSION_EFFECT_STATES), text: z.string() })),
+  done: z.array(z.string()),
   left: z.array(z.string()),
 }) satisfies z.ZodType<ConclusionContent>;
 
-const MAX_CHANGES = 8;
-const MAX_EFFECTS = 12;
+const MAX_DONE = 10;
 const MAX_LEFT = 6;
 
 // A ticket closed as done is due its conclusion. Runs inside the caller's transaction.
@@ -89,20 +86,11 @@ export function saveConclusion(
     .run(content, error, at, basis.entryId, basis.deliveries, basis.saidUntil, ticketId);
 }
 
-// What the model wrote, tidied: no empty line, no list longer than the top of a ticket holds. Null without an
-// outcome, which is the conclusion itself.
+// What the model wrote, tidied: no empty line, no list longer than the top of a ticket holds. Null when it tells
+// nothing the ticket did.
 export function tidyConclusion(written: ConclusionContent): ConclusionContent | null {
-  const outcome = written.outcome.trim();
-  if (!outcome) return null;
-  return {
-    outcome,
-    changes: lines(written.changes, MAX_CHANGES),
-    effects: written.effects
-      .map(({ state, text }) => ({ state, text: text.trim() }))
-      .filter((effect) => effect.text)
-      .slice(0, MAX_EFFECTS),
-    left: lines(written.left, MAX_LEFT),
-  };
+  const done = lines(written.done, MAX_DONE);
+  return done.length ? { done, left: lines(written.left, MAX_LEFT) } : null;
 }
 
 // Whether anybody wrote on the ticket: one closed as it was created has nothing to conclude.
@@ -117,14 +105,8 @@ function hasEntries(store: Store, ticketId: string): boolean {
 
 // The conclusion as plain text, for who reads the ticket as text: an agent, the model that writes the next one.
 export function formatConclusion(content: ConclusionContent): string {
-  const effects = content.effects.map(({ state, text }) => `${state === 'done' ? 'done' : 'not done'}: ${text}`);
-  const parts = [
-    content.outcome,
-    listed('What changed', content.changes),
-    listed('What happened', effects),
-    listed('Left to the owner', content.left),
-  ];
-  return parts.filter(Boolean).join('\n\n');
+  const left = listed('Left to do', content.left) || 'Nothing left to do.';
+  return [listed('What was done', content.done), left].join('\n\n');
 }
 
 function listed(name: string, items: string[]): string {

@@ -153,14 +153,15 @@ quotes what it was asked, the banner does not again. A ticket to do shows it onc
 wait there for an agent. No language model writes any of it.
 
 A ticket closed as done says what it came to at its top, for the day you come back to check one thing: a
-conclusion, written by Claude Sonnet on your Claude login, as the ticket rewrite is.
+conclusion in two lists, written by Claude Opus on your Claude login.
 
-| It shows      | What it tells                                                                                      |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| The outcome   | What the ticket delivered in the end, in one sentence                                              |
-| What changed  | The main changes as they stand: what was tried or replaced on the way is left out                  |
-| What happened | A pull request merged, a server deployed, a report delivered, a preview stopped: done, or not done |
-| Left to you   | What nobody did or checked, a decision left open, a known limit                                    |
+| It shows      | What it tells                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| What was done | What works now, what was produced (a report, a file, a build), what was deployed, sent or run for real |
+| Left to do    | What was asked and that nothing tells was done, a step left to you, a check nobody made. Often nothing |
+
+Only the final state: what was tried or replaced on the way is left out. The pull requests are not told again,
+they are listed beside.
 
 - The model reads the whole ticket, and what its agent wrote in its conversation once the ticket closed: an agent
   often goes on then (it checks the merge, waits for a deploy, publishes a release) and tells it there only. A line
@@ -175,9 +176,9 @@ conclusion, written by Claude Sonnet on your Claude login, as the ticket rewrite
   conclusions has none until you ask: Write its conclusion.
 - A ticket taken up again shows where its agent stands instead, and its conclusion comes back, written again, once
   you close it.
-- One call to the model for each, a few seconds: about what a ticket rewrite costs for a short ticket, more for a
-  long timeline. A ticket closed with nothing written on it has none. `stripbay show` prints the conclusion with the
-  ticket, for the agent that takes it up again.
+- One call to the model for each, a few seconds: Opus rather than a smaller model, which misses a file or a
+  deploy told once in a long timeline. A ticket closed with nothing written on it has none. `stripbay show` prints
+  the conclusion with the ticket, for the agent that takes it up again.
 
 While an agent is at work on a ticket, a ticker at the bottom of its timeline says what it does now: the step
 it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before
