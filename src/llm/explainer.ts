@@ -1,17 +1,17 @@
 import { askClaude } from '../claude/ask';
 import { EXPLANATION, type CallBrief, type CallExplainer } from '../core/explain';
+import { helperSetup } from '../core/helpers';
 import type { ConversationEntry } from '../core/types';
 
-const MODEL = 'claude-sonnet-5-5';
 const TIMEOUT_MS = 30_000;
 const MESSAGE_MAX = 1200; // characters kept of each message of the session
 
-// Explains the calls auto mode refused with Claude Sonnet, on the owner's Claude login, in a few seconds.
-export function claudeExplainer(): CallExplainer {
+// Explains the calls auto mode refused with the model set for it in Settings, Claude Sonnet until then, on the
+// owner's Claude login, in a few seconds.
+export function claudeExplainer(home: string): CallExplainer {
   return (brief) =>
     askClaude({
-      model: MODEL,
-      effort: 'medium',
+      ...helperSetup(home, 'explanation'),
       system: SYSTEM,
       content: [{ type: 'text', text: describe(brief) }],
       answer: EXPLANATION,

@@ -1,17 +1,16 @@
 import { z } from 'zod';
 import { askClaude } from '../claude/ask';
 import type { BranchNamer } from '../core/branch-name';
+import { helperSetup } from '../core/helpers';
 
-const MODEL = 'claude-haiku-5-5';
 const TIMEOUT_MS = 10_000;
 
-// Names the branch of a ticket in English with Claude Haiku, on the owner's Claude login, in a few seconds: the
-// launch of an agent waits for it.
-export function claudeBranchNamer(): BranchNamer {
+// Names the branch of a ticket in English with the model set for it in Settings, Claude Haiku until then, on the
+// owner's Claude login, in a few seconds: the launch of an agent waits for it.
+export function claudeBranchNamer(home: string): BranchNamer {
   return async (ticket) => {
     const slug = await askClaude({
-      model: MODEL,
-      effort: 'low',
+      ...helperSetup(home, 'branch'),
       system: SYSTEM,
       content: [{ type: 'text', text: ticket.body ? `${ticket.title}\n\n${ticket.body}` : ticket.title }],
       answer: Slug,

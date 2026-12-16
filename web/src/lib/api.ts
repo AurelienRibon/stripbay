@@ -42,6 +42,7 @@ import type {
   VoiceSettings,
   WaitingInput,
 } from '../../../src/core/types';
+import type { Helper, HelperSetups } from '../../../src/core/helper-rules';
 import type { TintSettings } from '../../../src/core/tint-rules';
 import type { UiSettings } from '../../../src/core/ui-settings-rules';
 import { ApiError } from './api-error';
@@ -141,6 +142,15 @@ export function fetchCliAgent(): Promise<AgentLaunch> {
 
 export function updateCliAgent(agent: AgentLaunch): Promise<AgentLaunch> {
   return request('PUT', '/api/settings/cli-agent', JSON.stringify(agent));
+}
+
+// The model and the effort of each helper, the questions Stripbay asks a model by itself, chosen in Settings.
+export function fetchHelperSetups(): Promise<HelperSetups> {
+  return request('GET', '/api/settings/helpers');
+}
+
+export function updateHelperSetup(helper: Helper, setup: AgentLaunch): Promise<HelperSetups> {
+  return request('PUT', `/api/settings/helpers/${helper}`, JSON.stringify(setup));
 }
 
 // The setups one click away on the launcher, chosen in Settings.

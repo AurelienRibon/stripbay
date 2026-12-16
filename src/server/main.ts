@@ -48,6 +48,7 @@ import { CONCLUDE_EVERY_MS, conclusionRoutes, writeConclusions } from './conclus
 import { DOCTOR_EVERY_MS, doctorRoutes, doctorState, watchDoctor } from './doctor';
 import { explainDeniedCalls } from './explain';
 import { feedRoutes } from './feed';
+import { helperRoutes } from './helpers';
 import { journalRoutes, watchJournal } from './journal';
 import { loginRoutes } from './login';
 import { loopBoard } from './loops';
@@ -186,6 +187,7 @@ export function startServer(options: ServerOptions): RunningServer {
     ...agentRoutes(ctx),
     ...asideRoutes(ctx),
     ...conclusionRoutes(ctx),
+    ...helperRoutes(ctx),
     ...hookRoutes(ctx),
     ...updateRoutes(ctx),
     ...voiceRoutes(ctx),
@@ -325,14 +327,14 @@ export async function startStripbay(store: Store, port: number): Promise<Running
   return startServer({
     store,
     port,
-    rewriter: claudeRewriter(),
-    explainer: claudeExplainer(),
-    concluder: claudeConcluder(),
+    rewriter: claudeRewriter(store.home),
+    explainer: claudeExplainer(store.home),
+    concluder: claudeConcluder(store.home),
     asides: claudeAsides(),
     prHost: ghHost(),
     launcher: claudeLauncher(url),
     chat: claudeChat(port),
-    namer: claudeBranchNamer(),
+    namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     sparkle: updatedBySparkle(),
     notifier: systemNotifier(store, port),

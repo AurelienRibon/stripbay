@@ -1,19 +1,19 @@
 import { askClaude } from '../claude/ask';
 import type { Concluder, ConclusionBrief } from '../core/conclude';
 import { CONCLUSION, formatConclusion } from '../core/conclusions';
+import { helperSetup } from '../core/helpers';
 import { shortDate } from '../core/ticket-text';
 import type { AgentWords, ConclusionContent } from '../core/types';
 
-const MODEL = 'claude-opus-5-5';
 const TIMEOUT_MS = 120_000;
 
-// Writes the conclusions of the closed tickets with Claude Opus, on the owner's Claude login: a whole timeline
-// read, a few lines written. Opus, since a deploy or a file told once in a long timeline must not be missed.
-export function claudeConcluder(): Concluder {
+// Writes the conclusions of the closed tickets with the model set for it in Settings, on the owner's Claude login:
+// a whole timeline read, a few lines written. Claude Opus until then, since a deploy or a file told once in a long
+// timeline must not be missed.
+export function claudeConcluder(home: string): Concluder {
   return (brief) =>
     askClaude({
-      model: MODEL,
-      effort: 'medium',
+      ...helperSetup(home, 'conclusion'),
       system: SYSTEM,
       content: [{ type: 'text', text: describeBrief(brief) }],
       answer: CONCLUSION,
