@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { Author, EventKind, TicketEvent, TicketSession } from '../src/core/types';
-import { inReplyTo } from '../web/src/ticket/inReplyTo';
+import { inReplyTo, journaledSince } from '../web/src/ticket/inReplyTo';
 
 describe('what a summary, a question or a request answers', () => {
   test('nothing for an agent that worked on its own', () => {
@@ -58,6 +58,30 @@ describe('what a summary, a question or a request answers', () => {
   });
 });
 
+describe('the round an agent still has in hand', () => {
+  test('what it was asked since it last handed over, up to now', () => {
+    const events = [comment(1, 'user'), agent(2, 'summary'), comment(3, 'user'), agent(4, 'progress')];
+    expect(inReplyTo(ticket(events), null).map((each) => each.id)).toEqual([3]);
+    expect(inReplyTo(ticket([comment(1, 'user'), agent(2, 'progress')]), null).map((each) => each.id)).toEqual([1]);
+  });
+
+  test('what it journaled since: its steps and its own words, no request, nothing of a peer or of the owner', () => {
+    const events = [
+      agent(1, 'progress'),
+      agent(2, 'summary'),
+      comment(3, 'user'),
+      system(4, 'Status: review → doing', 'user'),
+      agent(5, 'problem'),
+      agent(6, 'request'),
+      comment(7, 'agent', PEER),
+      comment(8, 'agent', OWN),
+      agent(9, 'decision'),
+    ];
+    expect(journaledSince(ticket(events)).map((each) => each.id)).toEqual([5, 8, 9]);
+    expect(journaledSince(ticket([...events, agent(10, 'question')]))).toEqual([]);
+  });
+});
+
 const OWN = 'own-session';
 const PEER = 'peer-session';
 
@@ -65,7 +89,11 @@ const PEER = 'peer-session';
 function ids(events: TicketEvent[], handover: number): number[] {
   const awaited = events.find((each) => each.id === handover);
   if (!awaited) throw new Error(`No event ${handover}`);
-  return inReplyTo({ events, sessions: [session(OWN)] }, awaited).map((each) => each.id);
+  return inReplyTo(ticket(events), awaited).map((each) => each.id);
+}
+
+function ticket(events: TicketEvent[]): { events: TicketEvent[]; sessions: TicketSession[] } {
+  return { events, sessions: [session(OWN)] };
 }
 
 function agent(id: number, kind: EventKind): TicketEvent {

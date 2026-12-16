@@ -94,6 +94,7 @@ writeTranscripts(
   sessionSetups(),
   stoppedSessions(),
   backgroundCommands(),
+  lastWords(),
 );
 markListening(store);
 seedChatHistory(store, join(home, 'claude', 'projects'));
@@ -290,6 +291,13 @@ function backgroundCommands(): Map<string, DemoCommand> {
     Object.entries(DEMO_SESSIONS).flatMap(([key, session]) =>
       session.background ? [[sessionId(key), session.background]] : [],
     ),
+  );
+}
+
+// The last words some running sessions wrote in their conversation.
+function lastWords(): Map<string, string> {
+  return new Map(
+    Object.entries(DEMO_SESSIONS).flatMap(([key, session]) => (session.says ? [[sessionId(key), session.says]] : [])),
   );
 }
 

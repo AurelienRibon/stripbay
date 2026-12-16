@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Hourglass, Undo2 } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { eventRef } from '../../../src/core/event-refs';
 import type { Artifact, TicketDetail } from '../../../src/core/types';
 import AnswerBox from '../components/AnswerBox.vue';
 import MarkdownView from '../components/MarkdownView.vue';
@@ -17,12 +18,15 @@ import { injectNonBreakingSpaces } from '../lib/format';
 import { awaitingLocalMerge, awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
 import { awaitedEvent } from './awaitedEvent';
-import { foldAway } from './fold';
+import { foldAway, unfold } from './fold';
 import InReplyTo from './InReplyTo.vue';
 import MergeStatus from './MergeStatus.vue';
+import { progressOf } from './progress';
+import ProgressBanner from './ProgressBanner.vue';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
-// or see why an approved pull request is not merged yet. Renders nothing otherwise.
+// see why an approved pull request is not merged yet, or where the agent that has it in hand stands
+// (ProgressBanner). Renders nothing otherwise. One turns into the next: it folds away, the next unfolds.
 // The question or summary reads here as in the timeline: title, body and artifacts, under what it answers when the
 // agent was asked something since it last handed the ticket over.
 // Approving or cancelling ends the visit: back to the list the owner came from, for the next ticket. Approval
@@ -37,6 +41,7 @@ const waiting = useWaiting(() => props.ticket);
 const { asking, saving } = waiting;
 
 const blocked = computed(() => props.ticket.status === 'blocked');
+const progress = computed(() => progressOf(props.ticket));
 const pivot = computed(() => awaitedEvent(props.ticket));
 const merging = computed(() => awaitingMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
 const local = computed(() => awaitingLocalMerge(props.ticket, appsByKey.value.get(props.ticket.app)));
@@ -63,7 +68,7 @@ const merge = computed(() => {
 </script>
 
 <template>
-  <Transition :css="false" mode="out-in" @leave="foldAway">
+  <Transition :css="false" mode="out-in" @enter="unfold" @leave="foldAway">
     <section v-if="merging.length || local" :class="['banner', merge.tone]">
       <header class="head">
         <StatusIcon :status="ticket.status" />
@@ -113,7 +118,7 @@ const merge = computed(() => {
       <template v-if="pivot">
         <InReplyTo :ticket="ticket" :handover="pivot" />
         <p v-if="blocked" class="title">{{ injectNonBreakingSpaces(pivot.title) }}</p>
-        <a v-else :href="`#e-${pivot.id}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
+        <a v-else :href="`#${eventRef(pivot.id)}`" class="title link">{{ injectNonBreakingSpaces(pivot.title) }}</a>
         <MarkdownView v-if="pivot.body" :source="pivot.body" :ticket-id="ticket.id" small class="body" />
         <ArtifactList
           v-if="pivot.artifacts.length"
@@ -126,6 +131,8 @@ const merge = computed(() => {
       <AnswerBox v-if="blocked" :ticket="ticket" class="composer" />
       <ReviewActions v-else :ticket="ticket" :leave="leave" class="actions" />
     </section>
+
+    <ProgressBanner v-else-if="progress" :ticket="ticket" :progress="progress" />
   </Transition>
 </template>
 

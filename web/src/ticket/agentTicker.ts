@@ -1,5 +1,5 @@
 import { computed, inject, onUnmounted, provide, ref, type ComputedRef, type InjectionKey } from 'vue';
-import type { TicketDetail, TicketSession } from '../../../src/core/types';
+import type { AgentWords, TicketDetail, TicketSession } from '../../../src/core/types';
 import { holdPage } from '../composables/pageReady';
 import { useResource } from '../composables/resource';
 import { fetchSessionActivity } from '../lib/api';
@@ -7,10 +7,12 @@ import { tickerLines, type TickerLine } from '../lib/ticker';
 import { workingSession } from './sessions';
 
 // What the agent at work on the ticket does now, for the ticker at the bottom of the timeline and its copy in the
-// card of the agent. Read once for both from its transcript every few seconds: the agent reports nothing for it.
+// card of the agent, and the last words it wrote, for the banner at the top. Read once for all from its transcript
+// every few seconds: the agent reports nothing for it.
 export interface AgentTicker {
   session: ComputedRef<TicketSession | null>; // the session at work on the ticket, if any
   lines: ComputedRef<TickerLine[]>;
+  said: ComputedRef<AgentWords | null>; // the last words of that session in its conversation
   goToEnd: () => void; // down to the ticker at the bottom, following from there
 }
 
@@ -43,7 +45,8 @@ export function provideAgentTicker(ticket: () => TicketDetail | undefined, goToE
     if (!data.value || !session.value || !current) return [];
     return tickerLines(data.value, session.value.listening, lastMessageAt(current), now.value);
   });
-  provide(KEY, { session, lines, goToEnd });
+  const said = computed(() => (session.value ? (data.value?.said ?? null) : null));
+  provide(KEY, { session, lines, said, goToEnd });
 }
 
 export function useAgentTicker(): AgentTicker {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { eventRef } from '../../../src/core/event-refs';
 import { isOpenRequest } from '../../../src/core/request-rules';
 import type { Artifact, TicketDetail } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
@@ -32,7 +33,7 @@ const requests = computed(() => props.ticket.events.filter(isOpenRequest));
           <RelTime :at="request.createdAt" class="time" />
         </header>
         <InReplyTo :ticket="ticket" :handover="request" />
-        <a :href="`#e-${request.id}`" class="title"><RequestHeadline :request="request" /></a>
+        <a :href="`#${eventRef(request.id)}`" class="title"><RequestHeadline :request="request" /></a>
         <DeniedCall v-if="request.denied" :request="request" />
         <MarkdownView v-else-if="request.body" :source="request.body" :ticket-id="ticket.id" small class="body" />
         <ArtifactList
