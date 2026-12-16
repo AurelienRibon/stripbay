@@ -3,7 +3,8 @@
 ```
 $STRIPBAY_HOME (default ~/.stripbay)
 ├── stripbay.db                   SQLite: apps, tickets, events, artifacts, sessions, pull requests, journal
-├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>
+├── artifacts/<ticketId>/<file>   copies of attached files, named <eventId>-<name>: a folder keeps its files as
+│                                 they are, and opens at its index.html
 ├── pins/<app>/<file>             copies of the artifacts pinned to the page of an app, under their own name
 ├── backups/stripbay-<date>.db    daily snapshots of stripbay.db, the 7 most recent
 ├── server.log                    output of the server started by Stripbay.app or `stripbay open`

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { opensInTab } from '../src/core/artifact-rules';
-import { artifactKind, artifactPath } from '../src/core/artifacts';
+import { artifactKind, artifactPath, artifactStorage } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { addEntry } from '../src/core/journal';
@@ -117,6 +117,55 @@ describe('journal', () => {
       mime: 'text/html;charset=utf-8',
       url: `/artifacts/${id}/${event.id}-file.html`,
     });
+  });
+
+  test('attaches a folder whole, opening at its index.html', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
+    const site = join(tempDir(), 'comparison site');
+    const files = {
+      'index.html': '<script src="data.js"></script>',
+      'data.js': 'window.D = 1;',
+      'shots/a b.png': 'png',
+    };
+    mkdirSync(join(site, 'shots'), { recursive: true });
+    for (const [path, content] of Object.entries(files)) writeFileSync(join(site, path), content);
+    const attachment = { type: 'file' as const, path: site, caption: 'six ways' };
+    const event = addEntry(store, id, { kind: 'progress', title: 'Prototypes', attachments: [attachment] }, USER);
+    const [report] = event.artifacts;
+    expect(report).toMatchObject({
+      kind: 'html',
+      name: 'comparison site',
+      caption: 'six ways',
+      mime: 'text/html;charset=utf-8',
+      size: Object.values(files).join('').length,
+      url: `/artifacts/${id}/${event.id}-comparison_site/index.html`,
+    });
+    const stored = join(store.home, 'artifacts', id, `${event.id}-comparison_site`);
+    expect(report && artifactStorage(store.home, report)).toBe(stored);
+    expect(report && artifactPath(store.home, report)).toBe(join(stored, 'index.html'));
+    expect(readFileSync(join(stored, 'shots', 'a b.png'), 'utf8')).toBe('png');
+  });
+
+  test('refuses a folder with no index.html to open at, or as big as a project', () => {
+    const store = testStore();
+    const { id } = createTicket(store, { app: 'storm', title: 't' }, USER);
+    const site = tempDir();
+    writeFileSync(join(site, 'page.html'), '<h1>1</h1>');
+    const attach = () =>
+      addEntry(
+        store,
+        id,
+        { kind: 'progress', title: 'p', attachments: [{ type: 'file', path: site, caption: '' }] },
+        USER,
+      );
+    expect(attach).toThrow('it has no index.html to open at');
+    writeFileSync(join(site, 'index.html'), '<h1>1</h1>');
+    mkdirSync(join(site, 'node_modules'));
+    writeFileSync(join(site, 'node_modules', 'big.bin'), '');
+    truncateSync(join(site, 'node_modules', 'big.bin'), 51 * 1024 * 1024);
+    expect(attach).toThrow('over 50 MB');
+    expect(existsSync(join(store.home, 'artifacts', id))).toBe(false);
   });
 
   test('writes nothing when an attachment is missing or a link is not http', () => {

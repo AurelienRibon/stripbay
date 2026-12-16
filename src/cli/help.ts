@@ -41,14 +41,15 @@ requested) comes back through stripbay claim: fix it on its branch and push, Str
 (origin elsewhere, or none), there is no PR: Stripbay merges the branch into the local default branch the same
 way, and a conflict comes back the same way: merge the default branch into yours and commit.
 Journal the major steps (progress, problem, solution, decision), not every command you run.
-Attach evidence: screenshots, videos, HTML reports (--attach copies the file), links (--link).
+Attach evidence: screenshots, videos, HTML reports (--attach copies the file, or a folder that opens at its
+index.html), links (--link).
 
 Conventions
   [app]: app key or prefix; when omitted, inferred from the current directory.
   <id>: ticket id, case-insensitive (storm-12). Read commands accept --json.
   You act as an agent when CLAUDE_CODE_SESSION_ID is set (Claude Code sets it), else as the user.
   --body <md|-> | --body-file <path|-> markdown body, "-" reads stdin.
-  --attach <path>[::<caption>]         copy a file into the ticket (repeatable).
+  --attach <path>[::<caption>]         copy a file, or a folder with its index.html, into the ticket (repeatable).
   --link <url>[::<label>]              attach a link (repeatable).
   A value starting with "-" goes last, after the options and --:
                                        stripbay add luck -t chore -- "-50% load time"

@@ -1,10 +1,11 @@
 import {
   closeSync,
   constants,
-  copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readSync,
   renameSync,
   rmSync,
@@ -18,13 +19,18 @@ import { StripbayError } from './errors';
 import type { Artifact, ArtifactKind } from './types';
 import { isHttpUrl } from './validate';
 
-// Something to attach to an event: a file to copy (CLI), uploaded bytes (HTTP), or an external link.
+// Something to attach to an event: a file or a folder to copy (CLI), uploaded bytes (HTTP), or an external link.
 export type Attachment = FileAttachment | BytesAttachment | LinkAttachment;
 export type FileAttachment = { type: 'file'; path: string; caption: string };
 export type BytesAttachment = { type: 'bytes'; name: string; data: Uint8Array; caption: string };
 export type LinkAttachment = { type: 'link'; url: string; label: string };
 
 const TEXT_SNIFF_BYTES = 8192;
+
+// A folder is attached whole and opens at its index.html: a page with the scripts, data and other pages it loads.
+const FOLDER_INDEX = 'index.html';
+// Keeps a folder that holds a whole project (node_modules, builds) out of the data dir.
+const MAX_FOLDER_MB = 50;
 
 const KIND_BY_EXTENSION: ReadonlyMap<string, ArtifactKind> = new Map([
   ...['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'].map((ext) => [ext, 'image'] as const),
@@ -35,9 +41,7 @@ const KIND_BY_EXTENSION: ReadonlyMap<string, ArtifactKind> = new Map([
 // Fails before anything is written when an attachment cannot be stored.
 export function checkAttachments(attachments: Attachment[]): void {
   for (const attachment of attachments) {
-    if (attachment.type === 'file' && !isFile(attachment.path)) {
-      throw new StripbayError('invalid', `Cannot attach ${attachment.path}: not a readable file`);
-    }
+    if (attachment.type === 'file') checkCopyable(attachment.path);
     if (attachment.type === 'link' && !isHttpUrl(attachment.url)) {
       throw new StripbayError('invalid', `Invalid link "${attachment.url}": expected an http(s) URL`);
     }
@@ -71,7 +75,7 @@ export function storeAttachments(
       insertArtifact(store, ticketId, eventId, file, at);
     }
   } catch (error) {
-    for (const path of written) rmSync(path, { force: true });
+    for (const path of written) rmSync(path, { recursive: true, force: true });
     throw error;
   }
 }
@@ -113,6 +117,31 @@ export function moveTicketArtifacts(home: string, fromId: string, toId: string):
 // Stored files live at <home><url>: the URL path mirrors the layout of the data dir.
 export function artifactPath(home: string, artifact: Artifact): string | null {
   return artifact.kind === 'link' ? null : join(home, decodeURIComponent(artifact.url));
+}
+
+// What Stripbay keeps for the artifact, to copy or delete it whole: its file, or the folder it was attached as.
+export function artifactStorage(home: string, artifact: Artifact): string | null {
+  return artifact.kind === 'link' ? null : storedEntry(home, artifact.url);
+}
+
+// The file or folder a stored URL points into: /artifacts/<ticket>/<entry>/... or /pins/<app>/<entry>/...
+export function storedEntry(home: string, url: string): string {
+  return join(home, ...decodeURIComponent(url).split('/').slice(1, 4));
+}
+
+// The URL path of a file stored under `root`, its folder kept as it is.
+export function storedUrl(root: string, file: string): string {
+  return `${root}/${file.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+// The file an entry of `dir` opens at: itself, or the index.html of a folder.
+export function entryFile(dir: string, entry: string): string {
+  return isFolder(join(dir, entry)) ? `${entry}/${FOLDER_INDEX}` : entry;
+}
+
+// Copies a file, or a folder and all it holds. Links are copied as what they point to: nothing stored points out.
+export function copyStored(source: string, target: string): void {
+  cpSync(source, target, { recursive: true, dereference: true, mode: constants.COPYFILE_FICLONE });
 }
 
 export function ticketArtifactsDir(home: string, ticketId: string): string {
@@ -160,7 +189,7 @@ function toArtifact(row: ArtifactRow): Artifact {
     kind: row.kind,
     name: row.name,
     caption: row.caption,
-    url: row.file === null ? (row.link ?? '') : `/artifacts/${row.ticket_id}/${encodeURIComponent(row.file)}`,
+    url: row.file === null ? (row.link ?? '') : storedUrl(`/artifacts/${row.ticket_id}`, row.file),
     mime: row.mime,
     size: row.size,
     createdAt: row.created_at,
@@ -189,13 +218,14 @@ function writeFile(
   const name = attachmentName(attachment);
   const dir = ticketArtifactsDir(home, ticketId);
   mkdirSync(dir, { recursive: true });
-  const file = freeName(dir, `${eventId}-${sanitize(name)}`);
-  const path = join(dir, file);
-  if (attachment.type === 'file') copyFileSync(attachment.path, path, constants.COPYFILE_FICLONE);
+  const entry = freeName(dir, `${eventId}-${sanitize(name)}`);
+  const path = join(dir, entry);
+  if (attachment.type === 'file') copyStored(attachment.path, path);
   else writeFileSync(path, attachment.data);
-  const { size } = statSync(path);
-  const kind = artifactKind(name);
-  return { kind, name, caption: attachment.caption, file, link: null, mime: artifactMime(path), size, path };
+  const file = entryFile(dir, entry);
+  const kind = file === entry ? artifactKind(name) : 'html';
+  const mime = artifactMime(join(dir, file));
+  return { kind, name, caption: attachment.caption, file, link: null, mime, size: storedSize(path), path };
 }
 
 function insertArtifact(store: Store, ticketId: string, eventId: number, values: ArtifactValues, at: string): void {
@@ -252,9 +282,37 @@ function isUtf8Text(path: string): boolean {
   }
 }
 
+// A readable file, or a folder that opens at its index.html and holds no more than a page needs.
+function checkCopyable(path: string): void {
+  if (isFile(path)) return;
+  if (!isFolder(path)) throw new StripbayError('invalid', `Cannot attach ${path}: not a readable file or folder`);
+  if (!isFile(join(path, FOLDER_INDEX))) {
+    throw new StripbayError('invalid', `Cannot attach the folder ${path}: it has no ${FOLDER_INDEX} to open at`);
+  }
+  if (storedSize(path) > MAX_FOLDER_MB * 1024 * 1024) {
+    throw new StripbayError('invalid', `Cannot attach the folder ${path}: over ${MAX_FOLDER_MB} MB`);
+  }
+}
+
+// The bytes of a file, or of all the files of a folder.
+function storedSize(path: string): number {
+  if (!isFolder(path)) return statSync(path).size;
+  return readdirSync(path, { recursive: true, encoding: 'utf8' })
+    .map((relative) => statSync(join(path, relative)))
+    .reduce((total, stat) => total + (stat.isFile() ? stat.size : 0), 0);
+}
+
 function isFile(path: string): boolean {
   try {
     return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function isFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
   } catch {
     return false;
   }
