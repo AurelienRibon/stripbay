@@ -9,7 +9,7 @@ import { inReplyTo, isHandover, journaledSince } from './inReplyTo';
 // has in hand, since it last handed the ticket over with a summary or a question.
 export interface Progress {
   thread: ThreadItem[]; // oldest first
-  since: string; // when the agent was last asked something, else when the round began
+  since: string; // when the round began for the agent
 }
 
 // asked: what the agent was asked. step: what it journaled. earlier: the steps left out before those shown, by
@@ -31,10 +31,22 @@ export function progressOf(
   const asked = inReplyTo(ticket, null);
   if (ticket.status === 'todo' && !(handover && asked.length)) return null;
   const quoted = ticket.events.some(isOpenRequest);
-  return {
-    thread: threadOf(quoted ? [] : asked, journaledSince(ticket)),
-    since: asked.at(-1)?.createdAt ?? handover?.createdAt ?? ticket.createdAt,
-  };
+  return { thread: threadOf(quoted ? [] : asked, journaledSince(ticket)), since: roundStart(ticket, handover, asked) };
+}
+
+// When the round began for the agent: at the first thing asked of it or done by another since it handed the ticket
+// over (the owner's words, or his sending it back without any), else at the handover. A first round began with the
+// ticket.
+function roundStart(
+  ticket: Pick<TicketDetail, 'events' | 'createdAt'>,
+  handover: TicketEvent | undefined,
+  asked: TicketEvent[],
+): string {
+  if (!handover) return ticket.createdAt;
+  const taken = ticket.events.find(
+    (event) => event.id > handover.id && (event.author !== 'agent' || asked.includes(event)),
+  );
+  return (taken ?? handover).createdAt;
 }
 
 function threadOf(asked: TicketEvent[], steps: TicketEvent[]): ThreadItem[] {
@@ -48,7 +60,7 @@ function threadOf(asked: TicketEvent[], steps: TicketEvent[]): ThreadItem[] {
   return items.sort((a, b) => a.event.id - b.event.id);
 }
 
-// The words of the agent that tell of this round: those it wrote before it was last asked tell of the one before.
+// The words of the agent that tell of this round: those it wrote before tell of the one it handed over.
 export function wordsOfRound(said: AgentWords | null, progress: Progress): AgentWords | null {
   return said && Date.parse(said.at) >= Date.parse(progress.since) ? said : null;
 }

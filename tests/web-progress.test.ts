@@ -15,7 +15,7 @@ describe('where a ticket in the hands of an agent stands', () => {
     ];
     const progress = progressOf(ticket('doing', events));
     expect(progress?.thread.map(told)).toEqual(['asked 3', 'step 5', 'asked 6', 'step 7']);
-    expect(progress?.since).toBe(at(6));
+    expect(progress?.since).toBe(at(3));
   });
 
   test('its last three steps, the ones before them counted where they were', () => {
@@ -35,7 +35,6 @@ describe('where a ticket in the hands of an agent stands', () => {
     const events = [event(1, 'comment', 'user'), event(2, 'progress', 'agent'), event(3, 'request', 'agent')];
     const progress = progressOf(ticket('doing', events));
     expect(progress?.thread.map(told)).toEqual(['step 2']);
-    expect(progress?.since).toBe(at(1));
     const handled = { ...event(3, 'request', 'agent'), handled: { at: at(4), by: 'user' as const } };
     expect(progressOf(ticket('doing', [...events.slice(0, 2), handled]))?.thread.map(told)).toEqual([
       'asked 1',
@@ -43,9 +42,13 @@ describe('where a ticket in the hands of an agent stands', () => {
     ]);
   });
 
-  test('a first round began with the ticket, a round nobody spoke in with its handover', () => {
-    expect(progressOf(ticket('doing', [event(1, 'progress', 'agent')]))?.since).toBe(CREATED);
-    expect(progressOf(ticket('doing', [event(1, 'summary', 'agent'), event(2, 'system', 'user')]))?.since).toBe(at(1));
+  test('a first round began with the ticket, another when the owner sent it back, with words or not', () => {
+    expect(progressOf(ticket('doing', [event(1, 'comment', 'user'), event(2, 'progress', 'agent')]))?.since).toBe(
+      CREATED,
+    );
+    const handedOver = [event(1, 'summary', 'agent'), event(2, 'system', 'agent')];
+    expect(progressOf(ticket('doing', handedOver))?.since).toBe(at(1));
+    expect(progressOf(ticket('doing', [...handedOver, event(4, 'system', 'user')]))?.since).toBe(at(4));
   });
 
   test('a ticket to do only once the owner sent it back with words, no other status', () => {
@@ -58,8 +61,9 @@ describe('where a ticket in the hands of an agent stands', () => {
     }
   });
 
-  test('the words of the agent count from the last ask: older ones tell of the round before', () => {
-    const progress = progressOf(ticket('doing', [event(1, 'summary', 'agent'), event(5, 'comment', 'user')]));
+  test('the words of the agent count from the start of the round: older ones tell of the one before', () => {
+    const events = [event(1, 'summary', 'agent'), event(5, 'comment', 'user'), event(9, 'comment', 'user')];
+    const progress = progressOf(ticket('doing', events));
     if (!progress) throw new Error('No progress');
     expect(wordsOfRound({ text: 'Handing over.', at: at(4) }, progress)).toBeNull();
     expect(wordsOfRound({ text: 'On it.', at: at(6) }, progress)).toEqual({ text: 'On it.', at: at(6) });
