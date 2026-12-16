@@ -21,7 +21,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/tickets-dark.png">
-  <img src="docs/images/tickets.png" alt="The page of an app in Stripbay: its tickets by status. One is ready for review with its Approve button, one waits for an answer, and two have an agent at work, one of them with a request.">
+  <img src="docs/images/tickets.png" alt="The page of an app in Stripbay: its tickets by status. Three are ready for review with their Approve button, one waits for an answer, and four have an agent at work: one asks to run a command, one stopped on an error.">
 </picture>
 
 ## Why

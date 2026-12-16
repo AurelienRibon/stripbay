@@ -31,10 +31,11 @@ export interface Stage {
 }
 
 // What the owner did with the other open tickets of Brickwise before the film, so that all it plays stays in its
-// frame: the ticket waiting for his answer stays.
+// frame: the two tickets with an agent at work stay, and the new one joins them.
 const OWNER_CLOSED: { id: string; status: TicketStatus }[] = [
   { id: 'BRICK-2', status: 'done' }, // approved: Stripbay merges its pull requests
   { id: 'BRICK-3', status: 'dropped' },
+  { id: 'BRICK-4', status: 'done' },
   { id: 'BRICK-5', status: 'done' },
 ];
 const MERGED_ON_GITHUB = { ticketId: 'BRICK-1', url: 'https://github.com/brickwise/app/pull/1175' }; // conflict fixed

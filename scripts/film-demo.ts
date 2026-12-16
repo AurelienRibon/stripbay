@@ -46,6 +46,7 @@ const CHECKS_MS = 2800; // the pointer over the pull request, until the click on
 const MERGE_MS = 4000; // the click, until the ticket closed
 const HOLD_MS = 1300; // on the last frame, the ticket merged
 const ASIDE = { x: 624, y: 250 }; // where the pointer waits while the timeline fills: beside it, hovering nothing
+const OFF_THE_LIST = { x: 300, y: 22 }; // where it waits while the ticket merges: by the name of the app, over no row
 const MERGE_TIMEOUT_MS = 20_000;
 const SUMMARY_ENTRY = '.timeline .entry.kind-summary.framed';
 const SUMMARY_TOP = 8; // from the top of the window, once the owner went up to it
@@ -139,7 +140,10 @@ async function handOver(studio: Studio, stage: Stage, id: string): Promise<void>
 // Approve and merge: back on the list, Stripbay merges the pull request and the ticket closes.
 async function approve(studio: Studio, id: string): Promise<void> {
   await click(studio, { css: `${SUMMARY_ENTRY} button`, text: 'Approve & merge' });
-  await beat('merge', MERGE_MS, () => waitFor(studio, rowIn('closed', id), MERGE_TIMEOUT_MS));
+  await beat('merge', MERGE_MS, async () => {
+    await glide(studio, OFF_THE_LIST);
+    await waitFor(studio, rowIn('closed', id), MERGE_TIMEOUT_MS);
+  });
   await rest(HOLD_MS);
 }
 

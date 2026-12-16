@@ -29,6 +29,7 @@ import {
 const OUT = join(ROOT, 'docs/images');
 const MARGIN = 16;
 const NOTCH = 12; // how far the app selected in the sidebar reaches over the page
+const LIST_HEIGHT = 840; // of the window on the ticket list: the chat button floats between two rows, over none
 const ANSWER_HEIGHT = 700; // the header of the ticket, its question, and room for the answer and what follows it
 const CARD = { width: 1200, height: 630 }; // what the sites that show a shared link expect
 // The browser underlines in red the words its dictionary lacks: not in a film.
@@ -55,15 +56,18 @@ try {
 }
 
 // The image the README opens on: the page of an app, its tickets by status and what each one waits for. In both
-// themes. And the page without the sidebar: the site opens on it, beside a sidebar of its own.
+// themes. And the page without the sidebar, in a wider window: the site opens on it, beside a sidebar of its own.
 async function tickets(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: 800 }, async (studio) => {
+  await inStudio(demo, { width: 1280, height: LIST_HEIGHT }, async (studio) => {
     await visit(studio, '/a/storm', { scale: 2 });
     await still(studio, file('tickets.png'));
-    const page = await boxOf(studio, 'main');
-    await still(studio, file('tickets-list.png'), { ...page, x: page.x + NOTCH, width: page.width - NOTCH });
     await visit(studio, '/a/storm', { scale: 2, dark: true });
     await still(studio, file('tickets-dark.png'));
+  });
+  await inStudio(demo, { width: 1440, height: LIST_HEIGHT }, async (studio) => {
+    await visit(studio, '/a/storm', { scale: 2 });
+    const page = await boxOf(studio, 'main');
+    await still(studio, file('tickets-list.png'), { ...page, x: page.x + NOTCH, width: page.width - NOTCH });
   });
 }
 
