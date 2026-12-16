@@ -72,6 +72,13 @@ describe('what the sheet of a strip leads with', () => {
     const lead = leadOf(ticketStrip('done', summary('STORM-1')), closed);
     expect(backstory(closed, lead).map((step) => step.id)).toEqual([2, 4]);
   });
+
+  test('a question asked on the side is beside the work: neither its last step nor part of its story', () => {
+    const asked = detail('STORM-1', 'doing', [...events, event(6, 'aside', '2026-01-04T00:00:00Z')]);
+    const lead = leadOf(ticketStrip('working', summary('STORM-1')), asked);
+    expect(lead?.id).toBe(4);
+    expect(backstory(asked, lead).map((step) => step.id)).toEqual([2, 3]);
+  });
 });
 
 describe('since when a strip is where it is', () => {
@@ -134,5 +141,5 @@ function detail(id: string, status: TicketStatus, events: TicketEvent[]): Ticket
 
 function event(id: number, kind: EventKind, createdAt: string): TicketEvent {
   const blank = { ticketId: 'STORM-1', author: 'agent' as const, title: '', body: '', sessionId: null, artifacts: [] };
-  return { ...blank, id, kind, createdAt, handled: null, denied: null };
+  return { ...blank, id, kind, createdAt, handled: null, denied: null, aside: null };
 }

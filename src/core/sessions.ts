@@ -96,6 +96,17 @@ export function ticketSession(store: Store, ticketId: string, sessionId: string,
   return session;
 }
 
+// The session that worked on the ticket last, null when none did.
+export function lastSessionId(store: Store, ticketId: string): string | null {
+  return (
+    store.db
+      .query<{ session_id: string }, [string]>(
+        'SELECT session_id FROM sessions WHERE ticket_id = ? ORDER BY last_seen_at DESC, rowid DESC LIMIT 1',
+      )
+      .get(ticketId)?.session_id ?? null
+  );
+}
+
 // The ticket the session works on: the one in doing for it, else the last it worked on. Null for a session that
 // worked on none.
 export function currentTicket(store: Store, sessionId: string): string | null {

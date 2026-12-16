@@ -158,7 +158,8 @@ export function listTickets(store: Store, filter: TicketFilter, live: LiveMap): 
          (SELECT count(*) FROM events r WHERE r.ticket_id = t.id AND ${openRequestSql('r')}) AS open_requests,
          last.kind AS last_kind, last.title AS last_title, last.created_at AS last_at
        FROM tickets t
-       LEFT JOIN events last ON last.id = (SELECT max(id) FROM events WHERE ticket_id = t.id AND kind != 'system')
+       LEFT JOIN events last ON last.id =
+         (SELECT max(id) FROM events WHERE ticket_id = t.id AND kind NOT IN ('system', 'aside'))
        ${where}
        ORDER BY ${priorityRankSql('t.priority')}, t.app, t.seq DESC`,
     )

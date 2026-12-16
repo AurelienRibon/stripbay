@@ -81,7 +81,7 @@ function system(id: number, title: string, author: Author): TicketEvent {
 }
 
 function event(id: number, kind: EventKind, author: Author, title: string, sessionId: string | null): TicketEvent {
-  const blank = { body: '', artifacts: [], createdAt: '', handled: null, denied: null };
+  const blank = { body: '', artifacts: [], createdAt: '', handled: null, denied: null, aside: null };
   return { id, ticketId: 'STORM-1', kind, author, title, sessionId, ...blank };
 }
 

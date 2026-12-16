@@ -54,9 +54,11 @@ export type Step =
   | { do: 'news'; title: string; url: string }
   // The owner sets the ticket in review or blocked aside, waiting on someone else.
   | { do: 'wait'; reason: string }
+  // The owner asks the agent of the ticket a side question, and a copy of its session answered.
+  | { do: 'aside'; question: string; answer: string }
   | {
       do: 'log';
-      kind: Exclude<EventKind, 'system'>;
+      kind: Exclude<EventKind, 'system' | 'aside'>;
       title: string;
       body?: string;
       by?: string; // session key, the user when absent
@@ -291,6 +293,12 @@ export const DEMO_TICKETS: DemoTicket[] = [
           ['storm-chart-before.png', 'Before, to compare'],
         ],
         links: [['https://github.com/storm-app/storm/pull/214', 'PR #214']],
+      },
+      {
+        do: 'aside',
+        question: 'Did you check it with Reduce Motion turned on?',
+        answer:
+          'Not on a device. From the code, that path cannot flicker: `MoodChart` reads `useReducedMotion()` before it starts `withTiming`, and skips the entry animation altogether when it is on.\n\nThe 12 component tests run with it off. Checking it on the iPhone 13 takes a few minutes: tell the agent on the ticket if you want it done.',
       },
     ],
   },

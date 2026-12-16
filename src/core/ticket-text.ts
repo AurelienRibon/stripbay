@@ -98,7 +98,19 @@ function timelineSection(id: string, shown: TicketEvent[], told: number, whole: 
 function eventSection(event: TicketEvent, home: string): string {
   const head = `### ${eventRef(event.id)} ${shortDate(event.createdAt)} ${kindLabel(event)} (${event.author}) ${event.title}`;
   const files = event.artifacts.map((artifact) => artifactLine(artifact, home)).join('\n');
-  return [head, nestHeadings(event.body.trim(), 3), files].filter(Boolean).join('\n\n');
+  return [head, nestHeadings(event.body.trim(), 3), files, asideAnswer(event)].filter(Boolean).join('\n\n');
+}
+
+// What a side question of the owner got for an answer. No session was told of it: whoever reads the ticket learns
+// here what was said, and that it asks for nothing.
+function asideAnswer({ aside }: TicketEvent): string {
+  if (!aside) return '';
+  const copy = `a copy of the session ${aside.sessionId.slice(0, 8)}`;
+  if (aside.answer !== null) {
+    const told = `Answered on the side by ${copy}. No session was told of this exchange, and it asks for nothing:`;
+    return `${told}\n\n${nestHeadings(aside.answer.trim(), 3)}`;
+  }
+  return aside.asking ? `Being answered on the side by ${copy}.` : `Not answered: ${aside.error ?? 'no reason given'}`;
 }
 
 // A heading and its non-empty parts, or null when it has nothing to show.
@@ -196,6 +208,7 @@ function sessionLabel(session: TicketSession): string {
 
 // A request says whether it still calls for the owner.
 function kindLabel(event: TicketEvent): string {
+  if (event.kind === 'aside') return 'side question';
   if (event.kind !== 'request') return event.kind;
   return event.handled ? `request, handled by ${event.handled.by}` : 'request, open';
 }

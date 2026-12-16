@@ -3,7 +3,7 @@ import { Check, CheckCheck, LoaderCircle, User } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { eventRef } from '../../../src/core/event-refs';
 import { isOpenRequest } from '../../../src/core/request-rules';
-import type { Artifact, Author, EventKind, TicketEvent } from '../../../src/core/types';
+import type { Artifact, Author, EventKind, TicketEvent, TicketSession } from '../../../src/core/types';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
@@ -11,6 +11,7 @@ import { vTooltip } from '../composables/tooltip';
 import { entryMarkdown } from '../lib/entry';
 import { KIND_META } from '../lib/meta';
 import ArtifactList from './ArtifactList.vue';
+import AsideExchange from './AsideExchange.vue';
 import DeniedCall from './DeniedCall.vue';
 import RequestHeadline from './RequestHeadline.vue';
 import { sessionLabel, type Delivery } from './sessions';
@@ -23,9 +24,11 @@ import SystemLine from './SystemLine.vue';
 // `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them. The
 // receipt turns from on its way to reached in place, and leaves at once when newer words take it: kept for the frame
 // of a leave, a second receipt would push what is below down and back up.
+// A side question of the owner carries its answer (AsideExchange), and names the session whose copy gives it
+// (`asked`, absent once the ticket lost that session).
 // The default slot closes the entry's content: the review actions under the summary being reviewed, the answer
 // box under the question waiting for one, the reply to a request.
-const props = defineProps<{ event: TicketEvent; awaited?: boolean; delivery?: Delivery }>();
+const props = defineProps<{ event: TicketEvent; awaited?: boolean; delivery?: Delivery; asked?: TicketSession }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
 const meta = computed(() => KIND_META[props.event.kind]);
@@ -40,7 +43,10 @@ const ending = computed(() => {
   return allowed ? 'Allowed' : 'Refused';
 });
 const byUser = computed(() => props.event.author === 'user');
-const author = computed(() => (byUser.value ? 'You' : 'Agent'));
+const author = computed(() => {
+  if (props.event.aside) return `You, to a copy of ${props.asked ? sessionLabel(props.asked) : 'the agent'}`;
+  return byUser.value ? 'You' : 'Agent';
+});
 // A comment's marker says who wrote it rather than what it is: the owner, or Claude.
 const markerIcon = computed(() => {
   if (props.event.kind !== 'comment') return meta.value.icon;
@@ -73,8 +79,9 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
         <span v-if="calling" class="state">Open</span>
         <span v-else-if="handledBy" class="state handled"><Check />{{ ending }} by {{ handledBy }}</span>
       </header>
+      <AsideExchange v-if="event.aside" :event="event" :aside="event.aside" />
       <MarkdownView
-        v-if="event.kind === 'comment'"
+        v-else-if="event.kind === 'comment'"
         :source="entryMarkdown(event)"
         :ticket-id="event.ticketId"
         small

@@ -31,6 +31,7 @@ export type Priority = (typeof PRIORITIES)[number];
 // request: the agent needs the user for one thing and goes on with the rest (the ticket keeps its status).
 // comment: written by the user, from the UI.
 // summary: final report when the agent hands the ticket over for review.
+// aside: a side question of the owner, answered by a copy of the agent's session: the agent is told nothing.
 // system: automatic entries (created, claimed, status changes).
 export const EVENT_KINDS = [
   'progress',
@@ -41,6 +42,7 @@ export const EVENT_KINDS = [
   'request',
   'comment',
   'summary',
+  'aside',
   'system',
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
@@ -213,7 +215,8 @@ export interface TicketMove {
 export interface TicketSummary extends Ticket {
   eventCount: number; // journal entries, system events excluded
   artifactCount: number;
-  lastEvent: Pick<TicketEvent, 'kind' | 'title' | 'createdAt'> | null; // last journal entry, system events excluded
+  // Last journal entry of the work: system events and side questions excluded.
+  lastEvent: Pick<TicketEvent, 'kind' | 'title' | 'createdAt'> | null;
   openRequests: number; // requests of its agent still calling for the owner
   sessions: TicketSession[];
   prs: PullRequest[];
@@ -345,6 +348,21 @@ export interface TicketEvent {
   createdAt: string;
   handled: RequestEnd | null; // of a request: how it ended, null while it calls for the owner
   denied: DeniedCall | null; // of a request Stripbay made for the agent: the call auto mode refused it
+  aside: Aside | null; // of a side question of the owner: what a copy of the agent's session answered
+}
+
+// What became of a side question (asides.ts): the event holds the owner's words, as a comment does.
+export interface Aside {
+  sessionId: string; // the session whose conversation answers
+  answer: string | null; // markdown, null until it came
+  error: string | null; // why none came, null otherwise
+  asking: boolean; // the answer is on its way
+}
+
+// Body of POST /api/tickets/:id/asides: the question, written as a comment is.
+export interface NewAside {
+  title: string; // its first line
+  body?: string; // the rest, markdown
 }
 
 // What a reference to an event (e2651) shows on hover.
@@ -751,8 +769,9 @@ export interface StatusChange {
 
 // What the owner did on a ticket, as the page of its app reminds him (owner-moves.ts). created: he wrote it.
 // approved, sent back, answered, dropped, status: as an OwnerActionKind. commented: his words alone.
-// handled / allowed / refused: he ended a request of its agent. waiting / took back: he set it aside as waiting on
-// someone else, or took it back. launched / resumed / stopped / agent deleted: what he did with its agent.
+// asked: a side question to its agent. handled / allowed / refused: he ended a request of its agent.
+// waiting / took back: he set it aside as waiting on someone else, or took it back.
+// launched / resumed / stopped / agent deleted: what he did with its agent.
 // scheduled / unscheduled: its start at a set time. moved: he brought it from another app. deleted: it is gone.
 export type OwnerMoveKind =
   | 'created'
@@ -762,6 +781,7 @@ export type OwnerMoveKind =
   | 'dropped'
   | 'status'
   | 'commented'
+  | 'asked'
   | 'handled'
   | RequestVerdict
   | 'waiting'

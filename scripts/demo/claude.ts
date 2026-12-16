@@ -9,8 +9,8 @@ import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 
 // The Claude Code of the demo: answers `claude --bg ...`, `claude --bg --resume <session id> ...`,
 // `claude agents --json`, `claude stop <id>`, `claude rm <id>`, `claude --version`, the usage request of
-// `claude -p`, Stripbay's own questions to the model (left unanswered) and a turn of the chat (chat.ts) without
-// starting any agent. A launched
+// `claude -p`, Stripbay's own questions to the model (left unanswered), a side question to a session (answered the
+// same whatever it asks) and a turn of the chat (chat.ts) without starting any agent. A launched
 // session is a file in $CLAUDE_CONFIG_DIR/sessions, so the demo shows it as running, and does nothing;
 // stopping or removing it deletes the file. Its transcript holds its prompt and one answer, on the model and at
 // the effort it was launched with. A resumed session gets its file back, the prompt and an answer in its transcript,
@@ -22,6 +22,12 @@ interface DemoAgent {
   sessionId: string;
   cwd: string;
 }
+
+const ASIDE_MS = 2500;
+const ASIDE_ANSWER = `No agent runs in the demo, so nobody read the conversation: this answer is canned.
+
+A real one answers in a few lines, from what its session already holds: why it went that way, what it checked, what \
+it left out. It has no tool, and its session is told nothing.`;
 
 const args = Bun.argv.slice(2);
 const config =
@@ -35,6 +41,7 @@ else if (args[0] === 'agents' && args[1] === '--json') console.log(JSON.stringif
 else if (args[0] === 'stop' && args[1]) stop(args[1]);
 else if (args[0] === 'rm' && args[1]) remove(args[1]);
 else if (args[0] === '-p' && args.includes('--json-schema')) noAnswer();
+else if (args[0] === '-p' && args.includes('--fork-session')) await aside();
 else if (args[0] === '-p' && args.includes('--no-session-persistence')) usage();
 else if (args[0] === '-p') await chat();
 else if (args[0] === '--version') console.log(`${CLAUDE_MINIMUM} (Claude Code)`);
@@ -125,6 +132,12 @@ function usage(): void {
   };
   const response = { subtype: 'success', request_id: 'usage', response: { subscription_type: 'max', rate_limits } };
   console.log(JSON.stringify({ type: 'control_response', response }));
+}
+
+// A side question to a session: its copy takes a moment, as a real one reads its conversation, then answers.
+async function aside(): Promise<void> {
+  await Bun.sleep(ASIDE_MS);
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: ASIDE_ANSWER }));
 }
 
 // A rewrite, a branch name or an explanation the model gave none of: tickets stay as typed, the requests as

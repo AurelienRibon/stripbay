@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createApp, updateApp } from '../src/core/apps';
+import { askAside } from '../src/core/asides';
 import { claimTicket } from '../src/core/claim';
 import { STRIPBAY, USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
@@ -47,6 +48,34 @@ describe("the owner's moves on an app", () => {
         about: '',
         at: at(5),
       },
+    ]);
+  });
+
+  test('tell a question asked on the side as a move of its own, apart from what he does with the ticket', () => {
+    const store = testStore();
+    const id = inReview(store, 'Chart', 60);
+    const asked = ago(store, 20, () => askAside(store, id, { title: 'Why no entry animation?', body: 'At all.' }));
+    expect(listOwnerMoves(store, 'storm', 10)).toEqual([
+      {
+        kind: 'asked',
+        ticketId: id,
+        ticketTitle: 'Chart',
+        eventId: asked.id,
+        change: null,
+        words: 'Why no entry animation? At all.',
+        about: '',
+        at: at(20),
+      },
+    ]);
+
+    // Asked, then moved back to doing in the same gesture: no words sent the ticket back.
+    ago(store, 5, () => {
+      askAside(store, id, { title: 'And on Android?' });
+      updateTicket(store, id, { status: 'doing' }, USER);
+    });
+    expect(brief(listOwnerMoves(store, 'storm', 10))).toEqual([
+      ['status', id, ''],
+      ['asked', id, 'Why no entry animation? At all.'],
     ]);
   });
 

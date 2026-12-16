@@ -15,6 +15,7 @@ import TimelineEntry from './TimelineEntry.vue';
 
 // The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
 // that arrive live are briefly highlighted, and the owner's latest words say which sessions they reached.
+// A side question of his names the session whose copy answers it.
 // A ticket in review carries its review actions under its latest summary too, where the owner ends reading it, and
 // a blocked one its answer box under its latest question: framed, unlike those he already answered.
 // A request still calling for the owner carries the way to end it, as in the banner at the top of the ticket.
@@ -54,6 +55,7 @@ const rows = computed(() => {
       divider: takesOver ? dividerLabel(event.sessionId, session) : null,
       branch: session?.branch,
       delivery: event.id === delivery?.eventId ? delivery : undefined,
+      asked: event.aside ? byId.get(event.aside.sessionId) : undefined,
     };
   });
 });
@@ -78,6 +80,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
         :event="row.event"
         :awaited="row.event.id === awaitedId"
         :delivery="row.delivery"
+        :asked="row.asked"
         :class="{ fresh: fresh.has(row.event.id) }"
         @media="emit('media', $event)"
         @report="emit('report', $event)"

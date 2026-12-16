@@ -19,6 +19,7 @@ import type {
   LoginPatch,
   LoginSettings,
   NewApp,
+  NewAside,
   NewTicket,
   OwnerMove,
   Pin,
@@ -292,6 +293,17 @@ export function deleteTicket(id: string, withAgents: boolean): Promise<{ ok: boo
 
 export function addEntry(id: string, entry: NewEntry, files: File[] = []): Promise<TicketEvent> {
   return request('POST', `${ticketPath(id)}/events`, entryForm(entry, files));
+}
+
+// Asks the agent of the ticket a side question: a copy of its session answers in the timeline, the agent itself is
+// told nothing.
+export function askAside(id: string, question: NewAside): Promise<TicketEvent> {
+  return request('POST', `${ticketPath(id)}/asides`, JSON.stringify(question));
+}
+
+// Asks again a side question that got no answer.
+export function askAsideAgain(eventId: number): Promise<TicketEvent> {
+  return request('POST', `/api/asides/${eventId}/ask`);
 }
 
 // The owner did what an agent requested, or says why not. `entry`: the comment he leaves with it, null for none.

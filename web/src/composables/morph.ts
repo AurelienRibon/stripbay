@@ -1,13 +1,14 @@
 import { nextTick, watch, type Ref, type WatchSource } from 'vue';
 
 // A block whose content changes in place glides from its height to the new one rather than jumping to it, so what
-// is below moves smoothly. What does not fit yet is clipped meanwhile. Out of sight or with reduced motion, it
-// takes its new height at once. Blocks nested in one another glide together: each is measured before any glides,
-// so the outer one is not measured on an inner one still on its way.
+// is below moves smoothly. What does not fit yet is clipped meanwhile, for the eye and for the page: content that
+// only overflowed would make the page taller at once, and a page that follows its end would jump there. Out of
+// sight or with reduced motion, it takes its new height at once. Blocks nested in one another glide together: each
+// is measured before any glides, so the outer one is not measured on an inner one still on its way.
 
 const MS = 420;
 const EASE = 'cubic-bezier(0.45, 0, 0.2, 1)';
-const CLIPPED = 'inset(0)';
+const CLIPPED: Keyframe = { clipPath: 'inset(0)', overflow: 'clip' };
 
 type Block = Readonly<Ref<HTMLElement | undefined>>;
 
@@ -28,8 +29,8 @@ export function useHeightMorph(blocks: Block | Block[], source: WatchSource): vo
 function glide(box: HTMLElement, from: number, to: number): Animation {
   return box.animate(
     [
-      { height: `${from}px`, clipPath: CLIPPED },
-      { height: `${to}px`, clipPath: CLIPPED },
+      { height: `${from}px`, ...CLIPPED },
+      { height: `${to}px`, ...CLIPPED },
     ],
     { duration: MS, easing: EASE },
   );

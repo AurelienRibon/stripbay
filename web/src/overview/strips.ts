@@ -66,14 +66,19 @@ export function stripSince(strip: Strip): string {
 export function leadOf(strip: Strip, ticket: TicketDetail): TicketEvent | null {
   if (strip.group === 'call') return pivotOf(strip.call);
   if (strip.group === 'waiting') return null;
-  const journal = ticket.events.filter((event) => event.kind !== 'system');
+  const journal = ticket.events.filter(isOfTheWork);
   if (strip.group === 'working') return journal.at(-1) ?? null;
   return journal.findLast((event) => event.kind === 'summary') ?? null;
 }
 
 // What was journaled on a ticket besides what its sheet leads with, oldest first: how it got there.
 export function backstory(ticket: TicketDetail, lead: TicketEvent | null): TicketEvent[] {
-  return ticket.events.filter((event) => event.kind !== 'system' && event.id !== lead?.id);
+  return ticket.events.filter((event) => isOfTheWork(event) && event.id !== lead?.id);
+}
+
+// What people journaled of the work. A side question is beside it: its answer reads on the page of the ticket.
+function isOfTheWork(event: TicketEvent): boolean {
+  return event.kind !== 'system' && event.kind !== 'aside';
 }
 
 const CALL_MODES: Record<CallKind, { label: string; tone: Tone }> = {

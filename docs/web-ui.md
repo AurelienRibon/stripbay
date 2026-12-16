@@ -189,6 +189,26 @@ An answer to a question, Continue or Merge & continue in review and a request ha
 Under the timeline, a comment may as well be a note that waits: Comment & wake agent sits next to Comment, on an
 approved ticket too, days later. Cancel and close wakes nobody.
 
+Ask on the side, next to those buttons on the page of a ticket, asks what you wrote as a side question, as `/btw`
+does in Claude Code: a copy of the session that worked on the ticket last answers it once, from what its conversation
+holds, and the agent itself is told nothing. To ask about a summary without setting the work going again. The button
+waits there greyed until something is written, and its tooltip says what it does. In a review bar too narrow for all
+its buttons, it keeps its icon only.
+
+| The copy that answers                                       | The agent and its ticket                               |
+| ----------------------------------------------------------- | ------------------------------------------------------ |
+| Reads the whole conversation, then your question            | Not woken up, not interrupted in the middle of a turn  |
+| Reads the side questions asked before it: a follow-up works | Its transcript does not change, its claim says nothing |
+| Has no tool: it reads, runs and changes nothing             | The ticket keeps its status: a review goes on          |
+| Thinks with the model of the session, at medium effort      | Nothing of the copy is kept, nor listed as running     |
+
+The question and its answer stay in the timeline, a long exchange folded to its first lines once read. `stripbay show`
+prints them as an exchange no session was told of: an agent that takes the ticket later reads what was said. A
+question that got no answer says why (the conversation is gone, Claude Code is logged out) and is asked again from
+there. The first one on a ticket has the model read the whole conversation again, those that follow soon after read
+it from the cache. Not offered while no session worked on the ticket, in the sheet of the Overview, where no answer
+would show, nor with a file attached.
+
 The agent starts with all it needs, so its first turn is already work:
 
 - A git worktree of its own, `<repository>/.claude/worktrees/<branch>`, on a branch that reads on GitHub: the ticket

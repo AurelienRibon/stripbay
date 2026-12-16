@@ -42,6 +42,7 @@ const NAMES_IT: OwnerMoveKind[][] = [
   ['status'],
   ['moved'],
   ['reset'],
+  ['asked'],
   ['commented'],
   ['unscheduled'],
 ];
@@ -128,13 +129,15 @@ function gestureMove({ rows }: Gesture): OwnerMove {
   const named = rows
     .flatMap((row) => told(row, said !== undefined) ?? [])
     .sort((a, b) => rank(a.kind) - rank(b.kind))[0];
+  // The question he asked on the side is what he wrote, when it names the gesture.
+  const written = named?.kind === 'asked' ? named.row : said;
   return {
     kind: named?.kind ?? 'commented',
     ticketId: last.ticket_id,
     ticketTitle: last.ticket_title,
-    eventId: (said ?? named?.row ?? last).id,
+    eventId: (written ?? named?.row ?? last).id,
     change: named?.change ?? null,
-    words: said ? excerpt(said) : '',
+    words: written ? excerpt(written) : '',
     about: named?.about ?? '',
     at: last.created_at,
   };
@@ -153,16 +156,17 @@ function deletedMove(ticket: DeletedTicket): OwnerMove {
   };
 }
 
-// What a system event tells of the gesture it is part of, null when nothing. `withWords`: the owner wrote
-// something with it, which says what a change of status is.
+// What a system event or a side question tells of the gesture it is part of, null when nothing. `withWords`: the
+// owner wrote something with it, which says what a change of status is.
 function told(row: OwnerEventRow, withWords: boolean): Told | null {
-  if (row.kind !== 'system') return null;
   const tell = (kind: OwnerMoveKind, about = '', change: StatusChange | null = null): Told => ({
     kind,
     row,
     change,
     about,
   });
+  if (row.kind === 'aside') return tell('asked');
+  if (row.kind !== 'system') return null;
   if (row.title === CREATED) return tell('created');
   const change = parseStatusChange(row.title);
   if (change) return tell(statusKind(change, withWords), '', change);
@@ -188,9 +192,10 @@ function statusKind(change: StatusChange, withWords: boolean): OwnerMoveKind {
   return kind === 'approved' || kind === 'dropped' || kind === 'sent back' || kind === 'answered' ? kind : 'status';
 }
 
-// A comment, or any journal entry the owner wrote himself.
+// A comment, or any journal entry the owner wrote himself. A question asked on the side is no word on what he does
+// with the ticket: it tells a move of its own.
 function isWords(row: OwnerEventRow): boolean {
-  return row.kind !== 'system';
+  return row.kind !== 'system' && row.kind !== 'aside';
 }
 
 // What he wrote on one line, its start when it is long.

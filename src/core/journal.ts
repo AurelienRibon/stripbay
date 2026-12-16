@@ -18,9 +18,11 @@ export interface NewEntry {
 // A question blocks the ticket until the user answers; a summary hands it over for review.
 const STATUS_AFTER: Partial<Record<EventKind, TicketStatus>> = { question: 'blocked', summary: 'review' };
 
-// Adds a journal entry (any kind but system) with its artifacts, and applies the status it implies.
+// Adds a journal entry (any kind but system and aside) with its artifacts, and applies the status it implies.
 export function addEntry(store: Store, ticketRef: string, entry: NewEntry, caller: Caller): TicketEvent {
   if (entry.kind === 'system') throw new StripbayError('invalid', 'System events are written by Stripbay itself');
+  if (entry.kind === 'aside')
+    throw new StripbayError('invalid', 'A side question is asked from the page of the ticket');
   const title = requireText(entry.title, 'Title');
   const attachments = entry.attachments ?? [];
   checkAttachments(attachments);

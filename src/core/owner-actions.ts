@@ -182,9 +182,10 @@ function requested(ticketId: string, request: TicketEvent): OwnerAction {
 }
 
 // Comments, and any journal entry the owner wrote himself. System events other than status changes
-// (created, claimed) are not actions.
+// (created, claimed) are not actions, nor is a side question: a copy of the session answers it, the session is told
+// nothing (asides.ts).
 function isOwnerWords(event: TicketEvent): boolean {
-  return event.author === 'user' && event.kind !== 'system';
+  return event.author === 'user' && event.kind !== 'system' && event.kind !== 'aside';
 }
 
 function startOf(store: Store, ticketId: string, watcher: string | null): number {
