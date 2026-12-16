@@ -67,6 +67,25 @@ export const DEMO_PRS: Record<string, PrSnapshot> = {
       },
     ],
   },
+  'https://github.com/aurelienribon/stripbay/pull/90': {
+    ...NEW_PR,
+    title: 'Let Stripbay open, follow and tidy up the pull requests of a ticket',
+    state: 'merged',
+  },
+  'https://github.com/aurelienribon/stripbay/pull/104': {
+    ...NEW_PR,
+    title: 'Make the toast island swell like a bubble, evenly around its text',
+    state: 'merged',
+  },
+  'https://github.com/aurelienribon/stripbay/pull/279': {
+    ...NEW_PR,
+    title: "fix: start the CLA workflow on outside pull requests, skip the owner's",
+    state: 'merged',
+  },
+  'https://github.com/aurelienribon/stripbay/pull/301': {
+    ...NEW_PR,
+    title: 'feat: open a ticket beside the list of its app on wide windows',
+  },
 };
 
 export function demoPrsFile(home: string): string {
