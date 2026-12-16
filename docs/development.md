@@ -26,7 +26,7 @@ Working on the UI, against demo data rather than `~/.stripbay`:
 
 ```sh
 (cd web && bun install)
-STRIPBAY_HOME=/tmp/stripbay-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 26 tickets
+STRIPBAY_HOME=/tmp/stripbay-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 38 tickets
 STRIPBAY_HOME=/tmp/stripbay-demo CLAUDE_CONFIG_DIR=/tmp/stripbay-demo/claude STRIPBAY_GH=$PWD/scripts/demo/gh.ts \
   STRIPBAY_CLAUDE=$PWD/scripts/demo/claude.ts \
   STRIPBAY_SELF_UPDATE=off STRIPBAY_NOTIFY=off STRIPBAY_PORT=7879 stripbay serve # only the real server follows main
@@ -52,12 +52,18 @@ page load.
 
 ## The images of the README
 
-`bun scripts/readme-media.ts` captures the images and the GIFs of `README.md` into `docs/images/`, from a demo of its
-own that it starts and stops (`bun scripts/readme-media.ts answer launch` for those two only). Stills are taken at
-twice the size, GIFs are filmed with a real pointer and keyboard, and each gets a thin border and rounded corners to
-stand out on the page of GitHub, light or dark. Each one is a short function of
-`scripts/readme-media.ts`: the page to open, the frame to keep, and for a film the gestures to play. It needs the
-browser `stripbay shot` uses. Run it again when the interface changed, and look at each file before committing it.
+`bun scripts/readme-media.ts` captures the images and the GIFs of `README.md` and of the site into `docs/images/`, from
+a demo of its own that it starts and stops (`bun scripts/readme-media.ts answer launch` for those two only). Stills are
+taken at twice the size, GIFs are filmed with a real pointer and keyboard, and each gets a thin border and rounded
+corners to stand out on the page of GitHub, light or dark. Each one is a short function of `scripts/readme-media.ts`:
+the page to open, the frame to keep, and for a film the gestures to play. It needs the browser `stripbay shot` uses. Run
+it again when the interface changed, and look at each file before committing it.
+
+`bun scripts/film-demo.ts [out.mp4]` shoots the 30 second film of a post, silent and readable on a phone: a ticket
+typed in the bar of an app, its agent at work, a command allowed, the work handed over, approved and merged. It starts
+and stops a demo of its own, plays the agent and GitHub on it (`scripts/film/stage.ts`), and films the browser as it
+paints, at 1920 x 1080 and 30 fps. The MP4 goes to `/tmp/stripbay-film/stripbay-demo.mp4` unless named, never into
+the repository. It needs `ffmpeg` (`$FFMPEG`, else Homebrew's) and the same browser.
 
 ## Layout
 

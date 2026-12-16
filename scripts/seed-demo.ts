@@ -168,10 +168,12 @@ function requestDeniedCommand(store: Store, step: Extract<Step, { do: 'denied' }
   if (request) setExplanation(store, request.id, step.explanation);
 }
 
+// The owner's answer is a comment written as the request ends, at the same time, as the server writes it.
 function handleLastRequest(store: Store, id: string, step: Extract<Step, { do: 'handle' }>): void {
   const request = openRequests(store, id).at(-1);
   if (!request) throw new Error(`${id} has no open request to handle`);
-  handleRequest(store, request.id, caller(step.by), step.note, step.verdict);
+  const answer = step.answer ? addEntry(store, id, { kind: 'comment', title: step.answer }, USER) : null;
+  handleRequest(store, request.id, caller(step.by), step.note, step.verdict, answer?.createdAt);
 }
 
 // Reads every demo pull request once through the demo gh, as the server does every minute: the approved
@@ -271,7 +273,8 @@ function writeLiveSessions(dir: string): void {
 }
 
 // A `stripbay claim` signs the tickets it listens on with its pid: pid 1 again, so these sessions hear the
-// owner on their open tickets for as long as the demo lasts.
+// owner on their open tickets for as long as the demo lasts. It told its session the ticket up to its last start
+// (its move to doing): the owner's words before it are delivered.
 function markListening(store: Store): void {
   const listening = Object.entries(DEMO_SESSIONS).flatMap(([key, session]) =>
     session.listening ? [sessionId(key)] : [],
@@ -282,6 +285,11 @@ function markListening(store: Store): void {
          AND ticket_id IN (SELECT id FROM tickets WHERE status NOT IN ('done', 'dropped'))`,
     )
     .run(JSON.stringify(listening));
+  store.db.run(
+    `UPDATE sessions SET seen_event = coalesce((SELECT max(id) FROM events e WHERE e.ticket_id = sessions.ticket_id
+       AND e.session_id = sessions.session_id AND e.kind = 'system' AND e.title LIKE 'Status: % → doing'), 0)
+     WHERE listener_pid = 1`,
+  );
 }
 
 function busySessions(): Set<string> {

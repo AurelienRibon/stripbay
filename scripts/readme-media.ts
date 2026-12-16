@@ -1,10 +1,24 @@
 #!/usr/bin/env bun
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { ROOT } from '../src/server/spawn';
+import { takeShot } from '../src/shot/capture';
 import { startDemo, stopDemo } from './readme/demo';
-import { boxOf, click, film, inStudio, pressEnter, rest, still, type, visit, type Rect } from './readme/studio';
+import {
+  arrange,
+  boxOf,
+  click,
+  film,
+  inStudio,
+  pressEnter,
+  rest,
+  still,
+  type,
+  visit,
+  type Rect,
+} from './readme/studio';
 
-// The images and the GIFs of README.md, captured from the demo into docs/images:
+// The images and the GIFs of README.md and of the site, captured from the demo into docs/images:
 //   bun scripts/readme-media.ts [name]...   all of them, or only the ones named (tickets, answer...)
 // Run it again when the interface changed. It starts a demo of its own on fresh data, since the films act on it
 // (they answer a question, launch an agent), and stops it when done. It needs a browser, as `stripbay shot` does.
@@ -15,9 +29,15 @@ import { boxOf, click, film, inStudio, pressEnter, rest, still, type, visit, typ
 const OUT = join(ROOT, 'docs/images');
 const MARGIN = 16;
 const NOTCH = 12; // how far the app selected in the sidebar reaches over the page
+const LIST_HEIGHT = 840; // of the window on the ticket list: the chat button floats between two rows, over none
+const ANSWER_HEIGHT = 700; // the header of the ticket, its question, and room for the answer and what follows it
+const CARD = { width: 1200, height: 630 }; // what the sites that show a shared link expect
+// The browser underlines in red the words its dictionary lacks: not in a film.
+const NO_SPELLCHECK = `for (const field of document.querySelectorAll('textarea')) field.spellcheck = false`;
 
 // Stills first: they show the demo as it is seeded. Then the launch, on a page where the answer moves a ticket.
-const MEDIA = { tickets, request, timeline, review, agents, launch, answer };
+// The card comes after the tickets: it shows their list.
+const MEDIA = { tickets, card, request, timeline, review, agents, launch, answer };
 
 const names = Bun.argv.slice(2);
 const unknown = names.filter((name) => !(name in MEDIA));
@@ -36,36 +56,46 @@ try {
 }
 
 // The image the README opens on: the page of an app, its tickets by status and what each one waits for. In both
-// themes.
+// themes. And the page without the sidebar, in a wider window: the site opens on it, beside a sidebar of its own.
 async function tickets(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: 800 }, async (studio) => {
+  await inStudio(demo, { width: 1280, height: LIST_HEIGHT }, async (studio) => {
     await visit(studio, '/a/storm', { scale: 2 });
     await still(studio, file('tickets.png'));
     await visit(studio, '/a/storm', { scale: 2, dark: true });
     await still(studio, file('tickets-dark.png'));
   });
-}
-
-// A command auto mode refused, explained before you allow it: the sheet of the strip at the top of the rack, in
-// hand by itself, down to its buttons.
-async function request(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1440, height: 2000 }, async (studio) => {
-    await visit(studio, '/', { scale: 2 });
-    const reply = await boxOf(studio, '[data-strip-sheet] .composer');
-    await still(
-      studio,
-      file('request.png'),
-      upTo(await boxOf(studio, '[data-strip-sheet]', MARGIN), bottom(reply) + MARGIN),
-    );
+  await inStudio(demo, { width: 1440, height: LIST_HEIGHT }, async (studio) => {
+    await visit(studio, '/a/storm', { scale: 2 });
+    const page = await boxOf(studio, 'main');
+    await still(studio, file('tickets-list.png'), { ...page, x: page.x + NOTCH, width: page.width - NOTCH });
   });
 }
 
-// The start of a timeline: what the agent found, decided and asked, and your answer.
+// The image a link to the site shows when shared: a page of the site, never published as such.
+async function card(): Promise<void> {
+  const url = pathToFileURL(join(ROOT, 'site/card.html')).href;
+  await takeShot({ url, out: file('card.png'), ...CARD, full: false, dark: false, waitMs: 500 });
+}
+
+// A command auto mode refused, explained before you allow it, where it happens: in the timeline of its ticket,
+// after the steps that led to it, down to its buttons.
+async function request(demo: string): Promise<void> {
+  await inStudio(demo, { width: 1280, height: 3400 }, async (studio) => {
+    await visit(studio, '/t/STORM-6', { scale: 2 });
+    const timeline = await boxOf(studio, 'section.timeline', MARGIN);
+    const problem = await boxOf(studio, { css: '.timeline .entry', text: 'calls an API removed' }, MARGIN);
+    const asked = await boxOf(studio, '.timeline .entry.framed .content', MARGIN);
+    await still(studio, file('request.png'), upTo({ ...timeline, y: problem.y }, bottom(asked)));
+  });
+}
+
+// The start of a timeline, on a ticket that went through Stripbay for real: what the agent measured, decided,
+// fixed on its way and ran into.
 async function timeline(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: 3000 }, async (studio) => {
-    await visit(studio, '/t/BRICK-2', { scale: 2 });
-    const answer = await boxOf(studio, { css: '.timeline .entry', text: 'The contract price' });
-    await still(studio, file('timeline.png'), upTo(await boxOf(studio, 'section.timeline', MARGIN), bottom(answer)));
+  await inStudio(demo, { width: 1280, height: 3600 }, async (studio) => {
+    await visit(studio, '/t/BAY-7', { scale: 2 });
+    const problem = await boxOf(studio, { css: '.timeline .entry', text: 'Two previews killed each other' });
+    await still(studio, file('timeline.png'), upTo(await boxOf(studio, 'section.timeline', MARGIN), bottom(problem)));
   });
 }
 
@@ -120,20 +150,26 @@ async function launch(demo: string): Promise<void> {
   });
 }
 
-// An agent asks a question: you read what it was doing, answer, and it is back at work.
+// An agent asks a question: it sits in the timeline of its ticket, under the steps that led to it. You answer
+// there, and the ticket is back in the hands of an agent. The window is shorter than the page and opens on the
+// first step, under the header of the ticket: a page at its end follows its last entry, and would take the
+// question out of the frame.
 async function answer(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: 900 }, async (studio) => {
-    await visit(studio, '/');
-    const desk = await boxOf(studio, '.desk', MARGIN);
-    await film(studio, file('answer.gif'), { ...desk, height: 720 }, async () => {
-      await rest(1200);
-      await click(studio, '[data-strip="call:BRICK-4"]');
-      await rest(3200);
-      await click(studio, '[data-strip-sheet] textarea');
+  await inStudio(demo, { width: 1280, height: ANSWER_HEIGHT }, async (studio) => {
+    await visit(studio, '/t/BRICK-4');
+    const header = await boxOf(studio, '#ticket-header');
+    const firstStep = await boxOf(studio, { css: '.timeline .entry', text: 'Found 312 duplicates' });
+    await arrange(studio, `window.scrollTo(0, ${firstStep.y - header.height - MARGIN})`);
+    await arrange(studio, NO_SPELLCHECK);
+    await rest(300);
+    const timeline = await boxOf(studio, 'section.timeline', MARGIN);
+    await film(studio, file('answer.gif'), { ...timeline, y: 0, height: ANSWER_HEIGHT }, async () => {
+      await rest(2400);
+      await click(studio, '.timeline .entry.framed textarea');
       await type(studio, 'Dedupe on the server, with an idempotency key.');
       await rest(600);
-      await click(studio, { css: '[data-strip-sheet] button', text: 'Answer' });
-      await rest(2600);
+      await click(studio, { css: '.timeline .entry.framed button', text: 'Answer' });
+      await rest(3200);
     });
   });
 }

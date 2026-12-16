@@ -1,0 +1,687 @@
+/* The page of Stripbay for the public, in the colors and the type of the app: its sidebar is the outline of the
+   page, and the selected stop reaches over the page as the selected app does. */
+
+@font-face {
+  font-family: 'Schibsted Grotesk Variable';
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('fonts/schibsted-grotesk-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'Geist Mono Variable';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/geist-mono-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+:root {
+  color-scheme: light;
+
+  --font-ui: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* The colors of the app (web/src/styles/tokens.css), light theme. */
+  --brand: #fdd500;
+  --on-brand: #141718;
+  --chrome: oklch(0.3 0.055 219);
+  --on-chrome: oklch(0.96 0.012 219);
+  --on-chrome-2: oklch(0.8 0.035 219);
+  --chrome-line: oklch(0.4 0.05 219);
+  --canvas: #f9fafa;
+  --surface: #ffffff;
+  --surface-2: #f3f5f5;
+  --line: #e3e6e6;
+  --line-strong: #d1d6d6;
+  --ink: #141718;
+  --ink-2: #41474a;
+  --ink-3: #646c6f;
+  --accent: #2f55d4;
+  --amber: #a8530a;
+  --amber-soft: #fdf3e2;
+  --amber-line: #f1d7ad;
+  --green: #0b7a50;
+  --green-soft: #e7f6ee;
+  --red: #bf3520;
+  --red-soft: #fdecea;
+
+  --rail: 244px;
+  --notch: 12px;
+  --gutter: clamp(20px, 4vw, 56px);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --shadow: 0 1px 2px rgb(0 43 54 / 0.08), 0 18px 44px -18px rgb(0 43 54 / 0.32);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 24px;
+  scrollbar-color: var(--line-strong) var(--canvas);
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink-2);
+  font: 1.0625rem/1.55 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* On the ground of the sidebar, the ring takes the color of its text. */
+:is(.rail, .hero) :focus-visible {
+  outline-color: var(--on-chrome);
+}
+
+h1,
+h2 {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 780;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+h1 {
+  max-width: 21ch;
+  font-size: clamp(2.25rem, 1.2rem + 3.3vw, 3.75rem);
+  line-height: 1.02;
+}
+
+h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 1.9rem);
+  line-height: 1.12;
+}
+
+p,
+li,
+figcaption {
+  text-wrap: pretty;
+}
+
+td,
+small {
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+code {
+  font: 0.9em var(--font-mono);
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* The buttons: the yellow of the mark for the one action of the page. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms,
+    border-color 160ms;
+}
+
+.button:hover {
+  border-color: var(--ink-3);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.button.primary {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.button.primary:hover {
+  border-color: #ffe043;
+  background: #ffe043;
+}
+
+/* The rail: the sidebar of the app, as the outline of the page. */
+.rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: var(--rail);
+  padding: 22px 16px;
+  background: var(--chrome);
+  color: var(--on-chrome);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  color: var(--on-chrome);
+  font-size: 1.125rem;
+  font-weight: 780;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.stops {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stops a {
+  position: relative;
+  padding: 7px 12px;
+  border-radius: 9px;
+  color: var(--on-chrome-2);
+  font-size: 0.9375rem;
+  font-weight: 560;
+  text-decoration: none;
+  transition: color 200ms;
+}
+
+.stops a:hover {
+  color: var(--on-chrome);
+}
+
+.stops a[aria-current] {
+  color: var(--ink);
+}
+
+.stops .group {
+  margin: 18px 0 4px;
+  padding: 0 12px;
+  color: var(--on-chrome-2);
+  font-size: 0.8125rem;
+}
+
+/* The stop the page is on: one tab of the color of the page, which glides from stop to stop and reaches over it. */
+.tab {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: calc(-16px - var(--notch));
+  height: var(--tab-height, 0);
+  border-radius: 9px;
+  background: var(--canvas);
+  box-shadow: 0 1px 3px rgb(0 43 54 / 0.25);
+  transform: translateY(var(--tab-top, 0));
+  transition:
+    transform 320ms var(--ease-out),
+    height 320ms var(--ease-out),
+    opacity 200ms;
+}
+
+.tab:not(.on) {
+  opacity: 0;
+}
+
+.rail-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.quiet {
+  color: var(--on-chrome-2);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.quiet:hover {
+  color: var(--on-chrome);
+}
+
+main {
+  margin-left: var(--rail);
+}
+
+/* The first screen: the pitch on the ground of the sidebar, and the app itself, which steps down onto the page. */
+.hero {
+  --shot-step: clamp(120px, 22vw, 340px);
+  padding: clamp(40px, 7vw, 88px) var(--gutter) 0;
+  background: linear-gradient(var(--chrome), var(--chrome)) top / 100% calc(100% - var(--shot-step)) no-repeat;
+}
+
+.hero h1 {
+  color: var(--on-chrome);
+}
+
+.lede {
+  max-width: 46ch;
+  margin-top: 20px;
+  color: var(--on-chrome-2);
+  font-size: clamp(1.0625rem, 1rem + 0.45vw, 1.3125rem);
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.hero .button:not(.primary) {
+  border-color: var(--chrome-line);
+  background: transparent;
+  color: var(--on-chrome);
+}
+
+.hero .button:not(.primary):hover {
+  border-color: var(--on-chrome-2);
+}
+
+.fine {
+  margin-top: 16px;
+  color: var(--on-chrome-2);
+  font-size: 0.875rem;
+}
+
+/* The page of an app without its sidebar: the rail of the page stands for it. */
+.shot {
+  margin-top: clamp(32px, 5vw, 56px);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+/* A stop of the tour: what it is in a column that stays in view, and the app doing it beside. */
+section {
+  padding: clamp(56px, 9vw, 112px) var(--gutter) 0;
+}
+
+.stop,
+.why {
+  display: grid;
+  grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: start;
+}
+
+.say {
+  position: sticky;
+  top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.say h2 {
+  margin-bottom: 4px;
+}
+
+.stop > img {
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.also {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+  list-style: none;
+}
+
+.also b {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+/* Why: the same afternoon of an agent, as its terminal tells it and as its ticket does. Side by side when both
+   have room, one above the other otherwise. */
+.versus {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption {
+  margin-top: 10px;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+.scrollback pre {
+  overflow: hidden;
+  max-height: 21rem;
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: #101516;
+  color: #c3cbcd;
+  font: 0.75rem/1.6 var(--font-mono);
+  mask-image: linear-gradient(#000 62%, transparent);
+}
+
+.scrollback b {
+  color: #52cc97;
+  font-weight: 400;
+}
+
+.scrollback i {
+  color: #7d878a;
+  font-style: normal;
+}
+
+.journal ol {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 6px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  list-style: none;
+}
+
+.journal li {
+  padding: 12px 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 620;
+  line-height: 1.35;
+}
+
+.journal li + li {
+  border-top: 1px solid var(--line);
+}
+
+.journal b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.journal .progress b {
+  color: var(--green);
+}
+
+.journal .problem b {
+  color: var(--red);
+}
+
+.journal .request {
+  margin: 6px -12px;
+  padding: 12px;
+  border: 1px solid var(--amber-line);
+  border-radius: 8px;
+  background: var(--amber-soft);
+}
+
+.journal .request b {
+  color: var(--amber);
+}
+
+/* How it works: the two halves and what they share. */
+.halves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+  gap: 16px 0;
+  max-width: 640px;
+}
+
+.half,
+.store {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.half {
+  position: relative;
+  grid-column: 1;
+}
+
+/* The link of a half to the database. */
+.half::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: 40px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.half b {
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.half span,
+.store code {
+  font-size: 1.0625rem;
+  font-weight: 680;
+}
+
+.halves small {
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+.store {
+  grid-area: 1 / 3 / 3 / 4;
+  justify-content: center;
+  border-color: var(--chrome);
+  background: var(--chrome);
+  color: var(--on-chrome);
+}
+
+.store small {
+  color: var(--on-chrome-2);
+}
+
+/* What it does on your Mac. */
+.tables {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 720px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+th {
+  padding: 0 16px 8px 0;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  text-align: left;
+}
+
+td {
+  padding: 10px 16px 10px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+td:first-child {
+  width: 38%;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+/* Get started: the close of the page. */
+.start {
+  max-width: 46rem;
+}
+
+.start ol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+
+.start li {
+  position: relative;
+  padding-left: 44px;
+  counter-increment: step;
+}
+
+.start li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 0.875rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.start b {
+  color: var(--ink);
+  font-weight: 680;
+}
+
+footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 46rem;
+  margin-top: clamp(56px, 9vw, 112px);
+  padding: 24px var(--gutter) 48px;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+/* Without room for a capture beside the text: the tour reads in one column, each text above its capture. */
+@media (max-width: 1239px) {
+  .stop,
+  .why {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .say {
+    position: static;
+    max-width: 40rem;
+  }
+}
+
+/* Without room for the rail: a bar at the top, which keeps the mark and the download. */
+@media (max-width: 900px) {
+  :root {
+    --rail: 0px;
+  }
+
+  .rail {
+    position: sticky;
+    inset: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    width: auto;
+    padding: 10px var(--gutter);
+  }
+
+  .stops,
+  .quiet {
+    display: none;
+  }
+
+  .rail-foot {
+    margin: 0 0 0 auto;
+  }
+
+  .rail .button {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 0.875rem;
+  }
+
+  html {
+    scroll-padding-top: 72px;
+  }
+
+  /* The capture keeps a size its text reads at, and runs off the edge of the window. */
+  .hero {
+    overflow: hidden;
+  }
+
+  .shot {
+    width: max(100%, 700px);
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .tab,
+  .button {
+    transition: none;
+  }
+}

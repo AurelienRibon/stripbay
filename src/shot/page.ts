@@ -10,6 +10,7 @@ import { findBrowser } from './browser';
 export interface HeadlessPage {
   send<M extends keyof CdpResults>(method: M, params?: object): Promise<CdpResults[M]>;
   nextEvent(method: string): Promise<void>;
+  listen(method: string, listener: (params: unknown) => void): () => void; // every such event, until called back
   close(): Promise<void>; // kills the browser and removes its profile
 }
 
@@ -19,6 +20,9 @@ export interface CdpResults {
   'Page.navigate': { frameId: string; errorText?: string };
   'Page.getLayoutMetrics': { cssContentSize: { width: number; height: number } };
   'Page.captureScreenshot': { data: string };
+  'Page.startScreencast': object;
+  'Page.stopScreencast': object;
+  'Page.screencastFrameAck': object;
   'Emulation.setFocusEmulationEnabled': object;
   'Emulation.setDeviceMetricsOverride': object;
   'Emulation.setEmulatedMedia': object;
@@ -44,11 +48,13 @@ export interface PageLoad {
 export interface BrowserTask {
   label: string; // names the task in the error: "Screenshot timed out after 21s"
   budgetMs: number;
+  flags?: string[]; // switches for the browser, after its own: the last of a switch given twice wins
 }
 
 interface CdpMessage {
   id?: number;
   method?: string;
+  params?: unknown; // of an event, checked by its listener
   result: never; // typed by the caller of send, see CdpResults
   error?: { message: string };
 }
@@ -75,7 +81,7 @@ export async function withHeadlessPage<T>(
   work: (page: HeadlessPage) => Promise<T>,
 ): Promise<T> {
   const binary = findBrowser();
-  const page = await openHeadlessPage(binary, size);
+  const page = await openHeadlessPage(binary, size, task.flags ?? []);
   let timer: Timer | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(timedOut(task, binary)), task.budgetMs);
@@ -123,9 +129,13 @@ export async function evaluate(page: HeadlessPage, script: string): Promise<unkn
   return result.value;
 }
 
-async function openHeadlessPage(binary: string, size: { width: number; height: number }): Promise<HeadlessPage> {
+async function openHeadlessPage(
+  binary: string,
+  size: { width: number; height: number },
+  flags: string[],
+): Promise<HeadlessPage> {
   const profile = mkdtempSync(join(tmpdir(), 'stripbay-browser-'));
-  const browser = Bun.spawn(browserCommand(binary, profile, size), { stdout: 'ignore', stderr: 'ignore' });
+  const browser = Bun.spawn(browserCommand(binary, profile, size, flags), { stdout: 'ignore', stderr: 'ignore' });
   const close = () => stopBrowser(browser, profile);
   try {
     const socket = await connect(await pageSocketUrl(browser, profile));
@@ -136,7 +146,12 @@ async function openHeadlessPage(binary: string, size: { width: number; height: n
   }
 }
 
-function browserCommand(binary: string, profile: string, size: { width: number; height: number }): string[] {
+function browserCommand(
+  binary: string,
+  profile: string,
+  size: { width: number; height: number },
+  flags: string[],
+): string[] {
   return [
     binary,
     '--headless',
@@ -149,6 +164,7 @@ function browserCommand(binary: string, profile: string, size: { width: number; 
     '--disable-extensions',
     '--hide-scrollbars',
     '--mute-audio',
+    ...flags,
     'about:blank',
   ];
 }
@@ -156,6 +172,7 @@ function browserCommand(binary: string, profile: string, size: { width: number; 
 function cdpPage(socket: WebSocket, closeBrowser: () => Promise<void>): HeadlessPage {
   const pending = new Map<number, Pending>();
   const waiters = new Map<string, () => void>();
+  const listeners = new Set<{ method: string; listener: (params: unknown) => void }>();
   let lastId = 0;
   socket.addEventListener('message', (event) => {
     const message: CdpMessage = JSON.parse(String(event.data));
@@ -166,6 +183,7 @@ function cdpPage(socket: WebSocket, closeBrowser: () => Promise<void>): Headless
       else call.resolve(message.result);
     }
     if (message.method) waiters.get(message.method)?.();
+    for (const { method, listener } of listeners) if (method === message.method) listener(message.params);
   });
   socket.addEventListener('close', () => {
     for (const call of pending.values())
@@ -180,6 +198,11 @@ function cdpPage(socket: WebSocket, closeBrowser: () => Promise<void>): Headless
     },
     nextEvent(method) {
       return new Promise((resolve) => waiters.set(method, resolve));
+    },
+    listen(method, listener) {
+      const entry = { method, listener };
+      listeners.add(entry);
+      return () => void listeners.delete(entry);
     },
     async close() {
       socket.close();

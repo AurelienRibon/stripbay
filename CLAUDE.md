@@ -40,13 +40,16 @@ The owner follows what happens without reading the page again: what changes move
 
 ## Where the documentation goes
 
-`README.md` is the page of the public: what Stripbay is for, a tour in images, how to get it. It stays short, with no
-technical detail.
+The public has two pages. `README.md`, on GitHub: what Stripbay is for, one image of it at work, how to get it, what
+it touches on a Mac. It stays short, with no technical detail. And the site (`site/`, one static page published by
+GitHub Pages, see `docs/site.md`): the tour in images, a main feature per stop.
 
 - How something works (a command, a page, a rule of the server) is written in `docs/`, on the page of its topic,
-  never in the README.
-- The README changes when a main feature appears, goes or looks different. Its images come from the demo:
-  `bun scripts/readme-media.ts` captures them again into `docs/images/`.
+  never in the README or on the site.
+- Both change when a main feature appears, goes or looks different: a line of the README's tour, a stop of the
+  site. Their images are the same files and come from the demo: `bun scripts/readme-media.ts` captures them again
+  into `docs/images/`.
+- Public images show a feature in the timeline of a ticket or in the list of an app, not cut out of the Overview.
 
 ## Checks before each commit
 

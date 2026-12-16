@@ -22,6 +22,21 @@ export const NEW_PR: PrSnapshot = {
 export const DEMO_PRS: Record<string, PrSnapshot> = {
   'https://github.com/storm-app/storm/pull/214': { ...NEW_PR, title: 'Keep the mood chart points between tabs' },
   'https://github.com/storm-app/storm/pull/209': { ...NEW_PR, title: 'Expo SDK 54', state: 'merged' },
+  'https://github.com/storm-app/storm/pull/216': {
+    ...NEW_PR,
+    title: 'Search the journal by word, mood and tag',
+    review: 'approved',
+  },
+  'https://github.com/storm-app/storm/pull/217': {
+    ...NEW_PR,
+    title: 'Give the mood colors a dark value',
+    checks: 'pending',
+  },
+  'https://github.com/storm-app/storm/pull/218': {
+    ...NEW_PR,
+    title: 'Lock the journal behind Face ID',
+    state: 'draft',
+  },
   'https://github.com/brickwise/app/pull/1187': {
     ...NEW_PR,
     title: 'Energy dashboard: consumption and cost per building',
@@ -66,6 +81,25 @@ export const DEMO_PRS: Record<string, PrSnapshot> = {
         ],
       },
     ],
+  },
+  'https://github.com/aurelienribon/stripbay/pull/90': {
+    ...NEW_PR,
+    title: 'Let Stripbay open, follow and tidy up the pull requests of a ticket',
+    state: 'merged',
+  },
+  'https://github.com/aurelienribon/stripbay/pull/104': {
+    ...NEW_PR,
+    title: 'Make the toast island swell like a bubble, evenly around its text',
+    state: 'merged',
+  },
+  'https://github.com/aurelienribon/stripbay/pull/279': {
+    ...NEW_PR,
+    title: "fix: start the CLA workflow on outside pull requests, skip the owner's",
+    state: 'merged',
+  },
+  'https://github.com/aurelienribon/stripbay/pull/301': {
+    ...NEW_PR,
+    title: 'feat: open a ticket beside the list of its app on wide windows',
   },
 };
 
