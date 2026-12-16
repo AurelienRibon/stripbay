@@ -50,11 +50,17 @@ export function useHeightGlide(el: () => HTMLElement | null | undefined, source:
 
 // From a component's setup: `el` holds `content`, and nothing else in it changes height. Whatever makes the content
 // taller or shorter (what it shows, what loads into it, what unfolds), `el` glides to it, from where it stands.
+// What changed is measured on the content: `el` may have come in sized by a transition of its own (a banner that
+// unfolds), and stood at no height of its own when the content was first seen.
 export function useContentGlide(el: () => HTMLElement | undefined, content: () => HTMLElement | undefined): void {
-  let rest = 0; // the height of `el` once its last glide is over
+  let seen: number | null = null; // the height of the content, as last seen
   const sizes = new ResizeObserver(() => {
     const node = el();
-    if (node) rest = glideFrom(node, resizes.has(node) ? node.offsetHeight : rest);
+    const box = content();
+    if (!node || !box) return;
+    const grown = seen === null ? null : box.offsetHeight - seen;
+    seen = box.offsetHeight;
+    if (grown !== null) glideFrom(node, resizes.has(node) ? node.offsetHeight : node.offsetHeight - grown);
   });
   onMounted(() => {
     const box = content();

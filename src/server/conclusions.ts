@@ -1,6 +1,6 @@
 import type { BunRequest } from 'bun';
 import { askConclusion, conclusionsToWrite, type Concluder, type ConclusionToWrite } from '../core/conclude';
-import { saveConclusion, tidyConclusion } from '../core/conclusions';
+import { isConclusionAsked, saveConclusion, tidyConclusion } from '../core/conclusions';
 import { nowIso } from '../core/db';
 import { StripbayError } from '../core/errors';
 import { failureDetail, recordJournal } from '../core/stripbay-journal';
@@ -26,9 +26,8 @@ export function conclusionRoutes(ctx: ServerContext) {
   };
 }
 
-// The server writes the conclusions that are due (core/conclude.ts): at start, after each change (the one the owner
-// asks for is written at once) and every few seconds, since a ticket comes to rest with time alone. Returns how to
-// stop.
+// The server writes the conclusions that are due (core/conclude.ts): at start and every few seconds, since a ticket
+// comes to rest with time alone, and at once the one the owner asks for. Returns how to stop.
 export function writeConclusions(ctx: ServerContext, concluder: Concluder, onRun: () => void = () => {}): () => void {
   const writeDue = () => {
     const due = conclusionsToWrite(ctx.store, ctx.live(), ctx.concluding);
@@ -38,7 +37,9 @@ export function writeConclusions(ctx: ServerContext, concluder: Concluder, onRun
     onRun();
   };
   writeDue();
-  const unsubscribe = ctx.changes.subscribe(writeDue);
+  const unsubscribe = ctx.changes.subscribe(() => {
+    if (isConclusionAsked(ctx.store)) writeDue();
+  });
   const timer = setInterval(writeDue, CONCLUDE_EVERY_MS);
   return () => {
     unsubscribe();

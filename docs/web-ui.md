@@ -152,6 +152,33 @@ tell of the one before, and are left out. Its tool steps stay in the ticker. Und
 quotes what it was asked, the banner does not again. A ticket to do shows it once you sent it back with words, which
 wait there for an agent. No language model writes any of it.
 
+A ticket closed as done says what it came to at its top, for the day you come back to check one thing: a
+conclusion, written by Claude Sonnet on your Claude login, as the ticket rewrite is.
+
+| It shows      | What it tells                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| The outcome   | What the ticket delivered in the end, in one sentence                                              |
+| What changed  | The main changes as they stand: what was tried or replaced on the way is left out                  |
+| What happened | A pull request merged, a server deployed, a report delivered, a preview stopped: done, or not done |
+| Left to you   | What nobody did or checked, a decision left open, a known limit                                    |
+
+- The model reads the whole ticket, and what its agent wrote in its conversation once the ticket closed: an agent
+  often goes on then (it checks the merge, waits for a deploy, publishes a release) and tells it there only. A line
+  ends with the entry of the timeline that tells it, one click away.
+- It is written once the ticket is at rest: closed as done, its pull requests merged, and nothing new for a minute
+  on its timeline or from its agent. Only a ticket you close gets one: a hand-over for review, a question or a
+  cancelled ticket get none.
+- It is written again when something new is told of the ticket: an entry on its timeline, a pull request that
+  changes state, another close after a follow-up, more words of its agent in the twenty minutes that follow. The
+  one it had stays until the next comes. A status change, a tag or a side question change nothing.
+- Write again asks for another whenever you doubt the one you read. A ticket closed before Stripbay wrote
+  conclusions has none until you ask: Write its conclusion.
+- A ticket taken up again shows where its agent stands instead, and its conclusion comes back, written again, once
+  you close it.
+- One call to the model for each, a few seconds: about what a ticket rewrite costs for a short ticket, more for a
+  long timeline. A ticket closed with nothing written on it has none. `stripbay show` prints the conclusion with the
+  ticket, for the agent that takes it up again.
+
 While an agent is at work on a ticket, a ticker at the bottom of its timeline says what it does now: the step
 it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before
 it, with their times, or that it waits for you, stopped on an error or sits idle. Sitting there with commands it left

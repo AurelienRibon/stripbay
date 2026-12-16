@@ -48,6 +48,11 @@ export function requestConclusion(store: Store, ticketId: string): void {
     .run(ticketId);
 }
 
+// Whether the owner waits for a conclusion he asked for.
+export function isConclusionAsked(store: Store): boolean {
+  return store.db.query('SELECT 1 FROM conclusions WHERE asked = 1 LIMIT 1').get() !== null;
+}
+
 // The conclusion shown on the ticket: only while it is done. The one of an earlier close stays kept meanwhile.
 export function conclusionOf(store: Store, ticket: Pick<Ticket, 'id' | 'status' | 'closedAt'>): Conclusion | null {
   if (ticket.status !== 'done') return null;
