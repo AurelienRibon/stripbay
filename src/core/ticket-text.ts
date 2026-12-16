@@ -1,4 +1,5 @@
 import { artifactPath } from './artifacts';
+import { formatConclusion } from './conclusions';
 import { eventRef } from './event-refs';
 import { isRecheckingConflict, SHORT_SHA, threadLines } from './pr-rules';
 import { isOpenRequest } from './request-rules';
@@ -12,7 +13,7 @@ import type { Artifact, LocalMerge, PullRequest, TicketDetail, TicketEvent, Tick
 export const DEFAULT_EVENTS = 10;
 
 // A markdown document: the ticket's facts under its title, then a section for its description, the instructions of
-// its app and its timeline. `eventLimit`: the last entries people wrote, without the events Stripbay records (status
+// its app, what it came to once closed, and its timeline. `eventLimit`: the last entries people wrote, without the events Stripbay records (status
 // and tag changes, the text the ticket was rewritten from, its pull requests and sessions): noise to an agent.
 // 'all': every event.
 export function formatTicketDetail(detail: TicketDetail, home: string, eventLimit: number | 'all'): string {
@@ -23,6 +24,7 @@ export function formatTicketDetail(detail: TicketDetail, home: string, eventLimi
     factsSection(detail),
     descriptionSection(detail, shown, home),
     instructionsSection(detail),
+    conclusionSection(detail),
     timelineSection(detail.id, shown, told.length, whole, home),
   ];
   return sections.filter((section) => section !== null).join('\n\n');
@@ -83,6 +85,14 @@ function descriptionSection(detail: TicketDetail, shown: TicketEvent[], home: st
 function instructionsSection(detail: Pick<TicketDetail, 'app' | 'agentInstructions'>): string | null {
   const heading = `## Instructions of the owner for every ${detail.app} ticket`;
   return section(heading, [nestHeadings(detail.agentInstructions.trim(), 2)]);
+}
+
+// What a ticket closed as done came to (conclusions.ts): whoever reads it later learns it without its timeline.
+function conclusionSection({ conclusion }: Pick<TicketDetail, 'conclusion'>): string | null {
+  if (!conclusion?.content) return null;
+  const at = conclusion.writtenAt ? ` on ${shortDate(conclusion.writtenAt)}` : '';
+  const heading = `## Conclusion (written by a language model${at}, from the timeline and the last words of the agent)`;
+  return section(heading, [formatConclusion(conclusion.content)]);
 }
 
 // Says what the events left out are, so that an agent knows it misses nothing it needs.
@@ -214,7 +224,7 @@ function kindLabel(event: TicketEvent): string {
 }
 
 // Local time, MM-DD HH:mm.
-function shortDate(iso: string): string {
+export function shortDate(iso: string): string {
   const date = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;

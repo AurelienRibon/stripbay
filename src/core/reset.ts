@@ -54,9 +54,10 @@ function laterEvents(store: Store, ticketId: string): number[] {
     .map((row) => row.id);
 }
 
-// Its sessions, pull requests and branch merged on this machine: a pull request no other ticket has goes too.
+// Its sessions, pull requests, branch merged on this machine and the conclusion of an earlier close: a pull request
+// no other ticket has goes too.
 function forgetWork(store: Store, ticketId: string): void {
-  for (const table of ['sessions', 'ticket_prs', 'local_merges']) {
+  for (const table of ['sessions', 'ticket_prs', 'local_merges', 'conclusions']) {
     store.db.query(`DELETE FROM ${table} WHERE ticket_id = ?`).run(ticketId);
   }
   dropOrphanPrs(store);

@@ -17,6 +17,7 @@ import { useWaiting } from '../composables/waiting';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { awaitingLocalMerge, awaitingMerge } from '../lib/prs';
 import ArtifactList from './ArtifactList.vue';
+import ConclusionBanner from './ConclusionBanner.vue';
 import { awaitedEvent } from './awaitedEvent';
 import { foldAway, unfold } from './fold';
 import InReplyTo from './InReplyTo.vue';
@@ -25,8 +26,9 @@ import { progressOf } from './progress';
 import ProgressBanner from './ProgressBanner.vue';
 
 // What the owner has to know or do on this ticket, at the top: answer the question, review the work,
-// see why an approved pull request is not merged yet, or where the agent that has it in hand stands
-// (ProgressBanner). Renders nothing otherwise. One turns into the next: it folds away, the next unfolds.
+// see why an approved pull request is not merged yet, where the agent that has it in hand stands
+// (ProgressBanner), or what it came to once done (ConclusionBanner). Renders nothing otherwise. One turns into the
+// next: it folds away, the next unfolds.
 // The question or summary reads here as in the timeline: title, body and artifacts, under what it answers when the
 // agent was asked something since it last handed the ticket over.
 // Approving or cancelling ends the visit: back to the list the owner came from, for the next ticket. Approval
@@ -133,6 +135,8 @@ const merge = computed(() => {
     </section>
 
     <ProgressBanner v-else-if="progress" :ticket="ticket" :progress="progress" />
+
+    <ConclusionBanner v-else-if="ticket.status === 'done'" :ticket="ticket" />
   </Transition>
 </template>
 

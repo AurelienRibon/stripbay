@@ -5,6 +5,7 @@ import type { AsideAnswerer } from '../core/asides';
 import { BACKUP_EVERY_MS, scheduleBackups } from '../core/backup';
 import type { BranchNamer } from '../core/branch-name';
 import type { ChatAgent } from '../core/chat';
+import type { Concluder } from '../core/conclude';
 import { withoutChatSession } from '../core/chat-conversations';
 import { askedPort } from '../core/config';
 import { openStore, type Store } from '../core/db';
@@ -28,6 +29,7 @@ import { packagedApp, updatedBySparkle } from '../desktop/app';
 import { environmentDoctor } from '../doctor/checks';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
+import { claudeConcluder } from '../llm/concluder';
 import { claudeExplainer } from '../llm/explainer';
 import { claudeRewriter } from '../llm/rewriter';
 import { voiceTranscriber } from '../llm/transcriber';
@@ -42,6 +44,7 @@ import { answerAsides, asideRoutes } from './asides';
 import { watchChanges } from './changes';
 import { chatRoutes, openChatDesk } from './chat';
 import { CLEANUP_EVERY_MS, cleanUpSessions } from './cleanup';
+import { CONCLUDE_EVERY_MS, conclusionRoutes, writeConclusions } from './conclusions';
 import { DOCTOR_EVERY_MS, doctorRoutes, doctorState, watchDoctor } from './doctor';
 import { explainDeniedCalls } from './explain';
 import { feedRoutes } from './feed';
@@ -79,6 +82,7 @@ export interface ServerOptions {
   webDist?: string;
   rewriter?: TicketRewriter | null; // rewrites new tickets, off when absent
   explainer?: CallExplainer | null; // tells the owner what a call auto mode refused does, off when absent
+  concluder?: Concluder | null; // writes what a ticket closed as done came to, off when absent
   asides?: AsideAnswerer | null; // answers the side questions of the owner from a copy of a session, off when absent
   prHost?: PrHost | null; // reads and merges pull requests, off when absent
   launcher?: AgentLauncher | null; // starts an agent on a ticket, off when absent
@@ -130,6 +134,8 @@ export function startServer(options: ServerOptions): RunningServer {
     rewriting: new Set(),
     explainer: options.explainer ?? null,
     explaining: new Set(),
+    concluder: options.concluder ?? null,
+    concluding: new Set(),
     asides: options.asides ?? null,
     asking: new Set(),
     copies,
@@ -179,6 +185,7 @@ export function startServer(options: ServerOptions): RunningServer {
     ...prRoutes(ctx),
     ...agentRoutes(ctx),
     ...asideRoutes(ctx),
+    ...conclusionRoutes(ctx),
     ...hookRoutes(ctx),
     ...updateRoutes(ctx),
     ...voiceRoutes(ctx),
@@ -211,6 +218,9 @@ export function startServer(options: ServerOptions): RunningServer {
   const stopRewrites = rewriteNewTickets(ctx);
   const stopExplanations = explainDeniedCalls(ctx);
   const stopAsides = answerAsides(ctx);
+  const stopConclusions = options.concluder
+    ? writeConclusions(ctx, options.concluder, loops.add('Conclusions of closed tickets', CONCLUDE_EVERY_MS))
+    : () => {};
   const stopLaunches = launchChosenAgents(ctx);
   const stopListeners = watchListeners(store, changes);
   const notifier = options.notifier ? journaledNotifier(store, options.notifier) : null;
@@ -235,6 +245,7 @@ export function startServer(options: ServerOptions): RunningServer {
       stopRewrites();
       stopExplanations();
       stopAsides();
+      stopConclusions();
       stopLaunches();
       stopListeners();
       stopStalled();
@@ -316,6 +327,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     port,
     rewriter: claudeRewriter(),
     explainer: claudeExplainer(),
+    concluder: claudeConcluder(),
     asides: claudeAsides(),
     prHost: ghHost(),
     launcher: claudeLauncher(url),

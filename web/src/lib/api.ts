@@ -301,6 +301,12 @@ export function askAside(id: string, question: NewAside): Promise<TicketEvent> {
   return request('POST', `${ticketPath(id)}/asides`, JSON.stringify(question));
 }
 
+// Asks for the conclusion of a ticket closed as done: its first, or another try. A language model writes it shortly
+// after.
+export function askConclusion(id: string): Promise<TicketDetail> {
+  return request('POST', `${ticketPath(id)}/conclusion`);
+}
+
 // Asks again a side question that got no answer.
 export function askAsideAgain(eventId: number): Promise<TicketEvent> {
   return request('POST', `/api/asides/${eventId}/ask`);

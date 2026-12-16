@@ -7,6 +7,7 @@ import {
   storeAttachments,
   type Attachment,
 } from './artifacts';
+import { conclusionOf, expectConclusion } from './conclusions';
 import { callerSessionId, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { rememberDeleted } from './deleted-tickets';
@@ -143,6 +144,7 @@ export function getTicketDetail(store: Store, ref: string, live: LiveMap): Ticke
     prs: ticketPrs(store, ticket.id),
     threads: openThreads(store, ticket.id),
     localMerge: localMergeOf(store, ticket.id),
+    conclusion: conclusionOf(store, ticket),
   };
 }
 
@@ -233,7 +235,7 @@ export function deleteTicket(store: Store, ref: string, caller: Caller): void {
 // Applies the status rules: closedAt follows done/dropped, an agent moving the ticket to doing claims it,
 // leaving doing ends the claim, any change ends its wait on someone else (waiting.ts), the owner's changes decide
 // on the approval of the ticket's pull requests, dropping the ticket ends its requests, leaving todo ends its
-// schedule, and every change is journaled. Runs inside the caller's transaction.
+// schedule, a ticket closed as done is due its conclusion (conclusions.ts), and every change is journaled. Runs inside the caller's transaction.
 // Does nothing when the status is unchanged.
 export function changeStatus(
   store: Store,
@@ -259,6 +261,7 @@ export function changeStatus(
   const change = { from: ticket.status, to: status, approved: approve && byOwner, prsLeftOpen };
   insertEvent(store, ticket.id, { kind: 'system', title: statusChangeTitle(change), body: note }, caller, at);
   if (status !== 'todo') dropSchedule(store, ticket.id, caller, at);
+  if (status === 'done') expectConclusion(store, ticket.id);
 }
 
 // `note`: why, from `stripbay status --note`. `approve`, to doing: the owner approves the work, and its agent

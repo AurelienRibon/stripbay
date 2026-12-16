@@ -57,6 +57,23 @@ export function recentConversation(
   return readFromEnd(path, lastEntries) ?? [];
 }
 
+// What the conversation holds since `since`, oldest first, read from the end of the transcript only. Nothing when
+// Claude Code keeps no transcript of the session.
+export function conversationSince(
+  sessionId: string,
+  since: string,
+  dir: string = claudeProjectsDir(),
+): ConversationEntry[] {
+  const path = findTranscript(dir, sessionId);
+  if (!path) return [];
+  const later = (lines: string[], last: boolean): ConversationEntry[] | null => {
+    const entries = entriesOf(lines);
+    const reachesBack = entries.some((entry) => entry.at !== '' && entry.at <= since);
+    return reachesBack || last ? entries.filter((entry) => entry.at > since) : null;
+  };
+  return readFromEnd(path, later) ?? [];
+}
+
 export type JsonRecord = Record<string, unknown>;
 
 // The last line may be half written while the session works.

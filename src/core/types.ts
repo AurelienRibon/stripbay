@@ -231,7 +231,34 @@ export interface TicketDetail extends Ticket {
   prs: PullRequest[]; // oldest link first
   threads: ReviewThread[]; // the review threads of its pull requests nobody resolved yet
   localMerge: LocalMerge | null; // its branch, in a repository Stripbay opens no pull request for
+  conclusion: Conclusion | null; // of a ticket closed as done: null while it is open, or when it was never asked one
 }
+
+// What a ticket closed as done came to, kept at its top: written by a language model from its timeline and from
+// what its agent said once it closed (conclusions.ts), and again when something new is told of it.
+export interface Conclusion {
+  content: ConclusionContent | null; // null until a model wrote one
+  writtenAt: string | null; // when the last try ended
+  error: string | null; // why that try wrote none, null otherwise
+  pending: boolean; // one is on its way: the first, or the one the owner asked for
+}
+
+export interface ConclusionContent {
+  outcome: string; // what the ticket delivered in the end, in a sentence
+  changes: string[]; // the main changes as they stand at the end, each a line of inline markdown
+  effects: ConclusionEffect[]; // what happened outside the code, and what the ticket was asked to produce
+  left: string[]; // what is left to the owner or still open, empty when nothing is
+}
+
+// A pull request merged, a server deployed, a report delivered: whether the ticket tells it happened.
+export interface ConclusionEffect {
+  state: ConclusionEffectState;
+  text: string; // a line of inline markdown
+}
+
+// not_done: the ticket tells it did not happen, or it was asked for and nothing tells it did.
+export const CONCLUSION_EFFECT_STATES = ['done', 'not_done'] as const;
+export type ConclusionEffectState = (typeof CONCLUSION_EFFECT_STATES)[number];
 
 // The branch of a ticket Stripbay merges into the default branch on this machine once the owner approves the
 // ticket: how the work is delivered in a repository whose origin is not on GitHub, or that has none.
@@ -822,8 +849,9 @@ export interface OwnerMove {
 // and closing pull requests, and merging branches on this machine where there is no GitHub. checkouts: the
 // apps' checkouts, made a repository before a first agent, pulled after a merge. tidy: worktrees and branches
 // removed once their pull request or merge is over. agents: launching, resuming, stopping. cleanup: finished
-// sessions removed from Claude Code. notify: notifications sent. rewrite: new tickets rewritten by a model. backup:
-// the daily snapshot of the database. usage: reading how much of the owner's Claude plan is used.
+// sessions removed from Claude Code. notify: notifications sent. rewrite: new tickets rewritten by a model. conclude:
+// the conclusions of closed tickets written by a model. backup: the daily snapshot of the database. usage: reading
+// how much of the owner's Claude plan is used.
 export const JOURNAL_SOURCES = [
   'server',
   'update',
@@ -835,6 +863,7 @@ export const JOURNAL_SOURCES = [
   'notify',
   'rewrite',
   'explain',
+  'conclude',
   'backup',
   'usage',
   'doctor',

@@ -6,6 +6,8 @@ import { createApp } from '../src/core/apps';
 import { askAside, setAsideAnswer } from '../src/core/asides';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
+import { conclusionsToWrite } from '../src/core/conclude';
+import { requestConclusion, saveConclusion } from '../src/core/conclusions';
 import { STRIPBAY, USER, type AgentCaller, type Caller } from '../src/core/context';
 import { nowIso, openStore, type Store } from '../src/core/db';
 import { insertEvent } from '../src/core/events';
@@ -20,7 +22,7 @@ import { handleRequest, openRequests } from '../src/core/requests';
 import { finishRewrite } from '../src/core/rewrite';
 import { createTicket, setStatus } from '../src/core/tickets';
 import { setWaiting } from '../src/core/waiting';
-import type { AgentLaunch } from '../src/core/types';
+import type { AgentLaunch, ConclusionContent } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { makeAssets, type AssetName } from './demo/assets';
 import { seedChatHistory } from './demo/chat-history';
@@ -83,6 +85,7 @@ for (const action of actions) play(store, action, ids, asset);
 seedJournal(store); // backdated: before the pull requests read now journal anything
 await readDemoPrs(store);
 for (const id of ids.values()) alignDates(store, id);
+seedConclusions(store, ids);
 pinDemoArtifacts(store);
 setAgentPresets(store, DEMO_PRESETS);
 writeLiveSessions(join(home, 'claude', 'sessions'));
@@ -140,6 +143,8 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
   else if (step.do === 'denied') requestDeniedCommand(store, step);
   else if (step.do === 'wait') setWaiting(store, id, step.reason, USER);
   else if (step.do === 'aside') setAsideAnswer(store, askAside(store, id, { title: step.question }).id, step.answer);
+  else if (step.do === 'conclude')
+    return; // once the ticket has its dates and its pull requests their state
   else if (step.do === 'news')
     insertEvent(store, id, { kind: 'system', title: step.title, body: step.url }, STRIPBAY, nowIso());
   else {
@@ -176,6 +181,35 @@ async function readDemoPrs(store: Store): Promise<void> {
   process.env.STRIPBAY_GH = DEMO_GH;
   process.env.STRIPBAY_HOME = store.home;
   await syncPrs(store, ghHost(), Object.keys(DEMO_PRS));
+}
+
+// The conclusions the demo tells, as written from the tickets as they stand. The other closed tickets have none,
+// as tickets closed before Stripbay wrote them: each offers to write its own.
+function seedConclusions(store: Store, ids: Map<DemoTicket, string>): void {
+  store.db.run('DELETE FROM conclusions');
+  for (const [spec, id] of ids) {
+    const step = spec.steps.find((step) => step.do === 'conclude');
+    if (!step) continue;
+    requestConclusion(store, id);
+    const due = conclusionsToWrite(store, NO_LIVE).find((conclusion) => conclusion.ticketId === id);
+    if (!due) throw new Error(`${id} is not closed as done: it has no conclusion`);
+    const content = withSummaryRef(store, id, step.content);
+    saveConclusion(store, id, due.basis, { content }, nowIso());
+  }
+}
+
+// "{summary}" becomes the id of the last summary of the ticket, as a model cites the entry that tells a line.
+function withSummaryRef(store: Store, ticketId: string, content: ConclusionContent): ConclusionContent {
+  const row = store.db
+    .query<{ id: number }, [string]>(`SELECT max(id) AS id FROM events WHERE ticket_id = ? AND kind = 'summary'`)
+    .get(ticketId);
+  const cite = (text: string) => text.replaceAll('{summary}', row ? `e${row.id}` : '').trim();
+  return {
+    outcome: cite(content.outcome),
+    changes: content.changes.map(cite),
+    effects: content.effects.map(({ state, text }) => ({ state, text: cite(text) })),
+    left: content.left.map(cite),
+  };
 }
 
 function pinDemoArtifacts(store: Store): void {
