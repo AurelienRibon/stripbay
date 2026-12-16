@@ -101,6 +101,27 @@ describe.skipIf(!hasBrowser())('stripbay clip', () => {
   );
 
   test.concurrent(
+    'frames an element that moves once, shorter than the clip, and still films its motion',
+    async () => {
+      // 20px at (10, 10), 20px further each frame until it ends at 500ms, then back where it was (no fill). The area
+      // spans x 0 to 134: 110 at most, and 24px of margin.
+      const page = `<style>body { margin: 0; background: #fff }
+      div { position: absolute; left: 10px; top: 10px; width: 20px; height: 20px; background: #f00 }</style><div></div>`;
+      const before = `document.querySelector('div')
+        .animate([{ transform: 'none' }, { transform: 'translateX(100px)' }], { duration: 500 })`;
+      await withPage(page, async (url, dir) => {
+        const args = ['--size', '300x60', '--selector', 'div', '--duration', '1000', '--fps', '10', '--scale', '1'];
+        const result = await runCli(dir, ['clip', url, 'once.gif', ...args, '--wait', '0', '--before', before]);
+        expect(result.stdout).toStartWith(`Saved ${join(dir, 'once.gif')} (134x54, 10 frames, `);
+        const gif = new GifReader(readFileSync(join(dir, 'once.gif')));
+        const lefts = playedFrames(gif).map((frame) => firstRed(frame, gif.width, 20));
+        expect(lefts).toEqual([10, 30, 50, 70, 90, 10, 10, 10, 10, 10]);
+      });
+    },
+    60_000,
+  );
+
+  test.concurrent(
     'frames an element over its whole motion, after the before script, light and dark side by side',
     async () => {
       // 20px at (100, 50), twice as big at 1s: 40px from (90, 40), then 24px of margin, at scale 2.

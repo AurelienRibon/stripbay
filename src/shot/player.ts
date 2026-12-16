@@ -46,16 +46,16 @@ const PLAYER = `window.__stripbayClip = (() => {
   const starts = new Map([[keep, null]]); // animation: time of the clip it started at, null when left as it is
   function seek(time) {
     for (const animation of place(time)) {
-      if (!pastEnd(animation)) continue;
-      animation.finish();
-      starts.delete(animation); // seen again, it is left as it is, unless the page plays it once more
+      if (pastEnd(animation)) animation.finish();
     }
   }
   // Puts each animation played by hand at a time of the clip, and returns them. None is finished: a measure goes
-  // back and forth.
+  // back and forth, and leaves each where it found it. The page no longer lists one held past its end (no fill), the
+  // map still does. One no longer paused was taken back (cancelled, finished, played again): it is seen anew.
   function place(time) {
     const placed = [];
-    for (const animation of document.getAnimations()) {
+    for (const animation of new Set([...starts.keys(), ...document.getAnimations()])) {
+      if (starts.get(animation) != null && animation.playState !== 'paused') starts.delete(animation);
       if (!starts.has(animation)) {
         const running = animation.playState === 'running';
         if (running) animation.pause();
