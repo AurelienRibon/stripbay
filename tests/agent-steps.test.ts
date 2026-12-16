@@ -59,8 +59,34 @@ describe('agent steps', () => {
     expect(readSteps(transcript([steps[0] ?? {}])).steps).toHaveLength(1);
     expect(readSteps(join(tempDir(), 'missing.jsonl'))).toEqual({
       steps: [],
+      said: null,
       turn: { startedAt: null, endedAt: null },
     });
+  });
+
+  test('keep the last words the agent wrote, not those Claude Code wrote in its name', () => {
+    const steps = ['a', 'b', 'c', 'd'].map((id) => tool(id, 'Bash', { description: `Step ${id}` }, '10:00:10'));
+    const words = [
+      says('Reproduced on a Pixel 8.', '10:00:00'),
+      says(' Fix in place, running the tests. ', '10:00:05'),
+    ];
+    expect(readSteps(transcript([...words, ...steps])).said).toEqual({
+      text: 'Fix in place, running the tests.',
+      at: at('10:00:05'),
+    });
+    const filler = { ...says('No response requested.', '10:00:20'), message: { model: '<synthetic>' } };
+    const apiError = { ...says('API Error: 529 Overloaded', '10:00:21'), isApiErrorMessage: true };
+    const subagent = { ...says('Searching the repo.', '10:00:22'), isSidechain: true };
+    expect(readSteps(transcript([...words, ...steps, filler, apiError, subagent])).said?.at).toBe(at('10:00:05'));
+    expect(readSteps(transcript(steps)).said).toBeNull();
+  });
+
+  test('read further back for its last words, past the steps it ran since', () => {
+    const steps = ['a', 'b', 'c', 'd'].map((id) => tool(id, 'Bash', { description: `Step ${id}` }, '10:00:10'));
+    const bulky = { type: 'attachment', attachment: { type: 'note', content: 'x'.repeat(200_000) } };
+    expect(readSteps(transcript([says('Checking the export.', '10:00:00'), bulky, ...steps])).said?.text).toBe(
+      'Checking the export.',
+    );
   });
 
   test('tell when the latest turn started, and when it ended', () => {
@@ -206,6 +232,12 @@ function at(time: string): string {
 
 function tool(id: string, name: string, input: object, time: string): object {
   const block = { type: 'tool_use', id, name, input };
+  return { type: 'assistant', timestamp: at(time), message: { role: 'assistant', content: [block] } };
+}
+
+// What the agent writes between two tools.
+function says(text: string, time: string): object {
+  const block = { type: 'text', text };
   return { type: 'assistant', timestamp: at(time), message: { role: 'assistant', content: [block] } };
 }
 

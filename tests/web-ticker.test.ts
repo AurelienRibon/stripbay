@@ -135,7 +135,7 @@ describe('agent ticker', () => {
 });
 
 function activity(status: string, steps: AgentStep[], turn: AgentTurn = NO_TURN): SessionActivity {
-  return { status, apiError: null, steps, turn, shells: [] };
+  return { status, apiError: null, steps, said: null, turn, shells: [] };
 }
 
 // Seconds from NOW.
