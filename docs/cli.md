@@ -37,8 +37,10 @@ same core library on SQLite, and writes are safe across concurrent processes.
 | `stripbay doctor [--json]`                                         | Check what Stripbay needs, each problem with its fix    |
 
 `stripbay clip` freezes the animations of the page (CSS animations and transitions, Web Animations) and plays them
-frame by frame, so the GIF is smooth whatever the capture speed. `--before <js>` reaches the state to film,
-`--schemes both` puts light and dark side by side. The GIF is encoded in JavaScript, no ffmpeg needed.
+frame by frame, so the GIF is smooth whatever the capture speed. An animation played to its end finishes as it would
+live: what the page chains on it (a navigation, the next motion) plays too, from the frame it shows up in.
+`--before <js>` reaches the state to film, `--schemes both` puts light and dark side by side. The GIF is encoded in
+JavaScript, no ffmpeg needed.
 
 `stripbay shot` and `stripbay clip` use `$STRIPBAY_BROWSER` when set, else the newest Playwright `chrome-headless-shell`
 (`bunx playwright install chromium-headless-shell`), else Chrome, Chromium, Brave or Edge from `/Applications`. Full
