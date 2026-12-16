@@ -1,12 +1,13 @@
 import { resolve } from 'node:path';
 import { StripbayError } from '../core/errors';
-import { takeClip, type Area, type Rect, type Scheme } from '../shot/clip';
+import { takeClip, type Area, type Pop, type Rect, type Scheme } from '../shot/clip';
+import { MOTION_FPS, type Box } from '../shot/motion';
 import { arg, expectPositionals, parseCommand } from './args';
 import { DEFAULT_WAIT_MS, parseSize, parseWait, toUrl } from './shot';
 
 const DEFAULT_DURATION_MS = 2000;
 const MAX_DURATION_MS = 20_000; // past it, the GIF is too heavy to attach
-const DEFAULT_FPS = 25;
+const DEFAULT_FPS = 50; // slower, the first frame of a fast transition holds most of its motion, and looks like a pop
 const MAX_FPS = 50; // GIF delays are in hundredths of a second, and browsers slow down the shorter ones
 const DEFAULT_SCALE = 2; // crisp on a Retina screen
 const MAX_SCALE = 3;
@@ -41,7 +42,26 @@ export async function clip(args: string[]): Promise<string> {
   });
   const frames = `${result.frames} frame${result.frames === 1 ? '' : 's'}`;
   const size = `${result.width}x${result.height}, ${frames}, ${Math.ceil(result.bytes / 1024)} KB`;
-  return `Saved ${result.path} (${size})`;
+  return [`Saved ${result.path} (${size})`, ...popLines(result.pops)].join('\n');
+}
+
+// One line per pop with the frames to look at, one line when there is none, nothing for a clip too short to tell.
+function popLines(pops: Pop[] | null): string[] {
+  if (!pops) return [];
+  if (pops.length === 0) return [`No pop found, measured at ${MOTION_FPS} fps.`];
+  return pops.map((pop) => {
+    const at = `frame ${pop.frame} (${(pop.timeMs / 1000).toFixed(2)} s)`;
+    const area = `${Math.round(pop.share * 100)}% of the area`;
+    return `Pop at ${at}, ${placeOf(pop.box)}, ${area}: look at frames ${pop.from}-${pop.to}.`;
+  });
+}
+
+// Where the box sits, by thirds of the area: "top left", "right", "center"...
+function placeOf(box: Box): string {
+  const third = (start: number, end: number) => Math.min(2, Math.floor(((start + end) / 2) * 3));
+  const row = ['top', '', 'bottom'][third(box.top, box.bottom)];
+  const column = ['left', '', 'right'][third(box.left, box.right)];
+  return [row, column].filter(Boolean).join(' ') || 'center';
 }
 
 function gifPath(out: string): string {
