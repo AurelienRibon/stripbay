@@ -8,8 +8,8 @@ import { liftTitle, type TitleFlight } from './titleFlight';
 // place at the top of the ticket, and the ticket rises in, already filled. Leaving it plays the way back, the
 // title landing in its row when that row is in sight; the list itself only fades in, its rows may be moving.
 // The page goes before the navigation does, and the next one comes once it is whole, the title waiting where it was
-// meanwhile (titleFlight.ts). The sidebar stays put. Reduced motion, or a Back or Forward the browser animated
-// itself (a swipe), keeps the cut.
+// meanwhile (titleFlight.ts). The sidebar stays put. Reduced motion, a hidden page, or a Back or Forward the browser
+// animated itself (a swipe), keeps the cut.
 // Not View Transitions: WebKit keeps each picture of the screen they take, two of the whole window per navigation,
 // until the page reloads. That is gigabytes in a day.
 // A ticket coming in at its top shows its pictures (page-transition.css), and what lies below its first screen
@@ -66,6 +66,10 @@ export function installPageTransitions(router: Router): void {
   window.navigation?.addEventListener('navigate', (event) => {
     swiped = event.hasUAVisualTransition;
     if (swiped) current?.finish();
+  });
+  // A hidden page plays no animation: what was under way ends at once, rather than hold the navigation back.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) current?.finish();
   });
   router.beforeResolve((to, from) => {
     const kind = swiped ? null : kindOf(to, from);
@@ -215,7 +219,7 @@ function kindOf(to: RouteLocationNormalized, from: RouteLocationNormalized): Kin
 }
 
 function animated(): boolean {
-  return !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 // Back or Forward: the browser is on the entry already, where a link still has the router push it.
