@@ -29,5 +29,9 @@ then open http://localhost:8000.
 ## Publishing
 
 `.github/workflows/site.yml` publishes it to GitHub Pages on each push to `main` that changes `site/`, `docs/images/`
-or the workflow itself, and on demand from the Actions tab. It copies `site/` with the images its link points to, then
-deploys the copy. Pages must be set to "GitHub Actions" in the settings of the repository (Settings > Pages > Source).
+or the workflow itself, and on demand from the Actions tab. A first job copies `site/` with the images its link points
+to and uploads the copy, a second one deploys it. Pages must be set to "GitHub Actions" in the settings of the
+repository (Settings > Pages > Source).
+
+A deploy that failed is run again alone ("Re-run failed jobs"). Running the whole workflow again uploads a second
+copy in the same run, which the deploy refuses: start a new run instead (Actions > Site > Run workflow).
