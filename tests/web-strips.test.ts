@@ -136,6 +136,7 @@ function detail(id: string, status: TicketStatus, events: TicketEvent[]): Ticket
     events,
     threads: [],
     localMerge: null,
+    conclusion: null,
   };
 }
 

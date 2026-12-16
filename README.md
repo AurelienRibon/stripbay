@@ -167,12 +167,12 @@ Stripbay runs agents on your code: you should know what it touches.
 
 An app can be set to merge by hand: Stripbay then merges nothing, and waits for you to do it on GitHub.
 
-| It talks to       | For                                                          | How                                                    |
-| ----------------- | ------------------------------------------------------------ | ------------------------------------------------------ |
-| Claude            | The agents, the chat, rewriting tickets, explaining commands | The `claude` command, on your own login. No API key    |
-| GitHub            | Pull requests, and its own updates once a day                | Your `gh`, and the releases of this repository         |
-| Mistral or OpenAI | Dictation, only if you add a key                             | The recording goes to the one you chose, with your key |
-| The author        | Nothing                                                      | No account, no telemetry                               |
+| It talks to       | For                                                                                     | How                                                    |
+| ----------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Claude            | The agents, the chat, rewriting tickets, explaining commands, concluding closed tickets | The `claude` command, on your own login. No API key    |
+| GitHub            | Pull requests, and its own updates once a day                                           | Your `gh`, and the releases of this repository         |
+| Mistral or OpenAI | Dictation, only if you add a key                                                        | The recording goes to the one you chose, with your key |
+| The author        | Nothing                                                                                 | No account, no telemetry                               |
 
 ## Good to know
 

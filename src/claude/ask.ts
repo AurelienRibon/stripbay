@@ -2,15 +2,16 @@ import { homedir } from 'node:os';
 import { z } from 'zod';
 import { parseRecord } from '../core/conversation';
 import { StripbayError } from '../core/errors';
+import type { AgentEffort } from '../core/types';
 import { claudeBinary, claudeEnv } from './binary';
 
-// Stripbay's own short calls to Claude (the ticket rewrite, the branch names, the explanations of refused calls) go
-// through Claude Code, on the owner's Claude login like his agents: no API key. Each is a print session that answers
+// Stripbay's own short calls to Claude (the helpers: the ticket rewrite, the branch names, the explanations of
+// refused calls, the conclusions of closed tickets) go through Claude Code, on the owner's Claude login like his agents: no API key. Each is a print session that answers
 // once, in the shape of `answer`, and is not kept. It loads none of the owner's settings, CLAUDE.md, skills, hooks
 // or MCP servers, and has no tool: only the system prompt given speaks to the model.
 export interface ClaudeQuestion<T> {
   model: string;
-  effort: 'low' | 'medium';
+  effort: AgentEffort;
   system: string;
   content: QuestionBlock[];
   answer: z.ZodType<T>;

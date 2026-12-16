@@ -1,19 +1,19 @@
 import { z } from 'zod';
 import { askClaude, type QuestionBlock } from '../claude/ask';
+import { helperSetup } from '../core/helpers';
 import type { DraftImage, TicketDraft, TicketRewriter } from '../core/rewrite';
 import { PRIORITIES, TICKET_TYPES } from '../core/types';
 
-const MODEL = 'claude-sonnet-5-5';
 const TIMEOUT_MS = 30_000;
 
-// Rewrites new tickets with Claude Sonnet, which also tells their type and priority, on the owner's Claude login.
-// A ticket with nothing to read stays as typed: files alone, none of them an image the model reads.
-export function claudeRewriter(): TicketRewriter {
+// Rewrites new tickets with the model set for it in Settings, Claude Sonnet until then, which also tells their
+// type and priority, on the owner's Claude login. A ticket with nothing to read stays as typed: files alone, none
+// of them an image the model reads.
+export function claudeRewriter(home: string): TicketRewriter {
   return async (draft) => {
     if (!draft.text && !draft.images.length) return null;
     return askClaude({
-      model: MODEL,
-      effort: 'low',
+      ...helperSetup(home, 'rewrite'),
       system: SYSTEM,
       content: [...draft.images.map(imageBlock), { type: 'text', text: describe(draft) }],
       answer: Rewrite,
