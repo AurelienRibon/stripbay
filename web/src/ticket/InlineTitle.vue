@@ -57,7 +57,7 @@ function cancel(): void {
     @blur="commit"
   />
   <h1 v-else class="title" tabindex="0" v-tooltip="EDIT_TIP" @click="edit" @keydown.enter.prevent="edit">
-    <span :class="['text', { flies: !still }]">{{ injectNonBreakingSpaces(title) }}</span>
+    <span class="text" :data-page-title="still ? undefined : ''">{{ injectNonBreakingSpaces(title) }}</span>
   </h1>
 </template>
 
@@ -86,11 +86,6 @@ h1.title:hover {
    From one ticket to another it goes with the page: two titles morphed into each other read as both at once. */
 .text {
   display: inline-block;
-}
-
-:root[data-page-transition='open'] .flies,
-:root[data-page-transition='close'] .flies {
-  view-transition-name: ticket-title;
 }
 
 .editing {
