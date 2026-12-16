@@ -199,8 +199,8 @@ its buttons, it keeps its icon only.
 | ----------------------------------------------------------- | ------------------------------------------------------ |
 | Reads the whole conversation, then your question            | Not woken up, not interrupted in the middle of a turn  |
 | Reads the side questions asked before it: a follow-up works | Its transcript does not change, its claim says nothing |
-| Has no tool: it reads, runs and changes nothing             | The ticket keeps its status: a review goes on          |
-| Answers in one request: no subagent, no model to advise it  | Its hooks, plugins, skills and MCP servers do not run  |
+| Runs no tool: each call is refused before it starts         | The ticket keeps its status: a review goes on          |
+| Starts no subagent, and no other model advises it           | Its hooks, plugins, skills and MCP servers do not run  |
 | Thinks with the model of the session, at medium effort      | Nothing of the copy is kept, nor listed as running     |
 | Takes no message from the other sessions of the machine     | Its files and its git index are not touched            |
 
@@ -208,9 +208,11 @@ The question and its answer stay in the timeline, the answer in the frame of a c
 is. A long one is folded to its first lines once read, and unfolds from the button under them. What the conversation
 does not tell, the copy says so rather than look for it. `stripbay show` prints them as an exchange no session was
 told of: an agent that takes the ticket later reads what was said. A question that got no answer says why (the
-conversation is gone, Claude Code is logged out) and is asked again from there. The first one on a ticket has the model read the whole conversation again, those that follow soon after read
-it from the cache. Not offered while no session worked on the ticket, in the sheet of the Overview, where no answer
-would show, nor with a file attached.
+conversation is gone, Claude Code is logged out) and is asked again from there. The copy sends the model what the
+session sends, so it reads the conversation from the cache the session keeps for an hour after its last turn: a tenth
+of the price of reading it again, and an answer in a few seconds. Past that hour the conversation is read whole, once.
+Not offered while no session worked on the ticket, in the sheet of the Overview, where no answer would show, nor with
+a file attached.
 
 The agent starts with all it needs, so its first turn is already work:
 

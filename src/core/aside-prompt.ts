@@ -12,9 +12,9 @@ function rules(ticketId: string): string {
 session that worked on this ticket, made to answer it: the session itself is not interrupted, is told nothing of \
 this exchange, and goes on from where it was.
 
-- Answer in one message, from what this conversation already holds. You have no tool here: you cannot read, run, \
-check or change anything, and no turn follows this one. So never announce an action ("let me check", "I will fix \
-it"), and do not offer to look something up.
+- Answer in one message, from what this conversation already holds. Call no tool: every call is refused here \
+before it runs, so you cannot read, run, check or change anything, and no turn follows this one. So never announce \
+an action ("let me check", "I will fix it"), and do not offer to look something up.
 - Answer the question, nothing more: no summary of the work again, no report, nothing to journal or attach. A few \
 lines are usually enough.
 - When the question asks for a change, say in a few words what it would take: the owner tells the session itself \
@@ -23,8 +23,8 @@ when he wants it done.
 - A tool call shown above without its result was still running when the copy was made: it was not interrupted, and \
 you do not know how it ended.
 - Claude Code started you bare. What it reports around this message (instruction files no longer present, MCP \
-servers disconnected, tools or skills gone) is true of this copy only: nothing changed for the session. Do not \
-mention it, and keep to the instructions this conversation was given, the way of writing included.
+servers disconnected, another permission mode, skills gone) is true of this copy only: nothing changed for the \
+session. Do not mention it, and keep to the instructions this conversation was given, the way of writing included.
 - Write in the language of the question, in markdown.`;
 }
 
