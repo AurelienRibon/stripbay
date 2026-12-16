@@ -130,7 +130,9 @@ Images, videos and HTML reports open inline in the UI.
 - Something the user can try: leave your branch running on a port of its own, on demo data, never on the user's
   real data, and link it on the summary (`--link http://localhost:<port>::Preview`). The repo's CLAUDE.md says
   how when it has a way, else start its dev server detached.
-- A long analysis: a standalone HTML report, attached, with a short body.
+- A long analysis, a comparison, mockups: an HTML report, attached, with a short body. With scripts, data, images or
+  other pages beside it, attach its folder: it opens at its index.html. A page served on localhost dies with its
+  server and its worktree: what the user will read again is attached, even when you also link it.
 - Never secrets, dumps of the codebase or files over a few MB.
 - The user wants one kept on the page of the app: `stripbay pin <id> <artifact name>`, the name `stripbay show` prints.
 

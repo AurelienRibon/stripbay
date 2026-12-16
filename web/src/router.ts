@@ -31,7 +31,7 @@ export const router = createRouter({
   // Back to a list, its scroll waits for its rows: the page is too short to scroll into before. An event named in
   // the address (/t/BAY-160#e2838) comes into view once its ticket shows, gliding there from the same ticket.
   // The router asks again on a link to the address already open: the event comes back into view. A page transition
-  // makes the scroll itself, as it captures the new page.
+  // makes the scroll itself, as the new page comes in.
   scrollBehavior: async (to, from, saved) => {
     if (saved || eventOfHash(to.hash) !== null) await pageReady();
     landScroll(() => placePage(to, from, saved));

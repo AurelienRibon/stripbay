@@ -24,8 +24,8 @@ import SystemLine from './SystemLine.vue';
 // `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them. The
 // receipt turns from on its way to reached in place, and leaves at once when newer words take it: kept for the frame
 // of a leave, a second receipt would push what is below down and back up.
-// A side question of the owner carries its answer (AsideExchange), and names the session whose copy gives it
-// (`asked`, absent once the ticket lost that session).
+// A side question of the owner carries its answer (AsideExchange), framed as a comment of the agent is, and names
+// the session whose copy gives it (`asked`, absent once the ticket lost that session).
 // The default slot closes the entry's content: the review actions under the summary being reviewed, the answer
 // box under the question waiting for one, the reply to a request.
 const props = defineProps<{ event: TicketEvent; awaited?: boolean; delivery?: Delivery; asked?: TicketSession }>();
@@ -159,14 +159,15 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
 }
 
 /* One width for the whole entry, title, body and artifacts alike: the measure for a step, the frame around it for a
-   comment, the column for the question and the summary. */
+   comment or the answer to a side question, the column for the question and the summary. */
 .content {
   min-width: 0;
   max-width: var(--measure);
   padding-top: 3px;
 }
 
-.kind-comment .content {
+.kind-comment .content,
+.kind-aside .content {
   max-width: var(--frame-width);
 }
 

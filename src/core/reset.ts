@@ -27,7 +27,7 @@ export function resetTicket(store: Store, ref: string, live: LiveMap, removed: s
     insertEvent(store, ticket.id, { kind: 'system', title: RESET, body: removedLine(removed) }, USER, at);
     return files;
   });
-  for (const file of files) rmSync(file, { force: true });
+  for (const file of files) rmSync(file, { recursive: true, force: true });
   return getTicketDetail(store, ticket.id, live);
 }
 

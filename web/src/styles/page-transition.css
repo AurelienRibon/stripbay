@@ -1,30 +1,7 @@
-/* Page transitions between a list and a ticket, played by composables/pageTransition.ts: the page fades
-   through to the next one, which rises in when it is a ticket; the title flies between its row and the top
-   of the ticket. The sidebar stays put. */
+/* Page transitions between a list and a ticket, played by composables/pageTransition.ts. */
 
-/* Clicks reach the new page while it settles. */
-::view-transition {
-  pointer-events: none;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  mix-blend-mode: normal;
-}
-
-/* The sidebar shows as it is live, its strip playing its own motion: the picture of the old one would show under it,
-   past the edge of the bay. */
-::view-transition-old(sidebar) {
-  display: none;
-}
-
-::view-transition-new(sidebar) {
-  animation: none;
-}
-
-/* A ticket coming in shows its pictures once it has landed, fading in: WebKit decodes every picture it draws to
-   capture the page, before the first frame, and a ticket full of screenshots would lose its motion to that. A
-   picture at no opacity is not drawn. */
+/* A ticket coming in shows its pictures once it has landed, fading in: decoded on its way, they would hold up its
+   motion. A picture at no opacity is not drawn. */
 :root[data-ticket-arriving] main img {
   opacity: 0;
 }
@@ -33,66 +10,22 @@ main img {
   transition: opacity 200ms ease-out;
 }
 
-::view-transition-group(ticket-title) {
-  animation-duration: 300ms;
-  animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); /* the ticket list's own (app/motion.ts) */
-  transform-origin: 0 0; /* scaled from its corner (pageTransition.ts) */
+/* The title in flight (composables/titleFlight.ts): copies of the title it was and of the one it becomes, crossfading
+   into one another as one. */
+.title-flight {
+  position: fixed;
+  z-index: 8; /* under the chat dock and the toasts */
+  isolation: isolate;
+  transform-origin: 0 0;
+  pointer-events: none;
 }
 
-/* A title on one page only (its ticket was not in sight in the list) moves with that page: alone on its layer, it
-   would show before its page did, over the one leaving. */
-:root[data-page-transition='open']::view-transition-old(root),
-:root[data-page-transition='open']::view-transition-old(ticket-title):only-child {
-  animation: page-fade-out 90ms linear both;
-}
-
-:root[data-page-transition='open']::view-transition-new(root),
-:root[data-page-transition='open']::view-transition-new(ticket-title):only-child {
-  animation: page-rise-in 280ms var(--ease-out) 120ms both;
-}
-
-:root[data-page-transition='close']::view-transition-old(root),
-:root[data-page-transition='close']::view-transition-old(ticket-title):only-child {
-  animation: page-sink-out 120ms ease-in both;
-}
-
-:root[data-page-transition='close']::view-transition-new(root),
-:root[data-page-transition='close']::view-transition-new(ticket-title):only-child {
-  animation: page-fade-in 240ms ease-out 100ms both;
-}
-
-:root[data-page-transition='switch']::view-transition-old(root),
-:root[data-page-transition='switch']::view-transition-old(ticket-title):only-child {
-  animation: page-fade-out 90ms linear both;
-}
-
-:root[data-page-transition='switch']::view-transition-new(root),
-:root[data-page-transition='switch']::view-transition-new(ticket-title):only-child {
-  animation: page-fade-in 220ms ease-out 70ms both;
-}
-
-@keyframes page-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes page-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes page-rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
-
-@keyframes page-sink-out {
-  to {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+.title-flight > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  margin: 0;
+  transform-origin: 0 0;
+  mix-blend-mode: plus-lighter;
 }

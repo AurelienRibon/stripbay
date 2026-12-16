@@ -2,7 +2,7 @@ import type { BunRequest } from 'bun';
 import { getApp } from '../core/apps';
 import { revealPin } from '../core/finder';
 import { appPins, pinArtifact, pinsDir, renamePin, unpin } from '../core/pins';
-import { storedFile } from './files';
+import { storedFile, storedPath } from './files';
 import { guarded, json, numericId, type ServerContext } from './http';
 import { parsePinTitle } from './input';
 import { inside } from './web-ui';
@@ -10,18 +10,17 @@ import { inside } from './web-ui';
 type AppPinsRequest = BunRequest<'/api/apps/:key/pins'>;
 type ArtifactPinRequest = BunRequest<'/api/artifacts/:id/pin'>;
 type PinRequest = BunRequest<'/api/pins/:id'>;
-type PinFileRequest = BunRequest<'/pins/:app/:file'>;
+type PinFileRequest = BunRequest<'/pins/:app/*'>;
 type PinRevealRequest = BunRequest<'/api/pins/:id/reveal'>;
 
 // The artifacts the owner keeps on the page of an app (core/pins.ts), and their copies, served like artifacts.
 export function pinRoutes(ctx: ServerContext) {
   const { store } = ctx;
   const servePin = guarded(ctx, async (req: PinFileRequest) => {
-    const { app, file } = req.params;
-    if (!/^[a-z0-9][a-z0-9_-]*$/.test(app) || !/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(file)) {
-      return json({ error: 'Not found' }, 404);
-    }
-    return storedFile(req, inside(pinsDir(store.home, app), file));
+    const { app } = req.params;
+    const file = storedPath(req, /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
+    if (!/^[a-z0-9][a-z0-9_-]*$/.test(app) || file === null) return json({ error: 'Not found' }, 404);
+    return storedFile(req, inside(pinsDir(store.home, app), file), file.includes('/'));
   });
   return {
     '/api/apps/:key/pins': {
@@ -50,6 +49,6 @@ export function pinRoutes(ctx: ServerContext) {
         { writes: false },
       ),
     },
-    '/pins/:app/:file': { GET: servePin, HEAD: servePin },
+    '/pins/:app/*': { GET: servePin, HEAD: servePin },
   };
 }

@@ -26,7 +26,7 @@ export function deleteAgent(store: Store, ref: string, sessionId: string, live: 
     insertEvent(store, ticket.id, { kind: 'system', title: `Agent deleted: ${name}` }, USER, at);
     return files;
   });
-  for (const file of files) rmSync(file, { force: true });
+  for (const file of files) rmSync(file, { recursive: true, force: true });
   return getTicket(store, ticket.id);
 }
 
