@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stripbay: run a dozen Claude Code agents, read only what needs you</title>
+    <meta
+      name="description"
+      content="A free, open source Mac app. Each task is a ticket, and each agent reports on its ticket, not in a terminal."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Stripbay" />
+    <meta
+      property="og:description"
+      content="Run a dozen Claude Code agents at once. Read only what needs you. A free, open source Mac app."
+    />
+    <meta property="og:image" content="https://aurelienribon.github.io/stripbay/images/tickets.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon.svg" />
+    <link
+      rel="preload"
+      href="fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <nav class="rail" aria-label="On this page">
+      <a class="brand" href="#top">
+        <img src="favicon.svg" alt="" width="28" height="28" />
+        <span>Stripbay</span>
+      </a>
+      <div class="stops">
+        <span class="tab" aria-hidden="true"></span>
+        <a href="#why">Why</a>
+        <p class="group">A tour</p>
+        <a href="#journal">The journal</a>
+        <a href="#requests">Risky commands</a>
+        <a href="#questions">Questions</a>
+        <a href="#review">Review and merge</a>
+        <a href="#launch">Launching an agent</a>
+        <a href="#agents">Every agent</a>
+        <p class="group">Under the hood</p>
+        <a href="#how">How it works</a>
+        <a href="#mac">On your Mac</a>
+        <a href="#start">Get started</a>
+      </div>
+      <div class="rail-foot">
+        <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest">Download for Mac</a>
+        <a class="quiet" href="https://github.com/AurelienRibon/stripbay">Source on GitHub</a>
+      </div>
+    </nav>
+
+    <main id="top">
+      <header class="hero">
+        <div class="pitch">
+          <h1>Run a dozen Claude Code agents at once. Read only what needs you.</h1>
+          <p class="lede">
+            A free, open source Mac app. Each task is a ticket, and each agent reports on its ticket, not in a terminal.
+          </p>
+          <p class="actions">
+            <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest"
+              >Download for Mac</a
+            >
+            <a class="button" href="https://github.com/AurelienRibon/stripbay">Source on GitHub</a>
+          </p>
+          <p class="fine">macOS 13.3 or later, Apple Silicon. Signed and notarized. No account, no telemetry.</p>
+        </div>
+        <div class="shot">
+          <img
+            src="images/tickets.png"
+            width="1280"
+            height="800"
+            alt="The page of an app in Stripbay: its tickets by status. One is ready for review with its Approve button, one waits for an answer, and two have an agent at work, one of them with a request."
+          />
+        </div>
+      </header>
+
+      <section id="why" class="why">
+        <div class="say">
+          <h2>Starting ten agents is the easy part. Keeping up with them wears you out.</h2>
+          <p>
+            Each agent lives in its own terminal, behind pages of tool calls, diffs and logs. One stops to ask you
+            something, and you scroll up to find what you asked for, what it tried, why it is stuck.
+          </p>
+          <p>
+            In Stripbay every task is a ticket, and each agent keeps a short journal on it: what it found, the problems
+            it hit, what it decided, what it needs from you. That is what you read. The terminal stays one click away.
+          </p>
+        </div>
+        <div class="versus">
+          <figure class="scrollback">
+            <pre aria-label="The scrollback of an agent in a terminal">
+<b>●</b> Bash(adb logcat -d | grep -i NoSuchMethod)
+  └ E AndroidRuntime: java.lang.NoSuchMethodError
+    No virtual method setExactAndAllowWhileIdle
+    <i>… +212 lines (ctrl+o to expand)</i>
+<b>●</b> Read(node_modules/expo-notifications/android/…)
+  └ Read 418 lines
+<b>●</b> Search(pattern: "setExactAndAllowWhileIdle")
+  └ Found 7 files
+<b>●</b> Bash(npx expo install expo-notifications@0.31)
+  └ › Installing 1 SDK 54 compatible native module
+    <i>… +38 lines (ctrl+o to expand)</i>
+<b>●</b> Update(app.json)
+  └ Updated app.json with 3 additions and 1 removal
+<b>●</b> Bash(cd android &amp;&amp; ./gradlew assembleDebug)
+  └ &gt; Task :app:compileDebugKotlin
+    <i>… +1204 lines (ctrl+o to expand)</i></pre>
+            <figcaption>A terminal per agent: one of ten, and you scroll.</figcaption>
+          </figure>
+          <figure class="journal">
+            <ol>
+              <li class="progress"><b>Progress</b>Crash reproduced on a Pixel 8 emulator running Android 15</li>
+              <li class="problem"><b>Problem</b>expo-notifications 0.29 calls an API removed in Android 15</li>
+              <li class="progress"><b>Progress</b>Moved to expo-notifications 0.31, testing the permission flow</li>
+              <li class="request">
+                <b>Request</b>Starts an Android preview build on EAS, publishes the update and tells QA
+              </li>
+            </ol>
+            <figcaption>A journal per ticket: the same afternoon, in four lines.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="journal" class="stop">
+        <div class="say">
+          <h2>The journal, not the scrollback</h2>
+          <p>
+            As they work, agents write a short timeline on their ticket: progress, problems, solutions, decisions.
+            Screenshots, GIFs and reports sit on the step they prove.
+          </p>
+          <p>An afternoon of work reads in a minute, and a month later you still know why it was done that way.</p>
+        </div>
+        <img
+          src="images/timeline.png"
+          width="652"
+          height="1098"
+          loading="lazy"
+          alt="The timeline of a ticket: progress, a decision, a problem and its solution, a first draft with its screenshot, then a question of the agent and the answer it got."
+        />
+      </section>
+
+      <section id="requests" class="stop">
+        <div class="say">
+          <h2>Risky commands, in plain words</h2>
+          <p>
+            Agents run in Claude Code's auto mode, which blocks the commands it finds risky. When an agent gets one
+            refused, it does not die in a terminal nobody watches.
+          </p>
+          <p>
+            The command comes to its ticket in plain words: what it does, why the agent wants it, what it risks. Allow
+            that exact call, or refuse it and the agent goes on without it.
+          </p>
+        </div>
+        <img
+          src="images/request.png"
+          width="652"
+          height="1008"
+          loading="lazy"
+          alt="The timeline of a ticket: a problem, a step forward, a comment of the owner, then on a yellow ground the request of the agent to run three commands, each one explained, with its risk and the Refuse and Allow buttons."
+        />
+      </section>
+
+      <section id="questions" class="stop">
+        <div class="say">
+          <h2>A question comes with its context</h2>
+          <p>
+            When an agent needs a decision, it asks on its ticket and waits. You get the question with the last steps of
+            its journal, so you know what it was in the middle of.
+          </p>
+          <p>Answer in a sentence: the agent gets your words and picks up where it stopped.</p>
+        </div>
+        <img
+          src="images/answer.gif"
+          width="988"
+          height="720"
+          loading="lazy"
+          alt="A question is picked in the list of what needs you, its sheet shows the last steps of the agent, an answer is typed and sent, and the question leaves the list."
+        />
+      </section>
+
+      <section id="review" class="stop">
+        <div class="say">
+          <h2>Review with proof, merge in one click</h2>
+          <p>
+            Finished work comes back as a summary: what changed, how it was verified, what is left or risky. With the
+            evidence, the pull requests, their CI and their reviews.
+          </p>
+          <p>
+            Approve, and Stripbay merges once the CI is green, then removes the worktree and its branches. Write a
+            comment instead, and the agent carries on with it.
+          </p>
+        </div>
+        <img
+          src="images/review.png"
+          width="988"
+          height="1203"
+          loading="lazy"
+          alt="A ticket ready for review: the summary of the agent, two screenshots, two pull requests with CI passing, and the Approve and merge button."
+        />
+      </section>
+
+      <section id="launch" class="stop">
+        <div class="say">
+          <h2>From a few words to an agent at work</h2>
+          <p>Type a ticket the way you would say it, or dictate it. Pick a model, press Enter.</p>
+          <p>
+            Stripbay turns your words into a title and a description, and starts a Claude Code agent in the background,
+            in a git worktree and on a branch of its own. Ten of them work side by side without touching each other's
+            files.
+          </p>
+        </div>
+        <img
+          src="images/launch.gif"
+          width="824"
+          height="800"
+          loading="lazy"
+          alt="A ticket is typed in the bar of an app, an agent is picked, and the ticket lands in Doing with its agent at work."
+        />
+      </section>
+
+      <section id="agents" class="stop">
+        <div class="say">
+          <h2>Every agent on your Mac</h2>
+          <p>
+            The Agents page lists every Claude Code session on your Mac, the ones you started in a terminal too. For
+            each: its state, its ticket and last step, its model, context size and branch.
+          </p>
+          <p>The ones that need you come first.</p>
+          <ul class="also">
+            <li><b>Notifications</b> when an agent asks or hands its work over, and a count on the Dock icon.</li>
+            <li><b>A chat</b> for what is not worth a ticket.</li>
+            <li><b>Tickets that start at a set time</b>, for the check that only makes sense tomorrow morning.</li>
+            <li><b>Instructions per app</b>: what its agents must know, and what they may do without asking.</li>
+          </ul>
+        </div>
+        <img
+          src="images/agents.png"
+          width="988"
+          height="766"
+          loading="lazy"
+          alt="The Agents page: three agents that need attention, then five at work, each with its model, its ticket, its last step and its branch."
+        />
+      </section>
+
+      <section id="how" class="stop">
+        <div class="say">
+          <h2>Two halves over one local database</h2>
+          <p>
+            For you, a Mac app. For agents, a <code>stripbay</code> command and a skill that teaches Claude Code how to
+            use it: take a ticket, journal the steps that matter, ask when stuck, hand the work over with a pull
+            request.
+          </p>
+          <p>
+            The ticket is the unit of work, not the session. It keeps its sessions, its journal, its evidence and its
+            pull requests together, however many agents worked on it.
+          </p>
+          <p>Stripbay is built with Stripbay: the pull requests of its repository come from agents on its tickets.</p>
+        </div>
+        <div
+          class="halves"
+          role="img"
+          aria-label="You use Stripbay.app, agents use the stripbay command, and both read and write one SQLite database in the .stripbay folder of your home."
+        >
+          <div class="half">
+            <b>You</b>
+            <span>Stripbay.app</span>
+            <small>menu bar icon, window</small>
+          </div>
+          <div class="half">
+            <b>Agents</b>
+            <span>the <code>stripbay</code> command</span>
+            <small>Claude Code and a skill</small>
+          </div>
+          <div class="store">
+            <code>~/.stripbay</code>
+            <small>one SQLite database, the attached files. No account, no cloud.</small>
+          </div>
+        </div>
+      </section>
+
+      <section id="mac" class="stop wide">
+        <div class="say">
+          <h2>What it does on your Mac</h2>
+          <p>Stripbay runs agents on your code: you should know what it touches.</p>
+          <ul class="also">
+            <li>It runs Claude Code and nothing else. Agents count against your own Claude plan.</li>
+            <li>It is made for one person on one Mac: no team, no sync.</li>
+            <li>
+              Agents work unattended, in Claude Code's auto mode. Stripbay shows what they do. It is not a sandbox.
+            </li>
+          </ul>
+        </div>
+        <div class="tables">
+          <table>
+            <thead>
+              <tr>
+                <th>Where</th>
+                <th>What</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>~/.stripbay</code></td>
+                <td>The database, the attached files, a backup a day, your settings</td>
+              </tr>
+              <tr>
+                <td><code>~/.claude/skills/stripbay</code></td>
+                <td>The skill agents read to work with Stripbay</td>
+              </tr>
+              <tr>
+                <td>Your repositories</td>
+                <td>One worktree per ticket, on a branch of its own</td>
+              </tr>
+              <tr>
+                <td>GitHub, with your <code>gh</code></td>
+                <td>Branches pushed, pull requests opened, squash-merged when you approve</td>
+              </tr>
+              <tr>
+                <td>The network</td>
+                <td>Its server listens on <code>127.0.0.1</code> only</td>
+              </tr>
+            </tbody>
+          </table>
+          <table>
+            <thead>
+              <tr>
+                <th>It talks to</th>
+                <th>For</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Claude</td>
+                <td>The agents and the chat, with the <code>claude</code> command on your own login. No API key</td>
+              </tr>
+              <tr>
+                <td>GitHub</td>
+                <td>Pull requests, and its own updates once a day</td>
+              </tr>
+              <tr>
+                <td>Mistral or OpenAI</td>
+                <td>Dictation, only if you add a key</td>
+              </tr>
+              <tr>
+                <td>The author</td>
+                <td>Nothing</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="start" class="start">
+        <h2>Get started</h2>
+        <ol>
+          <li>
+            <b>Download</b> the disk image of the latest release and drag Stripbay to Applications. It updates itself,
+            and asks first.
+          </li>
+          <li>
+            <b>Open it.</b> The welcome page checks your Mac and gives the command for anything missing: git, Claude
+            Code, the GitHub CLI.
+          </li>
+          <li><b>Create an app</b>: a project you work on, with the folder of its code.</li>
+          <li><b>Hand it a ticket</b>: type it, pick a model, press Enter.</li>
+        </ol>
+        <p class="actions">
+          <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest"
+            >Download for Mac</a
+          >
+          <a class="button" href="https://github.com/AurelienRibon/stripbay#documentation">Read the documentation</a>
+        </p>
+      </section>
+
+      <footer>
+        <p>
+          Free software under the
+          <a href="https://github.com/AurelienRibon/stripbay/blob/main/LICENSE">AGPL-3.0-or-later</a>, by Aurelien
+          Ribon. The name comes from air traffic control: a strip bay is the rack where a controller keeps one paper
+          strip per aircraft.
+        </p>
+        <p>
+          Stripbay is an independent project, not affiliated with Anthropic. Claude and Claude Code are trademarks of
+          Anthropic.
+        </p>
+      </footer>
+    </main>
+    <script src="site.js"></script>
+  </body>
+</html>

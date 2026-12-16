@@ -46,17 +46,15 @@ async function tickets(demo: string): Promise<void> {
   });
 }
 
-// A command auto mode refused, explained before you allow it: the sheet of the strip at the top of the rack, in
-// hand by itself, down to its buttons.
+// A command auto mode refused, explained before you allow it, where it happens: in the timeline of its ticket,
+// after the steps that led to it, down to its buttons.
 async function request(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1440, height: 2000 }, async (studio) => {
-    await visit(studio, '/', { scale: 2 });
-    const reply = await boxOf(studio, '[data-strip-sheet] .composer');
-    await still(
-      studio,
-      file('request.png'),
-      upTo(await boxOf(studio, '[data-strip-sheet]', MARGIN), bottom(reply) + MARGIN),
-    );
+  await inStudio(demo, { width: 1280, height: 3400 }, async (studio) => {
+    await visit(studio, '/t/STORM-6', { scale: 2 });
+    const timeline = await boxOf(studio, 'section.timeline', MARGIN);
+    const problem = await boxOf(studio, { css: '.timeline .entry', text: 'calls an API removed' }, MARGIN);
+    const asked = await boxOf(studio, '.timeline .entry.framed .content', MARGIN);
+    await still(studio, file('request.png'), upTo({ ...timeline, y: problem.y }, bottom(asked)));
   });
 }
 

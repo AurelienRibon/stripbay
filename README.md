@@ -83,7 +83,7 @@ one refused, it does not die in a terminal nobody watches. It comes to your list
 agent wants it, what it risks. Allow that exact call, or refuse it and the agent goes on without it.
 
 <p align="center">
-  <img src="docs/images/request.png" width="700" alt="A request of an agent: why it wants to run three commands, what they risk, each command explained, and the Refuse and Allow buttons.">
+  <img src="docs/images/request.png" width="600" alt="The timeline of a ticket: a problem, a step forward, a comment of the owner, then on a yellow ground the request of the agent to run three commands, each one explained, with its risk and the Refuse and Allow buttons.">
 </p>
 
 ### From a few words to an agent at work
