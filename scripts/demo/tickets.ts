@@ -1548,7 +1548,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
         kind: 'solution',
         by: 'bay-cla',
         title: 'GitHub policy created: pull_request_target allowed for cla.yml only',
-        body: 'A repo policy, "Allow pull_request_target for the CLA bot" (id 28722, active), limited to `.github/workflows/cla.yml`, that allows only `pull_request_target` and `issue_comment`. Reversible with a `DELETE` on the policy. The comment at the top of `cla.yml` mentions it, for a fork that keeps the workflow.',
+        body: 'A repo policy, "Allow pull_request_target for the CLA bot", limited to `.github/workflows/cla.yml`, that allows only `pull_request_target` and `issue_comment`. Reversible with a `DELETE` on the policy. The comment at the top of `cla.yml` mentions it, for a fork that keeps the workflow.',
       },
       comment('By the way, if the PR comes from me (the repo owner), we should not run a workflow, right?'),
       { do: 'pr', url: 'https://github.com/aurelienribon/stripbay/pull/279', by: 'bay-cla' },

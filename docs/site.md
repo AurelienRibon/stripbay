@@ -14,10 +14,9 @@ site/
 └── images ─▶ ../docs/images
 ```
 
-- Its images are the README's: `bun scripts/readme-media.ts` captures both again. Links between the files stay
-  relative, so the site works under another domain as it is.
-- After a change to `card.html` or to the capture it shows, capture the card again:
-  `stripbay shot site/card.html docs/images/card.png --size 1200x630`.
+- Its images are the README's: `bun scripts/readme-media.ts` captures them all again, the card included
+  (`bun scripts/readme-media.ts card` after a change to `card.html` alone). Links between the files stay relative, so
+  the site works under another domain as it is.
 
 To look at it locally, serve `site/` with any static server:
 
