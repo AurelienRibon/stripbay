@@ -229,8 +229,10 @@ function empty(): void {
   padding: 4px 8px;
 }
 
-/* Buttons that find no room on the line go to the next one, on their side of the box. */
+/* Buttons that find no room on the line go to the next one, on their side of the box. A button may ask how wide
+   the bar is, to take less of it. */
 .bar {
+  container: composer-bar / inline-size;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;

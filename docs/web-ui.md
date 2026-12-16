@@ -186,7 +186,9 @@ approved ticket too, days later. Cancel and close wakes nobody.
 
 Ask on the side, next to those buttons on the page of a ticket, asks what you wrote as a side question, as `/btw`
 does in Claude Code: a copy of the session that worked on the ticket last answers it once, from what its conversation
-holds, and the agent itself is told nothing. To ask about a summary without setting the work going again.
+holds, and the agent itself is told nothing. To ask about a summary without setting the work going again. The button
+waits there greyed until something is written, and its tooltip says what it does. In a review bar too narrow for all
+its buttons, it keeps its icon only.
 
 | The copy that answers                                       | The agent and its ticket                               |
 | ----------------------------------------------------------- | ------------------------------------------------------ |
