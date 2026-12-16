@@ -195,11 +195,6 @@ const SHOWN = 'active scheme-page';
   scrollbar-width: none;
 }
 
-/* Out of the page transitions: the page moves, not the sidebar. */
-:root[data-page-transition] .sidebar {
-  view-transition-name: sidebar;
-}
-
 .brand {
   display: flex;
   align-items: center;
