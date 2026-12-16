@@ -8,7 +8,7 @@
 | Agents   | `/agents`   | Every agent at a glance: its state, tickets, branch and last step |
 | App      | `/a/<key>`  | Pinned artifacts, tickets of one app by status, your last moves   |
 | Ticket   | `/t/<id>`   | Timeline with artifacts, pull requests, sessions, review action   |
-| Settings | `/settings` | Agents, terminal, voice dictation model and keys                  |
+| Settings | `/settings` | Agents, helper models, terminal, voice dictation model and keys   |
 
 The Overview is a strip board. Every ticket that moves, in every app, is a strip of one rack, under three
 designators: Needs you (the agents' questions and requests, work to review, approved pull requests that could not be
@@ -73,7 +73,8 @@ created at once, then Claude Sonnet turns them into a short title and a descript
 was typed stays in the timeline. Type and priority start on Auto: the same pass picks them from the text (an idea
 goes to the backlog), unless one was chosen in the bar or changed meanwhile. It runs through Claude Code on your Claude
 login, as your agents do, with no API key: a one-off `claude -p` that loads none of your settings, skills or hooks,
-takes no message from your other sessions, asks no advisor model, and is not kept. When it fails, tickets stay as typed, as features of normal priority. The bar grows with the text: Enter
+takes no message from your other sessions, asks no advisor model, and is not kept. Its model and effort are yours to
+choose (Helper models, below). When it fails, tickets stay as typed, as features of normal priority. The bar grows with the text: Enter
 adds the ticket, Shift+Enter starts a new line (the first line is the title, the rest the description).
 Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the
 description editor and the comments. They are stored with the ticket's other artifacts, and `stripbay show` gives agents
@@ -151,6 +152,48 @@ to three lines, the rest on a button, and its conversation one click away. Those
 tell of the one before, and are left out. Its tool steps stay in the ticker. Under a request of the agent, which
 quotes what it was asked, the banner does not again. A ticket to do shows it once you sent it back with words, which
 wait there for an agent. No language model writes any of it.
+
+Stripbay asks a model four short questions by itself, beside your agents: its helpers. Settings has the model and
+the effort of each, under Helper models, to spend less of your Claude usage or to get better answers. What is
+recommended runs until you choose, and the menus mark it:
+
+| Helper              | What it does                                  | Recommended        |
+| ------------------- | --------------------------------------------- | ------------------ |
+| Ticket rewrite      | Turns the line you type into a ticket         | Sonnet 5.5, low    |
+| Conclusion          | Says what a closed ticket did and left to do  | Opus 5.5, medium   |
+| Command explanation | Explains a command an agent asks you to allow | Sonnet 5.5, medium |
+| Branch name         | Names the branch of a ticket, in English      | Haiku 5.5, low     |
+
+Any model your agents run on, at low, medium or high effort: more would cost much for a few lines, and outlast the
+time a helper is given. A choice holds from the next question on. The conclusion reads a whole timeline, where a
+smaller model misses a file or a deploy told once: it is the one to keep strong.
+
+A ticket closed as done says what it came to at its top, for the day you come back to check one thing: a
+conclusion in two lists, written by a model on your Claude login (Claude Opus, unless you set another).
+
+| It shows      | What it tells                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| What was done | What works now, what was produced (a report, a file, a build), what was deployed, sent or run for real |
+| Left to do    | What was asked and that nothing tells was done, a step left to you, a check nobody made. Often nothing |
+
+Only the final state: what was tried or replaced on the way is left out. The pull requests are not told again,
+they are listed beside.
+
+- The model reads the whole ticket, and what its agent wrote in its conversation once the ticket closed: an agent
+  often goes on then (it checks the merge, waits for a deploy, publishes a release) and tells it there only. A line
+  ends with the entry of the timeline that tells it, one click away.
+- It is written once the ticket is at rest: closed as done, its pull requests merged, and nothing new for a minute
+  on its timeline or from its agent. Only a ticket you close gets one: a hand-over for review, a question or a
+  cancelled ticket get none.
+- It is written again when something new is told of the ticket: an entry on its timeline, a pull request that
+  changes state, another close after a follow-up, more words of its agent in the twenty minutes that follow. The
+  one it had stays until the next comes. A status change, a tag or a side question change nothing.
+- Write again asks for another whenever you doubt the one you read. A ticket closed before Stripbay wrote
+  conclusions has none until you ask: Write its conclusion.
+- A ticket taken up again shows where its agent stands instead, and its conclusion comes back, written again, once
+  you close it.
+- One call to the model for each, a few seconds. A ticket closed with nothing written on it has none.
+  `stripbay show` prints the conclusion with the ticket, for the agent that takes it up again.
 
 While an agent is at work on a ticket, a ticker at the bottom of its timeline says what it does now: the step
 it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before

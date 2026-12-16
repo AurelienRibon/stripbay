@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { agentPresets } from '../src/core/agent-presets';
 import { getApp, updateApp } from '../src/core/apps';
 import { askAside, pendingAsides } from '../src/core/asides';
+import { askConclusion, conclusionsToWrite } from '../src/core/conclude';
 import { USER } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
 import { listJournal, recordJournal } from '../src/core/stripbay-journal';
@@ -23,11 +24,11 @@ import { prsToTidy } from '../src/core/tidy';
 import { listeningSince } from '../src/core/listeners';
 import { seenEventId, ticketSessions } from '../src/core/sessions';
 import { TAG_COLORS } from '../src/core/tag-rules';
-import { createTicket, deleteTicket, getTicket, getTicketDetail } from '../src/core/tickets';
+import { createTicket, deleteTicket, getTicket, getTicketDetail, updateTicket } from '../src/core/tickets';
 import { setWaiting } from '../src/core/waiting';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 34;
+const CURRENT_VERSION = 35;
 const OLD_PR = 'https://github.com/acme/storm/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -843,6 +844,41 @@ describe('schema upgrade', () => {
     const asked = askAside(store, 'STORM-1', { title: 'Why this fix?' });
     expect(asked.aside).toEqual({ sessionId: 'latest', answer: null, error: null, asking: true });
     expect(pendingAsides(store).map((aside) => aside.eventId)).toEqual([asked.id]);
+  });
+
+  test('upgrades a version 34 database, whose tickets closed so far get no conclusion by themselves', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v34.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 34');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 3, '2026-01-01T00:00:00Z')`);
+    for (const [seq, status, closedAt] of [
+      [1, 'done', '2026-01-01T00:00:00Z'],
+      [2, 'review', null],
+    ] as const) {
+      old.run(
+        `INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at, closed_at)
+         VALUES (?, 'storm', ?, 'bug', ?, 'normal', 'Fix', 'user', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', ?)`,
+        [`STORM-${seq}`, seq, status, closedAt],
+      );
+      old.run(
+        `INSERT INTO events (ticket_id, kind, title, author, created_at)
+         VALUES (?, 'summary', 'Fixed', 'agent', '2026-01-01T00:00:00Z')`,
+        [`STORM-${seq}`],
+      );
+    }
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(getTicketDetail(store, 'STORM-1', new Map()).conclusion).toBeNull();
+    expect(conclusionsToWrite(store, new Map())).toEqual([]);
+
+    updateTicket(store, 'STORM-2', { status: 'done' }, USER);
+    expect(getTicketDetail(store, 'STORM-2', new Map()).conclusion).toMatchObject({ content: null, pending: true });
+    expect(askConclusion(store, 'STORM-1')).toMatchObject({ content: null, pending: true });
+    expect(conclusionsToWrite(store, new Map()).map((due) => due.ticketId)).toEqual(['STORM-1']);
   });
 
   test.concurrent.each([1, 2, 3] as const)(

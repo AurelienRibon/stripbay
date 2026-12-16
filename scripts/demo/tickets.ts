@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type {
   AgentLaunch,
   CallExplanation,
+  ConclusionContent,
   EventKind,
   Priority,
   RequestVerdict,
@@ -11,7 +12,7 @@ import type {
 } from '../../src/core/types';
 import type { AssetName } from './assets';
 
-// The demo content: six apps, their agent sessions and 37 tickets told as a sequence of steps. The four done or in
+// The demo content: six apps, their agent sessions and 38 tickets told as a sequence of steps. The four done or in
 // review on Stripbay itself went through it for real, translated.
 
 export interface DemoApp {
@@ -59,6 +60,8 @@ export type Step =
   | { do: 'wait'; reason: string }
   // The owner asks the agent of the ticket a side question, and a copy of its session answered.
   | { do: 'aside'; question: string; answer: string }
+  // What a language model concluded of the ticket once closed. "{summary}" in it is the id of its last summary.
+  | { do: 'conclude'; content: ConclusionContent }
   | {
       do: 'log';
       kind: Exclude<EventKind, 'system' | 'aside'>;
@@ -235,6 +238,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     listening: true,
     says: 'The API reads the period from the query string, the page sends it in the body. Fixing the page, and adding the test that was missing.',
   },
+  'luck-dates': { name: 'luck-draw-dates', app: 'luck', branch: 'fix/draw-dates' },
   'luck-stats': {
     name: 'luck-stats',
     app: 'luck',
@@ -306,6 +310,7 @@ const claim = (by: string): Step => ({ do: 'claim', by });
 const status = (value: TicketStatus, note?: string): Step => ({ do: 'status', status: value, note });
 const comment = (title: string, body?: string): Step => ({ do: 'log', kind: 'comment', title, body });
 const wait = (reason: string): Step => ({ do: 'wait', reason });
+const conclude = (content: ConclusionContent): Step => ({ do: 'conclude', content });
 
 export const DEMO_TICKETS: DemoTicket[] = [
   {
@@ -551,6 +556,14 @@ export const DEMO_TICKETS: DemoTicket[] = [
         body: 'Tested on the 4 main screens. Bundle size: -6%.',
       },
       status('done'),
+      conclude({
+        done: [
+          'STORM runs on Expo SDK 54, with 3 native dependencies updated {summary}',
+          "Profile gradients drawn by Expo's `LinearGradient`, since `react-native-svg` 15 broke them",
+          'iOS and Android builds green, the 4 main screens tested on both, bundle 6% lighter {summary}',
+        ],
+        left: ['Nothing tells a build went to TestFlight or to the Play internal track: no real device ran it'],
+      }),
     ],
   },
   {
@@ -1095,6 +1108,34 @@ export const DEMO_TICKETS: DemoTicket[] = [
         by: 'brick-payments',
         title: 'The API reads the period from the query string, the page sends it in the body',
       },
+    ],
+  },
+  {
+    app: 'luck',
+    title: 'Draw dates shown one day early after midnight',
+    type: 'bug',
+    priority: 'normal',
+    tags: ['dates'],
+    body: 'Opened after midnight, the page of a draw shows the date of the day before.',
+    ageHours: 290,
+    lastMinutesAgo: 250 * 60,
+    steps: [
+      claim('luck-dates'),
+      {
+        do: 'log',
+        kind: 'problem',
+        by: 'luck-dates',
+        title: 'Draw dates are parsed as UTC, then shown in the time zone of the browser',
+      },
+      { do: 'log', kind: 'solution', by: 'luck-dates', title: 'Draw dates are plain dates, formatted without a zone' },
+      {
+        do: 'log',
+        kind: 'summary',
+        by: 'luck-dates',
+        title: 'Draw dates read the same at any hour, in any time zone',
+        body: 'Checked at 00:30 in Paris and in Honolulu. Deployed to production, the 2 400 draw pages regenerated.',
+      },
+      status('done'),
     ],
   },
   {

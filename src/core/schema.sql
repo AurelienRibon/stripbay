@@ -130,6 +130,20 @@ CREATE TABLE IF NOT EXISTS asides (
   asking     INTEGER NOT NULL DEFAULT 1 -- 1 while the answer is on its way
 );
 
+-- What the tickets closed as done came to, each written by a language model from the timeline and from what the
+-- agent said once the ticket closed, and again when something new is told of it (conclusions.ts). A ticket closed
+-- before Stripbay wrote them has no row until the owner asks for its conclusion.
+CREATE TABLE IF NOT EXISTS conclusions (
+  ticket_id  TEXT PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
+  content    TEXT,            -- JSON of what the model wrote (ConclusionContent), NULL until it did
+  error      TEXT,            -- why the last try wrote nothing, NULL otherwise
+  written_at TEXT,            -- when the last try ended
+  entry_id   INTEGER,         -- what that try read: the last entry of the timeline, 0 without one
+  deliveries TEXT,            -- when the ticket closed, and where its pull requests and its branch stood
+  said_until TEXT,            -- the last words of the agent in its conversation
+  asked      INTEGER NOT NULL DEFAULT 0 -- 1: the owner asked for it, it is written without waiting
+);
+
 CREATE TABLE IF NOT EXISTS sessions (
   ticket_id     TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
   session_id    TEXT NOT NULL,

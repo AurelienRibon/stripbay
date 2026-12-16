@@ -16,6 +16,8 @@ $STRIPBAY_HOME (default ~/.stripbay)
                                   `TRANSCRIBE_MODEL` for dictation,
                                   `CLI_AGENT_MODEL` and `CLI_AGENT_EFFORT` for the agents the CLI starts,
                                   `CHAT_AGENT_MODEL` and `CHAT_AGENT_EFFORT` for the chat,
+                                  `HELPER_<NAME>_MODEL` and `HELPER_<NAME>_EFFORT` for each helper (`REWRITE`,
+                                  `CONCLUSION`, `EXPLANATION`, `BRANCH`),
                                   `THEME`, `HIDE_PRIVATE`, `LAST_AGENT_MODEL` and `LAST_AGENT_EFFORT` for what
                                   the pages remember (the browser keeps none of it)
 ```

@@ -118,7 +118,8 @@ defineEmits<{ toggle: [] }>();
   color: var(--claude);
 }
 .source[data-source='rewrite'],
-.source[data-source='explain'] {
+.source[data-source='explain'],
+.source[data-source='conclude'] {
   color: var(--violet);
 }
 .source[data-source='notify'] {

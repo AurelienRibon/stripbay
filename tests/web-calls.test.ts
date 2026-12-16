@@ -112,6 +112,7 @@ function ticket(id: string, status: TicketStatus, updatedAt: string, events: Tic
     prs: [],
     threads: [],
     localMerge: null,
+    conclusion: null,
   };
 }
 

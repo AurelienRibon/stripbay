@@ -2,7 +2,8 @@
 
 The Journal page, between Agents and Settings, lists live what the server does on its own and the problems it meets:
 pull requests merged, closed or not read, checkouts pulled, each step of an update, agents launched, resumed or
-stopped, sessions cleaned up, notifications sent, tickets rewritten, backups, internal errors. A line unfolds into what
+stopped, sessions cleaned up, notifications sent, tickets rewritten, conclusions of closed tickets written, backups,
+internal errors. A line unfolds into what
 the tools said, with Copy output. Beside it, the loops the server runs and when each last ran.
 
 ```

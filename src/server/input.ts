@@ -2,6 +2,7 @@ import type { Attachment, BytesAttachment } from '../core/artifacts';
 import type { NewChatMessage } from '../core/chat';
 import type { AgentCaller } from '../core/context';
 import { StripbayError } from '../core/errors';
+import { HELPER_EFFORTS } from '../core/helper-rules';
 import type { NewEntry } from '../core/journal';
 import type { LaunchCall } from '../core/launch';
 import type { PeerWake } from '../core/resume';
@@ -109,6 +110,15 @@ export function parseAgentLaunch(body: unknown): AgentLaunch {
   return {
     model: parseEnum(text(fields, 'model'), AGENT_MODELS, 'model'),
     effort: parseEnum(text(fields, 'effort'), AGENT_EFFORTS, 'effort'),
+  };
+}
+
+// The model and the effort of a helper: among the efforts a short answer is offered.
+export function parseHelperSetup(body: unknown): AgentLaunch {
+  const fields = asFields(body);
+  return {
+    model: parseEnum(text(fields, 'model'), AGENT_MODELS, 'model'),
+    effort: parseEnum(text(fields, 'effort'), HELPER_EFFORTS, 'effort'),
   };
 }
 

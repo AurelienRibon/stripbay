@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 34;
+const SCHEMA_VERSION = 35;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -283,6 +283,20 @@ const UPGRADES: Record<number, string[]> = {
        answer TEXT,
        error TEXT,
        asking INTEGER NOT NULL DEFAULT 1
+     )`,
+  ],
+  // The tickets closed so far get no conclusion by themselves: only those closed from now on, and those the owner
+  // asks one for.
+  35: [
+    `CREATE TABLE conclusions (
+       ticket_id TEXT PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
+       content TEXT,
+       error TEXT,
+       written_at TEXT,
+       entry_id INTEGER,
+       deliveries TEXT,
+       said_until TEXT,
+       asked INTEGER NOT NULL DEFAULT 0
      )`,
   ],
 };
