@@ -21,6 +21,12 @@ export interface ClaudeQuestion<T> {
 export type QuestionBlock =
   { type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } };
 
+// On its own, Claude Code would have a stronger model advise the session, a second model for one short answer.
+const SESSION_ENV = { CLAUDE_CODE_DISABLE_ADVISOR_TOOL: '1' };
+// A print session listens to the other sessions of the machine as any other does: a message of one of them would
+// be a second turn, and its answer the one returned.
+const SEALED = { crossSessionInbound: 'refuse' };
+
 // The answer, or null when the model gave none (it declined). Rejects with what Claude Code said when the call failed.
 export async function askClaude<T>(question: ClaudeQuestion<T>): Promise<T | null> {
   const child = Bun.spawn([claudeBinary(), ...questionArgs(question)], {
@@ -29,7 +35,7 @@ export async function askClaude<T>(question: ClaudeQuestion<T>): Promise<T | nul
     stdout: 'pipe',
     stderr: 'pipe',
     timeout: question.timeoutMs,
-    env: claudeEnv(),
+    env: { ...claudeEnv(), ...SESSION_ENV },
   });
   const [stdout, stderr] = await Promise.all([
     new Response(child.stdout).text(),
@@ -62,6 +68,7 @@ function questionArgs(question: ClaudeQuestion<unknown>): string[] {
     ...['--system-prompt', question.system],
     ...['--json-schema', JSON.stringify(z.toJSONSchema(question.answer, { target: 'draft-7' }))],
     ...['--tools', '', '--safe-mode', '--no-session-persistence'],
+    ...['--settings', JSON.stringify(SEALED)],
   ];
 }
 
