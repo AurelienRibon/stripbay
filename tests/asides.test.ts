@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeAsides } from '../src/claude/aside';
 import { asidePrompt } from '../src/core/aside-prompt';
@@ -145,7 +145,8 @@ describe('the prompt of a side question', () => {
   test('tells the copy what it is, and ends on the question', () => {
     const prompt = asidePrompt(BRIEF);
     expect(prompt).toStartWith('Side question from the owner of STORM-3');
-    expect(prompt).toContain('You have no tool here');
+    expect(prompt).toContain('Call no tool: every call is refused here');
+    expect(prompt).toContain('is true of this copy only: nothing changed for the session');
     expect(prompt).not.toContain('Asked on the side before');
     expect(prompt).toEndWith('The question:\n\nAnd on Android?');
   });
@@ -172,7 +173,7 @@ describe('answering a side question with Claude Code', () => {
     earlier: [],
   };
 
-  test('forks the session under an id of its own, without tools, and keeps nothing of it', async () => {
+  test('forks the session under an id of its own, with none of the settings around it, and keeps nothing of it', async () => {
     const dir = fakeClaude(result('  Checked on a Pixel 7.\n'));
     expect(await claudeAsides()(BRIEF, 'copy-id')).toBe('Checked on a Pixel 7.');
     const args = readFileSync(join(dir, 'args'), 'utf8').split('\n');
@@ -181,12 +182,73 @@ describe('answering a side question with Claude Code', () => {
     expect(after(args, '--session-id')).toBe('copy-id');
     expect(args).toContain('--fork-session');
     expect(args).toContain('--no-session-persistence');
-    expect(after(args, '--tools')).toBe('');
-    expect(args).toContain('--safe-mode');
+    expect(after(args, '--setting-sources')).toBe('');
     expect(args).toContain('--strict-mcp-config');
+    expect(after(args, '--permission-mode')).toBe('dontAsk');
+    expect(JSON.parse(after(args, '--settings'))).toMatchObject({ crossSessionInbound: 'refuse' });
+    const env = readFileSync(join(dir, 'env'), 'utf8').split('\n');
+    expect(env).toContain('CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1');
+    expect(env).toContain('DISABLE_AUTO_COMPACT=1');
+    expect(env.some((line) => line.startsWith('CLAUDE_CODE_PROMPT_CACHE_TTL'))).toBe(false);
     expect(after(args, '--effort')).toBe('medium');
     expect(args).not.toContain('--model');
     expect(readFileSync(join(dir, 'stdin'), 'utf8')).toBe(asidePrompt(BRIEF));
+  });
+
+  test('keeps the tools of the session in its request, to read its cache, and has a hook refuse each call', async () => {
+    const dir = fakeClaude(result('Yes.'));
+    await claudeAsides()(BRIEF, 'copy-id');
+    const args = readFileSync(join(dir, 'args'), 'utf8').split('\n');
+    expect(args).not.toContain('--tools');
+    expect(args).not.toContain('--disallowedTools');
+    const { hooks } = JSON.parse(after(args, '--settings'));
+    expect(hooks.PreToolUse).toHaveLength(1);
+    expect(hooks.PreToolUse[0].matcher).toBe('*');
+    const refusal = Bun.spawnSync(['sh', '-c', hooks.PreToolUse[0].hooks[0].command]);
+    expect(refusal.exitCode).toBe(2);
+    expect(refusal.stderr.toString()).toContain('A side question takes no tool');
+  });
+
+  test('gives the answer of a copy whose calls were all refused, and none when a call went through', async () => {
+    const call = (id: string, name: string) => ({ type: 'tool_use', id, name, input: {} });
+    const answered = (id: string, content: string) => ({ type: 'tool_result', tool_use_id: id, content });
+    const turns = (...content: object[]) =>
+      [
+        JSON.stringify({ type: 'assistant', message: { content: content.filter((block) => 'name' in block) } }),
+        JSON.stringify({ type: 'user', message: { content: content.filter((block) => 'tool_use_id' in block) } }),
+        result('It replayed.'),
+      ].join('\n');
+    const refused =
+      'PreToolUse:Read hook error: A side question takes no tool: answer from what the conversation holds';
+
+    fakeClaude(turns(call('t1', 'Read'), answered('t1', refused)));
+    expect(await claudeAsides()(BRIEF, 'copy-id')).toBe('It replayed.');
+
+    fakeClaude(
+      turns(call('t1', 'Read'), answered('t1', refused), call('t2', 'Bash'), answered('t2', 'On branch main')),
+    );
+    await expect(claudeAsides()(BRIEF, 'copy-id')).rejects.toThrow(
+      'The copy called Bash and nothing refused it: its answer is not given',
+    );
+  });
+
+  test('writes its question to the cache for five minutes while the session keeps the conversation there', async () => {
+    const config = tempDir();
+    const project = join(config, 'projects', '-repo');
+    mkdirSync(project, { recursive: true });
+    const transcript = join(project, 'asked-session.jsonl');
+    writeFileSync(transcript, '');
+    process.env.CLAUDE_CONFIG_DIR = config;
+    const dir = fakeClaude(result('Yes.'));
+    const envOf = () => readFileSync(join(dir, 'env'), 'utf8').split('\n');
+
+    await claudeAsides()({ ...BRIEF, cwd: '/repo' }, 'copy-id');
+    expect(envOf()).toContain('CLAUDE_CODE_PROMPT_CACHE_TTL=5m');
+
+    const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000);
+    utimesSync(transcript, twoHoursAgo, twoHoursAgo);
+    await claudeAsides()({ ...BRIEF, cwd: '/repo' }, 'copy-id');
+    expect(envOf().some((line) => line.startsWith('CLAUDE_CODE_PROMPT_CACHE_TTL'))).toBe(false);
   });
 
   test('thinks with the model of the session', async () => {
@@ -386,6 +448,7 @@ function fakeClaude(output: string): string {
 const CLAUDE = `#!/bin/sh
 dir="\${0%/*}"
 printf '%s\\n' "$@" > "$dir/args"
+env > "$dir/env"
 cat > "$dir/stdin"
 cat "$dir/output"
 `;
