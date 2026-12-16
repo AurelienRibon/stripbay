@@ -44,7 +44,15 @@ const PLAYER = `window.__stripbayClip = (() => {
   document.documentElement.append(keeper);
   const keep = keeper.animate([{ opacity: 0.001 }, { opacity: 0.0015 }], { duration: 1000, iterations: Infinity });
   const starts = new Map([[keep, null]]); // animation: time of the clip it started at, null when left as it is
+  let shown = 0; // time of the clip on screen
+  // What the page starts between two seeks is held at the time on screen before it paints: played in real time until
+  // the next seek, it would show a few frames ahead, then jump back to its start.
+  requestAnimationFrame(function hold() {
+    place(shown);
+    requestAnimationFrame(hold);
+  });
   function seek(time) {
+    shown = time;
     for (const animation of place(time)) {
       if (pastEnd(animation)) animation.finish();
     }

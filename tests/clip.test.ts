@@ -77,7 +77,7 @@ describe.skipIf(!hasBrowser())('stripbay clip', () => {
   test.concurrent(
     'finishes an animation played to its end, so what the page chains after it plays too',
     async () => {
-      // The second square shows up once the first one has moved, at 300ms, and is played from the next frame on.
+      // The second square shows up once the first one has moved, at 300ms, and is played from that frame on.
       const page = `<style>body { margin: 0; background: #fff }
       div { position: absolute; left: 0; width: 20px; height: 20px; background: #f00 }
       #second { top: 30px; display: none }</style><div></div><div id="second"></div>`;
@@ -93,8 +93,7 @@ describe.skipIf(!hasBrowser())('stripbay clip', () => {
         await runCli(dir, ['clip', url, 'chain.gif', ...args, '--before', before]);
         const gif = new GifReader(readFileSync(join(dir, 'chain.gif')));
         const lefts = playedFrames(gif).map((frame) => firstRed(frame, gif.width, 40));
-        expect(lefts.slice(0, 3)).toEqual([-1, -1, -1]);
-        expect(lefts.slice(4)).toEqual([0, 20, 40, 60, 80, 100]);
+        expect(lefts).toEqual([-1, -1, -1, 0, 20, 40, 60, 80, 100, 120]);
       });
     },
     60_000,
