@@ -36,6 +36,7 @@ export interface DemoSession {
   stoppedOn?: string; // the API error its last turn ended on: it sits there until it is resumed
   woken?: true; // busy since a notification woke it up a moment ago, after a rest: nothing done yet
   background?: DemoCommand; // what it left running in the background a minute after its last entry, still running
+  says?: string; // the last words it wrote in its conversation, since its last entry: where it is now
 }
 
 export interface DemoCommand {
@@ -149,6 +150,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     setup: { model: 'claude-fable-5-2', effort: 'high' },
     context: 330_000,
     listening: true,
+    says: 'The permission flow passes on the emulator, granted and denied. The preview build for QA waits for your go: meanwhile I run the same flow on a real Pixel 8.',
   },
   'storm-sdk': { name: 'storm-sdk-54', app: 'storm', branch: 'chore/expo-sdk-54' },
   'storm-widget': {
@@ -190,6 +192,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     live: 'busy',
     setup: { model: 'claude-haiku-5-5', effort: 'low' },
     woken: true,
+    says: 'The grid wraps to 7 columns under 480 px, checked on an iPhone SE. Next: the last date each number came out, in the detail on hover.',
   },
   'deck-scan': { name: 'deckbook-holo', app: 'deckbook', branch: 'fix/holo-glare' },
   'deck-export': { name: 'deckbook-export', app: 'deckbook', branch: 'feat/collection-export' },
@@ -201,6 +204,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     live: 'waiting',
     setup: { model: 'claude-opus-5-5', effort: 'max' },
     context: 420_000,
+    says: 'Found it: the debounce of the address form cancels the quote request in flight. The fix is in, I need the dev server restarted to check it.',
   },
   'craft-deps': { name: 'craftly-deps', app: 'craftly', branch: 'chore/laravel-12' },
   'art-gallery': { name: 'craftly-gallery', app: 'craftly', branch: 'feat/profile-gallery' },
@@ -847,6 +851,19 @@ export const DEMO_TICKETS: DemoTicket[] = [
         title: 'Frequency grid displayed, the detail on hover is left',
         files: [['luck-stats.png', 'Grid of the 49 numbers']],
       },
+      {
+        do: 'log',
+        kind: 'summary',
+        by: 'luck-stats',
+        title: 'The statistics page shows how often each of the 49 numbers came out since 2019',
+        body: 'The grid goes from pale to dark with the frequency, and the detail on hover gives the count and the share of the draws.\n\n**Verified**: counts checked against the official archive for 2019 and 2024.',
+      },
+      comment(
+        'Nice, the colors read well. Two things before I approve: on my phone the grid overflows the screen, and I would like the detail to say when each number last came out.',
+      ),
+      status('doing'),
+      claim('luck-stats'),
+      { do: 'log', kind: 'progress', by: 'luck-stats', title: 'The grid wraps to 7 columns on a narrow screen' },
     ],
   },
   {

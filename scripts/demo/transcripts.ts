@@ -49,7 +49,7 @@ export interface DemoSetup extends AgentSetup {
 
 // `busy`: the sessions working on a turn right now, whose last tool has no result yet. `woken`: those working
 // on a turn a notification just opened, after a rest. `setups`: what each running session answers with. `stoppedOn`: the API error the last turn of a session ended on.
-// `background`: what a session left running in the background.
+// `background`: what a session left running in the background. `says`: the last words a session wrote.
 export function writeTranscripts(
   store: Store,
   projectsDir: string,
@@ -58,6 +58,7 @@ export function writeTranscripts(
   setups: Map<string, DemoSetup>,
   stoppedOn: Map<string, string>,
   background: Map<string, DemoCommand>,
+  says: Map<string, string>,
 ): void {
   const sessions = store.db
     .query<SessionRow, []>(
@@ -71,8 +72,8 @@ export function writeTranscripts(
     const setup = setups.get(id);
     const records = closeTurns(
       [
-        ...transcript(store, session, busy.has(id), woken.has(id), background.get(id)).map((record, index) =>
-          answeredWith(record, setup, (setup?.context ?? FIRST_CONTEXT) + index * RECORD_TOKENS),
+        ...transcript(store, session, busy.has(id), woken.has(id), background.get(id), says.get(id)).map(
+          (record, index) => answeredWith(record, setup, (setup?.context ?? FIRST_CONTEXT) + index * RECORD_TOKENS),
         ),
         ...outage(session, stoppedOn.get(id)),
       ],
@@ -126,6 +127,7 @@ function transcript(
   busy: boolean,
   woken: boolean,
   background: DemoCommand | undefined,
+  says: string | undefined,
 ): JsonRecord[] {
   const id = session.ticket_id;
   const start = Date.parse(session.first_seen_at) - 3 * MINUTE;
@@ -164,7 +166,8 @@ function transcript(
     ...events.flatMap((event) => eventRecords(id, event, session.session_id)),
   ];
   if (background) records.push(...backgroundCommand(Date.parse(session.last_seen_at) + MINUTE, background));
-  if (busy) records.push(...lastMinutes(session.cwd));
+  if (busy) records.push(...lastMinutes(session.cwd, says));
+  else if (says) records.push(reply(Date.parse(session.last_seen_at) + 2 * MINUTE, says));
   if (woken) records.push(notification(Date.now() - 20_000, 'Background command "Build the app" completed'));
   return records;
 }
@@ -186,7 +189,8 @@ function turnEnd(after: JsonRecord): JsonRecord {
 }
 
 // What a busy session did in its last minutes, up to the tool it runs now: the ticker of its ticket shows them.
-function lastMinutes(cwd: string): JsonRecord[] {
+// `says`: what it wrote before that tool.
+function lastMinutes(cwd: string, says: string | undefined): JsonRecord[] {
   const now = Date.now();
   const file = `${cwd}/src/app.ts`;
   return [
@@ -199,6 +203,7 @@ function lastMinutes(cwd: string): JsonRecord[] {
       { file_path: file, old_string: '…', new_string: '…' },
       'The file has been updated.',
     ),
+    ...(says ? [reply(now - 1.5 * MINUTE, says)] : []),
     ...tool(now - MINUTE, 'Bash', { command: 'bun test', description: 'Run the test suite' }, null),
   ];
 }

@@ -1,18 +1,19 @@
 import { readBackgroundShells } from './background-shells';
 import { claudeProjectsDir } from './config';
-import { blocksOf, parseRecord, toolSummary, type JsonRecord } from './conversation';
+import { blocksOf, isFiller, parseRecord, toolSummary, type JsonRecord } from './conversation';
 import type { Store } from './db';
 import { StripbayError } from './errors';
 import { SHELL, type LiveMap } from './live';
 import { workedOn } from './sessions';
 import { getTicket } from './tickets';
 import { readFromEnd, transcriptPath } from './transcript-tail';
-import type { AgentStep, AgentStepKind, AgentTurn, SessionActivity } from './types';
+import type { AgentStep, AgentStepKind, AgentTurn, AgentWords, SessionActivity } from './types';
 import { isRecord } from './validate';
 
 // What an agent does now, for the ticker at the bottom of its ticket's timeline: its last steps, read from the
-// end of the transcript Claude Code writes as it goes. The agent reports nothing for it. Best-effort like the
-// rest of the transcript: anything unreadable is skipped.
+// end of the transcript Claude Code writes as it goes, and the last words it wrote there, for the top of the
+// ticket. The agent reports nothing for it. Best-effort like the rest of the transcript: anything unreadable is
+// skipped.
 
 // The step it runs and the three before it.
 const STEPS = 4;
@@ -59,17 +60,17 @@ export function ticketActivity(
   };
 }
 
-type StepsRead = Pick<SessionActivity, 'steps' | 'turn'>;
+type StepsRead = Pick<SessionActivity, 'steps' | 'said' | 'turn'>;
 
-// The last steps of the transcript, oldest first, and the turn they lead to: the window read grows until it
-// holds enough steps.
+// The last steps of the transcript, oldest first, the last words of the agent and the turn they lead to: the
+// window read grows until it holds enough steps, and words.
 export function readSteps(path: string): StepsRead {
   const lastSteps = (lines: string[], last: boolean): StepsRead | null => {
-    const { steps, turn } = stepsOf(lines);
+    const { steps, said, turn } = stepsOf(lines);
     const kept = steps.slice(-STEPS);
-    return kept.length === STEPS || last ? { steps: kept, turn } : null;
+    return (kept.length === STEPS && said) || last ? { steps: kept, said, turn } : null;
   };
-  return readFromEnd(path, lastSteps) ?? { steps: [], turn: { startedAt: null, endedAt: null } };
+  return readFromEnd(path, lastSteps) ?? { steps: [], said: null, turn: { startedAt: null, endedAt: null } };
 }
 
 // Claude Code opens a turn with the prompt or the notification that wakes the session up, marked with its
@@ -77,6 +78,7 @@ export function readSteps(path: string): StepsRead {
 function stepsOf(lines: string[]): StepsRead {
   const steps: AgentStep[] = [];
   const running = new Map<string, AgentStep>();
+  let said: AgentWords | null = null;
   let turn: AgentTurn = { startedAt: null, endedAt: null };
   for (const line of lines) {
     const record = parseRecord(line);
@@ -84,11 +86,23 @@ function stepsOf(lines: string[]): StepsRead {
     const at = typeof record.timestamp === 'string' ? record.timestamp : '';
     const blocks = blocksOf(isRecord(record.message) ? record.message.content : null);
     if (record.type === 'assistant') steps.push(...assistantSteps(record, blocks, at, running));
+    if (record.type === 'assistant') said = wordsOf(record, blocks, at) ?? said;
     if (record.type === 'user') endSteps(blocks, at, running);
     if (record.type === 'user' && isRecord(record.turnPosition)) turn = { startedAt: at, endedAt: null };
     if (record.type === 'system' && record.subtype === 'turn_duration') turn = { ...turn, endedAt: at };
   }
-  return { steps, turn };
+  return { steps, said, turn };
+}
+
+// What the agent wrote in that record. Null for one with no text, and for what Claude Code wrote in its name: a
+// filler answer, an API error (the session says it stopped on one).
+function wordsOf(record: JsonRecord, blocks: JsonRecord[], at: string): AgentWords | null {
+  if (record.isApiErrorMessage === true || (isRecord(record.message) && isFiller(record, record.message))) return null;
+  const text = blocks
+    .flatMap((block) => (block.type === 'text' && typeof block.text === 'string' ? [block.text.trim()] : []))
+    .filter(Boolean)
+    .join('\n\n');
+  return text ? { text, at } : null;
 }
 
 function assistantSteps(

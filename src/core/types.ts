@@ -562,8 +562,15 @@ export interface SessionActivity {
   status: string; // as on LiveState
   apiError: ApiError | null; // as on LiveState
   steps: AgentStep[]; // its last steps, oldest first
+  said: AgentWords | null; // the last words it wrote in its conversation, null when its transcript holds none
   turn: AgentTurn; // its latest turn
   shells: BackgroundShell[]; // the commands it left running in the background, oldest first; only read while it sits
+}
+
+// What an agent wrote in its conversation between two tools, or to end a turn: where it is, in its own words.
+export interface AgentWords {
+  text: string; // markdown
+  at: string;
 }
 
 // A command a session runs in the background: it sits meanwhile, and wakes up when the command ends.

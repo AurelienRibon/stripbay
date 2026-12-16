@@ -72,8 +72,8 @@ the sidebar, and `d` or Dictate ticket to open it recording). It takes a few wor
 created at once, then Claude Sonnet turns them into a short title and a description, a moment later and only if the ticket was not edited meanwhile. What
 was typed stays in the timeline. Type and priority start on Auto: the same pass picks them from the text (an idea
 goes to the backlog), unless one was chosen in the bar or changed meanwhile. It runs through Claude Code on your Claude
-login, as your agents do, with no API key: a one-off `claude -p` that loads none of your settings, skills or hooks
-and is not kept. When it fails, tickets stay as typed, as features of normal priority. The bar grows with the text: Enter
+login, as your agents do, with no API key: a one-off `claude -p` that loads none of your settings, skills or hooks,
+takes no message from your other sessions, asks no advisor model, and is not kept. When it fails, tickets stay as typed, as features of normal priority. The bar grows with the text: Enter
 adds the ticket, Shift+Enter starts a new line (the first line is the title, the rest the description).
 Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the
 description editor and the comments. They are stored with the ticket's other artifacts, and `stripbay show` gives agents
@@ -134,6 +134,23 @@ panel stays open from page to page, and never takes the page from you.
   machine. Nobody answers a permission prompt there: what auto mode refuses is refused.
 - The chip next to its name sets the model and the effort of its answers, Sonnet 5.5 at medium effort until you
   choose: it holds from the next message on.
+
+A ticket in progress says where it stands at its top, so that a long one is not scrolled to its end to find out: a
+banner, where the question or the summary of the agent shows once it hands the ticket over. It tells the round the
+agent has in hand, since its last summary or question (since the creation, the first time), as things came:
+
+| It shows                                                 | Read from                                      |
+| -------------------------------------------------------- | ---------------------------------------------- |
+| What the agent was asked: your words, a red CI, a review | The timeline, as under a summary or a question |
+| The last three steps it journaled, the others counted    | The timeline: a step leads to its entry        |
+| The last words it wrote in its conversation              | Its transcript, every 2 seconds                |
+| What it is at, in a few words after the status           | Its session: working, idle, asking you         |
+
+The words of the agent are what it writes between two tools, where it says what it found and what comes next: cut
+to three lines, the rest on a button, and its conversation one click away. Those it wrote before the round began
+tell of the one before, and are left out. Its tool steps stay in the ticker. Under a request of the agent, which
+quotes what it was asked, the banner does not again. A ticket to do shows it once you sent it back with words, which
+wait there for an agent. No language model writes any of it.
 
 While an agent is at work on a ticket, a ticker at the bottom of its timeline says what it does now: the step
 it runs (a command by its description, a file it reads or edits, a thought that took a while) under the three before

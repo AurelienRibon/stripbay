@@ -123,7 +123,7 @@ function collectToolResults(blocks: JsonRecord[], tools: Map<string, Conversatio
 
 // An answer Claude Code wrote itself to keep the turns alternating ("No response requested." after an
 // interruption): nothing the agent said. An API error it reports the same way is kept, it tells why a turn ended.
-function isFiller(record: JsonRecord, message: JsonRecord): boolean {
+export function isFiller(record: JsonRecord, message: JsonRecord): boolean {
   return message.model === SYNTHETIC && record.isApiErrorMessage !== true;
 }
 
