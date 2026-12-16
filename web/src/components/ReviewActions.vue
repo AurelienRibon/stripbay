@@ -62,9 +62,9 @@ const merges = computed(() => mergesOnApproval(props.ticket, appsByKey.value.get
   margin-right: auto;
 }
 
-/* Comes in as Ask on the side glides out of its place. */
+/* Takes the place Ask on the side glides out of (place.ts), once it is free: no sooner, or it would cover it. */
 .continue {
-  animation: continue-in 220ms var(--ease-out);
+  animation: continue-in 160ms ease-in 100ms backwards;
 }
 
 @keyframes continue-in {
