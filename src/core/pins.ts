@@ -1,6 +1,15 @@
-import { constants, copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { artifactPath, freeName, getArtifact, sanitize } from './artifacts';
+import {
+  artifactStorage,
+  copyStored,
+  entryFile,
+  freeName,
+  getArtifact,
+  sanitize,
+  storedEntry,
+  storedUrl,
+} from './artifacts';
 import { nowIso, writeTx, type Store } from './db';
 import { StripbayError } from './errors';
 import { givenTitle } from './pin-rules';
@@ -19,7 +28,7 @@ export function pinArtifact(store: Store, artifactId: number): Pin {
     try {
       return insertPin(store, app, artifact, copy);
     } catch (error) {
-      if (copy) rmSync(join(pinsDir(store.home, app), copy), { force: true });
+      if (copy) rmSync(storedEntry(store.home, storedUrl(`/pins/${app}`, copy)), { recursive: true, force: true });
       throw error;
     }
   });
@@ -49,8 +58,7 @@ export function renamePin(store: Store, id: number, title: string): Pin {
 export function unpin(store: Store, id: number): void {
   const pin = getPin(store, id);
   store.db.query('DELETE FROM pins WHERE id = ?').run(id);
-  const path = pinPath(store.home, pin);
-  if (path) rmSync(path, { force: true });
+  if (pin.kind !== 'link') rmSync(storedEntry(store.home, pin.url), { recursive: true, force: true });
 }
 
 // The file of a pin, null for a link.
@@ -98,7 +106,7 @@ function toPin(row: PinRow): Pin {
     name: row.name,
     caption: row.caption,
     title: row.title,
-    url: row.file === null ? (row.link ?? '') : `/pins/${row.app}/${encodeURIComponent(row.file)}`,
+    url: row.file === null ? (row.link ?? '') : storedUrl(`/pins/${row.app}`, row.file),
     mime: row.mime,
     size: row.size,
     pinnedAt: row.created_at,
@@ -111,17 +119,17 @@ function ticketApp(store: Store, ticketId: string): string {
   return row.app;
 }
 
-// Copies the file of the artifact among the pins of the app, and returns the name of the copy.
+// Copies the file of the artifact, or its folder, among the pins of the app, and returns the file of the copy.
 function copyArtifact(home: string, app: string, artifact: Artifact): string {
-  const source = artifactPath(home, artifact);
+  const source = artifactStorage(home, artifact);
   if (!source || !existsSync(source)) {
     throw new StripbayError('not_found', `The file of ${artifact.name} is gone from ${artifact.ticketId}`);
   }
   const dir = pinsDir(home, app);
   mkdirSync(dir, { recursive: true });
   const copy = freeName(dir, sanitize(artifact.name));
-  copyFileSync(source, join(dir, copy), constants.COPYFILE_FICLONE);
-  return copy;
+  copyStored(source, join(dir, copy));
+  return entryFile(dir, copy);
 }
 
 function insertPin(store: Store, app: string, artifact: Artifact, copy: string | null): number {

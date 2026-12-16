@@ -8,15 +8,17 @@ import { inside } from './web-ui';
 // call the API even when opened directly. PDFs are left out because browsers refuse to render them sandboxed.
 const ARTIFACT_CSP = { 'Content-Security-Policy': 'sandbox allow-scripts allow-popups' };
 
-type ArtifactRequest = BunRequest<'/artifacts/:ticketId/:file'>;
+// A file Stripbay stored under a name it gave (`<eventId>-<name>`), and the files of a folder attached as it was.
+const STORED_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+type ArtifactRequest = BunRequest<'/artifacts/:ticketId/*'>;
 type RevealRequest = BunRequest<'/api/artifacts/:id/reveal'>;
 
 export function artifactRoutes(ctx: ServerContext) {
   const serveArtifact = guarded(ctx, async (req: ArtifactRequest) => {
-    const { ticketId, file } = req.params;
-    if (!/^[A-Z][A-Z0-9]*-\d+$/.test(ticketId) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(file)) {
-      return json({ error: 'Not found' }, 404);
-    }
+    const { ticketId } = req.params;
+    const file = storedPath(req, STORED_NAME);
+    if (!/^[A-Z][A-Z0-9]*-\d+$/.test(ticketId) || file === null) return json({ error: 'Not found' }, 404);
     return storedFile(req, inside(ticketArtifactsDir(ctx.store.home, ticketId), file));
   });
   // Shows the file in the Finder of this machine, to hand it over from there.
@@ -29,7 +31,7 @@ export function artifactRoutes(ctx: ServerContext) {
     { writes: false },
   );
   return {
-    '/artifacts/:ticketId/:file': { GET: serveArtifact, HEAD: serveArtifact },
+    '/artifacts/:ticketId/*': { GET: serveArtifact, HEAD: serveArtifact },
     '/api/artifacts/:id/reveal': { POST: reveal },
   };
 }
@@ -40,6 +42,16 @@ export async function storedFile(req: Request, path: string | null): Promise<Res
   const type = artifactMime(path);
   const sandbox = type.startsWith('application/pdf') ? {} : ARTIFACT_CSP;
   return fileResponse(req, Bun.file(path), { 'Content-Type': type, ...sandbox });
+}
+
+// The path below /<root>/<owner>/ of a stored file: a name Stripbay gave, then the path in its folder when it was
+// attached as one. Null when malformed.
+export function storedPath(req: Request, storedName: RegExp): string | null {
+  const parts = new URL(req.url).pathname.split('/').slice(3).map(safeDecode);
+  const [entry, ...inner] = parts;
+  if (!entry || !storedName.test(entry)) return null;
+  const valid = inner.every((part) => part && part !== '.' && part !== '..' && !part.includes('/'));
+  return valid ? parts.join('/') : null;
 }
 
 // Everything that is not a route: the built web UI, with SPA fallback to index.html.

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { artifactPath } from '../src/core/artifacts';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { artifactPath, artifactStorage } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { recordLaunchedSession, finishedSessions } from '../src/core/launched';
@@ -9,7 +10,7 @@ import { nowIso, type Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
 import { isMovable } from '../src/core/move-rules';
 import { createTicket, getTicketDetail } from '../src/core/tickets';
-import { agent, liveMap, NO_LIVE, testStore } from './helpers';
+import { agent, liveMap, NO_LIVE, tempDir, testStore } from './helpers';
 
 const BRANCH = 'storm-1-wrong-app';
 
@@ -41,6 +42,25 @@ describe('delete agent', () => {
     ]);
     expect(existsSync(file)).toBe(false);
     expect(isMovable(detail)).toBe(true);
+  });
+
+  test('removes a folder the agent attached, with all it holds', () => {
+    const { store, id } = mistake();
+    const site = tempDir();
+    writeFileSync(join(site, 'index.html'), '<h1>1</h1>');
+    const attachment = { type: 'file' as const, path: site, caption: '' };
+    const entry = addEntry(
+      store,
+      id,
+      { kind: 'progress', title: 'Pages', attachments: [attachment] },
+      agent('s1', BRANCH),
+    );
+    const [report] = entry.artifacts;
+    const folder = report && artifactStorage(store.home, report);
+    if (!folder) throw new Error('The entry kept no folder');
+    expect(existsSync(join(folder, 'index.html'))).toBe(true);
+    deleteAgent(store, id, 's1', NO_LIVE);
+    expect(existsSync(folder)).toBe(false);
   });
 
   test('lets Stripbay take the session out of Claude Code at once', () => {
