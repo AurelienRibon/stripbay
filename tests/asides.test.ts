@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeAsides } from '../src/claude/aside';
 import { asidePrompt } from '../src/core/aside-prompt';
@@ -189,6 +189,7 @@ describe('answering a side question with Claude Code', () => {
     const env = readFileSync(join(dir, 'env'), 'utf8').split('\n');
     expect(env).toContain('CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1');
     expect(env).toContain('DISABLE_AUTO_COMPACT=1');
+    expect(env.some((line) => line.startsWith('CLAUDE_CODE_PROMPT_CACHE_TTL'))).toBe(false);
     expect(after(args, '--effort')).toBe('medium');
     expect(args).not.toContain('--model');
     expect(readFileSync(join(dir, 'stdin'), 'utf8')).toBe(asidePrompt(BRIEF));
@@ -229,6 +230,25 @@ describe('answering a side question with Claude Code', () => {
     await expect(claudeAsides()(BRIEF, 'copy-id')).rejects.toThrow(
       'The copy called Bash and nothing refused it: its answer is not given',
     );
+  });
+
+  test('writes its question to the cache for five minutes while the session keeps the conversation there', async () => {
+    const config = tempDir();
+    const project = join(config, 'projects', '-repo');
+    mkdirSync(project, { recursive: true });
+    const transcript = join(project, 'asked-session.jsonl');
+    writeFileSync(transcript, '');
+    process.env.CLAUDE_CONFIG_DIR = config;
+    const dir = fakeClaude(result('Yes.'));
+    const envOf = () => readFileSync(join(dir, 'env'), 'utf8').split('\n');
+
+    await claudeAsides()({ ...BRIEF, cwd: '/repo' }, 'copy-id');
+    expect(envOf()).toContain('CLAUDE_CODE_PROMPT_CACHE_TTL=5m');
+
+    const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000);
+    utimesSync(transcript, twoHoursAgo, twoHoursAgo);
+    await claudeAsides()({ ...BRIEF, cwd: '/repo' }, 'copy-id');
+    expect(envOf().some((line) => line.startsWith('CLAUDE_CODE_PROMPT_CACHE_TTL'))).toBe(false);
   });
 
   test('thinks with the model of the session', async () => {

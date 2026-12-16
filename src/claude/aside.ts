@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { z } from 'zod';
 import { readAgentSetup } from '../core/agent-setup';
@@ -7,6 +7,7 @@ import type { AsideAnswerer, AsideBrief } from '../core/asides';
 import { claudeProjectsDir } from '../core/config';
 import { parseRecord } from '../core/conversation';
 import { StripbayError } from '../core/errors';
+import { transcriptPath } from '../core/transcript-tail';
 import { sessionResult } from './ask';
 import { claudeBinary, claudeEnv } from './binary';
 
@@ -17,7 +18,9 @@ import { claudeBinary, claudeEnv } from './binary';
 //
 // The copy sends the model what the session sends, its tools included: the conversation is then read from the
 // prompt cache the session keeps warm (an hour after its last turn), at a tenth of its price, in a few seconds.
-// Without them the request is another one, and the whole conversation is written to the cache again.
+// Without them the request is another one, and the whole conversation is written to the cache again. Only what the
+// copy adds is written (the question, and the tools the session was started without), beside what the session
+// cached, which stays as it is (cacheEnv).
 // So the tools are there and none runs: a hook refuses each call before it starts (SEALED), `dontAsk` refuses those
 // that ask for a permission should the hook not run, and an answer that comes with a call nothing refused is not
 // given (callsNotRefused). The copy loads none of the owner's settings, hooks, plugins or MCP servers, and none of
@@ -26,9 +29,15 @@ import { claudeBinary, claudeEnv } from './binary';
 const EFFORT = 'medium';
 // A long conversation read whole when its cache is gone, then the answer.
 const TIMEOUT_MS = 180_000;
-// What Claude Code would do around the answer, on its own: have a stronger model advise the copy, and summarize a
-// conversation close to its limit before answering from the summary.
-const ANSWER_ONLY = { CLAUDE_CODE_DISABLE_ADVISOR_TOOL: '1', DISABLE_AUTO_COMPACT: '1' };
+const COPY_ENV = {
+  // On its own, Claude Code would have a stronger model advise the copy.
+  CLAUDE_CODE_DISABLE_ADVISOR_TOOL: '1',
+  // And summarize a conversation close to its limit, to answer from the summary.
+  DISABLE_AUTO_COMPACT: '1',
+};
+// A session keeps its conversation in the cache for an hour after its last request, which its transcript dates.
+// Counted short: a session taken for asleep too early only pays the long cache on the few lines of a question.
+const CACHE_KEPT_MS = 55 * 60_000;
 // What a refused call is told. Exit code 2 is how a hook refuses.
 const NO_TOOL = 'A side question takes no tool: answer from what the conversation holds';
 // A print session listens to the other sessions of the machine as any other does: a message of one of them would
@@ -46,7 +55,7 @@ export function claudeAsides(): AsideAnswerer {
       stdout: 'pipe',
       stderr: 'pipe',
       timeout: TIMEOUT_MS,
-      env: { ...claudeEnv(), ...ANSWER_ONLY },
+      env: { ...claudeEnv(), ...COPY_ENV, ...cacheEnv(brief) },
     });
     const [stdout, stderr] = await Promise.all([
       new Response(child.stdout).text(),
@@ -79,6 +88,16 @@ function copyArgs(brief: AsideBrief, copyId: string): string[] {
     ...['--setting-sources', '', '--strict-mcp-config'],
     ...['--permission-mode', 'dontAsk', '--settings', JSON.stringify(SEALED)],
   ];
+}
+
+// How long the cache keeps what the copy writes there. While the session has the conversation in it, the copy only
+// adds its question, which nobody reads again: five minutes, the cheapest. Once that cache is gone, the copy writes
+// the conversation whole, for the hour of any session: the questions that follow read it, and the session itself
+// when it goes on.
+function cacheEnv(brief: AsideBrief): { CLAUDE_CODE_PROMPT_CACHE_TTL?: string } {
+  const transcript = transcriptPath(claudeProjectsDir(), brief.sessionId, brief.cwd);
+  const lastRequest = statSync(transcript, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+  return Date.now() - lastRequest < CACHE_KEPT_MS ? { CLAUDE_CODE_PROMPT_CACHE_TTL: '5m' } : {};
 }
 
 // Claude Code finds a session from the folder it resumes in, and from any other once that folder is gone.

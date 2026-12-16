@@ -210,9 +210,10 @@ does not tell, the copy says so rather than look for it. `stripbay show` prints 
 told of: an agent that takes the ticket later reads what was said. A question that got no answer says why (the
 conversation is gone, Claude Code is logged out) and is asked again from there. The copy sends the model what the
 session sends, so it reads the conversation from the cache the session keeps for an hour after its last turn: a tenth
-of the price of reading it again, and an answer in a few seconds. Past that hour the conversation is read whole, once.
-Not offered while no session worked on the ticket, in the sheet of the Overview, where no answer would show, nor with
-a file attached.
+of the price of reading it again, and an answer in a few seconds. The few lines it adds are written beside that cache,
+which stays as it is. Past that hour the conversation is read whole, once: the questions that follow read it from the
+cache, and so does the agent when it goes on. Not offered while no session worked on the ticket, in the sheet of the
+Overview, where no answer would show, nor with a file attached.
 
 The agent starts with all it needs, so its first turn is already work:
 
