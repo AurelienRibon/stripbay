@@ -3,19 +3,26 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from '../src/server/spawn';
 import { takeShot } from '../src/shot/capture';
-import { startDemo, stopDemo } from './readme/demo';
+import { openStage, type Stage } from './film/stage';
+import { demoHome, startDemo, stopDemo } from './readme/demo';
+import { LIFE, TYPED } from './readme/life';
 import {
   arrange,
   boxOf,
   click,
   film,
+  glide,
+  inFilmStudio,
   inStudio,
-  pressEnter,
   rest,
+  rowIn,
   still,
   type,
   visit,
+  waitFor,
+  waitForGone,
   type Rect,
+  type Studio,
 } from './readme/studio';
 
 // The images and the GIFs of README.md and of the site, captured from the demo into docs/images:
@@ -24,20 +31,23 @@ import {
 // (they answer a question, launch an agent), and stops it when done. It needs a browser, as `stripbay shot` does.
 //
 // GitHub shows a README about 830 px wide: a still is framed near that width, at 2 device pixels per CSS pixel,
-// and a film is a GIF at 1, so that its text stays readable and its file light.
+// and a film is a GIF at 1, so that its text stays readable and its file light. A film is the page as the browser
+// paints it, at 50 frames a second.
 
 const OUT = join(ROOT, 'docs/images');
 const MARGIN = 16;
 const NOTCH = 12; // how far the app selected in the sidebar reaches over the page
 const LIST_HEIGHT = 840; // of the window on the ticket list: the chat button floats between two rows, over none
 const ANSWER_HEIGHT = 700; // the header of the ticket, its question, and room for the answer and what follows it
+const LIFE_VIEW = { width: 1080, height: 640 }; // the list moves in the frame, with room under it and under the chat
+const BAR = '.quick-add textarea';
 const CARD = { width: 1200, height: 630 }; // what the sites that show a shared link expect
 // The browser underlines in red the words its dictionary lacks: not in a film.
 const NO_SPELLCHECK = `for (const field of document.querySelectorAll('textarea')) field.spellcheck = false`;
 
-// Stills first: they show the demo as it is seeded. Then the launch, on a page where the answer moves a ticket.
-// The card comes after the tickets: it shows their list.
-const MEDIA = { tickets, card, request, timeline, review, agents, launch, answer };
+// Stills first: they show the demo as it is seeded. Then the films, which change it. The card comes after the
+// tickets: it shows their list.
+const MEDIA = { tickets, card, request, timeline, review, agents, life, answer };
 
 const names = Bun.argv.slice(2);
 const unknown = names.filter((name) => !(name in MEDIA));
@@ -129,24 +139,18 @@ async function agents(demo: string): Promise<void> {
   });
 }
 
-// A ticket typed in a few words, and an agent at work on it a click later.
-async function launch(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1080, height: 800 }, async (studio) => {
-    await visit(studio, '/a/brickwise');
+// The life of a ticket, on the page of an app with one other ticket open, in review. Typed in the bar, an agent
+// picked for it, sent with the button of the bar. It waits in Todo while a model rewrites it, goes to Doing as its
+// agent takes it, then to review with its pull request. Approved, it goes to Merging, and closes once merged.
+async function life(demo: string): Promise<void> {
+  const stage = openStage(demoHome(), demo, LIFE);
+  await stage.setTheScene();
+  await inFilmStudio(demo, LIFE_VIEW, 1, async (studio) => {
+    await visit(studio, `/a/${LIFE.app}`);
+    await arrange(studio, NO_SPELLCHECK);
     const page = await boxOf(studio, 'main');
     const frame = { ...page, x: page.x + NOTCH, width: page.width - NOTCH };
-    await film(studio, file('launch.gif'), frame, async () => {
-      await rest(1000);
-      await click(studio, '.quick-add textarea');
-      await type(studio, 'Tenants cannot upload a lease PDF over 10 MB');
-      await rest(500);
-      await click(studio, { css: '.quick-add .controls button', text: 'No agent' });
-      await rest(1200);
-      await click(studio, { css: 'button', text: 'Launch once added' });
-      await rest(700);
-      await pressEnter(studio);
-      await rest(3500);
-    });
+    await film(studio, file('ticket-life.gif'), frame, () => liveTicket(studio, stage));
   });
 }
 
@@ -155,7 +159,7 @@ async function launch(demo: string): Promise<void> {
 // first step, under the header of the ticket: a page at its end follows its last entry, and would take the
 // question out of the frame.
 async function answer(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: ANSWER_HEIGHT }, async (studio) => {
+  await inFilmStudio(demo, { width: 1280, height: ANSWER_HEIGHT }, 1, async (studio) => {
     await visit(studio, '/t/BRICK-4');
     const header = await boxOf(studio, '#ticket-header');
     const firstStep = await boxOf(studio, { css: '.timeline .entry', text: 'Found 312 duplicates' });
@@ -172,6 +176,38 @@ async function answer(demo: string): Promise<void> {
       await rest(3200);
     });
   });
+}
+
+// Each state of the ticket stays long enough to be read. The pointer waits aside, over no row, while the ticket moves.
+async function liveTicket(studio: Studio, stage: Stage): Promise<void> {
+  const aside = { x: LIFE_VIEW.width - 320, y: LIFE_VIEW.height - 150 };
+  await rest(1200);
+  await click(studio, BAR);
+  await type(studio, TYPED);
+  await rest(400);
+  await click(studio, { css: '.quick-add .controls button', text: 'No agent' });
+  await rest(700);
+  await click(studio, { css: '.presets .preset', text: 'Opus High' });
+  await rest(600);
+  await click(studio, { css: '.quick-add button[type="submit"]', text: 'Start' });
+  const id = await stage.newTicket();
+  stage.rewrite(id);
+  await glide(studio, aside);
+  await waitFor(studio, rowIn('doing', id));
+  stage.nameSession(id);
+  await rest(1000);
+  await stage.openPr(id);
+  await rest(600);
+  stage.handOver(id);
+  await waitFor(studio, rowIn('review', id));
+  await rest(1300);
+  await click(studio, { css: `section[data-group="review"] .row:has(a[href="/t/${id}"]) button`, text: 'Approve' });
+  await glide(studio, aside);
+  await waitFor(studio, rowIn('merging', id));
+  await rest(1200);
+  await stage.passChecks(id);
+  await waitForGone(studio, rowIn('merging', id));
+  await rest(2000);
 }
 
 // The frame, cut at that height of the viewport.

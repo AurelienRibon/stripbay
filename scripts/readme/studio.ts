@@ -1,9 +1,10 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { encodeGif, type Film } from '../../src/shot/gif';
 import { evaluate, loadPage, withHeadlessPage, type HeadlessPage } from '../../src/shot/page';
 import { decodePng, encodePng } from '../../src/shot/png';
+import { atPace, discard, shoot, type Footage } from '../film/camera';
 import { drawBorder } from './border';
 import { POINTER } from './pointer';
 
@@ -39,22 +40,17 @@ interface Look {
   scale?: number; // device pixels per CSS pixel: 2 for a still, 1 for a film
 }
 
-// A capture of the viewport, and when it was taken, in ms from the start of the scene.
-interface Shot {
-  at: number;
-  png: Buffer;
-}
-
 const RectSchema = z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() });
 
 const BUDGET_MS = 10 * 60_000;
 const SETTLE_MS = 1500; // for a page to fetch its data and draw
-const FPS = 15;
+const FPS = 50; // a frame every 2 hundredths of a second, the shortest delay browsers play a GIF at
 const MOVE_STEP_MS = 16;
 const MOVE_MS_PER_PX = 1.1;
 const KEY_MS = 34;
 const BROWSER_BARS = 240; // taken off the height of a headless window for bars it does not draw, and more
 const WAIT_STEP_MS = 50;
+const WAIT_MS = 15_000;
 
 export function inStudio<T>(base: string, view: Size, work: (studio: Studio) => Promise<T>): Promise<T> {
   const task = { label: 'README media', budgetMs: BUDGET_MS };
@@ -99,10 +95,15 @@ export async function still(studio: Studio, out: string, frame?: Rect): Promise<
   save(out, encodePng(image));
 }
 
-// A GIF of the frame while the scene plays, in real time, with its border. The page is filmed at scale 1.
+// A GIF of the frame while the scene plays, as the browser paints it, with its border. The studio films at scale 1
+// (inFilmStudio): a GIF shows each CSS pixel as one pixel of the image.
 export async function film(studio: Studio, out: string, frame: Rect, scene: () => Promise<void>): Promise<void> {
-  const shots = await record(studio.page, scene);
-  save(out, encodeGif(reel(shots, frame), FPS));
+  const footage = await shoot(studio, 'png', scene);
+  try {
+    save(out, encodeGif(reel(footage, frame), FPS, { fold: true }));
+  } finally {
+    discard(footage);
+  }
 }
 
 // Where the element is in the viewport, grown by the margin.
@@ -116,12 +117,19 @@ export async function boxOf(studio: Studio, target: Target, margin = 0): Promise
 }
 
 // Waits for the element to show in the page, as the app draws it: the scene goes on from there.
-export async function waitFor(studio: Studio, target: Target, timeoutMs = 15_000): Promise<void> {
-  const deadline = performance.now() + timeoutMs;
-  while (!(await isThere(studio, target))) {
-    if (performance.now() > deadline) throw new Error(`${JSON.stringify(target)} did not show in ${timeoutMs} ms`);
-    await rest(WAIT_STEP_MS);
-  }
+export function waitFor(studio: Studio, target: Target, timeoutMs = WAIT_MS): Promise<void> {
+  return waitUntil(() => isThere(studio, target), `${JSON.stringify(target)} did not show`, timeoutMs);
+}
+
+// Waits for the element to leave the page.
+export function waitForGone(studio: Studio, target: Target, timeoutMs = WAIT_MS): Promise<void> {
+  const gone = async () => !(await isThere(studio, target));
+  return waitUntil(gone, `${JSON.stringify(target)} did not leave`, timeoutMs);
+}
+
+// The row of a ticket in the list of an app, in a group of statuses (web/src/app/groups.ts).
+export function rowIn(group: string, ticketId: string): Target {
+  return `section[data-group="${group}"] a[href="/t/${ticketId}"]`;
 }
 
 export async function click(studio: Studio, target: Target): Promise<void> {
@@ -139,12 +147,6 @@ export async function type(studio: Studio, text: string): Promise<void> {
     await studio.page.send('Input.insertText', { text: char });
     await rest(KEY_MS + (index % 3) * 12);
   }
-}
-
-export async function pressEnter(studio: Studio): Promise<void> {
-  const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
-  await studio.page.send('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...key });
-  await studio.page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
 }
 
 // Runs a script in the page, to set a scene: nothing a visitor should see happen.
@@ -202,6 +204,14 @@ async function layoutOf(studio: Studio, target: Target): Promise<Rect> {
   return box;
 }
 
+async function waitUntil(done: () => Promise<boolean>, failure: string, timeoutMs: number): Promise<void> {
+  const deadline = performance.now() + timeoutMs;
+  while (!(await done())) {
+    if (performance.now() > deadline) throw new Error(`${failure} in ${timeoutMs} ms`);
+    await rest(WAIT_STEP_MS);
+  }
+}
+
 async function isThere(studio: Studio, target: Target): Promise<boolean> {
   const { css, text } = typeof target === 'string' ? { css: target, text: '' } : target;
   const script = `window.__studio.box(${JSON.stringify(css)}, ${JSON.stringify(text)}) !== null`;
@@ -213,43 +223,24 @@ function offStage(view: Size): Point {
   return { x: view.width / 2, y: view.height + 40 };
 }
 
-// Captures the viewport as fast as the browser gives it, until the scene is over.
-async function record(page: HeadlessPage, scene: () => Promise<void>): Promise<Shot[]> {
-  const shots: Shot[] = [];
-  const start = performance.now();
-  const over = scene().then(() => null);
-  let rolling: Shot | null;
-  do {
-    const shot = capture(page, start);
-    rolling = await Promise.race([over, shot]); // null once the scene is over
-    shots.push(await shot);
-  } while (rolling);
-  return shots;
-}
-
-async function capture(page: HeadlessPage, start: number): Promise<Shot> {
-  const at = performance.now() - start;
-  const { data } = await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
-  return { at, png: Buffer.from(data, 'base64') };
-}
-
-// The shots at a steady pace, cropped to the frame and bordered: each frame of the film is the last shot taken by
-// its time.
-function reel(shots: Shot[], frame: Rect): Film {
-  const last = shots.at(-1);
-  if (!last) throw new Error('The scene was over before the first capture');
-  const count = Math.max(1, Math.round((last.at * FPS) / 1000));
-  let developed: { shot: Shot; pixels: Uint8Array } | undefined;
+// The footage at a steady pace, cropped to the frame and bordered. A frame shown at several ticks is developed once.
+function reel(footage: Footage, frame: Rect): Film {
+  const ticks = atPace(footage, FPS);
+  let developed: { file: string; pixels: Uint8Array } | undefined;
   const frameAt = (index: number) => {
-    const shot = shots.findLast((candidate) => candidate.at <= (index * 1000) / FPS) ?? last;
-    if (developed?.shot !== shot) developed = { shot, pixels: crop(shot.png, frame) };
+    const file = ticks[index]?.file;
+    if (!file) throw new Error(`No frame ${index} in a film of ${ticks.length}`);
+    if (developed?.file !== file) developed = { file, pixels: crop(readFileSync(file), frame) };
     return developed.pixels;
   };
-  return { width: frame.width, height: frame.height, count, frame: frameAt };
+  return { width: frame.width, height: frame.height, count: ticks.length, frame: frameAt };
 }
 
 function crop(png: Buffer, frame: Rect): Uint8Array {
   const image = decodePng(png);
+  if (frame.x + frame.width > image.width || frame.y + frame.height > image.height) {
+    throw new Error(`The frame ${JSON.stringify(frame)} goes past the ${image.width}x${image.height} film`);
+  }
   const data = new Uint8Array(frame.width * frame.height * 4);
   for (let y = 0; y < frame.height; y++) {
     const from = ((frame.y + y) * image.width + frame.x) * 4;

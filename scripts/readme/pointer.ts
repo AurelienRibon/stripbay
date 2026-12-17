@@ -1,6 +1,10 @@
 // What the studio adds to a page: a pointer drawn over it, since a headless browser draws none, which follows the
 // mouse of the browser and rings where it clicks, and a way to find where an element is.
 //
+// Popovers and modal dialogs show in the browser's top layer, over any z-index of the page: the pointer and its rings
+// are drawn in a layer of their own up there, raised over each popover or dialog that opens, before it is painted.
+// The page takes an open popover for an overlay that holds the keys, but a tooltip: the layer is one, as it takes none.
+//
 // Chrome draws a frame only while something runs, and a capture waits for that frame: on a page at rest it would
 // wait forever. So one pixel of the page never rests, on an animation too faint to change any color (Chrome does
 // not run the animations of what cannot be seen: the pointer, which waits off screen, would not do).
@@ -10,12 +14,24 @@ const ARROW =
   '<path d="M4 2.5v15.2l4-3.7 2.7 6.2 2.6-1.1-2.7-6.1h5.6z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/>' +
   '</svg>';
 
+// The whole viewport, see-through, with none of the frame, padding and colors of a popover.
+const LAYER_STYLE = [
+  'position: fixed',
+  'inset: 0',
+  'width: auto',
+  'height: auto',
+  'margin: 0',
+  'padding: 0',
+  'border: 0',
+  'background: transparent',
+  'overflow: visible',
+  'pointer-events: none',
+].join('; ');
+
 const POINTER_STYLE = [
   'position: fixed',
   'left: 0',
   'top: 0',
-  'z-index: 2147483647',
-  'pointer-events: none',
   'filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35))',
   'transform: translate(-100px, -100px)',
 ].join('; ');
@@ -33,8 +49,6 @@ const KEEPER_STYLE = [
 
 const RING_STYLE = [
   'position: fixed',
-  'z-index: 2147483646',
-  'pointer-events: none',
   'width: 36px',
   'height: 36px',
   'margin: -18px 0 0 -18px',
@@ -43,10 +57,24 @@ const RING_STYLE = [
 ].join('; ');
 
 export const POINTER = `window.__studio = (() => {
+  const layer = document.createElement('div');
+  layer.popover = 'manual';
+  layer.setAttribute('role', 'tooltip');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText = ${JSON.stringify(LAYER_STYLE)};
   const pointer = document.createElement('div');
   pointer.style.cssText = ${JSON.stringify(POINTER_STYLE)};
   pointer.innerHTML = ${JSON.stringify(ARROW)};
-  document.documentElement.append(pointer);
+  layer.append(pointer);
+  document.documentElement.append(layer);
+  layer.showPopover();
+  const raise = () => {
+    layer.hidePopover();
+    layer.showPopover();
+  };
+  addEventListener('beforetoggle', (event) => {
+    if (event.target !== layer && event.newState === 'open') queueMicrotask(raise);
+  }, true);
   const keeper = document.createElement('div');
   keeper.style.cssText = ${JSON.stringify(KEEPER_STYLE)};
   document.documentElement.append(keeper);
@@ -59,7 +87,7 @@ export const POINTER = `window.__studio = (() => {
     ring.style.cssText = ${JSON.stringify(RING_STYLE)};
     ring.style.left = event.clientX + 'px';
     ring.style.top = event.clientY + 'px';
-    document.documentElement.append(ring);
+    pointer.before(ring);
     const fade = ring.animate(
       [{ transform: 'scale(0.3)', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }],
       { duration: 450, easing: 'ease-out' },

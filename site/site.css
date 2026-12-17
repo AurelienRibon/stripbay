@@ -96,7 +96,7 @@ h2 {
 }
 
 h1 {
-  max-width: 21ch;
+  max-width: 27ch;
   font-size: clamp(2.25rem, 1.2rem + 3.3vw, 3.75rem);
   line-height: 1.02;
 }
@@ -119,6 +119,12 @@ small {
 
 p {
   margin: 0;
+}
+
+/* The words a reader who only scans must catch. */
+strong {
+  color: var(--ink);
+  font-weight: 650;
 }
 
 a {
@@ -355,20 +361,19 @@ section {
   box-shadow: var(--shadow);
 }
 
+/* A bullet marks where each item starts, so a list of short sentences does not read as one paragraph. */
 .also {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   margin: 10px 0 0;
-  padding: 14px 0 0;
+  padding: 14px 0 0 1.1em;
   border-top: 1px solid var(--line);
   font-size: 0.9375rem;
-  list-style: none;
 }
 
-.also b {
-  color: var(--ink);
-  font-weight: 650;
+.also ::marker {
+  color: var(--ink-3);
 }
 
 /* Why: the same afternoon of an agent, as its terminal tells it and as its ticket does. Side by side when both

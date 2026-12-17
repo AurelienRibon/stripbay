@@ -28,6 +28,15 @@ describe('GIF encoding', () => {
     expect(gif.frameInfo(0).transparent_index).toBe(3); // after the three colors of the palette
     expect(playedFrames(gif)).toEqual(frames);
   });
+
+  test('folds a frame where nothing changed into the one before it, time included', () => {
+    const frames = [0, 0, 0, 1, 1].map((x) => strip(8, 2, x)); // still for three frames, then a move, then still
+    const film = { width: 8, height: 2, count: 5, frame: (i: number) => at(frames, i).slice() };
+    const gif = new GifReader(encodeGif(film, 50, { fold: true }));
+    expect(gif.numFrames()).toBe(2);
+    expect([0, 1].map((i) => gif.frameInfo(i).delay)).toEqual([6, 4]);
+    expect(playedFrames(gif)).toEqual([at(frames, 0), at(frames, 3)]);
+  });
 });
 
 describe('PNG encoding', () => {
