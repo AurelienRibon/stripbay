@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { StripbayError } from '../core/errors';
 import { encodeGif, type Film } from './gif';
+import { findPops, MOTION_FPS, sampleOf, type Box, type Burst, type Sample } from './motion';
 import { loadPage, evaluate, withHeadlessPage, type HeadlessPage } from './page';
 import { installPlayer, measure, seek, type ElementBox } from './player';
 import { decodePng, type Rgba } from './png';
@@ -47,6 +48,30 @@ export interface Clip {
   height: number;
   frames: number;
   bytes: number;
+  pops: Pop[] | null; // null for a clip too short to tell
+}
+
+// Something that changes at once, in frames of the GIF.
+export interface Pop {
+  frame: number; // the first one that shows it
+  timeMs: number; // of that frame
+  from: number; // the frames to look at, from the one before it to the one after
+  to: number;
+  box: Box; // in the area filmed, of the first scheme
+  share: number; // of that area, 0 to 1
+}
+
+// What to film in a scheme, in order.
+interface Plan {
+  scheme: Scheme;
+  shots: Shot[];
+}
+
+// What to capture at a time of the clip: a frame of the GIF, a sample of the measure, or both.
+interface Shot {
+  time: number;
+  inGif: boolean;
+  measured: boolean;
 }
 
 const MARGIN = 24; // CSS pixels around the element of a selector
@@ -54,55 +79,63 @@ const SETUP_BUDGET_MS = 20_000; // per scheme, to start the browser and load the
 const FRAME_BUDGET_MS = 1000;
 
 // Films the page frame by frame with its animations played by hand, so the time a capture takes never shows in
-// the motion, and encodes the frames into a GIF that loops.
+// the motion, and encodes the frames into a GIF that loops. The first scheme is also measured at MOTION_FPS,
+// whatever the fps of the GIF, for the pops a viewer would miss in it.
 export async function takeClip(options: ClipOptions): Promise<Clip> {
-  const times = frameTimes(options.durationMs, options.fps);
-  const perScheme = SETUP_BUDGET_MS + options.waitMs + times.length * FRAME_BUDGET_MS;
-  const task = { label: 'Clip', budgetMs: options.schemes.length * perScheme };
-  const { reels, size } = await withHeadlessPage(options, task, (page) => filmSchemes(page, options, times));
+  const plans = options.schemes.map((scheme, index) => ({ scheme, shots: shotsOf(options, index === 0) }));
+  const task = { label: 'Clip', budgetMs: budgetOf(plans, options) };
+  const { reels, samples, size } = await withHeadlessPage(options, task, (page) => filmSchemes(page, options, plans));
   const film = sideBySide(reels, size);
   const gif = encodeGif(film, options.fps);
   mkdirSync(dirname(options.out), { recursive: true });
   writeFileSync(options.out, gif);
-  return { path: options.out, width: film.width, height: film.height, frames: film.count, bytes: gif.length };
+  const pops = findPops(samples)?.map((burst) => popInGif(burst, options.fps, film.count)) ?? null;
+  return { path: options.out, width: film.width, height: film.height, frames: film.count, bytes: gif.length, pops };
 }
 
 // One reel per scheme, all of the same area: the one found in the first scheme, in device pixels. It is looked for
-// in each scheme all the same, as that scrolls the element into view.
+// in each scheme all the same, as that scrolls the element into view. The samples are those of the first scheme.
 async function filmSchemes(
   page: HeadlessPage,
   options: ClipOptions,
-  times: number[],
-): Promise<{ reels: Frame[][]; size: Size }> {
+  plans: Plan[],
+): Promise<{ reels: Frame[][]; samples: Sample[]; size: Size }> {
   const reels: Frame[][] = [];
+  const samples: Sample[] = [];
   let area: Rect | null | undefined;
-  for (const scheme of options.schemes) {
+  for (const { scheme, shots } of plans) {
     await loadPage(page, { ...options, dark: scheme === 'dark' });
     if (options.before) await evaluate(page, options.before);
     await installPlayer(page);
-    const found = await areaToFilm(page, options, times);
+    const found = await areaToFilm(page, options, timesInGif(shots));
     if (area === undefined) area = found;
-    reels.push(await film(page, times, area && inDevicePixels(area, options.scale)));
+    const reel = await film(page, shots, area && inDevicePixels(area, options.scale));
+    reels.push(reel.frames);
+    samples.push(...reel.samples);
   }
   const viewport = { width: options.width * options.scale, height: options.height * options.scale };
-  return { reels, size: area ? inDevicePixels(area, options.scale) : viewport };
+  return { reels, samples, size: area ? inDevicePixels(area, options.scale) : viewport };
 }
 
 // Chrome captures a part of the page by changing the emulated viewport for the time of the capture, a frame that
 // may never come: the viewport is captured whole, and cropped here right away. Without an area, frames stay PNG
 // until the encoder reads them: decoded, a whole viewport per frame would not fit in memory.
-async function film(page: HeadlessPage, times: number[], area: Rect | null): Promise<Frame[]> {
+async function film(
+  page: HeadlessPage,
+  shots: Shot[],
+  area: Rect | null,
+): Promise<{ frames: Frame[]; samples: Sample[] }> {
   const frames: Frame[] = [];
-  for (const time of times) {
-    await seek(page, time);
+  const samples: Sample[] = [];
+  for (const shot of shots) {
+    await seek(page, shot.time);
     const { data } = await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
     const png = Buffer.from(data, 'base64');
-    if (area) {
-      const pixels = crop(decodePng(png), area);
-      frames.push(() => pixels);
-    } else frames.push(() => decodePng(png).data);
+    const image = area ? crop(decodePng(png), area) : null;
+    if (shot.measured) samples.push(sampleOf(image ?? decodePng(png)));
+    if (shot.inGif) frames.push(image ? () => image.data : () => decodePng(png).data);
   }
-  return frames;
+  return { frames, samples };
 }
 
 // In CSS pixels of the viewport, null for all of it.
@@ -149,6 +182,41 @@ function frameTimes(durationMs: number, fps: number): number[] {
   return Array.from({ length: count }, (_, index) => (index * 1000) / fps);
 }
 
+// The times of the GIF and, when measured, of the measure, in order. A time on both is the same number: each is a
+// whole number of milliseconds divided by its fps.
+function shotsOf(options: ClipOptions, measured: boolean): Shot[] {
+  const inGif = new Set(frameTimes(options.durationMs, options.fps));
+  const inMeasure = new Set(measured ? frameTimes(options.durationMs, MOTION_FPS) : []);
+  return [...new Set([...inGif, ...inMeasure])]
+    .toSorted((a, b) => a - b)
+    .map((time) => ({ time, inGif: inGif.has(time), measured: inMeasure.has(time) }));
+}
+
+function budgetOf(plans: Plan[], options: ClipOptions): number {
+  const shots = plans.reduce((total, plan) => total + plan.shots.length, 0);
+  return plans.length * (SETUP_BUDGET_MS + options.waitMs) + shots * FRAME_BUDGET_MS;
+}
+
+function timesInGif(shots: Shot[]): number[] {
+  return shots.filter((shot) => shot.inGif).map((shot) => shot.time);
+}
+
+// A pop of the measure in frames of the GIF: the first one that shows the change, and those to look at, from the
+// last one before it to the one after it settled.
+function popInGif(burst: Burst, fps: number, count: number): Pop {
+  const frameAt = (sample: number, round: (value: number) => number) =>
+    Math.min(count - 1, round((sample * fps) / MOTION_FPS));
+  const frame = frameAt(burst.first, Math.ceil);
+  return {
+    frame,
+    timeMs: (frame * 1000) / fps,
+    from: frameAt(burst.first - 1, Math.floor),
+    to: Math.min(count - 1, frameAt(burst.last, Math.ceil) + 1),
+    box: burst.box,
+    share: burst.share,
+  };
+}
+
 // The reels next to each other, left to right.
 function sideBySide(reels: Frame[][], size: Size): Film {
   const width = size.width * reels.length;
@@ -161,13 +229,13 @@ function sideBySide(reels: Frame[][], size: Size): Film {
   return { width, height: size.height, count, frame };
 }
 
-function crop(image: Rgba, area: Rect): Uint8Array {
+function crop(image: Rgba, area: Rect): Rgba {
   const out = new Uint8Array(area.width * area.height * 4);
   for (let y = 0; y < area.height; y++) {
     const from = ((area.y + y) * image.width + area.x) * 4;
     out.set(image.data.subarray(from, from + area.width * 4), y * area.width * 4);
   }
-  return out;
+  return { width: area.width, height: area.height, data: out };
 }
 
 function join(images: Uint8Array[], size: Size): Uint8Array {
