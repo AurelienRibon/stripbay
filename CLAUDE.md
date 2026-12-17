@@ -37,6 +37,9 @@ The owner follows what happens without reading the page again: what changes move
   another.
 - Look at it frame by frame in a browser, in WebKit too (the engine of Stripbay.app), and attach a GIF to the ticket
   (`stripbay clip`).
+- `stripbay clip` lists the frames where something pops: look at each, and fix the real jumps. A change made in
+  `--before` is in frame 0 already, where no pop shows: make it later in the clip,
+  `document.body.animate([], 300).finished.then(() => …)` runs at 300 ms.
 
 ## Where the documentation goes
 
