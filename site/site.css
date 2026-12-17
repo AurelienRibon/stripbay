@@ -136,7 +136,8 @@ code {
   font: 0.9em var(--font-mono);
 }
 
-img {
+img,
+video {
   display: block;
   max-width: 100%;
   height: auto;
@@ -356,9 +357,15 @@ section {
   margin-bottom: 4px;
 }
 
-.stop > img {
+.stop > :is(img, video) {
   border-radius: 10px;
   box-shadow: var(--shadow);
+}
+
+/* A capture carries a thin line around it. A film has none of its own: the same line, drawn over its edge. */
+.stop > video {
+  outline: 1px solid rgb(128 137 148 / 0.45);
+  outline-offset: -1px;
 }
 
 /* A bullet marks where each item starts, so a list of short sentences does not read as one paragraph. */
@@ -374,6 +381,19 @@ section {
 
 .also ::marker {
   color: var(--ink-3);
+}
+
+/* The close of the tour: short facts without a capture, side by side when they have room. */
+.more .also {
+  display: block;
+  columns: 15rem 3;
+  column-gap: 48px;
+  margin-top: 20px;
+}
+
+.more .also li {
+  margin-bottom: 14px;
+  break-inside: avoid;
 }
 
 /* Why: the same afternoon of an agent, as its terminal tells it and as its ticket does. Side by side when both

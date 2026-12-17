@@ -8,13 +8,14 @@ import type { DeniedCommand, Entry, Story } from './stage';
 
 export const APP = 'brickwise';
 
-// Typed in the bar, short enough for its row in the list.
-export const TYPED = 'Lease PDFs over 10 MB fail to upload';
+// Typed in a hurry, on one line of the bar.
+export const TYPED = 'lease pdfs over 10mb fail to upload, tenants just get an error';
 
-// What the language model of a real Stripbay makes of it: the demo has none.
+// What the language model of a real Stripbay makes of it, as its prompt asks (src/llm/rewriter.ts). Its title is
+// short enough for its row in the list.
 const REWRITE: TicketRewrite = {
-  title: TYPED,
-  body: '',
+  title: 'Accept lease PDFs over 10 MB',
+  body: 'Tenants get an error when they upload one.',
   type: 'bug',
   priority: 'high',
   slug: 'lease-upload-limit',
@@ -78,9 +79,8 @@ export const FILM: Story = {
     { id: 'BRICK-5', status: 'done' },
   ],
   mergedOnGitHub: { ticketId: 'BRICK-1', url: 'https://github.com/brickwise/app/pull/1175' }, // conflict fixed
+  typed: TYPED,
   rewrite: REWRITE,
   sessionName: SESSION_NAME,
-  prUrl: PR_URL,
-  pr: PR,
-  summary: SUMMARY,
+  delivery: { prUrl: PR_URL, pr: PR, summary: SUMMARY },
 };

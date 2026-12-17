@@ -5,18 +5,20 @@ import { openStore } from '../../src/core/db';
 import { CLAUDE_MINIMUM } from '../../src/core/doctor';
 import { startListening } from '../../src/core/listeners';
 import { playChatTurn } from './chat';
+import { cannedRewrite } from './rewrites';
 import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 
 // The Claude Code of the demo: answers `claude --bg ...`, `claude --bg --resume <session id> ...`,
 // `claude agents --json`, `claude stop <id>`, `claude rm <id>`, `claude --version`, the usage request of
 // `claude -p`, Stripbay's own questions to the model (left unanswered, the rewrite of a new ticket after the time a
-// model takes, but for the conclusion of a closed ticket, made of what the ticket says), a side question to a
-// session (answered the same whatever it asks) and a turn of the chat (chat.ts) without starting any agent. A
-// launched session is a file in $CLAUDE_CONFIG_DIR/sessions, so the demo shows it as running, and does nothing;
-// stopping or removing it deletes the file. Its transcript holds its prompt and one answer, on the model and at
-// the effort it was launched with. A resumed session gets its file back, the prompt and an answer in its transcript,
-// and listens on its open tickets as a real one does once its `stripbay claim` runs again. Serve the demo with
-// STRIPBAY_CLAUDE pointing here: the real one would start a real agent, whose `stripbay` is the owner's.
+// model takes, but for the rewrite of a ticket a film typed, as a model would write it, and the conclusion of a
+// closed ticket, made of what the ticket says), a side question to a session (answered the same whatever it asks)
+// and a turn of the chat (chat.ts) without starting any agent. A launched session is a file in
+// $CLAUDE_CONFIG_DIR/sessions, so the demo shows it as running, and does nothing; stopping or removing it deletes the
+// file. Its transcript holds its prompt and one answer, on the model and at the effort it was launched with. A resumed
+// session gets its file back, the prompt and an answer in its transcript, and listens on its open tickets as a real
+// one does once its `stripbay claim` runs again. Serve the demo with STRIPBAY_CLAUDE pointing here: the real one would
+// start a real agent, whose `stripbay` is the owner's.
 
 interface DemoAgent {
   id: string;
@@ -168,10 +170,13 @@ function ticketText(stdin: string): string {
   return message.content.map((block: { text?: string }) => block.text ?? '').join('\n');
 }
 
-// A new ticket shows being rewritten for the moment a model takes, and an agent chosen with it waits as long.
+// A new ticket shows being rewritten for the moment a model takes, and an agent chosen with it waits as long. Only
+// a ticket a film typed gets a rewrite (rewrites.ts).
 async function rewrite(): Promise<void> {
+  const structured_output = cannedRewrite(dirname(config), ticketText(await Bun.stdin.text()));
   await Bun.sleep(REWRITE_MS);
-  noAnswer();
+  if (!structured_output) return noAnswer();
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, structured_output }));
 }
 
 // A rewrite, a branch name or an explanation the model gave none of: tickets stay as typed, the requests as

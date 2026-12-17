@@ -44,7 +44,8 @@ never another preview that took its port since.
 `/tmp/stripbay-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
 turning green, a conflict fixed). `scripts/demo/claude.ts` stands in for Claude Code: Launch agent starts no agent
 there, the session it shows as running is a file, and Stop removes it. A new ticket shows being rewritten for the
-time a model takes, and stays as typed. In the chat it answers what a real agent would have been told, and changes
+time a model takes, and stays as typed, but for one a film types: it gets the rewrite a model would give
+(`scripts/demo/rewrites.ts`). In the chat it answers what a real agent would have been told, and changes
 nothing.
 
 Overlays are query parameters, handy for screenshots: `?new=<app>`, `?new-app=1`, `?edit-app=<key>`,
@@ -53,14 +54,15 @@ page load.
 
 ## The images of the README
 
-`bun scripts/readme-media.ts` captures the images and the GIFs of `README.md` and of the site into `docs/images/`, from
-a demo of its own that it starts and stops (`bun scripts/readme-media.ts life answer` for those two only). Stills are
-taken at twice the size. GIFs are filmed with a real pointer and keyboard, as the browser paints the page, at 50 frames a
-second (`scripts/film/camera.ts`, which films the post below too). The life of a ticket plays its agent and GitHub on
-the demo (`scripts/film/stage.ts`). Each image gets a thin border and rounded corners to stand out on the page of
-GitHub, light or dark. Each one is a short function of `scripts/readme-media.ts`: the page to open, the frame to keep,
-and for a film the gestures to play. It needs the browser `stripbay shot` uses. Run it again when the interface
-changed, and look at each file before committing it.
+`bun scripts/readme-media.ts` captures the images of `README.md` and of the site, and the films of the site, into
+`docs/images/`, from a demo of its own that it starts and stops (`bun scripts/readme-media.ts life answer rewrite` for
+the films only). Stills are taken at twice the size, with a thin border and rounded corners to stand out on the page of
+GitHub, light or dark. Films are filmed with a real pointer and keyboard, as the browser paints the page, at twice the
+size and 50 frames a second (`scripts/film/camera.ts`, which films the post below too): an MP4 that loops on the site,
+and its poster, the PNG of its first frame. The films of the life of a ticket and of its rewrite play the model, the
+agent and GitHub on the demo (`scripts/film/stage.ts`). Each one is a short function of `scripts/readme-media.ts`: the page to open, the
+frame to keep, and for a film the gestures to play. It needs the browser `stripbay shot` uses, and `ffmpeg` for the
+films. Run it again when the interface changed, and look at each file before committing it.
 
 `bun scripts/film-demo.ts [out.mp4]` shoots the 30 second film of a post, silent and readable on a phone: a ticket
 typed in the bar of an app, its agent at work, a command allowed, the work handed over, approved and merged. It starts

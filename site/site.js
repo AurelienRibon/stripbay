@@ -1,13 +1,16 @@
-// The stop of the rail the page is on: its link is marked, and the tab glides to it.
+// The stop of the rail the page is on: its link is marked, and the tab glides to it. The films of the tour play from
+// their start when they come into view.
 
 const links = [...document.querySelectorAll('.stops a')];
 const tab = document.querySelector('.tab');
 const stops = links.map((link) => document.querySelector(link.hash));
+const films = [...document.querySelectorAll('video')];
 
 addEventListener('scroll', mark, { passive: true });
 addEventListener('resize', mark);
 document.fonts.ready.then(mark);
 mark();
+playFilmsInView();
 
 function mark() {
   const current = links[currentStop()];
@@ -27,4 +30,31 @@ function currentStop() {
   if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) return stops.length - 1;
   const line = innerHeight / 3;
   return stops.findLastIndex((stop) => stop.getBoundingClientRect().top <= line);
+}
+
+// Under reduced motion, a film waits for a click on its controls.
+function playFilmsInView() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const film of films) film.controls = true;
+    return;
+  }
+  const threshold = Array.from({ length: 11 }, (_, tenth) => tenth / 10);
+  const observer = new IntersectionObserver((entries) => entries.forEach(follow), { threshold });
+  for (const film of films) observer.observe(film);
+}
+
+// A film starts once half of it is in view (half of the window, for a film taller than that), and pauses once it is
+// out of view.
+function follow({ target: film, isIntersecting, intersectionRect, boundingClientRect, rootBounds }) {
+  const half = Math.min(boundingClientRect.height, rootBounds.height) / 2;
+  if (!isIntersecting) film.pause();
+  else if (film.paused && intersectionRect.height >= half) playFromStart(film);
+}
+
+// A browser that does not let a film play by itself (an iPhone in Low Power Mode) shows its controls instead.
+function playFromStart(film) {
+  film.currentTime = 0;
+  film.play().catch((error) => {
+    if (error.name === 'NotAllowedError') film.controls = true;
+  });
 }

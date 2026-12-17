@@ -42,11 +42,12 @@
         <a href="#why">Why</a>
         <p class="group">A tour</p>
         <a href="#launch">From launch to merge</a>
+        <a href="#rewrite">Ticket rewrite</a>
         <a href="#journal">The journal</a>
         <a href="#requests">Risky commands</a>
         <a href="#questions">Questions</a>
         <a href="#review">Review and merge</a>
-        <a href="#agents">Every agent</a>
+        <a href="#also">Also in Stripbay</a>
         <p class="group">Under the hood</p>
         <a href="#how">How it works</a>
         <a href="#mac">On your Mac</a>
@@ -142,13 +143,43 @@
           </p>
           <p>Click <strong>Approve</strong>. The ticket goes to Merging, then to Closed.</p>
         </div>
-        <img
-          src="images/ticket-life.gif"
+        <video
+          src="images/ticket-life.mp4"
+          poster="images/ticket-life-poster.png"
           width="824"
           height="640"
-          loading="lazy"
-          alt="A ticket is typed in the bar of an app, an agent is picked and Start is clicked. The ticket appears in Todo, goes to Doing, then to In review with its pull request. Approve is clicked: it goes to Merging, then to Closed."
-        />
+          muted
+          loop
+          playsinline
+          preload="none"
+          aria-label="A ticket is typed in the bar of an app, an agent is picked and Start is clicked. The ticket appears in Todo, where its title is rewritten. It goes to Doing, then to In review with its pull request. Approve is clicked: it goes to Merging, then to Closed."
+        ></video>
+      </section>
+
+      <section id="rewrite" class="stop">
+        <div class="say">
+          <h2>Claude rewrites your ticket</h2>
+          <p>
+            Type a task <strong>as you would say it</strong>, or <strong>dictate</strong>&nbsp;it. Dictation needs a
+            Mistral or OpenAI key.
+          </p>
+          <p>
+            Claude turns it into a <strong>short title</strong>, with the details in a
+            <strong>clean description</strong>. What you typed stays in the timeline.
+          </p>
+          <p>You <strong>save the time</strong> of writing titles and formatting descriptions.</p>
+        </div>
+        <video
+          src="images/rewrite.mp4"
+          poster="images/rewrite-poster.png"
+          width="824"
+          height="640"
+          muted
+          loop
+          playsinline
+          preload="none"
+          aria-label="A task is typed in the bar of an app in a few loose lines, an agent is picked and Start is clicked. The ticket appears in Todo, and its title is rewritten into a short one. The ticket opens: a ring is drawn around its new title, then around its description, now in clean Markdown."
+        ></video>
       </section>
 
       <section id="journal" class="stop">
@@ -196,13 +227,17 @@
           </p>
           <p>You can answer <strong>days later</strong>. The agent then continues.</p>
         </div>
-        <img
-          src="images/answer.gif"
+        <video
+          src="images/answer.mp4"
+          poster="images/answer-poster.png"
           width="652"
           height="700"
-          loading="lazy"
-          alt="The timeline of a ticket, under its title: two steps of the agent, then its question on a yellow ground. An answer is typed and sent, the question turns answered, and the ticket goes back to an agent."
-        />
+          muted
+          loop
+          playsinline
+          preload="none"
+          aria-label="The timeline of a ticket, under its title: two steps of the agent, then its question on a yellow ground. An answer is typed and sent, the question turns answered, and the ticket goes back to an agent."
+        ></video>
       </section>
 
       <section id="review" class="stop">
@@ -226,28 +261,15 @@
         />
       </section>
 
-      <section id="agents" class="stop">
-        <div class="say">
-          <h2>Every agent on your Mac</h2>
-          <p>
-            The <strong>Agents page</strong> lists every Claude Code session on your Mac. The ones that
-            <strong>need you</strong> come first.
-          </p>
-          <ul class="also">
-            <li><strong>Notifications</strong> tell you when an agent asks you something or finishes its work.</li>
-            <li>A <strong>chat</strong> lets you ask an agent for something too small for a ticket.</li>
-            <li>You can <strong>schedule</strong> a ticket to start at a set time.</li>
-            <li>You can <strong>set a ticket aside</strong> while it waits on someone else.</li>
-            <li>For each project, you set what its agents may do <strong>without asking</strong>.</li>
-          </ul>
-        </div>
-        <img
-          src="images/agents.png"
-          width="988"
-          height="1034"
-          loading="lazy"
-          alt="The Agents page: three agents that need attention, then nine at work, each with its model, its ticket, its last step and its branch."
-        />
+      <section id="also" class="more">
+        <h2>Also in Stripbay</h2>
+        <ul class="also">
+          <li><strong>Notifications</strong> tell you when an agent asks you something or finishes its work.</li>
+          <li>A <strong>chat</strong> lets you ask an agent for something too small for a ticket.</li>
+          <li>You can <strong>schedule</strong> a ticket to start at a set time.</li>
+          <li>You can <strong>set a ticket aside</strong> while it waits on someone else.</li>
+          <li>For each project, you set what its agents may do <strong>without asking</strong>.</li>
+        </ul>
       </section>
 
       <section id="how" class="stop">
@@ -337,7 +359,10 @@
             <tbody>
               <tr>
                 <td>Claude</td>
-                <td>The agents and the chat, with the <code>claude</code> command on your own login. No API key</td>
+                <td>
+                  The agents, the chat and the ticket rewrite, with the <code>claude</code> command on your own login.
+                  No API key
+                </td>
               </tr>
               <tr>
                 <td>GitHub</td>

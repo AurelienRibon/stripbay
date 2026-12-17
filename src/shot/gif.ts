@@ -1,4 +1,4 @@
-import { applyPalette, GIFEncoder, quantize, type Color, type Encoder, type FrameOptions } from 'gifenc';
+import { applyPalette, GIFEncoder, quantize, type Color } from 'gifenc';
 
 // Frames of the same size, decoded when asked: decoded all at once, a clip of a whole page would not fit in
 // memory.
@@ -9,22 +9,16 @@ export interface Film {
   frame(index: number): Uint8Array; // RGBA, in a buffer of its own (gifenc reads the whole buffer)
 }
 
-// `fold`: a frame where nothing changed lengthens the one before it rather than following it. A film of a page that
-// rests most of the time keeps few frames, and plays the same.
-export interface GifOptions {
-  fold: boolean;
-}
-
 const MAX_COLORS = 255; // the 256th entry is the transparent one
 const PALETTE_SAMPLES = 4_000_000; // pixels the palette is computed from, at most
 
 // A GIF that loops, played at fps. One palette for all frames, so colors never flicker from one to the next.
 // After the first frame, the pixels that did not change are transparent: they show the frame before, and
 // compress to almost nothing. What the film leaves see-through (alpha 0) in its first frame stays so in all.
-export function encodeGif(film: Film, fps: number, options: GifOptions = { fold: false }): Uint8Array {
+export function encodeGif(film: Film, fps: number): Uint8Array {
   const palette = paletteOf(film);
   const transparentIndex = palette.length;
-  const gif = options.fold ? folding(GIFEncoder(), transparentIndex) : GIFEncoder();
+  const gif = GIFEncoder();
   let previous: Uint8Array | undefined;
   for (let index = 0; index < film.count; index++) {
     const rgba = film.frame(index);
@@ -105,26 +99,4 @@ function clearInvisible(pixels: Uint8Array, rgba: Uint8Array, transparentIndex: 
 function frameDelayMs(index: number, fps: number): number {
   const at = (frame: number) => Math.round((frame * 100) / fps);
   return (at(index + 1) - at(index)) * 10;
-}
-
-// An encoder that writes each frame once the next one is known: a frame that leaves every pixel as it was (all of
-// them transparent) adds its time to the one before it.
-function folding(gif: Encoder, transparentIndex: number): Encoder {
-  let held: { index: Uint8Array; width: number; height: number; options: FrameOptions } | undefined;
-  const release = () => held && gif.writeFrame(held.index, held.width, held.height, held.options);
-  return {
-    writeFrame(index, width, height, options = {}) {
-      if (held && options.transparent && index.every((pixel) => pixel === transparentIndex)) {
-        held.options = { ...held.options, delay: (held.options.delay ?? 0) + (options.delay ?? 0) };
-        return;
-      }
-      release();
-      held = { index, width, height, options };
-    },
-    finish() {
-      release();
-      gif.finish();
-    },
-    bytes: () => gif.bytes(),
-  };
 }

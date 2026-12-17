@@ -50,6 +50,7 @@ const MERGE_TIMEOUT_MS = 20_000;
 const SUMMARY_ENTRY = '.timeline .entry.kind-summary.framed';
 const SUMMARY_TOP = 8; // from the top of the window, once the owner went up to it
 const BAR = '.quick-add textarea';
+const KEY_MS = 32; // a line typed in a hurry
 
 const out = resolve(Bun.argv[2] ?? OUT);
 const url = await startDemo(DEMO);
@@ -77,11 +78,11 @@ async function scene(studio: Studio, stage: Stage): Promise<void> {
   await approve(studio, id);
 }
 
-// A few words typed in the bar of the app, an agent picked, and the button of the bar sends the ticket: it waits in
-// Todo while a model rewrites it, and lands in Doing as its agent takes it.
+// A line typed in a hurry in the bar of the app, an agent picked, and the button of the bar sends the ticket: it
+// waits in Todo while a model rewrites it into a short title, and lands in Doing as its agent takes it.
 async function addTicket(studio: Studio, stage: Stage): Promise<string> {
   await rest(400);
-  await type(studio, TYPED);
+  await type(studio, TYPED, KEY_MS);
   await rest(200);
   await click(studio, { css: '.quick-add .controls button', text: 'No agent' });
   await rest(300);
@@ -90,7 +91,6 @@ async function addTicket(studio: Studio, stage: Stage): Promise<string> {
   await click(studio, { css: '.quick-add button[type="submit"]', text: 'Start' });
   return beat('landing', LANDING_MS, async () => {
     const id = await stage.newTicket();
-    stage.rewrite(id);
     await waitFor(studio, rowIn('doing', id));
     stage.nameSession(id);
     return id;

@@ -1,12 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
-import { encodeGif, type Film } from '../../src/shot/gif';
 import { evaluate, loadPage, withHeadlessPage, type HeadlessPage } from '../../src/shot/page';
 import { decodePng, encodePng } from '../../src/shot/png';
-import { atPace, discard, shoot, type Footage } from '../film/camera';
+import { develop, shoot } from '../film/camera';
 import { drawBorder } from './border';
-import { POINTER } from './pointer';
+import { MARK_MS, POINTER } from './pointer';
 
 // A page of the demo to photograph, and to film while a pointer and a keyboard play a scene on it: what a visitor
 // would see over the shoulder of someone using Stripbay. The pointer and the keys are the browser's own, so the
@@ -37,19 +36,21 @@ export interface Point {
 
 interface Look {
   dark?: boolean;
-  scale?: number; // device pixels per CSS pixel: 2 for a still, 1 for a film
+  scale?: number; // device pixels per CSS pixel, the studio's own when not given
 }
 
 const RectSchema = z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() });
 
 const BUDGET_MS = 10 * 60_000;
 const SETTLE_MS = 1500; // for a page to fetch its data and draw
-const FPS = 50; // a frame every 2 hundredths of a second, the shortest delay browsers play a GIF at
+const FPS = 50;
 const MOVE_STEP_MS = 16;
 const MOVE_MS_PER_PX = 1.1;
-const KEY_MS = 34;
+const KEY_MS = 46;
+const UNEVEN = [0, -0.25, 0]; // where each key of three falls off the steady beat, in keys: gaps of 0.75, 1.25 and 1
 const BROWSER_BARS = 240; // taken off the height of a headless window for bars it does not draw, and more
 const WAIT_STEP_MS = 50;
+const MARK_MARGIN = 8;
 const WAIT_MS = 15_000;
 
 export function inStudio<T>(base: string, view: Size, work: (studio: Studio) => Promise<T>): Promise<T> {
@@ -74,7 +75,7 @@ export function inFilmStudio<T>(
 // Opens a page of the demo, with the pointer of the scenes waiting under the viewport.
 export async function visit(studio: Studio, path: string, look: Look = {}): Promise<void> {
   const { page, base, view } = studio;
-  studio.scale = look.scale ?? 1;
+  studio.scale = look.scale ?? studio.scale;
   await loadPage(page, {
     url: base + path,
     ...view,
@@ -95,15 +96,12 @@ export async function still(studio: Studio, out: string, frame?: Rect): Promise<
   save(out, encodePng(image));
 }
 
-// A GIF of the frame while the scene plays, as the browser paints it, with its border. The studio films at scale 1
-// (inFilmStudio): a GIF shows each CSS pixel as one pixel of the image.
+// An MP4 of the frame while the scene plays, as the browser paints it, and its poster: `out` is the path of both
+// without their ending, .mp4 and -poster.png. The film keeps the scale of the studio (inFilmStudio).
 export async function film(studio: Studio, out: string, frame: Rect, scene: () => Promise<void>): Promise<void> {
   const footage = await shoot(studio, 'png', scene);
-  try {
-    save(out, encodeGif(reel(footage, frame), FPS, { fold: true }));
-  } finally {
-    discard(footage);
-  }
+  const print = { fps: FPS, frame: scaled(frame, studio.scale), poster: `${out}-poster.png`, maxMbps: null };
+  await develop(footage, `${out}.mp4`, print);
 }
 
 // Where the element is in the viewport, grown by the margin.
@@ -128,7 +126,7 @@ export function waitForGone(studio: Studio, target: Target, timeoutMs = WAIT_MS)
 }
 
 // The row of a ticket in the list of an app, in a group of statuses (web/src/app/groups.ts).
-export function rowIn(group: string, ticketId: string): Target {
+export function rowIn(group: string, ticketId: string): string {
   return `section[data-group="${group}"] a[href="/t/${ticketId}"]`;
 }
 
@@ -141,11 +139,19 @@ export async function click(studio: Studio, target: Target): Promise<void> {
   await rest(250);
 }
 
-// Types into the focused field, at the pace of someone who knows what to write.
-export async function type(studio: Studio, text: string): Promise<void> {
-  for (const [index, char] of [...text].entries()) {
-    await studio.page.send('Input.insertText', { text: char });
-    await rest(KEY_MS + (index % 3) * 12);
+// Types into the focused field, a key every `msPerKey` on average, in the uneven rhythm of someone who knows what to
+// write. The keys due while the page was busy go at once: the text takes its time, whatever the page does.
+export async function type(studio: Studio, text: string, msPerKey = KEY_MS): Promise<void> {
+  const keys = [...text];
+  const start = performance.now();
+  const dueAt = (index: number) => start + msPerKey * (index + (UNEVEN[index % UNEVEN.length] ?? 0));
+  let typed = 0;
+  while (typed < keys.length) {
+    await rest(Math.max(0, dueAt(typed) - performance.now()));
+    let due = typed + 1;
+    while (due < keys.length && dueAt(due) <= performance.now()) due++;
+    await studio.page.send('Input.insertText', { text: keys.slice(typed, due).join('') });
+    typed = due;
   }
 }
 
@@ -156,6 +162,14 @@ export async function arrange(studio: Studio, script: string): Promise<void> {
 
 export function rest(ms: number): Promise<void> {
   return Bun.sleep(ms);
+}
+
+// Draws a mark around the text of the element, a few pixels out, to point at it as a hand would on a printed page.
+// It stays until the next mark.
+export async function circle(studio: Studio, target: Target): Promise<void> {
+  const script = `window.__studio.circle(${named(target)}, ${MARK_MARGIN})`;
+  if ((await evaluate(studio.page, script)) !== true) throw new Error(`No element matches ${JSON.stringify(target)}`);
+  await rest(MARK_MS);
 }
 
 // Glides the pointer to the middle of the element.
@@ -197,9 +211,7 @@ export async function topOf(studio: Studio, target: Target): Promise<number> {
 
 // Where the element is laid out, relative to the viewport, in or out of it.
 async function layoutOf(studio: Studio, target: Target): Promise<Rect> {
-  const { css, text } = typeof target === 'string' ? { css: target, text: '' } : target;
-  const script = `window.__studio.box(${JSON.stringify(css)}, ${JSON.stringify(text)})`;
-  const box = RectSchema.nullable().parse(await evaluate(studio.page, script));
+  const box = RectSchema.nullable().parse(await evaluate(studio.page, `window.__studio.box(${named(target)})`));
   if (!box) throw new Error(`No element matches ${JSON.stringify(target)}`);
   return box;
 }
@@ -213,9 +225,13 @@ async function waitUntil(done: () => Promise<boolean>, failure: string, timeoutM
 }
 
 async function isThere(studio: Studio, target: Target): Promise<boolean> {
+  return (await evaluate(studio.page, `window.__studio.box(${named(target)}) !== null`)) === true;
+}
+
+// The element, as the arguments of the studio's script in the page (pointer.ts).
+function named(target: Target): string {
   const { css, text } = typeof target === 'string' ? { css: target, text: '' } : target;
-  const script = `window.__studio.box(${JSON.stringify(css)}, ${JSON.stringify(text)}) !== null`;
-  return (await evaluate(studio.page, script)) === true;
+  return `${JSON.stringify(css)}, ${JSON.stringify(text)}`;
 }
 
 // Where the pointer waits before a scene: under the viewport.
@@ -223,31 +239,9 @@ function offStage(view: Size): Point {
   return { x: view.width / 2, y: view.height + 40 };
 }
 
-// The footage at a steady pace, cropped to the frame and bordered. A frame shown at several ticks is developed once.
-function reel(footage: Footage, frame: Rect): Film {
-  const ticks = atPace(footage, FPS);
-  let developed: { file: string; pixels: Uint8Array } | undefined;
-  const frameAt = (index: number) => {
-    const file = ticks[index]?.file;
-    if (!file) throw new Error(`No frame ${index} in a film of ${ticks.length}`);
-    if (developed?.file !== file) developed = { file, pixels: crop(readFileSync(file), frame) };
-    return developed.pixels;
-  };
-  return { width: frame.width, height: frame.height, count: ticks.length, frame: frameAt };
-}
-
-function crop(png: Buffer, frame: Rect): Uint8Array {
-  const image = decodePng(png);
-  if (frame.x + frame.width > image.width || frame.y + frame.height > image.height) {
-    throw new Error(`The frame ${JSON.stringify(frame)} goes past the ${image.width}x${image.height} film`);
-  }
-  const data = new Uint8Array(frame.width * frame.height * 4);
-  for (let y = 0; y < frame.height; y++) {
-    const from = ((frame.y + y) * image.width + frame.x) * 4;
-    data.set(image.data.subarray(from, from + frame.width * 4), y * frame.width * 4);
-  }
-  drawBorder({ width: frame.width, height: frame.height, data }, 1, true);
-  return data;
+function scaled(frame: Rect, scale: number): Rect {
+  const { x, y, width, height } = frame;
+  return { x: x * scale, y: y * scale, width: width * scale, height: height * scale };
 }
 
 async function mouse(studio: Studio, type: 'mouseMoved' | 'mousePressed' | 'mouseReleased'): Promise<void> {

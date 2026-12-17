@@ -8,10 +8,10 @@ import { requestDenied } from '../../src/core/denied';
 import { setExplanation } from '../../src/core/explain';
 import { addEntry } from '../../src/core/journal';
 import { linkPr, type PrSnapshot } from '../../src/core/prs';
-import { applyRewrite, type TicketRewrite } from '../../src/core/rewrite';
-import { getTicket } from '../../src/core/tickets';
+import type { TicketRewrite } from '../../src/core/rewrite';
 import type { CallExplanation, EventKind, TicketStatus } from '../../src/core/types';
 import { demoPrsFile } from '../demo/prs';
+import { planRewrite } from '../demo/rewrites';
 import { renderScreenshot } from './mockup';
 
 // Plays, while a scene is filmed, all that is not the owner: the language model that rewrites the new ticket, the
@@ -21,7 +21,6 @@ import { renderScreenshot } from './mockup';
 export interface Stage {
   setTheScene(): Promise<void>;
   newTicket(): Promise<string>; // the id of the ticket typed in the bar, once it exists
-  rewrite(ticketId: string): void;
   nameSession(ticketId: string): void;
   log(ticketId: string, entry: Entry): void;
   askToRun(ticketId: string, command: DeniedCommand): void;
@@ -37,10 +36,15 @@ export interface Story {
   // frame. And a pull request merged on GitHub meanwhile.
   closedBefore: { id: string; status: TicketStatus }[];
   mergedOnGitHub: PullRequestOf | null;
-  // What the language model of a real Stripbay makes of the typed ticket: the demo has none. Its title is the one
-  // typed.
+  typed: string; // in the bar, on one line: the title of the ticket until its rewrite
+  // What the language model of a real Stripbay makes of the typed ticket, which the model of the demo gives.
   rewrite: TicketRewrite;
   sessionName: string; // what Claude Code titles the session of the agent after its first prompt
+  delivery: Delivery | null; // what the agent hands over, none when the film ends before
+}
+
+// The pull request the agent opens, and the summary it hands its work over with.
+interface Delivery {
   prUrl: string;
   pr: PrSnapshot;
   summary: Summary;
@@ -89,13 +93,11 @@ export function openStage(home: string, url: string, story: Story): Stage {
     async setTheScene() {
       if (story.mergedOnGitHub) await mergeOnGitHub(home, url, story.mergedOnGitHub);
       for (const { id, status } of story.closedBefore) await setStatus(url, id, status);
-      const { screenshot: name } = story.summary;
+      planRewrite(home, story.typed, story.rewrite);
+      const name = story.delivery?.summary.screenshot;
       if (name) screenshot = await renderScreenshot(join(home, 'film-assets'), name);
     },
-    newTicket: () => newTicket(store, story.app, story.rewrite.title),
-    rewrite(ticketId) {
-      applyRewrite(store, getTicket(store, ticketId), story.rewrite, { title: false, type: true, priority: true });
-    },
+    newTicket: () => newTicket(store, story.app, story.typed),
     // Claude Code titles a session after its first prompt: the claude of the demo gives it a plain name.
     nameSession(ticketId) {
       changeSession(home, agentOf(ticketId).sessionId, { name: story.sessionName });
@@ -107,27 +109,34 @@ export function openStage(home: string, url: string, story: Story): Stage {
       askToRun(store, agentOf(ticketId).sessionId, command);
     },
     async openPr(ticketId) {
-      writePrs(home, { ...readPrs(home), [story.prUrl]: story.pr });
-      linkPr(store, ticketId, story.prUrl, agentOf(ticketId), nowIso());
+      const { prUrl, pr } = deliveryOf(story);
+      writePrs(home, { ...readPrs(home), [prUrl]: pr });
+      linkPr(store, ticketId, prUrl, agentOf(ticketId), nowIso());
       await refreshPrs(url, ticketId);
     },
     // As `stripbay done` does: the summary hands the ticket over, and the session waits for the owner.
     handOver(ticketId) {
       const agent = agentOf(ticketId);
-      const { title, body } = story.summary;
+      const { title, body } = deliveryOf(story).summary;
       const attachments: Attachment[] = screenshot ? [{ type: 'file', path: screenshot, caption: '' }] : [];
       addEntry(store, ticketId, { kind: 'summary', title, body, attachments }, agent);
       changeSession(home, agent.sessionId, { status: 'idle' });
     },
     // The CI of its pull request is over, and green.
     async passChecks(ticketId) {
+      const { prUrl } = deliveryOf(story);
       const prs = readPrs(home);
-      const pr = prs[story.prUrl];
-      if (!pr) throw new Error(`No pull request ${story.prUrl} was opened`);
-      writePrs(home, { ...prs, [story.prUrl]: { ...pr, checks: 'passing' } });
+      const pr = prs[prUrl];
+      if (!pr) throw new Error(`No pull request ${prUrl} was opened`);
+      writePrs(home, { ...prs, [prUrl]: { ...pr, checks: 'passing' } });
       await refreshPrs(url, ticketId);
     },
   };
+}
+
+function deliveryOf(story: Story): Delivery {
+  if (!story.delivery) throw new Error(`The agent of the ${story.app} film hands nothing over`);
+  return story.delivery;
 }
 
 // The agent Stripbay launched on the ticket, as it signs what it writes.

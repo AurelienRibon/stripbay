@@ -1,8 +1,10 @@
 // What the studio adds to a page: a pointer drawn over it, since a headless browser draws none, which follows the
-// mouse of the browser and rings where it clicks, and a way to find where an element is.
+// mouse of the browser and rings where it clicks, a mark drawn around an element to point at it, and a way to find
+// where an element is.
 //
-// Popovers and modal dialogs show in the browser's top layer, over any z-index of the page: the pointer and its rings
-// are drawn in a layer of their own up there, raised over each popover or dialog that opens, before it is painted.
+// Popovers and modal dialogs show in the browser's top layer, over any z-index of the page: the pointer, its rings and
+// the marks are drawn in a layer of their own up there, raised over each popover or dialog that opens, before it is
+// painted.
 // The page takes an open popover for an overlay that holds the keys, but a tooltip: the layer is one, as it takes none.
 //
 // Chrome draws a frame only while something runs, and a capture waits for that frame: on a page at rest it would
@@ -56,6 +58,12 @@ const RING_STYLE = [
   'background: rgb(84 104 255 / 0.35)',
 ].join('; ');
 
+// A mark around an element: a stroke of marker pen, in a color no part of the app has, that draws itself.
+export const MARK_MS = 600; // for a mark to draw itself
+const MARK = { color: '#e5177b', width: 3, radius: 12, fadeMs: 300 };
+const MARK_STYLE = 'position: fixed; inset: 0; width: 100%; height: 100%; overflow: visible';
+const SVG = 'http://www.w3.org/2000/svg';
+
 export const POINTER = `window.__studio = (() => {
   const layer = document.createElement('div');
   layer.popover = 'manual';
@@ -94,11 +102,55 @@ export const POINTER = `window.__studio = (() => {
     );
     fade.finished.then(() => ring.remove());
   }, true);
+  // A mark around the text of the element, the margin out, wherever its box ends. One at a time: the one before fades
+  // as the next draws. Its stroke grows from the top left corner, clockwise, as a pen goes round: it never shows at
+  // once.
+  let mark = null;
+  function circle(css, text, margin) {
+    const element = find(css, text);
+    if (!element) return false;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const { x, y, width, height } = range.getBoundingClientRect();
+    if (mark) fadeAway(mark);
+    const svg = document.createElementNS(${JSON.stringify(SVG)}, 'svg');
+    svg.style.cssText = ${JSON.stringify(MARK_STYLE)};
+    const rect = document.createElementNS(${JSON.stringify(SVG)}, 'rect');
+    const shape = {
+      x: x - margin,
+      y: y - margin,
+      width: width + 2 * margin,
+      height: height + 2 * margin,
+      rx: ${MARK.radius},
+      fill: 'none',
+      stroke: ${JSON.stringify(MARK.color)},
+      'stroke-width': ${MARK.width},
+    };
+    for (const [name, value] of Object.entries(shape)) rect.setAttribute(name, String(value));
+    svg.append(rect);
+    pointer.before(svg);
+    const length = rect.getTotalLength();
+    rect.style.strokeDasharray = length + 'px ' + length + 'px';
+    rect.style.strokeDashoffset = length + 'px';
+    rect.animate(
+      [{ strokeDashoffset: length + 'px' }, { strokeDashoffset: '0px' }],
+      { duration: ${MARK_MS}, easing: 'ease-out', fill: 'forwards' },
+    );
+    mark = svg;
+    return true;
+  }
+  function fadeAway(element) {
+    const fade = element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ${MARK.fadeMs}, fill: 'forwards' });
+    fade.finished.then(() => element.remove());
+  }
+  function find(css, text) {
+    return [...document.querySelectorAll(css)].find((candidate) => candidate.textContent.includes(text));
+  }
   function box(css, text) {
-    const element = [...document.querySelectorAll(css)].find((candidate) => candidate.textContent.includes(text));
+    const element = find(css, text);
     if (!element) return null;
     const { x, y, width, height } = element.getBoundingClientRect();
     return { x, y, width, height };
   }
-  return { box };
+  return { box, circle };
 })();`;

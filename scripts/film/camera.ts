@@ -2,13 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import type { Size, Studio } from '../readme/studio';
+import type { Rect, Size, Studio } from '../readme/studio';
 
 // Films a page as the browser paints it. Chrome's screencast hands over each frame it paints, up to 60 a second, with
 // the time it painted it: a capture asked for would take 50 ms at this size, too slow for a steady motion. Each frame
-// lasts until the next one. For a film, ffmpeg samples that at a steady pace into an MP4 that a social network takes
-// as it is: H.264, yuv420p, no sound track, its index first. A GIF of the studio (readme/studio.ts) takes PNG frames,
-// with the colors as painted.
+// lasts until the next one, and ffmpeg samples that at a steady pace into an MP4 that a social network or a page takes
+// as it is: H.264, yuv420p, no sound track, its index first. A film of the site (readme/studio.ts) keeps a part of the
+// window, from PNG frames, and has a poster: its first frame as a PNG, which a page shows until the film plays.
 
 export interface Footage {
   dir: string; // where the frames are, removed once developed
@@ -16,12 +16,21 @@ export interface Footage {
   end: number; // when the scene was over, in seconds as the frames are timed
 }
 
-export interface Frame {
+interface Frame {
   file: string;
   at: number; // when the browser painted it, in seconds since the epoch
 }
 
 export type FrameFormat = 'jpeg' | 'png';
+
+// How the footage is developed: at what pace, the part of the window kept, the poster to write beside the film, and a
+// cap on its bitrate for a film that must stay under a size whatever moves in it.
+export interface Print {
+  fps: number;
+  frame: Rect | null; // in device pixels, null for the whole window
+  poster: string | null;
+  maxMbps: number | null;
+}
 
 const ScreencastFrame = z.object({
   data: z.string(),
@@ -30,12 +39,20 @@ const ScreencastFrame = z.object({
 });
 
 const FFMPEG = process.env.FFMPEG || '/opt/homebrew/bin/ffmpeg';
-const FPS = 30;
+const POST: Print = { fps: 30, frame: null, poster: null, maxMbps: 2 }; // under 10 MB, the limit of a post
 const JPEG_QUALITY = 92;
-// Constant quality, capped so that the film stays under 10 MB, the limit of a post, whatever moves in it.
+// Constant quality: text stays sharp in a frame viewed at full size, even as it scrolls. A key frame only where the
+// picture changes: a film that loops never seeks.
 const H264 = [
-  ...['-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-maxrate', '2M', '-bufsize', '4M'],
+  ...['-c:v', 'libx264', '-preset', 'veryslow', '-crf', '20', '-g', '1500'],
   ...['-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an'],
+];
+// The colors as painted, sRGB, and said so: Safari plays a film tagged BT.709, or not tagged, lighter than its
+// poster. ffmpeg writes the tags of the frames, which setparams gives.
+const SRGB = [
+  'scale=in_range=pc:out_range=tv:out_color_matrix=bt709',
+  'format=yuv420p',
+  'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=iec61966-2-1',
 ];
 
 // Plays the scene while the browser films the page of the studio. Its size is set again first: once a page is loaded,
@@ -74,40 +91,24 @@ export async function shoot(studio: Studio, format: FrameFormat, scene: () => Pr
   return { dir, frames, end: Date.now() / 1000 };
 }
 
-// The MP4 of the footage, at a steady 30 fps. Returns its length in seconds.
-export async function develop(footage: Footage, out: string): Promise<number> {
-  const list = join(footage.dir, 'frames.txt');
-  writeFileSync(list, concatList(footage));
-  mkdirSync(dirname(out), { recursive: true });
-  await ffmpeg([
-    '-f',
-    'concat',
-    '-safe',
-    '0',
-    '-i',
-    list,
-    '-vf',
-    `fps=${FPS},scale=in_range=pc:out_range=tv,format=yuv420p`,
-    ...H264,
-    out,
-  ]);
-  discard(footage);
-  const first = footage.frames[0];
-  return first ? footage.end - first.at : 0;
+// The MP4 of the footage, at a steady pace, and its poster when the print names one. Returns its length in seconds.
+export async function develop(footage: Footage, out: string, print: Print = POST): Promise<number> {
+  const crop = print.frame ? [cropOf(print.frame)] : [];
+  const steady = [`fps=${print.fps}`, ...SRGB];
+  const cap = print.maxMbps ? ['-maxrate', `${print.maxMbps}M`, '-bufsize', `${2 * print.maxMbps}M`] : [];
+  try {
+    mkdirSync(dirname(out), { recursive: true });
+    if (print.poster) await ffmpeg(['-i', firstFrame(footage).file, ...filters(crop), '-frames:v', '1', print.poster]);
+    const list = join(footage.dir, 'frames.txt');
+    writeFileSync(list, concatList(footage));
+    await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, ...filters([...crop, ...steady]), ...H264, ...cap, out]);
+  } finally {
+    discard(footage);
+  }
+  return footage.end - firstFrame(footage).at;
 }
 
-// The frame on screen at each tick of a steady pace, from the first one painted to the end of the scene.
-export function atPace({ frames, end }: Footage, fps: number): Frame[] {
-  const first = frames[0];
-  if (!first) throw new Error('Nothing was filmed');
-  const count = Math.max(1, Math.round((end - first.at) * fps));
-  return Array.from(
-    { length: count },
-    (_, tick) => frames.findLast((frame) => frame.at <= first.at + tick / fps) ?? first,
-  );
-}
-
-export function discard(footage: Footage): void {
+function discard(footage: Footage): void {
   rmSync(footage.dir, { recursive: true, force: true });
 }
 
@@ -120,6 +121,20 @@ function concatList({ frames, end }: Footage): string {
     return [`file '${frame.file}'`, `duration ${(next - frame.at).toFixed(4)}`];
   });
   return [...lines, `file '${last.file}'`, ''].join('\n');
+}
+
+function firstFrame({ frames }: Footage): Frame {
+  const first = frames[0];
+  if (!first) throw new Error('Nothing was filmed');
+  return first;
+}
+
+function cropOf({ x, y, width, height }: Rect): string {
+  return `crop=${width}:${height}:${x}:${y}`;
+}
+
+function filters(chain: string[]): string[] {
+  return chain.length ? ['-vf', chain.join(',')] : [];
 }
 
 async function ffmpeg(args: string[]): Promise<void> {

@@ -41,6 +41,9 @@ reports and pull requests.
 
 - **[From launch to merge][launch].** Type a task in the list of a project, pick an agent and click Start. The ticket
   moves to Doing, then to In review. Click Approve to merge it.
+- **[Claude rewrites your ticket][rewrite].** Type a task as you would say it, or dictate it. Claude turns it into a
+  short title, with the details in a clean description. You save the time of writing titles and formatting
+  descriptions.
 - **[A journal on each ticket][journal].** As it works, the agent writes short entries on its ticket. It attaches its
   screenshots and reports to them.
 - **[Allow or refuse risky commands][requests].** Claude Code's auto mode blocks the commands it finds risky. Stripbay
@@ -49,8 +52,6 @@ reports and pull requests.
   answer days later.
 - **[Review and merge][review].** When the work is done, the agent writes a summary. Approve merges the pull requests
   once the CI passes.
-- **[Every agent on your Mac][agents].** The Agents page lists every Claude Code session on your Mac. The ones that need
-  you come first.
 
 The [website][site] shows each of them in images.
 
@@ -131,4 +132,4 @@ Stripbay is an independent project, not affiliated with Anthropic. Claude and Cl
 [questions]: https://aurelienribon.github.io/stripbay/#questions
 [review]: https://aurelienribon.github.io/stripbay/#review
 [launch]: https://aurelienribon.github.io/stripbay/#launch
-[agents]: https://aurelienribon.github.io/stripbay/#agents
+[rewrite]: https://aurelienribon.github.io/stripbay/#rewrite
