@@ -80,9 +80,10 @@ export function isTyping(target: EventTarget | null): target is HTMLElement {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
-// A dialog, a menu or a card is open: Esc is theirs. A tooltip is a popover too, and takes no key.
+// A dialog, a menu or a card is open: Esc is theirs. A tooltip is a popover too, and takes no key, and neither does a
+// dialog on its way out (ModalDialog.vue).
 export function overlayOpen(): boolean {
-  return document.querySelector("dialog[open], :popover-open:not([role='tooltip'])") !== null;
+  return document.querySelector("dialog[open]:not([data-leaving]), :popover-open:not([role='tooltip'])") !== null;
 }
 
 // The browser would close it on Esc too, but only on a key the page left, which macOS beeps at. Says whether there
@@ -98,7 +99,11 @@ function closeTopOverlay(): boolean {
 // two apart, the popover, as opening a dialog closes those outside it, else the last (a viewer sent to the end of
 // the page, over a dialog). Manual popovers (search results, completions) close on their own keys.
 function topOverlay(): HTMLElement | undefined {
-  const open = [...document.querySelectorAll<HTMLElement>("dialog:modal, :popover-open:not([popover='manual'])")];
+  const open = [
+    ...document.querySelectorAll<HTMLElement>(
+      "dialog:modal:not([data-leaving]), :popover-open:not([popover='manual'])",
+    ),
+  ];
   const innermost = open.filter((overlay) => !open.some((other) => other !== overlay && overlay.contains(other)));
   return innermost.find((overlay) => overlay.popover !== null) ?? innermost.at(-1);
 }
