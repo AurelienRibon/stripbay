@@ -373,9 +373,10 @@ export interface Aside {
   answer: string | null; // markdown, null until it came
   error: string | null; // why none came, null otherwise
   asking: boolean; // the answer is on its way
+  follows: number | null; // the side question that opened its thread, which it follows up on: null on that one
 }
 
-// Body of POST /api/tickets/:id/asides: the question, written as a comment is.
+// Body of POST /api/tickets/:id/asides and /api/asides/:id/follow-ups: the question, written as a comment is.
 export interface NewAside {
   title: string; // its first line
   body?: string; // the rest, markdown

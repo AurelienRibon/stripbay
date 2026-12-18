@@ -11,7 +11,7 @@ import { vTooltip } from '../composables/tooltip';
 import { entryMarkdown } from '../lib/entry';
 import { KIND_META } from '../lib/meta';
 import ArtifactList from './ArtifactList.vue';
-import AsideExchange from './AsideExchange.vue';
+import AsideThread from './AsideThread.vue';
 import DeniedCall from './DeniedCall.vue';
 import RequestHeadline from './RequestHeadline.vue';
 import { sessionLabel, type Delivery } from './sessions';
@@ -24,11 +24,17 @@ import SystemLine from './SystemLine.vue';
 // `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them. The
 // receipt turns from on its way to reached in place, and leaves at once when newer words take it: kept for the frame
 // of a leave, a second receipt would push what is below down and back up.
-// A side question of the owner carries its answer (AsideExchange), framed as a comment of the agent is, and names
-// the session whose copy gives it (`asked`, absent once the ticket lost that session).
+// A side question of the owner carries its answer, framed as a comment of the agent is, then its `followUps` and
+// theirs (AsideThread), and names the session whose copy gives them (`asked`, absent once the ticket lost it).
 // The default slot closes the entry's content: the review actions under the summary being reviewed, the answer
 // box under the question waiting for one, the reply to a request.
-const props = defineProps<{ event: TicketEvent; awaited?: boolean; delivery?: Delivery; asked?: TicketSession }>();
+const props = defineProps<{
+  event: TicketEvent;
+  awaited?: boolean;
+  delivery?: Delivery;
+  asked?: TicketSession;
+  followUps?: TicketEvent[];
+}>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
 const meta = computed(() => KIND_META[props.event.kind]);
@@ -79,7 +85,13 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
         <span v-if="calling" class="state">Open</span>
         <span v-else-if="handledBy" class="state handled"><Check />{{ ending }} by {{ handledBy }}</span>
       </header>
-      <AsideExchange v-if="event.aside" :event="event" :aside="event.aside" />
+      <AsideThread
+        v-if="event.aside"
+        :event="event"
+        :aside="event.aside"
+        :follow-ups="followUps ?? []"
+        :asked="asked"
+      />
       <MarkdownView
         v-else-if="event.kind === 'comment'"
         :source="entryMarkdown(event)"

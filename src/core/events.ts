@@ -80,7 +80,8 @@ export function listActivity(store: Store, filter: ActivityFilter): ActivityItem
 // when it is a side question.
 const EVENT_COLUMNS = `e.*, d.tool AS denied_tool, d.action AS denied_action, d.allowed AS denied_allowed,
   d.explanation AS denied_explanation, d.explaining AS denied_explaining,
-  a.session_id AS aside_session, a.answer AS aside_answer, a.error AS aside_error, a.asking AS aside_asking`;
+  a.session_id AS aside_session, a.answer AS aside_answer, a.error AS aside_error, a.asking AS aside_asking,
+  a.follows AS aside_follows`;
 const EVENTS = 'events e LEFT JOIN denied_calls d ON d.event_id = e.id LEFT JOIN asides a ON a.event_id = e.id';
 const SELECT_EVENTS = `SELECT ${EVENT_COLUMNS} FROM ${EVENTS}`;
 
@@ -104,6 +105,7 @@ interface EventRow {
   aside_answer: string | null;
   aside_error: string | null;
   aside_asking: number | null; // 0 or 1
+  aside_follows: number | null;
 }
 
 interface ActivityRow extends EventRow {
@@ -161,5 +163,6 @@ function asideOf(row: EventRow): Aside | null {
     answer: row.aside_answer,
     error: row.aside_error,
     asking: row.aside_asking === 1,
+    follows: row.aside_follows,
   };
 }

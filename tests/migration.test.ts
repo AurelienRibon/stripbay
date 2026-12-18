@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentPresets } from '../src/core/agent-presets';
 import { getApp, updateApp } from '../src/core/apps';
-import { askAside, pendingAsides } from '../src/core/asides';
+import { askAside, followUpAside, pendingAsides } from '../src/core/asides';
 import { askConclusion, conclusionsToWrite } from '../src/core/conclude';
 import { USER } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
@@ -28,7 +28,7 @@ import { createTicket, deleteTicket, getTicket, getTicketDetail, updateTicket } 
 import { setWaiting } from '../src/core/waiting';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 35;
+const CURRENT_VERSION = 36;
 const OLD_PR = 'https://github.com/acme/storm/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -842,7 +842,7 @@ describe('schema upgrade', () => {
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(listEvents(store, 'STORM-1').map((event) => event.aside)).toEqual([null]);
     const asked = askAside(store, 'STORM-1', { title: 'Why this fix?' });
-    expect(asked.aside).toEqual({ sessionId: 'latest', answer: null, error: null, asking: true });
+    expect(asked.aside).toEqual({ sessionId: 'latest', answer: null, error: null, asking: true, follows: null });
     expect(pendingAsides(store).map((aside) => aside.eventId)).toEqual([asked.id]);
   });
 
@@ -879,6 +879,35 @@ describe('schema upgrade', () => {
     expect(getTicketDetail(store, 'STORM-2', new Map()).conclusion).toMatchObject({ content: null, pending: true });
     expect(askConclusion(store, 'STORM-1')).toMatchObject({ content: null, pending: true });
     expect(conclusionsToWrite(store, new Map()).map((due) => due.ticketId)).toEqual(['STORM-1']);
+  });
+
+  test('upgrades a version 35 database, whose side questions open threads of their own', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v35.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 35');
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at)
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'review', 'normal', 'Fix', 'user', '2026-01-01T00:00:00Z',
+                     '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO events (id, ticket_id, kind, title, author, created_at)
+             VALUES (1, 'STORM-1', 'aside', 'Why this fix?', 'user', '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO asides (event_id, session_id, answer, asking) VALUES (1, 'latest', 'Because.', 0)`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(listEvents(store, 'STORM-1')[0]?.aside).toEqual({
+      sessionId: 'latest',
+      answer: 'Because.',
+      error: null,
+      asking: false,
+      follows: null,
+    });
+    const followUp = followUpAside(store, 1, { title: 'Since when?' });
+    expect(followUp.aside).toMatchObject({ sessionId: 'latest', follows: 1 });
+    expect(pendingAsides(store)).toMatchObject([{ eventId: followUp.id, followUp: true }]);
   });
 
   test.concurrent.each([1, 2, 3] as const)(

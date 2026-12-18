@@ -115,12 +115,14 @@ function eventSection(event: TicketEvent, home: string): string {
 // here what was said, and that it asks for nothing.
 function asideAnswer({ aside }: TicketEvent): string {
   if (!aside) return '';
+  const thread = aside.follows === null ? '' : `A follow-up of the side question ${eventRef(aside.follows)}. `;
   const copy = `a copy of the session ${aside.sessionId.slice(0, 8)}`;
   if (aside.answer !== null) {
-    const told = `Answered on the side by ${copy}. No session was told of this exchange, and it asks for nothing:`;
+    const told = `${thread}Answered on the side by ${copy}. No session was told of this exchange, and it asks for nothing:`;
     return `${told}\n\n${nestHeadings(aside.answer.trim(), 3)}`;
   }
-  return aside.asking ? `Being answered on the side by ${copy}.` : `Not answered: ${aside.error ?? 'no reason given'}`;
+  if (aside.asking) return `${thread}Being answered on the side by ${copy}.`;
+  return `${thread}Not answered: ${aside.error ?? 'no reason given'}`;
 }
 
 // A heading and its non-empty parts, or null when it has nothing to show.

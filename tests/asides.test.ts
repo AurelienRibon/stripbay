@@ -3,7 +3,15 @@ import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeAsides } from '../src/claude/aside';
 import { asidePrompt } from '../src/core/aside-prompt';
-import { askAgain, askAside, pendingAsides, setAsideAnswer, setAsideError, type AsideBrief } from '../src/core/asides';
+import {
+  askAgain,
+  askAside,
+  followUpAside,
+  pendingAsides,
+  setAsideAnswer,
+  setAsideError,
+  type AsideBrief,
+} from '../src/core/asides';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
@@ -31,7 +39,7 @@ describe('a side question', () => {
       author: 'user',
       title: 'Why no entry animation?',
       body: 'On the second visit.',
-      aside: { sessionId: LAST.sessionId, answer: null, error: null, asking: true },
+      aside: { sessionId: LAST.sessionId, answer: null, error: null, asking: true, follows: null },
     });
     expect(getTicket(store, id).status).toBe(before.status);
     expect(pendingAsides(store)).toEqual([
@@ -42,6 +50,7 @@ describe('a side question', () => {
         cwd: LAST.cwd,
         question: 'Why no entry animation?\n\nOn the second visit.',
         earlier: [],
+        followUp: false,
       },
     ]);
   });
@@ -65,6 +74,7 @@ describe('a side question', () => {
       answer: 'It replayed on every tab switch.',
       error: null,
       asking: false,
+      follows: null,
     });
 
     askAside(store, inReview(store), { title: 'On another ticket' });
@@ -133,6 +143,103 @@ describe('a side question', () => {
   });
 });
 
+describe('a follow-up of a side question', () => {
+  test('goes on in the thread of the question, with the session it asks, though another one took the ticket', () => {
+    const store = testStore();
+    const id = inReview(store);
+    const first = askAside(store, id, { title: 'Why no entry animation?' });
+    setAsideAnswer(store, first.id, 'It replayed on every tab switch.');
+    claimTicket(store, id, agent('newer-session'), NO_LIVE);
+    const { status } = getTicket(store, id);
+
+    const followUp = followUpAside(store, first.id, { title: 'Since when?', body: 'Which release?' });
+    expect(followUp).toMatchObject({
+      kind: 'aside',
+      author: 'user',
+      title: 'Since when?',
+      aside: { sessionId: LAST.sessionId, asking: true, follows: first.id },
+    });
+    expect(pendingAsides(store)).toEqual([
+      {
+        eventId: followUp.id,
+        ticketId: id,
+        sessionId: LAST.sessionId,
+        cwd: LAST.cwd,
+        question: 'Since when?\n\nWhich release?',
+        earlier: [{ question: 'Why no entry animation?', answer: 'It replayed on every tab switch.' }],
+        followUp: true,
+      },
+    ]);
+    expect(getTicket(store, id).status).toBe(status);
+  });
+
+  test('waits for the answer before it, and goes on from any question of the thread', () => {
+    const store = testStore();
+    const id = inReview(store);
+    const first = askAside(store, id, { title: 'Why no entry animation?' });
+    expect(() => followUpAside(store, first.id, { title: 'Since when?' })).toThrow(
+      `e${first.id} has no answer yet to follow up on`,
+    );
+    setAsideError(store, first.id, 'Claude Code: API Error: 529');
+    expect(() => followUpAside(store, first.id, { title: 'Since when?' })).toThrow('has no answer yet');
+    setAsideAnswer(store, first.id, 'It replayed.');
+
+    const second = followUpAside(store, first.id, { title: 'Since when?' });
+    expect(() => followUpAside(store, first.id, { title: 'And then?' })).toThrow(
+      `e${second.id} has no answer yet to follow up on`,
+    );
+    setAsideAnswer(store, second.id, 'Since 1.4.');
+    const third = followUpAside(store, second.id, { title: 'And then?' });
+    expect(third.aside?.follows).toBe(first.id);
+
+    expect(() => followUpAside(store, first.id, { title: ' ' })).toThrow('Question');
+    const comment = addEntry(store, id, { kind: 'comment', title: 'A comment' }, USER);
+    expect(() => followUpAside(store, comment.id, { title: 'Why?' })).toThrow('is no side question');
+  });
+
+  test('reads what the first question of its thread read, then the thread, and none of the threads after it', () => {
+    const store = testStore();
+    const id = inReview(store);
+    const answered = (question: TicketEvent, answer: string) => setAsideAnswer(store, question.id, answer);
+    const before = askAside(store, id, { title: 'Before?' });
+    answered(before, 'Before.');
+    const first = askAside(store, id, { title: 'First?' });
+    answered(first, 'First.');
+    const other = askAside(store, id, { title: 'Other?' });
+    answered(other, 'Other.');
+    const second = followUpAside(store, first.id, { title: 'Second?' });
+    answered(second, 'Second.');
+    const third = followUpAside(store, second.id, { title: 'Third?' });
+
+    expect(pendingAsides(store).find((aside) => aside.eventId === third.id)?.earlier).toEqual([
+      { question: 'Before?', answer: 'Before.' },
+      { question: 'First?', answer: 'First.' },
+      { question: 'Second?', answer: 'Second.' },
+    ]);
+    const next = askAside(store, id, { title: 'Next?' });
+    expect(
+      pendingAsides(store)
+        .find((aside) => aside.eventId === next.id)
+        ?.earlier.map((e) => e.question),
+    ).toEqual(['Before?', 'First?', 'Other?', 'Second?']);
+  });
+
+  test('reads in the text of the ticket as a follow-up of its first question', () => {
+    const store = testStore();
+    const id = inReview(store);
+    const first = askAside(store, id, { title: 'Why no entry animation?' });
+    setAsideAnswer(store, first.id, 'It replayed.');
+    const followUp = followUpAside(store, first.id, { title: 'Since when?' });
+    expect(textOf(store, id)).toContain(
+      `A follow-up of the side question e${first.id}. Being answered on the side by a copy of the session last-ses.`,
+    );
+    setAsideAnswer(store, followUp.id, 'Since 1.4.');
+    expect(textOf(store, id)).toContain(
+      `A follow-up of the side question e${first.id}. Answered on the side by a copy of the session last-ses.`,
+    );
+  });
+});
+
 describe('the prompt of a side question', () => {
   const BRIEF: AsideBrief = {
     ticketId: 'STORM-3',
@@ -140,6 +247,7 @@ describe('the prompt of a side question', () => {
     cwd: '/tmp',
     question: 'And on Android?',
     earlier: [],
+    followUp: false,
   };
 
   test('tells the copy what it is, and ends on the question', () => {
@@ -156,6 +264,9 @@ describe('the prompt of a side question', () => {
     expect(asidePrompt({ ...BRIEF, earlier })).toContain(
       'The session saw none of it:\n\nQuestion: Why no entry animation?\n\nAnswer: It replayed.\n\nThe question:',
     );
+    expect(asidePrompt({ ...BRIEF, earlier, followUp: true })).toEndWith(
+      'Answer: It replayed.\n\nThe question, which follows up on the last answer above:\n\nAnd on Android?',
+    );
   });
 });
 
@@ -171,6 +282,7 @@ describe('answering a side question with Claude Code', () => {
     cwd: '/gone/with/its/worktree',
     question: 'And on Android?',
     earlier: [],
+    followUp: false,
   };
 
   test('forks the session under an id of its own, with none of the settings around it, and keeps nothing of it', async () => {
@@ -311,6 +423,30 @@ describe('side questions over HTTP', () => {
 
     expect((await post(`/api/tickets/${id}/asides`, { title: '' })).status).toBe(400);
     expect((await post(`/api/asides/${event.id}/ask`)).status).toBe(409);
+  });
+
+  test('are followed up in their thread once answered, by a copy of the same session', async () => {
+    const id = inReview(store);
+    const held = Promise.withResolvers<void>();
+    answer = async (brief) => {
+      await held.promise;
+      return `Answer to: ${brief.question}`;
+    };
+    const first = await api<TicketEvent>('POST', `/api/tickets/${id}/asides`, { title: 'Why?' });
+    expect((await post(`/api/asides/${first.id}/follow-ups`, { title: 'Too soon?' })).status).toBe(409);
+    held.resolve();
+    await waitForTicket(id, (now) => now.events.at(-1)?.aside?.asking === false);
+
+    const followUp = await api<TicketEvent>('POST', `/api/asides/${first.id}/follow-ups`, { title: 'Since when?' });
+    expect(followUp).toMatchObject({ kind: 'aside', aside: { asking: true, follows: first.id } });
+    const ticket = await waitForTicket(id, (now) => now.events.at(-1)?.aside?.asking === false);
+    expect(ticket.events.at(-1)?.aside).toMatchObject({ answer: 'Answer to: Since when?', follows: first.id });
+    expect(asked.at(-1)).toMatchObject({
+      sessionId: LAST.sessionId,
+      earlier: [{ question: 'Why?', answer: 'Answer to: Why?' }],
+      followUp: true,
+    });
+    expect((await post(`/api/asides/${first.id}/follow-ups`, { title: '' })).status).toBe(400);
   });
 
   test('say why no answer came, journal it, and are asked again', async () => {

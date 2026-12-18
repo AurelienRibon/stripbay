@@ -2,6 +2,7 @@ import type { BunRequest } from 'bun';
 import {
   askAgain,
   askAside,
+  followUpAside,
   pendingAsides,
   setAsideAnswer,
   setAsideError,
@@ -24,6 +25,13 @@ export function asideRoutes(ctx: ServerContext) {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/asides'>) => {
         requireAnswerer();
         return json(askAside(ctx.store, req.params.id, parseNewAside(await req.json())), 201);
+      }),
+    },
+    // Follows up on the answer of a question, in its thread.
+    '/api/asides/:id/follow-ups': {
+      POST: guarded(ctx, async (req: BunRequest<'/api/asides/:id/follow-ups'>) => {
+        requireAnswerer();
+        return json(followUpAside(ctx.store, numericId(req.params.id), parseNewAside(await req.json())), 201);
       }),
     },
     // Asks again a question that got no answer.

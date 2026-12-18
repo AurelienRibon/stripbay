@@ -12,6 +12,8 @@ import { requireText } from './validate';
 // session answers once, from what that conversation holds, without a tool. The session itself is told nothing: it
 // is not woken up, its claim says nothing of the question, its transcript does not change, and the ticket keeps its
 // status. The question and its answer stay in the timeline. The server answers what waits (server/asides.ts).
+// The owner digs into an answer with a follow-up: the thread stays with the session of its first question, one
+// question at a time, and the copy that answers reads it.
 
 // What the copy of the session reads.
 export interface AsideBrief {
@@ -19,7 +21,10 @@ export interface AsideBrief {
   sessionId: string; // the session whose conversation answers
   cwd: string; // where that session resumes from, empty when the ticket forgot the session since
   question: string; // markdown
-  earlier: AsideExchange[]; // what was asked on the side before on the ticket, oldest first: a follow-up reads on it
+  // What was asked on the side before on the ticket, oldest first: what the first question of the thread read, then
+  // the thread.
+  earlier: AsideExchange[];
+  followUp: boolean; // the question goes on from the last of `earlier`
 }
 
 export interface AsideExchange {
@@ -47,11 +52,25 @@ export function askAside(store: Store, ref: string, input: NewAside): TicketEven
     if (!sessionId) {
       throw new StripbayError('conflict', `${ticket.id} has no agent to ask: no session worked on it yet`);
     }
-    const id = insertEvent(store, ticket.id, { kind: 'aside', title, body: input.body }, USER, nowIso());
-    store.db.query('INSERT INTO asides (event_id, session_id) VALUES (?, ?)').run(id, sessionId);
-    return id;
+    return insertAside(store, ticket.id, { title, body: input.body }, sessionId, null);
   });
   return getEvent(store, eventId);
+}
+
+// Follows up on a side question of a thread, of the session the thread asks, once its last question has its answer.
+export function followUpAside(store: Store, eventId: number, input: NewAside): TicketEvent {
+  const title = requireText(input.title, 'Question');
+  const followUpId = writeTx(store, () => {
+    const { ticketId, aside } = getEvent(store, eventId);
+    if (!aside) throw new StripbayError('not_found', `${eventRef(eventId)} is no side question`);
+    const thread = aside.follows ?? eventId;
+    const last = lastOfThread(store, thread);
+    if (last.answer === null) {
+      throw new StripbayError('conflict', `${eventRef(last.event_id)} has no answer yet to follow up on`);
+    }
+    return insertAside(store, ticketId, { title, body: input.body }, aside.sessionId, thread);
+  });
+  return getEvent(store, followUpId);
 }
 
 // Asks again a side question that got no answer, of the same session.
@@ -69,7 +88,7 @@ export function askAgain(store: Store, eventId: number): TicketEvent {
 export function pendingAsides(store: Store): PendingAside[] {
   const rows = store.db
     .query<PendingRow, []>(
-      `SELECT a.event_id, a.session_id, e.ticket_id, e.title, e.body, s.cwd
+      `SELECT a.event_id, a.session_id, a.follows, e.ticket_id, e.title, e.body, s.cwd
        FROM asides a JOIN events e ON e.id = a.event_id
          LEFT JOIN sessions s ON s.ticket_id = e.ticket_id AND s.session_id = a.session_id
        WHERE a.asking = 1 ORDER BY a.event_id`,
@@ -81,7 +100,8 @@ export function pendingAsides(store: Store): PendingAside[] {
     sessionId: row.session_id,
     cwd: row.cwd ?? '',
     question: wordsOf(row),
-    earlier: exchangesBefore(store, row.ticket_id, row.event_id),
+    earlier: exchangesBefore(store, row),
+    followUp: row.follows !== null,
   }));
 }
 
@@ -98,8 +118,14 @@ export function setAsideError(store: Store, eventId: number, error: string): voi
 interface PendingRow extends WordsRow {
   event_id: number;
   session_id: string;
+  follows: number | null;
   ticket_id: string;
   cwd: string | null;
+}
+
+interface ThreadRow {
+  event_id: number;
+  answer: string | null;
 }
 
 // The owner's words, written as a comment is: a first line, then the rest.
@@ -108,13 +134,39 @@ interface WordsRow {
   body: string;
 }
 
-function exchangesBefore(store: Store, ticketId: string, eventId: number): AsideExchange[] {
-  return store.db
-    .query<WordsRow & { answer: string }, [string, number]>(
-      `SELECT e.title, e.body, a.answer FROM asides a JOIN events e ON e.id = a.event_id
-       WHERE e.ticket_id = ? AND a.event_id < ? AND a.answer IS NOT NULL ORDER BY a.event_id`,
+function insertAside(
+  store: Store,
+  ticketId: string,
+  words: Pick<NewAside, 'title' | 'body'>,
+  sessionId: string,
+  follows: number | null,
+): number {
+  const id = insertEvent(store, ticketId, { kind: 'aside', ...words }, USER, nowIso());
+  store.db.query('INSERT INTO asides (event_id, session_id, follows) VALUES (?, ?, ?)').run(id, sessionId, follows);
+  return id;
+}
+
+function lastOfThread(store: Store, thread: number): ThreadRow {
+  const last = store.db
+    .query<ThreadRow, [number, number]>(
+      'SELECT event_id, answer FROM asides WHERE event_id = ? OR follows = ? ORDER BY event_id DESC LIMIT 1',
     )
-    .all(ticketId, eventId)
+    .get(thread, thread);
+  if (!last) throw new StripbayError('not_found', `${eventRef(thread)} is no side question`);
+  return last;
+}
+
+// The exchanges of the ticket before the thread of the question, then those of its thread before it.
+function exchangesBefore(store: Store, question: PendingRow): AsideExchange[] {
+  const thread = question.follows ?? question.event_id;
+  return store.db
+    .query<WordsRow & { answer: string }, [string, number, number, number]>(
+      `SELECT e.title, e.body, a.answer FROM asides a JOIN events e ON e.id = a.event_id
+       WHERE e.ticket_id = ? AND a.answer IS NOT NULL
+         AND (a.event_id < ? OR (COALESCE(a.follows, a.event_id) = ? AND a.event_id < ?))
+       ORDER BY a.event_id`,
+    )
+    .all(question.ticket_id, thread, thread, question.event_id)
     .slice(-EARLIER_MAX)
     .map((row) => ({ question: wordsOf(row), answer: row.answer }));
 }

@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 35;
+const SCHEMA_VERSION = 36;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -299,6 +299,7 @@ const UPGRADES: Record<number, string[]> = {
        asked INTEGER NOT NULL DEFAULT 0
      )`,
   ],
+  36: ['ALTER TABLE asides ADD COLUMN follows INTEGER REFERENCES asides(event_id) ON DELETE CASCADE'],
 };
 
 export function openStore(home: string = stripbayHome()): Store {

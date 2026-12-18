@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ChevronRight, RotateCw } from 'lucide-vue-next';
 import { onMounted, onScopeDispose, ref, watch } from 'vue';
+import { eventRef } from '../../../src/core/event-refs';
 import type { Aside, TicketEvent } from '../../../src/core/types';
 import MarkdownView from '../components/MarkdownView.vue';
+import RelTime from '../components/RelTime.vue';
 import { requestRefresh } from '../composables/live';
 import { useHeightMorph } from '../composables/morph';
 import { attempt } from '../composables/toast';
@@ -11,11 +13,13 @@ import { entryMarkdown } from '../lib/entry';
 
 // A side question of the owner and, under it, what a copy of the agent's session answered: the body of its entry in
 // the timeline. The answer sits in the frame of a comment of the agent, whose voice it is. Placeholders hold its
-// place there while the copy reads the conversation. When it lands, the frame glides to its height and it fades in.
+// place there while the copy reads the conversation. When it lands, the frame glides to its height and it fades in
+// over them.
 // A question that got no answer says why in the frame, and is asked again from there.
 // A long answer read on a later visit shows its first lines only, and unfolds at will: kept, without standing in
 // the way of the rest of the timeline. The one just asked is whole, the owner waits for it.
-const props = defineProps<{ event: TicketEvent; aside: Aside }>();
+// A follow-up in the thread of another (`followUp`) says when it was asked: the entry around says it of the first.
+const props = defineProps<{ event: TicketEvent; aside: Aside; followUp?: boolean }>();
 
 const FOLDED_PX = 72; // about three lines
 const WORTH_PX = 48; // more than that hidden, or folding saves nothing
@@ -54,7 +58,8 @@ async function askAgain(): Promise<void> {
 </script>
 
 <template>
-  <div class="aside-exchange">
+  <div :id="followUp ? eventRef(event.id) : undefined" :class="['aside-exchange', { 'follow-up': followUp }]">
+    <p v-if="followUp" class="asked">Follow-up <RelTime :at="event.createdAt" /></p>
     <MarkdownView :source="entryMarkdown(event)" :ticket-id="event.ticketId" small class="question" />
     <div ref="frame" :class="['frame', { failed: aside.error && !aside.asking }]">
       <div
@@ -63,11 +68,13 @@ async function askAgain(): Promise<void> {
         :style="{ '--folded': `${FOLDED_PX}px` }"
       >
         <div ref="whole" class="whole">
-          <div v-if="aside.asking" class="reading" role="status">
-            <span class="reading-label">Reading the conversation to answer</span>
-            <span class="skeleton bar" />
-            <span class="skeleton bar short" />
-          </div>
+          <Transition name="read">
+            <div v-if="aside.asking" class="reading" role="status">
+              <span class="reading-label">Reading the conversation to answer</span>
+              <span class="skeleton bar" />
+              <span class="skeleton bar short" />
+            </div>
+          </Transition>
           <Transition name="answered">
             <MarkdownView
               v-if="aside.answer !== null && !aside.asking"
@@ -98,6 +105,18 @@ async function askAgain(): Promise<void> {
   display: flex;
   flex-direction: column;
   margin-top: 4px;
+}
+
+.follow-up {
+  margin-top: var(--s4);
+}
+
+.asked {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 2px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
 }
 
 .question {
@@ -148,6 +167,23 @@ async function askAgain(): Promise<void> {
 /* Rendered markdown caps itself at the measure: here the frame sets the width. */
 .answer {
   max-width: none;
+}
+
+/* The placeholders fade out where they stood as the answer fades in over them. */
+.whole {
+  position: relative;
+}
+
+.read-leave-active {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  transition: opacity 240ms ease-in-out;
+}
+
+.read-leave-to {
+  opacity: 0;
 }
 
 .answered-enter-active {

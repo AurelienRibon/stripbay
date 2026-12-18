@@ -121,13 +121,15 @@ CREATE TABLE IF NOT EXISTS denied_calls (
 CREATE INDEX IF NOT EXISTS denied_calls_session ON denied_calls(session_id, tool);
 
 -- The side questions of the owner to the agent of a ticket, each with the event that holds his words. A copy of
--- the conversation of a session answers, and the session itself is told nothing (asides.ts).
+-- the conversation of a session answers, and the session itself is told nothing (asides.ts). A question may follow
+-- up on another: the thread goes on from the first one.
 CREATE TABLE IF NOT EXISTS asides (
   event_id   INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE, -- the question
   session_id TEXT NOT NULL,   -- the session whose conversation answers
   answer     TEXT,            -- markdown, NULL until it came
   error      TEXT,            -- why none came, NULL otherwise
-  asking     INTEGER NOT NULL DEFAULT 1 -- 1 while the answer is on its way
+  asking     INTEGER NOT NULL DEFAULT 1, -- 1 while the answer is on its way
+  follows    INTEGER REFERENCES asides(event_id) ON DELETE CASCADE -- the question that opened its thread, NULL on it
 );
 
 -- What the tickets closed as done came to, each written by a language model from the timeline and from what the

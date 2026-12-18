@@ -322,6 +322,11 @@ export function askAsideAgain(eventId: number): Promise<TicketEvent> {
   return request('POST', `/api/asides/${eventId}/ask`);
 }
 
+// Follows up on the answer of a side question, in its thread: a copy of the same session answers.
+export function followUpAside(eventId: number, question: NewAside): Promise<TicketEvent> {
+  return request('POST', `/api/asides/${eventId}/follow-ups`, JSON.stringify(question));
+}
+
 // The owner did what an agent requested, or says why not. `entry`: the comment he leaves with it, null for none.
 // `verdict`: what he says of the call auto mode refused, when the request is of one.
 export function handleRequest(
