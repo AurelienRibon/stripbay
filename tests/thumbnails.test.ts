@@ -27,11 +27,11 @@ describe('GIF thumbnails', () => {
     expect(playedFrames(thumbnail)).toEqual([null, 0, 1].map((block) => blocks(4, 2, block, 1)));
   });
 
-  test('are none for a still GIF or one no taller than the height asked', () => {
+  test('are none for a still GIF, or one a copy would not make half as many pixels', () => {
     const still = encodeGif({ width: 8, height: 4, count: 1, frame: () => blocks(4, 2, 0, 2) }, 30);
     const short = encodeGif({ width: 8, height: 4, count: 2, frame: (i) => blocks(4, 2, i, 2) }, 30);
     expect(gifThumbnail(still, 2)).toBeNull();
-    expect(gifThumbnail(short, 4)).toBeNull();
+    expect(gifThumbnail(short, 3)).toBeNull();
   });
 });
 
@@ -46,26 +46,26 @@ describe('serving thumbnails', () => {
   afterAll(() => server.stop());
 
   test('a big animated GIF shows shrunk, kept beside it, the original everywhere else', async () => {
-    const [clip] = attach(store, gifFile('clip.gif', 400, 2));
+    const [clip] = attach(store, gifFile('clip.gif', 500, 2));
     const url = clip?.url ?? '';
     const thumbnail = await gifAt(`${url}?thumbnail`);
     expect([thumbnail.width, thumbnail.height, thumbnail.numFrames()]).toEqual([3, 336, 2]);
     expect(existsSync(thumbnailOf(clip))).toBe(true);
     expect((await gifAt(`${url}?thumbnail`)).height).toBe(336); // the kept copy
-    expect((await gifAt(url)).height).toBe(400);
+    expect((await gifAt(url)).height).toBe(500);
     const kept = url.replace(/\/([^/]+)$/, '/.thumbnails/$1');
     expect((await fetch(`${server.url}${kept}`)).status).toBe(404);
   });
 
-  test('a small or still GIF, or any other image, shows as it is', async () => {
-    const [small, still, png] = attach(store, gifFile('small.gif', 40, 2), gifFile('still.gif', 400, 1), {
+  test('a GIF a copy would not make much lighter, a still one, or any other image, shows as it is', async () => {
+    const [small, still, png] = attach(store, gifFile('small.gif', 400, 2), gifFile('still.gif', 500, 1), {
       type: 'bytes',
       name: 'shot.png',
       data: new Uint8Array([1, 2, 3]),
       caption: '',
     });
-    expect((await gifAt(`${small?.url}?thumbnail`)).height).toBe(40);
-    expect((await gifAt(`${still?.url}?thumbnail`)).height).toBe(400);
+    expect((await gifAt(`${small?.url}?thumbnail`)).height).toBe(400);
+    expect((await gifAt(`${still?.url}?thumbnail`)).height).toBe(500);
     const served = await fetch(`${server.url}${png?.url}?thumbnail`);
     expect(new Uint8Array(await served.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
     for (const artifact of [small, still, png]) expect(existsSync(thumbnailOf(artifact))).toBe(false);

@@ -2,11 +2,12 @@ import { GifReader } from 'omggif';
 import { encodeGifSteps, type Film } from './gif';
 
 // The steps that make the copy of an animated GIF a thumbnail plays: the same frames at the same pace, `height`
-// pixels high. Null for a GIF that needs none: a still one, or one no taller already. Each frame is decoded twice,
-// once for the palette and once to encode it, rather than all of them kept in memory. Throws on a broken GIF.
+// pixels high. Null for a GIF that needs none: a still one, or one a copy would not make half as many pixels (its
+// frames encoded again would cost about as much to decode). Each frame is decoded twice, once for the palette and
+// once to encode it, rather than all of them kept in memory. Throws on a broken GIF.
 export function gifThumbnail(bytes: Uint8Array, height: number): Generator<void, Uint8Array> | null {
   const gif = new GifReader(bytes);
-  if (gif.numFrames() < 2 || gif.height <= height) return null;
+  if (gif.numFrames() < 2 || gif.height < height * Math.SQRT2) return null;
   return encodeGifSteps(shrunkFilm(gif, height), (index) => gif.frameInfo(index).delay * 10);
 }
 
