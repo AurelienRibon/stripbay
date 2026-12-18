@@ -1,10 +1,11 @@
 import { nextTick } from 'vue';
 import { pageTransitionPlaying } from '../composables/pageTransition';
 
-// Transition hooks for a block that leaves or comes back near the top of the page. Leaving, it fades then closes
-// its room (margin and the parent's gap included), so what is below glides up rather than jumps; coming back, it
-// opens its room then fades in. Out of sight, with reduced motion or while the page itself comes in or goes, it goes
-// or comes at once: played through a page transition, its motion shows torn, as a blink.
+// Transition hooks for a block of the ticket page that leaves or comes back. Leaving, it fades then closes its room
+// (margins and the parent's gap included), so what is below glides up rather than jumps; coming back, it opens its
+// room then fades in. Out of sight, with reduced motion or while the page itself comes in or goes, it goes or comes at
+// once: played through a page transition, its motion shows torn, as a blink. A banner at the top of the ticket that
+// changes at once, scrolled past, leaves what is on screen in place (viewHold.ts).
 
 const FADE_MS = 180;
 const FOLD_MS = 340;
@@ -62,6 +63,7 @@ function openBox(el: HTMLElement): Keyframe {
   const style = getComputedStyle(el);
   return {
     height: style.height,
+    marginTop: style.marginTop,
     paddingTop: style.paddingTop,
     paddingBottom: style.paddingBottom,
     borderTopWidth: style.borderTopWidth,
@@ -74,6 +76,7 @@ function openBox(el: HTMLElement): Keyframe {
 function closedBox(el: HTMLElement): Keyframe {
   return {
     height: '0px',
+    marginTop: '0px',
     paddingTop: '0px',
     paddingBottom: '0px',
     borderTopWidth: '0px',

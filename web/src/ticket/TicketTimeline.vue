@@ -10,6 +10,7 @@ import { useAgentTicker } from './agentTicker';
 import AgentTicker from './AgentTicker.vue';
 import { followUpsByThread } from './asides';
 import { awaitedEvent } from './awaitedEvent';
+import { foldAway, unfold } from './fold';
 import RequestReply from './RequestReply.vue';
 import { deliveries, sessionLabel } from './sessions';
 import TimelineEntry from './TimelineEntry.vue';
@@ -21,6 +22,7 @@ import TimelineEntry from './TimelineEntry.vue';
 // a blocked one its answer box under its latest question: framed, unlike those he already answered.
 // A request still calling for the owner carries the way to end it, as in the banner at the top of the ticket.
 // While an agent is at work on the ticket, in doing or not, a ticker at the bottom says what it does now.
+// What comes in or goes, an entry or the box under one, unfolds or folds away: the page glides, following its end.
 const props = defineProps<{ ticket: TicketDetail }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 const leave = useLeaveTicket();
@@ -72,31 +74,37 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
 
 <template>
   <ol class="timeline">
-    <template v-for="row in rows" :key="row.event.id">
-      <li v-if="row.divider" class="divider">
-        <span class="divider-icon" aria-hidden="true"><TerminalSquare /></span>
-        <span class="divider-text">
-          Session <strong>{{ row.divider }}</strong>
-          <span v-if="row.branch" class="mono branch">{{ row.branch }}</span>
-        </span>
-      </li>
-      <TimelineEntry
-        :event="row.event"
-        :awaited="row.event.id === awaitedId"
-        :delivery="row.delivery"
-        :asked="row.asked"
-        :follow-ups="row.followUps"
-        :class="{ fresh: fresh.has(row.event.id) }"
-        @media="emit('media', $event)"
-        @report="emit('report', $event)"
-      >
-        <template v-if="row.event.id === awaitedId">
-          <AnswerBox v-if="ticket.status === 'blocked'" :ticket="ticket" class="actions" />
-          <ReviewActions v-else :ticket="ticket" :leave="leave" class="actions" />
-        </template>
-        <RequestReply v-else-if="isOpenRequest(row.event)" :ticket="ticket" :request="row.event" class="reply" />
-      </TimelineEntry>
-    </template>
+    <TransitionGroup :css="false" @enter="unfold" @leave="foldAway">
+      <template v-for="row in rows" :key="row.event.id">
+        <li v-if="row.divider" class="divider">
+          <span class="divider-icon" aria-hidden="true"><TerminalSquare /></span>
+          <span class="divider-text">
+            Session <strong>{{ row.divider }}</strong>
+            <span v-if="row.branch" class="mono branch">{{ row.branch }}</span>
+          </span>
+        </li>
+        <TimelineEntry
+          :event="row.event"
+          :awaited="row.event.id === awaitedId"
+          :delivery="row.delivery"
+          :asked="row.asked"
+          :follow-ups="row.followUps"
+          :class="{ fresh: fresh.has(row.event.id) }"
+          @media="emit('media', $event)"
+          @report="emit('report', $event)"
+        >
+          <Transition :css="false" @enter="unfold" @leave="foldAway">
+            <AnswerBox
+              v-if="row.event.id === awaitedId && ticket.status === 'blocked'"
+              :ticket="ticket"
+              class="actions"
+            />
+            <ReviewActions v-else-if="row.event.id === awaitedId" :ticket="ticket" :leave="leave" class="actions" />
+            <RequestReply v-else-if="isOpenRequest(row.event)" :ticket="ticket" :request="row.event" class="reply" />
+          </Transition>
+        </TimelineEntry>
+      </template>
+    </TransitionGroup>
     <AgentTicker v-if="working" :key="working.sessionId" />
   </ol>
 </template>

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useHeightGlide } from '../app/motion';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import { useOverlay } from '../composables/overlay';
 import { terminal } from '../composables/terminal';
 import { vTooltip } from '../composables/tooltip';
 import { useAgentTicker } from './agentTicker';
+import { foldAway, unfold } from './fold';
 import OpenTerminal from './OpenTerminal.vue';
 import { terminalBlocker } from './session-actions';
 import TickerLines from './TickerLines.vue';
@@ -13,7 +15,14 @@ import TickerLines from './TickerLines.vue';
 // before it fading out, since the last message above. A click anywhere on it opens the conversation of the agent.
 // Stopped on a prompt of its terminal, it says so right above the comment box, which it does not hear until the
 // prompt is answered, with the button that opens its terminal when Stripbay can.
+// It unfolds and folds away, and glides to its height as its lines come: at the end of the page, followed, it never
+// pushes the page by a jump.
 const { session, lines } = useAgentTicker();
+const ticker = ref<HTMLElement>();
+useHeightGlide(
+  () => ticker.value,
+  () => lines.value.length,
+);
 
 const conversation = useOverlay('conversation');
 const openConversation = () => {
@@ -25,30 +34,35 @@ const terminalBlocked = computed(() => (asking.value ? terminalBlocker(asking.va
 </script>
 
 <template>
-  <li
-    v-if="lines.length"
-    :class="['ticker', tone, { asks: asking }]"
-    tabindex="0"
-    v-tooltip="'Open the conversation of the agent'"
-    @click="openConversation"
-    @keydown.enter.self.prevent="openConversation"
-    @keydown.space.self.prevent="openConversation"
-  >
-    <span class="mark" aria-hidden="true"><ClaudeMark /></span>
-    <TickerLines :lines="lines" />
-  </li>
-  <li v-if="asking" class="answer-row">
-    <div class="callout">
-      <p>It asks you in its terminal, and hears no comment until you answer there.</p>
-      <OpenTerminal
-        v-if="terminalBlocked === null"
-        :session="asking"
-        :app="terminal.data.value?.chosen ?? null"
-        :blocked="null"
-        answer
-      />
-    </div>
-  </li>
+  <Transition :css="false" @enter="unfold" @leave="foldAway">
+    <li
+      v-if="lines.length"
+      ref="ticker"
+      :class="['ticker', tone, { asks: asking }]"
+      tabindex="0"
+      v-tooltip="'Open the conversation of the agent'"
+      @click="openConversation"
+      @keydown.enter.self.prevent="openConversation"
+      @keydown.space.self.prevent="openConversation"
+    >
+      <span class="mark" aria-hidden="true"><ClaudeMark /></span>
+      <TickerLines :lines="lines" />
+    </li>
+  </Transition>
+  <Transition :css="false" @enter="unfold" @leave="foldAway">
+    <li v-if="asking" class="answer-row">
+      <div class="callout">
+        <p>It asks you in its terminal, and hears no comment until you answer there.</p>
+        <OpenTerminal
+          v-if="terminalBlocked === null"
+          :session="asking"
+          :app="terminal.data.value?.chosen ?? null"
+          :blocked="null"
+          answer
+        />
+      </div>
+    </li>
+  </Transition>
 </template>
 
 <style scoped>
@@ -63,6 +77,11 @@ const terminalBlocked = computed(() => (asking.value ? terminalBlocker(asking.va
 
 .ticker {
   cursor: pointer;
+}
+
+/* Clipped while it glides to its height. */
+.ticker.resizing {
+  overflow: clip;
 }
 
 /* The callout under it reads as part of its last line. */
