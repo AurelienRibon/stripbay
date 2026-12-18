@@ -248,31 +248,31 @@ const LABELS = { doing: 'In progress', todo: 'To do' };
   color: var(--ink);
 }
 
-/* An item comes in as the banner makes room for it, one that leaves fades where it is (holdInPlace) while the
-   others move up. Newer words of the agent fade in once the ones they replace are gone. */
+/* An item comes in as the banner makes room for it. One that leaves fades where it is (holdInPlace), then the items
+   under it close the gap, and newer words of the agent fade in once it is closed: nothing slides over another. */
 .item-enter-from,
 .item-leave-to {
   opacity: 0;
 }
 
 .item-enter-active,
-.item-leave-active,
 .item-move {
   transition:
     opacity 300ms var(--ease-out),
     transform 300ms var(--ease-out);
 }
 
-.item-leave-active {
-  position: absolute;
-  margin: 0;
-}
-
-.said.item-enter-active {
+.item-move {
   transition-delay: 150ms;
 }
 
-.said.item-leave-active {
+.item-leave-active {
+  position: absolute;
+  margin: 0;
   transition: opacity 150ms ease-out;
+}
+
+.said.item-enter-active {
+  transition-delay: 300ms;
 }
 </style>
