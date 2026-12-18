@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight, Ellipsis, GitMerge, Hourglass } from 'lucide-vue-next';
+import { CalendarClock, ChevronRight, Ellipsis, GitMerge, Hourglass } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { TicketSummary } from '../../../src/core/types';
 import RaisedHand from '../components/RaisedHand.vue';
@@ -54,6 +54,7 @@ function beatClass(name: string, beat: Beat | null): string[] {
       <span :class="['icon', ...beatClass('ping', group.ping)]">
         <GitMerge v-if="meta.icon === 'merging'" class="merging tone-violet" />
         <Hourglass v-else-if="meta.icon === 'waiting'" class="waiting tone-teal" />
+        <CalendarClock v-else-if="meta.icon === 'scheduled'" class="scheduled tone-blue" />
         <StatusIcon v-else :status="meta.icon" />
       </span>
       <span class="label">{{ meta.label }}</span>
@@ -172,7 +173,8 @@ function beatClass(name: string, beat: Beat | null): string[] {
 }
 
 .merging,
-.waiting {
+.waiting,
+.scheduled {
   flex: none;
   width: 14px;
   height: 14px;

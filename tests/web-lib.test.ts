@@ -10,6 +10,7 @@ import { age, localInputValue, startTime, timeUntil } from '../web/src/lib/time'
 import { tooltipSpot } from '../web/src/lib/tooltip-spot';
 import { keepIndents } from '../web/src/lib/typed-text';
 import type {
+  AgentLaunch,
   ApiError,
   App,
   Author,
@@ -22,7 +23,7 @@ import type {
   TicketStatus,
   TicketSummary,
 } from '../src/core/types';
-import { GROUPS, groupOf } from '../web/src/app/groups';
+import { GROUP_BY_KEY, GROUPS, groupOf, inGroup } from '../web/src/app/groups';
 import {
   awaitingLocalMerge,
   ciRepair,
@@ -167,6 +168,19 @@ describe('merge progress', () => {
     const waiting = { reason: 'A review of the pull request by a colleague', since: '2026-01-02T10:00:00Z' };
     expect(groupOf({ ...summaryOf('STORM-1', 'review'), waiting }, STORM)).toBe('waiting');
     expect(groupOf({ ...summaryOf('STORM-1', 'blocked'), waiting }, STORM)).toBe('waiting');
+  });
+
+  test('a scheduled ticket sits under Todo in a group of its own, the soonest start first', () => {
+    const agent: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
+    const at = (id: string, startAt: string) => ({ ...summaryOf(id, 'todo'), pendingAgent: agent, startAt });
+    const later = at('STORM-1', '2027-10-01T07:00:00.000Z');
+    const sooner = at('STORM-2', '2026-12-29T08:00:00.000Z');
+    expect(groupOf(later, STORM)).toBe('scheduled');
+    expect(groupOf(summaryOf('STORM-3', 'todo'), STORM)).toBe('todo');
+    const keys = GROUPS.map((group) => group.key);
+    expect(keys.slice(keys.indexOf('todo'), keys.indexOf('todo') + 3)).toEqual(['todo', 'scheduled', 'backlog']);
+    const scheduled = inGroup([later, summaryOf('STORM-3', 'todo'), sooner], GROUP_BY_KEY.scheduled, STORM);
+    expect(scheduled.map((ticket) => ticket.id)).toEqual(['STORM-2', 'STORM-1']);
   });
 
   test('without GitHub, the branch tells where its merge stands, and an approved one waits in the banner', () => {

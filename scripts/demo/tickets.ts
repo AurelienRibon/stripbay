@@ -12,7 +12,7 @@ import type {
 } from '../../src/core/types';
 import type { AssetName } from './assets';
 
-// The demo content: six apps, their agent sessions and 38 tickets told as a sequence of steps. The four done or in
+// The demo content: six apps, their agent sessions and 40 tickets told as a sequence of steps. The four done or in
 // review on Stripbay itself went through it for real, translated.
 
 export interface DemoApp {
@@ -58,6 +58,8 @@ export type Step =
   | { do: 'news'; title: string; url: string }
   // The owner sets the ticket in review or blocked aside, waiting on someone else.
   | { do: 'wait'; reason: string }
+  // The owner has Stripbay start its agent by itself at 09:00, that many days after the seed.
+  | { do: 'schedule'; inDays: number }
   // The owner asks the agent of the ticket a side question, and a copy of its session answered.
   | { do: 'aside'; question: string; answer: string }
   // What a language model concluded of the ticket once closed. "{summary}" in it is the id of its last summary.
@@ -753,6 +755,26 @@ export const DEMO_TICKETS: DemoTicket[] = [
     ageHours: 1.2,
     lastMinutesAgo: 72,
     steps: [],
+  },
+  {
+    app: 'storm',
+    title: 'Renew the Apple push notification certificate',
+    type: 'chore',
+    priority: 'high',
+    body: 'It expires in ten days. Renew it in the Apple Developer account, upload it to the push service, then send a test notification to an iPhone.',
+    ageHours: 30,
+    lastMinutesAgo: 1700,
+    steps: [{ do: 'schedule', inDays: 7 }],
+  },
+  {
+    app: 'storm',
+    title: 'Check the crash rate of 2.4.1 two days after its release',
+    type: 'chore',
+    priority: 'normal',
+    body: 'In Crashlytics, the crash-free rate of 2.4.1 should be back above 99.5%. Open a bug ticket for each new crash in the top 5.',
+    ageHours: 5,
+    lastMinutesAgo: 280,
+    steps: [{ do: 'schedule', inDays: 2 }],
   },
   {
     app: 'brickwise',
