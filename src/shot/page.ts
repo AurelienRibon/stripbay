@@ -17,6 +17,7 @@ export interface HeadlessPage {
 // Results of the CDP commands stripbay uses.
 export interface CdpResults {
   'Page.enable': object;
+  'Page.addScriptToEvaluateOnNewDocument': { identifier: string };
   'Page.navigate': { frameId: string; errorText?: string };
   'Page.getLayoutMetrics': { cssContentSize: { width: number; height: number } };
   'Page.captureScreenshot': { data: string };

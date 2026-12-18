@@ -13,6 +13,7 @@ import type { TicketRewrite } from '../../src/core/rewrite';
 import { createTicket } from '../../src/core/tickets';
 import type { CallExplanation, EventKind, TicketStatus } from '../../src/core/types';
 import { demoPrsFile } from '../demo/prs';
+import { holdAnswer, releaseAnswer, type HeldAnswer } from '../demo/holds';
 import { planRewrite } from '../demo/rewrites';
 import { renderScreenshot } from './mockup';
 
@@ -25,6 +26,8 @@ export interface Stage {
   loopBefore(): Promise<string>; // the id of the ticket the film types, as the loop before left it, in review
   approve(ticketId: string): Promise<void>;
   newTicket(): Promise<string>; // the id of the ticket typed in the bar, once it exists
+  hold(answer: HeldAnswer): void; // the model or the agent of the demo keeps it until released (demo/holds.ts)
+  release(answer: HeldAnswer): void;
   nameSession(ticketId: string): void;
   log(ticketId: string, entry: Entry): void;
   askToRun(ticketId: string, command: DeniedCommand): void;
@@ -116,6 +119,8 @@ export function openStage(home: string, url: string, story: Story): Stage {
     },
     approve: (ticketId) => setStatus(url, ticketId, 'done'),
     newTicket: () => newTicket(store, story.app, story.typed),
+    hold: (answer) => holdAnswer(join(home, 'claude'), answer),
+    release: (answer) => releaseAnswer(join(home, 'claude'), answer),
     // Claude Code titles a session after its first prompt: the claude of the demo gives it a plain name.
     nameSession(ticketId) {
       changeSession(home, agentOf(ticketId).sessionId, { name: story.sessionName });

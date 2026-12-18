@@ -3,12 +3,16 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import type { Rect, Size, Studio } from '../readme/studio';
+import { stopClock } from './clock';
 
 // Films a page as the browser paints it. Chrome's screencast hands over each frame it paints, up to 60 a second, with
 // the time it painted it: a capture asked for would take 50 ms at this size, too slow for a steady motion. Each frame
 // lasts until the next one, and ffmpeg samples that at a steady pace into an MP4 that a social network or a page takes
 // as it is: H.264, yuv420p, no sound track, its index first. A film of the site (readme/studio.ts) keeps a part of the
 // window, from PNG frames, and has a poster: its first frame as a PNG, which a page shows until the film plays.
+//
+// Or it renders the film frame by frame, on the clock of the page (clock.ts): a capture per frame, each one taken
+// once the page is at the time of its frame. As steady as the page itself, however slow the capture.
 
 export interface Footage {
   dir: string; // where the frames are, removed once developed
@@ -42,9 +46,10 @@ const FFMPEG = process.env.FFMPEG || '/opt/homebrew/bin/ffmpeg';
 const POST: Print = { fps: 30, frame: null, poster: null, maxMbps: 2 }; // under 10 MB, the limit of a post
 const JPEG_QUALITY = 92;
 // Constant quality: text stays sharp in a frame viewed at full size, even as it scrolls. A key frame only where the
-// picture changes: a film that loops never seeks.
+// picture changes: a film that loops never seeks. Four frames of reference at most: the 16 of the preset ask, at the
+// size of the hero of the site, for a level of H.264 that the decoder of a Mac turns down, and the film freezes.
 const H264 = [
-  ...['-c:v', 'libx264', '-preset', 'veryslow', '-crf', '20', '-g', '1500'],
+  ...['-c:v', 'libx264', '-preset', 'veryslow', '-crf', '20', '-g', '1500', '-refs', '4'],
   ...['-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an'],
 ];
 // The colors as painted, sRGB, and said so: Safari plays a film tagged BT.709, or not tagged, lighter than its
@@ -92,23 +97,47 @@ export async function shoot(studio: Studio, format: FrameFormat, scene: () => Pr
   return { dir, frames, end };
 }
 
+// Plays the scene on the clock of the page, stopped, and captures each frame of it, the first one before the scene:
+// footage timed by the film, at `fps`.
+export async function render(studio: Studio, fps: number, scene: () => Promise<void>): Promise<Footage> {
+  const dir = mkdtempSync(join(tmpdir(), 'stripbay-film-'));
+  const frames: Frame[] = [];
+  const capture = async (index: number) => {
+    const { data } = await studio.page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
+    const file = join(dir, `${String(index).padStart(6, '0')}.png`);
+    await Bun.write(file, Buffer.from(data, 'base64'));
+    frames.push({ file, at: index / fps });
+  };
+  const clock = await stopClock(studio, fps);
+  studio.clock = clock;
+  await capture(0);
+  clock.onFrame = capture;
+  try {
+    await scene();
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true }); // nothing to develop
+    throw error;
+  }
+  return { dir, frames, end: clock.now() / 1000 };
+}
+
 // The MP4 of the footage, at a steady pace, and its poster when the print names one. Returns its length in seconds.
 export async function develop(footage: Footage, out: string, print: Print = POST): Promise<number> {
   const crop = print.frame ? [cropOf(print.frame)] : [];
   const steady = [`fps=${print.fps}`, ...SRGB];
   const cap = print.maxMbps ? ['-maxrate', `${print.maxMbps}M`, '-bufsize', `${2 * print.maxMbps}M`] : [];
+  const seconds = loopable(footage.end - firstFrame(footage).at, print.fps); // not a frame more than the scene
   try {
     mkdirSync(dirname(out), { recursive: true });
     if (print.poster) await ffmpeg(['-i', firstFrame(footage).file, ...filters(crop), '-frames:v', '1', print.poster]);
     const list = join(footage.dir, 'frames.txt');
     writeFileSync(list, concatList(footage));
     const frames = ['-f', 'concat', '-safe', '0', '-i', list];
-    const length = ['-t', (footage.end - firstFrame(footage).at).toFixed(3)]; // not a frame more than the scene
-    await ffmpeg([...frames, ...filters([...crop, ...steady]), ...H264, ...cap, ...length, out]);
+    await ffmpeg([...frames, ...filters([...crop, ...steady]), ...H264, ...cap, '-t', seconds.toFixed(3), out]);
   } finally {
     discard(footage);
   }
-  return footage.end - firstFrame(footage).at;
+  return seconds;
 }
 
 // The footage cut at that length from its first frame, measured on the clock of the frames: a film that loops ends with
@@ -119,19 +148,29 @@ export function cutAt(footage: Footage, seconds: number): Footage {
   return { ...footage, frames: footage.frames.filter((frame) => frame.at < end), end };
 }
 
+// WebKit (Safari, Stripbay.app) does not start a looping film again when it lasts a whole number of tenths of a
+// second: back on its first frame, it stays there. Such a film loses its last frame, a step of the loop nobody sees.
+function loopable(seconds: number, fps: number): number {
+  const tenths = seconds * 10;
+  return Math.abs(tenths - Math.round(tenths)) < 1e-6 ? seconds - 1 / fps : seconds;
+}
+
 function discard(footage: Footage): void {
   rmSync(footage.dir, { recursive: true, force: true });
 }
 
-// Each frame for as long as it was on screen. The concat demuxer drops the duration of the last file: it comes twice.
+// Each frame for as long as it was on screen. ffmpeg reads an image as a film of its own, at 25 frames a second: it
+// would round the time of each frame to 40 ms, and keep 25 of them a second at most. To the millisecond, rather. The
+// concat demuxer drops the duration of the last file: it comes twice.
 function concatList({ frames, end }: Footage): string {
   const last = frames.at(-1);
   if (!last) throw new Error('Nothing was filmed');
+  const fileOf = (frame: Frame) => [`file '${frame.file}'`, 'option framerate 1000'];
   const lines = frames.flatMap((frame, index) => {
     const next = frames[index + 1]?.at ?? end;
-    return [`file '${frame.file}'`, `duration ${(next - frame.at).toFixed(4)}`];
+    return [...fileOf(frame), `duration ${(next - frame.at).toFixed(6)}`];
   });
-  return [...lines, `file '${last.file}'`, ''].join('\n');
+  return [...lines, ...fileOf(last), ''].join('\n');
 }
 
 function firstFrame({ frames }: Footage): Frame {

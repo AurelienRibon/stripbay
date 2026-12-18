@@ -56,14 +56,20 @@ page load.
 
 `bun scripts/readme-media.ts` captures the images of `README.md` and of the site, and the films of the site, into
 `docs/images/`, from a demo of its own that it starts and stops (`bun scripts/readme-media.ts life answer rewrite hero`
-for the films only). Stills are taken at twice the size, with a thin border and rounded corners to stand out on the page of
-GitHub, light or dark. Films are filmed with a real pointer and keyboard, as the browser paints the page, at twice the
-size and 50 frames a second (`scripts/film/camera.ts`, which films the post below too): an MP4 that loops on the site,
-and its poster, the PNG of its first frame. The films of the life of a ticket, of its rewrite and of the hero play the
-model, the agent and GitHub on the demo (`scripts/film/stage.ts`). The hero film also moves the tickets of its app as
-their agents and their owner would, and brings each one back as it found it (`scripts/film/cast.ts`): it loops. Each one is a short function of `scripts/readme-media.ts`: the page to open, the
-frame to keep, and for a film the gestures to play. It needs the browser `stripbay shot` uses, and `ffmpeg` for the
-films. Run it again when the interface changed, and look at each file before committing it.
+for the films only). Each image or film is a short function of `scripts/readme-media.ts`: the page to open, the frame
+to keep, and for a film the gestures to play. It needs the browser `stripbay shot` uses, and `ffmpeg` for the films.
+Run it again when the interface changed, and look at each file before committing it.
+
+Stills are taken at twice the size, with a thin border and rounded corners to stand out on the page of GitHub, light
+or dark. Films are filmed with a real pointer and keyboard, as the browser paints the page, at twice the size and 50
+frames a second (`scripts/film/camera.ts`, which films the post below too): an MP4 that loops on the site, and its
+poster, the PNG of its first frame. The films of the life of a ticket, of its rewrite and of the hero play the model,
+the agent and GitHub on the demo (`scripts/film/stage.ts`).
+
+The hero film moves the tickets of its app as their agents and their owner would, and brings each one back as it found
+it (`scripts/film/cast.ts`): it loops. It is rendered frame by frame, at 60 frames a second: the page keeps its time
+on a clock of its own (`scripts/film/clock.ts`), which stops as the film starts, then moves on one frame at a time,
+each frame captured once the page is at its time. Every frame is on time, however slow the capture.
 
 `bun scripts/film-demo.ts [out.mp4]` shoots the 30 second film of a post, silent and readable on a phone: a ticket
 typed in the bar of an app, its agent at work, a command allowed, the work handed over, approved and merged. It starts
