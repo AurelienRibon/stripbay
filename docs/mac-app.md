@@ -22,8 +22,9 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
 - **The window** is the UI of the server in a WKWebView, the WebKit of Safari. While it is open Stripbay has its icon
   in the Dock and in Cmd-Tab, with the number of tickets that need you as its badge. `stripbay open` shows its page
   there once the app is built (the browser before). Links to other sites open in your browser; dictation,
-  attachments, downloads, zoom and back and forward work as in a tab. Closing the window keeps its page for the next
-  time; Cmd-Q drops it. Open in Browser, in the menus of the menu bar icon and of the Dock icon and in View, shows
+  attachments, downloads and zoom work as in a tab. A horizontal swipe scrolls the page and never goes back or forward:
+  the pages have their own buttons for that, and View its Back and Forward (Cmd-[, Cmd-]). Closing the window keeps
+  its page for the next time; Cmd-Q drops it. Open in Browser, in the menus of the menu bar icon and of the Dock icon and in View, shows
   the same page in your browser. The window loads the server, it carries no UI of its own, so a merged change of the
   UI reaches it like a tab. With Option held, Actual Size in View becomes As on a 2560 px Screen (Option-Cmd-0): the
   pages are laid out as a 2560 px wide screen shows them, zoomed out to fit the window, to look at wide layouts from

@@ -86,7 +86,8 @@ private func makeWebView(_ pages: PagePolicy, _ bridge: AppBridge) -> WKWebView 
   let web = WKWebView(frame: .zero, configuration: configuration)
   web.navigationDelegate = pages
   web.uiDelegate = pages
-  web.allowsBackForwardNavigationGestures = true
+  // A horizontal swipe scrolls the page, it never goes back or forward: the pages have their own buttons for that.
+  web.allowsBackForwardNavigationGestures = false
   web.isInspectable = true
   web.pageZoom = keptZoom()
   return web
