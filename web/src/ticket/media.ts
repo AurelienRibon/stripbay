@@ -14,6 +14,7 @@ export interface ViewerItem {
   url: string;
   name: string;
   video: boolean;
+  loops: boolean; // a video that plays as a GIF does: again and again, without sound
   caption: string;
   step: string | null; // the journal step it belongs to
   file: StoredFile | null; // the copy Stripbay keeps, none for a file about to be sent
@@ -52,6 +53,7 @@ export function viewerItem({ artifact, event }: MediaItem): ViewerItem {
     url: artifact.url,
     name: artifact.name,
     video: artifact.kind === 'video',
+    loops: artifact.loop !== null,
     caption: artifact.caption,
     step: `${KIND_META[event.kind].label}: ${event.title}`,
     file: artifactFile(artifact),

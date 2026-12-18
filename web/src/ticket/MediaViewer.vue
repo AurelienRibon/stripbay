@@ -77,7 +77,17 @@ function onStageClick(event: MouseEvent): void {
         <button v-if="items.length > 1" type="button" class="nav prev" aria-label="Previous" @click="move(-1)">
           <ChevronLeft />
         </button>
-        <video v-if="current.video" :key="current.id" :src="current.url" controls autoplay playsinline class="media" />
+        <video
+          v-if="current.video"
+          :key="current.id"
+          :src="current.url"
+          :loop="current.loops"
+          :muted="current.loops"
+          controls
+          autoplay
+          playsinline
+          class="media"
+        />
         <img
           v-else
           ref="image"

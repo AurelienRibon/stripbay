@@ -32,29 +32,33 @@ same core library on SQLite, and writes are safe across concurrent processes.
 | `stripbay serve [--port n]`                                        | Run the web UI and API (port 7878 or `$STRIPBAY_PORT`)  |
 | `stripbay open [<id>\|<app>]`                                      | Open the UI in Stripbay.app, starting the server if off |
 | `stripbay shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser           |
-| `stripbay clip <url> <out.gif> [--selector <s>] [--schemes both]`  | Film the animations of a page into a GIF, list its pops |
+| `stripbay clip <url> <out.mp4> [--selector <s>] [--schemes both]`  | Film the animations of a page into a clip, list its pops |
 | `stripbay service install\|uninstall\|status`                      | Open Stripbay.app at login, in the menu bar (opt-in)    |
 | `stripbay doctor [--json]`                                         | Check what Stripbay needs, each problem with its fix    |
 
 `stripbay clip` freezes the animations of the page (CSS animations and transitions, Web Animations) and plays them
-frame by frame, so the GIF is smooth whatever the capture speed. An animation played to its end finishes as it would
+frame by frame, so the clip is smooth whatever the capture speed. An animation played to its end finishes as it would
 live: what the page chains on it (a navigation, the next motion) plays too, from the frame it shows up in.
-`--before <js>` reaches the state to film, `--schemes both` puts light and dark side by side. The GIF is encoded in
-JavaScript, no ffmpeg needed: after the first frame, each one only covers the box around what changed, light to store
-and to play.
+`--before <js>` reaches the state to film, `--schemes both` puts light and dark side by side.
 
-Then it lists the pops, the jumps an eye misses in a GIF that plays: a part of the area that changes at once, in one
+The extension of the file names its format. An `.mp4` is the one to attach to a ticket: H.264 encoded by ffmpeg
+(`brew install ffmpeg`, or `$STRIPBAY_FFMPEG`), a tenth of the bytes of the GIF on a page that scrolls, and the UI
+plays it in a loop as it would a GIF ([web-ui.md](web-ui.md)). A `.gif` is for where only an image shows,
+as in a README or a pull request on GitHub: it is encoded in JavaScript, no ffmpeg needed, and after the first frame,
+each one only covers the box around what changed.
+
+Then it lists the pops, the jumps an eye misses in a clip that plays: a part of the area that changes at once, in one
 to three frames, calm the frames before and after. Each with the frame that shows it (counted from 0), its time,
 where it sits and the frames to look at:
 
 ```
-Saved /tmp/list.gif (1200x800, 60 frames, 152 KB)
+Saved /tmp/list.mp4 (1200x800, 60 frames, 38 KB)
 Pop at frame 26 (0.52 s), center, 30% of the area: look at frames 25-27.
 ```
 
 It measures the first scheme at 50 fps, whatever `--fps`: slower, the first frame of a fast transition (140 ms in
-ease-out) holds most of its motion, and passes for a pop. Hence 50 fps by default for the GIF too, its limit: GIF delays
-are in hundredths of a second, and browsers slow any of 1 or less to 10. A pop is a frame to look at, not a verdict (a
+ease-out) holds most of its motion, and passes for a pop. Hence 50 fps by default for the clip too, the limit of a GIF: its
+delays are in hundredths of a second, and browsers slow any of 1 or less to 10. A pop is a frame to look at, not a verdict (a
 focus ring shows at once on purpose), and motion that stops dead is no pop. It needs calm frames around: a jump in the
 middle of a page-wide fade goes unseen. A change made by `--before` is in frame 0 already, where nothing shows a pop:
 make it later in the time of the clip, `document.body.animate([], 300).finished.then(() => button.click())` clicks at

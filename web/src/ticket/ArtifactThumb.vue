@@ -5,6 +5,7 @@ import { vTooltip } from '../composables/tooltip';
 import { hostname } from '../lib/format';
 import PinnedMark from '../pins/PinnedMark.vue';
 import { artifactTip } from './artifactTip';
+import LoopVideo from './LoopVideo.vue';
 import { thumbnailUrl } from './media';
 
 // A fixed-height preview of any artifact, for strips and the overview, with a pin once pinned to its app. Clicking it
@@ -27,6 +28,7 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
       :alt="artifact.caption || artifact.name"
       loading="lazy"
     />
+    <LoopVideo v-else-if="artifact.loop" :src="artifact.url" :loop="artifact.loop" />
     <template v-else-if="artifact.kind === 'video'">
       <video :src="`${artifact.url}#t=0.1`" preload="metadata" muted playsinline />
       <span class="play"><Play /></span>

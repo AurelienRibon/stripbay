@@ -8,6 +8,7 @@ import {
   getArtifact,
   sanitize,
   storedEntry,
+  storedLoop,
   storedUrl,
   thumbnailPath,
 } from './artifacts';
@@ -38,13 +39,16 @@ export function pinArtifact(store: Store, artifactId: number): Pin {
 
 // The pins of the app, the latest first.
 export function appPins(store: Store, appKey: string): Pin[] {
-  return store.db.query<PinRow, [string]>('SELECT * FROM pins WHERE app = ? ORDER BY id DESC').all(appKey).map(toPin);
+  return store.db
+    .query<PinRow, [string]>('SELECT * FROM pins WHERE app = ? ORDER BY id DESC')
+    .all(appKey)
+    .map((row) => toPin(store.home, row));
 }
 
 export function getPin(store: Store, id: number): Pin {
   const row = store.db.query<PinRow, [number]>('SELECT * FROM pins WHERE id = ?').get(id);
   if (!row) throw new StripbayError('not_found', `Pin ${id} not found`);
-  return toPin(row);
+  return toPin(store.home, row);
 }
 
 // Gives the pin a name of its own on the page of its app, shadowing its caption or file name. An empty name, or its
@@ -100,7 +104,7 @@ interface PinRow {
   created_at: string;
 }
 
-function toPin(row: PinRow): Pin {
+function toPin(home: string, row: PinRow): Pin {
   return {
     id: row.id,
     app: row.app,
@@ -114,6 +118,7 @@ function toPin(row: PinRow): Pin {
     mime: row.mime,
     size: row.size,
     pinnedAt: row.created_at,
+    loop: storedLoop(row.kind, row.file && join(pinsDir(home, row.app), row.file)),
   };
 }
 

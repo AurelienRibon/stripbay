@@ -1,7 +1,8 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { StripbayError } from '../core/errors';
 import { encodeGif, type Film } from './gif';
+import { encodeMp4, findFfmpeg } from './mp4';
 import { findPops, MOTION_FPS, sampleOf, type Box, type Burst, type Sample } from './motion';
 import { loadPage, evaluate, withHeadlessPage, type HeadlessPage } from './page';
 import { installPlayer, measure, seek, type ElementBox } from './player';
@@ -9,7 +10,8 @@ import { decodePng, type Rgba } from './png';
 
 export interface ClipOptions {
   url: string;
-  out: string; // absolute path of the GIF to write
+  out: string; // absolute path of the file to write
+  format: ClipFormat;
   width: number; // of the viewport, in CSS pixels
   height: number;
   scale: number; // device pixels per CSS pixel
@@ -20,6 +22,10 @@ export interface ClipOptions {
   before: string | undefined; // script run in the page once it settled, to reach the state to film
   waitMs: number; // after the load event, for the page to fetch its data and settle
 }
+
+// mp4 to attach to a ticket: light, and played without holding the page back. gif where only an image shows, as
+// on GitHub.
+export type ClipFormat = 'mp4' | 'gif';
 
 // What to film: an element and a margin around it, a rectangle of the viewport, or all of it (null).
 export type Area = { selector: string } | { rect: Rect } | null;
@@ -51,7 +57,7 @@ export interface Clip {
   pops: Pop[] | null; // null for a clip too short to tell
 }
 
-// Something that changes at once, in frames of the GIF.
+// Something that changes at once, in frames of the clip.
 export interface Pop {
   frame: number; // the first one that shows it
   timeMs: number; // of that frame
@@ -67,10 +73,10 @@ interface Plan {
   shots: Shot[];
 }
 
-// What to capture at a time of the clip: a frame of the GIF, a sample of the measure, or both.
+// What to capture at a time of the clip: a frame of the file, a sample of the measure, or both.
 interface Shot {
   time: number;
-  inGif: boolean;
+  inFile: boolean;
   measured: boolean;
 }
 
@@ -79,18 +85,31 @@ const SETUP_BUDGET_MS = 20_000; // per scheme, to start the browser and load the
 const FRAME_BUDGET_MS = 1000;
 
 // Films the page frame by frame with its animations played by hand, so the time a capture takes never shows in
-// the motion, and encodes the frames into a GIF that loops. The first scheme is also measured at MOTION_FPS,
-// whatever the fps of the GIF, for the pops a viewer would miss in it.
+// the motion, and encodes the frames into a file that loops. The first scheme is also measured at MOTION_FPS,
+// whatever the fps of the file, for the pops a viewer would miss in it.
 export async function takeClip(options: ClipOptions): Promise<Clip> {
+  const encode = encoderOf(options);
   const plans = options.schemes.map((scheme, index) => ({ scheme, shots: shotsOf(options, index === 0) }));
   const task = { label: 'Clip', budgetMs: budgetOf(plans, options) };
   const { reels, samples, size } = await withHeadlessPage(options, task, (page) => filmSchemes(page, options, plans));
   const film = sideBySide(reels, size);
-  const gif = encodeGif(film, options.fps);
   mkdirSync(dirname(options.out), { recursive: true });
-  writeFileSync(options.out, gif);
-  const pops = findPops(samples)?.map((burst) => popInGif(burst, options.fps, film.count)) ?? null;
-  return { path: options.out, width: film.width, height: film.height, frames: film.count, bytes: gif.length, pops };
+  const written = await encode(film);
+  const pops = findPops(samples)?.map((burst) => popInFile(burst, options.fps, film.count)) ?? null;
+  return { path: options.out, ...written, frames: film.count, bytes: statSync(options.out).size, pops };
+}
+
+// What writes the film at options.out and returns its size. A format that cannot be written fails here, before
+// the page is filmed.
+function encoderOf(options: ClipOptions): (film: Film) => Promise<Size> {
+  if (options.format === 'gif') {
+    return async (film) => {
+      writeFileSync(options.out, encodeGif(film, options.fps));
+      return { width: film.width, height: film.height };
+    };
+  }
+  const ffmpeg = findFfmpeg();
+  return (film) => encodeMp4(film, options.fps, options.out, ffmpeg);
 }
 
 // One reel per scheme, all of the same area: the one found in the first scheme, in device pixels. It is looked for
@@ -107,7 +126,7 @@ async function filmSchemes(
     await loadPage(page, { ...options, dark: scheme === 'dark' });
     if (options.before) await evaluate(page, options.before);
     await installPlayer(page);
-    const found = await areaToFilm(page, options, timesInGif(shots));
+    const found = await areaToFilm(page, options, timesInFile(shots));
     if (area === undefined) area = found;
     const reel = await film(page, shots, area && inDevicePixels(area, options.scale));
     reels.push(reel.frames);
@@ -133,7 +152,7 @@ async function film(
     const png = Buffer.from(data, 'base64');
     const image = area ? crop(decodePng(png), area) : null;
     if (shot.measured) samples.push(sampleOf(image ?? decodePng(png)));
-    if (shot.inGif) frames.push(image ? () => image.data : () => decodePng(png).data);
+    if (shot.inFile) frames.push(image ? () => image.data : () => decodePng(png).data);
   }
   return { frames, samples };
 }
@@ -182,14 +201,14 @@ function frameTimes(durationMs: number, fps: number): number[] {
   return Array.from({ length: count }, (_, index) => (index * 1000) / fps);
 }
 
-// The times of the GIF and, when measured, of the measure, in order. A time on both is the same number: each is a
+// The times of the file and, when measured, of the measure, in order. A time on both is the same number: each is a
 // whole number of milliseconds divided by its fps.
 function shotsOf(options: ClipOptions, measured: boolean): Shot[] {
-  const inGif = new Set(frameTimes(options.durationMs, options.fps));
+  const inFile = new Set(frameTimes(options.durationMs, options.fps));
   const inMeasure = new Set(measured ? frameTimes(options.durationMs, MOTION_FPS) : []);
-  return [...new Set([...inGif, ...inMeasure])]
+  return [...new Set([...inFile, ...inMeasure])]
     .toSorted((a, b) => a - b)
-    .map((time) => ({ time, inGif: inGif.has(time), measured: inMeasure.has(time) }));
+    .map((time) => ({ time, inFile: inFile.has(time), measured: inMeasure.has(time) }));
 }
 
 function budgetOf(plans: Plan[], options: ClipOptions): number {
@@ -197,13 +216,13 @@ function budgetOf(plans: Plan[], options: ClipOptions): number {
   return plans.length * (SETUP_BUDGET_MS + options.waitMs) + shots * FRAME_BUDGET_MS;
 }
 
-function timesInGif(shots: Shot[]): number[] {
-  return shots.filter((shot) => shot.inGif).map((shot) => shot.time);
+function timesInFile(shots: Shot[]): number[] {
+  return shots.filter((shot) => shot.inFile).map((shot) => shot.time);
 }
 
-// A pop of the measure in frames of the GIF: the first one that shows the change, and those to look at, from the
+// A pop of the measure in frames of the file: the first one that shows the change, and those to look at, from the
 // last one before it to the one after it settled.
-function popInGif(burst: Burst, fps: number, count: number): Pop {
+function popInFile(burst: Burst, fps: number, count: number): Pop {
   const frameAt = (sample: number, round: (value: number) => number) =>
     Math.min(count - 1, round((sample * fps) / MOTION_FPS));
   const frame = frameAt(burst.first, Math.ceil);

@@ -76,6 +76,7 @@ function viewerItem(pin: Pin): ViewerItem {
     url: pin.url,
     name: pin.name,
     video: pin.kind === 'video',
+    loops: pin.loop !== null,
     caption: pin.caption,
     step: pin.ticketId && `Pinned from ${pin.ticketId}`,
     file: pinFile(pin),

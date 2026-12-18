@@ -50,6 +50,11 @@ first. Pinning copies it to `pins/<app>/`, so it outlives its ticket. Unpinning,
 asks first, then deletes that copy; the original stays in its ticket. An agent pins one when asked, with
 `stripbay pin <id> <artifact>`, and never unpins.
 
+A video without a sound track, 30 seconds long at most, is a clip, as `stripbay clip` films them: it shows among
+the images and plays in a loop, in its thumbnails too, while it is in sight. WebKit decodes a video off the thread
+that runs the page, so clips on screen never hold typing back, where animated GIFs do. Any other video shows with
+its controls, and plays when asked.
+
 A thumbnail of a big animated GIF (over 475 pixels high) plays a copy 336 pixels high, which the server makes the first
 time it is shown: WebKit decodes each frame of a GIF on the thread that runs the page, and a few big clips on screen
 made typing lag by seconds.
