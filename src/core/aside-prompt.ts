@@ -4,7 +4,8 @@ import type { AsideBrief, AsideExchange } from './asides';
 // session comes before it, whole. The rules are in the message itself: Claude Code sends a resumed conversation the
 // system prompt it started with.
 export function asidePrompt(brief: AsideBrief): string {
-  return [rules(brief.ticketId), ...earlierSection(brief.earlier), 'The question:', brief.question].join('\n\n');
+  const lead = brief.followUp ? 'The question, which follows up on the last answer above:' : 'The question:';
+  return [rules(brief.ticketId), ...earlierSection(brief.earlier), lead, brief.question].join('\n\n');
 }
 
 function rules(ticketId: string): string {
