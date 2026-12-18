@@ -251,6 +251,11 @@ An answer to a question, Continue or Merge & continue in review and a request ha
 Under the timeline, a comment may as well be a note that waits: Comment & wake agent sits next to Comment, on an
 approved ticket too, days later. Cancel and close wakes nobody.
 
+Each of your words keeps a receipt under it: a spinner and "Delivering to" the sessions listening while none has it
+yet, then a check and "Delivered to" the sessions that have it. None is skipped: a claim passes on everything written
+since it last told its session, in one go. Words sent one after another while the agent is in the middle of a turn
+wait together, and their spinners all turn into checks when it hears them.
+
 Ask on the side, next to those buttons on the page of a ticket, asks what you wrote as a side question, as `/btw`
 does in Claude Code: a copy of the session that worked on the ticket last answers it once, from what its conversation
 holds, and the agent itself is told nothing. To ask about a summary without setting the work going again. The button
