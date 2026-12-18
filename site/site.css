@@ -427,11 +427,78 @@ section {
   box-shadow: var(--shadow);
 }
 
-/* A capture carries a thin line around it. A film has none of its own: the same line, drawn over its edge. */
+/* A capture carries a thin line around it. A film has none of its own: the same line, drawn over its edge, or over
+   the edge of the window it plays in. */
 .stop > video,
-video.shot {
+video.shot,
+.window::after {
   outline: 1px solid rgb(128 137 148 / 0.45);
   outline-offset: -1px;
+}
+
+/* A wide stop: its text on top, the app under it across the column. */
+.wide > :not(.say) {
+  grid-column: 1 / -1;
+}
+
+.wide .say {
+  position: static;
+}
+
+/* A film of the whole app, its sidebar included, a little under its size: its sidebar stays narrower than the rail.
+   The title bar of macOS, which the app has, makes that sidebar part of a window and not a second rail. */
+.window {
+  container-type: inline-size;
+  position: relative;
+  width: min(100%, 840px);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.window video {
+  border-radius: 0 0 10px 10px;
+}
+
+/* The line, on a layer above the window: the film and the title bar would cover a line of the window itself. */
+.window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* The title bar scales with the film: --px is one pixel of the film at its full size. */
+.title-bar {
+  --px: calc(100cqi / 960);
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: calc(28 * var(--px));
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 10px 10px 0 0;
+  background: #e8e8e8;
+  color: var(--ink-3);
+  font-family: system-ui, sans-serif;
+  font-size: calc(13 * var(--px));
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* The three lights: one circle, the other two as its shadows. */
+.title-bar::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(8 * var(--px));
+  width: calc(12 * var(--px));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ff5f57;
+  box-shadow:
+    calc(20 * var(--px)) 0 #febc2e,
+    calc(40 * var(--px)) 0 #28c840;
+  translate: 0 -50%;
 }
 
 /* A bullet marks where each item starts, so a list of short sentences does not read as one paragraph. */
@@ -764,9 +831,15 @@ footer {
     overflow: hidden;
   }
 
-  .shot {
+  .shot,
+  .window {
     width: max(100%, 700px);
     max-width: none;
+  }
+
+  /* Clipped on the side only: the shadow under the window still shows. */
+  .wide {
+    overflow-x: clip;
   }
 }
 
