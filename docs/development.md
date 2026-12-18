@@ -61,15 +61,16 @@ to keep, and for a film the gestures to play. It needs the browser `stripbay sho
 Run it again when the interface changed, and look at each file before committing it.
 
 Stills are taken at twice the size, with a thin border and rounded corners to stand out on the page of GitHub, light
-or dark. Films are filmed with a real pointer and keyboard, as the browser paints the page, at twice the size and 50
-frames a second (`scripts/film/camera.ts`, which films the post below too): an MP4 that loops on the site, and its
-poster, the PNG of its first frame. The films of the life of a ticket, of its rewrite and of the hero play the model,
-the agent and GitHub on the demo (`scripts/film/stage.ts`).
+or dark. Films are played with a real pointer and keyboard, at twice the size and 60 frames a second
+(`scripts/film/camera.ts`): an MP4 that loops on the site, and its poster, the PNG of its first frame. They are
+rendered frame by frame: the page keeps its time on a clock of its own (`scripts/film/clock.ts`), which stops as the
+film starts, then moves on one frame at a time, each frame captured once the page is at its time. Every frame is on
+time, however slow the capture. The films of the life of a ticket, of its rewrite and of the hero play the model, the
+agent and GitHub on the demo (`scripts/film/stage.ts`), and hold the rewrite and the launch of the ticket they type
+until the film shows them (`scripts/demo/holds.ts`).
 
 The hero film moves the tickets of its app as their agents and their owner would, and brings each one back as it found
-it (`scripts/film/cast.ts`): it loops. It is rendered frame by frame, at 60 frames a second: the page keeps its time
-on a clock of its own (`scripts/film/clock.ts`), which stops as the film starts, then moves on one frame at a time,
-each frame captured once the page is at its time. Every frame is on time, however slow the capture.
+it (`scripts/film/cast.ts`): it loops.
 
 `bun scripts/film-demo.ts [out.mp4]` shoots the 30 second film of a post, silent and readable on a phone: a ticket
 typed in the bar of an app, its agent at work, a command allowed, the work handed over, approved and merged. It starts
