@@ -31,7 +31,7 @@ final class StripbayWindow: NSObject, NSWindowDelegate {
   // plain activate() it turns down: the window takes a Dock icon and the front by force.
   func present(_ page: URL? = nil) {
     if let page, pages.isServer(page) {
-      web.load(URLRequest(url: page))
+      open(page)
     } else if web.url == nil {
       web.load(URLRequest(url: pages.server))
     }
@@ -77,6 +77,21 @@ final class StripbayWindow: NSObject, NSWindowDelegate {
   private func setZoom(_ zoom: CGFloat) {
     web.pageZoom = min(3, max(0.5, zoom))
     UserDefaults.standard.set(Double(web.pageZoom), forKey: "pageZoom")
+  }
+
+  // The page shown opens it as one of its links (stripbayOpen, web/src/lib/app-bridge.ts): no reload, no white flash,
+  // a ticket comes in with its motion once the window is in sight, and Back returns where the owner was. Loaded when
+  // no page of the server takes it: none shown yet, the server unreachable, a page still loading.
+  private func open(_ page: URL) {
+    guard self.page != nil else {
+      web.load(URLRequest(url: page))
+      return
+    }
+    let script = "return window.stripbayOpen?.(url) === true"
+    web.callAsyncJavaScript(script, arguments: ["url": page.absoluteString], in: nil, in: .page) { [weak self] result in
+      if case .success(let taken as Bool) = result, taken { return }
+      self?.web.load(URLRequest(url: page))
+    }
   }
 }
 
