@@ -3,14 +3,14 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setAgentPresets } from '../src/core/agent-presets';
 import { createApp } from '../src/core/apps';
-import { askAside, setAsideAnswer } from '../src/core/asides';
+import { askAside, followUpAside, setAsideAnswer } from '../src/core/asides';
 import type { Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
 import { conclusionsToWrite } from '../src/core/conclude';
 import { requestConclusion, saveConclusion } from '../src/core/conclusions';
 import { STRIPBAY, USER, type AgentCaller, type Caller } from '../src/core/context';
 import { nowIso, openStore, type Store } from '../src/core/db';
-import { insertEvent } from '../src/core/events';
+import { insertEvent, listEvents } from '../src/core/events';
 import { addEntry } from '../src/core/journal';
 import type { LiveMap } from '../src/core/live';
 import { syncPrs } from '../src/core/pr-sync';
@@ -143,6 +143,7 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
   else if (step.do === 'denied') requestDeniedCommand(store, step);
   else if (step.do === 'wait') setWaiting(store, id, step.reason, USER);
   else if (step.do === 'aside') setAsideAnswer(store, askAside(store, id, { title: step.question }).id, step.answer);
+  else if (step.do === 'follow-up') followUp(store, id, step.question, step.answer);
   else if (step.do === 'conclude')
     return; // once the ticket has its dates and its pull requests their state
   else if (step.do === 'news')
@@ -166,6 +167,13 @@ function requestDeniedCommand(store: Store, step: Extract<Step, { do: 'denied' }
     reason: step.reason,
   });
   if (request) setExplanation(store, request.id, step.explanation);
+}
+
+// The owner digs into the last answer he got on the side, in its thread.
+function followUp(store: Store, id: string, question: string, answer: string): void {
+  const asked = listEvents(store, id).findLast((event) => event.aside !== null);
+  if (!asked) throw new Error(`${id} has no side question to follow up on`);
+  setAsideAnswer(store, followUpAside(store, asked.id, { title: question }).id, answer);
 }
 
 // The owner's answer is a comment written as the request ends, at the same time, as the server writes it.

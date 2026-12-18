@@ -8,6 +8,7 @@ import ReviewActions from '../components/ReviewActions.vue';
 import { useLeaveTicket } from '../composables/leave';
 import { useAgentTicker } from './agentTicker';
 import AgentTicker from './AgentTicker.vue';
+import { followUpsByThread } from './asides';
 import { awaitedEvent } from './awaitedEvent';
 import RequestReply from './RequestReply.vue';
 import { latestDelivery, sessionLabel } from './sessions';
@@ -15,7 +16,7 @@ import TimelineEntry from './TimelineEntry.vue';
 
 // The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
 // that arrive live are briefly highlighted, and the owner's latest words say which sessions they reached.
-// A side question of his names the session whose copy answers it.
+// A side question of his names the session whose copy answers it, and carries its follow-ups: they read in its thread.
 // A ticket in review carries its review actions under its latest summary too, where the owner ends reading it, and
 // a blocked one its answer box under its latest question: framed, unlike those he already answered.
 // A request still calling for the owner carries the way to end it, as in the banner at the top of the ticket.
@@ -45,8 +46,10 @@ const rows = computed(() => {
   const { events, sessions } = props.ticket;
   const byId = new Map(sessions.map((session) => [session.sessionId, session]));
   const delivery = latestDelivery(events, sessions);
+  const followUps = followUpsByThread(events);
   let current: string | null = null;
-  return events.map((event) => {
+  return events.flatMap((event) => {
+    if (event.aside?.follows) return [];
     const takesOver = event.author === 'agent' && event.sessionId !== null && event.sessionId !== current;
     if (takesOver) current = event.sessionId;
     const session = takesOver && event.sessionId ? (byId.get(event.sessionId) ?? null) : null;
@@ -56,6 +59,7 @@ const rows = computed(() => {
       branch: session?.branch,
       delivery: event.id === delivery?.eventId ? delivery : undefined,
       asked: event.aside ? byId.get(event.aside.sessionId) : undefined,
+      followUps: followUps.get(event.id),
     };
   });
 });
@@ -81,6 +85,7 @@ function dividerLabel(sessionId: string | null, session: TicketSession | null): 
         :awaited="row.event.id === awaitedId"
         :delivery="row.delivery"
         :asked="row.asked"
+        :follow-ups="row.followUps"
         :class="{ fresh: fresh.has(row.event.id) }"
         @media="emit('media', $event)"
         @report="emit('report', $event)"

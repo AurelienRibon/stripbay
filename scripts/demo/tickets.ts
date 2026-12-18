@@ -60,6 +60,8 @@ export type Step =
   | { do: 'wait'; reason: string }
   // The owner asks the agent of the ticket a side question, and a copy of its session answered.
   | { do: 'aside'; question: string; answer: string }
+  // He follows up on the last side question of the ticket, in its thread, and a copy answered again.
+  | { do: 'follow-up'; question: string; answer: string }
   // What a language model concluded of the ticket once closed. "{summary}" in it is the id of its last summary.
   | { do: 'conclude'; content: ConclusionContent }
   | {
@@ -380,6 +382,12 @@ export const DEMO_TICKETS: DemoTicket[] = [
         question: 'Did you check it with Reduce Motion turned on?',
         answer:
           'Not on a device. From the code, that path cannot flicker: `MoodChart` reads `useReducedMotion()` before it starts `withTiming`, and skips the entry animation altogether when it is on.\n\nThe 12 component tests run with it off. Checking it on the iPhone 13 takes a few minutes: tell the agent on the ticket if you want it done.',
+      },
+      {
+        do: 'follow-up',
+        question: 'Would the tests catch the flicker if it came back?',
+        answer:
+          'One would: `MoodChart.test.tsx` mounts the chart, switches tabs twice and checks that `withTiming` ran once. It runs with Reduce Motion off, like the other 11, so it says nothing of that path.',
       },
     ],
   },
