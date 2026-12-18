@@ -21,6 +21,7 @@ import type {
   NewApp,
   NewAside,
   NewTicket,
+  NewVersion,
   OwnerMove,
   Pin,
   PrBrief,
@@ -247,6 +248,11 @@ export function checkUpdateNow(): Promise<UpdateStatus | null> {
 
 export function fetchAbout(): Promise<About> {
   return request('GET', '/api/about');
+}
+
+// Null when there is none, and when the server watches no feed: only a Stripbay.app that updates itself does.
+export function fetchNewVersion(): Promise<NewVersion | null> {
+  return request('GET', '/api/new-version');
 }
 
 // Null until the server has read it, and when the Claude login has no plan limits.

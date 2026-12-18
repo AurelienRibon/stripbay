@@ -745,6 +745,12 @@ export interface About {
   updates: 'git' | 'sparkle' | null;
 }
 
+// A version of Stripbay.app newer than the one that runs, out on the feed Sparkle updates it from, which the sidebar
+// announces (GET /api/new-version).
+export interface NewVersion {
+  version: string; // 1.4.0
+}
+
 // Where the server stands with origin/main, which it follows by itself (GET /api/update).
 // blocked: an update waits on the main checkout (wrong branch, uncommitted changes).
 // failed: a commit could not be brought into service, the previous version still runs.
