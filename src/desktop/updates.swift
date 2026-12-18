@@ -83,14 +83,14 @@ let releasesPage = (Bundle.main.object(forInfoDictionaryKey: "StripbayReleases")
       host.prepareToBeReplaced {}
     }
 
-    // Near the launch of the app, Sparkle shows the update at once. Found later by the daily check, it waits for the
-    // owner in the menu bar and in a notification, instead of a window behind the others.
+    // Found by the daily check, an update never shows a window of its own: the sidebar of the UI announces it, and it
+    // waits for the owner in the menu bar and in a notification. Sparkle's window comes on a click only.
     var supportsGentleScheduledUpdateReminders: Bool { true }
 
     func standardUserDriverShouldHandleShowingScheduledUpdate(
       _ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool
     ) -> Bool {
-      immediateFocus
+      false
     }
 
     func standardUserDriverWillHandleShowingUpdate(

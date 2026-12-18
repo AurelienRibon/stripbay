@@ -84,13 +84,20 @@ The app updates itself with [Sparkle](https://sparkle-project.org), from the Git
 it out, for an app something else keeps up to date.
 
 ```
-check of the feed, once a day ─▶ "0.2.0 is available" + notes ─▶ click Install Update
-   ─▶ downloads the delta when it can ─▶ checks its EdDSA signature ─▶ the app stops its server and quits
-   ─▶ Sparkle replaces the app and opens it ─▶ its server starts on the new binary, the command follows its link
+the server reads the feed, every hour ─▶ "Stripbay 0.2.0 · Install" in the sidebar ─▶ click
+   ─▶ Sparkle's window: what is new + Install Update ─▶ downloads the delta when it can ─▶ checks its EdDSA signature
+   ─▶ the app stops its server and quits ─▶ Sparkle replaces the app and opens it
+   ─▶ its server starts on the new binary, the command follows its link
 ```
 
-- Nothing installs without a click. Found by the daily check while the app runs, a new version waits in the menu
-  bar ("Install Stripbay 0.2.0…") and in a notification instead of a window behind the others.
+- Nothing installs without a click, and no window of Sparkle shows by itself. The server of the app reads the feed as
+  it starts and every hour: a newer version that runs on this macOS shows at the bottom of the sidebar until the app
+  restarts on it. In the window, a click brings Sparkle's window. A browser cannot reach Sparkle: its notice links
+  to what is new and points to the menu bar.
+- Found by Sparkle's own daily check, the version also waits in the menu bar ("Install Stripbay 0.2.0…") and in a
+  notification.
 - Check for Updates… in the menu of the menu bar icon looks now.
+- `STRIPBAY_FEED`, a URL or a file, makes any server watch that feed instead: a demo shows the notice with a feed of its
+  own.
 - The new version is in place before anyone knows whether its server starts: one that does not start says so, with
   the releases page, where the previous version stays. The database has a backup a day in `~/.stripbay/backups`.
