@@ -319,7 +319,16 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
   opacity: 0;
 }
 
-/* What calls for the owner is a panel across the column: the question he is to answer, a request still open. */
+/* What calls for the owner is a panel across the column: the question he is to answer, a request still open. Once
+   answered, the panel melts into the timeline as the box under it folds away, its room gliding with it. */
+.entry > .content {
+  transition:
+    margin-top 340ms var(--ease-out),
+    padding 340ms var(--ease-out),
+    border-color 340ms var(--ease-out),
+    background-color 340ms var(--ease-out);
+}
+
 .framed .content {
   max-width: none;
   margin-top: -2px;

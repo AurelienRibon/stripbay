@@ -20,7 +20,7 @@ const KEY: InjectionKey<AgentTicker> = Symbol('agent-ticker');
 const POLL_MS = 2000;
 
 // For the ticket page, as long as it shows a ticket.
-export function provideAgentTicker(ticket: () => TicketDetail | undefined, goToEnd: () => void): void {
+export function provideAgentTicker(ticket: () => TicketDetail | undefined, goToEnd: () => void): AgentTicker {
   const session = computed(() => {
     const current = ticket();
     return current ? workingSession(current.sessions) : null;
@@ -46,7 +46,9 @@ export function provideAgentTicker(ticket: () => TicketDetail | undefined, goToE
     return tickerLines(data.value, session.value.listening, lastMessageAt(current), now.value);
   });
   const said = computed(() => (session.value ? (data.value?.said ?? null) : null));
-  provide(KEY, { session, lines, said, goToEnd });
+  const ticker = { session, lines, said, goToEnd };
+  provide(KEY, ticker);
+  return ticker;
 }
 
 export function useAgentTicker(): AgentTicker {

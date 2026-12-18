@@ -31,6 +31,7 @@ import { awaitedEvent } from '../ticket/awaitedEvent';
 import ContextPanel from '../ticket/ContextPanel.vue';
 import CopyableId from '../ticket/CopyableId.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
+import { foldAway, unfold } from '../ticket/fold';
 import InlineTitle from '../ticket/InlineTitle.vue';
 import LatestControl from '../ticket/LatestControl.vue';
 import { artifactsOf, isMedia, viewerItem } from '../ticket/media';
@@ -43,6 +44,7 @@ import StatusBanner from '../ticket/StatusBanner.vue';
 import TagEditor from '../ticket/TagEditor.vue';
 import { ticketData } from '../ticket/ticketData';
 import TicketTimeline from '../ticket/TicketTimeline.vue';
+import { useViewHold } from '../ticket/viewHold';
 
 // The page of a ticket. Beside the list of its app (app/place.ts), it is the same ticket in the place the list
 // gives it: scrolled by the place, with the way out of it and to its own page in its header.
@@ -103,7 +105,16 @@ const commentDraft = useDraft(() => ticket.value?.id ?? props.ticketId, COMMENT)
 // control of its own: another ticket opened from this one starts at its top, whatever this one followed.
 const latest = ref<InstanceType<typeof LatestControl>>();
 // What the agent at work does now, at the bottom of the timeline and in its card, which takes the owner down there.
-provideAgentTicker(() => ticket.value, goToEnd);
+const ticker = provideAgentTicker(() => ticket.value, goToEnd);
+// The banners above the content turn into others and grow as the ticket moves and its agent speaks: scrolled past,
+// they leave the content where it is on screen.
+const content = ref<HTMLElement>();
+useViewHold(
+  () => ticket.value?.id,
+  () => content.value,
+  () => scroller?.value,
+  () => [ticket.value, ticker.said.value],
+);
 // A side question just asked is the last entry of the timeline, its answer on its way.
 provideAsides(goToEnd);
 
@@ -224,7 +235,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
         <RequestBanner :ticket="ticket" class="banner" @media="openArtifact" @report="openArtifact" />
         <StatusBanner :ticket="ticket" class="banner" @media="openArtifact" @report="openArtifact" />
 
-        <div class="content">
+        <div ref="content" class="content">
           <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
           <DescriptionBlock
             :ticket-id="ticket.id"
@@ -242,16 +253,18 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
                   >{{ journalCount }} {{ journalCount === 1 ? 'entry' : 'entries' }}</span
                 >
               </h2>
-              <TicketTimeline :ticket="ticket" @media="openArtifact" @report="openArtifact" />
-              <EntryComposer
-                v-if="!awaited || commentDraft"
-                :ticket-id="ticket.id"
-                :submit-label="COMMENT"
-                placeholder="Comment for the agents on this ticket. They read it before resuming."
-                :agent-of="ticket"
-                class="composer"
-                @done="goToEnd"
-              />
+              <TicketTimeline :key="ticket.id" :ticket="ticket" @media="openArtifact" @report="openArtifact" />
+              <Transition :css="false" @enter="unfold" @leave="foldAway">
+                <EntryComposer
+                  v-if="!awaited || commentDraft"
+                  :ticket-id="ticket.id"
+                  :submit-label="COMMENT"
+                  placeholder="Comment for the agents on this ticket. They read it before resuming."
+                  :agent-of="ticket"
+                  class="composer"
+                  @done="goToEnd"
+                />
+              </Transition>
             </section>
           </Transition>
         </div>
