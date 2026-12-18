@@ -50,6 +50,10 @@ first. Pinning copies it to `pins/<app>/`, so it outlives its ticket. Unpinning,
 asks first, then deletes that copy; the original stays in its ticket. An agent pins one when asked, with
 `stripbay pin <id> <artifact>`, and never unpins.
 
+A thumbnail of a big animated GIF (over 475 pixels high) plays a copy 336 pixels high, which the server makes the first
+time it is shown: WebKit decodes each frame of a GIF on the thread that runs the page, and a few big clips on screen
+made typing lag by seconds.
+
 Images and videos open full size in a viewer: the arrows go from one to the next, `Esc` closes it. A pinch on the
 trackpad zooms an image around the pointer; zoomed in, two fingers or a drag move it, and its edges never come
 inside the viewer. A double click zooms in on its point, to the pixels of the capture (twice the size at least), or

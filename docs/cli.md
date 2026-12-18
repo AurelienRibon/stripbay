@@ -40,7 +40,8 @@ same core library on SQLite, and writes are safe across concurrent processes.
 frame by frame, so the GIF is smooth whatever the capture speed. An animation played to its end finishes as it would
 live: what the page chains on it (a navigation, the next motion) plays too, from the frame it shows up in.
 `--before <js>` reaches the state to film, `--schemes both` puts light and dark side by side. The GIF is encoded in
-JavaScript, no ffmpeg needed.
+JavaScript, no ffmpeg needed: after the first frame, each one only covers the box around what changed, light to store
+and to play.
 
 Then it lists the pops, the jumps an eye misses in a GIF that plays: a part of the area that changes at once, in one
 to three frames, calm the frames before and after. Each with the frame that shows it (counted from 0), its time,
