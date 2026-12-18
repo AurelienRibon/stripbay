@@ -36,11 +36,46 @@
       }
 
       h1 {
-        margin: 22px 0 0;
+        isolation: isolate;
+        margin: 30px 0 0;
         font-size: 50px;
         font-weight: 780;
         line-height: 1.06;
         letter-spacing: -0.028em;
+      }
+
+      /* The two words of the site's headline on their strips, the pile behind "dozens" in place (site.css). */
+      .many,
+      .claude {
+        position: relative;
+        margin: 0 -0.03em;
+        padding: 0 0.13em;
+        color: oklch(0.3 0.055 219);
+      }
+
+      .many::before,
+      .claude::before {
+        content: '';
+        position: absolute;
+        inset: 0.13em 0 0.16em;
+        z-index: -1;
+        border-radius: 0.13em;
+        background: var(--strip);
+      }
+
+      .many {
+        --strip: oklch(0.8 0.16 159);
+      }
+
+      .claude {
+        --strip: oklch(0.72 0.15 41);
+      }
+
+      .many::before {
+        box-shadow:
+          0 -0.11em 0 -0.025em color-mix(in oklab, var(--strip) 66%, oklch(0.3 0.055 219)),
+          0 -0.22em 0 -0.05em color-mix(in oklab, var(--strip) 42%, oklch(0.3 0.055 219)),
+          0 -0.33em 0 -0.075em color-mix(in oklab, var(--strip) 22%, oklch(0.3 0.055 219));
       }
 
       /* The ticket list of the hero capture, from its first status down, running off the edges of the card. */
@@ -66,7 +101,7 @@
   </head>
   <body>
     <div class="brand"><img src="favicon.svg" alt="" width="44" height="44" />Stripbay</div>
-    <h1>Run a dozen Claude Code agents at once.<br />Read only what needs you.</h1>
+    <h1>Keep <span class="many">dozens</span> of tasks going<br />with <span class="claude">Claude</span> agents.</h1>
     <div class="piece"><img src="images/tickets-list.png" alt="" width="1184" height="840" /></div>
   </body>
 </html>

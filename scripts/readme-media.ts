@@ -3,41 +3,64 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from '../src/server/spawn';
 import { takeShot } from '../src/shot/capture';
-import { startDemo, stopDemo } from './readme/demo';
+import { openStage, type Stage } from './film/stage';
+import { demoHome, startDemo, stopDemo } from './readme/demo';
+import { LIFE, TYPED } from './readme/life';
+import { DICTATED, REWRITE } from './readme/rewrite';
 import {
   arrange,
   boxOf,
+  circle,
   click,
   film,
+  glide,
+  inFilmStudio,
   inStudio,
-  pressEnter,
   rest,
+  rowIn,
+  scroll,
   still,
+  topOf,
   type,
   visit,
+  waitFor,
+  waitForGone,
+  type Point,
   type Rect,
+  type Studio,
 } from './readme/studio';
 
-// The images and the GIFs of README.md and of the site, captured from the demo into docs/images:
-//   bun scripts/readme-media.ts [name]...   all of them, or only the ones named (tickets, answer...)
+// The images of README.md and of the site, and the films of the site, captured from the demo into docs/images:
+//   bun scripts/readme-media.ts [name]...   all of them, or only the ones named (tickets, life, answer...)
 // Run it again when the interface changed. It starts a demo of its own on fresh data, since the films act on it
-// (they answer a question, launch an agent), and stops it when done. It needs a browser, as `stripbay shot` does.
+// (they answer a question, launch an agent), and stops it when done. It needs a browser, as `stripbay shot` does,
+// and ffmpeg for the films.
 //
-// GitHub shows a README about 830 px wide: a still is framed near that width, at 2 device pixels per CSS pixel,
-// and a film is a GIF at 1, so that its text stays readable and its file light.
+// GitHub shows a README about 830 px wide: a still is framed near that width, at 2 device pixels per CSS pixel. A
+// film is the page as the browser paints it, at the same scale and 50 frames a second: an MP4 that loops on the site,
+// and its poster, the PNG of its first frame.
 
 const OUT = join(ROOT, 'docs/images');
 const MARGIN = 16;
+const FILM_SCALE = 2; // device pixels per CSS pixel, as for a still: the text of a film stays sharp
 const NOTCH = 12; // how far the app selected in the sidebar reaches over the page
 const LIST_HEIGHT = 840; // of the window on the ticket list: the chat button floats between two rows, over none
+const REVIEW_WIDTH = 1340; // of the window on a ticket in review: its two screenshots fit on one row
 const ANSWER_HEIGHT = 700; // the header of the ticket, its question, and room for the answer and what follows it
+const LIFE_VIEW = { width: 1080, height: 640 }; // the list moves in the frame, with room under it and under the chat
+const TYPED_KEY_MS = 36; // a line typed in a hurry
+const DICTATED_KEY_MS = 12; // a dictation written down: a few lines in less than 5 s
+const BAR = '.quick-add textarea';
+const OVER_THE_BAR = { x: LIFE_VIEW.width - 380, y: 36 }; // on the line of the name of the app, over nothing
+const TICKET_TITLE = '#ticket-header h1';
+const TICKET_DESCRIPTION = '.description .prose';
 const CARD = { width: 1200, height: 630 }; // what the sites that show a shared link expect
 // The browser underlines in red the words its dictionary lacks: not in a film.
 const NO_SPELLCHECK = `for (const field of document.querySelectorAll('textarea')) field.spellcheck = false`;
 
-// Stills first: they show the demo as it is seeded. Then the launch, on a page where the answer moves a ticket.
-// The card comes after the tickets: it shows their list.
-const MEDIA = { tickets, card, request, timeline, review, agents, launch, answer };
+// Stills first: they show the demo as it is seeded. Then the films, which change it. The card comes after the
+// tickets: it shows their list.
+const MEDIA = { tickets, card, request, timeline, review, life, answer, rewrite };
 
 const names = Bun.argv.slice(2);
 const unknown = names.filter((name) => !(name in MEDIA));
@@ -99,9 +122,10 @@ async function timeline(demo: string): Promise<void> {
   });
 }
 
-// Work handed over for review: the summary, its evidence, the pull requests, and Approve.
+// Work handed over for review: the summary, its evidence, the pull requests, and Approve. The window is wide enough
+// for the two screenshots of the summary to sit side by side.
 async function review(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: 3000 }, async (studio) => {
+  await inStudio(demo, { width: REVIEW_WIDTH, height: 3000 }, async (studio) => {
     await visit(studio, '/t/BRICK-2', { scale: 2 });
     const banner = await boxOf(studio, '.banner', MARGIN);
     const side = await boxOf(studio, '.side', MARGIN);
@@ -114,39 +138,16 @@ async function review(demo: string): Promise<void> {
   });
 }
 
-// Every agent on the machine, down to the ones at rest: those that need attention come first.
-async function agents(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: 1400 }, async (studio) => {
-    await visit(studio, '/agents', { scale: 2 });
-    const table = await boxOf(studio, '.agents', MARGIN);
-    const heading = await boxOf(studio, '.page .heading', MARGIN);
-    const idle = await boxOf(studio, { css: '.agents .group', text: 'Idle' });
-    await still(
-      studio,
-      file('agents.png'),
-      upTo({ ...table, y: heading.y, height: bottom(table) - heading.y }, idle.y),
-    );
-  });
-}
-
-// A ticket typed in a few words, and an agent at work on it a click later.
-async function launch(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1080, height: 800 }, async (studio) => {
-    await visit(studio, '/a/brickwise');
-    const page = await boxOf(studio, 'main');
-    const frame = { ...page, x: page.x + NOTCH, width: page.width - NOTCH };
-    await film(studio, file('launch.gif'), frame, async () => {
-      await rest(1000);
-      await click(studio, '.quick-add textarea');
-      await type(studio, 'Tenants cannot upload a lease PDF over 10 MB');
-      await rest(500);
-      await click(studio, { css: '.quick-add .controls button', text: 'No agent' });
-      await rest(1200);
-      await click(studio, { css: 'button', text: 'Launch once added' });
-      await rest(700);
-      await pressEnter(studio);
-      await rest(3500);
-    });
+// The life of a ticket, on the page of an app with one other ticket open, in review. Typed in the bar, an agent
+// picked for it, sent with the button of the bar. It waits in Todo while a model rewrites it, goes to Doing as its
+// agent takes it, then to review with its pull request. Approved, it goes to Merging, and closes once merged.
+async function life(demo: string): Promise<void> {
+  const stage = openStage(demoHome(), demo, LIFE);
+  await stage.setTheScene();
+  await inFilmStudio(demo, LIFE_VIEW, FILM_SCALE, async (studio) => {
+    await visit(studio, `/a/${LIFE.app}`);
+    await arrange(studio, NO_SPELLCHECK);
+    await film(studio, file('ticket-life'), await pageFrame(studio), () => liveTicket(studio, stage));
   });
 }
 
@@ -155,7 +156,7 @@ async function launch(demo: string): Promise<void> {
 // first step, under the header of the ticket: a page at its end follows its last entry, and would take the
 // question out of the frame.
 async function answer(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: ANSWER_HEIGHT }, async (studio) => {
+  await inFilmStudio(demo, { width: 1280, height: ANSWER_HEIGHT }, FILM_SCALE, async (studio) => {
     await visit(studio, '/t/BRICK-4');
     const header = await boxOf(studio, '#ticket-header');
     const firstStep = await boxOf(studio, { css: '.timeline .entry', text: 'Found 312 duplicates' });
@@ -163,7 +164,7 @@ async function answer(demo: string): Promise<void> {
     await arrange(studio, NO_SPELLCHECK);
     await rest(300);
     const timeline = await boxOf(studio, 'section.timeline', MARGIN);
-    await film(studio, file('answer.gif'), { ...timeline, y: 0, height: ANSWER_HEIGHT }, async () => {
+    await film(studio, file('answer'), { ...timeline, y: 0, height: ANSWER_HEIGHT }, async () => {
       await rest(2400);
       await click(studio, '.timeline .entry.framed textarea');
       await type(studio, 'Dedupe on the server, with an idempotency key.');
@@ -172,6 +173,104 @@ async function answer(demo: string): Promise<void> {
       await rest(3200);
     });
   });
+}
+
+// A bug told in the bar of an app as one says it out loud, a few loose lines, and sent to an agent. It waits in Todo
+// while a model rewrites it, its title retyped in its row, and goes to Doing as its agent takes it. Its page then
+// shows the title and the description the model wrote, each pointed at in turn.
+async function rewrite(demo: string): Promise<void> {
+  const stage = openStage(demoHome(), demo, REWRITE);
+  await stage.setTheScene();
+  await inFilmStudio(demo, LIFE_VIEW, FILM_SCALE, async (studio) => {
+    await visit(studio, `/a/${REWRITE.app}`);
+    await arrange(studio, NO_SPELLCHECK);
+    await film(studio, file('rewrite'), await pageFrame(studio), () => rewrittenTicket(studio, stage));
+  });
+}
+
+// Each state of the ticket stays long enough to be read. The pointer waits aside, over no row, while the ticket moves.
+async function liveTicket(studio: Studio, stage: Stage): Promise<void> {
+  const aside = { x: LIFE_VIEW.width - 320, y: LIFE_VIEW.height - 150 };
+  await rest(1200);
+  await typeInBar(studio, TYPED, TYPED_KEY_MS);
+  await rest(400);
+  await startWithAgent(studio);
+  const id = await stage.newTicket();
+  await glide(studio, aside);
+  await waitFor(studio, rowIn('doing', id));
+  stage.nameSession(id);
+  await rest(1000);
+  await stage.openPr(id);
+  await rest(600);
+  stage.handOver(id);
+  await waitFor(studio, rowIn('review', id));
+  await rest(1300);
+  await click(studio, { css: `section[data-group="review"] .row:has(a[href="/t/${id}"]) button`, text: 'Approve' });
+  await glide(studio, aside);
+  await waitFor(studio, rowIn('merging', id));
+  await rest(1200);
+  await stage.passChecks(id);
+  await waitForGone(studio, rowIn('merging', id));
+  await rest(2000);
+}
+
+// The pointer waits aside while the model rewrites the ticket. On its page, it scrolls the description up under the
+// header, which stays, and rests above the title while the title and the description are pointed at in turn.
+async function rewrittenTicket(studio: Studio, stage: Stage): Promise<void> {
+  const aside = { x: LIFE_VIEW.width - 160, y: LIFE_VIEW.height - 120 };
+  const { title } = REWRITE.rewrite;
+  await rest(300);
+  await typeInBar(studio, DICTATED, DICTATED_KEY_MS);
+  await rest(300);
+  await startWithAgent(studio);
+  const id = await stage.newTicket();
+  await glide(studio, aside);
+  await waitFor(studio, { css: rowIn('doing', id), text: title });
+  stage.nameSession(id);
+  await rest(200);
+  await click(studio, rowIn('doing', id));
+  await waitFor(studio, { css: TICKET_TITLE, text: title });
+  await glide(studio, await overTheCrumbs(studio));
+  await scroll(studio, await underHeader(studio, TICKET_DESCRIPTION));
+  await rest(300); // the page settles, the browser films each frame of the mark again
+  await circle(studio, TICKET_TITLE);
+  await rest(1100);
+  await circle(studio, TICKET_DESCRIPTION);
+  await rest(2000);
+}
+
+// A click in the bar, and the pointer out of the way of the text, above the bar, which grows down.
+async function typeInBar(studio: Studio, text: string, msPerKey: number): Promise<void> {
+  await click(studio, BAR);
+  await glide(studio, OVER_THE_BAR);
+  await type(studio, text, msPerKey);
+}
+
+// An agent picked in the popup of the bar, and the ticket sent with the button of the bar.
+async function startWithAgent(studio: Studio): Promise<void> {
+  await click(studio, { css: '.quick-add .controls button', text: 'No agent' });
+  await rest(500);
+  await click(studio, { css: '.presets .preset', text: 'Opus High' });
+  await rest(400);
+  await click(studio, { css: '.quick-add button[type="submit"]', text: 'Start' });
+}
+
+// How far to scroll the page of a ticket for the element to show right under its header, which stays.
+async function underHeader(studio: Studio, target: string): Promise<number> {
+  return (await topOf(studio, target)) - bottom(await boxOf(studio, '#ticket-header')) - MARGIN;
+}
+
+// On the line of the crumbs of a ticket, between them and the button at its end, over nothing: the header stays as
+// the page scrolls, and the title, under it, lights up under a pointer.
+async function overTheCrumbs(studio: Studio): Promise<Point> {
+  const crumbs = await boxOf(studio, '#ticket-header .crumbs');
+  return { x: LIFE_VIEW.width - 300, y: crumbs.y + crumbs.height / 2 };
+}
+
+// The page of an app, or of a ticket, without the sidebar.
+async function pageFrame(studio: Studio): Promise<Rect> {
+  const page = await boxOf(studio, 'main');
+  return { ...page, x: page.x + NOTCH, width: page.width - NOTCH };
 }
 
 // The frame, cut at that height of the viewport.

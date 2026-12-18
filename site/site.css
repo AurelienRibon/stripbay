@@ -29,6 +29,9 @@
   --on-chrome-2: oklch(0.8 0.035 219);
   --chrome-line: oklch(0.4 0.05 219);
   --canvas: #f9fafa;
+  /* The page is a shade under the canvas of the app, with a dot every 20 px: a capture stands out on it. */
+  --ground: #eff2f2;
+  --ground-dot: rgb(0 43 54 / 0.1);
   --surface: #ffffff;
   --surface-2: #f3f5f5;
   --line: #e3e6e6;
@@ -44,6 +47,9 @@
   --green-soft: #e7f6ee;
   --red: #bf3520;
   --red-soft: #fdecea;
+  /* The strips of the headline: the green and the Claude orange of its dark theme, a step more saturated. */
+  --green-strip: oklch(0.8 0.16 159);
+  --claude-strip: oklch(0.72 0.15 41);
 
   --rail: 244px;
   --notch: 12px;
@@ -56,15 +62,21 @@
   box-sizing: border-box;
 }
 
+/* The ground shows past the page when the scroll bounces: the chrome above the hero, the page's own under the end. */
 html {
+  background: var(--chrome);
   scroll-behavior: smooth;
   scroll-padding-top: 24px;
-  scrollbar-color: var(--line-strong) var(--canvas);
+  scrollbar-color: var(--line-strong) var(--ground);
+}
+
+html.past-hero {
+  background: var(--ground);
 }
 
 body {
   margin: 0;
-  background: var(--canvas);
+  background: radial-gradient(circle at 1px 1px, var(--ground-dot) 1px, transparent 1.5px) 0 0 / 20px 20px var(--ground);
   color: var(--ink-2);
   font: 1.0625rem/1.55 var(--font-ui);
   -webkit-font-smoothing: antialiased;
@@ -96,9 +108,9 @@ h2 {
 }
 
 h1 {
-  max-width: 21ch;
+  max-width: 27ch;
   font-size: clamp(2.25rem, 1.2rem + 3.3vw, 3.75rem);
-  line-height: 1.02;
+  line-height: 1.06;
 }
 
 h2 {
@@ -121,6 +133,12 @@ p {
   margin: 0;
 }
 
+/* The words a reader who only scans must catch. */
+strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
 a {
   color: inherit;
   text-underline-offset: 3px;
@@ -130,7 +148,8 @@ code {
   font: 0.9em var(--font-mono);
 }
 
-img {
+img,
+video {
   display: block;
   max-width: 100%;
   height: auto;
@@ -283,16 +302,69 @@ main {
   background: linear-gradient(var(--chrome), var(--chrome)) top / 100% calc(100% - var(--shot-step)) no-repeat;
 }
 
+/* Two words of the headline stand on strips in a color of the app each, the ground showing through their letters.
+   Under "dozens", more strips pile up as the page opens. The strips go behind its text, never behind the hero. */
 .hero h1 {
+  isolation: isolate;
   color: var(--on-chrome);
 }
 
+.hero h1 :is(.many, .claude) {
+  position: relative;
+  margin: 0 -0.03em;
+  padding: 0 0.13em;
+  color: var(--chrome);
+}
+
+.hero h1 :is(.many, .claude)::before {
+  content: '';
+  position: absolute;
+  inset: 0.13em 0 0.16em;
+  z-index: -1;
+  border-radius: 0.13em;
+  background: var(--strip);
+}
+
+.hero h1 .many {
+  --strip: var(--green-strip);
+}
+
+.hero h1 .claude {
+  --strip: var(--claude-strip);
+}
+
+/* The pile behind "dozens": each strip a little higher, narrower and closer to the ground than the one before it. It
+   rises from behind the strip of the word as the page opens. */
+.hero h1 .many::before {
+  --pile-1: color-mix(in oklab, var(--strip) 66%, var(--chrome));
+  --pile-2: color-mix(in oklab, var(--strip) 42%, var(--chrome));
+  --pile-3: color-mix(in oklab, var(--strip) 22%, var(--chrome));
+  box-shadow:
+    0 -0.11em 0 -0.025em var(--pile-1),
+    0 -0.22em 0 -0.05em var(--pile-2),
+    0 -0.33em 0 -0.075em var(--pile-3);
+  animation: pile-up 700ms var(--ease-out) 250ms backwards;
+}
+
+@keyframes pile-up {
+  from {
+    box-shadow:
+      0 0 0 -0.025em var(--pile-1),
+      0 0 0 -0.05em var(--pile-2),
+      0 0 0 -0.075em var(--pile-3);
+  }
+}
+
 .lede {
-  max-width: 46ch;
+  max-width: 70ch; /* one line on a wide window */
   margin-top: 20px;
   color: var(--on-chrome-2);
   font-size: clamp(1.0625rem, 1rem + 0.45vw, 1.3125rem);
   line-height: 1.45;
+}
+
+.lede strong {
+  color: var(--on-chrome);
 }
 
 .actions {
@@ -350,32 +422,51 @@ section {
   margin-bottom: 4px;
 }
 
-.stop > img {
+.stop > :is(img, video) {
   border-radius: 10px;
   box-shadow: var(--shadow);
 }
 
+/* A capture carries a thin line around it. A film has none of its own: the same line, drawn over its edge. */
+.stop > video {
+  outline: 1px solid rgb(128 137 148 / 0.45);
+  outline-offset: -1px;
+}
+
+/* A bullet marks where each item starts, so a list of short sentences does not read as one paragraph. */
 .also {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   margin: 10px 0 0;
-  padding: 14px 0 0;
+  padding: 14px 0 0 1.1em;
   border-top: 1px solid var(--line);
   font-size: 0.9375rem;
-  list-style: none;
 }
 
-.also b {
-  color: var(--ink);
-  font-weight: 650;
+.also ::marker {
+  color: var(--ink-3);
+}
+
+/* The close of the tour: short facts without a capture, side by side when they have room. */
+.more .also {
+  display: block;
+  columns: 15rem 3;
+  column-gap: 48px;
+  margin-top: 20px;
+}
+
+.more .also li {
+  margin-bottom: 14px;
+  break-inside: avoid;
 }
 
 /* Why: the same afternoon of an agent, as its terminal tells it and as its ticket does. Side by side when both
    have room, one above the other otherwise. */
+/* Side by side when each has the width an entry of the journal takes on one line, else one over the other. */
 .versus {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 20px;
   align-items: start;
 }
@@ -424,12 +515,15 @@ figcaption {
   list-style: none;
 }
 
+/* An entry is one line: it is cut short where the card is too narrow for it. */
 .journal li {
-  padding: 12px 0;
+  overflow: hidden;
+  padding: 10px 0;
   color: var(--ink);
-  font-size: 0.9375rem;
-  font-weight: 620;
+  font-size: 0.8125rem;
   line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .journal li + li {
@@ -438,8 +532,8 @@ figcaption {
 
 .journal b {
   display: block;
-  margin-bottom: 2px;
-  font-size: 0.8125rem;
+  margin-bottom: 1px;
+  font-size: 0.75rem;
   font-weight: 650;
 }
 
@@ -683,5 +777,9 @@ footer {
   .tab,
   .button {
     transition: none;
+  }
+
+  .hero h1 .many::before {
+    animation: none;
   }
 }

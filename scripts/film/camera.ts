@@ -2,12 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import type { Studio } from '../readme/studio';
+import type { Rect, Size, Studio } from '../readme/studio';
 
 // Films a page as the browser paints it. Chrome's screencast hands over each frame it paints, up to 60 a second, with
 // the time it painted it: a capture asked for would take 50 ms at this size, too slow for a steady motion. Each frame
-// lasts until the next one, and ffmpeg samples that at a steady pace into an MP4 that a social network takes as it
-// is: H.264, yuv420p, no sound track, its index first.
+// lasts until the next one, and ffmpeg samples that at a steady pace into an MP4 that a social network or a page takes
+// as it is: H.264, yuv420p, no sound track, its index first. A film of the site (readme/studio.ts) keeps a part of the
+// window, from PNG frames, and has a poster: its first frame as a PNG, which a page shows until the film plays.
 
 export interface Footage {
   dir: string; // where the frames are, removed once developed
@@ -20,6 +21,17 @@ interface Frame {
   at: number; // when the browser painted it, in seconds since the epoch
 }
 
+export type FrameFormat = 'jpeg' | 'png';
+
+// How the footage is developed: at what pace, the part of the window kept, the poster to write beside the film, and a
+// cap on its bitrate for a film that must stay under a size whatever moves in it.
+export interface Print {
+  fps: number;
+  frame: Rect | null; // in device pixels, null for the whole window
+  poster: string | null;
+  maxMbps: number | null;
+}
+
 const ScreencastFrame = z.object({
   data: z.string(),
   sessionId: z.number(),
@@ -27,35 +39,47 @@ const ScreencastFrame = z.object({
 });
 
 const FFMPEG = process.env.FFMPEG || '/opt/homebrew/bin/ffmpeg';
-const FPS = 30;
+const POST: Print = { fps: 30, frame: null, poster: null, maxMbps: 2 }; // under 10 MB, the limit of a post
 const JPEG_QUALITY = 92;
-// Constant quality, capped so that the film stays under 10 MB, the limit of a post, whatever moves in it.
+// Constant quality: text stays sharp in a frame viewed at full size, even as it scrolls. A key frame only where the
+// picture changes: a film that loops never seeks.
 const H264 = [
-  ...['-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-maxrate', '2M', '-bufsize', '4M'],
+  ...['-c:v', 'libx264', '-preset', 'veryslow', '-crf', '20', '-g', '1500'],
   ...['-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an'],
+];
+// The colors as painted, sRGB, and said so: Safari plays a film tagged BT.709, or not tagged, lighter than its
+// poster. ffmpeg writes the tags of the frames, which setparams gives.
+const SRGB = [
+  'scale=in_range=pc:out_range=tv:out_color_matrix=bt709',
+  'format=yuv420p',
+  'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=iec61966-2-1',
 ];
 
 // Plays the scene while the browser films the page of the studio. Its size is set again first: once a page is loaded,
-// the screencast would film the whole window, under the view as well.
-export async function shoot(studio: Studio, scene: () => Promise<void>): Promise<Footage> {
+// the screencast would film the whole window, under the view as well. The screencast may open on a frame of the
+// window as it was, squeezed into the new size: a frame of another size than the film is left out.
+export async function shoot(studio: Studio, format: FrameFormat, scene: () => Promise<void>): Promise<Footage> {
   const { page, view, scale } = studio;
   await page.send('Emulation.setDeviceMetricsOverride', { ...view, deviceScaleFactor: scale, mobile: false });
+  const size = { width: view.width * scale, height: view.height * scale };
   const dir = mkdtempSync(join(tmpdir(), 'stripbay-film-'));
   const frames: Frame[] = [];
   const writes: Promise<number>[] = [];
   const stop = page.listen('Page.screencastFrame', (params) => {
     const { data, sessionId, metadata } = ScreencastFrame.parse(params);
-    const file = join(dir, `${String(frames.length).padStart(6, '0')}.jpg`);
-    frames.push({ file, at: metadata.timestamp });
-    writes.push(Bun.write(file, Buffer.from(data, 'base64')));
     page.send('Page.screencastFrameAck', { sessionId }).catch(() => {}); // a last frame may land as it stops
+    const image = Buffer.from(data, 'base64');
+    if (!isOfSize(image, format, size)) return;
+    const file = join(dir, `${String(frames.length).padStart(6, '0')}.${format}`);
+    frames.push({ file, at: metadata.timestamp });
+    writes.push(Bun.write(file, image));
   });
   const cut = async () => {
     await page.send('Page.stopScreencast');
     stop();
     await Promise.all(writes);
   };
-  await page.send('Page.startScreencast', { format: 'jpeg', quality: JPEG_QUALITY, everyNthFrame: 1 });
+  await page.send('Page.startScreencast', { format, quality: JPEG_QUALITY, everyNthFrame: 1 });
   try {
     await scene();
   } catch (error) {
@@ -67,26 +91,25 @@ export async function shoot(studio: Studio, scene: () => Promise<void>): Promise
   return { dir, frames, end: Date.now() / 1000 };
 }
 
-// The MP4 of the footage, at a steady 30 fps. Returns its length in seconds.
-export async function develop(footage: Footage, out: string): Promise<number> {
-  const list = join(footage.dir, 'frames.txt');
-  writeFileSync(list, concatList(footage));
-  mkdirSync(dirname(out), { recursive: true });
-  await ffmpeg([
-    '-f',
-    'concat',
-    '-safe',
-    '0',
-    '-i',
-    list,
-    '-vf',
-    `fps=${FPS},scale=in_range=pc:out_range=tv,format=yuv420p`,
-    ...H264,
-    out,
-  ]);
+// The MP4 of the footage, at a steady pace, and its poster when the print names one. Returns its length in seconds.
+export async function develop(footage: Footage, out: string, print: Print = POST): Promise<number> {
+  const crop = print.frame ? [cropOf(print.frame)] : [];
+  const steady = [`fps=${print.fps}`, ...SRGB];
+  const cap = print.maxMbps ? ['-maxrate', `${print.maxMbps}M`, '-bufsize', `${2 * print.maxMbps}M`] : [];
+  try {
+    mkdirSync(dirname(out), { recursive: true });
+    if (print.poster) await ffmpeg(['-i', firstFrame(footage).file, ...filters(crop), '-frames:v', '1', print.poster]);
+    const list = join(footage.dir, 'frames.txt');
+    writeFileSync(list, concatList(footage));
+    await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, ...filters([...crop, ...steady]), ...H264, ...cap, out]);
+  } finally {
+    discard(footage);
+  }
+  return footage.end - firstFrame(footage).at;
+}
+
+function discard(footage: Footage): void {
   rmSync(footage.dir, { recursive: true, force: true });
-  const first = footage.frames[0];
-  return first ? footage.end - first.at : 0;
 }
 
 // Each frame for as long as it was on screen. The concat demuxer drops the duration of the last file: it comes twice.
@@ -100,7 +123,38 @@ function concatList({ frames, end }: Footage): string {
   return [...lines, `file '${last.file}'`, ''].join('\n');
 }
 
+function firstFrame({ frames }: Footage): Frame {
+  const first = frames[0];
+  if (!first) throw new Error('Nothing was filmed');
+  return first;
+}
+
+function cropOf({ x, y, width, height }: Rect): string {
+  return `crop=${width}:${height}:${x}:${y}`;
+}
+
+function filters(chain: string[]): string[] {
+  return chain.length ? ['-vf', chain.join(',')] : [];
+}
+
 async function ffmpeg(args: string[]): Promise<void> {
   const child = Bun.spawn([FFMPEG, '-y', '-loglevel', 'error', ...args], { stdout: 'ignore', stderr: 'pipe' });
   if ((await child.exited) !== 0) throw new Error(`ffmpeg failed: ${await new Response(child.stderr).text()}`);
+}
+
+function isOfSize(image: Buffer, format: FrameFormat, size: Size): boolean {
+  const { width, height } = sizeOf(image, format);
+  return width === size.width && height === size.height;
+}
+
+// The size an image says it has: in the header of a PNG, in the frame segment of a JPEG (SOF0 to SOF2), which
+// comes after segments that each start with their length.
+function sizeOf(image: Buffer, format: FrameFormat): Size {
+  if (format === 'png') return { width: image.readUInt32BE(16), height: image.readUInt32BE(20) };
+  for (let at = 2; at + 9 <= image.length; at += 2 + image.readUInt16BE(at + 2)) {
+    const marker = image.readUInt8(at + 1);
+    if (marker >= 0xc0 && marker <= 0xc2)
+      return { width: image.readUInt16BE(at + 7), height: image.readUInt16BE(at + 5) };
+  }
+  throw new Error('A frame of the screencast is a JPEG with no size');
 }

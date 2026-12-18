@@ -9,7 +9,7 @@ import { findBrowser } from '../../src/shot/browser';
 // can run side by side.
 
 const README_MEDIA = 'readme-media';
-const LAUNCH_APP = 'brickwise'; // the app a film launches an agent in
+const LAUNCH_APPS = ['brickwise', 'deckbook', 'craftly']; // the apps the films launch an agent in
 
 // What is read of the checks of the machine (GET /api/doctor).
 const DoctorSchema = z.object({ checks: z.array(z.object({ id: z.string(), state: z.string() })) }).nullable();
@@ -20,7 +20,7 @@ export async function startDemo(name = README_MEDIA): Promise<string> {
   const url = /^Preview: (\S+)$/m.exec(output)?.[1];
   if (!url) throw new Error(`The preview gave no URL:\n${output}`);
   await installSkill(name, url);
-  await giveRepository(name, LAUNCH_APP);
+  for (const app of LAUNCH_APPS) await giveRepository(name, app);
   return url;
 }
 
@@ -49,7 +49,7 @@ async function installSkill(name: string, url: string): Promise<void> {
   throw new Error('The demo does not see the skill installed in its Claude Code folder');
 }
 
-// The folders of the demo apps do not exist, and an agent is launched in a worktree of its app: this one gets a
+// The folders of the demo apps do not exist, and an agent is launched in a worktree of its app: the app gets a
 // repository of its own, new each time: the worktrees of the agents launched before go with the old one.
 async function giveRepository(name: string, app: string): Promise<void> {
   const home = demoHome(name);

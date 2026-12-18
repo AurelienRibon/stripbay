@@ -7,7 +7,7 @@ the download. Its words come from the README. One hand-written page, no build st
 site/
 ├── index.html      the page
 ├── site.css        the look of the app: its sidebar as the outline of the page, its fonts, its colors
-├── site.js         the stop of the outline the page is on
+├── site.js         the stop of the outline the page is on, the films that play in view
 ├── card.html       the image a shared link shows, captured to docs/images/card.png
 ├── favicon.svg     the mark
 ├── fonts/          the two fonts of the app
@@ -17,6 +17,10 @@ site/
 - Its images are the README's: `bun scripts/readme-media.ts` captures them all again, the card included
   (`bun scripts/readme-media.ts card` after a change to `card.html` alone). Links between the files stay relative, so
   the site works under another domain as it is.
+- Three stops show a film: an MP4 in a `<video>`, with a PNG poster named after it (`rewrite.mp4`,
+  `rewrite-poster.png`). Films are shot at 2 device pixels per CSS pixel, so the `width` and `height` of the tag are
+  half the size of the file. A film plays muted from its start once half of it is in view, and pauses out of view.
+  With reduced motion, it waits for a click on its controls.
 
 To look at it locally, serve `site/` with any static server:
 
@@ -29,5 +33,9 @@ then open http://localhost:8000.
 ## Publishing
 
 `.github/workflows/site.yml` publishes it to GitHub Pages on each push to `main` that changes `site/`, `docs/images/`
-or the workflow itself, and on demand from the Actions tab. It copies `site/` with the images its link points to, then
-deploys the copy. Pages must be set to "GitHub Actions" in the settings of the repository (Settings > Pages > Source).
+or the workflow itself, and on demand from the Actions tab. A first job copies `site/` with the images its link points
+to and uploads the copy, a second one deploys it. Pages must be set to "GitHub Actions" in the settings of the
+repository (Settings > Pages > Source).
+
+A deploy that failed is run again alone ("Re-run failed jobs"). Running the whole workflow again uploads a second
+copy in the same run, which the deploy refuses: start a new run instead (Actions > Site > Run workflow).
