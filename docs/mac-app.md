@@ -21,7 +21,9 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
   answer, an arrow a new version of the package waiting for you.
 - **The window** is the UI of the server in a WKWebView, the WebKit of Safari. While it is open Stripbay has its icon
   in the Dock and in Cmd-Tab, with the number of tickets that need you as its badge. `stripbay open` shows its page
-  there once the app is built (the browser before). Links to other sites open in your browser; dictation,
+  there once the app is built (the browser before). A page opened there (a click on a notification, `stripbay open`)
+  comes as a link of the page shown would: no reload, a ticket comes in with its motion, and Back or Escape returns
+  where you were. Links to other sites open in your browser; dictation,
   attachments, downloads and zoom work as in a tab. A horizontal swipe scrolls the page and never goes back or forward:
   the pages have their own buttons for that, and View its Back and Forward (Cmd-[, Cmd-]). Closing the window keeps
   its page for the next time; Cmd-Q drops it. Open in Browser, in the menus of the menu bar icon and of the Dock icon and in View, shows
