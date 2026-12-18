@@ -32,7 +32,6 @@ import {
   inStudio,
   keepTime,
   pass,
-  renderFilm,
   rest,
   rowIn,
   scroll,
@@ -55,8 +54,8 @@ import {
 // and ffmpeg for the films.
 //
 // GitHub shows a README about 830 px wide: a still is framed near that width, at 2 device pixels per CSS pixel. A
-// film is the page as the browser paints it, at the same scale and 50 frames a second: an MP4 that loops on the site,
-// and its poster, the PNG of its first frame.
+// film is at the same scale and 60 frames a second: an MP4 that loops on the site, and its poster, the PNG of its first
+// frame. It is rendered frame by frame, on a clock of the page's own: the page runs in real time until it starts.
 
 const OUT = join(ROOT, 'docs/images');
 const MARGIN = 16;
@@ -74,6 +73,10 @@ const LINGER_MS = 30_000; // a ticket just closed shows under Closed that long (
 const FOLDS_AT_MS = 500; // when the ticket the film opens on goes into Closed, a few hundred ms later on screen
 const TIMES_HELD_MS = 1500; // for the page to show the times of the rows the cast holds still
 const ABOVE_THE_BAR = { x: 760, y: -40 }; // where the pointer comes from: over no row
+// When the model of the demo rewrites a ticket typed in a film, and its agent starts after: a film rendered frame by
+// frame would show both at once. The title retyped (web/src/lib/retype.ts) is read in Todo before the ticket goes.
+const REWRITE_MS = 1800;
+const LAUNCH_MS = 1200;
 const TYPED_KEY_MS = 36; // a line typed in a hurry
 const DICTATED_KEY_MS = 12; // a dictation written down: a few lines in less than 5 s
 const BAR = '.quick-add textarea';
@@ -171,8 +174,10 @@ async function life(demo: string): Promise<void> {
   const stage = openStage(demoHome(), demo, LIFE);
   await stage.setTheScene();
   await inFilmStudio(demo, LIFE_VIEW, FILM_SCALE, async (studio) => {
+    await keepTime(studio);
     await visit(studio, `/a/${LIFE.app}`);
     await arrange(studio, NO_SPELLCHECK);
+    holdTheModel(stage);
     await film(studio, file('ticket-life'), await pageFrame(studio), () => liveTicket(studio, stage));
   });
 }
@@ -183,6 +188,7 @@ async function life(demo: string): Promise<void> {
 // question out of the frame.
 async function answer(demo: string): Promise<void> {
   await inFilmStudio(demo, { width: 1280, height: ANSWER_HEIGHT }, FILM_SCALE, async (studio) => {
+    await keepTime(studio);
     await visit(studio, '/t/BRICK-4');
     const header = await boxOf(studio, '#ticket-header');
     const firstStep = await boxOf(studio, { css: '.timeline .entry', text: 'Found 312 duplicates' });
@@ -208,16 +214,17 @@ async function rewrite(demo: string): Promise<void> {
   const stage = openStage(demoHome(), demo, REWRITE);
   await stage.setTheScene();
   await inFilmStudio(demo, LIFE_VIEW, FILM_SCALE, async (studio) => {
+    await keepTime(studio);
     await visit(studio, `/a/${REWRITE.app}`);
     await arrange(studio, NO_SPELLCHECK);
+    holdTheModel(stage);
     await film(studio, file('rewrite'), await pageFrame(studio), () => rewrittenTicket(studio, stage));
   });
 }
 
 // The first film of the site: the page of an app at work, its tickets moving by themselves, and one typed in its bar
 // that goes all the way to Closed. It loops: it opens on that ticket as the loop before left it, just closed, in
-// sight under Closed until it goes in. The times of the rows hold still from right before the film (openCast). It is
-// rendered frame by frame: the page runs in real time until it starts.
+// sight under Closed until it goes in. The times of the rows hold still from right before the film (openCast).
 async function hero(demo: string): Promise<void> {
   const stage = openStage(demoHome(), demo, HERO);
   await stage.setTheScene();
@@ -233,10 +240,9 @@ async function hero(demo: string): Promise<void> {
     const cast = openCast(demoHome(), HERO.app);
     await rest(approvedAt + LINGER_MS - FOLDS_AT_MS - performance.now());
     studio.pointer = ABOVE_THE_BAR;
-    stage.hold('rewrite');
-    stage.hold('launch');
+    holdTheModel(stage);
     const scene = () => busyList(studio, stage, cast, before);
-    await renderFilm(studio, file('hero'), await pageFrame(studio), scene, HERO_MS);
+    await film(studio, file('hero'), await pageFrame(studio), scene, HERO_MS);
   });
 }
 
@@ -248,7 +254,9 @@ async function liveTicket(studio: Studio, stage: Stage): Promise<void> {
   await pass(studio, 400);
   await startWithAgent(studio);
   const id = await stage.newTicket();
+  const since = startClock(studio);
   await glide(studio, aside);
+  await rewriteThenLaunch(stage, since);
   await waitFor(studio, rowIn('doing', id));
   stage.nameSession(id);
   await pass(studio, 1000);
@@ -276,7 +284,9 @@ async function rewrittenTicket(studio: Studio, stage: Stage): Promise<void> {
   await pass(studio, 300);
   await startWithAgent(studio);
   const id = await stage.newTicket();
+  const since = startClock(studio);
   await glide(studio, aside);
+  await rewriteThenLaunch(stage, since);
   await waitFor(studio, { css: rowIn('doing', id), text: title });
   stage.nameSession(id);
   await pass(studio, 200);
@@ -342,6 +352,20 @@ async function startWithAgent(studio: Studio): Promise<void> {
   await click(studio, { css: '.presets .preset', text: 'Opus High' });
   await pass(studio, 400);
   await click(studio, { css: '.quick-add button[type="submit"]', text: 'Start' });
+}
+
+// The model and the agent of the demo keep their answers for the ticket the film types until it releases them.
+function holdTheModel(stage: Stage): void {
+  stage.hold('rewrite');
+  stage.hold('launch');
+}
+
+// The rewrite of the typed ticket, then the start of its agent, timed from when it was added (`since`).
+async function rewriteThenLaunch(stage: Stage, since: (ms: number) => Promise<void>): Promise<void> {
+  await since(REWRITE_MS);
+  stage.release('rewrite');
+  await since(REWRITE_MS + LAUNCH_MS);
+  stage.release('launch');
 }
 
 // How far to scroll the page of a ticket for the element to show right under its header, which stays.

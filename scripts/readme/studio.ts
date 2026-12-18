@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { z } from 'zod';
 import { evaluate, loadPage, withHeadlessPage, type HeadlessPage } from '../../src/shot/page';
 import { decodePng, encodePng } from '../../src/shot/png';
-import { cutAt, develop, render, shoot } from '../film/camera';
+import { cutAt, develop, render } from '../film/camera';
 import { PAGE_CLOCK, REAL_CLOCK, type Clock } from '../film/clock';
 import { drawBorder } from './border';
 import { MARK_MS, POINTER } from './pointer';
@@ -18,7 +18,7 @@ export interface Studio {
   view: Size;
   scale: number; // device pixels per CSS pixel of the page it shows
   pointer: Point; // where the pointer is, in CSS pixels of the viewport
-  clock: Clock; // the time the gestures take: real, or the time of a film rendered frame by frame (renderFilm)
+  clock: Clock; // the time the gestures take: real, or the time of the film being rendered frame by frame
 }
 
 // An element of the page: a selector, or the first match of it that holds the text.
@@ -45,8 +45,7 @@ const RectSchema = z.object({ x: z.number(), y: z.number(), width: z.number(), h
 
 const BUDGET_MS = 10 * 60_000;
 const SETTLE_MS = 1500; // for a page to fetch its data and draw
-const FPS = 50;
-const RENDER_FPS = 60;
+const FPS = 60;
 const MOVE_STEP_MS = 16;
 const MOVE_MS_PER_PX = 1.1;
 const MIN_MOVE_MS = 8 * MOVE_STEP_MS;
@@ -77,8 +76,8 @@ export function inFilmStudio<T>(
   return withHeadlessPage(view, task, (page) => work({ page, base, view, scale, ...atRest(view) }));
 }
 
-// The pages visited from now on keep their time on a clock of their own (film/clock.ts), for a film rendered frame by
-// frame (renderFilm). It runs in real time until the film starts.
+// The pages visited from now on keep their time on a clock of their own (film/clock.ts), for a film. It runs in real
+// time until the film starts.
 export async function keepTime(studio: Studio): Promise<void> {
   await studio.page.send('Page.addScriptToEvaluateOnNewDocument', { source: PAGE_CLOCK });
 }
@@ -107,9 +106,11 @@ export async function still(studio: Studio, out: string, frame?: Rect): Promise<
   save(out, encodePng(image));
 }
 
-// An MP4 of the frame while the scene plays, as the browser paints it, and its poster: `out` is the path of both
-// without their ending, .mp4 and -poster.png. The film keeps the scale of the studio (inFilmStudio). A film that loops
-// gives its length, `loopMs`: it is cut at it, and the scene lasts that long at least.
+// An MP4 of the frame while the scene plays, and its poster: `out` is the path of both without their ending, .mp4 and
+// -poster.png. It is rendered frame by frame on the clock of a page that keeps its time (keepTime), at 60 frames a
+// second: each frame shows the page at its time, however long the browser takes to paint it. The gestures of the
+// scene take the time of the film. It keeps the scale of the studio (inFilmStudio). A film that loops gives its
+// length, `loopMs`: it is cut at it, and the scene lasts that long at least.
 export async function film(
   studio: Studio,
   out: string,
@@ -117,25 +118,9 @@ export async function film(
   scene: () => Promise<void>,
   loopMs: number | null = null,
 ): Promise<void> {
-  const shot = await shoot(studio, 'png', scene);
+  const shot = await render(studio, FPS, scene);
   const footage = loopMs === null ? shot : cutAt(shot, loopMs / 1000);
   const print = { fps: FPS, frame: scaled(frame, studio.scale), poster: `${out}-poster.png`, maxMbps: null };
-  await develop(footage, `${out}.mp4`, print);
-}
-
-// The same film, rendered frame by frame on the clock of a page that keeps its time (keepTime), at 60 frames a
-// second: each frame shows the page at its time, however long the browser takes to paint it. The gestures of the
-// scene take the time of the film.
-export async function renderFilm(
-  studio: Studio,
-  out: string,
-  frame: Rect,
-  scene: () => Promise<void>,
-  loopMs: number | null = null,
-): Promise<void> {
-  const shot = await render(studio, RENDER_FPS, scene);
-  const footage = loopMs === null ? shot : cutAt(shot, loopMs / 1000);
-  const print = { fps: RENDER_FPS, frame: scaled(frame, studio.scale), poster: `${out}-poster.png`, maxMbps: null };
   await develop(footage, `${out}.mp4`, print);
 }
 
