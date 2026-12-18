@@ -256,14 +256,14 @@ holds, and the agent itself is told nothing. To ask about a summary without sett
 waits there greyed until something is written, and its tooltip says what it does. In a review bar too narrow for all
 its buttons, it keeps its icon only.
 
-| The copy that answers                                       | The agent and its ticket                               |
-| ----------------------------------------------------------- | ------------------------------------------------------ |
-| Reads the whole conversation, then your question            | Not woken up, not interrupted in the middle of a turn  |
-| Reads the side questions asked before it: a follow-up works | Its transcript does not change, its claim says nothing |
-| Runs no tool: each call is refused before it starts         | The ticket keeps its status: a review goes on          |
-| Starts no subagent, and no other model advises it           | Its hooks, plugins, skills and MCP servers do not run  |
-| Thinks with the model of the session, at medium effort      | Nothing of the copy is kept, nor listed as running     |
-| Takes no message from the other sessions of the machine     | Its files and its git index are not touched            |
+| The copy that answers                                    | The agent and its ticket                               |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| Reads the whole conversation, then your question         | Not woken up, not interrupted in the middle of a turn  |
+| Reads the side questions asked before it, and its thread | Its transcript does not change, its claim says nothing |
+| Runs no tool: each call is refused before it starts      | The ticket keeps its status: a review goes on          |
+| Starts no subagent, and no other model advises it        | Its hooks, plugins, skills and MCP servers do not run  |
+| Thinks with the model of the session, at medium effort   | Nothing of the copy is kept, nor listed as running     |
+| Takes no message from the other sessions of the machine  | Its files and its git index are not touched            |
 
 The question and its answer stay in the timeline, the answer in the frame of a comment of the agent, whose voice it
 is. A long one is folded to its first lines once read, and unfolds from the button under them. What the conversation
@@ -275,6 +275,13 @@ of the price of reading it again, and an answer in a few seconds. The few lines 
 which stays as it is. Past that hour the conversation is read whole, once: the questions that follow read it from the
 cache, and so does the agent when it goes on. Not offered while no session worked on the ticket, in the sheet of the
 Overview, where no answer would show, nor with a file attached.
+
+Follow up, under the last answer of a side question, digs into it. A field opens there, and the question joins the
+thread under the first one, not the end of the timeline. The session of the first question answers the whole thread,
+even once another one took the ticket, one question at a time: Follow up shows once the last answer came. Each answer
+comes from a new copy, which reads what the first question of the thread read, then the thread, and knows the question
+goes on from the last answer. It reads the conversation from the cache too, and what the session did since.
+`stripbay show` names the question each follow-up goes on from.
 
 The agent starts with all it needs, so its first turn is already work:
 
