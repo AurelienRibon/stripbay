@@ -68,7 +68,12 @@ describe('new versions on the server', () => {
     const readings = [NEXT, null];
     let runs = 0;
     const changes: ChangeHub = { notify: () => {}, subscribe: () => () => {}, stop: () => {} };
-    const watch = watchReleases(async () => readings.shift() ?? null, changes, () => runs++, 5);
+    const watch = watchReleases(
+      async () => readings.shift() ?? null,
+      changes,
+      () => runs++,
+      5,
+    );
     try {
       await until(() => runs >= 2);
       expect(watch.newer()).toBeNull();
