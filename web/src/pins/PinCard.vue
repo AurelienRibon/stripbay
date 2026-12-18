@@ -8,6 +8,7 @@ import { ticketTipOf } from '../composables/ticketTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname } from '../lib/format';
 import { pinTip } from '../ticket/artifactTip';
+import { thumbnailUrl } from '../ticket/media';
 import PinTitleField from './PinTitleField.vue';
 
 // A pin on the page of its app: what it is, the ticket it came from, when it was pinned. The whole card opens it,
@@ -41,7 +42,7 @@ function describe(pin: Pin): string {
 <template>
   <article :class="['pin', `kind-${pin.kind}`]" v-tooltip.interactive="tip">
     <span class="tile">
-      <img v-if="pin.kind === 'image'" :src="pin.url" alt="" loading="lazy" />
+      <img v-if="pin.kind === 'image'" :src="thumbnailUrl(pin)" alt="" loading="lazy" />
       <video v-else-if="pin.kind === 'video'" :src="`${pin.url}#t=0.1`" preload="metadata" muted playsinline />
       <FileCode2 v-else-if="pin.kind === 'html'" />
       <Link2 v-else-if="pin.kind === 'link'" />

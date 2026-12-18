@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { artifactPath, type Attachment } from '../src/core/artifacts';
+import { dirname, join } from 'node:path';
+import { artifactPath, thumbnailPath, type Attachment } from '../src/core/artifacts';
 import { claimTicket } from '../src/core/claim';
 import { USER } from '../src/core/context';
 import { nowIso, type Store } from '../src/core/db';
@@ -37,6 +37,11 @@ describe('resetting a ticket', () => {
 
   test('keeps nothing but its creation, the screenshots it was written with included', () => {
     const { store, id, given, journaled } = mistake();
+    const thumbnails = [given, journaled].map(thumbnailPath);
+    for (const thumbnail of thumbnails) {
+      mkdirSync(dirname(thumbnail), { recursive: true });
+      writeFileSync(thumbnail, 'small');
+    }
     const reset = resetTicket(store, id, NO_LIVE, ['the branch storm-1-wrong-app']);
     expect(reset).toMatchObject({ status: 'todo', branch: null, slug: null, sessions: [], prs: [] });
     expect(reset.events.map(({ author, title, body }) => [author, title, body])).toEqual([
@@ -45,6 +50,7 @@ describe('resetting a ticket', () => {
     ]);
     expect(existsSync(given)).toBe(true);
     expect(existsSync(journaled)).toBe(false);
+    expect(thumbnails.map((thumbnail) => existsSync(thumbnail))).toEqual([true, false]);
   });
 
   test('lets it move, and Stripbay take its sessions out of Claude Code', () => {

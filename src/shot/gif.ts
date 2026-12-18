@@ -16,14 +16,24 @@ const PALETTE_SAMPLES = 4_000_000; // pixels the palette is computed from, at mo
 // After the first frame, the pixels that did not change are transparent: they show the frame before, and
 // compress to almost nothing. What the film leaves see-through (alpha 0) in its first frame stays so in all.
 export function encodeGif(film: Film, fps: number): Uint8Array {
-  const palette = paletteOf(film);
+  const steps = encodeGifSteps(film, (index) => frameDelayMs(index, fps));
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+// The same a frame at a time, each frame shown for its own delay: work beside other work runs a step, then lets
+// the rest run.
+export function* encodeGifSteps(film: Film, delayMs: (index: number) => number): Generator<void, Uint8Array> {
+  const palette = yield* paletteOf(film);
   const transparentIndex = palette.length;
   const gif = GIFEncoder();
   let previous: Uint8Array | undefined;
   for (let index = 0; index < film.count; index++) {
     const rgba = film.frame(index);
     const pixels = applyPalette(rgba, palette);
-    const timing = { delay: frameDelayMs(index, fps), dispose: 1 };
+    const timing = { delay: delayMs(index), dispose: 1 };
     if (previous) {
       clearUnchanged(pixels, rgba, previous, transparentIndex);
       gif.writeFrame(pixels, film.width, film.height, { ...timing, transparent: true, transparentIndex });
@@ -39,13 +49,14 @@ export function encodeGif(film: Film, fps: number): Uint8Array {
       );
     }
     previous = rgba;
+    yield;
   }
   gif.finish();
   return gif.bytes();
 }
 
 // From the colors of the first frame and of what changes after it, sampled evenly when there are too many.
-function paletteOf(film: Film): Color[] {
+function* paletteOf(film: Film): Generator<void, Color[]> {
   const perFrame = Math.ceil(PALETTE_SAMPLES / film.count);
   const samples: Uint32Array[] = [];
   let previous: Uint32Array | undefined;
@@ -53,6 +64,7 @@ function paletteOf(film: Film): Color[] {
     const pixels = new Uint32Array(film.frame(index).buffer);
     samples.push(sample(previous ? changed(pixels, previous) : pixels, perFrame));
     previous = pixels;
+    yield;
   }
   const all = new Uint32Array(samples.reduce((total, part) => total + part.length, 0));
   let offset = 0;

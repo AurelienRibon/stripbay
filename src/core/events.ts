@@ -1,4 +1,4 @@
-import { artifactsByEvent, artifactStorage } from './artifacts';
+import { artifactsByEvent, artifactStorage, thumbnailPath } from './artifacts';
 import { callerSessionId, type Caller } from './context';
 import type { Store } from './db';
 import { StripbayError } from './errors';
@@ -35,7 +35,10 @@ export function insertEvent(store: Store, ticketId: string, input: EventInput, c
 export function deleteEvents(store: Store, eventIds: number[]): string[] {
   const artifacts = [...artifactsByEvent(store, eventIds).values()].flat();
   store.db.query('DELETE FROM events WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(eventIds));
-  return artifacts.flatMap((artifact) => artifactStorage(store.home, artifact) ?? []);
+  return artifacts.flatMap((artifact) => {
+    const stored = artifactStorage(store.home, artifact);
+    return stored ? [stored, thumbnailPath(stored)] : [];
+  });
 }
 
 // Events of a ticket with an id greater than `afterId`, oldest first.
