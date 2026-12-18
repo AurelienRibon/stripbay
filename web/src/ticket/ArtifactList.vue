@@ -7,17 +7,18 @@ import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname, injectNonBreakingSpaces } from '../lib/format';
 import PinnedMark from '../pins/PinnedMark.vue';
 import { artifactTip } from './artifactTip';
+import LoopVideo from './LoopVideo.vue';
 import { thumbnailUrl } from './media';
 
-// The evidence attached to one journal entry, rendered where it belongs: pictures to look at,
-// videos to play, reports to open, files to show in a tab or download, links to follow.
+// The evidence attached to one journal entry, rendered where it belongs: pictures to look at, the videos that
+// loop as a GIF does among them, videos to play, reports to open, files to show in a tab or download, links to follow.
 // A click opens each one; its tooltip says what it is and holds the rest: open in a new tab, pin to the page of the
 // app, show in the Finder. A pin marks those pinned.
 const props = defineProps<{ artifacts: Artifact[] }>();
 const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artifact] }>();
 
-const images = computed(() => props.artifacts.filter((artifact) => artifact.kind === 'image'));
-const videos = computed(() => props.artifacts.filter((artifact) => artifact.kind === 'video'));
+const images = computed(() => props.artifacts.filter((artifact) => artifact.kind === 'image' || artifact.loop));
+const videos = computed(() => props.artifacts.filter((artifact) => artifact.kind === 'video' && !artifact.loop));
 const reports = computed(() => props.artifacts.filter((artifact) => artifact.kind === 'html'));
 const others = computed(() =>
   props.artifacts.filter((artifact) => artifact.kind === 'file' || artifact.kind === 'link'),
@@ -27,7 +28,7 @@ const others = computed(() =>
 const imageWidths = reactive(new Map<number, number>());
 
 function measure(image: Artifact, event: Event): void {
-  imageWidths.set(image.id, (event.target as HTMLImageElement).width);
+  imageWidths.set(image.id, (event.target as HTMLElement).offsetWidth);
 }
 
 function widthStyle(image: Artifact): Record<string, string> | undefined {
@@ -47,7 +48,9 @@ function downloads(item: Artifact): boolean {
       <figure v-for="image in images" :key="image.id" class="image" :style="widthStyle(image)">
         <div class="framed" v-tooltip.interactive="artifactTip(image, () => emit('media', image))">
           <button type="button" class="frame" @click="emit('media', image)">
+            <LoopVideo v-if="image.loop" :src="image.url" :loop="image.loop" @loadedmetadata="measure(image, $event)" />
             <img
+              v-else
               :src="thumbnailUrl(image)"
               :alt="image.caption || image.name"
               loading="lazy"
@@ -174,7 +177,8 @@ figcaption {
   box-shadow: var(--shadow-md);
 }
 
-.frame img {
+.frame img,
+.frame video {
   height: 168px;
   width: auto;
   max-width: 320px;

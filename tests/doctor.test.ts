@@ -164,6 +164,7 @@ describe('stripbay doctor', () => {
       'service',
       'port',
       'browser',
+      'ffmpeg',
     ]);
   });
 });

@@ -16,7 +16,8 @@ import { basename, dirname, extname, join } from 'node:path';
 import { opensInTab, PLAIN_TEXT } from './artifact-rules';
 import type { Store } from './db';
 import { StripbayError } from './errors';
-import type { Artifact, ArtifactKind } from './types';
+import { loopOf } from './loop';
+import type { Artifact, ArtifactKind, Loop } from './types';
 import { isHttpUrl } from './validate';
 
 // Something to attach to an event: a file or a folder to copy (CLI), uploaded bytes (HTTP), or an external link.
@@ -87,7 +88,8 @@ export function artifactsByEvent(store: Store, eventIds: number[]): Map<number, 
     )
     .all(JSON.stringify(eventIds));
   const byEvent = new Map<number, Artifact[]>();
-  for (const row of rows) byEvent.set(row.event_id, [...(byEvent.get(row.event_id) ?? []), toArtifact(row)]);
+  for (const row of rows)
+    byEvent.set(row.event_id, [...(byEvent.get(row.event_id) ?? []), toArtifact(store.home, row)]);
   return byEvent;
 }
 
@@ -95,13 +97,13 @@ export function ticketArtifacts(store: Store, ticketId: string): Artifact[] {
   return store.db
     .query<ArtifactRow, [string]>(`${SELECT_ARTIFACTS} WHERE a.ticket_id = ? ORDER BY a.id`)
     .all(ticketId)
-    .map(toArtifact);
+    .map((row) => toArtifact(store.home, row));
 }
 
 export function getArtifact(store: Store, id: number): Artifact {
   const row = store.db.query<ArtifactRow, [number]>(`${SELECT_ARTIFACTS} WHERE a.id = ?`).get(id);
   if (!row) throw new StripbayError('not_found', `Artifact ${id} not found`);
-  return toArtifact(row);
+  return toArtifact(store.home, row);
 }
 
 export function removeTicketArtifacts(store: Store, ticketId: string): void {
@@ -154,6 +156,11 @@ export function ticketArtifactsDir(home: string, ticketId: string): string {
   return join(home, 'artifacts', ticketId);
 }
 
+// How a stored video loops, null for one to play as a video and for anything else.
+export function storedLoop(kind: ArtifactKind, path: string | null): Loop | null {
+  return kind === 'video' && path ? loopOf(path) : null;
+}
+
 export function artifactKind(fileName: string): ArtifactKind {
   return KIND_BY_EXTENSION.get(extname(fileName).slice(1).toLowerCase()) ?? 'file';
 }
@@ -187,7 +194,7 @@ interface ArtifactRow {
 type ArtifactValues = Pick<ArtifactRow, 'kind' | 'name' | 'caption' | 'file' | 'link' | 'mime' | 'size'>;
 type StoredFile = ArtifactValues & { path: string };
 
-function toArtifact(row: ArtifactRow): Artifact {
+function toArtifact(home: string, row: ArtifactRow): Artifact {
   return {
     id: row.id,
     eventId: row.event_id,
@@ -200,6 +207,7 @@ function toArtifact(row: ArtifactRow): Artifact {
     size: row.size,
     createdAt: row.created_at,
     pinId: row.pin_id,
+    loop: storedLoop(row.kind, row.file && join(ticketArtifactsDir(home, row.ticket_id), row.file)),
   };
 }
 

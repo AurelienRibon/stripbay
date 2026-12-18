@@ -1,18 +1,26 @@
-import { resolve } from 'node:path';
+import { extname, resolve } from 'node:path';
 import { StripbayError } from '../core/errors';
-import { takeClip, type Area, type Pop, type Rect, type Scheme } from '../shot/clip';
+import { takeClip, type Area, type ClipFormat, type Pop, type Rect, type Scheme } from '../shot/clip';
 import { MOTION_FPS, type Box } from '../shot/motion';
 import { arg, expectPositionals, parseCommand } from './args';
 import { DEFAULT_WAIT_MS, parseSize, parseWait, toUrl } from './shot';
 
 const DEFAULT_DURATION_MS = 2000;
-const MAX_DURATION_MS = 20_000; // past it, the GIF is too heavy to attach
-const DEFAULT_FPS = 50; // slower, the first frame of a fast transition holds most of its motion, and looks like a pop
-const MAX_FPS = 50; // GIF delays are in hundredths of a second, and browsers slow down the shorter ones
+const MAX_DURATION_MS = 20_000; // past it, a GIF is too heavy to attach
 const DEFAULT_SCALE = 2; // crisp on a Retina screen
 const MAX_SCALE = 3;
+const FORMATS: ReadonlyMap<string, ClipFormat> = new Map([
+  ['.mp4', 'mp4'],
+  ['.gif', 'gif'],
+]);
+// A frame of the clip lasts a whole number of refreshes of a 60 Hz screen: one in an MP4, two in a GIF, whose delays
+// are in hundredths of a second (browsers slow down those under 2, hence 50 at most).
+const RATES: Record<ClipFormat, Rate> = {
+  mp4: { fps: 60, max: 60 },
+  gif: { fps: 30, max: 50 },
+};
 
-// stripbay clip <url> <out.gif> [--size WxH] [--selector <css> | --clip x,y,w,h] [--duration <ms>] [--fps <n>]
+// stripbay clip <url> <out.mp4|out.gif> [--size WxH] [--selector <css> | --clip x,y,w,h] [--duration <ms>] [--fps <n>]
 //               [--scale <n>] [--dark | --schemes light|dark|both] [--before <js>] [--wait <ms>]
 export async function clip(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, {
@@ -28,14 +36,16 @@ export async function clip(args: string[]): Promise<string> {
     wait: { type: 'string' },
   });
   expectPositionals('clip', positionals, 2, 2);
+  const file = parseOut(arg(positionals, 1));
+  const rate = RATES[file.format];
   const result = await takeClip({
     url: toUrl(arg(positionals, 0)),
-    out: gifPath(arg(positionals, 1)),
+    ...file,
     ...parseSize(values.size),
     scale: parseCount('--scale', values.scale, DEFAULT_SCALE, MAX_SCALE),
     area: parseArea(values.selector, values.clip),
     durationMs: parseCount('--duration', values.duration, DEFAULT_DURATION_MS, MAX_DURATION_MS),
-    fps: parseCount('--fps', values.fps, DEFAULT_FPS, MAX_FPS),
+    fps: parseCount('--fps', values.fps, rate.fps, rate.max),
     schemes: parseSchemes(values.dark, values.schemes),
     before: values.before,
     waitMs: values.wait === undefined ? DEFAULT_WAIT_MS : parseWait(values.wait),
@@ -64,10 +74,17 @@ function placeOf(box: Box): string {
   return [row, column].filter(Boolean).join(' ') || 'center';
 }
 
-function gifPath(out: string): string {
-  if (!/\.gif$/i.test(out))
-    throw new StripbayError('invalid', `stripbay clip writes a GIF: name it .gif, not "${out}"`);
-  return resolve(out);
+interface Rate {
+  fps: number; // when --fps does not say
+  max: number;
+}
+
+// The extension names the format: an MP4 by default, a GIF where only an image shows.
+function parseOut(out: string): { out: string; format: ClipFormat } {
+  const format = FORMATS.get(extname(out).toLowerCase());
+  if (!format)
+    throw new StripbayError('invalid', `stripbay clip writes an MP4 or a GIF: name it .mp4 or .gif, not "${out}"`);
+  return { out: resolve(out), format };
 }
 
 function parseCount(option: string, value: string | undefined, fallback: number, max: number): number {

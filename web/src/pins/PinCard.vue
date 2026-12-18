@@ -8,6 +8,7 @@ import { ticketTipOf } from '../composables/ticketTip';
 import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname } from '../lib/format';
 import { pinTip } from '../ticket/artifactTip';
+import LoopVideo from '../ticket/LoopVideo.vue';
 import { thumbnailUrl } from '../ticket/media';
 import PinTitleField from './PinTitleField.vue';
 
@@ -43,6 +44,7 @@ function describe(pin: Pin): string {
   <article :class="['pin', `kind-${pin.kind}`]" v-tooltip.interactive="tip">
     <span class="tile">
       <img v-if="pin.kind === 'image'" :src="thumbnailUrl(pin)" alt="" loading="lazy" />
+      <LoopVideo v-else-if="pin.loop" :src="pin.url" :loop="pin.loop" />
       <video v-else-if="pin.kind === 'video'" :src="`${pin.url}#t=0.1`" preload="metadata" muted playsinline />
       <FileCode2 v-else-if="pin.kind === 'html'" />
       <Link2 v-else-if="pin.kind === 'link'" />
@@ -108,6 +110,7 @@ function describe(pin: Pin): string {
 .tile video {
   width: 100%;
   height: 100%;
+  min-height: 0; /* a clip comes with its shape, which would stretch the tile to it */
   object-fit: cover;
   object-position: top;
 }

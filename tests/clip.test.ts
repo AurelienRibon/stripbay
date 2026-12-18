@@ -2,21 +2,24 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { GifReader } from 'omggif';
+import { loopOf } from '../src/core/loop';
 import { findBrowser } from '../src/shot/browser';
 import { encodeGif } from '../src/shot/gif';
+import { encodeMp4, findFfmpeg } from '../src/shot/mp4';
 import { decodePng, encodePng } from '../src/shot/png';
 import { runCli, tempDir } from './helpers';
 
 const RED = [255, 0, 0, 255];
 const WHITE = [255, 255, 255, 255];
 const CLEAR = [0, 0, 0, 0];
+const ORANGE = [244, 114, 48, 255];
 
 describe('GIF encoding', () => {
   test('loops, keeps time at 30 fps, and decodes back to the frames', () => {
     const frames = [0, 1, 2].map((x) => strip(8, 2, x)); // a red square moving one pixel per frame
     const gif = new GifReader(encodeGif({ width: 8, height: 2, count: 3, frame: (i) => at(frames, i).slice() }, 30));
     expect(gif.loopCount()).toBe(0);
-    expect([0, 1, 2].map((i) => gif.frameInfo(i).delay)).toEqual([3, 4, 3]);
+    expect([0, 1, 2].map((i) => gif.frameInfo(i).delay)).toEqual([3, 3, 4]);
     // After the first, each frame covers the box around what changed: the column the square left, the one it took.
     expect([1, 2].map((i) => [gif.frameInfo(i).x, gif.frameInfo(i).width, gif.frameInfo(i).height])).toEqual([
       [0, 3, 2],
@@ -35,6 +38,26 @@ describe('GIF encoding', () => {
   });
 });
 
+describe.skipIf(!hasFfmpeg())('MP4 encoding', () => {
+  test('plays the frames at their pace, in an even size, as a video the UI loops', async () => {
+    const frames = [0, 2, 4].map((x) => strip(17, 9, x)); // a red square moving two pixels per frame
+    const path = join(tempDir(), 'move.mp4');
+    const film = { width: 17, height: 9, count: 3, frame: (i: number) => at(frames, i).slice() };
+    expect(await encodeMp4(film, 10, path, findFfmpeg())).toEqual({ width: 16, height: 8 });
+    const played = filmFrames(path, 16, 8);
+    expect(played.map((frame) => firstRed(frame, 16, 4))).toEqual([0, 2, 4]);
+    expect(loopOf(path)).toEqual({ width: 16, height: 8 });
+  });
+
+  test('keeps the colors of the page', async () => {
+    const path = join(tempDir(), 'orange.mp4');
+    const frame = () => Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => at(ORANGE, i % 4));
+    await encodeMp4({ width: 16, height: 16, count: 2, frame }, 10, path, findFfmpeg());
+    const [first] = filmFrames(path, 16, 16);
+    pixel(first, 16, 8, 8).forEach((value, channel) => expect(Math.abs(value - at(ORANGE, channel))).toBeLessThan(4));
+  });
+});
+
 describe('PNG encoding', () => {
   test('decodes back to the image, transparency included', () => {
     const image = {
@@ -48,8 +71,9 @@ describe('PNG encoding', () => {
 
 describe('stripbay clip arguments', () => {
   test.each([
-    [['clip', 'a', 'out.png'], 'stripbay clip writes a GIF: name it .gif, not "out.png"'],
+    [['clip', 'a', 'out.png'], 'stripbay clip writes an MP4 or a GIF: name it .mp4 or .gif, not "out.png"'],
     [['clip', 'a', 'b.gif', '--fps', '60'], 'Invalid --fps "60", expected a whole number from 1 to 50'],
+    [['clip', 'a', 'b.mp4', '--fps', '61'], 'Invalid --fps "61", expected a whole number from 1 to 60'],
     [['clip', 'a', 'b.gif', '--clip', '1,2,3'], 'Invalid --clip "1,2,3", expected x,y,width,height in CSS pixels'],
     [['clip', 'a', 'b.gif', '--clip', '0,0,9,9', '--selector', 'p'], 'Use either --selector or --clip, not both'],
     [['clip', 'a', 'b.gif', '--dark', '--schemes', 'both'], 'Use either --dark or --schemes, not both'],
@@ -58,6 +82,35 @@ describe('stripbay clip arguments', () => {
     const result = await runCli(tempDir(), args);
     expect(result).toMatchObject({ code: 1, stdout: '', stderr: `stripbay: ${error}\n` });
   });
+});
+
+describe.skipIf(!hasBrowser())('stripbay clip without ffmpeg', () => {
+  test('refuses an MP4 before it films, and says what to do', async () => {
+    await withPage('<p>Still</p>', async (url, dir) => {
+      const lost = await runCli(dir, ['clip', url, 'still.mp4'], { env: { STRIPBAY_FFMPEG: join(dir, 'ffmpeg') } });
+      expect(lost).toMatchObject({ code: 1, stdout: '' });
+      expect(lost.stderr).toBe(`stripbay: STRIPBAY_FFMPEG points to a missing file: ${join(dir, 'ffmpeg')}\n`);
+    });
+  });
+});
+
+describe.skipIf(!hasBrowser() || !hasFfmpeg())('stripbay clip to MP4', () => {
+  test.concurrent(
+    'films the same frames as to a GIF',
+    async () => {
+      const page = `<style>body { margin: 0; background: #fff }
+      div { width: 20px; height: 20px; background: #f00; animation: move 1s linear infinite }
+      @keyframes move { to { transform: translateX(200px) } }</style><div></div>`;
+      await withPage(page, async (url, dir) => {
+        const args = ['--size', '300x40', '--duration', '1000', '--fps', '10', '--scale', '1', '--wait', '0'];
+        const result = await runCli(dir, ['clip', url, 'move.mp4', ...args]);
+        expect(result.stdout).toStartWith(`Saved ${join(dir, 'move.mp4')} (300x40, 10 frames, `);
+        const lefts = filmFrames(join(dir, 'move.mp4'), 300, 40).map((frame) => firstRed(frame, 300, 10));
+        expect(lefts).toEqual([0, 20, 40, 60, 80, 100, 120, 140, 160, 180]);
+      });
+    },
+    60_000,
+  );
 });
 
 describe.skipIf(!hasBrowser())('stripbay clip', () => {
@@ -199,7 +252,7 @@ describe.skipIf(!hasBrowser())('stripbay clip pops', () => {
       'a row that shows up in one frame',
       POP,
       [],
-      /^Pop at frame 26 \(0\.52 s\), center, \d+% of the area: look at frames 25-27\.$/,
+      /^Pop at frame 16 \(0\.53 s\), center, \d+% of the area: look at frames 15-17\.$/,
     ],
     [
       'the same in a GIF at 25 fps',
@@ -207,10 +260,10 @@ describe.skipIf(!hasBrowser())('stripbay clip pops', () => {
       ['--fps', '25'],
       /^Pop at frame 13 \(0\.52 s\), center, .*: look at frames 12-14\.$/,
     ],
-    ['a row that fades in, the rows below jumping', FADE_PUSH, [], /^Pop at frame 16 \(0\.32 s\), center, /],
-    ['a row that grows in ease-out', SMOOTH, [], /^No pop found, measured at 50 fps\.$/],
-    ['a row that slides in and stops dead', LINEAR, [], /^No pop found, measured at 50 fps\.$/],
-    ['a row added by a click at 300 ms of the clip', CLICK, ['--before', clickAt300], /^Pop at frame 15 \(0\.30 s\), /],
+    ['a row that fades in, the rows below jumping', FADE_PUSH, [], /^Pop at frame 10 \(0\.33 s\), center, /],
+    ['a row that grows in ease-out', SMOOTH, [], /^No pop found, measured at 60 fps\.$/],
+    ['a row that slides in and stops dead', LINEAR, [], /^No pop found, measured at 60 fps\.$/],
+    ['a row added by a click at 300 ms of the clip', CLICK, ['--before', clickAt300], /^Pop at frame 9 \(0\.30 s\), /],
   ])(
     'measures %s',
     async (_, page, options, line) => {
@@ -270,6 +323,36 @@ async function withPage(page: string, test: (url: string, dir: string) => Promis
   } finally {
     await server.stop(true);
   }
+}
+
+function hasFfmpeg(): boolean {
+  try {
+    findFfmpeg();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The frames of an MP4 as a player shows them, in RGBA.
+function filmFrames(path: string, width: number, height: number): Uint8Array[] {
+  const raw = Bun.spawnSync([
+    findFfmpeg(),
+    '-v',
+    'error',
+    '-i',
+    path,
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'rgba',
+    '-',
+  ]).stdout;
+  const size = width * height * 4;
+  return Array.from(
+    { length: raw.length / size },
+    (_, index) => new Uint8Array(raw.subarray(index * size, (index + 1) * size)),
+  );
 }
 
 function hasBrowser(): boolean {

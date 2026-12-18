@@ -125,9 +125,10 @@ Images, videos and HTML reports open inline in the UI.
 
 - Something visible changed: a screenshot on the summary, a before one when it helps.
   `stripbay shot <url> <out.png> [--size 1440x900] [--full] [--dark] [--wait <ms>]` captures a web page.
-- Motion is the point (a spinner, a pulse, a transition): a GIF, light and dark side by side.
-  `stripbay clip <url> <out.gif> --selector <css> --duration <ms> --schemes both [--before <js>]` films it, and lists
-  the frames where something pops: look at them before you attach it.
+- Motion is the point (a spinner, a pulse, a transition): a clip, light and dark side by side.
+  `stripbay clip <url> <out.mp4> --selector <css> --duration <ms> --schemes both [--before <js>]` films it, and lists
+  the frames where something pops: look at them before you attach it. An `.mp4` for a ticket, never a GIF: the UI
+  plays it in a loop. `<out.gif>` only for what GitHub shows (a README, a pull request).
 - Something the user can try: leave your branch running on a port of its own, on demo data, never on the user's
   real data, and link it on the summary (`--link http://localhost:<port>::Preview`). The repo's CLAUDE.md says
   how when it has a way, else start its dev server detached.

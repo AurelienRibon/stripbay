@@ -16,6 +16,7 @@ import { ghBinary } from '../github/gh';
 import { portUse, programName } from '../server/port';
 import { ROOT } from '../server/spawn';
 import { findBrowser } from '../shot/browser';
+import { findFfmpeg } from '../shot/mp4';
 
 // What Stripbay needs of the machine it runs on, checked for `stripbay doctor`, the server and its Settings page. The
 // binaries are the ones Stripbay runs: $STRIPBAY_CLAUDE and $STRIPBAY_GH stand in for Claude Code and gh. `port` is
@@ -31,6 +32,7 @@ export function environmentDoctor(home: string, port: number = homePort(home)): 
       serviceCheck(home),
       portCheck(home, port),
       browserCheck(),
+      ffmpegCheck(),
     ]);
     return { checks: checks.flat(), checkedAt: nowIso() };
   };
@@ -171,6 +173,15 @@ function browserCheck(): DoctorCheck {
   }
 }
 
+function ffmpegCheck(): DoctorCheck {
+  try {
+    return check('ffmpeg', 'ok', homePath(findFfmpeg()));
+  } catch (error) {
+    const message = process.env.STRIPBAY_FFMPEG ? messageOf(error) : 'none: stripbay clip films GIFs only, no MP4';
+    return check('ffmpeg', 'info', message, 'brew install ffmpeg');
+  }
+}
+
 const NAMES: Record<DoctorCheckId, string> = {
   git: 'git',
   claude: 'Claude Code',
@@ -182,6 +193,7 @@ const NAMES: Record<DoctorCheckId, string> = {
   service: 'Start at login',
   port: 'Server port',
   browser: 'Screenshot browser',
+  ffmpeg: 'Clip encoder',
 };
 
 function check(id: DoctorCheckId, state: CheckState, message: string, fix: string | null = null): DoctorCheck {

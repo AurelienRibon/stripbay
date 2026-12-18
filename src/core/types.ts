@@ -430,6 +430,13 @@ export interface Artifact {
   size: number | null; // bytes, null for links
   createdAt: string;
   pinId: number | null; // its copy on the page of its app, null while it is not pinned
+  loop: Loop | null; // for a video shown as a GIF is, playing in a loop among the images (core/loop.ts)
+}
+
+// A video without sound, a few seconds long: its size in pixels, known before it loads.
+export interface Loop {
+  width: number;
+  height: number;
 }
 
 // An artifact kept on the page of its app: a copy of its own, which outlives the ticket it came from.
@@ -446,6 +453,7 @@ export interface Pin {
   mime: string | null;
   size: number | null;
   pinnedAt: string;
+  loop: Loop | null; // as an artifact has it
 }
 
 // A Claude Code session that worked on a ticket. `claude --resume <sessionId>` from `cwd` resumes it.
@@ -932,4 +940,5 @@ export type DoctorCheckId =
   | 'stripbay-path'
   | 'service'
   | 'port'
-  | 'browser';
+  | 'browser'
+  | 'ffmpeg';

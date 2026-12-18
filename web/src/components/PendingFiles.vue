@@ -19,7 +19,16 @@ const images = computed(() => props.items.flatMap(viewerItemOf));
 function viewerItemOf(item: PendingFile): ViewerItem[] {
   if (!item.preview) return [];
   return [
-    { id: String(item.id), url: item.preview, name: item.file.name, video: false, caption: '', step: null, file: null },
+    {
+      id: String(item.id),
+      url: item.preview,
+      name: item.file.name,
+      video: false,
+      loops: false,
+      caption: '',
+      step: null,
+      file: null,
+    },
   ];
 }
 </script>
