@@ -179,7 +179,7 @@ async function askAgain(): Promise<void> {
   top: 0;
   right: 0;
   left: 0;
-  transition: opacity 240ms var(--ease-out);
+  transition: opacity 240ms ease-in-out;
 }
 
 .read-leave-to {

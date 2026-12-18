@@ -111,10 +111,10 @@ function open(): void {
   stroke-width: 2.2;
 }
 
-/* What leaves fades out where it stood, under what comes in its place. */
+/* What leaves fades out where it stood, under what comes in its place: evenly, or half of it would pass in a frame. */
 .swap-enter-active,
 .swap-leave-active {
-  transition: opacity 180ms var(--ease-out);
+  transition: opacity 220ms ease-in-out;
 }
 
 .swap-enter-from,
