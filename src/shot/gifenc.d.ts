@@ -15,6 +15,7 @@ declare module 'gifenc' {
     writeFrame(index: Uint8Array, width: number, height: number, options?: FrameOptions): void;
     finish(): void;
     bytes(): Uint8Array;
+    bytesView(): Uint8Array; // what is written so far, in the encoder's own buffer
   }
 
   export function GIFEncoder(): Encoder;

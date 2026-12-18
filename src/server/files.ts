@@ -2,6 +2,7 @@ import type { BunFile, BunRequest } from 'bun';
 import { artifactMime, ticketArtifactsDir } from '../core/artifacts';
 import { revealArtifact } from '../core/finder';
 import { guarded, json, numericId, rejectForeign, type StripbayServer, type ServerContext } from './http';
+import { thumbnailOf } from './thumbnails';
 import { inside } from './web-ui';
 
 // Artifacts can be HTML or SVG written by an agent: sandboxing gives them an opaque origin, so they cannot
@@ -38,12 +39,14 @@ export function artifactRoutes(ctx: ServerContext) {
 
 // A file an agent or the owner gave, served so that it cannot call the API. 404 without a path, or a file there.
 // A file of a folder keeps its own type, which the page that loads it needs (a script, a style sheet): only a file
-// opened by itself shows any text as plain text.
+// opened by itself shows any text as plain text. `?thumbnail` asks for what a thumbnail shows (thumbnails.ts).
 export async function storedFile(req: Request, path: string | null, ofFolder = false): Promise<Response> {
   if (!path || !(await Bun.file(path).exists())) return json({ error: 'Not found' }, 404);
   const type = ofFolder ? Bun.file(path).type : artifactMime(path);
   const sandbox = type.startsWith('application/pdf') ? {} : ARTIFACT_CSP;
-  return fileResponse(req, Bun.file(path), { 'Content-Type': type, ...sandbox });
+  const thumbnail = !ofFolder && new URL(req.url).searchParams.has('thumbnail');
+  const served = thumbnail ? await thumbnailOf(path) : path;
+  return fileResponse(req, Bun.file(served), { 'Content-Type': type, ...sandbox });
 }
 
 // The path below /<root>/<owner>/ of a stored file: a name Stripbay gave, then the path in its folder when it was

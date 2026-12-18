@@ -7,6 +7,7 @@ import { vTooltip } from '../composables/tooltip';
 import { formatBytes, hostname, injectNonBreakingSpaces } from '../lib/format';
 import PinnedMark from '../pins/PinnedMark.vue';
 import { artifactTip } from './artifactTip';
+import { thumbnailUrl } from './media';
 
 // The evidence attached to one journal entry, rendered where it belongs: pictures to look at,
 // videos to play, reports to open, files to show in a tab or download, links to follow.
@@ -46,7 +47,12 @@ function downloads(item: Artifact): boolean {
       <figure v-for="image in images" :key="image.id" class="image" :style="widthStyle(image)">
         <div class="framed" v-tooltip.interactive="artifactTip(image, () => emit('media', image))">
           <button type="button" class="frame" @click="emit('media', image)">
-            <img :src="image.url" :alt="image.caption || image.name" loading="lazy" @load="measure(image, $event)" />
+            <img
+              :src="thumbnailUrl(image)"
+              :alt="image.caption || image.name"
+              loading="lazy"
+              @load="measure(image, $event)"
+            />
           </button>
           <PinnedMark v-if="image.pinId !== null" framed class="corner" />
         </div>

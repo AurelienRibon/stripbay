@@ -17,6 +17,11 @@ describe('GIF encoding', () => {
     const gif = new GifReader(encodeGif({ width: 8, height: 2, count: 3, frame: (i) => at(frames, i).slice() }, 30));
     expect(gif.loopCount()).toBe(0);
     expect([0, 1, 2].map((i) => gif.frameInfo(i).delay)).toEqual([3, 4, 3]);
+    // After the first, each frame covers the box around what changed: the column the square left, the one it took.
+    expect([1, 2].map((i) => [gif.frameInfo(i).x, gif.frameInfo(i).width, gif.frameInfo(i).height])).toEqual([
+      [0, 3, 2],
+      [1, 3, 2],
+    ]);
     expect(gif.frameInfo(0).transparent_index).toBeNull();
     expect(gif.frameInfo(1).transparent_index).toBe(2); // after the two colors of the palette
     expect(playedFrames(gif)).toEqual(frames);

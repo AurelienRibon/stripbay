@@ -12,7 +12,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, extname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { opensInTab, PLAIN_TEXT } from './artifact-rules';
 import type { Store } from './db';
 import { StripbayError } from './errors';
@@ -122,6 +122,12 @@ export function artifactPath(home: string, artifact: Artifact): string | null {
 // What Stripbay keeps for the artifact, to copy or delete it whole: its file, or the folder it was attached as.
 export function artifactStorage(home: string, artifact: Artifact): string | null {
   return artifact.kind === 'link' ? null : storedEntry(home, artifact.url);
+}
+
+// The copy of a stored file its thumbnails show (server/thumbnails.ts), in a hidden folder beside it: it goes with
+// the folder of its ticket or app, and with the file when that one is deleted alone.
+export function thumbnailPath(path: string): string {
+  return join(dirname(path), '.thumbnails', basename(path));
 }
 
 // The file or folder a stored URL points into: /artifacts/<ticket>/<entry>/... or /pins/<app>/<entry>/...

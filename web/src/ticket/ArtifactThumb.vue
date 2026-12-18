@@ -5,6 +5,7 @@ import { vTooltip } from '../composables/tooltip';
 import { hostname } from '../lib/format';
 import PinnedMark from '../pins/PinnedMark.vue';
 import { artifactTip } from './artifactTip';
+import { thumbnailUrl } from './media';
 
 // A fixed-height preview of any artifact, for strips and the overview, with a pin once pinned to its app. Clicking it
 // emits `open`, its tooltip holds the rest of what it does.
@@ -20,7 +21,12 @@ const emit = defineEmits<{ open: [artifact: Artifact] }>();
     v-tooltip.interactive="artifactTip(artifact, () => emit('open', artifact))"
     @click="emit('open', artifact)"
   >
-    <img v-if="artifact.kind === 'image'" :src="artifact.url" :alt="artifact.caption || artifact.name" loading="lazy" />
+    <img
+      v-if="artifact.kind === 'image'"
+      :src="thumbnailUrl(artifact)"
+      :alt="artifact.caption || artifact.name"
+      loading="lazy"
+    />
     <template v-else-if="artifact.kind === 'video'">
       <video :src="`${artifact.url}#t=0.1`" preload="metadata" muted playsinline />
       <span class="play"><Play /></span>

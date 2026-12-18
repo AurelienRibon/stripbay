@@ -9,6 +9,7 @@ import {
   sanitize,
   storedEntry,
   storedUrl,
+  thumbnailPath,
 } from './artifacts';
 import { nowIso, writeTx, type Store } from './db';
 import { StripbayError } from './errors';
@@ -54,11 +55,14 @@ export function renamePin(store: Store, id: number, title: string): Pin {
   return getPin(store, id);
 }
 
-// Deletes the pin and its copy. The artifact it was taken from stays in its ticket.
+// Deletes the pin and its copy, with its thumbnail: the next copy may take its name. The artifact it was taken from
+// stays in its ticket.
 export function unpin(store: Store, id: number): void {
   const pin = getPin(store, id);
   store.db.query('DELETE FROM pins WHERE id = ?').run(id);
-  if (pin.kind !== 'link') rmSync(storedEntry(store.home, pin.url), { recursive: true, force: true });
+  if (pin.kind === 'link') return;
+  const copy = storedEntry(store.home, pin.url);
+  for (const path of [copy, thumbnailPath(copy)]) rmSync(path, { recursive: true, force: true });
 }
 
 // The file of a pin, null for a link.

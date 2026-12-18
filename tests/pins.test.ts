@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { deleteApp, updateApp } from '../src/core/apps';
-import { artifactPath, getArtifact, type Attachment } from '../src/core/artifacts';
+import { artifactPath, getArtifact, thumbnailPath, type Attachment } from '../src/core/artifacts';
 import { USER } from '../src/core/context';
 import type { Store } from '../src/core/db';
 import { addEntry } from '../src/core/journal';
@@ -67,12 +67,16 @@ describe('pins', () => {
     expect(() => renamePin(store, 99999, 'x')).toThrow('Pin 99999 not found');
   });
 
-  test('unpinning deletes the copy, never the original', () => {
+  test('unpinning deletes the copy and its thumbnail, never the original', () => {
     const store = testStore();
     const report = attach(store, 'STORM-1', html('report.html', 'Benchmark'));
     const pinned = pinArtifact(store, report.id);
+    const thumbnail = thumbnailPath(pinPath(store.home, pinned) ?? '');
+    mkdirSync(dirname(thumbnail), { recursive: true });
+    writeFileSync(thumbnail, 'small');
     unpin(store, pinned.id);
     expect(existsSync(pinPath(store.home, pinned) ?? '')).toBe(false);
+    expect(existsSync(thumbnail)).toBe(false);
     expect(appPins(store, 'storm')).toEqual([]);
     expect(getArtifact(store, report.id).pinId).toBeNull();
     expect(existsSync(artifactPath(store.home, report) ?? '')).toBe(true);

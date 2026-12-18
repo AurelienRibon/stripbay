@@ -31,6 +31,12 @@ export function isMedia(artifact: Pick<Artifact, 'kind'>): boolean {
   return artifact.kind === 'image' || artifact.kind === 'video';
 }
 
+// What the thumbnail of an image loads: a GIF the size of a thumbnail (server/thumbnails.ts), which WebKit plays
+// without decoding each frame of the original. The viewer shows the original.
+export function thumbnailUrl(image: Pick<Artifact, 'url' | 'mime'>): string {
+  return image.mime === 'image/gif' ? `${image.url}?thumbnail` : image.url;
+}
+
 // The file Stripbay keeps of an artifact or a pin: a link has none.
 export function artifactFile(artifact: Pick<Artifact, 'id' | 'kind'>): StoredFile | null {
   return artifact.kind === 'link' ? null : { artifact: artifact.id };
