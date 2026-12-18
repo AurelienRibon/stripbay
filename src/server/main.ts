@@ -26,6 +26,8 @@ import { claudeUsageReader } from '../claude/usage';
 import { setUpMachine } from '../cli/setup';
 import { embeddedFiles } from '../binary/embedded';
 import { packagedApp, updatedBySparkle } from '../desktop/app';
+import { FEED_URL } from '../desktop/product';
+import { feedReader, type ReleaseReader } from '../desktop/releases';
 import { environmentDoctor } from '../doctor/checks';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
@@ -52,6 +54,7 @@ import { helperRoutes } from './helpers';
 import { journalRoutes, watchJournal } from './journal';
 import { loginRoutes } from './login';
 import { loopBoard } from './loops';
+import { newVersionRoutes, RELEASES_EVERY_MS, watchReleases } from './new-version';
 import { artifactRoutes, serveStatic } from './files';
 import { hookRoutes } from './hooks';
 import { errorResponse, type ServerContext } from './http';
@@ -90,6 +93,7 @@ export interface ServerOptions {
   namer?: BranchNamer | null; // names in English the branch of a ticket without a slug, off when absent
   selfUpdateRoot?: string | null; // the checkout kept on origin/main, that this server or its app runs; off when absent
   sparkle?: boolean; // runs in a Stripbay.app that updates itself with Sparkle, false when absent
+  releases?: ReleaseReader | null; // reads the latest version of Stripbay.app out, to announce; off when absent
   notifier?: Notifier | null; // tells the owner when an agent hands a ticket over or stops on an error, off when absent
   transcriber?: Transcriber | null; // turns voice dictation into text, off when absent
   terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
@@ -158,6 +162,13 @@ export function startServer(options: ServerOptions): RunningServer {
     resuming: new Set(),
     updater,
     sparkle: options.sparkle ?? false,
+    releases: options.releases
+      ? watchReleases(
+          options.releases,
+          changes,
+          loops.add('New versions', RELEASES_EVERY_MS, () => ctx.releases?.state() ?? ''),
+        )
+      : null,
     transcriber: options.transcriber ?? null,
     terminals: options.terminals ?? null,
     finder: options.finder ?? null,
@@ -190,6 +201,7 @@ export function startServer(options: ServerOptions): RunningServer {
     ...helperRoutes(ctx),
     ...hookRoutes(ctx),
     ...updateRoutes(ctx),
+    ...newVersionRoutes(ctx),
     ...voiceRoutes(ctx),
     ...terminalRoutes(ctx),
     ...tintRoutes(ctx),
@@ -260,6 +272,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ctx.prs?.stop();
       ctx.localMerges.stop();
       ctx.usage?.stop();
+      ctx.releases?.stop();
       ctx.doctor?.stop();
       ctx.chat?.stop();
       ctx.changes.stop();
@@ -337,6 +350,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     namer: claudeBranchNamer(store.home),
     selfUpdateRoot: await selfUpdateRoot(ROOT),
     sparkle: updatedBySparkle(),
+    releases: releaseFeed(),
     notifier: systemNotifier(store, port),
     transcriber: voiceTranscriber(store.home),
     terminals: macTerminals(),
@@ -344,6 +358,13 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     usage: claudeUsageReader(),
     doctor: environmentDoctor(store.home, port),
   });
+}
+
+// An app that updates itself with Sparkle announces the versions out on its feed. STRIPBAY_FEED names another feed to
+// watch, whatever runs: a URL, or a file (a demo).
+function releaseFeed(): ReleaseReader | null {
+  const feed = process.env.STRIPBAY_FEED || (updatedBySparkle() ? FEED_URL : null);
+  return feed ? feedReader(feed) : null;
 }
 
 // The server of a Stripbay.app puts the skill and the stripbay command in place before its first check of the machine:

@@ -19,6 +19,7 @@ import type { ChatDesk } from './chat';
 import type { DoctorWatch } from './doctor';
 import type { LoopBoard } from './loops';
 import type { Updater } from '../update/updater';
+import type { ReleaseWatch } from './new-version';
 import type { LocalMerges } from './local-merges';
 import type { PrSync } from './prs';
 import type { UsageWatch } from './usage';
@@ -46,6 +47,7 @@ export interface ServerContext {
   resuming: Set<string>; // ids of the sessions being resumed: a second resume would start a copy
   updater: Updater | null; // null leaves the server on the code it started with
   sparkle: boolean; // its Stripbay.app updates itself with Sparkle
+  releases: ReleaseWatch | null; // null announces no new version of Stripbay.app
   transcriber: Transcriber | null; // null turns no dictation into text
   terminals: TerminalHost | null; // null opens no terminal
   finder: Finder | null; // null shows no file in the Finder
