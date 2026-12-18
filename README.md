@@ -5,7 +5,7 @@
 <h1 align="center">Stripbay</h1>
 
 <p align="center">
-  <b>Keep dozens of tasks going with Claude Code agents.</b>
+  <b>Keep dozens of tasks going with Claude agents.</b>
 </p>
 
 <p align="center">

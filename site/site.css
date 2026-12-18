@@ -48,7 +48,7 @@
   --red: #bf3520;
   --red-soft: #fdecea;
   /* Two colors of its dark theme, which read on the chrome. */
-  --violet-on-chrome: #b9a1ff;
+  --green-on-chrome: #52cc97;
   --claude-on-chrome: #e08a6c;
 
   --rail: 244px;
@@ -308,7 +308,7 @@ main {
 
 /* Two words of the headline carry a color of the app each. */
 .hero h1 .many {
-  color: var(--violet-on-chrome);
+  color: var(--green-on-chrome);
 }
 
 .hero h1 .claude {
