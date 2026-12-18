@@ -59,7 +59,7 @@ function holdInPlace(el: Element): void {
 </script>
 
 <script lang="ts">
-const AGENT = { label: 'The agent', icon: ClaudeMark };
+const AGENT = { label: 'Claude', icon: ClaudeMark };
 const LABELS = { doing: 'In progress', todo: 'To do' };
 </script>
 
