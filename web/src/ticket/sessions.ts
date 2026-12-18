@@ -1,10 +1,9 @@
 import { resumeBlocker } from '../../../src/core/resume-rules';
 import type { TicketDetail, TicketEvent, TicketSession } from '../../../src/core/types';
 
-// The owner's latest words on the ticket, and the sessions `stripbay claim` passed them on to. Pending while none
-// has them yet but a claim listening on the ticket is about to pass them on: `to` names those sessions then.
+// Where words of the owner stand: the sessions `stripbay claim` passed them on to. Pending while none has them yet
+// but a claim listening on the ticket is about to pass them on: `to` names those sessions then.
 export interface Delivery {
-  eventId: number;
   to: TicketSession[];
   pending: boolean;
 }
@@ -35,15 +34,28 @@ export function sessionToWake(ticket: Pick<TicketDetail, 'status' | 'sessions'>)
   return resumeBlocker(ticket, last) === null ? last : null;
 }
 
-// A session was told every event of the ticket up to its cursor. Null when the latest words reached no session
-// and none listens to pass them on. A side question is no word to a session: a copy of one answers it.
-export function latestDelivery(events: TicketEvent[], sessions: TicketSession[]): Delivery | null {
-  const words = events.findLast((event) => event.author === 'user' && !NOT_WORDS.has(event.kind));
-  if (!words) return null;
-  const reached = sessions.filter((session) => session.seenEventId >= words.id);
-  if (reached.length) return { eventId: words.id, to: reached, pending: false };
+// The delivery of each of the owner's words, by event id: none for words that reached no session and that none
+// listens to pass on. A session was told every event of the ticket up to its cursor, and a claim passes on all
+// the words since in one go: none is skipped, each has its receipt. A side question is no word to a session: a copy
+// of one answers it.
+export function deliveries(events: TicketEvent[], sessions: TicketSession[]): Map<number, Delivery> {
   const listening = sessions.filter((session) => session.listening);
-  return listening.length ? { eventId: words.id, to: listening, pending: true } : null;
+  const byEvent = new Map<number, Delivery>();
+  for (const event of events) {
+    const delivery = isWords(event) ? deliveryOf(event, sessions, listening) : null;
+    if (delivery) byEvent.set(event.id, delivery);
+  }
+  return byEvent;
+}
+
+function isWords(event: TicketEvent): boolean {
+  return event.author === 'user' && !NOT_WORDS.has(event.kind);
+}
+
+function deliveryOf(words: TicketEvent, sessions: TicketSession[], listening: TicketSession[]): Delivery | null {
+  const reached = sessions.filter((session) => session.seenEventId >= words.id);
+  if (reached.length) return { to: reached, pending: false };
+  return listening.length ? { to: listening, pending: true } : null;
 }
 
 const NOT_WORDS: ReadonlySet<TicketEvent['kind']> = new Set(['system', 'aside']);

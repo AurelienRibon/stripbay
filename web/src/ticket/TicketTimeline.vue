@@ -11,11 +11,11 @@ import AgentTicker from './AgentTicker.vue';
 import { followUpsByThread } from './asides';
 import { awaitedEvent } from './awaitedEvent';
 import RequestReply from './RequestReply.vue';
-import { latestDelivery, sessionLabel } from './sessions';
+import { deliveries, sessionLabel } from './sessions';
 import TimelineEntry from './TimelineEntry.vue';
 
 // The ticket's story, oldest first. A divider marks each time another agent session takes over, entries
-// that arrive live are briefly highlighted, and the owner's latest words say which sessions they reached.
+// that arrive live are briefly highlighted, and each of the owner's words says which sessions it reached.
 // A side question of his names the session whose copy answers it, and carries its follow-ups: they read in its thread.
 // A ticket in review carries its review actions under its latest summary too, where the owner ends reading it, and
 // a blocked one its answer box under its latest question: framed, unlike those he already answered.
@@ -45,7 +45,7 @@ const { session: working } = useAgentTicker();
 const rows = computed(() => {
   const { events, sessions } = props.ticket;
   const byId = new Map(sessions.map((session) => [session.sessionId, session]));
-  const delivery = latestDelivery(events, sessions);
+  const delivered = deliveries(events, sessions);
   const followUps = followUpsByThread(events);
   let current: string | null = null;
   return events.flatMap((event) => {
@@ -57,7 +57,7 @@ const rows = computed(() => {
       event,
       divider: takesOver ? dividerLabel(event.sessionId, session) : null,
       branch: session?.branch,
-      delivery: event.id === delivery?.eventId ? delivery : undefined,
+      delivery: delivered.get(event.id),
       asked: event.aside ? byId.get(event.aside.sessionId) : undefined,
       followUps: followUps.get(event.id),
     };

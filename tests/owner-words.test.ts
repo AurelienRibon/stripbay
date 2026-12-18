@@ -13,7 +13,7 @@ import { handleRequest } from '../src/core/requests';
 import { deliverWords, WORDS_WAIT_MS, wordsWay } from '../src/core/resume';
 import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core/tickets';
 import { transcriptPath } from '../src/core/transcript-tail';
-import { latestDelivery } from '../web/src/ticket/sessions';
+import { deliveries } from '../web/src/ticket/sessions';
 import { agent, fakeLauncher, liveMap, NO_LIVE, QUICK_LISTENER, tempDir, testStore } from './helpers';
 
 const SITTING = { sessionId: 's1', jobId: 'job1', status: 'shell' };
@@ -170,7 +170,8 @@ describe('the claim, on the owner words', () => {
 // What the receipt under the owner's last words says in the UI.
 function receipt(store: Store, id: string): string | null {
   const { events, sessions } = getTicketDetail(store, id, NO_LIVE);
-  const delivery = latestDelivery(events, sessions);
+  const last = events.findLast((event) => event.author === 'user' && event.kind === 'comment');
+  const delivery = last ? deliveries(events, sessions).get(last.id) : undefined;
   return delivery ? (delivery.pending ? 'Delivering' : 'Delivered') : null;
 }
 
