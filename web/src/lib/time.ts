@@ -77,16 +77,15 @@ export function dayLabel(iso: string, at: number): string {
 }
 
 // When something to come happens, for a line: "Today 18:00", "Tomorrow 09:00", "Mon 18:00" within the week,
-// "30 Nov 18:00" further.
+// "30 Nov 18:00" further, "1 Oct 2027 09:00" outside the current year.
 export function startTime(iso: string, at: number): string {
   const time = Date.parse(iso);
   const clock = clockTime(iso);
   const days = dayNumber(time) - dayNumber(at);
   if (days === 0) return `Today ${clock}`;
   if (days === 1) return `Tomorrow ${clock}`;
-  const date = new Date(time);
-  if (days > 1 && days < 7) return `${date.toLocaleDateString('en-GB', { weekday: 'short' })} ${clock}`;
-  return `${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${clock}`;
+  if (days > 1 && days < 7) return `${new Date(time).toLocaleDateString('en-GB', { weekday: 'short' })} ${clock}`;
+  return `${shortDate(iso, at)} ${clock}`;
 }
 
 // How long until it happens: "in 40 s", "in 12 min", "in 3 h", "in 4 days".

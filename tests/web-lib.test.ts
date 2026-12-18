@@ -513,6 +513,12 @@ describe('time to come', () => {
     expect(startTime(local(36, 8, 30), at)).toBe('6 Dec 08:30');
   });
 
+  test('gives the year of a start outside the current one', () => {
+    expect(startTime(new Date(2027, 9, 1, 9).toISOString(), at)).toBe('1 Oct 2027 09:00');
+    expect(startTime(new Date(2026, 9, 1, 9).toISOString(), at)).toBe('1 Oct 09:00');
+    expect(startTime(new Date(2025, 9, 1, 9).toISOString(), at)).toBe('1 Oct 2025 09:00');
+  });
+
   test('says how long until it', () => {
     expect(timeUntil(new Date(at + 40_000).toISOString(), at)).toBe('in 40 s');
     expect(timeUntil(new Date(at + 12 * 60_000).toISOString(), at)).toBe('in 12 min');
