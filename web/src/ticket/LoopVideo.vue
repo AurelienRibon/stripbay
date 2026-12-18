@@ -2,8 +2,8 @@
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import type { Loop } from '../../../src/core/types';
 
-// A video shown as a GIF is: it plays in a loop without sound, while in sight only. Its box has the shape of the
-// video before it loads, so nothing around it moves when it does.
+// A video shown as a GIF is: it plays in a loop without sound, and stops while out of sight. Its box has the shape
+// of the video before it loads, so nothing around it moves when it does.
 defineProps<{ src: string; loop: Loop }>();
 
 const video = useTemplateRef('video');
@@ -28,9 +28,9 @@ onBeforeUnmount(() => sight?.disconnect());
     ref="video"
     :src="src"
     :style="{ aspectRatio: `${loop.width} / ${loop.height}` }"
+    autoplay
     muted
     loop
     playsinline
-    preload="metadata"
   />
 </template>

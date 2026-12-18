@@ -110,6 +110,7 @@ function describe(pin: Pin): string {
 .tile video {
   width: 100%;
   height: 100%;
+  min-height: 0; /* a clip comes with its shape, which would stretch the tile to it */
   object-fit: cover;
   object-position: top;
 }

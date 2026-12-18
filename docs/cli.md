@@ -32,7 +32,7 @@ same core library on SQLite, and writes are safe across concurrent processes.
 | `stripbay serve [--port n]`                                        | Run the web UI and API (port 7878 or `$STRIPBAY_PORT`)  |
 | `stripbay open [<id>\|<app>]`                                      | Open the UI in Stripbay.app, starting the server if off |
 | `stripbay shot <url> <out.png> [--size WxH] [--full] [--dark]`     | Screenshot a web page with a headless browser           |
-| `stripbay clip <url> <out.mp4> [--selector <s>] [--schemes both]`  | Film the animations of a page into a clip, list its pops |
+| `stripbay clip <url> <out.mp4> [--selector <s>] [--schemes both]`  | Film a page into an MP4 clip, list its pops              |
 | `stripbay service install\|uninstall\|status`                      | Open Stripbay.app at login, in the menu bar (opt-in)    |
 | `stripbay doctor [--json]`                                         | Check what Stripbay needs, each problem with its fix    |
 
