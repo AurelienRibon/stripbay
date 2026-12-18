@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { Author, EventKind, TicketEvent, TicketSession, TicketStatus } from '../src/core/types';
-import { agentState, progressOf, wordsOfRound, type ThreadItem } from '../web/src/ticket/progress';
+import { agentState, progressOf, threadWithWords, type ThreadItem } from '../web/src/ticket/progress';
 
 describe('where a ticket in the hands of an agent stands', () => {
   test('what the agent was asked and what it journaled in the round it has in hand, as they came', () => {
@@ -61,13 +61,28 @@ describe('where a ticket in the hands of an agent stands', () => {
     }
   });
 
+  test('the last words of the agent where they came: what the owner answered them goes under', () => {
+    const events = [event(1, 'summary', 'agent'), event(5, 'comment', 'user'), event(9, 'comment', 'user')];
+    const progress = progressOf(ticket('doing', events));
+    if (!progress) throw new Error('No progress');
+    expect(threadWithWords(progress, { text: 'Waiting for you.', at: at(6) }).map(told)).toEqual([
+      'asked 5',
+      'said 6',
+      'asked 9',
+    ]);
+    expect(threadWithWords(progress, { text: 'On it.', at: at(10) }).map(told)).toEqual([
+      'asked 5',
+      'asked 9',
+      'said 10',
+    ]);
+  });
+
   test('the words of the agent count from the start of the round: older ones tell of the one before', () => {
     const events = [event(1, 'summary', 'agent'), event(5, 'comment', 'user'), event(9, 'comment', 'user')];
     const progress = progressOf(ticket('doing', events));
     if (!progress) throw new Error('No progress');
-    expect(wordsOfRound({ text: 'Handing over.', at: at(4) }, progress)).toBeNull();
-    expect(wordsOfRound({ text: 'On it.', at: at(6) }, progress)).toEqual({ text: 'On it.', at: at(6) });
-    expect(wordsOfRound(null, progress)).toBeNull();
+    expect(threadWithWords(progress, { text: 'Handing over.', at: at(4) }).map(told)).toEqual(['asked 5', 'asked 9']);
+    expect(threadWithWords(progress, null).map(told)).toEqual(['asked 5', 'asked 9']);
   });
 });
 
@@ -92,6 +107,7 @@ describe('what the agent of a ticket is at, in words', () => {
 const CREATED = '2026-01-01T00:00:00.000Z';
 
 function told(item: ThreadItem): string {
+  if (item.kind === 'said') return `said ${(Date.parse(item.words.at) - Date.parse(CREATED)) / 60_000}`;
   return `${item.kind} ${item.event.id}`;
 }
 

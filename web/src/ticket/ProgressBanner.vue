@@ -14,14 +14,14 @@ import { vTooltip } from '../composables/tooltip';
 import { injectNonBreakingSpaces } from '../lib/format';
 import { KIND_META } from '../lib/meta';
 import { useAgentTicker } from './agentTicker';
-import { agentState, wordsOfRound, type Progress } from './progress';
+import { agentState, threadWithWords, type Progress, type ThreadItem } from './progress';
 import QuoteBubble from './QuoteBubble.vue';
 import QuotedEvent from './QuotedEvent.vue';
 
 // Where a ticket in the hands of an agent stands, at its top, for the owner who opens it and lost the thread: what
-// he asked the agent and the last steps it journaled, as they came, then the last words it wrote in its own
-// conversation, where it says what it found and what it does next. No step of its tools: the ticker tells them, at
-// the bottom of the timeline and in the card of the agent.
+// he asked the agent, the last steps it journaled and the last words it wrote in its own conversation, where it says
+// what it found and what it does next, as they came. No step of its tools: the ticker tells them, at the bottom of
+// the timeline and in the card of the agent.
 // A step leads to its entry of the timeline, the words of the agent to its conversation. The banner glides to its
 // height as steps and words come.
 const props = defineProps<{ ticket: TicketDetail; progress: Progress }>();
@@ -31,7 +31,7 @@ const route = useRoute();
 const conversation = useOverlay('conversation');
 
 const state = computed(() => agentState(props.ticket, session.value, lines.value.at(-1)?.tone ?? null));
-const words = computed(() => wordsOfRound(said.value, props.progress));
+const thread = computed(() => threadWithWords(props.progress, said.value));
 
 const banner = ref<HTMLElement>();
 const content = ref<HTMLElement>();
@@ -43,6 +43,18 @@ useContentGlide(
 // On this page, whichever shows the ticket: the list keeps the ticket in its place.
 function entryOf(event: TicketEvent): RouteLocationRaw {
   return { query: route.query, hash: `#${eventRef(event.id)}` };
+}
+
+// Newer words of the agent come as another item: the ones they replace leave.
+function keyOf(item: ThreadItem): string | number {
+  if (item.kind === 'said') return `said ${item.words.at}`;
+  return item.kind === 'earlier' ? 'earlier' : item.event.id;
+}
+
+// What leaves the thread fades where it stands, out of the flow, while what came under it closes the gap.
+function holdInPlace(el: Element): void {
+  if (!(el instanceof HTMLElement)) return;
+  Object.assign(el.style, { top: `${el.offsetTop}px`, left: `${el.offsetLeft}px`, width: `${el.offsetWidth}px` });
 }
 </script>
 
@@ -60,9 +72,28 @@ const LABELS = { doing: 'In progress', todo: 'To do' };
         <span :class="['state', `tone-${state.tone}`]">{{ state.label }}</span>
       </header>
 
-      <TransitionGroup v-if="progress.thread.length" tag="ol" name="item" class="thread">
-        <template v-for="item in progress.thread" :key="item.kind === 'earlier' ? 'earlier' : item.event.id">
+      <TransitionGroup tag="ol" name="item" class="thread" @before-leave="holdInPlace">
+        <template v-for="item in thread" :key="keyOf(item)">
           <QuotedEvent v-if="item.kind === 'asked'" :event="item.event" class="asked" />
+          <QuoteBubble
+            v-else-if="item.kind === 'said'"
+            tag="li"
+            class="said"
+            :source="item.words.text"
+            :ticket-id="ticket.id"
+            :who="AGENT"
+            :at="item.words.at"
+          >
+            <button
+              v-if="session"
+              type="button"
+              class="conversation"
+              v-tooltip="'Open the conversation of the agent'"
+              @click="conversation.open(session.sessionId)"
+            >
+              <MessagesSquare />in its conversation
+            </button>
+          </QuoteBubble>
           <li v-else-if="item.kind === 'earlier'" class="earlier">
             <RouterLink :to="entryOf(item.event)"
               >{{ item.count }} earlier {{ item.count === 1 ? 'step' : 'steps' }}</RouterLink
@@ -77,26 +108,6 @@ const LABELS = { doing: 'In progress', todo: 'To do' };
           </li>
         </template>
       </TransitionGroup>
-
-      <Transition name="words" mode="out-in">
-        <QuoteBubble
-          v-if="words && session"
-          :key="words.at"
-          :source="words.text"
-          :ticket-id="ticket.id"
-          :who="AGENT"
-          :at="words.at"
-        >
-          <button
-            type="button"
-            class="conversation"
-            v-tooltip="'Open the conversation of the agent'"
-            @click="conversation.open(session.sessionId)"
-          >
-            <MessagesSquare />in its conversation
-          </button>
-        </QuoteBubble>
-      </Transition>
     </div>
   </section>
 </template>
@@ -151,8 +162,14 @@ const LABELS = { doing: 'In progress', todo: 'To do' };
   font-size: var(--text-sm);
 }
 
+/* Until something comes in, the gap above it would be all it shows. */
+.thread:empty {
+  display: none;
+}
+
 /* Words stand apart from the steps around them. */
-.asked {
+.asked,
+.said {
   margin: 4px 0 6px;
 }
 
@@ -231,32 +248,31 @@ const LABELS = { doing: 'In progress', todo: 'To do' };
   color: var(--ink);
 }
 
-/* A step comes in as the banner makes room for it, the oldest fades where it is while the others move up. */
+/* An item comes in as the banner makes room for it. One that leaves fades where it is (holdInPlace), then the items
+   under it close the gap, and newer words of the agent fade in once it is closed: nothing slides over another. */
 .item-enter-from,
-.item-leave-to,
-.words-enter-from,
-.words-leave-to {
+.item-leave-to {
   opacity: 0;
 }
 
 .item-enter-active,
-.item-leave-active,
 .item-move {
   transition:
     opacity 300ms var(--ease-out),
     transform 300ms var(--ease-out);
 }
 
+.item-move {
+  transition-delay: 150ms;
+}
+
 .item-leave-active {
   position: absolute;
-  inset: 0 0 auto;
-}
-
-.words-enter-active {
-  transition: opacity 300ms var(--ease-out);
-}
-
-.words-leave-active {
+  margin: 0;
   transition: opacity 150ms ease-out;
+}
+
+.said.item-enter-active {
+  transition-delay: 300ms;
 }
 </style>

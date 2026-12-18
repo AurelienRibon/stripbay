@@ -4,18 +4,21 @@ import type { Tone } from '../lib/meta';
 import type { TickerTone } from '../lib/ticker';
 import { inReplyTo, isHandover, journaledSince } from './inReplyTo';
 
-// Where a ticket in the hands of an agent stands, for the owner who opens it: what he asked the agent and what it
-// journaled, as they came, then the last words it wrote in its conversation. The round is the one the agent still
-// has in hand, since it last handed the ticket over with a summary or a question.
+// Where a ticket in the hands of an agent stands, for the owner who opens it: what he asked the agent, what it
+// journaled and the last words it wrote in its conversation, as they came. The round is the one the agent still has
+// in hand, since it last handed the ticket over with a summary or a question.
 export interface Progress {
-  thread: ThreadItem[]; // oldest first
+  thread: EventItem[]; // oldest first
   since: string; // when the round began for the agent
 }
 
 // asked: what the agent was asked. step: what it journaled. earlier: the steps left out before those shown, by
 // the last of them.
-export type ThreadItem =
+export type EventItem =
   { kind: 'asked' | 'step'; event: TicketEvent } | { kind: 'earlier'; event: TicketEvent; count: number };
+
+// said: the last words of the agent in its conversation.
+export type ThreadItem = EventItem | { kind: 'said'; words: AgentWords };
 
 // Steps shown: the latest ones tell where it is, the timeline tells the rest.
 const STEPS_SHOWN = 3;
@@ -49,20 +52,25 @@ function roundStart(
   return (taken ?? handover).createdAt;
 }
 
-function threadOf(asked: TicketEvent[], steps: TicketEvent[]): ThreadItem[] {
+function threadOf(asked: TicketEvent[], steps: TicketEvent[]): EventItem[] {
   const hidden = steps.slice(0, -STEPS_SHOWN);
   const earlier = hidden.at(-1);
-  const items: ThreadItem[] = [
-    ...asked.map((event): ThreadItem => ({ kind: 'asked', event })),
-    ...steps.slice(-STEPS_SHOWN).map((event): ThreadItem => ({ kind: 'step', event })),
+  const items: EventItem[] = [
+    ...asked.map((event): EventItem => ({ kind: 'asked', event })),
+    ...steps.slice(-STEPS_SHOWN).map((event): EventItem => ({ kind: 'step', event })),
     ...(earlier ? [{ kind: 'earlier' as const, event: earlier, count: hidden.length }] : []),
   ];
   return items.sort((a, b) => a.event.id - b.event.id);
 }
 
-// The words of the agent that tell of this round: those it wrote before tell of the one it handed over.
-export function wordsOfRound(said: AgentWords | null, progress: Progress): AgentWords | null {
-  return said && Date.parse(said.at) >= Date.parse(progress.since) ? said : null;
+// The thread with the last words of the agent where they came: under what came before them, over what came after
+// (the owner's answer to them, a step journaled since). Those it wrote before the round began tell of the one it
+// handed over, and are left out.
+export function threadWithWords(progress: Progress, said: AgentWords | null): ThreadItem[] {
+  if (!said || Date.parse(said.at) < Date.parse(progress.since)) return progress.thread;
+  const later = progress.thread.findIndex((item) => Date.parse(item.event.createdAt) > Date.parse(said.at));
+  const place = later === -1 ? progress.thread.length : later;
+  return [...progress.thread.slice(0, place), { kind: 'said', words: said }, ...progress.thread.slice(place)];
 }
 
 // What the agent of the ticket is at, in a few words after the status. `session`: the one at work on the ticket,
