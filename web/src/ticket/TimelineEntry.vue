@@ -121,10 +121,12 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
               : 'Its stripbay claim passed it on: the agent has it'
           "
         >
-          <Transition name="tick" mode="out-in">
-            <LoaderCircle v-if="delivery.pending" class="spinner" aria-hidden="true" />
-            <CheckCheck v-else aria-hidden="true" />
-          </Transition>
+          <span class="mark" aria-hidden="true">
+            <Transition name="tick" type="transition">
+              <LoaderCircle v-if="delivery.pending" class="spinner" />
+              <CheckCheck v-else />
+            </Transition>
+          </span>
           {{ delivery.pending ? 'Delivering' : 'Delivered' }} to <strong>{{ receipt }}</strong>
         </p>
       </Transition>
@@ -257,8 +259,14 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
   font-size: var(--text-xs);
 }
 
-.receipt svg {
+/* The spinner and the check share one cell: one turns into the other in place. */
+.mark {
+  display: grid;
   flex: none;
+}
+
+.receipt svg {
+  grid-area: 1 / 1;
   width: 14px;
   height: 14px;
   color: var(--green);
@@ -292,7 +300,7 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
 }
 
 .tick-leave-active {
-  transition: opacity 120ms var(--ease-out);
+  transition: opacity 160ms var(--ease-out);
 }
 
 .tick-enter-from {
