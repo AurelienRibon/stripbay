@@ -141,7 +141,7 @@ async function card(): Promise<void> {
 // after the steps that led to it, down to its buttons.
 async function request(demo: string): Promise<void> {
   await inStudio(demo, { width: 1280, height: 3400 }, async (studio) => {
-    await visit(studio, '/t/STORM-6', { scale: 2 });
+    await visit(studio, '/t/STORM-7', { scale: 2 });
     const timeline = await boxOf(studio, 'section.timeline', MARGIN);
     const problem = await boxOf(studio, { css: '.timeline .entry', text: 'calls an API removed' }, MARGIN);
     const asked = await boxOf(studio, '.timeline .entry.framed .content', MARGIN);
