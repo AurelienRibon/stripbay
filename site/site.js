@@ -1,5 +1,5 @@
 // The stop of the rail the page is on: its link is marked, and the tab glides to it. The films of the tour play from
-// their start when they come into view.
+// their start when they come into view. The ground under the page follows the scroll.
 
 const links = [...document.querySelectorAll('.stops a')];
 const tab = document.querySelector('.tab');
@@ -7,9 +7,11 @@ const stops = links.map((link) => document.querySelector(link.hash));
 const films = [...document.querySelectorAll('video')];
 
 addEventListener('scroll', mark, { passive: true });
+addEventListener('scroll', layGround, { passive: true });
 addEventListener('resize', mark);
 document.fonts.ready.then(mark);
 mark();
+layGround();
 playFilmsInView();
 
 function mark() {
@@ -30,6 +32,11 @@ function currentStop() {
   if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) return stops.length - 1;
   const line = innerHeight / 3;
   return stops.findLastIndex((stop) => stop.getBoundingClientRect().top <= line);
+}
+
+// The ground a bounce of the scroll uncovers (site.css): the chrome while the hero is near, the page's further down.
+function layGround() {
+  document.documentElement.classList.toggle('past-hero', scrollY > innerHeight);
 }
 
 // Under reduced motion, a film waits for a click on its controls.

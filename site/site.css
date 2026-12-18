@@ -29,6 +29,9 @@
   --on-chrome-2: oklch(0.8 0.035 219);
   --chrome-line: oklch(0.4 0.05 219);
   --canvas: #f9fafa;
+  /* The page is a shade under the canvas of the app, with a dot every 20 px: a capture stands out on it. */
+  --ground: #eff2f2;
+  --ground-dot: rgb(0 43 54 / 0.1);
   --surface: #ffffff;
   --surface-2: #f3f5f5;
   --line: #e3e6e6;
@@ -44,6 +47,9 @@
   --green-soft: #e7f6ee;
   --red: #bf3520;
   --red-soft: #fdecea;
+  /* Two colors of its dark theme, which read on the chrome. */
+  --violet-on-chrome: #b9a1ff;
+  --claude-on-chrome: #e08a6c;
 
   --rail: 244px;
   --notch: 12px;
@@ -56,15 +62,21 @@
   box-sizing: border-box;
 }
 
+/* The ground shows past the page when the scroll bounces: the chrome above the hero, the page's own under the end. */
 html {
+  background: var(--chrome);
   scroll-behavior: smooth;
   scroll-padding-top: 24px;
-  scrollbar-color: var(--line-strong) var(--canvas);
+  scrollbar-color: var(--line-strong) var(--ground);
+}
+
+html.past-hero {
+  background: var(--ground);
 }
 
 body {
   margin: 0;
-  background: var(--canvas);
+  background: radial-gradient(circle at 1px 1px, var(--ground-dot) 1px, transparent 1.5px) 0 0 / 20px 20px var(--ground);
   color: var(--ink-2);
   font: 1.0625rem/1.55 var(--font-ui);
   -webkit-font-smoothing: antialiased;
@@ -294,12 +306,25 @@ main {
   color: var(--on-chrome);
 }
 
+/* Two words of the headline carry a color of the app each. */
+.hero h1 .many {
+  color: var(--violet-on-chrome);
+}
+
+.hero h1 .claude {
+  color: var(--claude-on-chrome);
+}
+
 .lede {
-  max-width: 46ch;
+  max-width: 70ch; /* one line on a wide window */
   margin-top: 20px;
   color: var(--on-chrome-2);
   font-size: clamp(1.0625rem, 1rem + 0.45vw, 1.3125rem);
   line-height: 1.45;
+}
+
+.lede strong {
+  color: var(--on-chrome);
 }
 
 .actions {
@@ -398,9 +423,10 @@ section {
 
 /* Why: the same afternoon of an agent, as its terminal tells it and as its ticket does. Side by side when both
    have room, one above the other otherwise. */
+/* Side by side when each has the width an entry of the journal takes on one line, else one over the other. */
 .versus {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 20px;
   align-items: start;
 }
@@ -449,12 +475,15 @@ figcaption {
   list-style: none;
 }
 
+/* An entry is one line: it is cut short where the card is too narrow for it. */
 .journal li {
-  padding: 12px 0;
+  overflow: hidden;
+  padding: 10px 0;
   color: var(--ink);
-  font-size: 0.9375rem;
-  font-weight: 620;
+  font-size: 0.8125rem;
   line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .journal li + li {
@@ -463,8 +492,8 @@ figcaption {
 
 .journal b {
   display: block;
-  margin-bottom: 2px;
-  font-size: 0.8125rem;
+  margin-bottom: 1px;
+  font-size: 0.75rem;
   font-weight: 650;
 }
 

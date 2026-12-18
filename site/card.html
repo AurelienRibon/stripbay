@@ -43,6 +43,15 @@
         letter-spacing: -0.028em;
       }
 
+      /* The two colored words of the site's headline (site.css). */
+      .many {
+        color: #b9a1ff;
+      }
+
+      .claude {
+        color: #e08a6c;
+      }
+
       /* The ticket list of the hero capture, from its first status down, running off the edges of the card. */
       .piece {
         position: absolute;
@@ -66,7 +75,9 @@
   </head>
   <body>
     <div class="brand"><img src="favicon.svg" alt="" width="44" height="44" />Stripbay</div>
-    <h1>Keep dozens of tasks going<br />with Claude Code agents.</h1>
+    <h1>
+      Keep <span class="many">dozens</span> of tasks going<br />with <span class="claude">Claude Code</span> agents.
+    </h1>
     <div class="piece"><img src="images/tickets-list.png" alt="" width="1184" height="840" /></div>
   </body>
 </html>
