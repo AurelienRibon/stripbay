@@ -148,7 +148,8 @@ agent has in hand, since its last summary or question (since the creation, the f
 | What it is at, in a few words after the status           | Its session: working, idle, asking you         |
 
 The words of the agent are what it writes between two tools, where it says what it found and what comes next: cut
-to three lines, the rest on a button, and its conversation one click away. Those it wrote before the round began
+to three lines, the rest on a button, and its conversation one click away. They stand where they came in the
+thread: your answer to them goes under them, however long the agent waited. Those it wrote before the round began
 tell of the one before, and are left out. Its tool steps stay in the ticker. Under a request of the agent, which
 quotes what it was asked, the banner does not again. A ticket to do shows it once you sent it back with words, which
 wait there for an agent. No language model writes any of it.
