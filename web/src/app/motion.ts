@@ -69,12 +69,18 @@ export function useContentGlide(el: () => HTMLElement | undefined, content: () =
   onBeforeUnmount(() => sizes.disconnect());
 }
 
-// The element glides from the height it had, `from`, to the one it has now, which it returns.
+// The element glides from the height it had, `from`, to the one it has now, which it returns. Measured shorter at the
+// end of the window, it shortens the page: Chromium scrolls the window up to its new end there and then, so the
+// window goes back where it was as the element takes its height back, and follows it down as it glides.
 export function glideFrom(el: HTMLElement, from: number): number {
   if (!from) return el.offsetHeight;
+  const y = window.scrollY;
   resizes.get(el)?.cancel();
   const to = el.offsetHeight;
-  if (to !== from && inSight(el.getBoundingClientRect()) && !still()) resize(el, from, to, MS.open);
+  if (to !== from && inSight(el.getBoundingClientRect()) && !still()) {
+    resize(el, from, to, MS.open);
+    if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'instant' });
+  }
   return to;
 }
 

@@ -21,10 +21,15 @@ export function useViewHold(
   watch(
     source,
     () => {
-      const el = below();
-      if (held && el) restore(el, held, scroller());
+      const before = held;
       held = null;
       shown = page();
+      // Once what glides in this update has started: measured sooner, a page shortened at its end would scroll up
+      // before the glide takes the room back (glideFrom).
+      queueMicrotask(() => {
+        const el = below();
+        if (before && el) restore(el, before, scroller());
+      });
     },
     { flush: 'post' },
   );

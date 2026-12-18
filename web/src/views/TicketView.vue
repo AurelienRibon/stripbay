@@ -113,7 +113,7 @@ useViewHold(
   () => ticket.value?.id,
   () => content.value,
   () => scroller?.value,
-  () => [ticket.value, ticker.said.value],
+  () => [ticket.value, ticker.said.value?.at],
 );
 // A side question just asked is the last entry of the timeline, its answer on its way.
 provideAsides(goToEnd);
