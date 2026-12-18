@@ -164,6 +164,11 @@ tell of the one before, and are left out. Its tool steps stay in the ticker. Und
 quotes what it was asked, the banner does not again. A ticket to do shows it once you sent it back with words, which
 wait there for an agent. No language model writes any of it.
 
+Nothing on the page jumps while you read further down. The banner at the top changes out of sight (a follow-up sends
+the ticket back to its agent, a step comes in) and what you read stays where it is, in Stripbay.app too, whose
+WebKit stops holding the page by itself once a field was typed in. At the end of the page, what comes in (your
+comment, the next entry, the ticker) unfolds and the page glides down with it.
+
 Stripbay asks a model four short questions by itself, beside your agents: its helpers. Settings has the model and
 the effort of each, under Helper models, to spend less of your Claude usage or to get better answers. What is
 recommended runs until you choose, and the menus mark it:
