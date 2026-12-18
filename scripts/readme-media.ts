@@ -45,6 +45,7 @@ const MARGIN = 16;
 const FILM_SCALE = 2; // device pixels per CSS pixel, as for a still: the text of a film stays sharp
 const NOTCH = 12; // how far the app selected in the sidebar reaches over the page
 const LIST_HEIGHT = 840; // of the window on the ticket list: the chat button floats between two rows, over none
+const REVIEW_WIDTH = 1340; // of the window on a ticket in review: its two screenshots fit on one row
 const ANSWER_HEIGHT = 700; // the header of the ticket, its question, and room for the answer and what follows it
 const LIFE_VIEW = { width: 1080, height: 640 }; // the list moves in the frame, with room under it and under the chat
 const TYPED_KEY_MS = 36; // a line typed in a hurry
@@ -121,9 +122,10 @@ async function timeline(demo: string): Promise<void> {
   });
 }
 
-// Work handed over for review: the summary, its evidence, the pull requests, and Approve.
+// Work handed over for review: the summary, its evidence, the pull requests, and Approve. The window is wide enough
+// for the two screenshots of the summary to sit side by side.
 async function review(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: 3000 }, async (studio) => {
+  await inStudio(demo, { width: REVIEW_WIDTH, height: 3000 }, async (studio) => {
     await visit(studio, '/t/BRICK-2', { scale: 2 });
     const banner = await boxOf(studio, '.banner', MARGIN);
     const side = await boxOf(studio, '.side', MARGIN);
