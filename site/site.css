@@ -390,7 +390,7 @@ main {
   font-size: 0.875rem;
 }
 
-/* The page of an app without its sidebar: the rail of the page stands for it. */
+/* The page of an app without its sidebar, at work: the rail of the page stands for its sidebar. */
 .shot {
   margin-top: clamp(32px, 5vw, 56px);
   border-radius: 10px;
@@ -428,7 +428,8 @@ section {
 }
 
 /* A capture carries a thin line around it. A film has none of its own: the same line, drawn over its edge. */
-.stop > video {
+.stop > video,
+video.shot {
   outline: 1px solid rgb(128 137 148 / 0.45);
   outline-offset: -1px;
 }

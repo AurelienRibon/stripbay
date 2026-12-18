@@ -3,8 +3,22 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from '../src/server/spawn';
 import { takeShot } from '../src/shot/capture';
+import { openCast, type Cast } from './film/cast';
 import { openStage, type Stage } from './film/stage';
 import { demoHome, startDemo, stopDemo } from './readme/demo';
+import {
+  CHART_APPROVED,
+  CHART_HANDED_OVER,
+  CHART_REOPENED,
+  EXPORT_ANSWERED,
+  EXPORT_ASKS,
+  FACE_ID_HANDED_OVER,
+  FACE_ID_SENT_BACK,
+  HERO,
+  SYNC_ANSWERED,
+  SYNC_ASKS,
+  TYPED as HERO_TYPED,
+} from './readme/hero';
 import { LIFE, TYPED } from './readme/life';
 import { DICTATED, REWRITE } from './readme/rewrite';
 import {
@@ -19,6 +33,7 @@ import {
   rest,
   rowIn,
   scroll,
+  startClock,
   still,
   topOf,
   type,
@@ -48,6 +63,15 @@ const LIST_HEIGHT = 840; // of the window on the ticket list: the chat button fl
 const REVIEW_WIDTH = 1340; // of the window on a ticket in review: its two screenshots fit on one row
 const ANSWER_HEIGHT = 700; // the header of the ticket, its question, and room for the answer and what follows it
 const LIFE_VIEW = { width: 1080, height: 640 }; // the list moves in the frame, with room under it and under the chat
+const HERO_VIEW = { width: 1440, height: 968 }; // the window of tickets-list.png, down to Closed and the row under it
+// A whole number of each pulse on screen: 1.8 s (the dot of an agent), 1.6 and 3.2 s (a raised hand), 2.4 s (the dot
+// of an app). Pulsing in step (IN_STEP), they end the film as they start it.
+const HERO_MS = 28_800;
+const SPARE_MS = 500; // filmed past the loop, which the cut leaves out: the first frame comes before the scene
+const LINGER_MS = 30_000; // a ticket just closed shows under Closed that long (MS.recent, web/src/app/glide.ts)
+const FOLDS_AT_MS = 500; // when the ticket the film opens on goes into Closed, a few hundred ms later on screen
+const TIMES_HELD_MS = 1500; // for the page to show the times of the rows the cast holds still
+const ABOVE_THE_BAR = { x: 760, y: -40 }; // where the pointer comes from: over no row
 const TYPED_KEY_MS = 36; // a line typed in a hurry
 const DICTATED_KEY_MS = 12; // a dictation written down: a few lines in less than 5 s
 const BAR = '.quick-add textarea';
@@ -57,10 +81,23 @@ const TICKET_DESCRIPTION = '.description .prose';
 const CARD = { width: 1200, height: 630 }; // what the sites that show a shared link expect
 // The browser underlines in red the words its dictionary lacks: not in a film.
 const NO_SPELLCHECK = `for (const field of document.querySelectorAll('textarea')) field.spellcheck = false`;
+// What pulses for as long as it shows pulses in step with the rest, from a beat set now, whenever it appeared: a row
+// that moved comes back with its dot where it was in its pulse.
+const IN_STEP = `(() => {
+  const origin = document.timeline.currentTime;
+  const align = () => {
+    for (const animation of document.getAnimations()) {
+      const endless = animation.effect?.getTiming().iterations === Infinity;
+      if (endless && animation.startTime !== origin) animation.startTime = origin;
+    }
+    requestAnimationFrame(align);
+  };
+  align();
+})()`;
 
 // Stills first: they show the demo as it is seeded. Then the films, which change it. The card comes after the
 // tickets: it shows their list.
-const MEDIA = { tickets, card, request, timeline, review, life, answer, rewrite };
+const MEDIA = { tickets, card, request, timeline, review, life, answer, rewrite, hero };
 
 const names = Bun.argv.slice(2);
 const unknown = names.filter((name) => !(name in MEDIA));
@@ -79,7 +116,7 @@ try {
 }
 
 // The image the README opens on: the page of an app, its tickets by status and what each one waits for. In both
-// themes. And the page without the sidebar, in a wider window: the site opens on it, beside a sidebar of its own.
+// themes. And the page without the sidebar, in a wider window, for the card of the site.
 async function tickets(demo: string): Promise<void> {
   await inStudio(demo, { width: 1280, height: LIST_HEIGHT }, async (studio) => {
     await visit(studio, '/a/storm', { scale: 2 });
@@ -188,6 +225,28 @@ async function rewrite(demo: string): Promise<void> {
   });
 }
 
+// The first film of the site: the page of an app at work, its tickets moving by themselves, and one typed in its bar
+// that goes all the way to Closed. It loops: it opens on that ticket as the loop before left it, just closed, in
+// sight under Closed until it goes in. The times of the rows hold still from right before the film (openCast).
+async function hero(demo: string): Promise<void> {
+  const stage = openStage(demoHome(), demo, HERO);
+  await stage.setTheScene();
+  await inFilmStudio(demo, HERO_VIEW, FILM_SCALE, async (studio) => {
+    await visit(studio, `/a/${HERO.app}`);
+    await arrange(studio, NO_SPELLCHECK);
+    await arrange(studio, IN_STEP);
+    const before = await stage.loopBefore();
+    await waitFor(studio, rowIn('review', before));
+    await stage.approve(before);
+    const approvedAt = performance.now();
+    await rest(approvedAt + LINGER_MS - FOLDS_AT_MS - TIMES_HELD_MS - performance.now());
+    const cast = openCast(demoHome(), HERO.app);
+    await rest(approvedAt + LINGER_MS - FOLDS_AT_MS - performance.now());
+    studio.pointer = ABOVE_THE_BAR;
+    await film(studio, file('hero'), await pageFrame(studio), () => busyList(studio, stage, cast, before), HERO_MS);
+  });
+}
+
 // Each state of the ticket stays long enough to be read. The pointer waits aside, over no row, while the ticket moves.
 async function liveTicket(studio: Studio, stage: Stage): Promise<void> {
   const aside = { x: LIFE_VIEW.width - 320, y: LIFE_VIEW.height - 150 };
@@ -237,6 +296,38 @@ async function rewrittenTicket(studio: Studio, stage: Stage): Promise<void> {
   await rest(1100);
   await circle(studio, TICKET_DESCRIPTION);
   await rest(2000);
+}
+
+// A still second, one ticket moves, another still second, two move, and so on. In the middle, a bug is typed in the
+// bar and sent to an agent: the pointer comes for it from above and leaves by the side. The ticket of the loop
+// before, in sight at first, goes into Closed and is forgotten there, its number given to the one typed. The last
+// move leaves time for the color of the rows that landed to fade.
+async function busyList(studio: Studio, stage: Stage, cast: Cast, before: string): Promise<void> {
+  const at = startClock();
+  await at(2600);
+  cast.move([FACE_ID_HANDED_OVER, CHART_APPROVED], before);
+  await at(4400);
+  cast.move([SYNC_ASKS]);
+  await at(5800);
+  await typeInBar(studio, HERO_TYPED, TYPED_KEY_MS);
+  await rest(400);
+  await startWithAgent(studio);
+  const id = await stage.newTicket();
+  await glide(studio, { x: HERO_VIEW.width + 40, y: studio.pointer.y });
+  await waitFor(studio, rowIn('doing', id));
+  await at(17_600);
+  cast.move([CHART_REOPENED, EXPORT_ANSWERED]);
+  await at(18_600);
+  await stage.openPr(id);
+  await at(19_200);
+  stage.handOver(id);
+  await at(20_600);
+  cast.move([FACE_ID_SENT_BACK, SYNC_ANSWERED]);
+  await at(22_400);
+  await stage.approve(id);
+  await at(23_800);
+  cast.move([CHART_HANDED_OVER, EXPORT_ASKS]);
+  await at(HERO_MS + SPARE_MS);
 }
 
 // A click in the bar, and the pointer out of the way of the text, above the bar, which grows down.

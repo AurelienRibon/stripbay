@@ -2,13 +2,15 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { Attachment } from '../../src/core/artifacts';
-import type { AgentCaller } from '../../src/core/context';
+import { USER, type AgentCaller } from '../../src/core/context';
 import { nowIso, openStore, writeTx, type Store } from '../../src/core/db';
 import { requestDenied } from '../../src/core/denied';
 import { setExplanation } from '../../src/core/explain';
 import { addEntry } from '../../src/core/journal';
+import { appPins, unpin } from '../../src/core/pins';
 import { linkPr, type PrSnapshot } from '../../src/core/prs';
 import type { TicketRewrite } from '../../src/core/rewrite';
+import { createTicket } from '../../src/core/tickets';
 import type { CallExplanation, EventKind, TicketStatus } from '../../src/core/types';
 import { demoPrsFile } from '../demo/prs';
 import { planRewrite } from '../demo/rewrites';
@@ -20,6 +22,8 @@ import { renderScreenshot } from './mockup';
 
 export interface Stage {
   setTheScene(): Promise<void>;
+  loopBefore(): Promise<string>; // the id of the ticket the film types, as the loop before left it, in review
+  approve(ticketId: string): Promise<void>;
   newTicket(): Promise<string>; // the id of the ticket typed in the bar, once it exists
   nameSession(ticketId: string): void;
   log(ticketId: string, entry: Entry): void;
@@ -36,6 +40,7 @@ export interface Story {
   // frame. And a pull request merged on GitHub meanwhile.
   closedBefore: { id: string; status: TicketStatus }[];
   mergedOnGitHub: PullRequestOf | null;
+  pinsCleared?: boolean; // the owner unpinned what the page of the app kept, for its tickets to have the room
   typed: string; // in the bar, on one line: the title of the ticket until its rewrite
   // What the language model of a real Stripbay makes of the typed ticket, which the model of the demo gives.
   rewrite: TicketRewrite;
@@ -93,10 +98,23 @@ export function openStage(home: string, url: string, story: Story): Stage {
     async setTheScene() {
       if (story.mergedOnGitHub) await mergeOnGitHub(home, url, story.mergedOnGitHub);
       for (const { id, status } of story.closedBefore) await setStatus(url, id, status);
+      if (story.pinsCleared) for (const pin of appPins(store, story.app)) unpin(store, pin.id);
       planRewrite(home, story.typed, story.rewrite);
       const name = story.delivery?.summary.screenshot;
       if (name) screenshot = await renderScreenshot(join(home, 'film-assets'), name);
     },
+    // A film that loops starts where it ends, and it ends on the ticket it typed: rewritten, with its pull request,
+    // in review until the owner approves it.
+    async loopBefore() {
+      const { title, body, type, priority, tags } = story.rewrite;
+      const { id } = createTicket(store, { app: story.app, title, body, type, priority, tags, status: 'review' }, USER);
+      const { prUrl, pr } = deliveryOf(story);
+      writePrs(home, { ...readPrs(home), [prUrl]: pr });
+      linkPr(store, id, prUrl, USER, nowIso());
+      await refreshPrs(url, id);
+      return id;
+    },
+    approve: (ticketId) => setStatus(url, ticketId, 'done'),
     newTicket: () => newTicket(store, story.app, story.typed),
     // Claude Code titles a session after its first prompt: the claude of the demo gives it a plain name.
     nameSession(ticketId) {

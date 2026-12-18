@@ -87,8 +87,9 @@ export async function shoot(studio: Studio, format: FrameFormat, scene: () => Pr
     rmSync(dir, { recursive: true, force: true }); // nothing to develop
     throw error;
   }
+  const end = Date.now() / 1000; // before the frames still on their way are written
   await cut();
-  return { dir, frames, end: Date.now() / 1000 };
+  return { dir, frames, end };
 }
 
 // The MP4 of the footage, at a steady pace, and its poster when the print names one. Returns its length in seconds.
@@ -101,11 +102,21 @@ export async function develop(footage: Footage, out: string, print: Print = POST
     if (print.poster) await ffmpeg(['-i', firstFrame(footage).file, ...filters(crop), '-frames:v', '1', print.poster]);
     const list = join(footage.dir, 'frames.txt');
     writeFileSync(list, concatList(footage));
-    await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, ...filters([...crop, ...steady]), ...H264, ...cap, out]);
+    const frames = ['-f', 'concat', '-safe', '0', '-i', list];
+    const length = ['-t', (footage.end - firstFrame(footage).at).toFixed(3)]; // not a frame more than the scene
+    await ffmpeg([...frames, ...filters([...crop, ...steady]), ...H264, ...cap, ...length, out]);
   } finally {
     discard(footage);
   }
   return footage.end - firstFrame(footage).at;
+}
+
+// The footage cut at that length from its first frame, measured on the clock of the frames: a film that loops ends with
+// what pulses in it as it was on its first frame.
+export function cutAt(footage: Footage, seconds: number): Footage {
+  const end = firstFrame(footage).at + seconds;
+  if (end > footage.end) throw new Error(`The scene was over before ${seconds} s`);
+  return { ...footage, frames: footage.frames.filter((frame) => frame.at < end), end };
 }
 
 function discard(footage: Footage): void {
