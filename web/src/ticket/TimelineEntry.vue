@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { eventRef } from '../../../src/core/event-refs';
 import { isOpenRequest } from '../../../src/core/request-rules';
 import type { Artifact, Author, EventKind, TicketEvent, TicketSession } from '../../../src/core/types';
+import { growIn, shrinkOut } from '../app/motion';
 import ClaudeMark from '../components/ClaudeMark.vue';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
@@ -22,8 +23,7 @@ import SystemLine from './SystemLine.vue';
 // waits on (`awaited`), a request still open. Once he answered it, it reads as a muted step of the story, and a
 // request says who ended it.
 // `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them. The
-// receipt turns from on its way to reached in place, and leaves at once when newer words take it: kept for the frame
-// of a leave, a second receipt would push what is below down and back up.
+// receipt stays under each of his words: its spinner turns into a check in place once they are passed on.
 // A side question of the owner carries its answer, framed as a comment of the agent is, then its `followUps` and
 // theirs (AsideThread), and names the session whose copy gives them (`asked`, absent once the ticket lost it).
 // The default slot closes the entry's content: the review actions under the summary being reviewed, the answer
@@ -59,7 +59,6 @@ const markerIcon = computed(() => {
   return byUser.value ? User : ClaudeMark;
 });
 const receipt = computed(() => new Intl.ListFormat('en').format(props.delivery?.to.map(sessionLabel) ?? []));
-const leaveAtOnce = (_el: Element, done: () => void): void => done();
 </script>
 
 <script lang="ts">
@@ -112,7 +111,7 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
         @report="emit('report', $event)"
       />
       <slot />
-      <Transition name="receipt" @leave="leaveAtOnce">
+      <Transition :css="false" @enter="growIn" @leave="shrinkOut">
         <p
           v-if="delivery"
           class="receipt"
@@ -122,8 +121,10 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
               : 'Its stripbay claim passed it on: the agent has it'
           "
         >
-          <LoaderCircle v-if="delivery.pending" class="spinner" aria-hidden="true" />
-          <CheckCheck v-else aria-hidden="true" />
+          <Transition name="tick" mode="out-in">
+            <LoaderCircle v-if="delivery.pending" class="spinner" aria-hidden="true" />
+            <CheckCheck v-else aria-hidden="true" />
+          </Transition>
           {{ delivery.pending ? 'Delivering' : 'Delivered' }} to <strong>{{ receipt }}</strong>
         </p>
       </Transition>
@@ -246,12 +247,12 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
   color: var(--claude);
 }
 
-/* A chat-like receipt: the agent's claim picked the words up. */
+/* A chat-like receipt: the agent's claim picked the words up. Its gap above is padding: it grows in with it. */
 .receipt {
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-top: 6px;
+  padding-top: 6px;
   color: var(--ink-3);
   font-size: var(--text-xs);
 }
@@ -280,15 +281,27 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
   font-weight: 600;
 }
 
-.receipt-enter-active {
-  transition:
-    opacity 300ms var(--ease-out),
-    transform 300ms var(--ease-out);
+.receipt.resizing {
+  overflow: hidden;
 }
 
-.receipt-enter-from {
+.tick-enter-active {
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+
+.tick-leave-active {
+  transition: opacity 120ms var(--ease-out);
+}
+
+.tick-enter-from {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: scale(0.5);
+}
+
+.tick-leave-to {
+  opacity: 0;
 }
 
 /* What calls for the owner is a panel across the column: the question he is to answer, a request still open. */

@@ -36,7 +36,7 @@ import {
   ticketMergeProgress,
   type Fact,
 } from '../web/src/lib/prs';
-import { latestDelivery, sessionToWake, workingSession } from '../web/src/ticket/sessions';
+import { deliveries, sessionToWake, workingSession } from '../web/src/ticket/sessions';
 import { resumeCommand } from '../src/core/resume-rules';
 
 describe('web helpers', () => {
@@ -53,29 +53,45 @@ describe('web helpers', () => {
     expect(resumeCommand(session)).toBe(`cd '/Users/me/My Repo' && claude --resume 'x'\\''; rm -rf ~ #'`);
   });
 
-  test("a receipt names the sessions the owner's latest words reached, none for older words", () => {
+  test('each of his words names the sessions it reached, none for words no session has nor listens for', () => {
     const events = [event(1, 'comment'), event(2, 'progress', 'agent'), event(3, 'comment'), event(4, 'system')];
     const caught = ticketSession('caught-up', 4);
     const behind = ticketSession('behind', 2);
-    expect(latestDelivery(events, [behind])).toBeNull();
-    expect(latestDelivery(events, [caught, behind])).toEqual({ eventId: 3, to: [caught], pending: false });
-    expect(latestDelivery([event(1, 'system')], [caught])).toBeNull();
+    expect(deliveries(events, [behind])).toEqual(new Map([[1, { to: [behind], pending: false }]]));
+    expect(deliveries(events, [caught, behind])).toEqual(
+      new Map([
+        [1, { to: [caught, behind], pending: false }],
+        [3, { to: [caught], pending: false }],
+      ]),
+    );
+    expect(deliveries([event(1, 'system')], [caught]).size).toBe(0);
   });
 
-  test('a question asked on the side is no word to a session: the receipt stays under his last comment', () => {
-    const events = [event(1, 'comment'), event(2, 'aside')];
-    const caught = ticketSession('caught-up', 1);
-    expect(latestDelivery(events, [caught])).toEqual({ eventId: 1, to: [caught], pending: false });
-    expect(latestDelivery([event(1, 'aside')], [{ ...caught, listening: true }])).toBeNull();
+  test('a question asked on the side is no word to a session: it gets no receipt', () => {
+    const caught = ticketSession('caught-up', 2);
+    expect([...deliveries([event(1, 'comment'), event(2, 'aside')], [caught]).keys()]).toEqual([1]);
+    expect(deliveries([event(1, 'aside')], [{ ...caught, listening: true }]).size).toBe(0);
   });
 
-  test('words no session has yet are on their way to the sessions listening, delivered once one has them', () => {
-    const events = [event(1, 'comment'), event(2, 'progress', 'agent'), event(3, 'comment')];
-    const listening = { ...ticketSession('listening', 2), listening: true };
-    const ended = ticketSession('ended', 2);
-    expect(latestDelivery(events, [listening, ended])).toEqual({ eventId: 3, to: [listening], pending: true });
-    const caught = ticketSession('caught-up', 3);
-    expect(latestDelivery(events, [listening, caught])).toEqual({ eventId: 3, to: [caught], pending: false });
+  test('words sent one after another are all on their way to the sessions listening, all delivered at once', () => {
+    const events = [event(1, 'progress', 'agent'), event(2, 'comment'), event(3, 'comment')];
+    const listening = { ...ticketSession('listening', 1), listening: true };
+    const ended = ticketSession('ended', 1);
+    const onTheirWay = { to: [listening], pending: true };
+    expect(deliveries(events, [listening, ended])).toEqual(
+      new Map([
+        [2, onTheirWay],
+        [3, onTheirWay],
+      ]),
+    );
+    const told = { ...listening, seenEventId: 3 };
+    const reached = { to: [told], pending: false };
+    expect(deliveries(events, [told, ended])).toEqual(
+      new Map([
+        [2, reached],
+        [3, reached],
+      ]),
+    );
   });
 });
 
