@@ -3,7 +3,8 @@ import { dirname } from 'node:path';
 import { z } from 'zod';
 import { evaluate, loadPage, withHeadlessPage, type HeadlessPage } from '../../src/shot/page';
 import { decodePng, encodePng } from '../../src/shot/png';
-import { develop, shoot } from '../film/camera';
+import { cutAt, develop, render, shoot } from '../film/camera';
+import { PAGE_CLOCK, REAL_CLOCK, type Clock } from '../film/clock';
 import { drawBorder } from './border';
 import { MARK_MS, POINTER } from './pointer';
 
@@ -17,6 +18,7 @@ export interface Studio {
   view: Size;
   scale: number; // device pixels per CSS pixel of the page it shows
   pointer: Point; // where the pointer is, in CSS pixels of the viewport
+  clock: Clock; // the time the gestures take: real, or the time of a film rendered frame by frame (renderFilm)
 }
 
 // An element of the page: a selector, or the first match of it that holds the text.
@@ -44,18 +46,21 @@ const RectSchema = z.object({ x: z.number(), y: z.number(), width: z.number(), h
 const BUDGET_MS = 10 * 60_000;
 const SETTLE_MS = 1500; // for a page to fetch its data and draw
 const FPS = 50;
+const RENDER_FPS = 60;
 const MOVE_STEP_MS = 16;
 const MOVE_MS_PER_PX = 1.1;
+const MIN_MOVE_MS = 8 * MOVE_STEP_MS;
 const KEY_MS = 46;
 const UNEVEN = [0, -0.25, 0]; // where each key of three falls off the steady beat, in keys: gaps of 0.75, 1.25 and 1
 const BROWSER_BARS = 240; // taken off the height of a headless window for bars it does not draw, and more
 const WAIT_STEP_MS = 50;
 const MARK_MARGIN = 8;
 const WAIT_MS = 15_000;
+const LATE_MS = 50;
 
 export function inStudio<T>(base: string, view: Size, work: (studio: Studio) => Promise<T>): Promise<T> {
   const task = { label: 'README media', budgetMs: BUDGET_MS };
-  return withHeadlessPage(view, task, (page) => work({ page, base, view, scale: 1, pointer: offStage(view) }));
+  return withHeadlessPage(view, task, (page) => work({ page, base, view, scale: 1, ...atRest(view) }));
 }
 
 // A studio whose browser draws at `scale` device pixels per CSS pixel from its start, for a film recorded as the
@@ -69,7 +74,13 @@ export function inFilmStudio<T>(
 ): Promise<T> {
   const flags = [`--force-device-scale-factor=${scale}`, `--window-size=${view.width},${view.height + BROWSER_BARS}`];
   const task = { label: 'Film', budgetMs: BUDGET_MS, flags };
-  return withHeadlessPage(view, task, (page) => work({ page, base, view, scale, pointer: offStage(view) }));
+  return withHeadlessPage(view, task, (page) => work({ page, base, view, scale, ...atRest(view) }));
+}
+
+// The pages visited from now on keep their time on a clock of their own (film/clock.ts), for a film rendered frame by
+// frame (renderFilm). It runs in real time until the film starts.
+export async function keepTime(studio: Studio): Promise<void> {
+  await studio.page.send('Page.addScriptToEvaluateOnNewDocument', { source: PAGE_CLOCK });
 }
 
 // Opens a page of the demo, with the pointer of the scenes waiting under the viewport.
@@ -97,10 +108,34 @@ export async function still(studio: Studio, out: string, frame?: Rect): Promise<
 }
 
 // An MP4 of the frame while the scene plays, as the browser paints it, and its poster: `out` is the path of both
-// without their ending, .mp4 and -poster.png. The film keeps the scale of the studio (inFilmStudio).
-export async function film(studio: Studio, out: string, frame: Rect, scene: () => Promise<void>): Promise<void> {
-  const footage = await shoot(studio, 'png', scene);
+// without their ending, .mp4 and -poster.png. The film keeps the scale of the studio (inFilmStudio). A film that loops
+// gives its length, `loopMs`: it is cut at it, and the scene lasts that long at least.
+export async function film(
+  studio: Studio,
+  out: string,
+  frame: Rect,
+  scene: () => Promise<void>,
+  loopMs: number | null = null,
+): Promise<void> {
+  const shot = await shoot(studio, 'png', scene);
+  const footage = loopMs === null ? shot : cutAt(shot, loopMs / 1000);
   const print = { fps: FPS, frame: scaled(frame, studio.scale), poster: `${out}-poster.png`, maxMbps: null };
+  await develop(footage, `${out}.mp4`, print);
+}
+
+// The same film, rendered frame by frame on the clock of a page that keeps its time (keepTime), at 60 frames a
+// second: each frame shows the page at its time, however long the browser takes to paint it. The gestures of the
+// scene take the time of the film.
+export async function renderFilm(
+  studio: Studio,
+  out: string,
+  frame: Rect,
+  scene: () => Promise<void>,
+  loopMs: number | null = null,
+): Promise<void> {
+  const shot = await render(studio, RENDER_FPS, scene);
+  const footage = loopMs === null ? shot : cutAt(shot, loopMs / 1000);
+  const print = { fps: RENDER_FPS, frame: scaled(frame, studio.scale), poster: `${out}-poster.png`, maxMbps: null };
   await develop(footage, `${out}.mp4`, print);
 }
 
@@ -114,15 +149,16 @@ export async function boxOf(studio: Studio, target: Target, margin = 0): Promise
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-// Waits for the element to show in the page, as the app draws it: the scene goes on from there.
+// Waits for the element to show in the page, as the app draws it: the scene goes on from there. The time of the
+// studio goes by meanwhile, the deadline is in real time.
 export function waitFor(studio: Studio, target: Target, timeoutMs = WAIT_MS): Promise<void> {
-  return waitUntil(() => isThere(studio, target), `${JSON.stringify(target)} did not show`, timeoutMs);
+  return waitUntil(studio, () => isThere(studio, target), `${JSON.stringify(target)} did not show`, timeoutMs);
 }
 
 // Waits for the element to leave the page.
 export function waitForGone(studio: Studio, target: Target, timeoutMs = WAIT_MS): Promise<void> {
   const gone = async () => !(await isThere(studio, target));
-  return waitUntil(gone, `${JSON.stringify(target)} did not leave`, timeoutMs);
+  return waitUntil(studio, gone, `${JSON.stringify(target)} did not leave`, timeoutMs);
 }
 
 // The row of a ticket in the list of an app, in a group of statuses (web/src/app/groups.ts).
@@ -132,24 +168,25 @@ export function rowIn(group: string, ticketId: string): string {
 
 export async function click(studio: Studio, target: Target): Promise<void> {
   await point(studio, target);
-  await rest(180);
+  await pass(studio, 180);
   await mouse(studio, 'mousePressed');
-  await rest(70);
+  await pass(studio, 70);
   await mouse(studio, 'mouseReleased');
-  await rest(250);
+  await pass(studio, 250);
 }
 
 // Types into the focused field, a key every `msPerKey` on average, in the uneven rhythm of someone who knows what to
 // write. The keys due while the page was busy go at once: the text takes its time, whatever the page does.
 export async function type(studio: Studio, text: string, msPerKey = KEY_MS): Promise<void> {
+  const { clock } = studio;
   const keys = [...text];
-  const start = performance.now();
+  const start = clock.now();
   const dueAt = (index: number) => start + msPerKey * (index + (UNEVEN[index % UNEVEN.length] ?? 0));
   let typed = 0;
   while (typed < keys.length) {
-    await rest(Math.max(0, dueAt(typed) - performance.now()));
+    await clock.pass(Math.max(0, dueAt(typed) - clock.now()));
     let due = typed + 1;
-    while (due < keys.length && dueAt(due) <= performance.now()) due++;
+    while (due < keys.length && dueAt(due) <= clock.now()) due++;
     await studio.page.send('Input.insertText', { text: keys.slice(typed, due).join('') });
     typed = due;
   }
@@ -164,12 +201,29 @@ export function rest(ms: number): Promise<void> {
   return Bun.sleep(ms);
 }
 
+// Lets that much time go by on the clock of the studio.
+export function pass(studio: Studio, ms: number): Promise<void> {
+  return studio.clock.pass(ms);
+}
+
+// A clock started now, for a scene timed to the millisecond: `at(ms)` waits until that long after its start, on the
+// clock of the studio. A step that ran past it says so, and the scene goes on at once.
+export function startClock(studio: Studio): (ms: number) => Promise<void> {
+  const { clock } = studio;
+  const start = clock.now();
+  return async (ms) => {
+    const late = clock.now() - (start + ms);
+    if (late > LATE_MS) console.warn(`The scene is ${Math.round(late)} ms late on its step at ${ms} ms`);
+    await clock.pass(Math.max(0, -late));
+  };
+}
+
 // Draws a mark around the text of the element, a few pixels out, to point at it as a hand would on a printed page.
 // It stays until the next mark.
 export async function circle(studio: Studio, target: Target): Promise<void> {
   const script = `window.__studio.circle(${named(target)}, ${MARK_MARGIN})`;
   if ((await evaluate(studio.page, script)) !== true) throw new Error(`No element matches ${JSON.stringify(target)}`);
-  await rest(MARK_MS);
+  await pass(studio, MARK_MS);
 }
 
 // Glides the pointer to the middle of the element.
@@ -178,15 +232,19 @@ export async function point(studio: Studio, target: Target): Promise<void> {
   await glide(studio, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
 }
 
-// Glides the pointer to a point of the viewport, in CSS pixels.
+// Glides the pointer to a point of the viewport, in CSS pixels, in the time a hand takes for that distance, however
+// long the browser takes to follow each step.
 export async function glide(studio: Studio, to: Point): Promise<void> {
+  const { clock } = studio;
   const from = studio.pointer;
-  const steps = Math.max(8, Math.round((Math.hypot(to.x - from.x, to.y - from.y) * MOVE_MS_PER_PX) / MOVE_STEP_MS));
-  for (let step = 1; step <= steps; step++) {
-    const eased = easeInOut(step / steps);
+  const ms = Math.max(MIN_MOVE_MS, Math.hypot(to.x - from.x, to.y - from.y) * MOVE_MS_PER_PX);
+  const start = clock.now();
+  for (let done = 0; done < 1;) {
+    await clock.pass(MOVE_STEP_MS);
+    done = Math.min(1, (clock.now() - start) / ms);
+    const eased = easeInOut(done);
     studio.pointer = { x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased };
     await mouse(studio, 'mouseMoved');
-    await rest(MOVE_STEP_MS);
   }
 }
 
@@ -200,7 +258,7 @@ export async function scroll(studio: Studio, dy: number, ms = 600): Promise<void
     const wheel = { type: 'mouseWheel', ...studio.pointer, deltaX: 0, deltaY: to - done };
     await studio.page.send('Input.dispatchMouseEvent', wheel);
     done = to;
-    await rest(MOVE_STEP_MS);
+    await pass(studio, MOVE_STEP_MS);
   }
 }
 
@@ -216,11 +274,16 @@ async function layoutOf(studio: Studio, target: Target): Promise<Rect> {
   return box;
 }
 
-async function waitUntil(done: () => Promise<boolean>, failure: string, timeoutMs: number): Promise<void> {
+async function waitUntil(
+  studio: Studio,
+  done: () => Promise<boolean>,
+  failure: string,
+  timeoutMs: number,
+): Promise<void> {
   const deadline = performance.now() + timeoutMs;
   while (!(await done())) {
     if (performance.now() > deadline) throw new Error(`${failure} in ${timeoutMs} ms`);
-    await rest(WAIT_STEP_MS);
+    await pass(studio, WAIT_STEP_MS);
   }
 }
 
@@ -234,6 +297,11 @@ function named(target: Target): string {
   return `${JSON.stringify(css)}, ${JSON.stringify(text)}`;
 }
 
+// A studio before a scene: the pointer waits under the viewport, on the real clock.
+function atRest(view: Size): Pick<Studio, 'pointer' | 'clock'> {
+  return { pointer: offStage(view), clock: REAL_CLOCK };
+}
+
 // Where the pointer waits before a scene: under the viewport.
 function offStage(view: Size): Point {
   return { x: view.width / 2, y: view.height + 40 };
@@ -244,9 +312,20 @@ function scaled(frame: Rect, scale: number): Rect {
   return { x: x * scale, y: y * scale, width: width * scale, height: height * scale };
 }
 
+// Out of the viewport, the browser takes no move of the mouse: the pointer is drawn there all the same, and glides in
+// and out of the frame. The mouse stays at its last place in the viewport.
 async function mouse(studio: Studio, type: 'mouseMoved' | 'mousePressed' | 'mouseReleased'): Promise<void> {
+  const { x, y } = studio.pointer;
+  if (type === 'mouseMoved' && !isInView(studio.pointer, studio.view)) {
+    await evaluate(studio.page, `window.__studio.place(${x}, ${y})`);
+    return;
+  }
   const button = type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 };
   await studio.page.send('Input.dispatchMouseEvent', { type, ...studio.pointer, ...button });
+}
+
+function isInView({ x, y }: Point, view: Size): boolean {
+  return x >= 0 && y >= 0 && x < view.width && y < view.height;
 }
 
 function easeInOut(t: number): number {

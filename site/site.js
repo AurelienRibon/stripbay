@@ -51,11 +51,11 @@ function playFilmsInView() {
 }
 
 // A film starts once half of it is in view (half of the window, for a film taller than that), and pauses once it is
-// out of view.
+// out of view. The film of the hero starts as soon as it shows: the page opens on its top rows.
 function follow({ target: film, isIntersecting, intersectionRect, boundingClientRect, rootBounds }) {
-  const half = Math.min(boundingClientRect.height, rootBounds.height) / 2;
+  const needed = film.classList.contains('shot') ? 0 : Math.min(boundingClientRect.height, rootBounds.height) / 2;
   if (!isIntersecting) film.pause();
-  else if (film.paused && intersectionRect.height >= half) playFromStart(film);
+  else if (film.paused && intersectionRect.height >= needed) playFromStart(film);
 }
 
 // A browser that does not let a film play by itself (an iPhone in Low Power Mode) shows its controls instead.

@@ -17,10 +17,13 @@ site/
 - Its images are the README's: `bun scripts/readme-media.ts` captures them all again, the card included
   (`bun scripts/readme-media.ts card` after a change to `card.html` alone). Links between the files stay relative, so
   the site works under another domain as it is.
-- Three stops show a film: an MP4 in a `<video>`, with a PNG poster named after it (`rewrite.mp4`,
+- The hero and three stops show a film: an MP4 in a `<video>`, with a PNG poster named after it (`rewrite.mp4`,
   `rewrite-poster.png`). Films are shot at 2 device pixels per CSS pixel, so the `width` and `height` of the tag are
   half the size of the file. A film plays muted from its start once half of it is in view, and pauses out of view.
   With reduced motion, it waits for a click on its controls.
+- The film of the hero (`hero.mp4`) loops with no seam: its last frame is its first. Its tickets move by themselves
+  and come back where they were, the bug typed in its bar ends in Closed as the film opens on it, and it lasts
+  28.8 s, a whole number of each pulse on screen. The page keeps the still `tickets-list.png` for the card only.
 
 To look at it locally, serve `site/` with any static server:
 

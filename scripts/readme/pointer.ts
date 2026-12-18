@@ -1,5 +1,8 @@
+import { KEEPER } from '../film/clock';
+
 // What the studio adds to a page: a pointer drawn over it, since a headless browser draws none, which follows the
-// mouse of the browser and rings where it clicks, a mark drawn around an element to point at it, and a way to find
+// mouse of the browser, or goes where it is placed out of the window, where the mouse sends nothing, and rings where
+// it clicks, a mark drawn around an element to point at it, and a way to find
 // where an element is.
 //
 // Popovers and modal dialogs show in the browser's top layer, over any z-index of the page: the pointer, its rings and
@@ -86,10 +89,11 @@ export const POINTER = `window.__studio = (() => {
   const keeper = document.createElement('div');
   keeper.style.cssText = ${JSON.stringify(KEEPER_STYLE)};
   document.documentElement.append(keeper);
-  keeper.animate([{ opacity: 0.001 }, { opacity: 0.0015 }], { duration: 1000, iterations: Infinity });
-  addEventListener('mousemove', (event) => {
-    pointer.style.transform = 'translate(' + (event.clientX - 4) + 'px, ' + (event.clientY - 2) + 'px)';
-  }, true);
+  keeper.animate([{ opacity: 0.001 }, { opacity: 0.0015 }], { duration: 1000, iterations: Infinity, id: '${KEEPER}' });
+  function place(x, y) {
+    pointer.style.transform = 'translate(' + (x - 4) + 'px, ' + (y - 2) + 'px)';
+  }
+  addEventListener('mousemove', (event) => place(event.clientX, event.clientY), true);
   addEventListener('mousedown', (event) => {
     const ring = document.createElement('div');
     ring.style.cssText = ${JSON.stringify(RING_STYLE)};
@@ -152,5 +156,5 @@ export const POINTER = `window.__studio = (() => {
     const { x, y, width, height } = element.getBoundingClientRect();
     return { x, y, width, height };
   }
-  return { box, circle };
+  return { box, circle, place };
 })();`;

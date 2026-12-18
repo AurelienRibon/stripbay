@@ -9,7 +9,7 @@ import { findBrowser } from '../../src/shot/browser';
 // can run side by side.
 
 const README_MEDIA = 'readme-media';
-const LAUNCH_APPS = ['brickwise', 'deckbook', 'craftly']; // the apps the films launch an agent in
+const LAUNCH_APPS = ['brickwise', 'deckbook', 'craftly', 'storm']; // the apps the films launch an agent in
 
 // What is read of the checks of the machine (GET /api/doctor).
 const DoctorSchema = z.object({ checks: z.array(z.object({ id: z.string(), state: z.string() })) }).nullable();

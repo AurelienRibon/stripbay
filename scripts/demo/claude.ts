@@ -5,6 +5,7 @@ import { openStore } from '../../src/core/db';
 import { CLAUDE_MINIMUM } from '../../src/core/doctor';
 import { startListening } from '../../src/core/listeners';
 import { playChatTurn } from './chat';
+import { released } from './holds';
 import { cannedRewrite } from './rewrites';
 import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 
@@ -17,8 +18,9 @@ import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 // $CLAUDE_CONFIG_DIR/sessions, so the demo shows it as running, and does nothing; stopping or removing it deletes the
 // file. Its transcript holds its prompt and one answer, on the model and at the effort it was launched with. A resumed
 // session gets its file back, the prompt and an answer in its transcript, and listens on its open tickets as a real
-// one does once its `stripbay claim` runs again. Serve the demo with STRIPBAY_CLAUDE pointing here: the real one would
-// start a real agent, whose `stripbay` is the owner's.
+// one does once its `stripbay claim` runs again. A film may hold a rewrite or a launch until it shows it (holds.ts).
+// Serve the demo with STRIPBAY_CLAUDE pointing here: the real one would start a real agent, whose `stripbay` is the
+// owner's.
 
 interface DemoAgent {
   id: string;
@@ -41,7 +43,7 @@ const agentsFile = join(config, 'demo-agents.json');
 const sessions = join(config, 'sessions');
 
 if (args[0] === '--bg' && args[1] === '--resume' && args[2]) resume(args[2]);
-else if (args[0] === '--bg') start();
+else if (args[0] === '--bg') await start();
 else if (args[0] === 'agents' && args[1] === '--json') console.log(JSON.stringify(agents()));
 else if (args[0] === 'stop' && args[1]) stop(args[1]);
 else if (args[0] === 'rm' && args[1]) remove(args[1]);
@@ -54,7 +56,8 @@ else if (args[0] === '-p') await chat();
 else if (args[0] === '--version') console.log(`${CLAUDE_MINIMUM} (Claude Code)`);
 else fail(`unknown command "${args.join(' ')}"`);
 
-function start(): void {
+async function start(): Promise<void> {
+  await released(config, 'launch');
   const sessionId = crypto.randomUUID();
   const id = sessionId.slice(0, 8);
   mkdirSync(sessions, { recursive: true });
@@ -174,7 +177,7 @@ function ticketText(stdin: string): string {
 // a ticket a film typed gets a rewrite (rewrites.ts).
 async function rewrite(): Promise<void> {
   const structured_output = cannedRewrite(dirname(config), ticketText(await Bun.stdin.text()));
-  await Bun.sleep(REWRITE_MS);
+  if (!(await released(config, 'rewrite'))) await Bun.sleep(REWRITE_MS);
   if (!structured_output) return noAnswer();
   console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, structured_output }));
 }
