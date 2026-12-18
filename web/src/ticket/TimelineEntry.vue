@@ -20,8 +20,8 @@ import SystemLine from './SystemLine.vue';
 
 // One journal entry on the timeline spine. Kinds differ by marker, color and weight; the user's comments read as
 // messages, system events as one muted line. What calls for the owner is framed: the question or summary the ticket
-// waits on (`awaited`), a request still open. Once he answered it, it reads as a muted step of the story, and a
-// request says who ended it.
+// waits on (`awaited`), a request still open. Once he answered it, the panel goes but its colors stay, marker, label and
+// spine, so he finds it again down the story, and a request says who ended it.
 // `delivery` names the agent sessions the owner's words reached, or are on their way to, for a receipt under them. The
 // receipt stays under each of his words: its spinner turns into a check in place once they are passed on.
 // A side question of the owner carries its answer, framed as a comment of the agent is, then its `followUps` and
@@ -40,7 +40,7 @@ const emit = defineEmits<{ media: [artifact: Artifact]; report: [artifact: Artif
 const meta = computed(() => KIND_META[props.event.kind]);
 const calling = computed(() => isOpenRequest(props.event));
 const framed = computed(() => props.awaited || calling.value);
-const answered = computed(() => !framed.value && CALLS.has(props.event.kind));
+const call = computed(() => CALLS.has(props.event.kind));
 const handledBy = computed(() => (props.event.handled ? HANDLERS[props.event.handled.by] : null));
 // The owner's verdict on a call auto mode refused, when he gave one.
 const ending = computed(() => {
@@ -73,7 +73,7 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
   <li
     v-else
     :id="eventRef(event.id)"
-    :class="['entry', `kind-${event.kind}`, `tone-${answered ? 'muted' : meta.tone}`, { 'by-agent': !byUser, framed }]"
+    :class="['entry', `kind-${event.kind}`, `tone-${meta.tone}`, { 'by-agent': !byUser, framed, call }]"
   >
     <span class="marker" aria-hidden="true"><component :is="markerIcon" /></span>
     <div class="content">
@@ -152,6 +152,13 @@ const CALLS = new Set<EventKind>(['question', 'summary', 'request']);
   left: 12.5px;
   width: 1px;
   background: var(--line);
+}
+
+/* A call to the owner draws its stretch of the spine in its color, answered or not. */
+.call::before {
+  left: 12px;
+  width: 2px;
+  background: color-mix(in srgb, var(--tone) 45%, transparent);
 }
 
 .marker {
