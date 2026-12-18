@@ -20,9 +20,10 @@ import { requestDenied } from '../src/core/denied';
 import { setExplanation } from '../src/core/explain';
 import { handleRequest, openRequests } from '../src/core/requests';
 import { finishRewrite } from '../src/core/rewrite';
+import { scheduleTicket } from '../src/core/schedule';
 import { createTicket, setStatus } from '../src/core/tickets';
 import { setWaiting } from '../src/core/waiting';
-import type { AgentLaunch, ConclusionContent } from '../src/core/types';
+import type { AgentLaunch, ConclusionContent, TicketSchedule } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { makeAssets, type AssetName } from './demo/assets';
 import { seedChatHistory } from './demo/chat-history';
@@ -142,6 +143,7 @@ function runStep(store: Store, id: string, step: Step, asset: (name: AssetName) 
   else if (step.do === 'handle') handleLastRequest(store, id, step);
   else if (step.do === 'denied') requestDeniedCommand(store, step);
   else if (step.do === 'wait') setWaiting(store, id, step.reason, USER);
+  else if (step.do === 'schedule') scheduleTicket(store, id, scheduleIn(step.inDays), USER);
   else if (step.do === 'aside') setAsideAnswer(store, askAside(store, id, { title: step.question }).id, step.answer);
   else if (step.do === 'follow-up') followUp(store, id, step.question, step.answer);
   else if (step.do === 'conclude')
@@ -360,6 +362,14 @@ function agent(key: string): AgentCaller {
 
 function caller(key: string | undefined): Caller {
   return key ? agent(key) : USER;
+}
+
+// At 09:00 on the machine's clock, with the agent set in Settings: as the owner schedules from the ticket.
+function scheduleIn(days: number): TicketSchedule {
+  const start = new Date();
+  start.setDate(start.getDate() + days);
+  start.setHours(9, 0, 0, 0);
+  return { startAt: start.toISOString(), agent: { model: 'claude-opus-5-5', effort: 'xhigh' } };
 }
 
 // Stable, UUID-shaped session ids, so links to sessions survive a reseed.

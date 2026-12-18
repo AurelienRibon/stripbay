@@ -98,7 +98,8 @@ command says so, or why not. `--model opus --effort high` choose it, the agent s
 A ticket may start at a set time: a check that only makes sense on a given day, a send planned Monday 18:00 ET.
 The clock next to Launch agent picks a time for the agent set on the card, and Stripbay launches it then, by itself,
 as above: the timeline says "Agent launched by its schedule". Until then the card shows when and with what, to
-change, remove or launch now, and the row of the ticket its time. `stripbay add|edit --start-at "2026-11-30 18:00
+change, remove or launch now, and the ticket waits on the page of its app in Scheduled, under Todo, the soonest start
+first, its row showing its time. `stripbay add|edit --start-at "2026-11-30 18:00
 America/New_York"` schedules from the CLI (the zone of the machine without one, `--start-at none` removes it), with
 the agent of `stripbay launch`: `--model` and `--effort`, the one set in Settings for what they leave out.
 
