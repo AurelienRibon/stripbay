@@ -47,9 +47,9 @@
   --green-soft: #e7f6ee;
   --red: #bf3520;
   --red-soft: #fdecea;
-  /* Two colors of its dark theme, which read on the chrome. */
-  --green-on-chrome: #52cc97;
-  --claude-on-chrome: #e08a6c;
+  /* The strips of the headline: the green and the Claude orange of its dark theme, a step more saturated. */
+  --green-strip: oklch(0.8 0.16 159);
+  --claude-strip: oklch(0.72 0.15 41);
 
   --rail: 244px;
   --notch: 12px;
@@ -110,7 +110,7 @@ h2 {
 h1 {
   max-width: 27ch;
   font-size: clamp(2.25rem, 1.2rem + 3.3vw, 3.75rem);
-  line-height: 1.02;
+  line-height: 1.06;
 }
 
 h2 {
@@ -302,17 +302,57 @@ main {
   background: linear-gradient(var(--chrome), var(--chrome)) top / 100% calc(100% - var(--shot-step)) no-repeat;
 }
 
+/* Two words of the headline stand on strips in a color of the app each, the ground showing through their letters.
+   Under "dozens", more strips pile up as the page opens. The strips go behind its text, never behind the hero. */
 .hero h1 {
+  isolation: isolate;
   color: var(--on-chrome);
 }
 
-/* Two words of the headline carry a color of the app each. */
+.hero h1 :is(.many, .claude) {
+  position: relative;
+  margin: 0 -0.03em;
+  padding: 0 0.13em;
+  color: var(--chrome);
+}
+
+.hero h1 :is(.many, .claude)::before {
+  content: '';
+  position: absolute;
+  inset: 0.13em 0 0.16em;
+  z-index: -1;
+  border-radius: 0.13em;
+  background: var(--strip);
+}
+
 .hero h1 .many {
-  color: var(--green-on-chrome);
+  --strip: var(--green-strip);
 }
 
 .hero h1 .claude {
-  color: var(--claude-on-chrome);
+  --strip: var(--claude-strip);
+}
+
+/* The pile behind "dozens": each strip a little higher, narrower and closer to the ground than the one before it. It
+   rises from behind the strip of the word as the page opens. */
+.hero h1 .many::before {
+  --pile-1: color-mix(in oklab, var(--strip) 66%, var(--chrome));
+  --pile-2: color-mix(in oklab, var(--strip) 42%, var(--chrome));
+  --pile-3: color-mix(in oklab, var(--strip) 22%, var(--chrome));
+  box-shadow:
+    0 -0.11em 0 -0.025em var(--pile-1),
+    0 -0.22em 0 -0.05em var(--pile-2),
+    0 -0.33em 0 -0.075em var(--pile-3);
+  animation: pile-up 700ms var(--ease-out) 250ms backwards;
+}
+
+@keyframes pile-up {
+  from {
+    box-shadow:
+      0 0 0 -0.025em var(--pile-1),
+      0 0 0 -0.05em var(--pile-2),
+      0 0 0 -0.075em var(--pile-3);
+  }
 }
 
 .lede {
@@ -737,5 +777,9 @@ footer {
   .tab,
   .button {
     transition: none;
+  }
+
+  .hero h1 .many::before {
+    animation: none;
   }
 }
