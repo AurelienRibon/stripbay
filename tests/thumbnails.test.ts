@@ -22,7 +22,7 @@ describe('GIF thumbnails', () => {
     const gif = encodeGif({ width: 8, height: 4, count: 3, frame: (i) => at(frames, i).slice() }, 30);
     const thumbnail = new GifReader(run(gifThumbnail(gif, 2)));
     expect([thumbnail.width, thumbnail.height]).toEqual([4, 2]);
-    expect([0, 1, 2].map((i) => thumbnail.frameInfo(i).delay)).toEqual([3, 4, 3]);
+    expect([0, 1, 2].map((i) => thumbnail.frameInfo(i).delay)).toEqual([3, 3, 4]);
     // After the first frame, the source only draws what changed: the thumbnail plays it drawn over the frames before.
     expect(playedFrames(thumbnail)).toEqual([null, 0, 1].map((block) => blocks(4, 2, block, 1)));
   });

@@ -155,8 +155,9 @@ function clearInvisible(pixels: Uint8Array, rgba: Uint8Array, transparentIndex: 
   return found;
 }
 
-// GIF delays are in hundredths of a second: rounded on the running total, so 30 fps plays 3, 4, 3 and keeps time.
+// GIF delays are in hundredths of a second: cut on the running total, so 30 fps plays 3, 3, 4 and keeps time. Never
+// late, each frame is due by the refresh of a 60 Hz screen it belongs to: rounded, one in three would miss it.
 function frameDelayMs(index: number, fps: number): number {
-  const at = (frame: number) => Math.round((frame * 100) / fps);
+  const at = (frame: number) => Math.floor((frame * 100) / fps);
   return (at(index + 1) - at(index)) * 10;
 }

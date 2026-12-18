@@ -5,10 +5,10 @@ import type { Rgba } from './png';
 //
 // Adapted from measureMotion in cinetic (MIT, https://github.com/Leonxlnx/cinetic, kit/scripts/frames.mjs): each
 // frame reduced to 160 pixels wide in grayscale, and its change from the frame before averaged on a grid of 8x8 cells.
-// Measured at 50 fps: slower, the first frame of a fast transition (140 ms in ease-out) holds most of its motion, and
-// passes for a pop.
+// Measured at 60 fps, a frame per refresh of a screen: slower, the first frame of a fast transition (140 ms in
+// ease-out) holds most of its motion, and passes for a pop.
 
-export const MOTION_FPS = 50;
+export const MOTION_FPS = 60;
 
 // A frame reduced to what the measure needs.
 export interface Sample {

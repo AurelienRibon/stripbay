@@ -19,7 +19,7 @@ describe('GIF encoding', () => {
     const frames = [0, 1, 2].map((x) => strip(8, 2, x)); // a red square moving one pixel per frame
     const gif = new GifReader(encodeGif({ width: 8, height: 2, count: 3, frame: (i) => at(frames, i).slice() }, 30));
     expect(gif.loopCount()).toBe(0);
-    expect([0, 1, 2].map((i) => gif.frameInfo(i).delay)).toEqual([3, 4, 3]);
+    expect([0, 1, 2].map((i) => gif.frameInfo(i).delay)).toEqual([3, 3, 4]);
     // After the first, each frame covers the box around what changed: the column the square left, the one it took.
     expect([1, 2].map((i) => [gif.frameInfo(i).x, gif.frameInfo(i).width, gif.frameInfo(i).height])).toEqual([
       [0, 3, 2],
@@ -73,6 +73,7 @@ describe('stripbay clip arguments', () => {
   test.each([
     [['clip', 'a', 'out.png'], 'stripbay clip writes an MP4 or a GIF: name it .mp4 or .gif, not "out.png"'],
     [['clip', 'a', 'b.gif', '--fps', '60'], 'Invalid --fps "60", expected a whole number from 1 to 50'],
+    [['clip', 'a', 'b.mp4', '--fps', '61'], 'Invalid --fps "61", expected a whole number from 1 to 60'],
     [['clip', 'a', 'b.gif', '--clip', '1,2,3'], 'Invalid --clip "1,2,3", expected x,y,width,height in CSS pixels'],
     [['clip', 'a', 'b.gif', '--clip', '0,0,9,9', '--selector', 'p'], 'Use either --selector or --clip, not both'],
     [['clip', 'a', 'b.gif', '--dark', '--schemes', 'both'], 'Use either --dark or --schemes, not both'],
@@ -251,7 +252,7 @@ describe.skipIf(!hasBrowser())('stripbay clip pops', () => {
       'a row that shows up in one frame',
       POP,
       [],
-      /^Pop at frame 26 \(0\.52 s\), center, \d+% of the area: look at frames 25-27\.$/,
+      /^Pop at frame 16 \(0\.53 s\), center, \d+% of the area: look at frames 15-17\.$/,
     ],
     [
       'the same in a GIF at 25 fps',
@@ -259,10 +260,10 @@ describe.skipIf(!hasBrowser())('stripbay clip pops', () => {
       ['--fps', '25'],
       /^Pop at frame 13 \(0\.52 s\), center, .*: look at frames 12-14\.$/,
     ],
-    ['a row that fades in, the rows below jumping', FADE_PUSH, [], /^Pop at frame 16 \(0\.32 s\), center, /],
-    ['a row that grows in ease-out', SMOOTH, [], /^No pop found, measured at 50 fps\.$/],
-    ['a row that slides in and stops dead', LINEAR, [], /^No pop found, measured at 50 fps\.$/],
-    ['a row added by a click at 300 ms of the clip', CLICK, ['--before', clickAt300], /^Pop at frame 15 \(0\.30 s\), /],
+    ['a row that fades in, the rows below jumping', FADE_PUSH, [], /^Pop at frame 10 \(0\.33 s\), center, /],
+    ['a row that grows in ease-out', SMOOTH, [], /^No pop found, measured at 60 fps\.$/],
+    ['a row that slides in and stops dead', LINEAR, [], /^No pop found, measured at 60 fps\.$/],
+    ['a row added by a click at 300 ms of the clip', CLICK, ['--before', clickAt300], /^Pop at frame 9 \(0\.30 s\), /],
   ])(
     'measures %s',
     async (_, page, options, line) => {

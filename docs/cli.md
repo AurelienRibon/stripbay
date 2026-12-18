@@ -52,13 +52,15 @@ to three frames, calm the frames before and after. Each with the frame that show
 where it sits and the frames to look at:
 
 ```
-Saved /tmp/list.mp4 (1200x800, 60 frames, 38 KB)
-Pop at frame 26 (0.52 s), center, 30% of the area: look at frames 25-27.
+Saved /tmp/list.mp4 (1200x800, 72 frames, 38 KB)
+Pop at frame 32 (0.53 s), center, 30% of the area: look at frames 31-33.
 ```
 
-It measures the first scheme at 50 fps, whatever `--fps`: slower, the first frame of a fast transition (140 ms in
-ease-out) holds most of its motion, and passes for a pop. Hence 50 fps by default for the clip too, the limit of a GIF: its
-delays are in hundredths of a second, and browsers slow any of 1 or less to 10. A pop is a frame to look at, not a verdict (a
+It measures the first scheme at 60 fps, a frame per refresh of a screen, whatever `--fps`: slower, the first frame of
+a fast transition (140 ms in ease-out) holds most of its motion, and passes for a pop. An `.mp4` is filmed at 60 fps
+too by default, and a `.gif` at 30, a frame every two refreshes: its delays are in hundredths of a second, and
+browsers slow any of 1 or less to 10, hence 50 fps at most. A `--fps` that divides 60 (30, 20, 15) plays evenly on a
+screen, and shares its frames with the measure. A pop is a frame to look at, not a verdict (a
 focus ring shows at once on purpose), and motion that stops dead is no pop. It needs calm frames around: a jump in the
 middle of a page-wide fade goes unseen. A change made by `--before` is in frame 0 already, where nothing shows a pop:
 make it later in the time of the clip, `document.body.animate([], 300).finished.then(() => button.click())` clicks at
