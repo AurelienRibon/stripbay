@@ -40,7 +40,7 @@ reports and pull requests.
 </p>
 
 - **[All your projects in one window][projects].** Each project is an app with its own list of tickets. The sidebar
-  lists your apps. A dot shows which one needs you.
+  lists your apps. Dots of different colors show the status of the tasks in each app.
 - **[From launch to merge][launch].** Type a task in the list of a project, pick an agent and click Start. The ticket
   moves to Doing, then to In review. Click Approve to merge it.
 - **[Claude rewrites your ticket][rewrite].** Type a task as you would say it, or dictate it. Claude turns it into a
