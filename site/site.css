@@ -436,17 +436,8 @@ video.shot,
   outline-offset: -1px;
 }
 
-/* A wide stop: its text on top, the app under it across the column. */
-.wide > :not(.say) {
-  grid-column: 1 / -1;
-}
-
-.wide .say {
-  position: static;
-}
-
-/* A film of the whole app, its sidebar included, a little under its size: its sidebar stays narrower than the rail.
-   The title bar of macOS, which the app has, makes that sidebar part of a window and not a second rail. */
+/* A film of the whole app, its sidebar included. The title bar of macOS, which the app has, makes that sidebar part
+   of a window and not a second rail. */
 .window {
   container-type: inline-size;
   position: relative;
@@ -838,7 +829,7 @@ footer {
   }
 
   /* Clipped on the side only: the shadow under the window still shows. */
-  .wide {
+  .stop:has(> .window) {
     overflow-x: clip;
   }
 }
