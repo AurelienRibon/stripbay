@@ -32,6 +32,100 @@
     <link rel="stylesheet" href="site.css" />
   </head>
   <body>
+    <!-- The icons of the rail: Lucide (lucide.dev, ISC), the set of the app. -->
+    <svg class="sprite" aria-hidden="true">
+      <symbol id="lightbulb" viewBox="0 0 24 24">
+        <path
+          d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"
+        />
+        <path d="M9 18h6" />
+        <path d="M10 22h4" />
+      </symbol>
+      <symbol id="map" viewBox="0 0 24 24">
+        <path
+          d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"
+        />
+        <path d="M15 5.764v15" />
+        <path d="M9 3.236v15" />
+      </symbol>
+      <symbol id="layers" viewBox="0 0 24 24">
+        <path
+          d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+        />
+        <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+        <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+      </symbol>
+      <symbol id="rocket" viewBox="0 0 24 24">
+        <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+        <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+        <path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+        <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+      </symbol>
+      <symbol id="wand-sparkles" viewBox="0 0 24 24">
+        <path
+          d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"
+        />
+        <path d="m14 7 3 3" />
+        <path d="M5 6v4" />
+        <path d="M19 14v4" />
+        <path d="M10 2v2" />
+        <path d="M7 8H3" />
+        <path d="M21 16h-4" />
+        <path d="M11 3H9" />
+      </symbol>
+      <symbol id="scroll-text" viewBox="0 0 24 24">
+        <path d="M15 12h-5" />
+        <path d="M15 8h-5" />
+        <path d="M19 17V5a2 2 0 0 0-2-2H4" />
+        <path
+          d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"
+        />
+      </symbol>
+      <symbol id="shield-alert" viewBox="0 0 24 24">
+        <path
+          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        />
+        <path d="M12 8v4" />
+        <path d="M12 16h.01" />
+      </symbol>
+      <symbol id="message-circle-question-mark" viewBox="0 0 24 24">
+        <path
+          d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"
+        />
+        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+        <path d="M12 17h.01" />
+      </symbol>
+      <symbol id="git-merge" viewBox="0 0 24 24">
+        <circle cx="18" cy="18" r="3" />
+        <circle cx="6" cy="6" r="3" />
+        <path d="M6 21V9a9 9 0 0 0 9 9" />
+      </symbol>
+      <symbol id="blocks" viewBox="0 0 24 24">
+        <path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" />
+        <rect x="14" y="2" width="8" height="8" rx="1" />
+      </symbol>
+      <symbol id="wrench" viewBox="0 0 24 24">
+        <path
+          d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"
+        />
+      </symbol>
+      <symbol id="workflow" viewBox="0 0 24 24">
+        <rect width="8" height="8" x="3" y="3" rx="2" />
+        <path d="M7 11v4a2 2 0 0 0 2 2h4" />
+        <rect width="8" height="8" x="13" y="13" rx="2" />
+      </symbol>
+      <symbol id="laptop" viewBox="0 0 24 24">
+        <path
+          d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"
+        />
+        <path d="M20.054 15.987H3.946" />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 15V3" />
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <path d="m7 10 5 5 5-5" />
+      </symbol>
+    </svg>
     <nav class="rail" aria-label="On this page">
       <a class="brand" href="#top">
         <img src="favicon.svg" alt="" width="28" height="28" />
@@ -39,20 +133,66 @@
       </a>
       <div class="stops">
         <span class="tab" aria-hidden="true"></span>
-        <a href="#why">Why</a>
-        <p class="group">A tour</p>
-        <a href="#projects">All your projects</a>
-        <a href="#launch">From launch to merge</a>
-        <a href="#rewrite">Ticket rewrite</a>
-        <a href="#journal">The journal</a>
-        <a href="#requests">Risky commands</a>
-        <a href="#questions">Questions</a>
-        <a href="#review">Review and merge</a>
-        <a href="#also">Also in Stripbay</a>
-        <p class="group">Under the hood</p>
-        <a href="#how">How it works</a>
-        <a href="#mac">On your Mac</a>
-        <a href="#start">Get started</a>
+        <a href="#why">
+          <svg class="icon" aria-hidden="true"><use href="#lightbulb" /></svg>
+          <span>Why</span>
+        </a>
+        <div class="chapter">
+          <p class="group">
+            <svg class="icon" aria-hidden="true"><use href="#map" /></svg>
+            <span>A tour</span>
+          </p>
+          <a href="#projects">
+            <svg class="icon" aria-hidden="true"><use href="#layers" /></svg>
+            <span>All your projects</span>
+          </a>
+          <a href="#launch">
+            <svg class="icon" aria-hidden="true"><use href="#rocket" /></svg>
+            <span>From launch to merge</span>
+          </a>
+          <a href="#rewrite">
+            <svg class="icon" aria-hidden="true"><use href="#wand-sparkles" /></svg>
+            <span>Ticket rewrite</span>
+          </a>
+          <a href="#journal">
+            <svg class="icon" aria-hidden="true"><use href="#scroll-text" /></svg>
+            <span>The journal</span>
+          </a>
+          <a href="#requests">
+            <svg class="icon" aria-hidden="true"><use href="#shield-alert" /></svg>
+            <span>Risky commands</span>
+          </a>
+          <a href="#questions">
+            <svg class="icon" aria-hidden="true"><use href="#message-circle-question-mark" /></svg>
+            <span>Questions</span>
+          </a>
+          <a href="#review">
+            <svg class="icon" aria-hidden="true"><use href="#git-merge" /></svg>
+            <span>Review and merge</span>
+          </a>
+          <a href="#also">
+            <svg class="icon" aria-hidden="true"><use href="#blocks" /></svg>
+            <span>Also in Stripbay</span>
+          </a>
+        </div>
+        <div class="chapter">
+          <p class="group">
+            <svg class="icon" aria-hidden="true"><use href="#wrench" /></svg>
+            <span>Under the hood</span>
+          </p>
+          <a href="#how">
+            <svg class="icon" aria-hidden="true"><use href="#workflow" /></svg>
+            <span>How it works</span>
+          </a>
+          <a href="#mac">
+            <svg class="icon" aria-hidden="true"><use href="#laptop" /></svg>
+            <span>On your Mac</span>
+          </a>
+          <a href="#start">
+            <svg class="icon" aria-hidden="true"><use href="#download" /></svg>
+            <span>Get started</span>
+          </a>
+        </div>
       </div>
       <div class="rail-foot">
         <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest">Download for Mac</a>

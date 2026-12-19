@@ -208,6 +208,26 @@ video {
   color: var(--on-chrome);
 }
 
+/* The icons of the rail, drawn as the app draws its own: a stroke of the color of their text. Their sprite shows
+   nothing by itself. */
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -229,6 +249,9 @@ video {
 
 .stops a {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 7px 12px;
   border-radius: 9px;
   color: var(--on-chrome-2);
