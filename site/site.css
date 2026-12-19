@@ -51,7 +51,7 @@
   --green-strip: oklch(0.8 0.16 159);
   --claude-strip: oklch(0.72 0.15 41);
 
-  --rail: 244px;
+  --rail: 260px;
   --notch: 12px;
   --gutter: clamp(20px, 4vw, 56px);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -196,6 +196,7 @@ video {
 
 /* The rail: the sidebar of the app, as the outline of the page. */
 .rail {
+  --on-chrome-1: oklch(0.9 0.024 219);
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 2;
@@ -208,11 +209,32 @@ video {
   color: var(--on-chrome);
 }
 
+/* The icons of the rail, drawn as the app draws its own: a stroke of the color of their text. Their sprite shows
+   nothing by itself. */
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Its mark stands over the line of the stations. */
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 8px;
+  padding: 0 9px;
   color: var(--on-chrome);
   font-size: 1.125rem;
   font-weight: 780;
@@ -220,58 +242,188 @@ video {
   text-decoration: none;
 }
 
+/* The outline: a line with a station per stop. The line fills with the yellow of the mark as the page is read (site.js),
+   the stations passed take it, and the one of the stop the page is on lights up. Each chapter is a title on the line,
+   with how many of its stops the page reached. */
 .stops {
+  --station: 26px;
+  --label-x: calc(10px + var(--station) + 11px); /* where a label starts in its stop */
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
+/* The strip of the stop the page is on, in the color of the page, as in the sidebar of the app: it unrolls out of the
+   rail and over the page, overshoots and settles, while the one it leaves rolls back in. */
 .stops a {
+  /* An unrolled strip: the stop, the rail beside it and the notch over the page. */
+  --strip-width: calc(100cqw + 36px + var(--notch));
+  --strip-motion: 220ms cubic-bezier(0.55, 0, 0.8, 0.4);
+  container-type: inline-size;
   position: relative;
-  padding: 7px 12px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 10px;
   border-radius: 9px;
-  color: var(--on-chrome-2);
+  color: var(--on-chrome-1);
   font-size: 0.9375rem;
-  font-weight: 560;
+  font-weight: 520;
   text-decoration: none;
-  transition: color 200ms;
+  transition:
+    color 150ms,
+    background-color 150ms var(--ease-out);
 }
 
-.stops a:hover {
+.stops a:not([aria-current]):hover {
+  background: color-mix(in oklab, var(--on-chrome) 8%, transparent);
   color: var(--on-chrome);
 }
 
 .stops a[aria-current] {
-  color: var(--ink);
+  --strip-motion: 520ms
+    linear(0, 0.35 10%, 0.64 20%, 0.84 30%, 0.96 40%, 1.025 50%, 1.04 58%, 1.032 68%, 1.01 80%, 0.998 90%, 1);
 }
 
-.stops .group {
-  margin: 18px 0 4px;
-  padding: 0 12px;
-  color: var(--on-chrome-2);
-  font-size: 0.8125rem;
-}
-
-/* The stop the page is on: one tab of the color of the page, which glides from stop to stop and reaches over it. */
-.tab {
+.stops a::before {
+  content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  right: calc(-16px - var(--notch));
-  height: var(--tab-height, 0);
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: 0;
   border-radius: 9px;
   background: var(--canvas);
   box-shadow: 0 1px 3px rgb(0 43 54 / 0.25);
-  transform: translateY(var(--tab-top, 0));
+  opacity: 0;
   transition:
-    transform 320ms var(--ease-out),
-    height 320ms var(--ease-out),
-    opacity 200ms;
+    width var(--strip-motion),
+    opacity 60ms linear 160ms;
 }
 
-.tab:not(.on) {
-  opacity: 0;
+.stops a[aria-current]::before {
+  width: var(--strip-width);
+  opacity: 1;
+  transition:
+    width var(--strip-motion),
+    opacity 60ms linear;
+}
+
+/* The label: the ink of the page over the strip, its own color past it. Its ground is twice as wide as a strip, half
+   ink, and slides by the width of a strip as the strip unrolls, with the same motion: the edge between its halves
+   stays on the edge of the strip, frame after frame. */
+.stops a span {
+  background: linear-gradient(to right, var(--ink) 50%, currentColor 50%) no-repeat;
+  background-position-x: calc(-1 * var(--strip-width) - var(--label-x));
+  background-size: calc(2 * var(--strip-width)) 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transition: background-position-x var(--strip-motion);
+}
+
+.stops a[aria-current] span {
+  background-position-x: calc(-1 * var(--label-x));
+}
+
+/* Forced colors draw no ground behind a text: the label takes its own color back. */
+@media (forced-colors: active) {
+  .stops a span {
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+.stops a .icon {
+  width: var(--station);
+  height: var(--station);
+  padding: 5.5px;
+  border: 1.5px solid var(--chrome-line);
+  border-radius: 50%;
+  background: var(--chrome);
+  color: var(--on-chrome-2);
+  transition:
+    background-color 240ms,
+    border-color 240ms,
+    color 240ms;
+}
+
+.stops a:not(.passed, [aria-current]):hover .icon {
+  border-color: var(--on-chrome-2);
+  color: var(--on-chrome);
+}
+
+.stops a.passed .icon {
+  border-color: var(--brand);
+  color: var(--on-chrome);
+}
+
+.stops a[aria-current] .icon {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+  animation: beacon 2400ms ease-out 300ms infinite;
+}
+
+@keyframes beacon {
+  0% {
+    box-shadow: 0 0 0 0 rgb(253 213 0 / 0.5);
+  }
+  60%,
+  100% {
+    box-shadow: 0 0 0 7px rgb(253 213 0 / 0);
+  }
+}
+
+/* The line, from the first station to the last (site.js measures them), and its part read, which glides after the
+   scroll. The stations lie over it. */
+.stops::before,
+.stops::after {
+  content: '';
+  position: absolute;
+  top: var(--line-top, 0);
+  left: calc(10px + var(--station) / 2 - 1px);
+  width: 2px;
+  height: var(--line-length, 0);
+  border-radius: 1px;
+}
+
+.stops::before {
+  background: var(--chrome-line);
+}
+
+.stops::after {
+  background: var(--brand);
+  transform: scaleY(var(--line-read, 0));
+  transform-origin: top;
+  transition: transform 250ms var(--ease-out);
+}
+
+.stops .group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 20px 0 4px;
+  padding: 0 4px 0 var(--label-x);
+  color: var(--on-chrome);
+  font-size: 0.9375rem;
+  font-weight: 740;
+  letter-spacing: -0.01em;
+}
+
+.stops .group::after {
+  content: attr(data-read);
+  margin-left: auto;
+  color: var(--on-chrome-2);
+  font-size: 0.75rem;
+  font-weight: 520;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.5;
+  transition: opacity 300ms;
+}
+
+.stops .group[data-started]::after {
+  opacity: 1;
 }
 
 .rail-foot {
@@ -289,6 +441,28 @@ video {
 
 .quiet:hover {
   color: var(--on-chrome);
+}
+
+/* On a short window the outline closes up, and on a shorter one the rail leaves out its foot: the page offers the
+   download in its first screen and in its last. */
+@media (min-width: 901px) and (max-height: 740px) {
+  .rail {
+    gap: 18px;
+  }
+
+  .stops a {
+    padding-block: 2px;
+  }
+
+  .stops .group {
+    margin-top: 12px;
+  }
+}
+
+@media (min-width: 901px) and (max-height: 640px) {
+  .rail-foot {
+    display: none;
+  }
 }
 
 main {
@@ -839,9 +1013,16 @@ footer {
     scroll-behavior: auto;
   }
 
-  .tab,
-  .button {
+  .button,
+  .stops a,
+  .stops a::before,
+  .stops a .icon,
+  .stops::after {
     transition: none;
+  }
+
+  .stops a[aria-current] .icon {
+    animation: none;
   }
 
   .hero h1 .many::before {

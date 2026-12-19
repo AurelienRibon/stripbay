@@ -7,7 +7,7 @@ the download. Its words come from the README. One hand-written page, no build st
 site/
 ├── index.html      the page
 ├── site.css        the look of the app: its sidebar as the outline of the page, its fonts, its colors
-├── site.js         the stop of the outline the page is on, the films that play in view
+├── site.js         the stop of the outline the page is on and how far it is read, the films that play in view
 ├── card.html       the image a shared link shows, captured to docs/images/card.png
 ├── favicon.svg     the mark
 ├── fonts/          the two fonts of the app
@@ -25,6 +25,11 @@ site/
 - The film of the hero (`hero.mp4`) loops with no seam: its last frame is its first. Its tickets move by themselves
   and come back where they were, the bug typed in its bar ends in Closed as the film opens on it, and it lasts
   28.8 s, a whole number of each pulse on screen. The page keeps the still `tickets-list.png` for the card only.
+
+The outline in the rail is a line with a station per stop, in the order of the page. The line fills as the page is
+read, and the strip of the stop the page is on unrolls over the page as in the sidebar of the app. A new stop is a link
+in `.stops`, under the title of its chapter, with its icon: a Lucide icon (the set of the app), its paths copied from
+lucide.dev into a `<symbol>` of the sprite at the top of `index.html`, named after it.
 
 To look at it locally, serve `site/` with any static server:
 
