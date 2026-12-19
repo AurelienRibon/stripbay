@@ -158,6 +158,9 @@ export const PAGE_CLOCK = `(() => {
       return stopped ?? timelineTime.get.call(this);
     },
   });
+  // Chrome takes a time within a microsecond of the end of an animation for its end: one paused there is over, gone
+  // from the animations of the page, and its finished promise never settles. A frame that lands there finishes it.
+  const AT_END_MS = 0.001;
   const setAnimations = () => {
     for (const animation of document.getAnimations()) {
       if (stopped !== null) take(animation, false);
@@ -165,7 +168,7 @@ export const PAGE_CLOCK = `(() => {
       if (start === undefined) continue;
       const end = animation.effect.getComputedTiming().endTime;
       if (end === Infinity) animation.currentTime = now() - origin;
-      else if (now() - start < end) animation.currentTime = now() - start;
+      else if (now() - start < end - AT_END_MS) animation.currentTime = now() - start;
       else {
         started.delete(animation);
         animation.finish();

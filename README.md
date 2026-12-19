@@ -39,6 +39,8 @@ reports and pull requests.
   <img src="docs/images/request.png" width="600" alt="The timeline of a ticket: a problem, a step forward, a comment of the owner, then on a yellow ground the request of the agent to run three commands, each one explained, with its risk and the Refuse and Allow buttons.">
 </p>
 
+- **[All your projects in one window][projects].** Each project is an app with its own list of tickets. The sidebar
+  lists your apps. Dots of different colors show the status of the tasks in each app.
 - **[From launch to merge][launch].** Type a task in the list of a project, pick an agent and click Start. The ticket
   moves to Doing, then to In review. Click Approve to merge it.
 - **[Claude rewrites your ticket][rewrite].** Type a task as you would say it, or dictate it. Claude turns it into a
@@ -133,3 +135,4 @@ Stripbay is an independent project, not affiliated with Anthropic. Claude and Cl
 [review]: https://aurelienribon.github.io/stripbay/#review
 [launch]: https://aurelienribon.github.io/stripbay/#launch
 [rewrite]: https://aurelienribon.github.io/stripbay/#rewrite
+[projects]: https://aurelienribon.github.io/stripbay/#projects

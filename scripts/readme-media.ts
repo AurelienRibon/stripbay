@@ -20,6 +20,16 @@ import {
   TYPED as HERO_TYPED,
 } from './readme/hero';
 import { LIFE, TYPED } from './readme/life';
+import {
+  CHECKOUT,
+  CHECKOUT_ASKS,
+  CHECKOUT_BACK_AT_WORK,
+  CRAFTLY,
+  LUCK,
+  OPENS_ON,
+  STATS,
+  STATS_HANDED_OVER,
+} from './readme/projects';
 import { DICTATED, REWRITE } from './readme/rewrite';
 import {
   arrange,
@@ -45,6 +55,7 @@ import {
   type Point,
   type Rect,
   type Studio,
+  type Target,
 } from './readme/studio';
 
 // The images of README.md and of the site, and the films of the site, captured from the demo into docs/images:
@@ -66,6 +77,9 @@ const REVIEW_WIDTH = 1340; // of the window on a ticket in review: its two scree
 const ANSWER_HEIGHT = 700; // the header of the ticket, its question, and room for the answer and what follows it
 const LIFE_VIEW = { width: 1080, height: 640 }; // the list moves in the frame, with room under it and under the chat
 const HERO_VIEW = { width: 1440, height: 968 }; // the window of tickets-list.png, down to Closed and the row under it
+// The whole window, sidebar and all, which the site shows about 840 px wide: the sidebar fits it to its foot, and the
+// list of STORM ends between two rows.
+const PROJECTS_VIEW = { width: 960, height: 620 };
 // A whole number of each pulse on screen: 1.8 s (the dot of an agent), 1.6 and 3.2 s (a raised hand), 2.4 s (the dot
 // of an app). The clock of the film starts them all with it (film/clock.ts): they end it as they start it.
 const HERO_MS = 28_800;
@@ -81,15 +95,30 @@ const TYPED_KEY_MS = 36; // a line typed in a hurry
 const DICTATED_KEY_MS = 12; // a dictation written down: a few lines in less than 5 s
 const BAR = '.quick-add textarea';
 const OVER_THE_BAR = { x: LIFE_VIEW.width - 380, y: 36 }; // on the line of the name of the app, over nothing
+const BY_THE_NAME = { x: PROJECTS_VIEW.width - 400, y: 40 }; // the same, in the window of the sidebar film
 const TICKET_TITLE = '#ticket-header h1';
 const TICKET_DESCRIPTION = '.description .prose';
 const CARD = { width: 1200, height: 630 }; // what the sites that show a shared link expect
+// The markers of an app in the sidebar (web/src/components/AppSidebar.vue): work to review, a ticket that needs you.
+const TO_REVIEW = '.marker.finished';
+const NEEDS_YOU = '.marker:not(.doing, .finished, .waiting)';
 // The browser underlines in red the words its dictionary lacks: not in a film.
 const NO_SPELLCHECK = `for (const field of document.querySelectorAll('textarea')) field.spellcheck = false`;
+// What the film of the sidebar leaves out: the usage of Claude, whose orange ring would compete with the dot of an app
+// that needs you, and what crowds the top of a list or floats over it: the pins, the type filters, the chat button.
+// The bar keeps some of the room the filters left under it. The sidebar keeps the width it has in a wider window,
+// where the name of an app has room beside its markers.
+const UNCROWDED_CSS = [
+  ':root { --sidebar-width: 244px !important }',
+  '.sidebar .usage, .shelf, .filters, .dock { display: none !important }',
+  '.quick-add { margin-bottom: var(--s4) !important }',
+].join('\n');
+const UNCROWDED = `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style>${UNCROWDED_CSS}</style>`)})`;
 
 // Stills first: they show the demo as it is seeded. Then the films, which change it. The card comes after the
-// tickets: it shows their list.
-const MEDIA = { tickets, card, request, timeline, review, life, answer, rewrite, hero };
+// tickets: it shows their list. The film of the sidebar comes first of the films, which each change one app: it shows
+// them all, as seeded.
+const MEDIA = { tickets, card, request, timeline, review, projects, life, answer, rewrite, hero };
 
 const names = Bun.argv.slice(2);
 const unknown = names.filter((name) => !(name in MEDIA));
@@ -164,6 +193,22 @@ async function review(demo: string): Promise<void> {
       width: right(side) - banner.x,
       height: bottom(banner),
     });
+  });
+}
+
+// Many apps in one window: the sidebar lists them, each with markers for what waits in it. An agent hands its work over
+// in one app, and an agent asks a question in another: the owner goes to each from the sidebar. The whole window is
+// filmed. Craftly is left as the film found it, for the film of the rewrite.
+async function projects(demo: string): Promise<void> {
+  await inFilmStudio(demo, PROJECTS_VIEW, FILM_SCALE, async (studio) => {
+    await keepTime(studio);
+    await visit(studio, `/a/${OPENS_ON}`);
+    await arrange(studio, UNCROWDED);
+    const luck = openCast(demoHome(), LUCK);
+    const craftly = openCast(demoHome(), CRAFTLY);
+    const scene = () => switchingApps(studio, luck, craftly);
+    await film(studio, file('projects'), { x: 0, y: 0, ...PROJECTS_VIEW }, scene);
+    craftly.move([CHECKOUT_BACK_AT_WORK]);
   });
 }
 
@@ -246,6 +291,26 @@ async function hero(demo: string): Promise<void> {
   });
 }
 
+// A still moment on STORM, then a marker comes on Luck in the sidebar: work to review. Luck is marked, a moment to see
+// why, and opened by the pointer, which comes from below the window: Approve, and the marker leaves. Meanwhile a marker
+// comes on Craftly: a ticket needs you. Marked, opened. Between its clicks, the pointer waits over nothing, on the line
+// of the name of the app, away from the sidebar and from the list, which move.
+async function switchingApps(studio: Studio, luck: Cast, craftly: Cast): Promise<void> {
+  await pass(studio, 1500);
+  luck.move([STATS_HANDED_OVER]);
+  await openWhenMarked(studio, LUCK, TO_REVIEW);
+  await waitFor(studio, rowIn('review', STATS));
+  await pass(studio, 1000);
+  await click(studio, approveButton(STATS));
+  await glide(studio, BY_THE_NAME);
+  await waitForGone(studio, appRow(LUCK, TO_REVIEW));
+  await pass(studio, 1400);
+  craftly.move([CHECKOUT_ASKS]);
+  await openWhenMarked(studio, CRAFTLY, NEEDS_YOU);
+  await waitFor(studio, rowIn('blocked', CHECKOUT));
+  await pass(studio, 2000);
+}
+
 // Each state of the ticket stays long enough to be read. The pointer waits aside, over no row, while the ticket moves.
 async function liveTicket(studio: Studio, stage: Stage): Promise<void> {
   const aside = { x: LIFE_VIEW.width - 320, y: LIFE_VIEW.height - 150 };
@@ -265,7 +330,7 @@ async function liveTicket(studio: Studio, stage: Stage): Promise<void> {
   stage.handOver(id);
   await waitFor(studio, rowIn('review', id));
   await pass(studio, 1300);
-  await click(studio, { css: `section[data-group="review"] .row:has(a[href="/t/${id}"]) button`, text: 'Approve' });
+  await click(studio, approveButton(id));
   await glide(studio, aside);
   await waitFor(studio, rowIn('merging', id));
   await pass(studio, 1200);
@@ -338,6 +403,16 @@ async function busyList(studio: Studio, stage: Stage, cast: Cast, before: string
   await at(HERO_MS);
 }
 
+// Once the marker shows on the row of the app in the sidebar, the row is marked, held a moment for the marker to be
+// seen, and clicked. The pointer leaves it at once, and with it the tooltip of the name of the app.
+async function openWhenMarked(studio: Studio, app: string, marker: string): Promise<void> {
+  await waitFor(studio, appRow(app, marker));
+  await circle(studio, appRow(app));
+  await pass(studio, 1000);
+  await click(studio, appRow(app));
+  await glide(studio, BY_THE_NAME);
+}
+
 // A click in the bar, and the pointer out of the way of the text, above the bar, which grows down.
 async function typeInBar(studio: Studio, text: string, msPerKey: number): Promise<void> {
   await click(studio, BAR);
@@ -378,6 +453,16 @@ async function underHeader(studio: Studio, target: string): Promise<number> {
 async function overTheCrumbs(studio: Studio): Promise<Point> {
   const crumbs = await boxOf(studio, '#ticket-header .crumbs');
   return { x: LIFE_VIEW.width - 300, y: crumbs.y + crumbs.height / 2 };
+}
+
+// The row of the app in the sidebar, or a marker on it.
+function appRow(app: string, marker = ''): string {
+  return `.sidebar a[href="/a/${app}"] ${marker}`.trimEnd();
+}
+
+// Approve, on the row of the ticket in review.
+function approveButton(ticketId: string): Target {
+  return { css: `section[data-group="review"] .row:has(a[href="/t/${ticketId}"]) button`, text: 'Approve' };
 }
 
 // The page of an app, or of a ticket, without the sidebar.
