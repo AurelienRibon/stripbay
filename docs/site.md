@@ -43,7 +43,8 @@ The page is complete as it loads, and stays still with reduced motion. Otherwise
 `waiting` until they come into view (`seen`), and they move then: the strip under a capture slides out from under it
 (with the scroll, where the browser ties an animation to it), in Why the terminal scrolls while the journal beside it
 fills, and the boxes drawn over a still (`svg.traces`, in the coordinates of the image) trace themselves one after the
-other.
+other. Then they loop (`looping`), every 8 s: held, wiped along their path, a rest on the bare capture, drawn again. A
+box that comes back reads as a mark over the capture, not a part of it.
 
 To look at it locally, serve `site/` with any static server:
 

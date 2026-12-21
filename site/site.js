@@ -140,7 +140,8 @@ function watchDetails() {
   for (const trace of document.querySelectorAll('.traces')) watchTrace(trace);
 }
 
-// The two details can be a screen apart. Start the second stroke only after both are visible or were seen.
+// The two details can be a screen apart. Start the second stroke only after both are visible or were seen. Once it is
+// drawn, the two loop (site.css), taking over where the strokes rest.
 function watchTrace(trace) {
   const picture = trace.previousElementSibling;
   const boxes = [...trace.querySelectorAll('rect')];
@@ -161,6 +162,7 @@ function watchTrace(trace) {
       }
       if (seen.has(boxes[1])) {
         trace.style.setProperty('--wait', Math.max(0, firstDrawn + 1000 - now) + 'ms');
+        boxes[1].addEventListener('animationend', () => trace.classList.replace('waiting', 'looping'), { once: true });
         boxes[1].classList.add('draw');
         observer.disconnect();
       }

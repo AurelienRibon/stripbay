@@ -1378,6 +1378,14 @@ footer {
       trace-detail 490ms var(--journey) forwards,
       soften 320ms ease var(--wait) forwards;
   }
+  /* Once drawn, the strokes are drawn again every few seconds, so that they read as marks over the capture. The loop
+     takes over at the moment of its turn where the strokes rest as the first drawing leaves them. */
+  .traces.looping rect {
+    animation: trace-first 8s -1490ms infinite;
+  }
+  .traces.looping rect:last-child {
+    animation-name: trace-last;
+  }
   /* The strip under a capture slides out from under it as the capture comes into view, with the scroll where the
      browser ties an animation to it. */
   :is(.frame.waiting, .journal.waiting ol)::before {
@@ -1455,6 +1463,63 @@ footer {
 @keyframes soften {
   to {
     opacity: 0.38;
+  }
+}
+/* A turn of 8 s of the two strokes: drawn one after the other as the first time, the first softened, held, then wiped
+   along their own path in the way they were drawn, and a rest on the bare capture. */
+@keyframes trace-first {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0.9;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  6.125%,
+  12.5% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+    animation-timing-function: ease;
+  }
+  16.5%,
+  70% {
+    stroke-dashoffset: 0;
+    opacity: 0.38;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  77.5% {
+    stroke-dashoffset: -1;
+    opacity: 0.38;
+    animation-timing-function: steps(1, start);
+  }
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+@keyframes trace-last {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+    animation-timing-function: steps(1, end);
+  }
+  12.5% {
+    stroke-dashoffset: 1;
+    opacity: 0.9;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  18.625%,
+  73.75% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  81.25% {
+    stroke-dashoffset: -1;
+    opacity: 0.9;
+    animation-timing-function: steps(1, start);
+  }
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
   }
 }
 @keyframes journal-line {
