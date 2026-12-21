@@ -83,9 +83,11 @@ h1.title:hover {
 }
 
 /* As wide as its words: the title of a list row flies into it as a page transition (pageTransition.ts), and back.
-   From one ticket to another it goes with the page: two titles morphed into each other read as both at once. */
+   From one ticket to another it goes with the page: two titles morphed into each other read as both at once.
+   Never wider than the title, for a word longer than its line to wrap. */
 .text {
   display: inline-block;
+  max-width: 100%;
 }
 
 .editing {

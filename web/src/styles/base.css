@@ -23,6 +23,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  /* A word longer than its line (a path, a link, an id) breaks rather than pushing the page sideways. */
+  overflow-wrap: break-word;
   caret-color: var(--accent);
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
