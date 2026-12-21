@@ -30,6 +30,8 @@ interface DemoAgent {
 
 const ASIDE_MS = 2500;
 const CONCLUSION_MS = 3500;
+// A title that tells something done outside the code, as a model would report it.
+const SIDE_EFFECT = /deploy|restart|release|publish|sent|migrat/i;
 const REWRITE_MS = 1800;
 const ASIDE_ANSWER = `No agent runs in the demo, so nobody read the conversation: this answer is canned.
 
@@ -151,7 +153,7 @@ async function aside(): Promise<void> {
 }
 
 // The conclusion of a closed ticket, after the moment a model takes to read it: made of the ticket as Stripbay
-// gives it on stdin, the titles its agent journaled for what was done, the newest first.
+// gives it on stdin, the titles its agent journaled that tell a deploy, a restart or a release, the newest first.
 async function conclusion(): Promise<void> {
   const ticket = ticketText(await Bun.stdin.text());
   await Bun.sleep(CONCLUSION_MS);
@@ -159,9 +161,11 @@ async function conclusion(): Promise<void> {
     [...ticket.matchAll(new RegExp(`^### (e\\d+) \\S+ \\S+ ${kind} \\(agent\\) (.+)$`, 'gm'))].map(
       ([, ref, title]) => `${title} ${ref}`,
     );
-  const done = [...titles('summary').reverse(), ...titles('solution'), ...titles('progress')].slice(0, 4);
+  const effects = [...titles('summary').reverse(), ...titles('solution'), ...titles('progress')]
+    .filter((title) => SIDE_EFFECT.test(title))
+    .slice(0, 3);
   const structured_output = {
-    done: done.length ? done : ['Closed with nothing journaled by its agent'],
+    effects,
     left: ['No model runs in the demo: this conclusion is made of the titles of the timeline'],
   };
   console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, structured_output }));

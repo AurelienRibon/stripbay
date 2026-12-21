@@ -57,9 +57,8 @@ function concludeInBackground(ctx: ServerContext, concluder: Concluder, due: Con
   Promise.resolve()
     .then(() => concluder(brief))
     .then((written) => {
-      const content = written && tidyConclusion(written);
-      if (!content) throw new StripbayError('failed', 'The model wrote no conclusion');
-      saveConclusion(ctx.store, ticketId, basis, { content }, nowIso());
+      if (!written) throw new StripbayError('failed', 'The model wrote no conclusion');
+      saveConclusion(ctx.store, ticketId, basis, { content: tidyConclusion(written) }, nowIso());
       note('action', `Wrote the conclusion of ${ticketId} with a model`);
     })
     .catch((error: unknown) => {
