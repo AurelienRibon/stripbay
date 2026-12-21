@@ -5,6 +5,8 @@ A version goes out from the owner's Mac: the Developer ID certificate and the Ed
 
 1. In a pull request, bump `version` in `package.json` (the app takes its version there) and write its notes under
    `## 0.2.0` in `CHANGELOG.md`: the main changes, in words for the people who use Stripbay.
+   A patch version (0.2.1) lists its own changes, then repeats the notes of its minor under `### From 0.2.0`: the
+   update window shows only the notes of the version it installs.
 2. Once it is merged, from a checkout at `origin/main`, see what would go out: `bun scripts/release.ts 0.2.0 --dry-run`.
 3. Publish it: `bun scripts/release.ts 0.2.0 --notarize <profile>`. The keychain asks once to let `generate_appcast`
    use the key.
