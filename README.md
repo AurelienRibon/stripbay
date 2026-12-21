@@ -40,7 +40,7 @@ It needs macOS 13.3 or later on Apple Silicon, with [Claude Code](https://claude
 
 ## Built for agents first
 
-Stripbay was designed for agents before its window. What you do in the app, an agent does with the
+Stripbay was designed for agents first. What you do in the app, an agent does with the
 [`stripbay` command](docs/cli.md).
 
 - **They already know how.** Stripbay installs its skill for all your Claude Code sessions.
