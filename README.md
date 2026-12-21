@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  Stripbay is a free, open source Mac app. Each task is a ticket. The ticket shows what its agent did, what it
-  produced and what it needs from you.
+  A free, open-source Mac app. Each Claude session is <b>a ticket</b>, and only <b>the important bits</b> are
+  fighting for your attention.
 </p>
 
 <p align="center">
@@ -25,76 +25,52 @@
   <img src="docs/images/tickets.png" alt="The page of an app in Stripbay: its tickets by status. Three are ready for review with their Approve button, one waits for an answer, and four have an agent at work: one asks to run a command, one stopped on an error.">
 </picture>
 
-## Why
-
-Each Claude Code session runs in a terminal tab. Some agents **wait days** for your answer. To see what an agent did,
-you **scroll back** through its output.
-
-Stripbay gives each task a **ticket**. On the ticket, you read the agent's **short journal** and open its screenshots,
-reports and pull requests.
-
-## A tour
-
 <p align="center">
-  <img src="docs/images/request.png" width="600" alt="The timeline of a ticket: a problem, a step forward, a comment of the owner, then on a yellow ground the request of the agent to run three commands, each one explained, with its risk and the Refuse and Allow buttons.">
+  <b><a href="https://aurelienribon.github.io/stripbay/">See it at work on the website</a></b>
 </p>
-
-- **[All your projects in one window][projects].** Each project is an app with its own list of tickets. The sidebar
-  lists your apps. Dots of different colors show the status of the tasks in each app.
-- **[From launch to merge][launch].** Type a task in the list of a project, pick an agent and click Start. The ticket
-  moves to Doing, then to In review. Click Approve to merge it.
-- **[Claude rewrites your ticket][rewrite].** Type a task as you would say it, or dictate it. Claude turns it into a
-  short title, with the details in a clean description. You save the time of writing titles and formatting
-  descriptions.
-- **[A journal on each ticket][journal].** As it works, the agent writes short entries on its ticket. It attaches its
-  screenshots and reports to them.
-- **[Allow or refuse risky commands][requests].** Claude Code's auto mode blocks the commands it finds risky. Stripbay
-  shows each one on its ticket. It explains what the command does and what it risks.
-- **[Answer an agent's question][questions].** When an agent needs a decision, it asks on its ticket and waits. You can
-  answer days later.
-- **[Review and merge][review].** When the work is done, the agent writes a summary. Approve merges the pull requests
-  once the CI passes.
-
-The [website][site] shows each of them in images.
 
 ## Get started
 
-1. **Download** the disk image of the [latest release](https://github.com/AurelienRibon/stripbay/releases/latest)
-   (macOS 13.3 or later, Apple Silicon) and drag Stripbay to Applications. It asks before it updates itself.
-2. **Open it.** The welcome page checks your Mac and gives the command for anything missing: git, a recent Claude Code
-   and the [GitHub CLI](https://cli.github.com). Log in to Claude Code and the GitHub CLI.
-3. **Create an app** for each project, and give it the folder of its code.
-4. **Add a ticket**, pick an agent and click Start.
+1. **Download** the [latest release](https://github.com/AurelienRibon/stripbay/releases/latest).
+2. **Install it**: open the disk image and drag Stripbay to Applications.
+3. **Create an app** for your project. That's it: type a ticket and click Start, or ask Claude to add tickets for you.
 
-You can also work from a terminal. Stripbay installs its skill for all your Claude Code sessions. In the folder of your
-app, tell Claude: `Use the stripbay skill: take the next ticket.` That session writes its journal and asks its questions
-on its ticket. Its blocked commands show in its terminal only.
+It needs macOS 13.3 or later on Apple Silicon, with [Claude Code](https://claude.com/product/claude-code) and the
+[GitHub CLI](https://cli.github.com). Stripbay checks them when it opens, and gives the command for anything missing.
 
-To run it from the sources instead, see [Development](docs/development.md).
+## Built for agents first
+
+Stripbay was designed for agents first. What you do in the app, an agent does with the
+[`stripbay` command](docs/cli.md).
+
+- **They already know how.** Stripbay installs its skill for all your Claude Code sessions.
+- **It costs few tokens.** The skill is short, and the commands print plain text.
+- **They add tickets**, and launch other agents on them.
+- **They work together.** An agent can wake the agent of another ticket and ask it for something.
+
+Two things stay yours: approving the work, and allowing a command that auto mode blocked.
 
 ## What it does on your Mac
 
 Stripbay runs agents on your code. The tables list what it touches.
 
-| Where                       | What                                                                                                           |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `~/.stripbay`               | The database, the attached files, a backup a day, your settings                                                |
-| `~/.claude/skills/stripbay` | The skill agents read to work with Stripbay                                                                    |
-| `~/.local/bin/stripbay`     | A link to the command                                                                                          |
-| Your repositories           | One worktree per ticket in `.claude/worktrees/`, on a branch of its own                                        |
-| Claude Code                 | Agents started in the background, in auto mode. They keep running when you quit Stripbay                       |
-| GitHub, with your `gh`      | Branches pushed, pull requests opened, reviews answered by the agents, squash-merged when you approve          |
-| After a merge               | The worktree and its branches removed, your checkout fast-forwarded if it is on main and clean. Nothing forced |
-| The network                 | Its server listens on `127.0.0.1` only                                                                         |
+| Where                       | What                                                                  |
+| --------------------------- | --------------------------------------------------------------------- |
+| `~/.stripbay`               | The database, the attached files, a backup a day, your settings       |
+| `~/.claude/skills/stripbay` | The skill agents read to work with Stripbay                           |
+| `~/.local/bin/stripbay`     | A link to the command                                                 |
+| Your repositories           | One worktree per ticket, on a branch of its own                       |
+| Claude Code                 | Agents in the background, in auto mode, even after you quit Stripbay  |
+| GitHub, with your `gh`      | Branches pushed, pull requests opened, squash-merged when you approve |
+| After a merge               | The worktree removed, your checkout of main fast-forwarded if clean   |
+| The network                 | Its server listens on `127.0.0.1` only                                |
 
-An app can be set to merge by hand: Stripbay then merges nothing, and waits for you to do it on GitHub.
-
-| It talks to       | For                                                                                     | How                                                    |
-| ----------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Claude            | The agents, the chat, rewriting tickets, explaining commands, concluding closed tickets | The `claude` command, on your own login. No API key    |
-| GitHub            | Pull requests, and its own updates once a day                                           | Your `gh`, and the releases of this repository         |
-| Mistral or OpenAI | Dictation, only if you add a key                                                        | The recording goes to the one you chose, with your key |
-| The author        | Nothing                                                                                 | No account, no telemetry                               |
+| It talks to       | For                                                                        |
+| ----------------- | -------------------------------------------------------------------------- |
+| Claude            | The agents, the chat and the ticket rewrite, on your own login. No API key |
+| GitHub            | Pull requests, and its own updates once a day                              |
+| Mistral or OpenAI | Dictation, only if you add a key                                           |
+| The author        | Nothing. No account, no telemetry                                          |
 
 ## Documentation
 
@@ -127,12 +103,3 @@ Use it, fork it, change it. If you distribute a modified version, or let others 
 make its source available to them under the same license.
 
 Stripbay is an independent project, not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.
-
-[site]: https://aurelienribon.github.io/stripbay/
-[journal]: https://aurelienribon.github.io/stripbay/#journal
-[requests]: https://aurelienribon.github.io/stripbay/#requests
-[questions]: https://aurelienribon.github.io/stripbay/#questions
-[review]: https://aurelienribon.github.io/stripbay/#review
-[launch]: https://aurelienribon.github.io/stripbay/#launch
-[rewrite]: https://aurelienribon.github.io/stripbay/#rewrite
-[projects]: https://aurelienribon.github.io/stripbay/#projects

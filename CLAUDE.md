@@ -49,8 +49,8 @@ GitHub Pages, see `docs/site.md`): the tour in images, a main feature per stop.
 
 - How something works (a command, a page, a rule of the server) is written in `docs/`, on the page of its topic,
   never in the README or on the site.
-- Both change when a main feature appears, goes or looks different: a line of the README's tour, a stop of the
-  site. Their images are the same files and come from the demo: `bun scripts/readme-media.ts` captures them again
+- The README lists no feature: it sends to the site. The site changes when a main feature appears, goes or looks
+  different: a stop of its tour. Their images come from the demo: `bun scripts/readme-media.ts` captures them again
   into `docs/images/`.
 - Public images show a feature in the timeline of a ticket or in the list of an app, not cut out of the Overview.
 
