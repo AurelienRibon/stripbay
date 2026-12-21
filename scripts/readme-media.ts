@@ -74,6 +74,9 @@ const FILM_SCALE = 2; // device pixels per CSS pixel, as for a still: the text o
 const NOTCH = 12; // how far the app selected in the sidebar reaches over the page
 const LIST_HEIGHT = 840; // of the window on the ticket list: the chat button floats between two rows, over none
 const REVIEW_WIDTH = 1340; // of the window on a ticket in review: its two screenshots fit on one row
+// Of the window on the timeline of a ticket: its column takes its whole 820 px (web/src/views/TicketView.vue), so the
+// capture is as wide as the films of the site and its text no taller than it needs.
+const TIMELINE_WIDTH = 1480;
 const ANSWER_HEIGHT = 700; // the header of the ticket, its question, and room for the answer and what follows it
 const LIFE_VIEW = { width: 1080, height: 640 }; // the list moves in the frame, with room under it and under the chat
 const HERO_VIEW = { width: 1440, height: 968 }; // the window of tickets-list.png, down to Closed and the row under it
@@ -161,7 +164,7 @@ async function card(): Promise<void> {
 // A command auto mode refused, explained before you allow it, where it happens: in the timeline of its ticket,
 // after the steps that led to it, down to its buttons.
 async function request(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: 3400 }, async (studio) => {
+  await inStudio(demo, { width: TIMELINE_WIDTH, height: 3400 }, async (studio) => {
     await visit(studio, '/t/STORM-7', { scale: 2 });
     const timeline = await boxOf(studio, 'section.timeline', MARGIN);
     const problem = await boxOf(studio, { css: '.timeline .entry', text: 'calls an API removed' }, MARGIN);
@@ -173,7 +176,7 @@ async function request(demo: string): Promise<void> {
 // The start of a timeline, on a ticket that went through Stripbay for real: what the agent measured, decided,
 // fixed on its way and ran into.
 async function timeline(demo: string): Promise<void> {
-  await inStudio(demo, { width: 1280, height: 3600 }, async (studio) => {
+  await inStudio(demo, { width: TIMELINE_WIDTH, height: 3600 }, async (studio) => {
     await visit(studio, '/t/BAY-7', { scale: 2 });
     const problem = await boxOf(studio, { css: '.timeline .entry', text: 'Two previews killed each other' });
     await still(studio, file('timeline.png'), upTo(await boxOf(studio, 'section.timeline', MARGIN), bottom(problem)));
@@ -232,7 +235,7 @@ async function life(demo: string): Promise<void> {
 // first step, under the header of the ticket: a page at its end follows its last entry, and would take the
 // question out of the frame.
 async function answer(demo: string): Promise<void> {
-  await inFilmStudio(demo, { width: 1280, height: ANSWER_HEIGHT }, FILM_SCALE, async (studio) => {
+  await inFilmStudio(demo, { width: TIMELINE_WIDTH, height: ANSWER_HEIGHT }, FILM_SCALE, async (studio) => {
     await keepTime(studio);
     await visit(studio, '/t/BRICK-4');
     const header = await boxOf(studio, '#ticket-header');
