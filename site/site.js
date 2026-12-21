@@ -15,7 +15,8 @@ addEventListener('scroll', mark, { passive: true });
 addEventListener('scroll', layGround, { passive: true });
 addEventListener('resize', measure);
 document.fonts.ready.then(measure);
-new ResizeObserver(measure).observe(outline);
+// Updating the chapter counts can resize the outline when the desktop rail returns.
+new ResizeObserver(() => requestAnimationFrame(measure)).observe(outline);
 reducedMotion.addEventListener('change', playFilmsInView);
 measure();
 layGround();
@@ -120,16 +121,19 @@ function playFromStart(film) {
 // The page is complete by default. Only decorative details wait for their own turn on screen.
 function watchDetails() {
   if (reducedMotion.matches) return;
-  const observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const element = entry.target;
-      observer.unobserve(element);
-      element.classList.replace('waiting', 'seen');
-    }
-  }, {rootMargin:'0px 0px -7% 0px'});
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const element = entry.target;
+        observer.unobserve(element);
+        element.classList.replace('waiting', 'seen');
+      }
+    },
+    { rootMargin: '0px 0px -7% 0px' },
+  );
 
-  for (const element of document.querySelectorAll('.frame, .scrollback, .journal, .halves, .start')) {
+  for (const element of document.querySelectorAll('.frame, .scrollback, .journal, .halves, .start, .say')) {
     element.classList.add('waiting');
     observer.observe(element);
   }
@@ -143,22 +147,29 @@ function watchTrace(trace) {
   const seen = new Set();
   let firstDrawn = 0;
   trace.classList.add('waiting');
-  const observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      seen.add(entry.target);
-      observer.unobserve(entry.target);
-    }
-    const now = performance.now();
-    if (!firstDrawn && seen.size) {
-      firstDrawn = now;
-      boxes[0].classList.add('draw');
-    }
-    if (seen.has(boxes[1])) {
-      trace.style.setProperty('--wait', Math.max(0, firstDrawn + 1000 - now) + 'ms');
-      boxes[1].classList.add('draw');
-      observer.disconnect();
-    }
-  }, {threshold:0.35});
-  picture.decode().then(() => boxes.forEach((box) => observer.observe(box))).catch(() => trace.classList.remove('waiting'));
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        seen.add(entry.target);
+        observer.unobserve(entry.target);
+      }
+      const now = performance.now();
+      if (!firstDrawn && seen.size) {
+        firstDrawn = now;
+        boxes[0].classList.add('draw');
+      }
+      if (seen.has(boxes[1])) {
+        trace.style.setProperty('--wait', Math.max(0, firstDrawn + 1000 - now) + 'ms');
+        boxes[1].classList.add('draw');
+        observer.disconnect();
+      }
+    },
+    { threshold: 0.35 },
+  );
+  function observeBoxes() {
+    for (const box of boxes) observer.observe(box);
+  }
+  if (picture.complete) observeBoxes();
+  else picture.addEventListener('load', observeBoxes, { once: true });
 }

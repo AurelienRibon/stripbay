@@ -25,7 +25,9 @@
   min-height: 32px;
   padding: 0 3px;
   cursor: pointer;
-  transition: background-color 160ms, color 160ms;
+  transition:
+    background-color 160ms,
+    color 160ms;
 }
 
 #preview-picker button::before {
@@ -37,17 +39,38 @@
   background: linear-gradient(165deg, var(--colors));
 }
 
-#preview-picker [data-style="strips"] { --colors: #00505b 46%, #62e5bb 46% 73%, #ffd529 73%; }
-#preview-picker [data-style="print"] { --colors: #f7eedc 48%, #f04e2a 48% 78%, #261e1a 78%; }
-#preview-picker [data-style="radar"] { --colors: #354ada 46%, #111a38 46% 72%, #c3fa6b 72%; }
+#preview-picker [data-style='strips'] {
+  --colors: #00505b 46%, #62e5bb 46% 73%, #ffd529 73%;
+}
+#preview-picker [data-style='print'] {
+  --colors: #f7eedc 48%, #f75b34 48% 78%, #261e1a 78%;
+}
+#preview-picker [data-style='radar'] {
+  --colors: #39558c 46%, #0e172c 46% 72%, #c1ff70 72%;
+}
 
-#preview-picker button:hover { background: #2f3c45; }
-#preview-picker button[aria-pressed="true"] { background: #fff; color: #10191f; }
-#preview-picker button:focus-visible { outline: 2px solid #5ccffc; outline-offset: 1px; }
-.rail:has(#preview-picker) { gap: 18px; padding-bottom: 15px; }
+#preview-picker button:hover {
+  background: #2f3c45;
+}
+#preview-picker button[aria-pressed='true'] {
+  background: #fff;
+  color: #10191f;
+}
+#preview-picker button:focus-visible {
+  outline: 2px solid #5ccffc;
+  outline-offset: 1px;
+}
+.rail:has(#preview-picker) {
+  gap: 18px;
+  padding-bottom: 15px;
+}
 @media (min-width: 901px) and (max-height: 734px) {
-  .rail:has(#preview-picker) .rail-foot { display: none; }
-  #preview-picker { margin-top: auto; }
+  .rail:has(#preview-picker) .rail-foot {
+    display: none;
+  }
+  #preview-picker {
+    margin-top: auto;
+  }
 }
 @media (max-width: 900px) {
   .rail:has(#preview-picker) {
@@ -55,9 +78,15 @@
     gap: 7px 8px;
     padding-block: 8px;
   }
-  #preview-picker { width: 233px; }
+  #preview-picker {
+    width: 233px;
+  }
 }
 @media (max-width: 650px) {
-  #preview-picker { width: 100%; }
-  html:has(#preview-picker) { scroll-padding-top: 108px; }
+  #preview-picker {
+    width: 100%;
+  }
+  html:has(#preview-picker) {
+    scroll-padding-top: 108px;
+  }
 }

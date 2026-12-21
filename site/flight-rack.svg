@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 254">
+  <defs>
+    <!-- Each slot holds one ruled strip. The identifiers come from the tickets in the tour. -->
+    <g id="holder">
+      <rect x="7" y="3" width="346" height="74" rx="5" fill="#1e1b18"/>
+      <rect x="10" y="5" width="340" height="68" rx="3" fill="#514b43"/>
+      <rect x="13" y="10" width="334" height="59" rx="1" fill="#181714"/>
+      <path d="M17 11h326v55H17z" fill="currentColor"/>
+      <path d="M17 12h326M17 65h326" stroke="#fff" opacity=".55"/>
+      <g fill="none" stroke="#211f1a" stroke-width="1.25">
+        <path d="M57 11v55m127-55v55m39-55v55m40-55v55m44-55v55M57 44h250m-123-16h79"/>
+        <path d="M68 54h57m6 0h19m4 0h12M192 20h22m17 0h11m3 0h10m-63 16h13m2 0h8m18 0h19m-61 18h16m24 0h23m17 0h29" stroke-width="3.2"/>
+      </g>
+      <path fill="#211f1a" transform="rotate(32 37 39)" d="M35 32q0-9 2-10 2 1 2 10l13 9v3l-13-5v10l5 4v2l-7-2-7 2v-2l5-4V39l-13 5v-3z"/>
+      <path stroke="#211f1a" stroke-width="2.6" d="M315 22v31m8-31v31m8-31v31"/>
+      <path stroke="#211f1a" d="M319 22v31m8-31v31m8-31v31"/>
+      <path d="M9 8h340" stroke="#aaa396" stroke-width="1.2"/>
+      <path d="M16 70h328" stroke="#272420" stroke-width="2"/>
+    </g>
+    <g id="rivet" fill="#77736a" stroke="#12120f" stroke-width="1.4">
+      <circle r="3.1"/><path d="M-1.6 1.5l3.2-3"/>
+    </g>
+  </defs>
+  <rect x="1" y="0" width="358" height="254" rx="9" fill="#181713"/>
+  <rect x="2" y="1" width="356" height="244" rx="8" fill="#393631" stroke="#181713" stroke-width="2"/>
+  <g font-family="Menlo,monospace" font-size="24" font-weight="bold" letter-spacing="1" fill="#22201b">
+    <g transform="translate(0 6)">
+      <use xlink:href="#holder" color="#bdddec"/>
+      <text x="68" y="36">STORM-7</text>
+      <text x="272" y="36" font-size="18">15</text>
+      <path d="M268 42c-22-31 50-37 33-6-6 9-25 11-35 3" fill="none" stroke="#d63518" stroke-linecap="round" stroke-width="2.7"/>
+    </g>
+    <g transform="translate(0 84)">
+      <use xlink:href="#holder" color="#ffccaf"/>
+      <text x="68" y="36">BRICK-4</text>
+      <path d="M278 34l7-12 9 12zm7 3v1" fill="none" stroke="#21201a" stroke-width="2.5"/>
+      <path d="M65 39q39 4 91-4m-50 7 63-5M209 58l32-39" fill="none" stroke="#d63518" stroke-linecap="round" stroke-width="2.65"/>
+    </g>
+    <g transform="translate(0 162)">
+      <use xlink:href="#holder" color="#ffe299"/>
+      <text x="68" y="36">DECK-5</text>
+      <text x="271" y="36" font-size="17">94</text>
+      <path d="M243 38q9 5 13 14 9-18 25-35" stroke="#d63518" stroke-width="4" stroke-linecap="round" fill="none"/>
+    </g>
+  </g>
+  <path d="M4 23h10v45H4zM346 23h10v45h-10zM4 101h10v45H4zM346 101h10v45h-10zM4 179h10v45H4zM346 179h10v45h-10z" fill="#181713"/>
+  <use xlink:href="#rivet" x="9" y="46"/><use xlink:href="#rivet" x="351" y="46"/>
+  <use xlink:href="#rivet" x="9" y="124"/><use xlink:href="#rivet" x="351" y="124"/>
+  <use xlink:href="#rivet" x="9" y="202"/><use xlink:href="#rivet" x="351" y="202"/>
+</svg>
