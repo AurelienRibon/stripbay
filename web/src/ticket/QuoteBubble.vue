@@ -55,10 +55,13 @@ const overflows = useOverflow(box, expanded);
   align-items: flex-end;
 }
 
-/* The tail of the bubble points to its side. */
+/* The tail of the bubble points to its side. As wide as its words, never wider than its side of the banner: a block
+   of code, which never wraps, scrolls in it rather than pushing it out of the banner (past its left edge, the
+   owner's). */
 .bubble {
   display: flex;
   flex-direction: column;
+  max-width: 100%;
   padding: 7px 12px 8px;
   border: 1px solid var(--line);
   border-radius: 14px 14px 14px 4px;
