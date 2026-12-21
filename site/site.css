@@ -21,24 +21,24 @@
   --font-ui: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
-  /* The colors of the app (web/src/styles/tokens.css), light theme. */
+  /* The colors of the app (web/src/styles/tokens.css), light theme, its chrome and ink a shade deeper. */
   --brand: #fdd500;
   --on-brand: #141718;
-  --chrome: oklch(0.3 0.055 219);
-  --on-chrome: oklch(0.96 0.012 219);
-  --on-chrome-2: oklch(0.8 0.035 219);
-  --chrome-line: oklch(0.4 0.05 219);
+  --chrome: #062e36;
+  --on-chrome: #f4fffc;
+  --on-chrome-2: #b5d3d5;
+  --chrome-line: #31545a;
   --canvas: #f9fafa;
   /* The page is a shade under the canvas of the app, with a dot every 20 px: a capture stands out on it. */
-  --ground: #eff2f2;
-  --ground-dot: rgb(0 43 54 / 0.1);
+  --ground: #f4f8f6;
+  --ground-dot: #14494d13;
   --surface: #ffffff;
   --surface-2: #f3f5f5;
   --line: #e3e6e6;
   --line-strong: #d1d6d6;
-  --ink: #141718;
-  --ink-2: #41474a;
-  --ink-3: #646c6f;
+  --ink: #082e35;
+  --ink-2: #344f54;
+  --ink-3: #50686d;
   --accent: #2f55d4;
   --amber: #a8530a;
   --amber-soft: #fdf3e2;
@@ -48,15 +48,13 @@
   --red: #bf3520;
   --red-soft: #fdecea;
   --journey: cubic-bezier(0.45, 0, 0.2, 1);
-  --radius: 12px;
-  --plate: var(--brand);
+  --radius: 14px;
+  /* The strip of the mark a stop takes (below), and the lines drawn over its stills. */
+  --plate: #63e1b5;
   --trace: var(--accent);
-  --hero-ground: var(--chrome);
-  --hero-ink: var(--on-chrome);
-  --hero-secondary: var(--on-chrome-2);
-  --ending: var(--hero-ground);
-  --ending-ink: var(--hero-ink);
-  --ending-secondary: var(--hero-secondary);
+  --hero-ground: #033c44;
+  --hero-ink: #f4fffc;
+  --hero-secondary: #badee0;
 
   --stop-space: clamp(62px, 8.5vw, 132px);
   --stop-gap: clamp(30px, 5vw, 76px);
@@ -64,7 +62,24 @@
   --notch: 12px;
   --gutter: clamp(20px, 4vw, 56px);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --shadow: 0 1px 2px rgb(0 43 54 / 0.08), 0 18px 44px -18px rgb(0 43 54 / 0.32);
+  --shadow: 0 12px 24px -16px #042c3630, 0 30px 60px -34px #042c3640;
+}
+
+/* Each stop, and its station in the rail, takes a strip of the mark in the colors of the app's statuses: green for
+   the work, amber where an agent waits for the owner, purple for review, blue for the projects. */
+:is(#requests, #questions, [href='#requests'], [href='#questions']) {
+  --plate: #ffb260;
+  --trace: #b5550b;
+}
+:is(#review, #rewrite, [href='#review'], [href='#rewrite']) {
+  --plate: #b9adff;
+  --trace: #6334d2;
+}
+:is(#projects, #how, [href='#projects'], [href='#how']) {
+  --plate: #80d2ff;
+}
+:is(#start, [href='#start']) {
+  --plate: var(--brand);
 }
 
 * {
@@ -172,24 +187,38 @@ video {
   gap: 9px;
   padding: 0 20px;
   border: 1px solid var(--line-strong);
-  border-radius: 9px;
+  border-radius: 12px;
   background: var(--surface);
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 720;
   text-decoration: none;
   white-space: nowrap;
   transition:
-    transform 160ms var(--ease-out),
-    background-color 160ms,
-    border-color 160ms;
+    transform 200ms var(--ease-out),
+    box-shadow 200ms,
+    background-color 200ms;
 }
 
 .button:hover {
   border-color: var(--ink-3);
 }
 
+/* A button rises over a strip of the mark under the pointer, and lands on a press. */
+.button:is(:hover, :focus-visible) {
+  transform: translateY(-3px);
+  box-shadow: 0 3px 0 #66dfbc;
+}
+
 .button:active {
-  transform: translateY(1px);
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+/* On the dark grounds, the second button is outlined. */
+:is(.hero, .start) .button:not(.primary) {
+  background: #ffffff0a;
+  border-color: #71989d;
+  color: var(--hero-ink);
 }
 
 .button.primary {
@@ -246,16 +275,16 @@ video {
   gap: 10px;
   padding: 0 9px;
   color: var(--on-chrome);
-  font-size: 1.125rem;
+  font-size: 1.28rem;
   font-weight: 780;
   line-height: 28px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
   text-decoration: none;
 }
 
-/* The outline: a line with a station per stop. The line fills with the yellow of the mark as the page is read (site.js),
-   the stations passed take it, and the one of the stop the page is on lights up. Each chapter is a title on the line,
-   with how many of its stops the page reached. */
+/* The outline: a line with a station per stop. The line fills with the green strip of the mark as the page is read
+   (site.js), the stations passed take the color of their stop, and the one of the stop the page is on lights up in
+   it. Each chapter is a title on the line, with how many of its stops the page reached. */
 .stops {
   --station: 26px;
   --label-x: calc(10px + var(--station) + 11px); /* where a label starts in its stop */
@@ -304,7 +333,8 @@ video {
   z-index: -1;
   width: 0;
   border-radius: 9px;
-  background: var(--canvas);
+  /* Its end over the page is the strip of its stop. */
+  background: linear-gradient(90deg, #f9fffd calc(100% - 8px), var(--plate) 0);
   box-shadow: 0 1px 3px rgb(0 43 54 / 0.25);
   opacity: 0;
   transition:
@@ -357,20 +387,20 @@ video {
     color 240ms;
 }
 
-.stops a:not(.passed, [aria-current]):hover .icon {
-  border-color: var(--on-chrome-2);
-  color: var(--on-chrome);
+.stops a.passed .icon {
+  border-color: var(--plate);
+  color: var(--plate);
 }
 
-.stops a.passed .icon {
-  border-color: var(--brand);
-  color: var(--on-chrome);
+.stops a:not([aria-current]):is(:hover, :focus-visible) .icon {
+  border-color: var(--plate);
+  color: var(--plate);
 }
 
 .stops a[aria-current] .icon {
-  border-color: var(--brand);
-  background: var(--brand);
-  color: var(--on-brand);
+  border-color: transparent;
+  background: var(--plate);
+  color: var(--ink);
   animation: beacon 650ms var(--ease-out) 250ms;
 }
 
@@ -402,7 +432,7 @@ video {
 }
 
 .stops::after {
-  background: var(--brand);
+  background: var(--plate);
   transform: scaleY(var(--line-read, 0));
   transform-origin: top;
   transition: transform 250ms var(--ease-out);
@@ -480,7 +510,7 @@ main {
   margin-left: var(--rail);
 }
 
-/* The same geometry across the looks keeps the films and the reading position in place. */
+/* The hero: the pitch on the ground of the rail, the strips of the mark as tickets beside it, the film under them. */
 .hero {
   container-type: inline-size;
   position: relative;
@@ -489,6 +519,18 @@ main {
   padding: clamp(52px, 5.6vw, 96px) var(--gutter) 54px;
   background: linear-gradient(var(--hero-ground), var(--hero-ground)) top / 100% 74% no-repeat;
   color: var(--hero-secondary);
+}
+
+/* A field of dots that fades in toward the right, behind the hero and the close of the page. */
+.hero::before,
+.start::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 42% 25%;
+  background: radial-gradient(circle, #b2edda29 1px, transparent 1.4px) top right/18px 18px;
+  mask-image: linear-gradient(90deg, transparent 15%, #000 85%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 15%, #000 85%);
 }
 
 .pitch {
@@ -502,26 +544,86 @@ main {
 }
 .hero h1 {
   isolation: isolate;
+  font-weight: 810;
+  letter-spacing: -0.043em;
 }
 .hero h1 :is(.many, .claude) {
   position: relative;
   white-space: nowrap;
 }
-.mobile-break,
-.pile,
-.rack,
-.scope,
-.tickets,
-.closing-logo {
+.mobile-break {
   display: none;
 }
 
+/* "dozens" on a strip of the mark, the other two piled behind it as in the mark. */
+.many {
+  padding: 0 0.105em;
+  color: #00373d;
+}
+.many::before,
+.pile,
+.pile i {
+  content: '';
+  position: absolute;
+  inset: 0.135em 0 0.145em;
+  z-index: -1;
+  display: block;
+  border-radius: 0.14em;
+}
+.many::before {
+  background: var(--plate);
+}
+.pile {
+  z-index: -2;
+}
+.pile i {
+  inset: 0;
+  transform: translateY(-0.3em) scale(0.91);
+  background: #146861;
+  animation: stack 520ms var(--ease-out) 110ms backwards;
+}
+.pile i:nth-child(2) {
+  --from: -0.44em;
+  transform: translateY(-0.2em) scale(0.94);
+  background: #248c77;
+  animation-delay: 190ms;
+}
+.pile i:last-child {
+  transform: translateY(-0.1em) scale(0.97);
+  background: #42b997;
+  animation-delay: 270ms;
+}
+
+.claude {
+  color: #ffab73;
+}
+
+/* Three tickets in the colors of the statuses: the work, a question, a review. */
 .artwork {
   position: absolute;
   width: min(30cqw, 430px);
   right: var(--gutter);
   top: clamp(52px, 5.6vw, 96px);
   pointer-events: none;
+}
+.tickets {
+  display: grid;
+  gap: min(1.05cqw, 16px);
+  width: 90%;
+  transform: translate(6%, 3%) rotate(-10deg);
+}
+.tickets img {
+  width: 100%;
+  transform: translateX(-1%);
+  animation: slide-in 700ms var(--ease-out) 100ms backwards;
+}
+.tickets img:nth-child(2) {
+  transform: translateX(15%);
+  animation-delay: 185ms;
+}
+.tickets img:nth-child(3) {
+  transform: translateX(-1%);
+  animation-delay: 270ms;
 }
 .lede {
   max-width: 67%;
@@ -538,9 +640,6 @@ main {
 .fine {
   margin-top: 15px;
   font-size: 0.875rem;
-}
-.feature {
-  margin-top: clamp(38px, 3.8vw, 72px);
 }
 .frame {
   min-width: 0;
@@ -570,10 +669,43 @@ main {
   pointer-events: none;
 }
 
+/* Each capture lies on a strip of the color of its stop, offset down to the left. The hero's lies on the three. */
+.frame::before,
+.journal ol::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--plate);
+  border-radius: inherit;
+  transform: translate(-14px, 14px);
+}
+.feature::before {
+  transform: translate(12px, 12px);
+  background: linear-gradient(to bottom, #63e1b5 45%, #b9adff 45% 74%, #ffab73 74%);
+}
+/* After .frame: the film of the hero keeps its edge of the hero's ground. */
+.feature {
+  margin-top: clamp(38px, 3.8vw, 72px);
+  box-shadow:
+    -7px -7px 0 #0b5d63,
+    var(--shadow);
+}
+
 section {
   position: relative;
   isolation: isolate;
   padding: var(--stop-space) var(--gutter) 0;
+}
+
+/* A glow of the color of the stop behind its capture. */
+:is(.why, .stop:has(.frame))::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -12% 25%;
+  background: radial-gradient(ellipse at 68% 50%, color-mix(in srgb, var(--plate) 47%, transparent), transparent 72%);
+  pointer-events: none;
 }
 .stop,
 .why,
@@ -593,6 +725,8 @@ section {
 }
 .say h2 {
   margin-bottom: 5px;
+  font-weight: 800;
+  letter-spacing: -0.038em;
 }
 .step {
   display: flex;
@@ -610,6 +744,7 @@ section {
   background: var(--plate);
   border-radius: 10px;
   color: var(--on-brand);
+  transform: rotate(-6deg);
 }
 .traces {
   position: absolute;
@@ -700,6 +835,11 @@ figure {
   margin: 0;
 }
 
+.journal {
+  position: relative;
+  isolation: isolate;
+}
+
 .journal figcaption {
   margin-top: 20px;
 }
@@ -733,6 +873,7 @@ figcaption {
 }
 
 .journal ol {
+  position: relative;
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -742,6 +883,10 @@ figcaption {
   background: var(--surface);
   box-shadow: var(--shadow);
   list-style: none;
+}
+
+.journal ol::before {
+  transform: translate(8px, 8px);
 }
 
 .journal li {
@@ -778,6 +923,8 @@ figcaption {
   border: 1px solid var(--amber-line);
   border-radius: 8px;
   background: var(--amber-soft);
+  /* The entry that waits for the owner stands out of the journal, toward the terminal. */
+  transform: translateX(-7px);
 }
 
 .journal .request b {
@@ -884,7 +1031,7 @@ td:first-child {
   font-weight: 620;
 }
 
-/* Get started: the close of the page. */
+/* Get started: the close of the page, on the ground of the hero, where the strips come together into the mark. */
 .start {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
@@ -892,9 +1039,12 @@ td:first-child {
   gap: 6%;
   margin-top: clamp(60px, 8.5vw, 132px);
   padding-block: clamp(60px, 6vw, 105px);
-  background: var(--ending);
-  color: var(--ending-secondary);
+  background: var(--hero-ground);
+  color: var(--hero-secondary);
   overflow: clip;
+}
+.start::before {
+  inset: 0;
 }
 .start .step {
   margin-bottom: 16px;
@@ -902,13 +1052,49 @@ td:first-child {
 }
 .start h2,
 .start li b {
-  color: var(--ending-ink);
+  color: var(--hero-ink);
 }
 .closing-art {
   position: relative;
   width: 100%;
   max-width: 380px;
   justify-self: center;
+}
+.closing-logo {
+  display: grid;
+  gap: 5.5%;
+  width: 60%;
+  max-width: 225px;
+  aspect-ratio: 1;
+  margin: auto;
+  padding: 12.3%;
+  background: var(--brand);
+  border-radius: 27.5%;
+  transform: rotate(-9deg);
+  box-shadow:
+    -8px 10px 0 #ffac73,
+    -16px 20px 0 #b9adff;
+}
+.closing-logo i {
+  position: absolute;
+  width: 49%;
+  height: 16%;
+  left: 17%;
+  top: 20.5%;
+  border-radius: 30% / 80%;
+  background: #102328;
+  transition: translate 230ms var(--ease-out);
+}
+.closing-logo i:nth-child(2) {
+  left: 34%;
+  top: 42%;
+}
+.closing-logo i:nth-child(3) {
+  top: 63.5%;
+}
+/* Its middle strip moves ahead as the pointer reaches the download. */
+.start:has(.primary:is(:hover, :focus-visible)) .closing-logo i:nth-child(2) {
+  translate: 12% 0;
 }
 .start .actions {
   margin-top: 30px;
@@ -940,8 +1126,8 @@ td:first-child {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: var(--brand);
-  color: var(--on-brand);
+  background: #205760;
+  color: var(--hero-ink);
   font-size: 0.875rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
@@ -1041,6 +1227,12 @@ footer {
   .start {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
+  .frame::before {
+    transform: translate(-8px, 8px);
+  }
+  .feature::before {
+    transform: translate(7px, 7px);
+  }
 }
 @media (max-width: 700px) {
   .hero {
@@ -1056,9 +1248,15 @@ footer {
     font-size: clamp(1.7rem, 9.35cqw, 3.1rem);
     line-height: 1.13;
   }
+  .brand {
+    font-size: 1.05rem;
+  }
   .artwork {
     width: 29cqw;
     top: 44px;
+  }
+  .tickets {
+    transform: translate(6%, 12%) rotate(-10deg);
   }
   .lede {
     max-width: none;
@@ -1102,6 +1300,12 @@ footer {
     right: var(--gutter);
     width: 78px;
   }
+  .closing-logo {
+    width: 82%;
+    box-shadow:
+      -4px 5px #ffac73,
+      -8px 10px #b9adff;
+  }
   .start ol {
     margin-top: 32px;
   }
@@ -1132,7 +1336,6 @@ footer {
     padding-inline: 8px;
   }
   .brand {
-    font-size: 1rem;
     gap: 7px;
   }
   .rail .button {
@@ -1175,8 +1378,33 @@ footer {
       trace-detail 490ms var(--journey) forwards,
       soften 320ms ease var(--wait) forwards;
   }
-  [data-look='strips'] :is(.frame.waiting, .journal.waiting ol)::before {
+  /* The strip under a capture slides out from under it as the capture comes into view, with the scroll where the
+     browser ties an animation to it. */
+  :is(.frame.waiting, .journal.waiting ol)::before {
     opacity: 0;
+  }
+  .frame.seen::before,
+  .journal.seen ol::before {
+    animation: offset-sheet 540ms var(--ease-out) both;
+  }
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 45%) {
+    .stop .frame.seen::before {
+      animation: offset-sheet auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+  /* At the close, the three strips come together into the mark. */
+  .start.seen .closing-logo i {
+    animation: stack 480ms var(--ease-out) backwards;
+    --from: -24px;
+  }
+  .start.seen .closing-logo i:nth-child(2) {
+    animation-delay: 80ms;
+    --from: 24px;
+  }
+  .start.seen .closing-logo i:nth-child(3) {
+    animation-delay: 160ms;
   }
   .journal.seen li {
     animation: journal-line 380ms var(--ease-out) backwards;
@@ -1265,5 +1493,22 @@ footer {
   100% {
     opacity: 0;
     transform: translateX(27px);
+  }
+}
+@keyframes offset-sheet {
+  from {
+    transform: translate(0, 0);
+  }
+}
+@keyframes stack {
+  from {
+    transform: translateX(var(--from, 0.44em)) scale(0.8);
+    opacity: 0;
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(22%);
   }
 }
