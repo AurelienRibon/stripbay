@@ -16,6 +16,7 @@ import type {
   Author,
   EventKind,
   LiveState,
+  Priority,
   PullRequest,
   TicketEvent,
   LocalMerge,
@@ -184,6 +185,36 @@ describe('merge progress', () => {
     const waiting = { reason: 'A review of the pull request by a colleague', since: '2026-01-02T10:00:00Z' };
     expect(groupOf({ ...summaryOf('STORM-1', 'review'), waiting }, STORM)).toBe('waiting');
     expect(groupOf({ ...summaryOf('STORM-1', 'blocked'), waiting }, STORM)).toBe('waiting');
+  });
+
+  test('the groups waiting on a decision show the last updated first, whatever the priority', () => {
+    const at = (id: string, updatedAt: string, priority: Priority) => ({
+      ...summaryOf(id, 'review'),
+      updatedAt,
+      priority,
+    });
+    const tickets = [
+      at('STORM-1', '2026-01-03T10:00:00Z', 'urgent'),
+      at('STORM-2', '2026-01-05T10:00:00Z', 'low'),
+      at('STORM-3', '2026-01-04T10:00:00Z', 'normal'),
+    ];
+    expect(inGroup(tickets, GROUP_BY_KEY.review, STORM).map((ticket) => ticket.id)).toEqual([
+      'STORM-2',
+      'STORM-3',
+      'STORM-1',
+    ]);
+    // Set aside, a ticket goes by the date it started to wait, the one its row shows.
+    const since = (id: string, updatedAt: string, waitingSince: string) => ({
+      ...at(id, updatedAt, 'normal'),
+      waiting: { reason: '', since: waitingSince },
+    });
+    const waiting = [
+      since('STORM-4', '2026-01-09T10:00:00Z', '2026-01-02T10:00:00Z'),
+      since('STORM-5', '2026-01-01T10:00:00Z', '2026-01-06T10:00:00Z'),
+    ];
+    expect(inGroup(waiting, GROUP_BY_KEY.waiting, STORM).map((ticket) => ticket.id)).toEqual(['STORM-5', 'STORM-4']);
+    expect(GROUP_BY_KEY.blocked.order).toBe('updated');
+    expect(GROUP_BY_KEY.doing.order ?? 'priority').toBe('priority');
   });
 
   test('a scheduled ticket sits under Todo in a group of its own, the soonest start first', () => {

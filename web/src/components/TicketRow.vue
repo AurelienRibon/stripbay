@@ -12,6 +12,7 @@ import {
 import { computed, inject, ref } from 'vue';
 import { isWaitingStatus } from '../../../src/core/status-rules';
 import type { Priority, TicketStatus, TicketSummary } from '../../../src/core/types';
+import { lastUpdate } from '../app/groups';
 import { PLACED_TICKET } from '../app/place';
 import { appsByKey } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
@@ -159,7 +160,7 @@ function hasRoom(column: HTMLElement, action: HTMLElement): boolean {
       <ApproveButton v-if="ticket.status === 'review'" :ticket="ticket" short class="control" />
     </span>
 
-    <RelTime :at="ticket.waiting?.since ?? ticket.updatedAt" class="time" />
+    <RelTime :at="lastUpdate(ticket)" class="time" />
     <WaitingField
       v-if="asking"
       :reason="ticket.waiting?.reason ?? ''"

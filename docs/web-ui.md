@@ -64,6 +64,11 @@ trackpad zooms an image around the pointer; zoomed in, two fingers or a drag mov
 inside the viewer. A double click zooms in on its point, to the pixels of the capture (twice the size at least), or
 back to fit. Pinched out past fit, the image glides back, and the next one always starts at fit.
 
+Each section of an app's list has an order of its own. Waiting on others, In review and Blocked wait on a decision:
+the last updated first (the date on the right of a row), so a ticket left there for days sinks to the bottom. Doing,
+Todo and Backlog go by priority, the order `stripbay next` takes work in. Merging and Closed show the last closed
+first, Scheduled the soonest start.
+
 On a wide window (1692 px and more), the page of an app has a column on the right of its list, Your last moves: what
 you did last on its tickets, one row per gesture (a ticket you came back to has several), with what you did (answered, sent back, approved, set aside, launched an
 agent), the start of what you wrote with it (whole on hover), and where the ticket stands now. A row opens the ticket on that entry. What
