@@ -36,7 +36,7 @@ const merges = computed(() => mergesOnApproval(props.ticket, appsByKey.value.get
     :agent-of="ticket"
   >
     <template #actions="{ take, canSend, written, wakes }">
-      <CancelButton :ticket="ticket" :take="take" class="cancel" @cancelled="leave?.()" />
+      <CancelButton :ticket="ticket" :take="take" :leave="leave" class="cancel" />
       <AskAside :ticket-id="ticket.id" :sessions="ticket.sessions" :take="take" icon />
       <WakeRing v-if="written" :wakes="wakes" class="continue">
         <button type="submit" class="btn btn-sm" :disabled="!canSend">
