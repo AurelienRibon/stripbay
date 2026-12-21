@@ -1,7 +1,7 @@
 # The site
 
 The page of Stripbay for the public, at https://aurelienribon.github.io/stripbay/: what it is for, a tour in images,
-the download. Its words come from the README. One hand-written page, no build step, no dependency.
+the download. The README sends to it for the tour. One hand-written page, no build step, no dependency.
 
 ```
 site/
@@ -14,7 +14,7 @@ site/
 └── images ─▶ ../docs/images
 ```
 
-- Its images are the README's: `bun scripts/readme-media.ts` captures them all again, the card included
+- Its images sit with the README's in `docs/images/`: `bun scripts/readme-media.ts` captures them all again, the card included
   (`bun scripts/readme-media.ts card` after a change to `card.html` alone). Links between the files stay relative, so
   the site works under another domain as it is.
 - The hero and four stops show a film: an MP4 in a `<video>`, with a PNG poster named after it (`rewrite.mp4`,
