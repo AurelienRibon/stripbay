@@ -4,6 +4,10 @@ import { placedTicketOf, withoutPlace } from '../app/place';
 import { transitionEnd } from './pageTransition';
 import { visibleAppOfTicketId } from './privacy';
 
+// How long an action that leaves the ticket waits once the list is back: long enough for the list to show the
+// ticket where it was before it moves.
+export const SETTLE_MS = 500;
+
 // Whether a ticket is open: on its page, or in its place beside the list of its app.
 export function ticketOpen(route: RouteLocationNormalizedLoaded): boolean {
   return route.name === 'ticket' || placedTicketOf(route) !== null;

@@ -5,6 +5,7 @@ import { isUnmerged } from '../../../src/core/pr-rules';
 import type { TicketDetail, TicketPatch, TicketSession } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
 import { KEYS, type Shortcut } from '../composables/keyTip';
+import { SETTLE_MS } from '../composables/leave';
 import { requestRefresh } from '../composables/live';
 import { useShiftHover } from '../composables/shiftHover';
 import { attempt } from '../composables/toast';
@@ -37,9 +38,6 @@ const props = defineProps<{
   wakes?: TicketSession | null;
   followUp?: boolean;
 }>();
-
-// Long enough for the list to show the ticket where it was before it moves.
-const SETTLE_MS = 500;
 
 const approving = ref(false);
 const { shifted, hover } = useShiftHover();
