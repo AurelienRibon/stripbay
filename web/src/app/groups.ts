@@ -14,9 +14,10 @@ export type GroupKey =
 // that wait on someone else. scheduled: tickets to do whose agent starts by itself at a set time.
 export type GroupIcon = TicketStatus | 'merging' | 'waiting' | 'scheduled';
 
-// How a group sorts its tickets: by priority as the API sends them, the most recently closed first, or the soonest
-// start first.
-export type GroupOrder = 'priority' | 'closed' | 'start';
+// How a group sorts its tickets: by priority as the API sends them, the last updated first, the most recently closed
+// first, or the soonest start first. The groups that wait on a decision go by update, so what sat there untouched
+// for days sinks to their bottom; the work to do keeps the priority `stripbay next` takes it by.
+export type GroupOrder = 'priority' | 'updated' | 'closed' | 'start';
 
 export interface Group {
   key: GroupKey;
@@ -29,9 +30,9 @@ export interface Group {
 
 // Keyed by the union, so the compiler checks that every group has an entry. Key order is the display order.
 export const GROUP_BY_KEY: Record<GroupKey, Group> = {
-  waiting: { key: 'waiting', label: 'Waiting on others', icon: 'waiting', tone: 'teal' },
-  review: { key: 'review', label: 'In review', icon: 'review', tone: 'violet' },
-  blocked: { key: 'blocked', label: 'Blocked', icon: 'blocked', tone: 'amber' },
+  waiting: { key: 'waiting', label: 'Waiting on others', icon: 'waiting', tone: 'teal', order: 'updated' },
+  review: { key: 'review', label: 'In review', icon: 'review', tone: 'violet', order: 'updated' },
+  blocked: { key: 'blocked', label: 'Blocked', icon: 'blocked', tone: 'amber', order: 'updated' },
   merging: { key: 'merging', label: 'Merging', icon: 'merging', tone: 'violet', order: 'closed' },
   doing: { key: 'doing', label: 'Doing', icon: 'doing', tone: 'green' },
   todo: { key: 'todo', label: 'Todo', icon: 'todo', tone: 'blue' },
@@ -65,10 +66,16 @@ export function groupOf(ticket: TicketSummary, app: App | undefined): GroupKey {
 // The API sorts by priority, the most recent first; groups keep that order, by status first when a group has several.
 export function inGroup(tickets: TicketSummary[], group: Group, app: App | undefined): TicketSummary[] {
   const members = tickets.filter((ticket) => groupOf(ticket, app) === group.key);
+  if (group.order === 'updated') return members.sort((a, b) => lastUpdate(b).localeCompare(lastUpdate(a)));
   if (group.order === 'closed') return members.sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
   if (group.order === 'start') return members.sort((a, b) => (a.startAt ?? '').localeCompare(b.startAt ?? ''));
   const rank = (ticket: TicketSummary) => STATUSES.indexOf(ticket.status);
   return members.sort((a, b) => rank(a) - rank(b));
+}
+
+// The date a row of the list shows: when a ticket set aside started to wait, when the others last changed.
+export function lastUpdate(ticket: TicketSummary): string {
+  return ticket.waiting?.since ?? ticket.updatedAt;
 }
 
 // Stripbay merged the pull requests of an approved ticket: it says so in place before it leaves.
