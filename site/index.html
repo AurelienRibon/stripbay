@@ -113,6 +113,11 @@
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
         <path d="m7 10 5 5 5-5" />
       </symbol>
+      <symbol id="source" viewBox="0 0 24 24">
+        <path
+          d="M9 21v-3c-3.5 1-3.5-2-5-2.5m11 5.5v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7.02a5.46 5.46 0 0 0-1.5-3.78A5.13 5.13 0 0 0 18.9.9S17.73.52 15 2.37a13.38 13.38 0 0 0-6 0C6.27.52 5.1.9 5.1.9A5.13 5.13 0 0 0 5 3.72 5.46 5.46 0 0 0 3.5 7.5c0 5.46 3.3 6.66 6.44 7.02A3.37 3.37 0 0 0 9 17.13V21"
+        />
+      </symbol>
     </svg>
     <nav class="rail" aria-label="On this page">
       <a class="brand" href="#top">
@@ -176,7 +181,9 @@
         </div>
       </div>
       <div class="rail-foot">
-        <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest">Download for Mac</a>
+        <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest"
+          ><svg class="icon" aria-hidden="true"><use href="#download" /></svg>Download for Mac</a
+        >
         <a class="quiet" href="https://github.com/AurelienRibon/stripbay">Source on GitHub</a>
       </div>
     </nav>
@@ -184,35 +191,59 @@
     <main id="top">
       <header class="hero">
         <div class="pitch">
-          <h1>Keep <span class="many">dozens</span> of tasks going with <span class="claude">Claude</span> agents.</h1>
+          <h1>
+            Keep
+            <span class="many"
+              ><span class="pile" aria-hidden="true"><i></i><i></i><i></i></span>dozens</span
+            >
+            of <br class="mobile-break" />tasks <br class="wide-break" />going with <br class="mobile-break" /><span
+              class="claude"
+              >Claude</span
+            >
+            agents.
+          </h1>
           <p class="lede">
             A free, open-source Mac app. Each Claude session is <strong>a ticket</strong>, and only
             <strong>the important bits</strong> are fighting for your attention.
           </p>
           <p class="actions">
             <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest"
-              >Download for Mac</a
+              ><svg class="icon" aria-hidden="true"><use href="#download" /></svg>Download for Mac</a
             >
-            <a class="button" href="https://github.com/AurelienRibon/stripbay">Source on GitHub</a>
+            <a class="button" href="https://github.com/AurelienRibon/stripbay"
+              ><svg class="icon" aria-hidden="true"><use href="#source" /></svg>Source on GitHub</a
+            >
           </p>
           <p class="fine">macOS 13.3 or later, Apple Silicon. No account, no telemetry.</p>
         </div>
-        <video
-          class="shot"
-          src="images/hero.mp4"
-          poster="images/hero-poster.png"
-          width="1184"
-          height="968"
-          muted
-          loop
-          playsinline
-          preload="auto"
-          aria-label="The page of an app in Stripbay: its tickets by status, in review, blocked, doing, to do and closed. The tickets move by themselves: agents hand work over or ask a question, the owner approves, answers or sends work back, and a closed ticket is reopened. A bug is typed in the bar and sent to an agent: it goes from Todo to Doing, to In review, then to Closed."
-        ></video>
+        <div class="artwork" aria-hidden="true">
+          <div class="tickets">
+            <img src="ticket-work.svg" alt="" width="284" height="70" />
+            <img src="ticket-question.svg" alt="" width="284" height="70" />
+            <img src="ticket-review.svg" alt="" width="284" height="70" />
+          </div>
+        </div>
+        <div class="frame feature">
+          <video
+            class="shot"
+            src="images/hero.mp4"
+            poster="images/hero-poster.png"
+            width="1184"
+            height="968"
+            muted
+            loop
+            playsinline
+            preload="auto"
+            aria-label="The page of an app in Stripbay: its tickets by status, in review, blocked, doing, to do and closed. The tickets move by themselves: agents hand work over or ask a question, the owner approves, answers or sends work back, and a closed ticket is reopened. A bug is typed in the bar and sent to an agent: it goes from Todo to Doing, to In review, then to Closed."
+          ></video>
+        </div>
       </header>
 
       <section id="why" class="why">
         <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#lightbulb" /></svg
+          ></span>
           <h2>Twenty terminal tabs are hard to follow</h2>
           <p>
             Each Claude Code session runs in a terminal tab. Some agents <strong>wait days</strong> for your answer. To
@@ -225,8 +256,9 @@
         </div>
         <div class="versus">
           <figure class="scrollback">
-            <pre aria-label="The scrollback of an agent in a terminal">
-<b>●</b> Bash(adb logcat -d | grep -i NoSuchMethod)
+            <pre
+              aria-label="The scrollback of an agent in a terminal"
+            ><span class="log-window"><span class="log"><b>●</b> Bash(adb logcat -d | grep -i NoSuchMethod)
   └ E AndroidRuntime: java.lang.NoSuchMethodError
     No virtual method setExactAndAllowWhileIdle
     <i>… +212 lines (ctrl+o to expand)</i>
@@ -241,7 +273,7 @@
   └ Updated app.json with 3 additions and 1 removal
 <b>●</b> Bash(cd android &amp;&amp; ./gradlew assembleDebug)
   └ &gt; Task :app:compileDebugKotlin
-    <i>… +1204 lines (ctrl+o to expand)</i></pre>
+    <i>… +1204 lines (ctrl+o to expand)</i></span></span></pre>
             <figcaption>This terminal shows one afternoon of an agent's work.</figcaption>
           </figure>
           <figure class="journal">
@@ -258,28 +290,36 @@
 
       <section id="projects" class="stop">
         <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#layers" /></svg>01 / 08</span
+          >
           <h2>All your projects in one window</h2>
           <p>Each project is an <strong>app</strong> with its own list of tickets. The sidebar lists all your apps.</p>
           <p>Dots of different colors show the <strong>status of the tasks</strong> in each app.</p>
         </div>
-        <div class="window">
-          <div class="title-bar" aria-hidden="true">Stripbay</div>
-          <video
-            src="images/projects.mp4"
-            poster="images/projects-poster.png"
-            width="960"
-            height="620"
-            muted
-            loop
-            playsinline
-            preload="none"
-            aria-label="The window of Stripbay on the list of STORM, its sidebar listing six apps. A purple dot appears on Luck. Luck is clicked, and its list shows the ticket in review. Approve is clicked and the ticket closes. An orange dot appears on Craftly and the count of Overview rises. Craftly is clicked, and its list shows the ticket waiting for an answer."
-          ></video>
+        <div class="frame">
+          <div class="window">
+            <div class="title-bar" aria-hidden="true">Stripbay</div>
+            <video
+              src="images/projects.mp4"
+              poster="images/projects-poster.png"
+              width="960"
+              height="620"
+              muted
+              loop
+              playsinline
+              preload="none"
+              aria-label="The window of Stripbay on the list of STORM, its sidebar listing six apps. A purple dot appears on Luck. Luck is clicked, and its list shows the ticket in review. Approve is clicked and the ticket closes. An orange dot appears on Craftly and the count of Overview rises. Craftly is clicked, and its list shows the ticket waiting for an answer."
+            ></video>
+          </div>
         </div>
       </section>
 
       <section id="launch" class="stop">
         <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#rocket" /></svg>02 / 08</span
+          >
           <h2>From launch to merge</h2>
           <p>Type a task in the list of an app, pick an agent and click <strong>Start</strong>.</p>
           <p>
@@ -288,21 +328,26 @@
           </p>
           <p>Click <strong>Approve</strong>. The ticket goes to Merging, then to Closed.</p>
         </div>
-        <video
-          src="images/ticket-life.mp4"
-          poster="images/ticket-life-poster.png"
-          width="824"
-          height="640"
-          muted
-          loop
-          playsinline
-          preload="none"
-          aria-label="A ticket is typed in the bar of an app, an agent is picked and Start is clicked. The ticket appears in Todo, where its title is rewritten. It goes to Doing, then to In review with its pull request. Approve is clicked: it goes to Merging, then to Closed."
-        ></video>
+        <div class="frame">
+          <video
+            src="images/ticket-life.mp4"
+            poster="images/ticket-life-poster.png"
+            width="824"
+            height="640"
+            muted
+            loop
+            playsinline
+            preload="none"
+            aria-label="A ticket is typed in the bar of an app, an agent is picked and Start is clicked. The ticket appears in Todo, where its title is rewritten. It goes to Doing, then to In review with its pull request. Approve is clicked: it goes to Merging, then to Closed."
+          ></video>
+        </div>
       </section>
 
       <section id="rewrite" class="stop">
         <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#wand-sparkles" /></svg>03 / 08</span
+          >
           <h2>Claude rewrites your ticket</h2>
           <p>
             Type a task <strong>as you would say it</strong>, or <strong>dictate</strong>&nbsp;it. Dictation needs a
@@ -314,21 +359,26 @@
           </p>
           <p>You <strong>save the time</strong> of writing titles and formatting descriptions.</p>
         </div>
-        <video
-          src="images/rewrite.mp4"
-          poster="images/rewrite-poster.png"
-          width="824"
-          height="640"
-          muted
-          loop
-          playsinline
-          preload="none"
-          aria-label="A task is typed in the bar of an app in a few loose lines, an agent is picked and Start is clicked. The ticket appears in Todo, and its title is rewritten into a short one. The ticket opens: a ring is drawn around its new title, then around its description, now in clean Markdown."
-        ></video>
+        <div class="frame">
+          <video
+            src="images/rewrite.mp4"
+            poster="images/rewrite-poster.png"
+            width="824"
+            height="640"
+            muted
+            loop
+            playsinline
+            preload="none"
+            aria-label="A task is typed in the bar of an app in a few loose lines, an agent is picked and Start is clicked. The ticket appears in Todo, and its title is rewritten into a short one. The ticket opens: a ring is drawn around its new title, then around its description, now in clean Markdown."
+          ></video>
+        </div>
       </section>
 
       <section id="journal" class="stop">
         <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#scroll-text" /></svg>04 / 08</span
+          >
           <h2>A journal on each ticket</h2>
           <p>
             As it works, the agent writes <strong>short entries</strong> on its ticket. It attaches its
@@ -336,17 +386,22 @@
           </p>
           <p>This is the journal of a real Stripbay ticket.</p>
         </div>
-        <img
-          src="images/timeline.png"
-          width="652"
-          height="1499"
-          loading="lazy"
-          alt="The timeline of a ticket of Stripbay itself: what the agent measured, in a table, the decision it took, a bug it fixed on its way and a problem it ran into, each in a few lines."
-        />
+        <div class="frame">
+          <img
+            src="images/timeline.png"
+            width="652"
+            height="1499"
+            loading="lazy"
+            alt="The timeline of a ticket of Stripbay itself: what the agent measured, in a table, the decision it took, a bug it fixed on its way and a problem it ran into, each in a few lines."
+          />
+        </div>
       </section>
 
       <section id="requests" class="stop">
         <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#shield-alert" /></svg>05 / 08</span
+          >
           <h2>Allow or refuse risky commands</h2>
           <p>
             Claude Code's <strong>auto mode</strong> blocks the commands it finds risky. Stripbay shows each one
@@ -354,17 +409,26 @@
           </p>
           <p>You can allow <strong>that exact command</strong> or refuse it.</p>
         </div>
-        <img
-          src="images/request.png"
-          width="652"
-          height="1008"
-          loading="lazy"
-          alt="The timeline of a ticket: a problem, a step forward, a comment of the owner, then on a yellow ground the request of the agent to run three commands, each one explained, with its risk and the Refuse and Allow buttons."
-        />
+        <div class="frame">
+          <img
+            src="images/request.png"
+            width="652"
+            height="1008"
+            loading="lazy"
+            alt="The timeline of a ticket: a problem, a step forward, a comment of the owner, then on a yellow ground the request of the agent to run three commands, each one explained, with its risk and the Refuse and Allow buttons."
+          />
+          <svg class="traces" viewBox="0 0 612 946" aria-hidden="true">
+            <rect pathLength="1" x="61" y="372" width="522" height="44" rx="7" />
+            <rect pathLength="1" x="65" y="687" width="520" height="126" rx="8" />
+          </svg>
+        </div>
       </section>
 
       <section id="questions" class="stop">
         <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#message-circle-question-mark" /></svg>06 / 08</span
+          >
           <h2>Answer an agent's question</h2>
           <p>
             When an agent needs a decision, it <strong>asks on its ticket</strong> and waits. The question comes with
@@ -372,42 +436,58 @@
           </p>
           <p>You can answer <strong>days later</strong>. The agent then continues.</p>
         </div>
-        <video
-          src="images/answer.mp4"
-          poster="images/answer-poster.png"
-          width="652"
-          height="700"
-          muted
-          loop
-          playsinline
-          preload="none"
-          aria-label="The timeline of a ticket, under its title: two steps of the agent, then its question on a yellow ground. An answer is typed and sent, the question turns answered, and the ticket goes back to an agent."
-        ></video>
+        <div class="frame">
+          <video
+            src="images/answer.mp4"
+            poster="images/answer-poster.png"
+            width="652"
+            height="700"
+            muted
+            loop
+            playsinline
+            preload="none"
+            aria-label="The timeline of a ticket, under its title: two steps of the agent, then its question on a yellow ground. An answer is typed and sent, the question turns answered, and the ticket goes back to an agent."
+          ></video>
+        </div>
       </section>
 
       <section id="review" class="stop">
         <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#git-merge" /></svg>07 / 08</span
+          >
           <h2>Review and merge</h2>
           <p>
             When the work is done, the agent writes a <strong>summary</strong>. The ticket shows it with the screenshots
             and the <strong>pull requests</strong>.
           </p>
           <p>
-            <strong>Approve</strong> merges the pull requests once the CI passes. To ask for changes, click
-            <strong>Send back</strong>.
+            <strong>Approve</strong> merges the pull requests once the CI passes. To ask for changes, type a comment and
+            click <strong>Continue</strong>.
           </p>
         </div>
-        <img
-          src="images/review.png"
-          width="1048"
-          height="975"
-          loading="lazy"
-          alt="A ticket ready for review: the summary of the agent with two screenshots side by side, the agent still listening, two pull requests with CI passing, and the Approve and merge button."
-        />
+        <div class="frame">
+          <img
+            src="images/review.png"
+            width="1048"
+            height="975"
+            loading="lazy"
+            alt="A ticket ready for review: the summary of the agent with two screenshots side by side, the agent still listening, two pull requests with CI passing, and the Approve and merge button."
+          />
+          <svg class="traces" viewBox="0 0 612 569" aria-hidden="true">
+            <rect pathLength="1" x="15" y="345" width="359" height="122" rx="7" />
+            <rect pathLength="1" x="428" y="275" width="179" height="102" rx="7" />
+          </svg>
+        </div>
       </section>
 
       <section id="also" class="more">
-        <h2>Also in Stripbay</h2>
+        <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#blocks" /></svg>08 / 08</span
+          >
+          <h2>Also in Stripbay</h2>
+        </div>
         <ul class="also">
           <li><strong>Notifications</strong> tell you when an agent asks you something or finishes its work.</li>
           <li>A <strong>chat</strong> lets you ask an agent for something too small for a ticket.</li>
@@ -419,6 +499,9 @@
 
       <section id="how" class="stop">
         <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#workflow" /></svg>01 / 03</span
+          >
           <h2>How it works</h2>
           <p>
             Agents work on tickets with the <strong><code>stripbay</code> command</strong>. Stripbay installs a skill
@@ -450,6 +533,9 @@
 
       <section id="mac" class="stop">
         <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#laptop" /></svg>02 / 03</span
+          >
           <h2>What it does on your Mac</h2>
           <p>Stripbay runs agents on your code. The tables list what it touches.</p>
           <ul class="also">
@@ -527,22 +613,30 @@
       </section>
 
       <section id="start" class="start">
-        <h2>Get started</h2>
-        <ol>
-          <li><b>Download</b> the disk image and drag Stripbay to Applications. It asks before it updates itself.</li>
-          <li>
-            <b>Open it.</b> The welcome page checks your Mac and gives the command for anything missing: git, Claude
-            Code, the GitHub CLI.
-          </li>
-          <li><b>Create an app</b> for each project, and give it the folder of its code.</li>
-          <li><b>Add a ticket</b>, pick an agent and click Start.</li>
-        </ol>
-        <p class="actions">
-          <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest"
-            >Download for Mac</a
+        <div class="install">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#download" /></svg>03 / 03</span
           >
-          <a class="button" href="https://github.com/AurelienRibon/stripbay#documentation">Read the documentation</a>
-        </p>
+          <h2>Get started</h2>
+          <ol>
+            <li><b>Download</b> the disk image and drag Stripbay to Applications. It asks before it updates itself.</li>
+            <li>
+              <b>Open it.</b> The welcome page checks your Mac and gives the command for anything missing: git, Claude
+              Code, the GitHub CLI.
+            </li>
+            <li><b>Create an app</b> for each project, and give it the folder of its code.</li>
+            <li><b>Add a ticket</b>, pick an agent and click Start.</li>
+          </ol>
+          <p class="actions">
+            <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest"
+              ><svg class="icon" aria-hidden="true"><use href="#download" /></svg>Download for Mac</a
+            >
+            <a class="button" href="https://github.com/AurelienRibon/stripbay#documentation">Read the documentation</a>
+          </p>
+        </div>
+        <div class="closing-art" aria-hidden="true">
+          <div class="closing-logo"><i></i><i></i><i></i></div>
+        </div>
       </section>
 
       <footer>

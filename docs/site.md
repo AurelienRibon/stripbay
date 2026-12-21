@@ -6,8 +6,10 @@ the download. The README sends to it for the tour. One hand-written page, no bui
 ```
 site/
 ├── index.html      the page
-├── site.css        the look of the app: its sidebar as the outline of the page, its fonts, its colors
-├── site.js         the stop of the outline the page is on and how far it is read, the films that play in view
+├── site.css        its look: the strips of the mark, the fonts and colors of the app, its sidebar as the outline
+├── site.js         the stop of the outline the page is on and how far it is read, the films that play in view, the
+│                   details that wait for their turn on screen
+├── ticket-*.svg    the three tickets beside the title of the hero
 ├── card.html       the image a shared link shows, captured to docs/images/card.png
 ├── favicon.svg     the mark
 ├── fonts/          the two fonts of the app
@@ -30,6 +32,18 @@ The outline in the rail is a line with a station per stop, in the order of the p
 read, and the strip of the stop the page is on unrolls over the page as in the sidebar of the app. A new stop is a link
 in `.stops`, under the title of its chapter, with its icon: a Lucide icon (the set of the app), its paths copied from
 lucide.dev into a `<symbol>` of the sprite at the top of `index.html`, named after it.
+
+The look comes from the mark, three strips. Each stop takes one in a color of the statuses of the app, set by its id
+at the top of `site.css` (`--plate`): green for the work, amber where an agent waits for its owner, purple for the
+review, blue for the projects. Its capture lies on a strip of that color, offset down to the left, and its station in
+the rail takes it. The hero shows the three strips as tickets, and the end of the page brings them together into the
+mark. The step of a stop (`06 / 08`) is written by hand: a new stop numbers them again.
+
+The page is complete as it loads, and stays still with reduced motion. Otherwise `site.js` marks its details
+`waiting` until they come into view (`seen`), and they move then: the strip under a capture slides out from under it
+(with the scroll, where the browser ties an animation to it), in Why the terminal scrolls while the journal beside it
+fills, and the boxes drawn over a still (`svg.traces`, in the coordinates of the image) trace themselves one after the
+other.
 
 To look at it locally, serve `site/` with any static server:
 

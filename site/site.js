@@ -7,17 +7,24 @@ const links = [...outline.querySelectorAll('a')];
 const stops = links.map((link) => document.querySelector(link.hash));
 const chapters = [...outline.querySelectorAll('.chapter')].map(chapterOf);
 const films = [...document.querySelectorAll('video')];
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let filmObserver;
 let stations = []; // the middle of each station, from the top of the outline
 
 addEventListener('scroll', mark, { passive: true });
 addEventListener('scroll', layGround, { passive: true });
 addEventListener('resize', measure);
 document.fonts.ready.then(measure);
+// Updating the chapter counts can resize the outline when the desktop rail returns.
+new ResizeObserver(() => requestAnimationFrame(measure)).observe(outline);
+reducedMotion.addEventListener('change', playFilmsInView);
 measure();
 layGround();
 playFilmsInView();
+watchDetails();
 
 function mark() {
+  if (!stations.length) return;
   const read = stopsRead();
   const current = Math.floor(read);
   links.forEach((link, index) => {
@@ -31,6 +38,10 @@ function mark() {
 
 // Where the line runs: from the first station to the last.
 function measure() {
+  if (!outline.offsetHeight) {
+    stations = [];
+    return;
+  }
   const top = outline.getBoundingClientRect().top;
   stations = links.map((link) => {
     const box = link.querySelector('.icon').getBoundingClientRect();
@@ -79,18 +90,21 @@ function layGround() {
 
 // Under reduced motion, a film waits for a click on its controls.
 function playFilmsInView() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (const film of films) film.controls = true;
-    return;
+  filmObserver?.disconnect();
+  for (const film of films) {
+    film.pause();
+    film.controls = reducedMotion.matches;
   }
+  if (reducedMotion.matches) return;
   const threshold = Array.from({ length: 11 }, (_, tenth) => tenth / 10);
-  const observer = new IntersectionObserver((entries) => entries.forEach(follow), { threshold });
-  for (const film of films) observer.observe(film);
+  filmObserver = new IntersectionObserver((entries) => entries.forEach(follow), { threshold });
+  for (const film of films) filmObserver.observe(film);
 }
 
 // A film starts once half of it is in view (half of the window, for a film taller than that), and pauses once it is
 // out of view. The film of the hero starts as soon as it shows: the page opens on its top rows.
 function follow({ target: film, isIntersecting, intersectionRect, boundingClientRect, rootBounds }) {
+  if (reducedMotion.matches) return;
   const needed = film.classList.contains('shot') ? 0 : Math.min(boundingClientRect.height, rootBounds.height) / 2;
   if (!isIntersecting) film.pause();
   else if (film.paused && intersectionRect.height >= needed) playFromStart(film);
@@ -102,4 +116,60 @@ function playFromStart(film) {
   film.play().catch((error) => {
     if (error.name === 'NotAllowedError') film.controls = true;
   });
+}
+
+// The page is complete by default. Only decorative details wait for their own turn on screen.
+function watchDetails() {
+  if (reducedMotion.matches) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const element = entry.target;
+        observer.unobserve(element);
+        element.classList.replace('waiting', 'seen');
+      }
+    },
+    { rootMargin: '0px 0px -7% 0px' },
+  );
+
+  for (const element of document.querySelectorAll('.frame, .scrollback, .journal, .halves, .start, .say')) {
+    element.classList.add('waiting');
+    observer.observe(element);
+  }
+  for (const trace of document.querySelectorAll('.traces')) watchTrace(trace);
+}
+
+// The two details can be a screen apart. Start the second stroke only after both are visible or were seen.
+function watchTrace(trace) {
+  const picture = trace.previousElementSibling;
+  const boxes = [...trace.querySelectorAll('rect')];
+  const seen = new Set();
+  let firstDrawn = 0;
+  trace.classList.add('waiting');
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        seen.add(entry.target);
+        observer.unobserve(entry.target);
+      }
+      const now = performance.now();
+      if (!firstDrawn && seen.size) {
+        firstDrawn = now;
+        boxes[0].classList.add('draw');
+      }
+      if (seen.has(boxes[1])) {
+        trace.style.setProperty('--wait', Math.max(0, firstDrawn + 1000 - now) + 'ms');
+        boxes[1].classList.add('draw');
+        observer.disconnect();
+      }
+    },
+    { threshold: 0.35 },
+  );
+  function observeBoxes() {
+    for (const box of boxes) observer.observe(box);
+  }
+  if (picture.complete) observeBoxes();
+  else picture.addEventListener('load', observeBoxes, { once: true });
 }

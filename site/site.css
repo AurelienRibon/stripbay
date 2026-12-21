@@ -21,24 +21,24 @@
   --font-ui: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
-  /* The colors of the app (web/src/styles/tokens.css), light theme. */
+  /* The colors of the app (web/src/styles/tokens.css), light theme, its chrome and ink a shade deeper. */
   --brand: #fdd500;
   --on-brand: #141718;
-  --chrome: oklch(0.3 0.055 219);
-  --on-chrome: oklch(0.96 0.012 219);
-  --on-chrome-2: oklch(0.8 0.035 219);
-  --chrome-line: oklch(0.4 0.05 219);
+  --chrome: #062e36;
+  --on-chrome: #f4fffc;
+  --on-chrome-2: #b5d3d5;
+  --chrome-line: #31545a;
   --canvas: #f9fafa;
   /* The page is a shade under the canvas of the app, with a dot every 20 px: a capture stands out on it. */
-  --ground: #eff2f2;
-  --ground-dot: rgb(0 43 54 / 0.1);
+  --ground: #f4f8f6;
+  --ground-dot: #14494d13;
   --surface: #ffffff;
   --surface-2: #f3f5f5;
   --line: #e3e6e6;
   --line-strong: #d1d6d6;
-  --ink: #141718;
-  --ink-2: #41474a;
-  --ink-3: #646c6f;
+  --ink: #082e35;
+  --ink-2: #344f54;
+  --ink-3: #50686d;
   --accent: #2f55d4;
   --amber: #a8530a;
   --amber-soft: #fdf3e2;
@@ -47,15 +47,39 @@
   --green-soft: #e7f6ee;
   --red: #bf3520;
   --red-soft: #fdecea;
-  /* The strips of the headline: the green and the Claude orange of its dark theme, a step more saturated. */
-  --green-strip: oklch(0.8 0.16 159);
-  --claude-strip: oklch(0.72 0.15 41);
+  --journey: cubic-bezier(0.45, 0, 0.2, 1);
+  --radius: 14px;
+  /* The strip of the mark a stop takes (below), and the lines drawn over its stills. */
+  --plate: #63e1b5;
+  --trace: var(--accent);
+  --hero-ground: #033c44;
+  --hero-ink: #f4fffc;
+  --hero-secondary: #badee0;
 
+  --stop-space: clamp(62px, 8.5vw, 132px);
+  --stop-gap: clamp(30px, 5vw, 76px);
   --rail: 260px;
   --notch: 12px;
   --gutter: clamp(20px, 4vw, 56px);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --shadow: 0 1px 2px rgb(0 43 54 / 0.08), 0 18px 44px -18px rgb(0 43 54 / 0.32);
+  --shadow: 0 12px 24px -16px #042c3630, 0 30px 60px -34px #042c3640;
+}
+
+/* Each stop, and its station in the rail, takes a strip of the mark in the colors of the app's statuses: green for
+   the work, amber where an agent waits for the owner, purple for review, blue for the projects. */
+:is(#requests, #questions, [href='#requests'], [href='#questions']) {
+  --plate: #ffb260;
+  --trace: #b5550b;
+}
+:is(#review, #rewrite, [href='#review'], [href='#rewrite']) {
+  --plate: #b9adff;
+  --trace: #6334d2;
+}
+:is(#projects, #how, [href='#projects'], [href='#how']) {
+  --plate: #80d2ff;
+}
+:is(#start, [href='#start']) {
+  --plate: var(--brand);
 }
 
 * {
@@ -108,14 +132,13 @@ h2 {
 }
 
 h1 {
-  max-width: 27ch;
-  font-size: clamp(2.25rem, 1.2rem + 3.3vw, 3.75rem);
-  line-height: 1.06;
+  font-size: clamp(2.05rem, 5.62cqw, 6.5rem);
+  line-height: 1.075;
+  text-wrap: initial;
 }
-
 h2 {
-  font-size: clamp(1.5rem, 1.2rem + 1vw, 1.9rem);
-  line-height: 1.12;
+  font-size: clamp(1.7rem, 2.45vw, 2.55rem);
+  line-height: 1.1;
 }
 
 p,
@@ -160,27 +183,42 @@ video {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 46px;
+  gap: 9px;
   padding: 0 20px;
   border: 1px solid var(--line-strong);
-  border-radius: 9px;
+  border-radius: 12px;
   background: var(--surface);
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 720;
   text-decoration: none;
   white-space: nowrap;
   transition:
-    transform 160ms var(--ease-out),
-    background-color 160ms,
-    border-color 160ms;
+    transform 200ms var(--ease-out),
+    box-shadow 200ms,
+    background-color 200ms;
 }
 
 .button:hover {
   border-color: var(--ink-3);
 }
 
+/* A button rises over a strip of the mark under the pointer, and lands on a press. */
+.button:is(:hover, :focus-visible) {
+  transform: translateY(-3px);
+  box-shadow: 0 3px 0 #66dfbc;
+}
+
 .button:active {
-  transform: translateY(1px);
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+/* On the dark grounds, the second button is outlined. */
+:is(.hero, .start) .button:not(.primary) {
+  background: #ffffff0a;
+  border-color: #71989d;
+  color: var(--hero-ink);
 }
 
 .button.primary {
@@ -204,6 +242,7 @@ video {
   flex-direction: column;
   gap: 28px;
   width: var(--rail);
+  border-right: 1px solid var(--chrome-line);
   padding: 22px 16px;
   background: var(--chrome);
   color: var(--on-chrome);
@@ -236,15 +275,16 @@ video {
   gap: 10px;
   padding: 0 9px;
   color: var(--on-chrome);
-  font-size: 1.125rem;
+  font-size: 1.28rem;
   font-weight: 780;
-  letter-spacing: -0.02em;
+  line-height: 28px;
+  letter-spacing: -0.04em;
   text-decoration: none;
 }
 
-/* The outline: a line with a station per stop. The line fills with the yellow of the mark as the page is read (site.js),
-   the stations passed take it, and the one of the stop the page is on lights up. Each chapter is a title on the line,
-   with how many of its stops the page reached. */
+/* The outline: a line with a station per stop. The line fills with the green strip of the mark as the page is read
+   (site.js), the stations passed take the color of their stop, and the one of the stop the page is on lights up in
+   it. Each chapter is a title on the line, with how many of its stops the page reached. */
 .stops {
   --station: 26px;
   --label-x: calc(10px + var(--station) + 11px); /* where a label starts in its stop */
@@ -283,8 +323,7 @@ video {
 }
 
 .stops a[aria-current] {
-  --strip-motion: 520ms
-    linear(0, 0.35 10%, 0.64 20%, 0.84 30%, 0.96 40%, 1.025 50%, 1.04 58%, 1.032 68%, 1.01 80%, 0.998 90%, 1);
+  --strip-motion: 480ms cubic-bezier(0.2, 0.8, 0.25, 1.08);
 }
 
 .stops a::before {
@@ -294,7 +333,8 @@ video {
   z-index: -1;
   width: 0;
   border-radius: 9px;
-  background: var(--canvas);
+  /* Its end over the page is the strip of its stop. */
+  background: linear-gradient(90deg, #f9fffd calc(100% - 8px), var(--plate) 0);
   box-shadow: 0 1px 3px rgb(0 43 54 / 0.25);
   opacity: 0;
   transition:
@@ -314,7 +354,7 @@ video {
    ink, and slides by the width of a strip as the strip unrolls, with the same motion: the edge between its halves
    stays on the edge of the strip, frame after frame. */
 .stops a span {
-  background: linear-gradient(to right, var(--ink) 50%, currentColor 50%) no-repeat;
+  background: linear-gradient(to right, var(--tab-ink, var(--ink)) 50%, currentColor 50%) no-repeat;
   background-position-x: calc(-1 * var(--strip-width) - var(--label-x));
   background-size: calc(2 * var(--strip-width)) 100%;
   background-clip: text;
@@ -347,30 +387,30 @@ video {
     color 240ms;
 }
 
-.stops a:not(.passed, [aria-current]):hover .icon {
-  border-color: var(--on-chrome-2);
-  color: var(--on-chrome);
+.stops a.passed .icon {
+  border-color: var(--plate);
+  color: var(--plate);
 }
 
-.stops a.passed .icon {
-  border-color: var(--brand);
-  color: var(--on-chrome);
+.stops a:not([aria-current]):is(:hover, :focus-visible) .icon {
+  border-color: var(--plate);
+  color: var(--plate);
 }
 
 .stops a[aria-current] .icon {
-  border-color: var(--brand);
-  background: var(--brand);
-  color: var(--on-brand);
-  animation: beacon 2400ms ease-out 300ms infinite;
+  border-color: transparent;
+  background: var(--plate);
+  color: var(--ink);
+  animation: beacon 650ms var(--ease-out) 250ms;
 }
 
 @keyframes beacon {
   0% {
-    box-shadow: 0 0 0 0 rgb(253 213 0 / 0.5);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--plate) 60%, transparent);
   }
   60%,
   100% {
-    box-shadow: 0 0 0 7px rgb(253 213 0 / 0);
+    box-shadow: 0 0 0 7px transparent;
   }
 }
 
@@ -392,7 +432,7 @@ video {
 }
 
 .stops::after {
-  background: var(--brand);
+  background: var(--plate);
   transform: scaleY(var(--line-read, 0));
   transform-origin: top;
   transition: transform 250ms var(--ease-out);
@@ -418,7 +458,8 @@ video {
   font-weight: 520;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
-  opacity: 0.5;
+  opacity: 0.84;
+  font-family: var(--font-mono);
   transition: opacity 300ms;
 }
 
@@ -469,168 +510,259 @@ main {
   margin-left: var(--rail);
 }
 
-/* The first screen: the pitch on the ground of the sidebar, and the app itself, which steps down onto the page. */
+/* The hero: the pitch on the ground of the rail, the strips of the mark as tickets beside it, the film under them. */
 .hero {
-  --shot-step: clamp(120px, 22vw, 340px);
-  padding: clamp(40px, 7vw, 88px) var(--gutter) 0;
-  background: linear-gradient(var(--chrome), var(--chrome)) top / 100% calc(100% - var(--shot-step)) no-repeat;
-}
-
-/* Two words of the headline stand on strips in a color of the app each, the ground showing through their letters.
-   Under "dozens", more strips pile up as the page opens. The strips go behind its text, never behind the hero. */
-.hero h1 {
-  isolation: isolate;
-  color: var(--on-chrome);
-}
-
-.hero h1 :is(.many, .claude) {
+  container-type: inline-size;
   position: relative;
-  margin: 0 -0.03em;
-  padding: 0 0.13em;
-  color: var(--chrome);
+  isolation: isolate;
+  overflow: clip;
+  padding: clamp(52px, 5.6vw, 96px) var(--gutter) 54px;
+  background: linear-gradient(var(--hero-ground), var(--hero-ground)) top / 100% 74% no-repeat;
+  color: var(--hero-secondary);
 }
 
-.hero h1 :is(.many, .claude)::before {
+/* A field of dots that fades in toward the right, behind the hero and the close of the page. */
+.hero::before,
+.start::before {
   content: '';
   position: absolute;
-  inset: 0.13em 0 0.16em;
   z-index: -1;
-  border-radius: 0.13em;
-  background: var(--strip);
+  inset: 0 0 42% 25%;
+  background: radial-gradient(circle, #b2edda29 1px, transparent 1.4px) top right/18px 18px;
+  mask-image: linear-gradient(90deg, transparent 15%, #000 85%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 15%, #000 85%);
 }
 
-.hero h1 .many {
-  --strip: var(--green-strip);
+.pitch {
+  position: relative;
+  z-index: 1;
 }
 
-.hero h1 .claude {
-  --strip: var(--claude-strip);
+.hero h1,
+.hero strong {
+  color: var(--hero-ink);
+}
+.hero h1 {
+  isolation: isolate;
+  font-weight: 810;
+  letter-spacing: -0.043em;
+}
+.hero h1 :is(.many, .claude) {
+  position: relative;
+  white-space: nowrap;
+}
+.mobile-break {
+  display: none;
 }
 
-/* The pile behind "dozens": each strip a little higher, narrower and closer to the ground than the one before it. It
-   rises from behind the strip of the word as the page opens. */
-.hero h1 .many::before {
-  --pile-1: color-mix(in oklab, var(--strip) 66%, var(--chrome));
-  --pile-2: color-mix(in oklab, var(--strip) 42%, var(--chrome));
-  --pile-3: color-mix(in oklab, var(--strip) 22%, var(--chrome));
-  box-shadow:
-    0 -0.11em 0 -0.025em var(--pile-1),
-    0 -0.22em 0 -0.05em var(--pile-2),
-    0 -0.33em 0 -0.075em var(--pile-3);
-  animation: pile-up 700ms var(--ease-out) 250ms backwards;
+/* "dozens" on a strip of the mark, the other two piled behind it as in the mark. */
+.many {
+  padding: 0 0.105em;
+  color: #00373d;
+}
+.many::before,
+.pile,
+.pile i {
+  content: '';
+  position: absolute;
+  inset: 0.135em 0 0.145em;
+  z-index: -1;
+  display: block;
+  border-radius: 0.14em;
+}
+.many::before {
+  background: var(--plate);
+}
+.pile {
+  z-index: -2;
+}
+.pile i {
+  inset: 0;
+  transform: translateY(-0.3em) scale(0.91);
+  background: #146861;
+  animation: stack 520ms var(--ease-out) 110ms backwards;
+}
+.pile i:nth-child(2) {
+  --from: -0.44em;
+  transform: translateY(-0.2em) scale(0.94);
+  background: #248c77;
+  animation-delay: 190ms;
+}
+.pile i:last-child {
+  transform: translateY(-0.1em) scale(0.97);
+  background: #42b997;
+  animation-delay: 270ms;
 }
 
-@keyframes pile-up {
-  from {
-    box-shadow:
-      0 0 0 -0.025em var(--pile-1),
-      0 0 0 -0.05em var(--pile-2),
-      0 0 0 -0.075em var(--pile-3);
-  }
+.claude {
+  color: #ffab73;
 }
 
+/* Three tickets in the colors of the statuses: the work, a question, a review. */
+.artwork {
+  position: absolute;
+  width: min(30cqw, 430px);
+  right: var(--gutter);
+  top: clamp(52px, 5.6vw, 96px);
+  pointer-events: none;
+}
+.tickets {
+  display: grid;
+  gap: min(1.05cqw, 16px);
+  width: 90%;
+  transform: translate(6%, 3%) rotate(-10deg);
+}
+.tickets img {
+  width: 100%;
+  transform: translateX(-1%);
+  animation: slide-in 700ms var(--ease-out) 100ms backwards;
+}
+.tickets img:nth-child(2) {
+  transform: translateX(15%);
+  animation-delay: 185ms;
+}
+.tickets img:nth-child(3) {
+  transform: translateX(-1%);
+  animation-delay: 270ms;
+}
 .lede {
-  max-width: 70ch; /* one line on a wide window */
-  margin-top: 20px;
-  color: var(--on-chrome-2);
-  font-size: clamp(1.0625rem, 1rem + 0.45vw, 1.3125rem);
-  line-height: 1.45;
+  max-width: 67%;
+  margin-top: 21px;
+  font-size: clamp(1.0625rem, 1.85cqw, 1.5rem);
+  line-height: 1.48;
 }
-
-.lede strong {
-  color: var(--on-chrome);
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 28px;
+  margin-top: 26px;
 }
-
-.hero .button:not(.primary) {
-  border-color: var(--chrome-line);
-  background: transparent;
-  color: var(--on-chrome);
-}
-
-.hero .button:not(.primary):hover {
-  border-color: var(--on-chrome-2);
-}
-
 .fine {
-  margin-top: 16px;
-  color: var(--on-chrome-2);
+  margin-top: 15px;
   font-size: 0.875rem;
 }
-
-/* The page of an app without its sidebar, at work: the rail of the page stands for its sidebar. */
-.shot {
-  margin-top: clamp(32px, 5vw, 56px);
-  border-radius: 10px;
+.frame {
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
+  background: #f9fafa;
+}
+.frame :is(img, video),
+.window {
+  width: 100%;
+  border-radius: inherit;
+}
+.window {
+  container-type: inline-size;
+}
+.window video {
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #15293825;
+  pointer-events: none;
 }
 
-/* A stop of the tour: what it is in a column that stays in view, and the app doing it beside. */
+/* Each capture lies on a strip of the color of its stop, offset down to the left. The hero's lies on the three. */
+.frame::before,
+.journal ol::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--plate);
+  border-radius: inherit;
+  transform: translate(-14px, 14px);
+}
+.feature::before {
+  transform: translate(12px, 12px);
+  background: linear-gradient(to bottom, #63e1b5 45%, #b9adff 45% 74%, #ffab73 74%);
+}
+/* After .frame: the film of the hero keeps its edge of the hero's ground. */
+.feature {
+  margin-top: clamp(38px, 3.8vw, 72px);
+  box-shadow:
+    -7px -7px 0 #0b5d63,
+    var(--shadow);
+}
+
 section {
-  padding: clamp(56px, 9vw, 112px) var(--gutter) 0;
+  position: relative;
+  isolation: isolate;
+  padding: var(--stop-space) var(--gutter) 0;
 }
 
+/* A glow of the color of the stop behind its capture. */
+:is(.why, .stop:has(.frame))::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -12% 25%;
+  background: radial-gradient(ellipse at 68% 50%, color-mix(in srgb, var(--plate) 47%, transparent), transparent 72%);
+  pointer-events: none;
+}
 .stop,
-.why {
+.why,
+.more {
   display: grid;
-  grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
-  gap: clamp(28px, 5vw, 72px);
+  grid-template-columns: minmax(0, min(36%, 30rem)) minmax(0, 1fr);
+  gap: var(--stop-gap);
   align-items: start;
 }
 
 .say {
   position: sticky;
-  top: 32px;
+  top: 36px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-
 .say h2 {
-  margin-bottom: 4px;
+  margin-bottom: 5px;
+  font-weight: 800;
+  letter-spacing: -0.038em;
 }
-
-.stop > :is(img, video) {
+.step {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 11px;
+  font: 570 0.8125rem/1 var(--font-mono);
+  letter-spacing: 0.03em;
+  color: var(--ink-3);
+}
+.step .icon {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  background: var(--plate);
   border-radius: 10px;
-  box-shadow: var(--shadow);
+  color: var(--on-brand);
+  transform: rotate(-6deg);
 }
-
-/* A capture carries a thin line around it. A film has none of its own: the same line, drawn over its edge, or over
-   the edge of the window it plays in. */
-.stop > video,
-video.shot,
-.window::after {
-  outline: 1px solid rgb(128 137 148 / 0.45);
-  outline-offset: -1px;
-}
-
-/* A film of the whole app, its sidebar included. The title bar of macOS, which the app has, makes that sidebar part
-   of a window and not a second rail. */
-.window {
-  container-type: inline-size;
-  position: relative;
-  width: min(100%, 840px);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
-}
-
-.window video {
-  border-radius: 0 0 10px 10px;
-}
-
-/* The line, on a layer above the window: the film and the title bar would cover a line of the window itself. */
-.window::after {
-  content: '';
+.traces {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  display: block;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
+  fill: none;
+  stroke: var(--trace);
+  stroke-linecap: round;
+  stroke-width: 2.4;
+}
+.traces rect {
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  opacity: 0.88;
 }
 
 /* The title bar scales with the film: --px is one pixel of the film at its full size. */
@@ -641,9 +773,9 @@ video.shot,
   place-items: center;
   height: calc(28 * var(--px));
   border-bottom: 1px solid var(--line-strong);
-  border-radius: 10px 10px 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   background: #e8e8e8;
-  color: var(--ink-3);
+  color: #61686a;
   font-family: system-ui, sans-serif;
   font-size: calc(13 * var(--px));
   font-weight: 600;
@@ -681,17 +813,12 @@ video.shot,
   color: var(--ink-3);
 }
 
-/* The close of the tour: short facts without a capture, side by side when they have room. */
 .more .also {
-  display: block;
-  columns: 15rem 3;
-  column-gap: 48px;
-  margin-top: 20px;
-}
-
-.more .also li {
-  margin-bottom: 14px;
-  break-inside: avoid;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 18px 40px;
+  margin: 0;
+  padding: 18px 22px 18px 36px;
 }
 
 /* Why: the same afternoon of an agent, as its terminal tells it and as its ticket does. Side by side when both
@@ -699,7 +826,7 @@ video.shot,
 /* Side by side when each has the width an entry of the journal takes on one line, else one over the other. */
 .versus {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
   gap: 20px;
   align-items: start;
 }
@@ -708,6 +835,14 @@ figure {
   margin: 0;
 }
 
+.journal {
+  position: relative;
+  isolation: isolate;
+}
+
+.journal figcaption {
+  margin-top: 20px;
+}
 figcaption {
   margin-top: 10px;
   color: var(--ink-3);
@@ -723,7 +858,8 @@ figcaption {
   background: #101516;
   color: #c3cbcd;
   font: 0.75rem/1.6 var(--font-mono);
-  mask-image: linear-gradient(#000 62%, transparent);
+  mask-image: linear-gradient(#000 74%, transparent);
+  -webkit-mask-image: linear-gradient(#000 74%, transparent);
 }
 
 .scrollback b {
@@ -737,6 +873,7 @@ figcaption {
 }
 
 .journal ol {
+  position: relative;
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -748,15 +885,17 @@ figcaption {
   list-style: none;
 }
 
-/* An entry is one line: it is cut short where the card is too narrow for it. */
+.journal ol::before {
+  transform: translate(8px, 8px);
+}
+
 .journal li {
   overflow: hidden;
   padding: 10px 0;
   color: var(--ink);
   font-size: 0.8125rem;
   line-height: 1.35;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .journal li + li {
@@ -784,6 +923,8 @@ figcaption {
   border: 1px solid var(--amber-line);
   border-radius: 8px;
   background: var(--amber-soft);
+  /* The entry that waits for the owner stands out of the journal, toward the terminal. */
+  transform: translateX(-7px);
 }
 
 .journal .request b {
@@ -796,7 +937,6 @@ figcaption {
   grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
   grid-template-rows: 1fr 1fr;
   gap: 16px 0;
-  max-width: 640px;
 }
 
 .half,
@@ -860,7 +1000,7 @@ figcaption {
   display: flex;
   flex-direction: column;
   gap: 28px;
-  max-width: 720px;
+  min-width: 0;
 }
 
 table {
@@ -869,8 +1009,11 @@ table {
   font-size: 0.9375rem;
 }
 
+th,
+td {
+  padding: 10px 12px;
+}
 th {
-  padding: 0 16px 8px 0;
   color: var(--ink-3);
   font-size: 0.8125rem;
   font-weight: 650;
@@ -878,7 +1021,6 @@ th {
 }
 
 td {
-  padding: 10px 16px 10px 0;
   border-top: 1px solid var(--line);
   vertical-align: top;
 }
@@ -889,9 +1031,73 @@ td:first-child {
   font-weight: 620;
 }
 
-/* Get started: the close of the page. */
+/* Get started: the close of the page, on the ground of the hero, where the strips come together into the mark. */
 .start {
-  max-width: 46rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 6%;
+  margin-top: clamp(60px, 8.5vw, 132px);
+  padding-block: clamp(60px, 6vw, 105px);
+  background: var(--hero-ground);
+  color: var(--hero-secondary);
+  overflow: clip;
+}
+.start::before {
+  inset: 0;
+}
+.start .step {
+  margin-bottom: 16px;
+  color: inherit;
+}
+.start h2,
+.start li b {
+  color: var(--hero-ink);
+}
+.closing-art {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  justify-self: center;
+}
+.closing-logo {
+  display: grid;
+  gap: 5.5%;
+  width: 60%;
+  max-width: 225px;
+  aspect-ratio: 1;
+  margin: auto;
+  padding: 12.3%;
+  background: var(--brand);
+  border-radius: 27.5%;
+  transform: rotate(-9deg);
+  box-shadow:
+    -8px 10px 0 #ffac73,
+    -16px 20px 0 #b9adff;
+}
+.closing-logo i {
+  position: absolute;
+  width: 49%;
+  height: 16%;
+  left: 17%;
+  top: 20.5%;
+  border-radius: 30% / 80%;
+  background: #102328;
+  transition: translate 230ms var(--ease-out);
+}
+.closing-logo i:nth-child(2) {
+  left: 34%;
+  top: 42%;
+}
+.closing-logo i:nth-child(3) {
+  top: 63.5%;
+}
+/* Its middle strip moves ahead as the pointer reaches the download. */
+.start:has(.primary:is(:hover, :focus-visible)) .closing-logo i:nth-child(2) {
+  translate: 12% 0;
+}
+.start .actions {
+  margin-top: 30px;
 }
 
 .start ol {
@@ -920,8 +1126,8 @@ td:first-child {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: var(--brand);
-  color: var(--on-brand);
+  background: #205760;
+  color: var(--hero-ink);
   font-size: 0.875rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
@@ -933,99 +1139,376 @@ td:first-child {
 }
 
 footer {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 46rem;
-  margin-top: clamp(56px, 9vw, 112px);
-  padding: 24px var(--gutter) 48px;
-  color: var(--ink-3);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5%;
+  padding: 28px var(--gutter) 42px;
   font-size: 0.875rem;
+  color: var(--ink-3);
+}
+.log-window,
+.log {
+  display: block;
+}
+.log-window {
+  overflow: hidden;
+  height: 20.8em;
+}
+@media (min-width: 901px) and (max-height: 615px) {
+  .stops {
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .rail {
+    padding-block-start: 12px;
+  }
+}
+@media (max-width: 1139px) and (min-width: 901px) {
+  :root {
+    --rail: 234px;
+    --gutter: 32px;
+  }
+  .stops a {
+    font-size: 0.855rem;
+  }
+  .rail-foot .button {
+    padding-inline: 8px;
+    font-size: 0.95rem;
+  }
 }
 
-/* Without room for a capture beside the text: the tour reads in one column, each text above its capture. */
-@media (max-width: 1239px) {
+/* Keep the same reading order when the two columns no longer fit. */
+@media (max-width: 1099px) {
   .stop,
-  .why {
+  .why,
+  .more {
+    --stop-gap: 40px;
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--stop-gap);
   }
-
   .say {
     position: static;
-    max-width: 40rem;
+    max-width: 42rem;
   }
 }
-
-/* Without room for the rail: a bar at the top, which keeps the mark and the download. */
 @media (max-width: 900px) {
   :root {
     --rail: 0px;
   }
-
   .rail {
     position: sticky;
     inset: 0 0 auto;
     flex-direction: row;
     align-items: center;
-    gap: 16px;
     width: auto;
     padding: 10px var(--gutter);
+    gap: 16px;
+    border-bottom: 1px solid var(--chrome-line);
+    border-right: none;
   }
-
+  .brand {
+    padding: 0;
+  }
   .stops,
   .quiet {
     display: none;
   }
-
   .rail-foot {
     margin: 0 0 0 auto;
   }
-
   .rail .button {
     min-height: 36px;
-    padding: 0 14px;
+    padding: 0 12px;
     font-size: 0.875rem;
   }
-
   html {
     scroll-padding-top: 72px;
   }
-
-  /* The capture keeps a size its text reads at, and runs off the edge of the window. */
+  .start {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .frame::before {
+    transform: translate(-8px, 8px);
+  }
+  .feature::before {
+    transform: translate(7px, 7px);
+  }
+}
+@media (max-width: 700px) {
   .hero {
-    overflow: hidden;
+    padding-block: 40px 32px;
   }
-
-  .shot,
-  .window {
-    width: max(100%, 700px);
+  .wide-break {
+    display: none;
+  }
+  .mobile-break {
+    display: initial;
+  }
+  .hero h1 {
+    font-size: clamp(1.7rem, 9.35cqw, 3.1rem);
+    line-height: 1.13;
+  }
+  .brand {
+    font-size: 1.05rem;
+  }
+  .artwork {
+    width: 29cqw;
+    top: 44px;
+  }
+  .tickets {
+    transform: translate(6%, 12%) rotate(-10deg);
+  }
+  .lede {
     max-width: none;
+    font-size: 1.07rem;
   }
-
-  /* Clipped on the side only: the shadow under the window still shows. */
-  .stop:has(> .window) {
+  .fine {
+    margin-top: 14px;
+    font-size: 0.79rem;
+  }
+  .actions {
+    margin-top: 22px;
+    gap: 9px;
+  }
+  .actions .button {
+    padding-inline: 10px;
+    gap: 6px;
+    min-height: 44px;
+    font-size: 0.86rem;
+  }
+  .pitch .actions .button {
+    flex: 1 1 0;
+  }
+  /* Keep the native list readable. Clip the two wide windows at the page edge. */
+  .feature,
+  #projects .frame {
+    width: max(700px, 100%);
+  }
+  #projects {
     overflow-x: clip;
+  }
+  .feature {
+    margin-top: 34px;
+  }
+  .start {
+    display: block;
+    padding-block: 48px;
+  }
+  .closing-art {
+    position: absolute;
+    top: 34px;
+    right: var(--gutter);
+    width: 78px;
+  }
+  .closing-logo {
+    width: 82%;
+    box-shadow:
+      -4px 5px #ffac73,
+      -8px 10px #b9adff;
+  }
+  .start ol {
+    margin-top: 32px;
+  }
+  footer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .half,
+  .store {
+    padding: 12px;
+  }
+  .tables {
+    overflow-wrap: anywhere;
+  }
+  td,
+  th {
+    padding-right: 10px;
+  }
+  .frame {
+    --radius: 8px;
+  }
+}
+@media (max-width: 380px) {
+  .button .icon {
+    display: none;
+  }
+  .actions .button {
+    padding-inline: 8px;
+  }
+  .brand {
+    gap: 7px;
+  }
+  .rail .button {
+    padding-inline: 9px;
+  }
+  .hero h1 {
+    font-size: 9.35cqw;
   }
 }
 
+/* All states, including the rail, are readable before any script runs. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-
-  .button,
-  .stops a,
-  .stops a::before,
-  .stops a .icon,
-  .stops::after {
-    transition: none;
+  .scrollback .log {
+    transform: translateY(-4.8em);
   }
-
-  .stops a[aria-current] .icon {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
+}
 
-  .hero h1 .many::before {
-    animation: none;
+@media (prefers-reduced-motion: no-preference) {
+  .traces.waiting rect {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  .traces.waiting rect.draw {
+    animation: trace-detail 490ms var(--journey) forwards;
+  }
+  .traces.waiting rect:last-child.draw {
+    animation-delay: var(--wait);
+  }
+  .traces.waiting:has(rect:last-child.draw) rect:first-child.draw {
+    animation:
+      trace-detail 490ms var(--journey) forwards,
+      soften 320ms ease var(--wait) forwards;
+  }
+  /* The strip under a capture slides out from under it as the capture comes into view, with the scroll where the
+     browser ties an animation to it. */
+  :is(.frame.waiting, .journal.waiting ol)::before {
+    opacity: 0;
+  }
+  .frame.seen::before,
+  .journal.seen ol::before {
+    animation: offset-sheet 540ms var(--ease-out) both;
+  }
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 45%) {
+    .stop .frame.seen::before {
+      animation: offset-sheet auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+  /* At the close, the three strips come together into the mark. */
+  .start.seen .closing-logo i {
+    animation: stack 480ms var(--ease-out) backwards;
+    --from: -24px;
+  }
+  .start.seen .closing-logo i:nth-child(2) {
+    animation-delay: 80ms;
+    --from: 24px;
+  }
+  .start.seen .closing-logo i:nth-child(3) {
+    animation-delay: 160ms;
+  }
+  .journal.seen li {
+    animation: journal-line 380ms var(--ease-out) backwards;
+  }
+  .journal.seen li:nth-child(2) {
+    animation-delay: 600ms;
+  }
+  .journal.seen li:nth-child(3) {
+    animation-delay: 1200ms;
+  }
+  .journal.seen li:nth-child(4) {
+    animation-delay: 1800ms;
+  }
+  .scrollback.seen .log {
+    animation: advance 2100ms var(--journey) forwards;
+  }
+  .journal.waiting li {
+    opacity: 0.22;
+    transform: translateY(12px);
+  }
+  .halves.seen .half::before {
+    content: '';
+    position: absolute;
+    left: 100%;
+    width: 13px;
+    height: 5px;
+    top: calc(50% - 2px);
+    z-index: 1;
+    border-radius: 2px;
+    background: var(--plate);
+    animation: write-step 480ms var(--journey) 650ms reverse both;
+  }
+  .halves.seen .half:nth-child(2)::before {
+    animation-delay: 0ms;
+    animation-direction: normal;
+  }
+}
+@keyframes trace-detail {
+  from {
+    opacity: 0.9;
+    stroke-dashoffset: 1;
+  }
+  to {
+    opacity: 0.9;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes soften {
+  to {
+    opacity: 0.38;
+  }
+}
+@keyframes journal-line {
+  from {
+    opacity: 0.22;
+    transform: translateY(12px);
+  }
+}
+@keyframes advance {
+  0%,
+  10% {
+    transform: translateY(0);
+  }
+  23%,
+  38% {
+    transform: translateY(-1.6em);
+  }
+  51%,
+  66% {
+    transform: translateY(-3.2em);
+  }
+  79%,
+  100% {
+    transform: translateY(-4.8em);
+  }
+}
+@keyframes write-step {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  18%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(27px);
+  }
+}
+@keyframes offset-sheet {
+  from {
+    transform: translate(0, 0);
+  }
+}
+@keyframes stack {
+  from {
+    transform: translateX(var(--from, 0.44em)) scale(0.8);
+    opacity: 0;
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(22%);
   }
 }
