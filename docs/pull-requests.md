@@ -61,7 +61,8 @@ the ticket. A pull request closed without merging only loses its worktree.
 
 Cancel and close, next to Approve, drops the ticket: it goes to Closed, and Stripbay closes its open pull requests on
 GitHub without merging, branches kept. So does dropping it from the status menu. A pull request another open ticket
-still covers stays open.
+still covers stays open. From the ticket's page, Approve and Cancel and close both take you back to the list first,
+where the ticket moves to its new section half a second later.
 
 Shift-click on Approve closes the ticket and leaves its open pull requests as they are, for a pull request others take
 on while you move on: Stripbay merges none of them, and in an app merged by hand it works before the merge. Holding
