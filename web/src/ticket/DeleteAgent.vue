@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Trash2 } from 'lucide-vue-next';
-import { ref } from 'vue';
-import type { TicketSession } from '../../../src/core/types';
+import { computed, ref } from 'vue';
+import { leavesToDo } from '../../../src/core/delete-agent-rules';
+import type { TicketDetail, TicketSession } from '../../../src/core/types';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import WhyDisabled from '../components/WhyDisabled.vue';
 import { requestRefresh } from '../composables/live';
@@ -9,12 +10,13 @@ import { attempt, showTicketToast } from '../composables/toast';
 import { deleteAgent } from '../lib/api';
 import { sessionLabel } from './sessions';
 
-// Forgets a session that does not run anymore, after a confirmation: an agent launched by mistake leaves the
-// ticket as it was before it.
-const props = defineProps<{ session: TicketSession; blocked: string | null }>();
+// Takes a session that does not run anymore off the ticket, after a confirmation, for another agent to take over: its
+// work stays.
+const props = defineProps<{ session: TicketSession; ticket: TicketDetail; blocked: string | null }>();
 
 const confirming = ref(false);
 const deleting = ref(false);
+const freed = computed(() => leavesToDo(props.ticket, props.session.sessionId));
 
 async function remove(): Promise<void> {
   deleting.value = true;
@@ -29,7 +31,7 @@ async function remove(): Promise<void> {
 
 <template>
   <WhyDisabled
-    hint="Removes it from the ticket, with the entries it wrote. A ticket it holds goes back to todo. Its worktree stays on disk."
+    hint="Removes it from the ticket, for another agent to take over. What it wrote and made stays."
     :reason="blocked"
   >
     <button type="button" class="btn btn-ghost btn-sm delete" :disabled="blocked !== null" @click="confirming = true">
@@ -46,8 +48,9 @@ async function remove(): Promise<void> {
     @confirm="remove"
     @cancel="confirming = false"
   >
-    {{ sessionLabel(session) }} leaves the ticket, with the entries it wrote in the timeline. It cannot be resumed from
-    here anymore. Its worktree stays on disk.
+    {{ sessionLabel(session) }} leaves the ticket and cannot be resumed from here anymore. Its work stays: timeline,
+    files, branch and worktree.
+    <template v-if="freed">The ticket goes back to Todo, where you can launch another agent on it.</template>
   </ConfirmDialog>
 </template>
 

@@ -1,51 +1,29 @@
-import { rmSync } from 'node:fs';
 import { USER } from './context';
 import { nowIso, writeTx, type Store } from './db';
+import { deletedTitle, leavesToDo } from './delete-agent-rules';
 import { StripbayError } from './errors';
-import { deleteEvents, insertEvent } from './events';
+import { insertEvent } from './events';
 import type { LiveMap } from './live';
+import { endAgentRequests } from './requests';
 import { ticketSession } from './sessions';
-import { changeStatus, getTicket } from './tickets';
+import { changeStatus, getTicket, getTicketDetail } from './tickets';
 import type { Ticket } from './types';
 
-// Forgets a session that does not run anymore, often one launched by mistake: the ticket goes back to how it was
-// before it, with no trace of the session but the owner's own lines. The entries it wrote go with their files,
-// the claim and the branch it gave the ticket too. Its worktree stays on disk, with whatever work it holds.
+// Takes a session that does not run anymore off its ticket, for another agent to take over. Its work stays: what it
+// wrote in the timeline with the files, the branch, and its worktree on disk. Starting the ticket over is a reset
+// (reset.ts). The requests it left open end with it: nobody waits for them.
 // A session Stripbay launched leaves Claude Code's background list by itself once no ticket knows it (launched.ts).
 export function deleteAgent(store: Store, ref: string, sessionId: string, live: LiveMap): Ticket {
-  const ticket = getTicket(store, ref);
+  const ticket = getTicketDetail(store, ref, live);
   const session = ticketSession(store, ticket.id, sessionId, live);
   const name = session.name ?? sessionId;
   if (session.live) throw new StripbayError('conflict', `The session "${name}" is still running: stop it first`);
-  const files = writeTx(store, () => {
+  return writeTx(store, () => {
     const at = nowIso();
-    const files = deleteEntries(store, ticket.id, sessionId);
-    if (session.claimed) changeStatus(store, getTicket(store, ticket.id), 'todo', USER, at);
+    endAgentRequests(store, ticket.id, sessionId, at);
+    if (leavesToDo(ticket, sessionId)) changeStatus(store, ticket, 'todo', USER, at);
     store.db.query('DELETE FROM sessions WHERE ticket_id = ? AND session_id = ?').run(ticket.id, sessionId);
-    dropBranch(store, ticket.id);
-    insertEvent(store, ticket.id, { kind: 'system', title: `Agent deleted: ${name}` }, USER, at);
-    return files;
+    insertEvent(store, ticket.id, { kind: 'system', title: deletedTitle(name), sessionId }, USER, at);
+    return getTicket(store, ticket.id);
   });
-  for (const file of files) rmSync(file, { recursive: true, force: true });
-  return getTicket(store, ticket.id);
-}
-
-// Deletes the entries the session wrote on the ticket, their artifacts with them. Returns the files those
-// artifacts kept, to remove once the deletion is committed.
-function deleteEntries(store: Store, ticketId: string, sessionId: string): string[] {
-  const eventIds = store.db
-    .query<{ id: number }, [string, string]>('SELECT id FROM events WHERE ticket_id = ? AND session_id = ?')
-    .all(ticketId, sessionId)
-    .map((row) => row.id);
-  return deleteEvents(store, eventIds);
-}
-
-// The ticket keeps a branch another of its sessions works on.
-function dropBranch(store: Store, ticketId: string): void {
-  store.db
-    .query(
-      `UPDATE tickets SET branch = NULL WHERE id = ?1
-       AND NOT EXISTS (SELECT 1 FROM sessions WHERE ticket_id = ?1 AND branch = tickets.branch)`,
-    )
-    .run(ticketId);
 }

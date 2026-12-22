@@ -64,3 +64,13 @@ export function endRequests(store: Store, ticketId: string, caller: Caller, at: 
     .query(`UPDATE events SET handled_at = ?, handled_by = ? WHERE ticket_id = ? AND ${openRequestSql('events')}`)
     .run(at, caller.author, ticketId);
 }
+
+// An agent deleted from the ticket needs the owner for nothing anymore. Runs inside the caller's transaction.
+export function endAgentRequests(store: Store, ticketId: string, sessionId: string, at: string): void {
+  store.db
+    .query(
+      `UPDATE events SET handled_at = ?, handled_by = 'agent'
+       WHERE ticket_id = ? AND session_id = ? AND ${openRequestSql('events')}`,
+    )
+    .run(at, ticketId, sessionId);
+}

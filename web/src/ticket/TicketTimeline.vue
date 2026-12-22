@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { TerminalSquare } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import { deletedAgents } from '../../../src/core/delete-agent-rules';
 import { isOpenRequest } from '../../../src/core/request-rules';
 import type { Artifact, TicketDetail, TicketSession } from '../../../src/core/types';
 import AnswerBox from '../components/AnswerBox.vue';
@@ -47,6 +48,7 @@ const { session: working } = useAgentTicker();
 const rows = computed(() => {
   const { events, sessions } = props.ticket;
   const byId = new Map(sessions.map((session) => [session.sessionId, session]));
+  const deleted = deletedAgents(events);
   const delivered = deliveries(events, sessions);
   const followUps = followUpsByThread(events);
   let current: string | null = null;
@@ -57,7 +59,7 @@ const rows = computed(() => {
     const session = takesOver && event.sessionId ? (byId.get(event.sessionId) ?? null) : null;
     return {
       event,
-      divider: takesOver ? dividerLabel(event.sessionId, session) : null,
+      divider: takesOver ? dividerLabel(event.sessionId, session, deleted) : null,
       branch: session?.branch,
       delivery: delivered.get(event.id),
       asked: event.aside ? byId.get(event.aside.sessionId) : undefined,
@@ -66,9 +68,13 @@ const rows = computed(() => {
   });
 });
 
-function dividerLabel(sessionId: string | null, session: TicketSession | null): string {
+function dividerLabel(
+  sessionId: string | null,
+  session: TicketSession | null,
+  deleted: ReadonlyMap<string, string>,
+): string {
   if (session) return sessionLabel(session);
-  return sessionId ? sessionId.slice(0, 8) : 'Unknown session';
+  return sessionId ? (deleted.get(sessionId) ?? sessionId.slice(0, 8)) : 'Unknown session';
 }
 </script>
 

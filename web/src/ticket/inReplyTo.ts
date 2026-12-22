@@ -1,3 +1,4 @@
+import { deletedAgents } from '../../../src/core/delete-agent-rules';
 import { parsePrTitle } from '../../../src/core/pr-rules';
 import type { EventKind, PrEventKind, TicketDetail, TicketEvent } from '../../../src/core/types';
 
@@ -34,8 +35,9 @@ function roundBefore(events: TicketEvent[], handover: TicketEvent | null): Ticke
   return events.slice(start + 1, end);
 }
 
-function ownSessions(ticket: Round): Set<string> {
-  return new Set(ticket.sessions.map((session) => session.sessionId));
+// The agents deleted since are no peers: they worked on the ticket.
+function ownSessions({ events, sessions }: Round): Set<string> {
+  return new Set([...sessions.map((session) => session.sessionId), ...deletedAgents(events).keys()]);
 }
 
 const HANDOVERS = new Set<EventKind>(['summary', 'question']);

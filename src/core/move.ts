@@ -33,7 +33,8 @@ export function moveTicket(store: Store, ref: string, appRef: string, caller: Ca
 
 function checkMovable(store: Store, ticket: Ticket, app: App): void {
   if (app.key === ticket.app) throw new StripbayError('invalid', `${ticket.id} is already in ${app.name}`);
-  const work = { sessions: ticketSessions(store, ticket.id, NO_LIVE), prs: ticketPrs(store, ticket.id) };
+  const { id, branch } = ticket;
+  const work = { sessions: ticketSessions(store, id, NO_LIVE), prs: ticketPrs(store, id), branch };
   if (isMovable(work)) return;
   throw new StripbayError('conflict', `An agent worked on ${ticket.id}: only a ticket nobody worked on moves`);
 }

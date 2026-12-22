@@ -241,6 +241,17 @@ launched by mistake, or gone astray. Its conversation is kept, resuming it takes
 in `doing` goes back to `todo`, its worktree and branch stay for the next launch. A session in a terminal is stopped
 there.
 
+Delete agent, on the card of a session that does not run anymore, takes it off the ticket, after a confirmation, for
+another agent to take over with the whole timeline to read:
+
+| Goes                                       | Stays                                         |
+| ------------------------------------------ | --------------------------------------------- |
+| Its card: it is not resumed or woken again | What it wrote in the timeline, with the files |
+| The requests it left open, which end       | The branch and the worktree, for the next one |
+
+A ticket it held in `doing`, or that waits for you in review or blocked with it as its last agent, goes back to `todo`.
+To start over without its work, reset the ticket.
+
 Reset ticket, under the dates of a ticket, starts it over when its description or its app was wrong, after a
 confirmation:
 

@@ -10,6 +10,7 @@ export interface EventInput {
   kind: EventKind;
   title: string;
   body?: string;
+  sessionId?: string; // the session it tells of, when not the caller's own
 }
 
 export interface ActivityFilter {
@@ -25,7 +26,15 @@ export function insertEvent(store: Store, ticketId: string, input: EventInput, c
       `INSERT INTO events (ticket_id, kind, author, title, body, session_id, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     )
-    .get(ticketId, input.kind, caller.author, input.title, input.body ?? '', callerSessionId(caller), at);
+    .get(
+      ticketId,
+      input.kind,
+      caller.author,
+      input.title,
+      input.body ?? '',
+      input.sessionId ?? callerSessionId(caller),
+      at,
+    );
   if (!row) throw new Error('Event insert returned no id');
   return row.id;
 }

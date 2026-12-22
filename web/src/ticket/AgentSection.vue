@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick } from 'vue';
 import { isLaunchable } from '../../../src/core/launch-rules';
 import type { TicketDetail } from '../../../src/core/types';
 import CopyButton from '../components/CopyButton.vue';
@@ -7,13 +7,13 @@ import { useReturnToList } from '../composables/leave';
 import { useOverlay } from '../composables/overlay';
 import AgentLauncher from './AgentLauncher.vue';
 import ConversationPanel from './ConversationPanel.vue';
-import { foldAway, unfold } from './fold';
+import { foldAway, unfold, unfoldInPlace } from './fold';
 import SessionItem from './SessionItem.vue';
 
 // Everything about the agents of the ticket, in one place: the launcher while an agent can start, the
 // sessions that worked on it (latest first) with their conversation, and a prompt to start one by hand.
 // The launcher folds away as an agent takes the ticket (a launched session takes its slot and lights up, so
-// the eye follows the swap), and unfolds back when the agent is gone.
+// the eye follows the swap), and unfolds back when the agent is gone, in the room of its card once it is deleted.
 const props = defineProps<{ ticket: TicketDetail }>();
 
 const ARRIVE_MS = 2600; // a session that comes in stays lit that long
@@ -32,6 +32,29 @@ const launchable = computed(
     !(props.ticket.status === 'doing' && props.ticket.sessions.some((session) => session.live)),
 );
 
+let folding = false; // the card of a deleted agent is on its way out
+
+function foldSession(el: Element, done: () => void): void {
+  folding = true;
+  foldAway(el, () => {
+    folding = false;
+    done();
+  });
+}
+
+// Out of the way until its room opens: the cards below would glide from where its full height pushes them.
+function hide(el: Element): void {
+  if (el instanceof HTMLElement) el.style.display = 'none';
+}
+
+function openLauncher(el: Element, done: () => void): void {
+  void nextTick(() => {
+    if (el instanceof HTMLElement) el.style.display = '';
+    if (folding) unfoldInPlace(el, done);
+    else unfold(el, done);
+  });
+}
+
 // From the app's list, where the user sees the ticket move to Doing as the agent takes it.
 function leave(): Promise<void> {
   return returnToList(props.ticket.app);
@@ -45,14 +68,16 @@ function leave(): Promise<void> {
       <span v-if="ticket.sessions.length > 1" class="num count">{{ ticket.sessions.length }} sessions</span>
     </h2>
     <div class="cards">
-      <Transition :css="false" @enter="unfold" @leave="foldAway">
+      <Transition :css="false" @before-enter="hide" @enter="openLauncher" @leave="foldAway">
         <AgentLauncher v-if="launchable" :ticket="ticket" :leave="leave" />
       </Transition>
-      <TransitionGroup name="arrive" :duration="{ enter: ARRIVE_MS, leave: 0 }">
+      <TransitionGroup name="arrive" :duration="ARRIVE_MS" @leave="foldSession">
         <SessionItem v-for="session in ticket.sessions" :key="session.sessionId" :session="session" :ticket="ticket" />
       </TransitionGroup>
     </div>
-    <p v-if="!launchable && !ticket.sessions.length" class="none">No agent session has worked on it</p>
+    <Transition :css="false" @enter="unfold" @leave="foldAway">
+      <p v-if="!launchable && !ticket.sessions.length" class="none">No agent on it</p>
+    </Transition>
     <CopyButton
       :text="`Use the stripbay skill: claim ${ticket.id} and work on it.`"
       label="Copy agent prompt"

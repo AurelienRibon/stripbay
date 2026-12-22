@@ -793,7 +793,7 @@ describe('HTTP API', () => {
     }
   });
 
-  test('deletes the agent of a ticket once it stopped, which can then move', async () => {
+  test('deletes the agent of a ticket once it stopped', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'In the wrong app' });
     const launch = { model: 'haiku', effort: 'low' };
