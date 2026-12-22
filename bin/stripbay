@@ -10,7 +10,7 @@ while [ -L "$self" ]; do
 done
 root=$(cd "$(dirname "$self")/.." && pwd -P)
 
-bun=/Users/aurelien/.bun/bin/bun
+bun=$HOME/.bun/bin/bun
 [ -x "$bun" ] || bun=bun
 
 # Ignore the caller's .env and bunfig.toml: stripbay runs in other projects' directories.
