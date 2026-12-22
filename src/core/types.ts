@@ -82,7 +82,7 @@ export interface App {
   color: string; // hex accent used by the UI
   paths: string[]; // directory prefixes used to infer the app from a cwd
   private: boolean; // left out of the web UI while it hides private apps (screenshots)
-  manualMerge: boolean; // the owner merges pull requests on GitHub himself: Stripbay never merges them
+  manualMerge: boolean; // the owner merges pull requests himself, on GitHub or GitLab: Stripbay never merges them
   tags: AppTag[]; // the only tags its tickets may carry
   // What the owner tells every agent on its tickets, what it may do without asking included: printed with each
   // ticket, and a rule of auto mode in the sessions Stripbay launches.
@@ -104,7 +104,7 @@ export interface AppWithCounts extends App {
   working: number; // agents working on a turn right now, as counted by workingByApp
   formerPrefixes: string[]; // prefixes the app's tickets had before a rename, still found by them
   tagCounts: Record<string, number>; // how many tickets carry each of its tags, absent when none
-  pullsUrl: string | null; // "https://github.com/<owner>/<repo>/pull", from its latest linked PR: #12 links there
+  pullsUrl: string | null; // "https://github.com/<owner>/<repo>/pull", or as on GitLab, from its latest linked PR: #12 links there
 }
 
 // Body of POST /api/apps.
@@ -251,7 +251,7 @@ export interface ConclusionContent {
 }
 
 // The branch of a ticket Stripbay merges into the default branch on this machine once the owner approves the
-// ticket: how the work is delivered in a repository whose origin is not on GitHub, or that has none.
+// ticket: how the work is delivered in a repository whose origin is not on GitHub or GitLab, or that has none.
 export interface LocalMerge {
   branch: string;
   base: string; // the default branch it goes into: main
@@ -274,9 +274,10 @@ export type PrChecks = 'none' | 'pending' | 'passing' | 'failing'; // none: the 
 export type PrReview = 'none' | 'approved' | 'changes_requested' | 'review_required';
 export type PrMergeable = 'unknown' | 'mergeable' | 'conflicting';
 
-// A GitHub pull request linked to one or several tickets, as the server last read it with `gh`.
+// A pull request of GitHub, or a merge request of GitLab, linked to one or several tickets, as the server last read it
+// with `gh` or `glab`. Wherever Stripbay says GitHub of a pull request, GitLab does the same (core/pr-sync.ts, PrHost).
 export interface PullRequest {
-  url: string; // https://github.com/<owner>/<repo>/pull/<number>
+  url: string; // https://github.com/<owner>/<repo>/pull/<number>, https://gitlab.com/<project>/-/merge_requests/<number>
   number: number;
   title: string; // empty until GitHub was read
   state: PrState;

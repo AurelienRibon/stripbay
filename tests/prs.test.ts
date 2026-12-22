@@ -634,7 +634,7 @@ describe.concurrent('what GitHub says of a pull request', () => {
         `    artifact: ci-test-abc123.txt (file) "End of the log of test" → ${log}`,
         '    → The end of the log of each failed job is attached. Fix the cause on the branch of the PR and push.',
         '    → A job that only reports another failure: skip it. A flake unrelated to your diff: gh run rerun ' +
-          '<run> --failed once, stripbay blocked if it fails again.',
+          '<run> --failed (glab ci retry <job> on GitLab) once, stripbay blocked if it fails again.',
         `${id}: PR #1: review from ada (commented, 1 comment): Looks odd (${PR_1}#R1)`,
         '    Looks odd',
         '    ',

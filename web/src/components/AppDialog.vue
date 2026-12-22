@@ -283,7 +283,7 @@ function plain(text: string): string {
           <label class="check">
             <input v-model="manualMerge" type="checkbox" />
             <span class="label">Merge by hand</span>
-            <span class="hint">You merge on GitHub, Stripbay never does.</span>
+            <span class="hint">You merge on GitHub or GitLab, Stripbay never does.</span>
           </label>
         </div>
 

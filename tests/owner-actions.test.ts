@@ -583,7 +583,8 @@ function backdateEvents(store: Store): void {
 }
 
 const MERGE_YOURSELF =
-  '    → Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.';
+  '    → Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch. ' +
+  'On GitLab: glab mr merge <n> --squash --squash-message "<PR title> (!<n>)" --remove-source-branch --yes.';
 const APPROVED = [
   '    → Accepted. A PR that Stripbay has to merge comes next, merged or not: wait for it.',
   '    → No such PR: stop its preview. Stripbay removes the worktree and the branches of what it merged by itself: remove your worktree only if it never had a PR.',

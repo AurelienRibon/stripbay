@@ -12,13 +12,13 @@ import { attempt } from '../composables/toast';
 import { wakeAgent } from '../composables/wake';
 import { updateTicket } from '../lib/api';
 import { postWritten, type WrittenComment } from '../lib/entry';
-import { mergesOnApproval } from '../lib/prs';
+import { forgesOf, mergesOnApproval } from '../lib/prs';
 import { sleep } from '../lib/time';
 import KeyTip from './KeyTip.vue';
 import WakeRing from './WakeRing.vue';
 
 // Approve closes the ticket and has Stripbay merge its pull requests. In an app merged by hand, it waits
-// for the merge on GitHub. `short` keeps the label to one word, the icon and the tooltip tell the merge.
+// for the merge on GitHub or GitLab. `short` keeps the label to one word, the icon and the tooltip tell the merge.
 // `leave`: approving ends the visit of the ticket's page. The owner is back on the list before the ticket
 // is approved, to see it move to Merging, or to Doing to follow up.
 // `take`: the comment written next to it leaves with the approval, for the agent to do next. Taken at the
@@ -57,7 +57,8 @@ const wakesNow = computed(() => (props.followUp && !leavesOpen.value ? props.wak
 const hint = computed(() => {
   const many = toMerge.value.length > 1;
   if (leavesOpen.value) return `Closes the ticket without merging: ${names.value} ${many ? 'stay' : 'stays'} open.`;
-  if (byHand.value) return `Merge ${names.value} on GitHub first: ${app.value?.name} is merged by hand.`;
+  if (byHand.value)
+    return `Merge ${names.value} on ${forgesOf(toMerge.value)} first: ${app.value?.name} is merged by hand.`;
   const merging = merges.value ? `Stripbay merges ${names.value}, as soon as it can be merged` : '';
   if (props.followUp) return `${merging ? `${merging}, then the` : 'The'} agent continues with your comment, in Doing.`;
   return merging ? `${merging}.` : '';

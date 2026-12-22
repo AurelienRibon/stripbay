@@ -10,7 +10,7 @@ declare module 'markdown-it' {
 // What references in a text can point to.
 export interface RefSources {
   ticketPrefixes: readonly string[]; // the apps' prefixes, current and former
-  pullsUrl: string | null; // "https://github.com/<owner>/<repo>/pull": #12 links to its pull request 12
+  pullsUrl: string | null; // "https://github.com/<owner>/<repo>/pull", or as on GitLab: #12 links to its pull request 12
 }
 
 // A ticket or a pull request links to its page, an event (e2651) to its place on the page of its ticket.
