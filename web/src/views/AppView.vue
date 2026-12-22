@@ -298,10 +298,14 @@ async function prefetch(to: RouteLocationNormalized, from: RouteLocationNormaliz
         </div>
       </div>
 
-      <div v-if="placed" :key="placed" ref="placeScroller" class="place">
-        <TicketView :ticket-id="placed" class="ticket" />
-      </div>
-      <AppRail v-else-if="railed && app" :key="app.key" :app="app" class="rail" />
+      <Transition name="beside">
+        <div v-if="placed" :key="placed" ref="placeScroller" class="place">
+          <TicketView :ticket-id="placed" class="ticket" />
+        </div>
+      </Transition>
+      <Transition name="beside">
+        <AppRail v-if="!placed && railed && app" :key="app.key" :app="app" class="rail" />
+      </Transition>
     </template>
   </div>
 </template>
@@ -324,6 +328,32 @@ async function prefetch(to: RouteLocationNormalized, from: RouteLocationNormaliz
 
 .rail {
   max-width: 360px;
+}
+
+.rail,
+.place {
+  grid-area: 1 / 2;
+}
+
+/* A ticket and the column turn into each other: what goes fades out under what comes. */
+.beside-leave-active {
+  pointer-events: none;
+  transition: opacity 180ms ease-in-out;
+}
+
+.rail.beside-enter-active {
+  transition: opacity 180ms ease-in-out;
+}
+
+.beside-leave-to,
+.rail.beside-enter-from {
+  opacity: 0;
+}
+
+/* A ticket after another, or the column of another app: the former goes at once. */
+.place.beside-leave-active:not(:has(~ .rail)),
+.rail.beside-leave-active:not(.place ~ .rail) {
+  display: none;
 }
 
 /* A large screen is shared whole: a third for the list, from its 1160 px, the rest for the ticket. The list keeps

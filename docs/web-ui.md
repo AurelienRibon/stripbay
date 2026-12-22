@@ -77,9 +77,16 @@ its name, the only thing kept of it.
 
 On a wider one (2152 px and more), a ticket picked in the list opens on its right, where that column stood, and the
 list stays as it is, to pick the next one from: a click on a row, or `j` `k` and Enter. It is the whole ticket,
-scrolling on its own, on two columns from 2532 px. `Esc` or Close takes it away, Open ticket goes to its page, and a
+scrolling on its own, on two columns from 2532 px and three from 3200 px (Large screens, below). `Esc` or Close takes it away, Open ticket goes to its page, and a
 click with Cmd still opens that page in a tab. The address names it (`/a/storm?ticket=STORM-3`). In a narrower
 window nothing changes: a ticket opens as its page.
+
+On a large screen (2560 px and more), every page takes the whole width. The rack of the Overview and its sheet grow,
+Activity and the sessions without a ticket side by side next to them. The tables of Agents and Journal widen, Settings
+has three columns (four from 3200 px), and the right column of an app takes all its list leaves. The page of a ticket
+has its timeline beside the question or summary and the description, rather than under them, as has a ticket opened
+beside its list from 3200 px, where the list grows too. These two columns scroll together, and the one that ends first
+stays in view. Narrower than 2560 px, nothing of this shows.
 
 Tickets are created with the quick add bar, on an app's page or in a popup from anywhere (`c`, or New ticket in
 the sidebar, and `d` or Dictate ticket to open it recording). It takes a few words typed in a hurry: the ticket is
