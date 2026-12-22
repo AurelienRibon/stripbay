@@ -27,6 +27,9 @@ export interface CdpResults {
   'Emulation.setFocusEmulationEnabled': object;
   'Emulation.setDeviceMetricsOverride': object;
   'Emulation.setEmulatedMedia': object;
+  'Fetch.enable': object;
+  'Fetch.continueRequest': object;
+  'Fetch.fulfillRequest': object;
   'Input.dispatchMouseEvent': object;
   'Input.dispatchKeyEvent': object;
   'Input.insertText': object;

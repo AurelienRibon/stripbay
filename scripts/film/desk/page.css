@@ -1,0 +1,206 @@
+/* The look of the launch films: the ground, the yellow strip and the type of the site (site/site.css). */
+
+@font-face {
+  font-family: 'Schibsted Grotesk Variable';
+  font-weight: 400 900;
+  src: url('/desk/fonts/schibsted-grotesk-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'Geist Mono Variable';
+  font-weight: 100 900;
+  src: url('/desk/fonts/geist-mono-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+:root {
+  --ground: #033c44;
+  --panel: #062e36;
+  --ink: #f4fffc;
+  --brand: #fdd500;
+  --app-scale: 1;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ground);
+}
+
+body {
+  font-family: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* What the camera moves. Its size is the picture at rest (DESK in desk.ts). */
+#world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  isolation: isolate;
+  width: 1280px;
+  height: 720px;
+  transform-origin: 0 0;
+  background: radial-gradient(circle at 1px 1px, #ffffff14 1px, transparent 1.5px) 0 0 / 20px 20px var(--ground);
+}
+
+#window {
+  position: absolute;
+  left: 64px;
+  top: 22px;
+  width: 1152px;
+  height: 598px;
+  border-radius: 12px;
+  box-shadow: 0 20px 50px -10px #000000a0;
+}
+
+#window::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--brand);
+  transform: translate(-12px, 12px);
+}
+
+#title-bar {
+  position: relative;
+  height: 30px;
+  border-bottom: 1px solid #d1d6d6;
+  border-radius: 12px 12px 0 0;
+  background: #eceeee;
+  color: #344f54;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 29px;
+  text-align: center;
+}
+
+#title-bar::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 9px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ff5f57;
+  box-shadow:
+    20px 0 #febc2e,
+    40px 0 #28c840;
+}
+
+/* The app fills the window under its title bar. At a scale under 1 (--app-scale), it is laid out larger and drawn
+   smaller: more tickets in the same window. */
+#app {
+  display: block;
+  width: calc(100% / var(--app-scale));
+  height: calc((100% - 30px) / var(--app-scale));
+  border: 0;
+  border-radius: 0 0 calc(12px / var(--app-scale)) calc(12px / var(--app-scale));
+  transform: scale(var(--app-scale));
+  transform-origin: 0 0;
+}
+
+#pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
+  pointer-events: none;
+}
+
+.ring {
+  position: absolute;
+  z-index: 9;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  background: rgb(84 104 255 / 0.4);
+  pointer-events: none;
+}
+
+/* A pixel that never rests, too faint to see: Chrome draws no frame of a page at rest, and a capture waits for one. */
+#keeper {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  background: #000;
+}
+
+/* Over the picture, out of the reach of the camera: big enough for a phone. */
+#captions {
+  position: fixed;
+  inset: auto 0 18px;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  pointer-events: none;
+}
+
+#captions > * {
+  grid-area: 1 / 1;
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1.5px #ffffff2e,
+    0 14px 34px -8px #000000a0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+#captions b {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.caption {
+  padding: 11px 26px 14px;
+  font-size: 35px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+/* What the owner says out loud, word by word, beside the level of the microphone. */
+.speech {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  width: 1120px;
+  padding: 15px 28px 18px 24px;
+}
+
+.speech p {
+  flex: 1;
+  font-size: 32px;
+  line-height: 1.26;
+  text-wrap: pretty;
+}
+
+.speech .levels {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  height: 64px;
+}
+
+.speech .levels i {
+  width: 7px;
+  height: 64px;
+  border-radius: 4px;
+  background: #ff7a66;
+}

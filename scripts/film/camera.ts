@@ -42,7 +42,7 @@ const ScreencastFrame = z.object({
   metadata: z.object({ timestamp: z.number() }),
 });
 
-const FFMPEG = process.env.FFMPEG || '/opt/homebrew/bin/ffmpeg';
+export const FFMPEG = process.env.FFMPEG || '/opt/homebrew/bin/ffmpeg';
 const POST: Print = { fps: 30, frame: null, poster: null, maxMbps: 2 }; // under 10 MB, the limit of a post
 const JPEG_QUALITY = 92;
 // Constant quality: text stays sharp in a frame viewed at full size, even as it scrolls. A key frame only where the
@@ -54,7 +54,7 @@ const H264 = [
 ];
 // The colors as painted, sRGB, and said so: Safari plays a film tagged BT.709, or not tagged, lighter than its
 // poster. ffmpeg writes the tags of the frames, which setparams gives.
-const SRGB = [
+export const SRGB = [
   'scale=in_range=pc:out_range=tv:out_color_matrix=bt709',
   'format=yuv420p',
   'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=iec61966-2-1',
