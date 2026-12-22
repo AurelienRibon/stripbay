@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DEMO_PRS, demoPrsFile } from '../scripts/demo/prs';
 import type { PrChecks } from '../src/core/types';
 import { glabKnows } from '../src/gitlab/cli';
 import { glabHost } from '../src/gitlab/glab';
@@ -13,6 +15,7 @@ const PR = {
   number: 7,
 } as const;
 const PROJECT = 'projects/acme%2Fweb%2Fstorm';
+const DEMO_GLAB = join(import.meta.dir, '../scripts/demo/glab.ts');
 const VIEW = {
   title: 'Fix the chart',
   state: 'opened',
@@ -252,6 +255,31 @@ describe('glab', () => {
     expect(glabHost().view(PR)).rejects.toThrow('is not logged in to git.acme.dev (glab auth login --hostname');
     process.env.STRIPBAY_GLAB = join(tempDir(), 'missing-glab');
     expect(glabHost().view(PR)).rejects.toThrow('not installed (brew install glab, then glab auth login)');
+  });
+
+  test('is played by the glab of the demo: it reads, answers, merges and closes as GitLab does', async () => {
+    const [, draft] = Object.entries(DEMO_PRS).find(([, pr]) => pr.threads.length)!;
+    const home = tempDir();
+    writeFileSync(demoPrsFile(home), JSON.stringify({ [PR.url.replace('git.acme.dev', 'gitlab.acme.dev')]: draft }));
+    const previousHome = process.env.STRIPBAY_HOME;
+    Object.assign(process.env, { STRIPBAY_HOME: home, STRIPBAY_GLAB: DEMO_GLAB });
+    try {
+      const pr = { ...PR, url: PR.url.replace('git.acme.dev', 'gitlab.acme.dev'), host: 'gitlab.acme.dev' };
+      const { title, state, checks, mergeable, head, threads } = draft;
+      expect(await glabHost().view(pr)).toMatchObject({ title, state, checks, mergeable, head, threads });
+      expect(await glabHost().brief(pr)).toMatchObject({ title, state, checks });
+      await glabHost().reply(pr, threads[0]!.id, 'Done.');
+      await glabHost().resolve(pr, threads[0]!.id);
+      const [answered] = (await glabHost().view(pr)).threads;
+      expect(answered).toMatchObject({ resolved: true });
+      expect(answered?.comments.at(-1)?.body).toBe('Done.');
+      expect(glabHost().merge(pr, draft)).rejects.toThrow('405 Method Not Allowed');
+      await glabHost().close(pr);
+      expect((await glabHost().view(pr)).state).toBe('closed');
+    } finally {
+      if (previousHome === undefined) delete process.env.STRIPBAY_HOME;
+      else process.env.STRIPBAY_HOME = previousHome;
+    }
   });
 
   test('knows the hosts it has a token for', async () => {

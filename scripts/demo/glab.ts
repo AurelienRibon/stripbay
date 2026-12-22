@@ -13,16 +13,18 @@ const file = demoPrsFile(process.env.STRIPBAY_HOME ?? '');
 const prs: Record<string, PrSnapshot> = JSON.parse(readFileSync(file, 'utf8'));
 const host = option('--hostname');
 
-if (args[0] === 'config') {
-  console.log(option('--host').startsWith('gitlab.') ? 'demo-token' : '');
-} else if (args[0] === 'auth') {
-  console.log('gitlab.com\n  ✓ Logged in to gitlab.com as demo (keyring)');
-} else if (args[0] === 'api' && args.includes('graphql')) {
-  read();
-} else if (args[0] === 'api') {
-  rest();
-} else {
-  fail(`unknown command "${args.slice(0, 2).join(' ')}"`);
+function main(): void {
+  if (args[0] === 'config') {
+    console.log(option('--host').startsWith('gitlab.') ? 'demo-token' : '');
+  } else if (args[0] === 'auth') {
+    console.log('gitlab.com\n  ✓ Logged in to gitlab.com as demo (keyring)');
+  } else if (args[0] === 'api' && args.includes('graphql')) {
+    read();
+  } else if (args[0] === 'api') {
+    rest();
+  } else {
+    fail(`unknown command "${args.slice(0, 2).join(' ')}"`);
+  }
 }
 
 // ------------------------------------------------------------------------------
@@ -204,3 +206,5 @@ function fail(message: string): never {
   console.error(message);
   process.exit(1);
 }
+
+main(); // last: it reads the constants above
