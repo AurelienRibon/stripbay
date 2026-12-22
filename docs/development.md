@@ -28,7 +28,7 @@ Working on the UI, against demo data rather than `~/.stripbay`:
 (cd web && bun install)
 STRIPBAY_HOME=/tmp/stripbay-demo bun scripts/seed-demo.ts   # wipes that dir, then seeds 6 apps and 40 tickets
 STRIPBAY_HOME=/tmp/stripbay-demo CLAUDE_CONFIG_DIR=/tmp/stripbay-demo/claude STRIPBAY_GH=$PWD/scripts/demo/gh.ts \
-  STRIPBAY_CLAUDE=$PWD/scripts/demo/claude.ts \
+  STRIPBAY_GLAB=$PWD/scripts/demo/glab.ts STRIPBAY_CLAUDE=$PWD/scripts/demo/claude.ts \
   STRIPBAY_SELF_UPDATE=off STRIPBAY_NOTIFY=off STRIPBAY_PORT=7879 stripbay serve # only the real server follows main
                                                                                  # and notifies
 STRIPBAY_PORT=7879 bun run dev:web                             # Vite with hot reload, proxies /api, /artifacts, /pins
@@ -40,9 +40,9 @@ STRIPBAY_PORT=7879 bun run dev:web                             # Vite with hot r
 prints, with the page of a demo app. `--stop` stops it, as a new start does first: only the servers of its own home,
 never another preview that took its port since.
 
-`scripts/demo/gh.ts` stands in for the GitHub CLI: it serves the demo pull requests from
-`/tmp/stripbay-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
-turning green, a conflict fixed). `scripts/demo/claude.ts` stands in for Claude Code: Launch agent starts no agent
+`scripts/demo/gh.ts` stands in for the GitHub CLI, `scripts/demo/glab.ts` for the GitLab CLI: they serve the demo pull
+requests from `/tmp/stripbay-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play
+GitHub or GitLab (a CI turning green, a conflict fixed). `scripts/demo/claude.ts` stands in for Claude Code: Launch agent starts no agent
 there, the session it shows as running is a file, and Stop removes it. A new ticket shows being rewritten for the
 time a model takes, and stays as typed, but for one a film types: it gets the rewrite a model would give
 (`scripts/demo/rewrites.ts`). In the chat it answers what a real agent would have been told, and changes
@@ -82,6 +82,6 @@ the repository. It needs `ffmpeg` (`$FFMPEG`, else Homebrew's) and the same brow
 
 `src/core` (data model in `types.ts`, schema in `schema.sql`, store modules), `src/cli` (one file per
 command group), `src/server` (HTTP API, SSE stream, artifacts and static files, pull request sync), `src/github`
-(the `gh` calls), `src/update` (following `origin/main`), `src/release` (publishing a version), `web/` (Vue 3 UI, built to
+(the `gh` calls), `src/gitlab` (the `glab` calls), `src/git/pr-host.ts` (which of the two a repository needs), `src/update` (following `origin/main`), `src/release` (publishing a version), `web/` (Vue 3 UI, built to
 `web/dist`: `views` per route, `overview`, `app`, `ticket` and `chat` for their parts, shared `components`, `composables`
 for live data and state, `styles/tokens.css` for the design tokens), `scripts/seed-demo.ts` (demo data).

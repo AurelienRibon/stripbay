@@ -103,14 +103,14 @@ export function isOwnName(name: string, id: string): boolean {
   return name === id || (name.startsWith(`${id}-`) && !name.includes('/'));
 }
 
-// The default branch the work goes into (target.ts). That of origin on GitHub is fetched now: a fetch that fails
-// leaves it as last fetched, still a base to cut from (offline, or another fetch moves the same ref at that
-// moment: a merged pull request pulls the checkout of its app as an agent is launched in it). Elsewhere the local
-// one, where Stripbay merges the work. In a repository with neither, the commit it is on.
+// The default branch the work goes into (target.ts). That of origin where pull requests open is fetched now: a fetch
+// that fails leaves it as last fetched, still a base to cut from (offline, or another fetch moves the same ref at
+// that moment: a merged pull request pulls the checkout of its app as an agent is launched in it). Elsewhere the
+// local one, where Stripbay merges the work. In a repository with neither, the commit it is on.
 async function freshBase(root: string): Promise<string> {
   const target = await readTarget(root);
   if (!target) return 'HEAD';
-  if (target.github) await git(root, 'fetch', '--quiet', 'origin', target.branch).catch(() => {});
+  if (target.remote) await git(root, 'fetch', '--quiet', 'origin', target.branch).catch(() => {});
   return target.base;
 }
 

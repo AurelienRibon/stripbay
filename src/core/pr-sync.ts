@@ -35,8 +35,11 @@ import {
 } from './prs';
 import type { JournalKind, PrBrief, PrCheck } from './types';
 
-// A repository on the host: github.com, acme/storm.
-export type RepoRef = Pick<PrRef, 'host' | 'repo'>;
+// A repository on the host: github, github.com, acme/storm.
+export type RepoRef = Pick<PrRef, 'forge' | 'host' | 'repo'>;
+
+// No call to the host works until the owner sets its command line up (gh, glab). The message says how.
+export class HostNotReady extends Error {}
 
 // Where pull requests live. Every call rejects with a one-line reason.
 export interface PrHost {
@@ -56,9 +59,9 @@ export interface PrHost {
   close(pr: PrRef): Promise<void>;
   // The end of the log of a failed check, where it says what went wrong. Null for a check with no log to read.
   failedLog(pr: PrRef, check: PrCheck): Promise<string | null>;
-  // Answers in a review thread, by its GitHub id.
+  // Answers in a review thread, by the id it has there.
   reply(pr: PrRef, threadId: string, body: string): Promise<void>;
-  // Marks a review thread as resolved, by its GitHub id.
+  // Marks a review thread as resolved, by the id it has there.
   resolve(pr: PrRef, threadId: string): Promise<void>;
 }
 

@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import type { PrSnapshot } from '../../src/core/prs';
 
-// The pull requests of the demo tickets, as GitHub would describe them. The seed writes them to
-// $STRIPBAY_HOME/demo-prs.json, which scripts/demo/gh.ts serves in place of the GitHub CLI.
+// The pull requests of the demo tickets, as GitHub would describe them, and one of GitLab. The seed writes them to
+// $STRIPBAY_HOME/demo-prs.json, which scripts/demo/gh.ts and glab.ts serve in place of the GitHub and GitLab CLIs.
 
 // A pull request just opened, with nothing against it.
 export const NEW_PR: PrSnapshot = {
@@ -38,7 +38,7 @@ export const DEMO_PRS: Record<string, PrSnapshot> = {
     title: 'Store lease dates as plain dates',
     mergeable: 'conflicting',
   },
-  'https://github.com/deckbook/app/pull/88': { ...NEW_PR, title: 'Collection export to CSV and JSON' },
+  'https://gitlab.com/deckbook/app/-/merge_requests/88': { ...NEW_PR, title: 'Collection export to CSV and JSON' },
   'https://github.com/craftly/api/pull/88': { ...NEW_PR, title: 'Laravel 12', checks: 'pending' },
   'https://github.com/craftly/web/pull/92': {
     ...NEW_PR,

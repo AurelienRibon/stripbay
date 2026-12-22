@@ -160,7 +160,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   PRIMARY KEY (ticket_id, session_id)
 );
 
--- GitHub pull requests, with their state as the server last read it with gh.
+-- Pull requests of GitHub and merge requests of GitLab, with their state as the server last read it with gh or glab.
 CREATE TABLE IF NOT EXISTS pull_requests (
   url           TEXT PRIMARY KEY, -- https://<host>/<owner>/<repo>/pull/<number>
   title         TEXT NOT NULL DEFAULT '',

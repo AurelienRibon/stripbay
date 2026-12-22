@@ -3,7 +3,7 @@ import { openStore } from '../core/db';
 import { problemsLine, problemsOf } from '../core/doctor';
 import type { DoctorCheck, DoctorReport } from '../core/types';
 import { environmentDoctor } from '../doctor/checks';
-import { worksOnGitHub } from '../doctor/on-github';
+import { worksOn } from '../doctor/forges';
 import { expectPositionals, JSON_OPTION, parseCommand } from './args';
 import { toJson } from './format';
 
@@ -12,8 +12,7 @@ import { toJson } from './format';
 export async function doctor(args: string[]): Promise<string> {
   const { values, positionals } = parseCommand(args, JSON_OPTION);
   expectPositionals('doctor', positionals, 0, 0);
-  const needsGh = () => worksOnGitHub(openStore());
-  const report = await environmentDoctor(stripbayHome(), stripbayPort(), needsGh)();
+  const report = await environmentDoctor(stripbayHome(), stripbayPort(), (forge) => worksOn(openStore(), forge))();
   if (report.checks.some((check) => check.state === 'blocking')) process.exitCode = 1;
   return values.json ? toJson(report) : reportText(report);
 }

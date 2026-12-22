@@ -162,6 +162,8 @@ describe('merge progress', () => {
     const waiting: Fact = { label: 'Waiting: Stripbay cannot read GitHub', tone: 'amber' };
     expect(mergeProgress(unread, [])).toEqual(waiting);
     expect(mergeProgress({ ...unread, mergeable: 'unknown' }, [])).toEqual(waiting);
+    const onGitLab = { ...unread, url: 'https://gitlab.com/acme/storm/-/merge_requests/1' };
+    expect(mergeProgress(onGitLab, []).label).toBe('Waiting: Stripbay cannot read GitLab');
   });
 
   test('a ticket its agent follows up on stays in Doing, its row telling the merge; in review the owner acts first', () => {

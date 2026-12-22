@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RefreshCw } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
-import { isRecheckingConflict, isUnmerged } from '../../../src/core/pr-rules';
+import { forgeName, isRecheckingConflict, isUnmerged } from '../../../src/core/pr-rules';
 import type { PullRequest, TicketDetail } from '../../../src/core/types';
 import RelTime from '../components/RelTime.vue';
 import { requestRefresh } from '../composables/live';
@@ -9,13 +9,14 @@ import { visibleAppOfTicketId } from '../composables/privacy';
 import { attempt } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
 import { refreshPrs } from '../lib/api';
-import { PR_STATE_META, prFacts } from '../lib/prs';
+import { forgesOf, PR_STATE_META, prFacts } from '../lib/prs';
 
 // The pull requests of the ticket with their state, CI, reviews and conflicts, as the server last read
-// them on GitHub. Opening the ticket reads them again, and so does the button.
+// them on GitHub or GitLab. Opening the ticket reads them again, and so does the button.
 const props = defineProps<{ ticket: TicketDetail }>();
 
 const refreshing = ref(false);
+const forges = computed(() => forgesOf(props.ticket.prs));
 const lastRead = computed(
   () =>
     props.ticket.prs
@@ -58,7 +59,7 @@ watch(
         type="button"
         class="btn btn-ghost btn-sm btn-icon refresh"
         :disabled="refreshing"
-        v-tooltip="refreshing ? 'Reading GitHub' : 'Read GitHub again'"
+        v-tooltip="refreshing ? `Reading ${forges}` : `Read ${forges} again`"
         aria-label="Refresh the pull requests"
         @click="refresh"
       >
@@ -87,17 +88,19 @@ watch(
             }}
           </template>
         </p>
-        <p v-if="isRecheckingConflict(pr)" class="blocker tone-amber">Approved, GitHub is checking for conflicts</p>
+        <p v-if="isRecheckingConflict(pr)" class="blocker tone-amber">
+          Approved, {{ forgeName(pr.url) }} is checking for conflicts
+        </p>
         <p v-else-if="pr.mergeBlocker" :class="['blocker', pr.fixingSince ? 'tone-amber' : 'tone-red']">
           Approved, not merged: {{ pr.mergeBlocker }}{{ pr.fixingSince ? ', an agent is fixing it' : '' }}
         </p>
         <p v-if="pr.refreshError" class="stale">
-          May be out of date, Stripbay cannot read GitHub: {{ pr.refreshError }}
+          May be out of date, Stripbay cannot read {{ forgeName(pr.url) }}: {{ pr.refreshError }}
         </p>
       </div>
     </article>
 
-    <p v-if="lastRead" class="read">Read on GitHub <RelTime :at="lastRead" /></p>
+    <p v-if="lastRead" class="read">Read on {{ forges }} <RelTime :at="lastRead" /></p>
   </section>
 </template>
 

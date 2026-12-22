@@ -38,7 +38,8 @@
 
 It needs macOS 13.3 or later on Apple Silicon, with git and [Claude Code](https://claude.com/product/claude-code).
 Stripbay checks them when it opens, and gives the command for anything missing. The
-[GitHub CLI](https://cli.github.com) is optional, for pull requests on GitHub.
+[GitHub CLI](https://cli.github.com) is optional, for pull requests on GitHub, and so is the
+[GitLab CLI](https://docs.gitlab.com/cli/), for merge requests on GitLab.
 
 ## Built for agents first
 
@@ -64,6 +65,7 @@ Stripbay runs agents in the folders you give it. The tables list what it touches
 | Your repositories           | One worktree per ticket, on a branch of its own                       |
 | Claude Code                 | Agents in the background, in auto mode, even after you quit Stripbay  |
 | GitHub, with your `gh`      | Branches pushed, pull requests opened, squash-merged when you approve |
+| GitLab, with your `glab`    | The same, with merge requests                                         |
 | After a merge               | The worktree removed, your checkout of main fast-forwarded if clean   |
 | The network                 | Its server listens on `127.0.0.1` only                                |
 
@@ -71,6 +73,7 @@ Stripbay runs agents in the folders you give it. The tables list what it touches
 | ----------------- | -------------------------------------------------------------------------- |
 | Claude            | The agents, the chat and the ticket rewrite, on your own login. No API key |
 | GitHub            | Pull requests, and its own updates once a day                              |
+| GitLab            | Merge requests, only where `glab` is logged in                             |
 | Mistral or OpenAI | Dictation, only if you add a key                                           |
 | The author        | Nothing. No account, no telemetry                                          |
 
@@ -79,7 +82,7 @@ Stripbay runs agents in the folders you give it. The tables list what it touches
 | Page                                     | What is in it                                                          |
 | ---------------------------------------- | ---------------------------------------------------------------------- |
 | [Commands](docs/cli.md)                  | The `stripbay` command, and how an agent listens to you while it works |
-| [Pull requests](docs/pull-requests.md)   | Who opens, watches, merges and tidies up, with or without GitHub       |
+| [Pull requests](docs/pull-requests.md)   | Who opens, watches, merges and tidies up, on GitHub, GitLab or neither |
 | [Web UI](docs/web-ui.md)                 | Every page and what it does: quick add, dictation, launches, the chat  |
 | [Stripbay.app](docs/mac-app.md)          | The menu bar, the window, notifications, building the app, its updates |
 | [Journal](docs/journal.md)               | What the server does by itself, and the problems it meets              |

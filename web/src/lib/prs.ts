@@ -2,6 +2,7 @@ import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, ty
 import {
   CI_FAILED,
   CONFLICT,
+  forgeName,
   isCiRed,
   isRecheckingConflict,
   isUnmerged,
@@ -71,6 +72,11 @@ export function prSentence(pr: PullRequest): string {
   return `PR #${pr.number}, ${facts.join(', ').toLowerCase()}`;
 }
 
+// Where the pull requests are: "GitHub", "GitLab", or both.
+export function forgesOf(prs: PullRequest[]): string {
+  return [...new Set(prs.map((pr) => forgeName(pr.url)))].join(' and ');
+}
+
 // What keeps Stripbay from merging an approved pull request, for one that has a blocker. A conflict GitHub is
 // checking again is not announced as still there.
 export function blockerNote(pr: PullRequest): Fact {
@@ -101,7 +107,7 @@ export function mergeProgress(pr: PullRequest, otherTickets: string[]): Fact {
   if (pr.mergeBlocker && pr.fixingSince) return { label: fixingLabel(pr.mergeBlocker), tone: 'amber', working: true };
   if (pr.mergeBlocker) return blockerNote(pr);
   if (otherTickets.length) return { label: `Waiting for the approval of ${otherTickets.join(', ')}`, tone: 'amber' };
-  if (pr.refreshError) return { label: 'Waiting: Stripbay cannot read GitHub', tone: 'amber' };
+  if (pr.refreshError) return { label: `Waiting: Stripbay cannot read ${forgeName(pr.url)}`, tone: 'amber' };
   const verdict = mergeVerdict(pr);
   if (verdict.action === 'blocked') return { label: `Not merged: ${verdict.why}`, tone: 'red' };
   if (verdict.action === 'wait') return { label: `Waiting: ${verdict.why}`, tone: 'amber' };

@@ -9,29 +9,32 @@ import { shellWord } from '../cli/args';
 import { claudeSkillsDir, commandLink, DEFAULT_PORT, homePort, movedPort } from '../core/config';
 import { nowIso } from '../core/db';
 import { CLAUDE_MINIMUM, type Doctor } from '../core/doctor';
+import type { Forge } from '../core/pr-rules';
 import type { CheckState, DoctorCheck, DoctorCheckId } from '../core/types';
 import { installedApp } from '../desktop/app';
 import { LOGIN_ITEMS_SETTINGS, loginState } from '../desktop/login';
 import { ghBinary } from '../github/gh';
+import { glabBinary } from '../gitlab/cli';
 import { portUse, programName } from '../server/port';
 import { ROOT } from '../server/spawn';
 import { findBrowser } from '../shot/browser';
 import { findFfmpeg } from '../shot/mp4';
 
 // What Stripbay needs of the machine it runs on, checked for `stripbay doctor`, the server and its Settings page. The
-// binaries are the ones Stripbay runs: $STRIPBAY_CLAUDE and $STRIPBAY_GH stand in for Claude Code and gh. `port` is
-// the one the server of the home listens on. gh is optional, unless `needsGh` says that the owner's work needs it
-// (worksOnGitHub).
+// binaries are the ones Stripbay runs: $STRIPBAY_CLAUDE, $STRIPBAY_GH and $STRIPBAY_GLAB stand in for Claude Code, gh
+// and glab. `port` is the one the server of the home listens on. gh and glab are optional, unless `needs` says that
+// the owner's work is on their host (worksOn).
 export function environmentDoctor(
   home: string,
   port: number = homePort(home),
-  needsGh: () => Promise<boolean> = async () => false,
+  needs: (forge: Forge) => Promise<boolean> = async () => false,
 ): Doctor {
   return async () => {
     const checks = await Promise.all([
       gitCheck(),
       claudeChecks(),
-      ghCheck(needsGh),
+      ghCheck(() => needs('github')),
+      glabCheck(() => needs('gitlab')),
       skillCheck(),
       stripbayPathCheck(),
       serviceCheck(home),
@@ -104,6 +107,24 @@ async function ghCheck(needsGh: () => Promise<boolean>): Promise<DoctorCheck> {
   const account = /Logged in to \S+ (?:account|as) (\S+)/.exec(ran.output)?.[1];
   if (ran.code === 0) return check('gh', 'ok', account ? `logged in as ${account}` : 'logged in');
   return absent('not logged in', 'gh auth login');
+}
+
+// glab says a line per GitLab it is logged in to, and fails when one of the logins expired.
+async function glabCheck(needsGlab: () => Promise<boolean>): Promise<DoctorCheck> {
+  const absent = async (found: string, fix: string) =>
+    (await needsGlab())
+      ? check('glab', 'warning', `${found}: needed for merge requests on GitLab`, fix)
+      : check('glab', 'info', `${found}: optional, for merge requests on GitLab`, fix);
+  const binary = glabBinary();
+  if (!binary || !existsSync(binary)) {
+    return absent(binary ? `not found at ${binary}` : 'not installed', 'brew install glab');
+  }
+  const ran = await run([binary, 'auth', 'status'], { ...process.env, NO_COLOR: '1', GLAB_CHECK_UPDATE: 'false' });
+  const logins = [...ran.output.matchAll(/Logged in to (\S+) as (\S+)/g)].map(([, host, user]) => `${user} on ${host}`);
+  if (ran.code === 0) {
+    return check('glab', 'ok', logins.length ? `logged in as ${logins.join(', ')}` : 'logged in');
+  }
+  return absent(logins.length ? 'a login expired' : 'not logged in', 'glab auth login');
 }
 
 // The skill agents read to work with Stripbay, as this Stripbay has it. The owner's is a link to the checkout, a binary
@@ -194,6 +215,7 @@ const NAMES: Record<DoctorCheckId, string> = {
   'claude-version': 'Claude Code version',
   'claude-login': 'Claude Code login',
   gh: 'GitHub CLI',
+  glab: 'GitLab CLI',
   skill: 'Stripbay skill',
   'stripbay-path': 'stripbay command',
   service: 'Start at login',

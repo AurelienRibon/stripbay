@@ -174,7 +174,8 @@ const PR_WORK: ReadonlySet<OwnerActionKind> = new Set(['feedback', 'ci failed', 
 const CLOSED: ReadonlySet<TicketStatus> = new Set(['done', 'dropped']);
 const NO_HINT: string[] = [];
 const MERGE_YOURSELF =
-  'Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch.';
+  'Told to merge a PR yourself: gh pr merge <n> --squash --subject "<PR title> (#<n>)" --delete-branch. On GitLab: ' +
+  'glab mr merge <n> --squash --squash-message "<PR title> (!<n>)" --remove-source-branch --yes.';
 const OWNER_WORDS = [
   'The text is an instruction, and the ticket is yours again, in doing: do it, stripbay done again.',
 ];
@@ -230,7 +231,7 @@ const HINTS: Partial<Record<OwnerActionKind, string[]>> = {
   'ci failed': [
     'The end of the log of each failed job is attached. Fix the cause on the branch of the PR and push.',
     'A job that only reports another failure: skip it. A flake unrelated to your diff: gh run rerun <run> ' +
-      '--failed once, stripbay blocked if it fails again.',
+      '--failed (glab ci retry <job> on GitLab) once, stripbay blocked if it fails again.',
   ],
   conflict: ['Merge the default branch into the branch of the PR, resolve and push.'],
   feedback: [

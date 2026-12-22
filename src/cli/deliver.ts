@@ -1,14 +1,13 @@
 import { resolve } from 'node:path';
 import { StripbayError } from '../core/errors';
-import { parsePrMessage, parsePrUrl, type PrMessage } from '../core/pr-rules';
-import type { PrHost } from '../core/pr-sync';
+import { FORGE_NAMES, parsePrMessage, parsePrUrl, type Forge, type PrMessage } from '../core/pr-rules';
+import { HostNotReady, type PrHost, type RepoRef } from '../core/pr-sync';
 import { pushBranch, readWorkBranch, uncommittedPaths, type WorkBranch } from '../git/branch';
 import { mainCheckout } from '../git/tidy';
-import { GhNotReady } from '../github/gh';
 
-// What `stripbay done` does with the work before it hands the ticket over. With origin on GitHub, the branch the
-// agent stands on is pushed, and gets its pull request. Anywhere else, Stripbay merges it on this machine once the
-// owner approves (core/local-merges.ts).
+// What `stripbay done` does with the work before it hands the ticket over. With origin on GitHub, or on a GitLab glab
+// is logged in to, the branch the agent stands on is pushed, and gets its pull request. Anywhere else, Stripbay merges
+// it on this machine once the owner approves (core/local-merges.ts).
 
 // What became of the work: the pull request to link to the ticket, the branch to merge here, or why there is none.
 export interface Delivery {
@@ -28,7 +27,7 @@ export interface LocalBranch {
 const PATHS_NAMED = 5;
 
 // Pushes the branch of `cwd` and opens its pull request with the message, or updates the one it has: its
-// description too when a message is given. Without GitHub, hands the branch over for Stripbay to merge. Nothing to
+// description too when a message is given. Without such a host, hands the branch over for Stripbay to merge. Nothing to
 // deliver from a folder with no branch of work, or whose branch the ticket already merged (`merged`, the commits
 // those merges ended on): the ticket went on after its merge without code, a deploy or a check.
 export async function deliver(
@@ -43,16 +42,20 @@ export async function deliver(
     return { url: null, local: null, said: `No pull request: ${branch.why}.` };
   }
   refuseUncommitted(branch.root, await uncommittedPaths(branch.root));
-  if (!branch.github) return deliverHere(branch, message);
-  const existing = await host.find(branch.github, branch.name).catch(refuseWithoutGh(branch.name));
+  const { remote } = branch;
+  if (!remote) return deliverHere(branch, message);
+  const existing = await host.find(remote, branch.name).catch(refuseNotReady(remote, branch.name));
   if (!existing && !message) throw new StripbayError('invalid', missingMessage(branch.name));
   await pushBranch(branch);
   if (!existing && message) {
-    const url = await host.open(branch.github, branch.name, message);
+    const url = await host.open(remote, branch.name, message);
     return { url, local: null, said: `PR #${numberOf(url)} opened: ${url}` };
   }
   const pr = parsePrUrl(existing ?? '');
-  if (!pr) throw new StripbayError('failed', `GitHub gave no pull request URL for ${branch.name}: ${existing}`);
+  if (!pr) {
+    const forge = FORGE_NAMES[remote.forge];
+    throw new StripbayError('failed', `${forge} gave no pull request URL for ${branch.name}: ${existing}`);
+  }
   if (message) await host.edit(pr, message);
   return {
     url: pr.url,
@@ -68,7 +71,7 @@ async function deliverHere(branch: WorkBranch, message: PrMessage | null): Promi
   return {
     url: null,
     local: { root, branch: branch.name, base: branch.into, message },
-    said: `No GitHub, no pull request: Stripbay merges ${branch.name} into ${branch.into} once the owner approves.`,
+    said: `No GitHub or GitLab, no pull request: Stripbay merges ${branch.name} into ${branch.into} once the owner approves.`,
   };
 }
 
@@ -109,14 +112,17 @@ function refuseUncommitted(root: string, paths: string[]): void {
   );
 }
 
-// Nothing is pushed yet: once the owner set gh up, the same command delivers the work.
-function refuseWithoutGh(branch: string): (error: unknown) => never {
+const COMMANDS: Record<Forge, string> = { github: 'gh', gitlab: 'glab' };
+
+// Nothing is pushed yet: once the owner set gh or glab up, the same command delivers the work.
+function refuseNotReady({ forge }: RepoRef, branch: string): (error: unknown) => never {
   return (error) => {
-    if (!(error instanceof GhNotReady)) throw error;
+    if (!(error instanceof HostNotReady)) throw error;
     throw new StripbayError(
       'failed',
-      `${error.message}: ${branch} cannot get its pull request on GitHub. Nothing was pushed, the ticket stays yours. ` +
-        'Only the owner can set gh up: ask with stripbay blocked, and run stripbay done again once it is',
+      `${error.message}: ${branch} cannot get its pull request on ${FORGE_NAMES[forge]}. Nothing was pushed, the ` +
+        `ticket stays yours. Only the owner can set ${COMMANDS[forge]} up: ask with stripbay blocked, and run ` +
+        'stripbay done again once it is',
     );
   };
 }

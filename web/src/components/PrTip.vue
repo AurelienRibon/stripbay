@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { LoaderCircle } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { forgeName } from '../../../src/core/pr-rules';
 import { prBriefs } from '../composables/briefs';
 import { PR_STATE_META, prFacts } from '../lib/prs';
 import { now, relativeTime } from '../lib/time';
 
 // The tooltip of a link to a pull request: its title and number, where it stands, then its repository, who opened
-// it and when it last moved. Read from GitHub as it shows, which takes a moment: it spins meanwhile.
+// it and when it last moved. Read from GitHub or GitLab as it shows, which takes a moment: it spins meanwhile.
 const props = defineProps<{ url: string }>();
 
 prBriefs.load(props.url);
@@ -52,7 +53,7 @@ function count(lines: number): string {
         <span>by {{ brief.author }}, {{ when }}</span>
       </p>
     </template>
-    <p v-else-if="failure" class="faint">Not read from GitHub: {{ failure }}</p>
+    <p v-else-if="failure" class="faint">Not read from {{ forgeName(url) }}: {{ failure }}</p>
     <p v-else class="loading"><LoaderCircle :size="12" class="spin" />Please wait, loading…</p>
   </div>
 </template>

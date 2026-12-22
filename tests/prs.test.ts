@@ -34,10 +34,21 @@ describe('pull request URLs', () => {
   test('are reduced to the pull request itself, anything else is refused', () => {
     expect(parsePrUrl(`${PR_1}/files?diff=split#top`)).toEqual({
       url: PR_1,
+      forge: 'github',
       host: 'github.com',
       repo: 'acme/storm',
       number: 1,
     });
+    expect(parsePrUrl('https://gitlab.acme.com/Acme/web/storm/-/merge_requests/12/diffs?tab=1#note_3')).toEqual({
+      url: 'https://gitlab.acme.com/acme/web/storm/-/merge_requests/12',
+      forge: 'gitlab',
+      host: 'gitlab.acme.com',
+      repo: 'acme/web/storm',
+      number: 12,
+    });
+    expect(parsePrUrl('http://gitlab/acme/storm/-/merge_requests/12')?.url).toBe(
+      'http://gitlab/acme/storm/-/merge_requests/12',
+    );
     for (const url of ['nope', 'https://github.com/acme/storm', 'https://github.com/acme/storm/issues/1', `${PR_1}x`]) {
       expect(parsePrUrl(url)).toBeNull();
     }
@@ -626,7 +637,7 @@ describe.concurrent('what GitHub says of a pull request', () => {
         `    artifact: ci-test-abc123.txt (file) "End of the log of test" → ${log}`,
         '    → The end of the log of each failed job is attached. Fix the cause on the branch of the PR and push.',
         '    → A job that only reports another failure: skip it. A flake unrelated to your diff: gh run rerun ' +
-          '<run> --failed once, stripbay blocked if it fails again.',
+          '<run> --failed (glab ci retry <job> on GitLab) once, stripbay blocked if it fails again.',
         `${id}: PR #1: review from ada (commented, 1 comment): Looks odd (${PR_1}#R1)`,
         '    Looks odd',
         '    ',

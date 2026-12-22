@@ -50,6 +50,12 @@ export function recordLocalDelivery(store: Store, ticketId: string, delivery: Lo
     .run(ticketId, root, branch, base, subject, body, at);
 }
 
+// The ticket is delivered by a pull request now: its repository got a host since. A merge made stays told. Runs inside
+// the caller's transaction.
+export function dropLocalDelivery(store: Store, ticketId: string): void {
+  store.db.query('DELETE FROM local_merges WHERE ticket_id = ? AND merged_at IS NULL').run(ticketId);
+}
+
 export function localMergeOf(store: Store, ticketId: string): LocalMerge | null {
   const row = store.db.query<Row, [string]>('SELECT * FROM local_merges WHERE ticket_id = ?').get(ticketId);
   return row ? toLocalMerge(row) : null;

@@ -55,9 +55,9 @@ the claim of step 1 all the same, it prints nothing and listens.
    run from your worktree with everything committed: Stripbay pushes the branch, opens its pull request, and the
    ticket goes to review. `--pr` (or `--pr-file <path>`) is written like a commit message, in English: Stripbay
    squash-merges under its title. A branch that already has its PR needs no `--pr`, and neither does a ticket
-   with no code changed. Never merge, on GitHub or locally. Only the user sets `done`. A repository without
-   GitHub (origin elsewhere, or none) gets no PR: `done` says so, and Stripbay merges your branch into the local
-   default branch itself once the user approves.
+   with no code changed. Never merge, on GitHub or locally. Only the user sets `done`. On GitLab the PR is a merge
+   request, and nothing else changes. A repository on neither (origin elsewhere, or none) gets no PR: `done` says so,
+   and Stripbay merges your branch into the local default branch itself once the user approves.
 6. You cannot go on without the user and nothing is left to do meanwhile: something only they can decide, or
    their yes to an action you may not take without it. `stripbay blocked <id> "<question>"` (the ticket goes to
    blocked, you stop). Do not guess on product decisions, do not ask what you can find out. A decision that holds
@@ -96,9 +96,9 @@ on a closed ticket: the ticket goes to doing before you start (`stripbay status 
 and `stripbay done` with a new summary once it is over, so they know without watching. Words that ask nothing
 (thanks, goodbye): the ticket stays as it is.
 
-Stripbay watches your PRs, tells you through the claim what GitHub says of them (a red CI with its log, a conflict,
-a review with its threads) and removes worktree and branches after the merge: no other watch, no `gh` to follow
-a PR, no PushNotification.
+Stripbay watches your PRs, tells you through the claim what GitHub or GitLab says of them (a red CI with its log, a
+conflict, a review with its threads) and removes worktree and branches after the merge: no other watch, no `gh` or
+`glab` to follow a PR, no PushNotification.
 
 ## Agents of other tickets
 

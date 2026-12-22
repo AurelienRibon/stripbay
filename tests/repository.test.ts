@@ -53,7 +53,7 @@ describe('repository made for an app folder', () => {
   test('then gives agents a worktree from main, which Stripbay merges into on this machine', async () => {
     const folder = project({ 'index.html': 'v1' });
     const made = await makeRepository(folder);
-    expect(await readTarget(folder)).toEqual({ github: null, base: 'main', branch: 'main' });
+    expect(await readTarget(folder)).toEqual({ remote: null, base: 'main', branch: 'main' });
     const worktree = await agentWorktree(folder, 'luck-3', 'luck-3-faster-draws');
     expect(worktree?.branch).toBe('luck-3-faster-draws');
     expect(await gitAsync(worktree?.cwd ?? folder, 'rev-parse', 'HEAD')).toBe(made?.made ? made.commit : '');

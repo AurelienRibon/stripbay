@@ -32,13 +32,14 @@ Agent workflow
                                       summary; ticket goes to review, the owner closes it
   stripbay resolve t41 t42 "Moved the export out, in 4f2a9c1."
                                       answers review threads of the pull request and resolves them
-Pull requests are Stripbay's: stripbay done opens yours, stripbay claim tells you what GitHub says of it (a red CI
-with the end of its log, a conflict, a review with its threads, whole), with what to do about it. When the
-owner approves a ticket, Stripbay merges its PRs (or the owner does, in an app set to manual merge), then removes
-their worktree and branches. Never merge one yourself. A PR it cannot merge (conflict, red CI, draft, changes
-requested) comes back through stripbay claim: fix it on its branch and push, Stripbay retries. Without GitHub
-(origin elsewhere, or none), there is no PR: Stripbay merges the branch into the local default branch the same
-way, and a conflict comes back the same way: merge the default branch into yours and commit.
+Pull requests are Stripbay's, and so are the merge requests of GitLab (its !12 is PR #12 here): stripbay done opens
+yours, stripbay claim tells you what is said of it (a red CI with the end of its log, a conflict, a review with its
+threads, whole), with what to do about it. When the owner approves a ticket, Stripbay merges its PRs (or the owner
+does, in an app set to manual merge), then removes their worktree and branches. Never merge one yourself. A PR it
+cannot merge (conflict, red CI, draft, changes requested) comes back through stripbay claim: fix it on its branch and
+push, Stripbay retries. Without GitHub or GitLab (origin elsewhere, or none), there is no PR: Stripbay merges the
+branch into the local default branch the same way, and a conflict comes back the same way: merge the default branch
+into yours and commit.
 Journal the major steps (progress, problem, solution, decision), not every command you run.
 Attach evidence: screenshots, videos, HTML reports (--attach copies the file, or a folder that opens at its
 index.html), links (--link).
@@ -87,7 +88,7 @@ const ENTRIES: HelpEntry[] = [
       'edit --prefix renames the tickets (STORM-12 becomes ST-12), their former ids still find them. It waits until',
       'no agent listens on a ticket of the app.',
       '--private: the web UI leaves the app out while the owner hides private apps. The CLI shows it as usual.',
-      '--manual-merge: the owner merges the pull requests on GitHub himself, and approves a ticket once they',
+      '--manual-merge: the owner merges the pull requests himself, and approves a ticket once they',
       'are merged. Default (--auto-merge): approving a ticket makes Stripbay merge its pull requests.',
       'Example: stripbay app add storm --name STORM --prefix STORM --path ~/Dev/storm',
     ],
@@ -160,7 +161,7 @@ const ENTRIES: HelpEntry[] = [
       'one line tells it with the merge ("STORM-12 approved, PR #214 merged"), or with why the merge is blocked',
       '("STORM-12 approved, PR #214 not merged: conflict"), to fix on the branch and push. An approval the',
       'owner wrote something with is reported at once.',
-      'What the server reads on GitHub about the pull requests of a ticket is reported too, once each and whole:',
+      'What the server reads on GitHub or GitLab about the pull requests of a ticket is reported too, once each and whole:',
       'a red CI ("STORM-12: PR #214: CI failed on 4f2a9c1: test") with the end of the log of the failed jobs as',
       'files, a conflict, a comment, a review with the threads it wrote in, each under the name stripbay resolve',
       'takes ("[t41] src/chart.ts:12"). The owner sees you repairing a red CI or a blocked merge from the moment',
@@ -256,20 +257,22 @@ const ENTRIES: HelpEntry[] = [
       'it, printed after the summary. Close first those he allowed in your session or you no longer need.',
       'No pull request, and none needed, from a folder with no branch of work: outside a repository, on the',
       'default branch, or on a branch with no commit of its own. The second line of the output says which.',
-      'A repository whose origin is not on GitHub, or that has none, gets no pull request: nothing is pushed, and',
+      'With origin on GitLab, it opens a merge request the same way: gitlab.com, or any GitLab glab is logged in to.',
+      'A repository whose origin is elsewhere, or that has none, gets no pull request: nothing is pushed, and',
       'Stripbay squashes the branch into the local default branch itself once the owner approves the ticket, then',
       'tidies up after it. --pr is optional there: its title names that commit, else the ticket title does.',
-      'With origin on GitHub, refused while gh is not installed or not logged in: nothing is pushed.',
+      'With origin on GitHub, refused while gh is not installed or not logged in: nothing is pushed. On GitLab,',
+      'refused while the login of glab is expired; without one, the work is merged on this machine.',
     ],
   },
   {
     command: 'pr',
     usage: ['stripbay pr <url> <id>... [--remove]'],
-    about: 'Link a GitHub pull request that stripbay done did not open to the tickets it covers.',
+    about: 'Link a pull request (a merge request on GitLab) that stripbay done did not open to the tickets it covers.',
     notes: [
       'A ticket may have several pull requests (a follow-up after a send back), a pull request several tickets.',
       'stripbay show lists them with their state, CI, reviews, conflicts and the review threads still to resolve,',
-      'as the server reads them with gh.',
+      'as the server reads them with gh, or glab.',
       'Approving a ticket makes Stripbay merge its open pull requests (squashed into one commit named after the',
       'pull request, branch deleted), each one once all its tickets are approved and its CI is green. Linked',
       'after the approval, it is not merged.',
@@ -279,7 +282,7 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'resolve',
     usage: ['stripbay resolve <thread>... ["<reply>"]'],
-    about: 'Answer review threads of a pull request and resolve them on GitHub, once what they ask is dealt with.',
+    about: 'Answer review threads of a pull request and resolve them there, once what they ask is dealt with.',
     notes: [
       '<thread> is the name stripbay claim and stripbay show print before each thread to resolve: t41.',
       'The reply (English, two sentences at most: what you did, or why not) goes to every thread a person',
@@ -409,7 +412,7 @@ const ENTRIES: HelpEntry[] = [
     usage: ['stripbay doctor [--json]'],
     about: 'Check what Stripbay needs on this machine: git, Claude Code and its login, the skill, stripbay in PATH.',
     notes: [
-      'gh is optional: a warning only when an app is on GitHub, or a pull request is still open.',
+      'gh is optional: a warning only when an app is on GitHub, or a pull request is still open. So is glab, for GitLab.',
       'Each problem comes with the command that fixes it. Exit code 1 while a blocking one is left.',
       'The server runs the same checks every 10 minutes: its Settings page shows them.',
     ],

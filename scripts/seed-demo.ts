@@ -24,7 +24,7 @@ import { scheduleTicket } from '../src/core/schedule';
 import { createTicket, setStatus } from '../src/core/tickets';
 import { setWaiting } from '../src/core/waiting';
 import type { AgentLaunch, ConclusionContent, TicketSchedule } from '../src/core/types';
-import { ghHost } from '../src/github/gh';
+import { prHost } from '../src/git/pr-host';
 import { makeAssets, type AssetName } from './demo/assets';
 import { seedChatHistory } from './demo/chat-history';
 import { seedJournal } from './demo/journal';
@@ -59,6 +59,7 @@ const DEMO_PRESETS: AgentLaunch[] = [
 // What the owner kept on the pages of the apps, by artifact name: the latest of each, pinned as it was attached.
 const DEMO_PINS = ['anomaly-report.html', 'brick-anomaly.png', 'storm-chart-after.png', 'chart-fix.mp4', 'PR #214'];
 const DEMO_GH = join(import.meta.dir, 'demo/gh.ts');
+const DEMO_GLAB = join(import.meta.dir, 'demo/glab.ts');
 const DEMO_CLAUDE = join(import.meta.dir, 'demo/claude.ts');
 
 // A ticket's creation (step null) or one of its steps, at the time it is pretended to happen.
@@ -104,8 +105,8 @@ markListening(store);
 seedChatHistory(store, join(home, 'claude', 'projects'));
 
 console.log(`Seeded ${DEMO_TICKETS.length} tickets in ${home}. Serve them with:
-  STRIPBAY_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} STRIPBAY_GH=${DEMO_GH} STRIPBAY_CLAUDE=${DEMO_CLAUDE} \\
-    STRIPBAY_PORT=7879 stripbay serve`);
+  STRIPBAY_HOME=${home} CLAUDE_CONFIG_DIR=${join(home, 'claude')} STRIPBAY_GH=${DEMO_GH} STRIPBAY_GLAB=${DEMO_GLAB} \\
+    STRIPBAY_CLAUDE=${DEMO_CLAUDE} STRIPBAY_PORT=7879 stripbay serve`);
 
 // Creation at `ageHours` ago, the last step at `lastMinutesAgo`, the others in between at uneven gaps.
 function schedule(spec: DemoTicket): Action[] {
@@ -186,13 +187,14 @@ function handleLastRequest(store: Store, id: string, step: Extract<Step, { do: '
   handleRequest(store, request.id, caller(step.by), step.note, step.verdict, answer?.createdAt);
 }
 
-// Reads every demo pull request once through the demo gh, as the server does every minute: the approved
+// Reads every demo pull request once through the demo gh and glab, as the server does every minute: the approved
 // tickets get their merges, or the reason their pull request cannot be merged.
 async function readDemoPrs(store: Store): Promise<void> {
   writeFileSync(demoPrsFile(store.home), JSON.stringify(DEMO_PRS, null, 2));
   process.env.STRIPBAY_GH = DEMO_GH;
+  process.env.STRIPBAY_GLAB = DEMO_GLAB;
   process.env.STRIPBAY_HOME = store.home;
-  await syncPrs(store, ghHost(), Object.keys(DEMO_PRS));
+  await syncPrs(store, prHost(), Object.keys(DEMO_PRS));
 }
 
 // The conclusions the demo tells, as written from the tickets as they stand. The other closed tickets have none,

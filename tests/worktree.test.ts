@@ -3,14 +3,14 @@ import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentWorktree } from '../src/git/worktree';
 import { tempDir } from './helpers';
-import { commitAsync, gitAsync, onGitHub, pushAsync, repos } from './repos';
+import { commitAsync, gitAsync, onHost, pushAsync, repos } from './repos';
 
 const NAME = 'storm-12-chart-flicker';
 
 describe.concurrent('agent worktree', () => {
   test('is cut from the default branch of origin as it is now, on a branch that tracks nothing', async () => {
     const { checkout, author } = repos();
-    await onGitHub(checkout, 'https://github.com/acme/storm');
+    await onHost(checkout, 'https://github.com/acme/storm');
     const pushed = await pushAsync(author, { 'README.md': 'pushed since the checkout last fetched' });
     const worktree = await agentWorktree(checkout, 'storm-12', NAME);
     const cwd = join(realpathSync(checkout), `.claude/worktrees/${NAME}`);

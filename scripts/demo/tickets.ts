@@ -1332,7 +1332,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
         by: 'deck-export',
         title: 'Prices are exported in EUR with 2 decimals, whatever the display currency',
       },
-      { do: 'pr', url: 'https://github.com/deckbook/app/pull/88', by: 'deck-export' },
+      { do: 'pr', url: 'https://gitlab.com/deckbook/app/-/merge_requests/88', by: 'deck-export' },
       {
         do: 'log',
         kind: 'summary',
@@ -1347,7 +1347,11 @@ export const DEMO_TICKETS: DemoTicket[] = [
       ),
       status('doing'),
       claim('deck-export'),
-      { do: 'news', title: 'PR #88: conflict with its base branch', url: 'https://github.com/deckbook/app/pull/88' },
+      {
+        do: 'news',
+        title: 'PR #88: conflict with its base branch',
+        url: 'https://gitlab.com/deckbook/app/-/merge_requests/88',
+      },
       {
         do: 'log',
         kind: 'comment',
