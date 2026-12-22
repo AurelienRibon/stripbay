@@ -58,23 +58,25 @@ export const CI_FAILED = 'CI failed';
 export const CONFLICT = 'conflict';
 
 // Accepts what a browser shows (".../pull/12/files?diff=split"), null when it is not a pull request URL.
-// One pull request has one URL, however it was typed: https, lowercase, no "www.".
+// One pull request has one URL, however it was typed: https, lowercase, no "www.". A GitLab may have http alone: its
+// address stays as given.
 export function parsePrUrl(value: string): PrRef | null {
   const github = PULL_URL.exec(value.trim());
   const match = github ?? MERGE_REQUEST_URL.exec(value.trim());
   if (!match?.[1] || !match[2] || !match[3]) return null;
-  const place = {
-    forge: github ? ('github' as const) : ('gitlab' as const),
-    host: match[1].toLowerCase(),
-    repo: match[2].toLowerCase(),
-  };
+  const host = match[1].toLowerCase();
+  const repo = match[2].toLowerCase();
   const number = Number(match[3]);
-  return { url: `${pullsUrl(place)}/${number}`, ...place, number };
+  if (github) {
+    return { url: `https://${host}/${repo}/pull/${number}`, forge: 'github', host, repo, number };
+  }
+  const scheme = /^http:/i.test(value.trim()) ? 'http' : 'https';
+  return { url: `${scheme}://${host}/${repo}/-/merge_requests/${number}`, forge: 'gitlab', host, repo, number };
 }
 
 // Where the pull requests of a repository are: followed by a number, the page of that one.
-export function pullsUrl({ forge, host, repo }: Pick<PrRef, 'forge' | 'host' | 'repo'>): string {
-  return `https://${host}/${repo}/${forge === 'gitlab' ? '-/merge_requests' : 'pull'}`;
+export function pullsUrl({ url }: PrRef): string {
+  return url.slice(0, url.lastIndexOf('/'));
 }
 
 // "GitHub" or "GitLab": where the pull request of this URL lives, as the owner reads it.

@@ -46,6 +46,9 @@ describe('pull request URLs', () => {
       repo: 'acme/web/storm',
       number: 12,
     });
+    expect(parsePrUrl('http://gitlab/acme/storm/-/merge_requests/12')?.url).toBe(
+      'http://gitlab/acme/storm/-/merge_requests/12',
+    );
     for (const url of ['nope', 'https://github.com/acme/storm', 'https://github.com/acme/storm/issues/1', `${PR_1}x`]) {
       expect(parsePrUrl(url)).toBeNull();
     }

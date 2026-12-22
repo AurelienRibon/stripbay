@@ -35,14 +35,15 @@ export async function pullRequestOrigin(folder: string): Promise<RepoRef | null>
 }
 
 // Reads https://github.com/acme/storm.git, git@github.com:acme/storm.git, ssh://git@github.com/acme/storm, and the
-// same in the subgroups of a GitLab. The port of a web address is part of its host, that of ssh is not.
+// same in the subgroups of a GitLab, whose host may have no dot (http://gitlab/acme/storm). The port of a web address
+// is part of its host, that of ssh is not.
 // Null for a path or anything else that names no <owner>/<repo> on a host.
 export function parseRemoteUrl(url: string): RemoteRepo | null {
   const match =
     /^(?:(https?|ssh):\/\/)?(?:[^@/\s]+@)?([^/:\s]+)(:\d+(?=\/))?[/:]([^/\s]+(?:\/[^/\s]+)*\/[^/\s]+?)(?:\.git)?\/?$/.exec(
       url.trim(),
     );
-  if (!match?.[2] || !match[4] || !match[2].includes('.')) return null;
+  if (!match?.[2] || !match[4]) return null;
   const port = match[1]?.startsWith('http') ? (match[3] ?? '') : '';
   return { host: `${match[2]}${port}`.toLowerCase(), repo: match[4].toLowerCase() };
 }

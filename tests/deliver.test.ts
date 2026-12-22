@@ -243,7 +243,10 @@ describe('the origin of a repository', () => {
       ...nested,
       host: 'git.acme.dev:8443',
     });
+    expect(parseRemoteUrl('git@gitlab:acme/web/storm.git')).toEqual({ ...nested, host: 'gitlab' });
+    expect(parseRemoteUrl('http://localhost:8080/acme/web/storm.git')).toEqual({ ...nested, host: 'localhost:8080' });
     expect(parseRemoteUrl('/tmp/repos/origin.git')).toBeNull();
+    expect(parseRemoteUrl('file:///tmp/repos/origin.git')).toBeNull();
     expect(parseRemoteUrl('')).toBeNull();
   });
 });
