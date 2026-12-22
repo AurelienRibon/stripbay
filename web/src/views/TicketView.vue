@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUpRight, X } from 'lucide-vue-next';
 import { computed, inject, ref, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationNormalized } from 'vue-router';
 import type { Artifact, TicketPatch } from '../../../src/core/types';
-import { PLACE_COLUMNS_QUERY, PLACE_SCROLLER } from '../app/place';
+import { PLACE_COLUMNS_QUERY, PLACE_SCROLLER, PLACE_SPREAD_QUERY } from '../app/place';
 import AppDot from '../components/AppDot.vue';
 import EntryComposer from '../components/EntryComposer.vue';
 import PriorityMenu from '../components/PriorityMenu.vue';
@@ -32,6 +32,7 @@ import ContextPanel from '../ticket/ContextPanel.vue';
 import CopyableId from '../ticket/CopyableId.vue';
 import DescriptionBlock from '../ticket/DescriptionBlock.vue';
 import { foldAway, unfold } from '../ticket/fold';
+import { useHeldColumns } from '../ticket/heldColumns';
 import InlineTitle from '../ticket/InlineTitle.vue';
 import LatestControl from '../ticket/LatestControl.vue';
 import { artifactsOf, isMedia, viewerItem } from '../ticket/media';
@@ -58,6 +59,8 @@ const scroller = inject(PLACE_SCROLLER, null);
 const placed = scroller !== null;
 // One column, the context panel between the banner and the content: in a narrow window, or a narrow place.
 const narrow = useMediaQuery(placed ? `not ${PLACE_COLUMNS_QUERY}` : '(max-width: 1180px)');
+// Three columns, the timeline beside the description: on a large screen, larger with the list beside the ticket.
+const spread = useMediaQuery(placed ? PLACE_SPREAD_QUERY : '(min-width: 2560px)');
 
 const detail = ticketData.use(() => props.ticketId);
 // A ticket of a hidden private app reads as missing, once the apps tell which ones are private.
@@ -107,14 +110,18 @@ const latest = ref<InstanceType<typeof LatestControl>>();
 // What the agent at work does now, at the bottom of the timeline and in its card, which takes the owner down there.
 const ticker = provideAgentTicker(() => ticket.value, goToEnd);
 // The banners above the content turn into others and grow as the ticket moves and its agent speaks: scrolled past,
-// they leave the content where it is on screen.
+// they leave the content where it is on screen. Spread, the timeline stands beside them: scrolling would move it.
 const content = ref<HTMLElement>();
 useViewHold(
   () => ticket.value?.id,
-  () => content.value,
+  () => (spread.value ? undefined : content.value),
   () => scroller?.value,
   () => [ticket.value, ticker.said.value?.at],
 );
+const header = ref<HTMLElement>();
+const lead = ref<HTMLElement>();
+const timeline = ref<HTMLElement>();
+useHeldColumns(header, lead, timeline);
 // A side question just asked is the last entry of the timeline, its answer on its way.
 provideAsides(goToEnd);
 
@@ -161,7 +168,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
 </script>
 
 <template>
-  <div :class="['page', { stacked: narrow }]">
+  <div :class="['page', { stacked: narrow, wide: placed && !narrow, spread }]">
     <StateMessage v-if="missing" :title="`${ticketId.toUpperCase()} not found`" class="missing">
       It was deleted, or never existed.
       <RouterLink v-if="missingApp" :to="`/a/${missingApp.key}`" class="btn btn-sm"
@@ -197,7 +204,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
       </div>
 
       <div class="main">
-        <header :id="TICKET_HEADER_ID" class="header">
+        <header :id="TICKET_HEADER_ID" ref="header" class="header">
           <nav class="crumbs" aria-label="Breadcrumb">
             <button type="button" class="btn btn-sm back" aria-keyshortcuts="Escape Backspace" @click="leave">
               <X v-if="placed" />
@@ -232,21 +239,25 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
           </div>
         </header>
 
-        <RequestBanner :ticket="ticket" class="banner" @media="openArtifact" @report="openArtifact" />
-        <StatusBanner :ticket="ticket" class="banner" @media="openArtifact" @report="openArtifact" />
+        <div class="body">
+          <div ref="lead" class="lead">
+            <RequestBanner :ticket="ticket" class="banner" @media="openArtifact" @report="openArtifact" />
+            <StatusBanner :ticket="ticket" class="banner" @media="openArtifact" @report="openArtifact" />
 
-        <div ref="content" class="content">
-          <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
-          <DescriptionBlock
-            :ticket-id="ticket.id"
-            :body="ticket.body"
-            :taken="artifacts.map((item) => item.artifact.name)"
-            :save="(body) => save({ body })"
-            :attach="attach"
-          />
+            <div ref="content" class="content">
+              <ArtifactStrip v-if="artifacts.length" :items="artifacts" @open="openArtifact" />
+              <DescriptionBlock
+                :ticket-id="ticket.id"
+                :body="ticket.body"
+                :taken="artifacts.map((item) => item.artifact.name)"
+                :save="(body) => save({ body })"
+                :attach="attach"
+              />
+            </div>
+          </div>
 
           <Transition name="landed">
-            <section v-if="landed" class="timeline">
+            <section v-if="landed" ref="timeline" class="history">
               <h2 class="timeline-head">
                 Timeline
                 <span v-if="journalCount" class="num"
@@ -383,6 +394,12 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   container-type: inline-size;
 }
 
+/* What the ticket asks and says, then its timeline: one column, unless the ticket is spread. */
+.body,
+.lead {
+  display: contents;
+}
+
 .content {
   display: flex;
   flex-direction: column;
@@ -446,8 +463,10 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   background: var(--line-strong);
 }
 
-.timeline {
-  margin-top: var(--s4);
+.history {
+  max-width: 820px;
+  min-width: 0;
+  margin-top: var(--s10);
 }
 
 .landed-enter-active {
@@ -520,7 +539,8 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   anchor-name: none;
 }
 
-.stacked .content {
+.stacked .content,
+.stacked .history {
   order: 1;
 }
 
@@ -531,6 +551,48 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   padding: var(--s4) 0 var(--s5);
   margin-bottom: var(--s6);
   border-block: 1px solid var(--line);
+}
+
+/* Beside the list, the main column still takes its 820 px first, then all the context panel leaves it. */
+.wide {
+  grid-template-columns: minmax(0, 1fr) clamp(288px, 100% - 820px - var(--s12), 360px);
+}
+
+/* Three columns, the whole width: the timeline beside the banner and the description, under one header. */
+.spread {
+  grid-template-columns: minmax(0, 1fr) max(360px, 22%);
+}
+
+.spread .side {
+  max-width: none;
+}
+
+.spread .body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--s12);
+  align-items: start;
+}
+
+/* Each held in view once it ends (heldColumns.ts). */
+.spread .lead,
+.spread .history {
+  position: sticky;
+}
+
+/* A banner that grows out of sight must not scroll the timeline: the browser holds the page by the timeline. */
+.spread .lead {
+  display: block;
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+.spread .history {
+  margin-top: 0;
+}
+
+:is(.wide, .spread) :is(.stale, .header, .banner, .content, .history) {
+  max-width: none;
 }
 
 .own-page {

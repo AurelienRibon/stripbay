@@ -283,6 +283,26 @@ async function loadNeedsYou(): Promise<NeedsYou> {
   }
 }
 
+/* A large screen, shared whole: the rack and its sheet grow, and the two parts beside them stand side by side. */
+@media (min-width: 2560px) {
+  .page {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .desk {
+    grid-template-columns: minmax(432px, 1fr) minmax(0, 2fr);
+  }
+
+  .below {
+    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    max-width: none;
+  }
+
+  .untracked {
+    max-width: none;
+  }
+}
+
 /* A narrow page: the sheet goes under the rack, nothing joins them. */
 @media (max-width: 900px) {
   .page {

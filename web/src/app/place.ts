@@ -11,6 +11,10 @@ export const PLACE_QUERY = '(min-width: 2152px)';
 // Wider still, the ticket shows on its two columns there, as on its page: 380 px more.
 export const PLACE_COLUMNS_QUERY = '(min-width: 2532px)';
 
+// On a large screen, the list grows too, and the ticket shows on three columns, its timeline beside its description:
+// 1160 px for the list, two columns of 600 px to read, and the panel of the agent.
+export const PLACE_SPREAD_QUERY = '(min-width: 3200px)';
+
 export const PLACE_PARAM = 'ticket';
 
 // The id of the ticket in the place, for its row in the list to say so. Null when there is none.
