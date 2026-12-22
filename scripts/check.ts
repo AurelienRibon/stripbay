@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { ROOT } from '../src/server/spawn';
 import { CommandError, run } from '../src/update/run';
 
-// The checks to pass before each commit, run together: `bun run check`. Only what failed is printed.
+// The checks to pass before a branch is pushed, run together: `bun run check`. Only what failed is printed.
 
 const BUN = process.execPath;
 const WEB = join(ROOT, 'web');
