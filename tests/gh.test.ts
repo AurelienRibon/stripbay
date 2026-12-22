@@ -4,7 +4,13 @@ import type { PrChecks } from '../src/core/types';
 import { ghHost } from '../src/github/gh';
 import { fakeGh as sharedFakeGh, OPEN_PR, tempDir, type FakeGh } from './helpers';
 
-const PR = { url: 'https://github.com/acme/storm/pull/7', host: 'github.com', repo: 'acme/storm', number: 7 };
+const PR = {
+  url: 'https://github.com/acme/storm/pull/7',
+  forge: 'github',
+  host: 'github.com',
+  repo: 'acme/storm',
+  number: 7,
+} as const;
 const VIEW = {
   title: 'Fix the chart',
   state: 'OPEN',

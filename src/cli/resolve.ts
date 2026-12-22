@@ -8,11 +8,11 @@ import { getThread, markThreadResolved } from '../core/pr-threads';
 import { getPr, requirePrRef } from '../core/prs';
 import { recordAgent } from '../core/sessions';
 import type { ReviewThread } from '../core/types';
-import { ghHost } from '../github/gh';
+import { prHost } from '../git/pr-host';
 import { expectPositionals, parseCommand } from './args';
 import { usageOf } from './help';
 
-// stripbay resolve <thread>... ["<reply>"]: answers the review threads and resolves them on GitHub.
+// stripbay resolve <thread>... ["<reply>"]: answers the review threads and resolves them where the pull request is.
 export async function resolve(args: string[]): Promise<string> {
   const { positionals } = parseCommand(args, {});
   expectPositionals('resolve', positionals, 1, Infinity);
@@ -20,7 +20,7 @@ export async function resolve(args: string[]): Promise<string> {
   const caller = readCaller();
   const { refs, reply } = splitReply(positionals);
   const threads = refs.map((ref) => getThread(store, ref));
-  const host = ghHost();
+  const host = prHost();
   const lines: string[] = [];
   for (const thread of threads) lines.push(await resolveThread(store, host, thread, reply, caller));
   return lines.join('\n');

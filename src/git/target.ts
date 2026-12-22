@@ -1,42 +1,50 @@
+import type { RepoRef } from '../core/pr-sync';
+import { glabKnows } from '../gitlab/cli';
 import { run } from '../update/run';
 
-// Where the work of a branch goes. With origin on GitHub, a pull request against its default branch. Anywhere
-// else (no origin, another host, a folder), Stripbay talks to no host: the work goes straight into the default
-// branch of the repository on this machine.
+// Where the work of a branch goes. With origin on GitHub, or on a GitLab the owner logged glab in to, a pull request
+// against its default branch. Anywhere else (no origin, another host, a folder), Stripbay talks to no host: the work
+// goes straight into the default branch of the repository on this machine.
 
 export interface RemoteRepo {
   host: string; // github.com
-  repo: string; // <owner>/<repo>
+  repo: string; // <owner>/<repo>, <group>/<subgroup>/<project> on GitLab
 }
 
 export interface Target {
-  github: RemoteRepo | null; // origin, where pull requests open. Null: the work is merged here
+  remote: RepoRef | null; // origin, where pull requests open. Null: the work is merged here
   base: string; // what a branch of work is cut from and compared to: origin/main, or main
   branch: string; // the name of the default branch: main
 }
 
 export async function readTarget(root: string): Promise<Target | null> {
-  const github = await githubOrigin(root);
+  const remote = await pullRequestOrigin(root);
   const originHead = await defaultOfOrigin(root);
-  if (github) return originHead ? { github, base: originHead, branch: withoutOrigin(originHead) } : null;
+  if (remote) return originHead ? { remote, base: originHead, branch: withoutOrigin(originHead) } : null;
   const branch = await localDefault(root, originHead);
-  return branch ? { github: null, base: branch, branch } : null;
+  return branch ? { remote: null, base: branch, branch } : null;
 }
 
-// origin when it is on GitHub, null for a folder in no repository too.
-export async function githubOrigin(folder: string): Promise<RemoteRepo | null> {
+// origin when Stripbay opens pull requests there, null for a folder in no repository too. The name of a GitLab
+// tells nothing (git.acme.com): one is a host glab is logged in to. Without glab, its work is merged here.
+export async function pullRequestOrigin(folder: string): Promise<RepoRef | null> {
   const remote = parseRemoteUrl(await git(folder, 'config', '--get', 'remote.origin.url').catch(() => ''));
-  return remote && isGitHubHost(remote.host) ? remote : null;
+  if (!remote) return null;
+  if (isGitHubHost(remote.host)) return { forge: 'github', ...remote };
+  return (await glabKnows(remote.host)) ? { forge: 'gitlab', ...remote } : null;
 }
 
-// Reads https://github.com/acme/storm.git, git@github.com:acme/storm.git and ssh://git@github.com/acme/storm.
+// Reads https://github.com/acme/storm.git, git@github.com:acme/storm.git, ssh://git@github.com/acme/storm, and the
+// same in the subgroups of a GitLab. The port of a web address is part of its host, that of ssh is not.
 // Null for a path or anything else that names no <owner>/<repo> on a host.
 export function parseRemoteUrl(url: string): RemoteRepo | null {
-  const match = /^(?:https?:\/\/|ssh:\/\/)?(?:[^@/\s]+@)?([^/:\s]+)[/:]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(
-    url.trim(),
-  );
-  if (!match?.[1] || !match[2] || !match[1].includes('.')) return null;
-  return { host: match[1].toLowerCase(), repo: match[2].toLowerCase() };
+  const match =
+    /^(?:(https?|ssh):\/\/)?(?:[^@/\s]+@)?([^/:\s]+)(:\d+(?=\/))?[/:]([^/\s]+(?:\/[^/\s]+)*\/[^/\s]+?)(?:\.git)?\/?$/.exec(
+      url.trim(),
+    );
+  if (!match?.[2] || !match[4] || !match[2].includes('.')) return null;
+  const port = match[1]?.startsWith('http') ? (match[3] ?? '') : '';
+  return { host: `${match[2]}${port}`.toLowerCase(), repo: match[4].toLowerCase() };
 }
 
 // github.com, and the names GitHub Enterprise goes by: github.acme.com, acme.ghe.com.

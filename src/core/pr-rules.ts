@@ -13,11 +13,15 @@ import type {
 // Rules about pull requests that need no database: shared by the server, the CLI and the web UI.
 
 export interface PrRef {
-  url: string; // canonical: https://<host>/<owner>/<repo>/pull/<number>
+  url: string; // canonical: https://<host>/<owner>/<repo>/pull/<number>, or .../-/merge_requests/<number> on GitLab
+  forge: Forge;
   host: string;
-  repo: string; // <owner>/<repo>
+  repo: string; // <owner>/<repo>, <group>/<subgroup>/<project> on GitLab
   number: number;
 }
+
+// What hosts a repository. The merge requests of GitLab are pull requests everywhere in Stripbay.
+export type Forge = 'github' | 'gitlab';
 
 // How a pull request reads on GitHub: its title names the commit Stripbay squashes it into.
 export interface PrMessage {
@@ -56,12 +60,26 @@ export const CONFLICT = 'conflict';
 // Accepts what a browser shows (".../pull/12/files?diff=split"), null when it is not a pull request URL.
 // One pull request has one URL, however it was typed: https, lowercase, no "www.".
 export function parsePrUrl(value: string): PrRef | null {
-  const match = /^https?:\/\/(?:www\.)?([^/\s?#]+)\/([^/\s?#]+\/[^/\s?#]+)\/pull\/(\d+)(?:[/?#]\S*)?$/i.exec(
-    value.trim(),
-  );
+  const github = PULL_URL.exec(value.trim());
+  const match = github ?? MERGE_REQUEST_URL.exec(value.trim());
   if (!match?.[1] || !match[2] || !match[3]) return null;
-  const [host, repo, number] = [match[1].toLowerCase(), match[2].toLowerCase(), Number(match[3])];
-  return { url: `https://${host}/${repo}/pull/${number}`, host, repo, number };
+  const place = {
+    forge: github ? ('github' as const) : ('gitlab' as const),
+    host: match[1].toLowerCase(),
+    repo: match[2].toLowerCase(),
+  };
+  const number = Number(match[3]);
+  return { url: `${pullsUrl(place)}/${number}`, ...place, number };
+}
+
+// Where the pull requests of a repository are: followed by a number, the page of that one.
+export function pullsUrl({ forge, host, repo }: Pick<PrRef, 'forge' | 'host' | 'repo'>): string {
+  return `https://${host}/${repo}/${forge === 'gitlab' ? '-/merge_requests' : 'pull'}`;
+}
+
+// "GitHub" or "GitLab": where the pull request of this URL lives, as the owner reads it.
+export function forgeName(prUrl: string): string {
+  return FORGE_NAMES[parsePrUrl(prUrl)?.forge ?? 'github'];
 }
 
 // A pull request written like a commit message: the title on the first line, then its description. Null when
@@ -75,13 +93,13 @@ export function parsePrMessage(text: string): PrMessage | null {
 // for someone to fix.
 export function mergeVerdict(pr: Pick<PullRequest, 'state' | 'checks' | 'mergeable' | 'review'>): MergeVerdict {
   if (pr.state === 'merged' || pr.state === 'closed') return { action: 'none' };
-  if (pr.state === 'unknown') return { action: 'wait', why: 'not read from GitHub yet' };
+  if (pr.state === 'unknown') return { action: 'wait', why: 'not read yet' };
   if (pr.state === 'draft') return { action: 'blocked', why: 'draft' };
   if (pr.mergeable === 'conflicting') return { action: 'blocked', why: CONFLICT };
   if (pr.checks === 'failing') return { action: 'blocked', why: CI_FAILED };
   if (pr.review === 'changes_requested') return { action: 'blocked', why: 'changes requested' };
   if (pr.checks === 'pending') return { action: 'wait', why: 'CI is running' };
-  if (pr.mergeable === 'unknown') return { action: 'wait', why: 'GitHub is checking for conflicts' };
+  if (pr.mergeable === 'unknown') return { action: 'wait', why: 'checking for conflicts' };
   return { action: 'merge' };
 }
 
@@ -231,6 +249,11 @@ export function parsePrNumber(title: string): number | null {
 }
 
 export const SHORT_SHA = 7; // how much of a commit sha is shown
+export const FORGE_NAMES: Record<Forge, string> = { github: 'GitHub', gitlab: 'GitLab' };
+const PULL_URL = /^https?:\/\/(?:www\.)?([^/\s?#]+)\/([^/\s?#]+\/[^/\s?#]+)\/pull\/(\d+)(?:[/?#]\S*)?$/i;
+// Its projects sit in groups, as deep as they like.
+const MERGE_REQUEST_URL =
+  /^https?:\/\/(?:www\.)?([^/\s?#]+)\/([^/\s?#]+(?:\/[^/\s?#]+)+)\/-\/merge_requests\/(\d+)(?:[/?#]\S*)?$/i;
 const EXCERPT_LENGTH = 140;
 const AGENT_OPENING = 'Claude here';
 const VERDICTS: Record<PrVerdict, string> = {

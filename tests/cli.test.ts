@@ -230,7 +230,8 @@ describe.concurrent('CLI', () => {
       ['http://[::1]:5173/', 'http://[::1]:5173/'],
     ]);
     expect(badPr.stderr).toBe(
-      'stripbay: Invalid PR URL "javascript:alert(1)": expected https://github.com/<owner>/<repo>/pull/<number>\n',
+      'stripbay: Invalid PR URL "javascript:alert(1)": expected https://github.com/<owner>/<repo>/pull/<number>, ' +
+        'or https://gitlab.com/<group>/<project>/-/merge_requests/<number>\n',
     );
   }, 30_000);
 

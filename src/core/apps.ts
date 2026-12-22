@@ -9,7 +9,7 @@ import { insertEvent } from './events';
 import { isListening } from './listeners';
 import { APP_COLORS, leastUsedColor } from './palette';
 import { movePins, removePins } from './pins';
-import { parsePrUrl } from './pr-rules';
+import { parsePrUrl, pullsUrl } from './pr-rules';
 import { MERGE_BLOCKED_SQL } from './prs';
 import { openRequestSql } from './requests';
 import { isWaitingStatus } from './status-rules';
@@ -342,7 +342,7 @@ function latestPullsUrls(store: Store): Map<string, string> {
   const urls = new Map<string, string>();
   for (const row of rows) {
     const pr = parsePrUrl(row.url);
-    if (pr && !urls.has(row.app)) urls.set(row.app, `https://${pr.host}/${pr.repo}/pull`);
+    if (pr && !urls.has(row.app)) urls.set(row.app, pullsUrl(pr));
   }
   return urls;
 }

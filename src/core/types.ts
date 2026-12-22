@@ -943,6 +943,7 @@ export type DoctorCheckId =
   | 'claude-version'
   | 'claude-login'
   | 'gh'
+  | 'glab'
   | 'skill'
   | 'stripbay-path'
   | 'service'

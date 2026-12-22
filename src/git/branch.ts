@@ -1,14 +1,15 @@
 import { StripbayError } from '../core/errors';
+import type { RepoRef } from '../core/pr-sync';
 import { CommandError, run } from '../update/run';
-import { readTarget, type RemoteRepo } from './target';
+import { readTarget } from './target';
 
-// The branch an agent works on, as `stripbay done` needs it to deliver the work: a pull request on GitHub, a
-// merge into the default branch anywhere else.
+// The branch an agent works on, as `stripbay done` needs it to deliver the work: a pull request on GitHub or GitLab,
+// a merge into the default branch anywhere else.
 
 export interface WorkBranch {
   root: string; // the checkout it is checked out in
   name: string;
-  github: RemoteRepo | null; // origin, where its pull request opens. Null: Stripbay merges it here
+  remote: RepoRef | null; // origin, where its pull request opens. Null: Stripbay merges it here
   into: string; // the default branch the work goes into: main
 }
 
@@ -18,9 +19,9 @@ export interface NoWorkBranch {
 }
 
 // The branch the folder is on, when it has work to deliver: a branch of its own, with commits the default
-// branch does not have (that of origin on GitHub, the local one elsewhere). `merged`: the commits deliveries
-// already merged ended on. A branch still on one of them was squashed into the default branch, and has nothing
-// more to deliver.
+// branch does not have (that of origin where pull requests open, the local one elsewhere). `merged`: the commits
+// deliveries already merged ended on. A branch still on one of them was squashed into the default branch, and has
+// nothing more to deliver.
 export async function readWorkBranch(
   cwd: string,
   merged: ReadonlySet<string> = new Set(),
@@ -36,7 +37,7 @@ export async function readWorkBranch(
   if (ahead === 0) return { why: `the branch ${name} has no commit of its own` };
   const head = await git(root, 'rev-parse', 'HEAD');
   if (merged.has(head)) return { why: `the branch ${name} is merged already` };
-  return { root, name, github: target.github, into: target.branch };
+  return { root, name, remote: target.remote, into: target.branch };
 }
 
 // Paths with changes that are in no commit: modified, staged, or new and not ignored.

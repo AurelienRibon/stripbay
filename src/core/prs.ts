@@ -74,7 +74,8 @@ export function requirePrRef(url: string): PrRef {
   if (pr) return pr;
   throw new StripbayError(
     'invalid',
-    `Invalid PR URL "${url}": expected https://github.com/<owner>/<repo>/pull/<number>`,
+    `Invalid PR URL "${url}": expected https://github.com/<owner>/<repo>/pull/<number>, ` +
+      'or https://gitlab.com/<group>/<project>/-/merge_requests/<number>',
   );
 }
 

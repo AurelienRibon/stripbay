@@ -29,8 +29,8 @@ import { packagedApp, updatedBySparkle } from '../desktop/app';
 import { FEED_URL } from '../desktop/product';
 import { feedReader, type ReleaseReader } from '../desktop/releases';
 import { environmentDoctor } from '../doctor/checks';
-import { worksOnGitHub } from '../doctor/on-github';
-import { ghHost } from '../github/gh';
+import { worksOn } from '../doctor/forges';
+import { prHost } from '../git/pr-host';
 import { claudeBranchNamer } from '../llm/branch-namer';
 import { claudeConcluder } from '../llm/concluder';
 import { claudeExplainer } from '../llm/explainer';
@@ -330,10 +330,10 @@ if (import.meta.main) {
   console.log(`Stripbay listening on ${server.url}`);
 }
 
-// The server of the owner, with all it reaches on this machine: Claude Code, gh, Terminal, notifications.
+// The server of the owner, with all it reaches on this machine: Claude Code, gh, glab, Terminal, notifications.
 export async function startStripbay(store: Store, port: number): Promise<RunningServer> {
   await takeOwnerShellEnv().catch((error: unknown) => {
-    const title = 'Could not read the PATH of your shell: agents may not find stripbay, bun or gh';
+    const title = 'Could not read the PATH of your shell: agents may not find stripbay, bun, gh or glab';
     recordJournal(store, { source: 'server', kind: 'problem', title, detail: failureDetail(error) });
   });
   if (packagedApp()) setUpForAgents(store);
@@ -345,7 +345,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     explainer: claudeExplainer(store.home),
     concluder: claudeConcluder(store.home),
     asides: claudeAsides(),
-    prHost: ghHost(),
+    prHost: prHost(),
     launcher: claudeLauncher(url),
     chat: claudeChat(port),
     namer: claudeBranchNamer(store.home),
@@ -357,7 +357,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     terminals: macTerminals(),
     finder: macFinder(),
     usage: claudeUsageReader(),
-    doctor: environmentDoctor(store.home, port, () => worksOnGitHub(store)),
+    doctor: environmentDoctor(store.home, port, (forge) => worksOn(store, forge)),
   });
 }
 

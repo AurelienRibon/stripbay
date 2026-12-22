@@ -5,14 +5,14 @@ import { StripbayError } from '../core/errors';
 import { eventRef, parseEventRef } from '../core/event-refs';
 import { addEntry } from '../core/journal';
 import { readLiveSessions } from '../core/live';
-import { localMergedHead, recordLocalDelivery, type LocalDelivery } from '../core/local-merges';
+import { dropLocalDelivery, localMergedHead, recordLocalDelivery, type LocalDelivery } from '../core/local-merges';
 import { linkPr, mergedHeads } from '../core/prs';
 import { handleRequest, openRequests } from '../core/requests';
 import { getTicket } from '../core/tickets';
 import type { EventKind, Ticket, TicketEvent } from '../core/types';
 import { parseEnum } from '../core/validate';
 import { arg, ATTACH_OPTIONS, BODY_OPTIONS, expectPositionals, parseCommand, readAttachments, readBody } from './args';
-import { ghHost } from '../github/gh';
+import { prHost } from '../git/pr-host';
 import { deliver, readPrMessage, type Delivery, type LocalBranch } from './deliver';
 import { uiUrl } from './format';
 import { closeCommand, withReminders } from './open-requests';
@@ -69,7 +69,7 @@ export async function done(args: string[]): Promise<string> {
   expectPositionals('done', positionals, 2, 2);
   const id = arg(positionals, 0);
   checkMayHandOver(id);
-  const delivery = await deliver(process.cwd(), await readPrMessage(values), ghHost(), mergedOf(id));
+  const delivery = await deliver(process.cwd(), await readPrMessage(values), prHost(), mergedOf(id));
   const event = await writeEntry(id, 'summary', arg(positionals, 1), values, delivery);
   const handedOver = `${event.ticketId} handed over for review (${eventRef(event.id)}${artifactNote(event)}) ${uiUrl(`/t/${event.ticketId}`)}`;
   return withReminders(`${handedOver}\n${delivery.said}`, event);
@@ -111,7 +111,10 @@ async function writeEntry(
   const entry = { kind, title, body: await readBody(flags), attachments: readAttachments(flags) };
   return writeTx(store, () => {
     const at = nowIso();
-    if (delivery?.url) linkPr(store, ticket.id, delivery.url, caller, at);
+    if (delivery?.url) {
+      linkPr(store, ticket.id, delivery.url, caller, at);
+      dropLocalDelivery(store, ticket.id);
+    }
     if (delivery?.local) recordLocalDelivery(store, ticket.id, localDelivery(ticket, delivery.local), at);
     return addEntry(store, id, entry, caller);
   });

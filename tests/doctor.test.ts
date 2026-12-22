@@ -10,12 +10,12 @@ import { listJournal } from '../src/core/stripbay-journal';
 import { createTicket } from '../src/core/tickets';
 import type { DoctorCheck, DoctorCheckId, DoctorReport, JournalPage } from '../src/core/types';
 import { environmentDoctor } from '../src/doctor/checks';
-import { worksOnGitHub } from '../src/doctor/on-github';
+import { worksOn } from '../src/doctor/forges';
 import type { ChangeHub } from '../src/server/changes';
 import { doctorState, watchDoctor } from '../src/server/doctor';
 import { startServer } from '../src/server/main';
 import { fakeGh, fakeStripbayApp, linkScript, runCli, tempDir, testStore, until } from './helpers';
-import { onGitHub, repos } from './repos';
+import { onHost, repos } from './repos';
 
 const SKILL = join(import.meta.dir, '../skill/SKILL.md');
 const LOGGED_IN = JSON.stringify({
@@ -29,7 +29,7 @@ const LOGGED_IN = JSON.stringify({
 const GH_LOGGED_IN = 'github.com\n  ✓ Logged in to github.com account octocat (keyring)\n';
 const GH_LOGGED_OUT = 'You are not logged into any GitHub hosts. To log in, run: gh auth login\n';
 
-const saved = ['STRIPBAY_CLAUDE', 'STRIPBAY_GH', 'CLAUDE_CONFIG_DIR', 'PATH', 'SHELL'].map((name) => [
+const saved = ['STRIPBAY_CLAUDE', 'STRIPBAY_GH', 'STRIPBAY_GLAB', 'CLAUDE_CONFIG_DIR', 'PATH', 'SHELL'].map((name) => [
   name,
   process.env[name],
 ]);
@@ -107,7 +107,10 @@ describe('GitHub CLI', () => {
   test('logged out, or missing: optional, unless the work of the owner is on GitHub', async () => {
     const ghChecks = async () => {
       const optional = checksOf(await environmentDoctor(home)(), 'gh');
-      return [...optional, ...checksOf(await environmentDoctor(home, undefined, async () => true)(), 'gh')];
+      return [
+        ...optional,
+        ...checksOf(await environmentDoctor(home, undefined, async (forge) => forge === 'github')(), 'gh'),
+      ];
     };
     process.env.STRIPBAY_GH = fakeGh(GH_LOGGED_OUT, 1).binary;
     expect(await ghChecks()).toMatchObject([
@@ -126,16 +129,56 @@ describe('GitHub CLI', () => {
     const checkout = repos().checkout;
     createApp(store, { key: 'notes', name: 'Notes', prefix: 'NOTES', paths: [tempDir()] });
     createApp(store, { key: 'lab', name: 'Lab', prefix: 'LAB', paths: [checkout] });
-    expect(await worksOnGitHub(store)).toBe(false);
+    expect(await worksOn(store, 'github')).toBe(false);
 
     const { id } = createTicket(store, { app: 'notes', title: 'Chart' }, USER);
     linkPr(store, id, 'https://github.com/acme/storm/pull/7', USER, nowIso());
-    expect(await worksOnGitHub(store)).toBe(true);
+    expect(await worksOn(store, 'github')).toBe(true);
     store.db.run("UPDATE pull_requests SET state = 'merged'");
-    expect(await worksOnGitHub(store)).toBe(false);
+    expect(await worksOn(store, 'github')).toBe(false);
 
-    await onGitHub(checkout, 'https://github.com/acme/storm');
-    expect(await worksOnGitHub(store)).toBe(true);
+    await onHost(checkout, 'https://github.com/acme/storm');
+    expect(await worksOn(store, 'github')).toBe(true);
+  });
+});
+
+describe('GitLab CLI', () => {
+  beforeEach(() => fakeClaude(`${CLAUDE_MINIMUM} (Claude Code)`, LOGGED_IN));
+
+  test('says on which GitLab it is logged in, or what to run', async () => {
+    const glabCheck = async (needed: boolean) =>
+      checksOf(await environmentDoctor(home, undefined, async (forge) => needed && forge === 'gitlab')(), 'glab')[0];
+    const hosts = ['gitlab.com', 'git.acme.dev'].map((host) => `${host}\n  ✓ Logged in to ${host} as ada (keyring)\n`);
+    process.env.STRIPBAY_GLAB = fakeGh(hosts.join('')).binary;
+    expect(await glabCheck(true)).toMatchObject({
+      state: 'ok',
+      message: 'logged in as ada on gitlab.com, ada on git.acme.dev',
+    });
+    process.env.STRIPBAY_GLAB = fakeGh('No GitLab instances have been authenticated with glab.', 1).binary;
+    expect(await glabCheck(false)).toMatchObject({
+      state: 'info',
+      message: 'not logged in: optional, for merge requests on GitLab',
+      fix: 'glab auth login',
+    });
+    process.env.STRIPBAY_GLAB = join(tempDir(), 'glab');
+    expect(await glabCheck(true)).toMatchObject({ state: 'warning', fix: 'brew install glab' });
+  });
+
+  test('needed by an app whose folder is on a GitLab glab is logged in to, or a merge request still open', async () => {
+    const store = testStore();
+    const checkout = repos().checkout;
+    createApp(store, { key: 'lab', name: 'Lab', prefix: 'LAB', paths: [checkout] });
+    await onHost(checkout, 'https://gitlab.acme.dev/web/storm');
+    expect(await worksOn(store, 'gitlab')).toBe(false);
+    process.env.STRIPBAY_GLAB = fakeGh('a-token').binary;
+    expect(await worksOn(store, 'gitlab')).toBe(true);
+    expect(await worksOn(store, 'github')).toBe(false);
+
+    process.env.STRIPBAY_GLAB = join(tempDir(), 'glab');
+    const { id } = createTicket(store, { app: 'lab', title: 'Chart' }, USER);
+    linkPr(store, id, 'https://gitlab.acme.dev/web/storm/-/merge_requests/7', USER, nowIso());
+    expect(await worksOn(store, 'gitlab')).toBe(true);
+    expect(await worksOn(store, 'github')).toBe(false);
   });
 });
 
@@ -191,6 +234,7 @@ describe('stripbay doctor', () => {
       'claude-version',
       'claude-login',
       'gh',
+      'glab',
       'skill',
       'stripbay-path',
       'service',

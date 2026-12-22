@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { z } from 'zod';
 import { parsePrUrl, type PrMessage, type PrRef } from '../core/pr-rules';
 import type { PrSnapshot } from '../core/prs';
-import type { PrHost, RepoRef } from '../core/pr-sync';
+import { HostNotReady, type PrHost, type RepoRef } from '../core/pr-sync';
 import { endOfFailedLog, jobIdOf } from './job-log';
 import type {
   PrBrief,
@@ -59,9 +59,6 @@ const REPLY_MUTATION = `mutation($thread: ID!, $body: String!) {
 const RESOLVE_MUTATION = `mutation($thread: ID!) {
   resolveReviewThread(input: { threadId: $thread }) { thread { id } }
 }`;
-
-// No call to gh works until the owner sets it up. The message says how.
-export class GhNotReady extends Error {}
 
 export function ghHost(): PrHost {
   return {
@@ -343,10 +340,10 @@ const NOT_INSTALLED = 'The GitHub CLI (gh) is not installed (brew install gh, th
 const NOT_LOGGED_IN = 'The GitHub CLI (gh) is not logged in (gh auth login)';
 const LOGGED_OUT_CODE = 4; // gh help exit-codes
 
-// Runs outside any repository, so gh never touches a local checkout. Rejects with gh's own message, or GhNotReady.
+// Runs outside any repository, so gh never touches a local checkout. Rejects with gh's own message, or HostNotReady.
 async function gh(args: string[]): Promise<string> {
   const binary = ghBinary();
-  if (!binary || !existsSync(binary)) throw new GhNotReady(NOT_INSTALLED);
+  if (!binary || !existsSync(binary)) throw new HostNotReady(NOT_INSTALLED);
   const child = Bun.spawn([binary, ...args], {
     cwd: tmpdir(),
     stdin: 'ignore',
@@ -360,7 +357,7 @@ async function gh(args: string[]): Promise<string> {
     new Response(child.stderr).text(),
     child.exited,
   ]);
-  if (code === LOGGED_OUT_CODE) throw new GhNotReady(NOT_LOGGED_IN);
+  if (code === LOGGED_OUT_CODE) throw new HostNotReady(NOT_LOGGED_IN);
   if (code !== 0) throw new Error(stderr.trim() || `gh ${args.slice(0, 2).join(' ')} failed with code ${code}`);
   return stdout;
 }

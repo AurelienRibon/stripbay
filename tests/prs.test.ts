@@ -34,9 +34,17 @@ describe('pull request URLs', () => {
   test('are reduced to the pull request itself, anything else is refused', () => {
     expect(parsePrUrl(`${PR_1}/files?diff=split#top`)).toEqual({
       url: PR_1,
+      forge: 'github',
       host: 'github.com',
       repo: 'acme/storm',
       number: 1,
+    });
+    expect(parsePrUrl('https://gitlab.acme.com/Acme/web/storm/-/merge_requests/12/diffs?tab=1#note_3')).toEqual({
+      url: 'https://gitlab.acme.com/acme/web/storm/-/merge_requests/12',
+      forge: 'gitlab',
+      host: 'gitlab.acme.com',
+      repo: 'acme/web/storm',
+      number: 12,
     });
     for (const url of ['nope', 'https://github.com/acme/storm', 'https://github.com/acme/storm/issues/1', `${PR_1}x`]) {
       expect(parsePrUrl(url)).toBeNull();

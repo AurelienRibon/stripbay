@@ -10,10 +10,12 @@ import type { Ticket, TicketDetail } from '../src/core/types';
 import { parseRemoteUrl } from '../src/git/target';
 import { demoPrsFile } from '../scripts/demo/prs';
 import { agent, NO_LIVE, runCli, tempDir, type CliResult } from './helpers';
-import { commitAsync, gitAsync, onGitHub, repos } from './repos';
+import { commitAsync, gitAsync, onHost, repos } from './repos';
 
 const DEMO_GH = join(import.meta.dir, '../scripts/demo/gh.ts');
+const DEMO_GLAB = join(import.meta.dir, '../scripts/demo/glab.ts');
 const GITHUB = 'https://github.com/acme/storm';
+const GITLAB = 'https://gitlab.acme.dev/acme/web/storm';
 const MESSAGE = 'Keep the chart points between tabs\n\nThe points were dropped on `tabChange`.';
 
 interface Workshop {
@@ -23,12 +25,13 @@ interface Workshop {
   origin: string;
 }
 
-// A checkout whose origin reads as a GitHub repository and is a local one, and a Stripbay home with its app, whose
-// gh is the demo one: nothing leaves the machine. Off GitHub, origin is what it is: a folder.
-async function workshop({ github = true } = {}): Promise<Workshop> {
+// A checkout whose origin reads as a repository on GitHub, or on another host, and is a local one, and a Stripbay home
+// with its app, whose gh and glab are the demo ones: nothing leaves the machine. With no host, origin is what it is: a
+// folder.
+async function workshop({ url = GITHUB }: { url?: string | null } = {}): Promise<Workshop> {
   const checkout = realpathSync(repos().checkout);
   const origin = join(dirname(checkout), 'origin.git');
-  if (github) await onGitHub(checkout, GITHUB);
+  if (url) await onHost(checkout, url);
   const home = tempDir();
   writeFileSync(demoPrsFile(home), '{}');
   const store = openStore(home);
@@ -37,10 +40,11 @@ async function workshop({ github = true } = {}): Promise<Workshop> {
 }
 
 async function done(home: string, cwd: string, id: string, ...options: string[]): Promise<CliResult> {
-  return runCli(home, ['done', id, 'Fixed', ...options], { cwd, sessionId: 's1', env: { STRIPBAY_GH: DEMO_GH } });
+  const env = { STRIPBAY_GH: DEMO_GH, STRIPBAY_GLAB: DEMO_GLAB };
+  return runCli(home, ['done', id, 'Fixed', ...options], { cwd, sessionId: 's1', env });
 }
 
-// The same with no gh at all: a call to it fails.
+// The same with no gh nor glab at all: a call to them fails.
 async function doneWithoutGh(home: string, cwd: string, id: string, ...options: string[]): Promise<CliResult> {
   const env = { STRIPBAY_GH: join(home, 'no-gh') };
   return runCli(home, ['done', id, 'Fixed', ...options], { cwd, sessionId: 's1', env });
@@ -124,7 +128,7 @@ describe.concurrent('stripbay done', () => {
   }, 60_000);
 
   test('without GitHub, leaves the branch here for Stripbay to merge once approved, --pr naming its commit', async () => {
-    const { home, store, checkout, origin } = await workshop({ github: false });
+    const { home, store, checkout, origin } = await workshop({ url: null });
     const [first, second] = [ticket(store, 'Chart'), ticket(store, 'Legend')];
     await gitAsync(checkout, 'checkout', '--quiet', '-b', 'storm-1-chart');
     await commitAsync(checkout, { 'chart.ts': 'points' });
@@ -132,7 +136,7 @@ describe.concurrent('stripbay done', () => {
     const named = await doneWithoutGh(home, checkout, first.id, '--pr', MESSAGE);
     expect(named.stderr).toBe('');
     expect(named.stdout.split('\n')[1]).toBe(
-      'No GitHub, no pull request: Stripbay merges storm-1-chart into main once the owner approves.',
+      'No GitHub or GitLab, no pull request: Stripbay merges storm-1-chart into main once the owner approves.',
     );
     expect(await gitAsync(origin, 'branch', '--list', 'storm-1-chart')).toBe('');
     expect(show(store, first.id)).toMatchObject({
@@ -169,6 +173,42 @@ describe.concurrent('stripbay done', () => {
     expect(show(store, id)).toMatchObject({ status: 'todo', prs: [], localMerge: null });
   }, 60_000);
 
+  test('on a GitLab glab is logged in to, opens a merge request, then pushes to it', async () => {
+    const { home, store, checkout, origin } = await workshop({ url: GITLAB });
+    const { id } = ticket(store, 'Chart');
+    await gitAsync(checkout, 'checkout', '--quiet', '-b', 'storm-1-chart');
+    const head = await commitAsync(checkout, { 'chart.ts': 'points' });
+
+    const opened = await done(home, checkout, id, '--pr', MESSAGE);
+    expect(opened.stderr).toBe('');
+    expect(opened.stdout.split('\n')[1]).toBe(`PR #1 opened: ${GITLAB}/-/merge_requests/1`);
+    expect(await gitAsync(origin, 'rev-parse', 'storm-1-chart')).toBe(head);
+    expect(show(store, id)).toMatchObject({
+      status: 'review',
+      prs: [{ url: `${GITLAB}/-/merge_requests/1`, number: 1 }],
+    });
+
+    await commitAsync(checkout, { 'legend.ts': 'labels' });
+    const renamed = await done(home, checkout, id, '--pr', 'Keep the chart points and the legend');
+    expect(renamed.stdout.split('\n')[1]).toBe(
+      `Pushed to PR #1, title and description updated: ${GITLAB}/-/merge_requests/1`,
+    );
+    expect(demoPrs(home)[`${GITLAB}/-/merge_requests/1`]?.title).toBe('Keep the chart points and the legend');
+  }, 60_000);
+
+  test('once glab is logged in, the pull request takes over from the merge on this machine', async () => {
+    const { home, store, checkout } = await workshop({ url: GITLAB });
+    const { id } = ticket(store, 'Chart');
+    await gitAsync(checkout, 'checkout', '--quiet', '-b', 'storm-1-chart');
+    await commitAsync(checkout, { 'chart.ts': 'points' });
+
+    await doneWithoutGh(home, checkout, id, '--pr', MESSAGE);
+    expect(show(store, id)).toMatchObject({ prs: [], localMerge: { branch: 'storm-1-chart' } });
+
+    await done(home, checkout, id, '--pr', MESSAGE);
+    expect(show(store, id)).toMatchObject({ prs: [{ number: 1 }], localMerge: null });
+  }, 60_000);
+
   test('hands a ticket over without a pull request when there is no branch of work, and says why', async () => {
     const { home, store, checkout } = await workshop();
     const { id } = ticket(store, 'Thinking');
@@ -196,6 +236,13 @@ describe('the origin of a repository', () => {
     expect(parseRemoteUrl('https://github.com/Acme/Storm')).toEqual(storm);
     expect(parseRemoteUrl('git@github.com:acme/storm.git')).toEqual(storm);
     expect(parseRemoteUrl('ssh://git@github.com/acme/storm.git')).toEqual(storm);
+    const nested = { host: 'git.acme.dev', repo: 'acme/web/storm' };
+    expect(parseRemoteUrl('git@git.acme.dev:Acme/web/storm.git')).toEqual(nested);
+    expect(parseRemoteUrl('ssh://git@git.acme.dev:2222/acme/web/storm.git')).toEqual(nested);
+    expect(parseRemoteUrl('https://git.acme.dev:8443/acme/web/storm')).toEqual({
+      ...nested,
+      host: 'git.acme.dev:8443',
+    });
     expect(parseRemoteUrl('/tmp/repos/origin.git')).toBeNull();
     expect(parseRemoteUrl('')).toBeNull();
   });
