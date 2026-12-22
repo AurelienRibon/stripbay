@@ -2,6 +2,45 @@
 
 The main changes of each version of Stripbay.app. Each section is the note of its release on GitHub, and what the app shows before it installs that version.
 
+## 1.4.2
+
+Agents run on the new Claude models, Opus 5.6 and Sonnet 5.6.
+
+### Features
+
+- You choose Haiku, Sonnet, Opus or Fable, and Claude Code runs its latest version. The next models will not need an update of Stripbay, only an up to date Claude Code. (#349)
+- Your presets, your scheduled tickets and the helper models move to the latest versions by themselves. (#349)
+- The card of an agent names the exact version it runs on, such as Opus 5.6. (#349)
+- `--model` of the `stripbay` command takes `haiku`, `sonnet`, `opus` or `fable`, no longer the full id of a version. (#349)
+
+### From 1.4.0
+
+Ask the agent of a ticket a question without disturbing it, and see where a ticket stands from its top: what its agent is doing while in progress, what it came to once done.
+
+#### Features
+
+- Ask on the side, on the page of a ticket, asks its agent a question the way `/btw` does in Claude Code: a copy of its session answers once in the timeline, and the agent itself is told nothing. Follow up under the last answer to keep the thread going. (#310, #311, #326)
+- A ticket in progress shows at its top what its agent was asked, its last steps and its last words, each at their time. (#314, #322)
+- A done ticket sums up at its top what was done and what is left to do, written by Claude once things settle. Write again redoes it. (#317)
+- Tickets with a scheduled start wait in a Scheduled section under Todo, soonest first. (#325)
+- When a new Stripbay.app version is out, the sidebar says so, and Install opens the update window. (#331)
+- Each comment sent to an agent keeps its own Delivering, then Delivered receipt, so earlier ones no longer look lost. (#327)
+- Pinch to zoom and pan images in the media viewer, double click to zoom in or back. (#309)
+- An agent can attach a whole folder, a report with its pages, scripts and data, which opens at its `index.html`. (#312)
+- Clips filmed by `stripbay clip` are MP4 videos that loop among the images like GIFs, much lighter on the page. It also lists the frames where something pops. (#329, #320, #316)
+- The conversation sheet and dialogs slide in and out smoothly, in Stripbay.app too. (#321)
+
+#### Fixes
+
+- A click on a notification opens its ticket in place, without reloading the window or losing the page you were on. (#333)
+- Stripbay.app no longer grows to gigabytes of memory as you open and close tickets. (#313)
+- Typing no longer lags on a ticket showing big animated GIFs. (#328)
+- A horizontal two-finger swipe scrolls the page instead of going back or forward. (#330)
+- The page no longer goes blank after sending from the comment box of a ticket. (#324)
+- Answered summaries, questions and requests keep their color in the timeline. (#332)
+- Scheduled starts in another year show that year. (#323)
+- An agent resumed from the main checkout keeps its model, effort and steps in its panel. (#308)
+
 ## 1.4.1
 
 A quoted review or a very long word no longer pushes the page of a ticket out of its column.
