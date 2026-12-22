@@ -6,7 +6,7 @@
     <title>Stripbay: keep dozens of tasks going with Claude agents</title>
     <meta
       name="description"
-      content="Stripbay is a free, open source Mac app for your Claude sessions: code, research, customer support, reports. Each task is a ticket. The ticket shows what its agent did, what it produced and what it needs from you."
+      content="A free, open-source Mac app to keep dozens of tasks going with Claude Code: code, research, customer support, reports. Each task is a ticket you review."
     />
     <link rel="canonical" href="https://aurelienribon.github.io/stripbay/" />
     <meta property="og:type" content="website" />
@@ -30,6 +30,23 @@
       crossorigin
     />
     <link rel="stylesheet" href="site.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Stripbay",
+        "url": "https://aurelienribon.github.io/stripbay/",
+        "description": "A free, open-source Mac app to keep dozens of tasks going with Claude Code: code, research, customer support, reports. Each task is a ticket you review.",
+        "image": "https://aurelienribon.github.io/stripbay/images/card.png",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "macOS 13.3 or later, Apple Silicon",
+        "downloadUrl": "https://github.com/AurelienRibon/stripbay/releases/latest",
+        "sameAs": "https://github.com/AurelienRibon/stripbay",
+        "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "Aurelien Ribon", "url": "https://github.com/AurelienRibon" }
+      }
+    </script>
   </head>
   <body>
     <!-- The icons of the rail: Lucide (lucide.dev, ISC), the set of the app. -->
@@ -216,9 +233,8 @@
             agents.
           </h1>
           <p class="lede">
-            A free, open-source Mac app. Each Claude session is <strong>a ticket</strong>, whether it writes code,
-            answers a customer or audits your costs. Only <strong>the important bits</strong> are fighting for your
-            attention.
+            A free, open-source Mac app. Each Claude session is <strong>a ticket</strong>, whether it writes code or
+            audits your costs. Only <strong>the important bits</strong> reach you.
           </p>
           <p class="actions">
             <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest"
@@ -540,7 +556,7 @@
           <span class="step" aria-hidden="true"
             ><svg class="icon"><use href="#workflow" /></svg>01 / 03</span
           >
-          <h2>How it works</h2>
+          <h2>How Stripbay works</h2>
           <p>
             Agents work on tickets with the <strong><code>stripbay</code> command</strong>. Stripbay installs a skill
             that teaches Claude Code to use it.
@@ -574,7 +590,7 @@
           <span class="step" aria-hidden="true"
             ><svg class="icon"><use href="#laptop" /></svg>02 / 03</span
           >
-          <h2>What it does on your Mac</h2>
+          <h2>What Stripbay does on your Mac</h2>
           <p>Stripbay runs agents in the folders you give it. The tables list what it touches.</p>
           <ul class="also">
             <li>Agents use <strong>your own Claude plan</strong>.</li>

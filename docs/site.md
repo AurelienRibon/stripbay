@@ -28,6 +28,9 @@ site/
   and come back where they were, the bug typed in its bar ends in Closed as the film opens on it, and it lasts
   28.8 s, a whole number of each pulse on screen. The page keeps the still `tickets-list.png` for the card only.
 
+Search engines and assistants read the description of the page twice: in its `<meta>` tag, and in the JSON-LD block that
+says what Stripbay is, its price and where to get it. Both change together.
+
 The outline in the rail is a line with a station per stop, in the order of the page. The line fills as the page is
 read, and the strip of the stop the page is on unrolls over the page as in the sidebar of the app. A new stop is a link
 in `.stops`, under the title of its chapter, with its icon: a Lucide icon (the set of the app), its paths copied from

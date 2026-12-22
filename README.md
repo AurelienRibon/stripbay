@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  A free, open-source Mac app. Each Claude session is <b>a ticket</b>, whether it writes code, answers a customer or
-  audits your costs. Only <b>the important bits</b> are fighting for your attention.
+  A free, open-source Mac app. Each Claude session is <b>a ticket</b>, whether it writes code or audits your costs.
+  Only <b>the important bits</b> reach you.
 </p>
 
 <p align="center">
