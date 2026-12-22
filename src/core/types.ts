@@ -678,15 +678,15 @@ export type VoiceProvider = (typeof VOICE_PROVIDERS)[number];
 
 export const VOICE_PROVIDER_NAMES: Record<VoiceProvider, string> = { mistral: 'Mistral', openai: 'OpenAI' };
 
-// The models that turn dictation into text, by their API id: Mistral's lightest first, then OpenAI's. Each is one
-// precise version, as for agents: new ones are added here as they come out.
-export const VOICE_MODELS = ['voxtral-mini-transcribe-3', 'voxtral-small-transcribe-3', 'gpt-transcribe'] as const;
+// The models that turn dictation into text, Mistral's lightest first, then OpenAI's. As for agents, the owner chooses
+// one without its version: the transcriber knows which one runs (llm/transcriber.ts).
+export const VOICE_MODELS = ['voxtral-mini', 'voxtral-small', 'gpt-transcribe'] as const;
 export type VoiceModel = (typeof VOICE_MODELS)[number];
 
 // Who runs each model, so whose key a dictation needs.
 export const VOICE_MODEL_PROVIDERS: Record<VoiceModel, VoiceProvider> = {
-  'voxtral-mini-transcribe-3': 'mistral',
-  'voxtral-small-transcribe-3': 'mistral',
+  'voxtral-mini': 'mistral',
+  'voxtral-small': 'mistral',
   'gpt-transcribe': 'openai',
 };
 
