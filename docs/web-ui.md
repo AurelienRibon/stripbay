@@ -105,6 +105,9 @@ your Claude login, never on an API key, and outlives the server. The ticket goes
 once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
 again. `$STRIPBAY_CLAUDE` overrides the `claude` binary.
 
+You choose a family (Haiku, Sonnet, Opus, Fable), and Claude Code runs its latest version: a new one needs an up to
+date Claude Code, nothing in Stripbay. The card of the agent names the version that runs, read from its transcript.
+
 `stripbay launch <id>` does the same from the CLI, for the chat or a session: the server starts the agent and the
 command says so, or why not. `--model opus --effort high` choose it, the agent set in Settings for what they leave out
 (Opus at xhigh effort until another is). Launched by a session, the timeline of the ticket names it.
