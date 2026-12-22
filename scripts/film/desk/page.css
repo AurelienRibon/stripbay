@@ -14,9 +14,8 @@
 
 :root {
   --ground: #033c44;
-  --panel: #062e36;
-  --ink: #f4fffc;
   --brand: #fdd500;
+  --outline: #10191b;
   --app-scale: 1;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 }
@@ -152,10 +151,12 @@ body {
   background: #000;
 }
 
-/* Over the picture, out of the reach of the camera: big enough for a phone. */
+/* Over the picture, out of the reach of the camera. Drawn as in a comic, to stand out from the app and from the desk:
+   the captions are the yellow boxes of its narrator, and what the owner says out loud is in a bubble. On a phone, the
+   picture is three times smaller. */
 #captions {
   position: fixed;
-  inset: auto 0 18px;
+  inset: auto 0 20px;
   display: grid;
   align-items: end;
   justify-items: center;
@@ -164,55 +165,75 @@ body {
 
 #captions > * {
   grid-area: 1 / 1;
-  border-radius: 16px;
-  background: var(--panel);
-  color: var(--ink);
-  box-shadow:
-    0 0 0 1.5px #ffffff2e,
-    0 14px 34px -8px #000000a0;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  border: 4px solid var(--outline);
+  box-shadow: 7px 7px 0 var(--outline);
+  color: var(--outline);
+  letter-spacing: -0.015em;
 }
 
-#captions b {
-  color: var(--brand);
-  font-weight: 700;
+#captions .word {
+  display: inline-block;
 }
 
 .caption {
-  padding: 11px 26px 14px;
-  font-size: 35px;
-  line-height: 1.15;
+  padding: 10px 28px 15px;
+  border-radius: 12px;
+  background: var(--brand);
+  font-size: 54px;
+  font-weight: 800;
+  line-height: 1.12;
   white-space: nowrap;
+}
+
+/* The word that matters, under a marker. */
+.caption b {
+  padding: 0 0.17em 0.06em;
+  border-radius: 9px;
+  background: linear-gradient(var(--outline) 0 0) no-repeat 0 0 / 100% 100%;
+  color: var(--brand);
+  font-weight: inherit;
 }
 
 /* What the owner says out loud, word by word, beside the level of the microphone. */
 .speech {
+  position: relative;
   display: flex;
-  gap: 24px;
+  gap: 26px;
   align-items: center;
-  width: 1120px;
-  padding: 15px 28px 18px 24px;
+  width: 1140px;
+  padding: 16px 34px 21px 30px;
+  border-radius: 34px;
+  background: #fff;
 }
 
 .speech p {
   flex: 1;
-  font-size: 32px;
-  line-height: 1.26;
+  font-size: 43px;
+  font-weight: 700;
+  line-height: 1.18;
   text-wrap: pretty;
+}
+
+/* Out of the bubble, towards the microphone. */
+.speech .tail {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  width: 76px;
+  height: 56px;
+  overflow: visible;
 }
 
 .speech .levels {
   display: flex;
   flex: none;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
-  height: 64px;
+  height: 76px;
 }
 
 .speech .levels i {
-  width: 7px;
-  height: 64px;
+  width: 8px;
+  height: 76px;
   border-radius: 4px;
-  background: #ff7a66;
+  background: #e5484d;
 }

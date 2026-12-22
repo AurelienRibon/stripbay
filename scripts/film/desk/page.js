@@ -12,6 +12,11 @@ let camera = REST; // the corner of the desk it shows first, and how close it is
 let move = null; // { from, to, start, ms }
 let level = null; // draws the level of the microphone, while someone speaks
 let spoken = ''; // what was said since the microphone of the app last wrote it down
+const LEAVES_MS = 130; // for a caption to make room for the next
+const WORD_MS = 65;
+// Open at its foot, over the outline of the bubble.
+const TAIL = `<svg class="tail" viewBox="0 0 76 56"><path d="M3 60 C 26 44 42 26 52 3 C 60 26 64 44 71 60" fill="#fff"
+  stroke="#10191b" stroke-width="4" stroke-linejoin="round" /></svg>`;
 
 window.__studio = {
   // Opens the app on that page, at that scale.
@@ -54,15 +59,19 @@ window.__studio = {
 
   isLooking: () => move !== null,
 
-  // A caption takes the place of the one before, or of the words spoken. Null: none.
+  // A caption takes the place of the one before, or of the words spoken, and is written word by word. Null: none.
   caption(html) {
-    show(html === null ? null : panel('caption', html));
+    const caption = html === null ? null : panel('caption', wordsOf(html));
+    show(caption);
+    if (caption) write(caption);
   },
 
-  // The words come one by one, a word every `msPerWord` on average, long words longer.
-  speak(html, msPerWord) {
-    const speech = panel('speech', `<div class="levels">${'<i></i>'.repeat(7)}</div><p>${wordsOf(html)}</p>`);
+  // The words come one by one, a word every `msPerWord` on average, long words longer. `from`: what it is said into.
+  speak(html, from, msPerWord) {
+    const levels = `<div class="levels">${'<i></i>'.repeat(7)}</div>`;
+    const speech = panel('speech', `${TAIL}${levels}<p>${wordsOf(html)}</p>`);
     show(speech);
+    pointTail(speech, toPicture(fromApp(middleOf(find(app.contentDocument, from, '')))).x);
     const words = [...speech.querySelectorAll('.word')];
     const said = speech.querySelector('p').textContent;
     spoken = [spoken, said].filter(Boolean).join(' ');
@@ -173,8 +182,8 @@ function panel(kind, html) {
 function show(next) {
   level = null;
   for (const before of captions.children) {
-    const leaving = before.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 160,
+    const leaving = before.animate([{}, { opacity: 0, transform: 'scale(0.92)' }], {
+      duration: LEAVES_MS,
       easing: 'ease-in',
       fill: 'forwards',
     });
@@ -183,10 +192,46 @@ function show(next) {
   if (!next) return;
   captions.append(next);
   const keyframes = [
-    { opacity: 0, transform: 'translateY(16px)' },
+    { opacity: 0, transform: 'translateY(30px) scale(0.72)' },
+    { opacity: 1, transform: 'translateY(-4px) scale(1.05)', offset: 0.55 },
     { opacity: 1, transform: 'none' },
   ];
-  next.animate(keyframes, { duration: 300, delay: 160, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' });
+  next.animate(keyframes, { duration: 360, delay: LEAVES_MS, easing: 'ease-out', fill: 'backwards' });
+}
+
+// The words of a caption jump in one after the other, the marker right before those it goes under.
+function write(caption) {
+  const words = [...caption.querySelectorAll('.word')];
+  const start = LEAVES_MS + 110;
+  for (const [index, word] of words.entries()) {
+    const keyframes = [
+      { opacity: 0, transform: 'translateY(0.35em) scale(0.7)' },
+      { opacity: 1, transform: 'translateY(-0.05em) scale(1.08)', offset: 0.6 },
+      { opacity: 1, transform: 'none' },
+    ];
+    const delay = start + index * WORD_MS;
+    word.animate(keyframes, { duration: 240, delay, easing: 'ease-out', fill: 'backwards' });
+    const marker = word.closest('b');
+    if (marker?.querySelector('.word') !== word) continue;
+    marker.animate([{ backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%' }], {
+      duration: 90 + 60 * marker.querySelectorAll('.word').length,
+      delay: delay - 30,
+      easing: 'ease-out',
+      fill: 'backwards',
+    });
+  }
+}
+
+// The tail of the bubble stands under that point of the picture, or as near as the bubble goes.
+function pointTail(speech, x) {
+  const { offsetLeft, offsetWidth } = speech;
+  const left = Math.min(Math.max(x - offsetLeft - 50, 50), offsetWidth - 130);
+  speech.querySelector('.tail').style.left = `${left}px`;
+}
+
+function middleOf(element) {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  return { x: x + width / 2, y: y + height / 2 };
 }
 
 function wordsOf(html) {

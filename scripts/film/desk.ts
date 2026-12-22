@@ -22,9 +22,9 @@ export interface Desk {
   zoomOut(options?: Pick<Zoom, 'ms' | 'wait'>): Promise<void>;
   // One short line at the foot of the picture, `<b>` around the word to stress. Null: none.
   caption(html: string | null): Promise<void>;
-  // The owner says it out loud: the words show as they come, and the microphone of the app hears them. Waits until all
-  // is said.
-  speak(html: string, msPerWord?: number): Promise<void>;
+  // The owner says it out loud, into the microphone at `from`: the words show as they come, and the app hears them.
+  // Waits until all is said.
+  speak(html: string, from: string, msPerWord?: number): Promise<void>;
   signOff(): Promise<void>; // the end of a launch film: the whole desk again, and what Stripbay is
   inApp(script: string): Promise<unknown>; // runs in the page of the app, to set a scene
 }
@@ -59,7 +59,7 @@ export interface Print {
 }
 
 export const DESK = { width: 1280, height: 720 };
-const CAPTION_ROOM = 96; // at the foot of the picture, under what the camera looks at
+const CAPTION_ROOM = 120; // at the foot of the picture, under what the camera looks at
 const FPS = 60;
 const FINAL = { every: 1, scale: 3 }; // drawn at 3840 x 2160, for a film of 1920 x 1080 with finer text
 const DRAFT = { every: 2, scale: 3 / 4 };
@@ -70,7 +70,7 @@ const MARGIN = 28;
 const SPEECH_MS_PER_WORD = 190; // someone who talks fast
 export const SIGN_OFF = '<b>Stripbay</b> is free and open source';
 const SIGN_OFF_MS = 2000;
-const CAPTION_IN_MS = 600; // more than a caption takes to come in
+const CAPTION_IN_MS = 1200; // more than a caption takes to come in
 const SETTLE_MS = 2500;
 const BUDGET_MS = 60 * 60_000;
 const BROWSER_BARS = 240; // as in readme/studio.ts
@@ -144,8 +144,11 @@ function deskOf(studio: Studio): Desk {
     },
     zoomOut: (zoom = {}) => look(REST, zoom),
     caption,
-    async speak(html, msPerWord = SPEECH_MS_PER_WORD) {
-      const said = await evaluate(page, `window.__studio.speak(${JSON.stringify(html)}, ${msPerWord})`);
+    async speak(html, from, msPerWord = SPEECH_MS_PER_WORD) {
+      const said = await evaluate(
+        page,
+        `window.__studio.speak(${JSON.stringify(html)}, ${JSON.stringify(from)}, ${msPerWord})`,
+      );
       await pass(studio, z.number().parse(said));
     },
     async signOff() {

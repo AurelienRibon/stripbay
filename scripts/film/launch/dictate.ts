@@ -109,7 +109,7 @@ async function dictateInBar(desk: Desk): Promise<void> {
   await click(studio, MICROPHONE);
   await glide(studio, underTheMicrophone);
   for (const breath of SAID) {
-    await desk.speak(breath, MS_PER_WORD);
+    await desk.speak(breath, MICROPHONE, MS_PER_WORD);
     await pass(studio, 200);
   }
   await click(studio, MICROPHONE);

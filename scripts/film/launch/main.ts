@@ -112,7 +112,7 @@ async function dictate(desk: Desk): Promise<void> {
   await turnCaption(desk, 'I <b>dictate</b> the next one');
   await click(studio, MICROPHONE);
   await glide(studio, await besideTheName(studio));
-  await desk.speak(SAID, 165);
+  await desk.speak(SAID, MICROPHONE, 165);
   await click(studio, MICROPHONE);
   await pass(studio, WRITTEN_DOWN_MS + 300);
 }
@@ -242,7 +242,7 @@ async function allow(desk: Desk, home: string): Promise<void> {
   await waitFor(studio, ALLOW_BUTTON);
   await glide(studio, await besideColumn(studio));
   await desk.zoomOn(await topOfRequest(studio), { wait: false });
-  await turnCaption(desk, 'Stripbay explains the <b>command</b> and its <b>risk</b>');
+  await turnCaption(desk, 'Stripbay explains the <b>risk</b>');
   await pass(studio, 2800);
   await desk.zoomOn(await endOfColumn(studio), { wait: false });
   await scroll(studio, await belowTheFoot(studio, ALLOW_BUTTON), 900);
