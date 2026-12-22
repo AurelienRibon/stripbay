@@ -34,22 +34,29 @@ export function unfold(el: Element, done: () => void): void {
   void nextTick(() => grow(el, done));
 }
 
-function grow(el: Element, done: () => void): void {
+// In the place of a block that folds away at the same time: its room opens as the other one closes.
+export function unfoldInPlace(el: Element, done: () => void): void {
+  void nextTick(() => grow(el, done, FADE_MS));
+}
+
+function grow(el: Element, done: () => void, delay = 0): void {
   if (!(el instanceof HTMLElement) || !animated(el)) return done();
   const open = openBox(el);
   el.style.overflow = 'clip';
-  run(el, () => {
+  const opened = () => {
     el.style.overflow = '';
     done();
-  }, [
+  };
+  const keyframes = [
     { ...closedBox(el), ...FADED, easing: FOLD_EASE },
     { ...open, ...FADED, offset: 1 - FADE_AT, easing: 'ease-out' },
     { ...open, ...SHOWN },
-  ]);
+  ];
+  run(el, opened, keyframes, delay);
 }
 
-function run(el: HTMLElement, done: () => void, keyframes: Keyframe[]): void {
-  const animation = el.animate(keyframes, { duration: FADE_MS + FOLD_MS });
+function run(el: HTMLElement, done: () => void, keyframes: Keyframe[], delay = 0): void {
+  const animation = el.animate(keyframes, { duration: FADE_MS + FOLD_MS, delay, fill: 'backwards' });
   void animation.finished.catch(() => undefined).then(done);
 }
 
