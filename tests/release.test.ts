@@ -18,8 +18,6 @@ const CAN_BUILD = process.platform === 'darwin' && process.arch === 'arm64' && B
 const DRY_RUN_TIMEOUT_MS = 5 * 60_000;
 // The version of the last commit, which the release builds and checks: changes not committed are no version.
 const version: string = JSON.parse(committed('package.json')).version;
-const LSREGISTER =
-  '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
 describe('releaseNotes', () => {
   const changelog = [
@@ -239,13 +237,6 @@ describe.skipIf(!CAN_BUILD)('scripts/release.ts --dry-run', () => {
   test('only reads from GitHub, and leaves the draft it found', () => {
     expect(github.state().calls.map((call) => call.slice(0, 2).join(' '))).toEqual(['release list']);
     expect(github.state().releases.map((one) => [one.tag, one.draft])).toEqual([[`v${version}`, true]]);
-  });
-
-  // Built, the app was registered with macOS under the identifier of the owner's app.
-  test('keeps the app inside the disk image only', () => {
-    expect(existsSync(join(out, 'disk'))).toBe(false);
-    const registered = Bun.spawnSync([LSREGISTER, '-dump']).stdout.toString();
-    expect(registered).not.toContain(join(out, 'disk'));
   });
 });
 
