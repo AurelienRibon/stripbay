@@ -96,7 +96,7 @@ sets it), by `user` otherwise, and in the session of the chat of the web UI, whi
 For an agent, `stripbay claim <id>...` does not return: it takes the tickets, prints those new to its session, then
 listens. It checks the database every 2 seconds and prints one line per action of the owner (he comments, sends back,
 answers, approves or drops one of the tickets), and what the server journaled of their [pull requests](pull-requests.md),
-so an agent needs no watch of its own on GitHub. An agent runs it under Claude Code's Monitor tool, from its first
+so an agent needs no watch of its own on GitHub or GitLab. An agent runs it under Claude Code's Monitor tool, from its first
 minute on a ticket: each action is a notification, in the middle of its work too.
 
 ```

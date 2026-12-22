@@ -325,10 +325,10 @@ goes on from the last answer. It reads the conversation from the cache too, and 
 
 The agent starts with all it needs, so its first turn is already work:
 
-- A git worktree of its own, `<repository>/.claude/worktrees/<branch>`, on a branch that reads on GitHub: the ticket
+- A git worktree of its own, `<repository>/.claude/worktrees/<branch>`, on a branch that reads on GitHub or GitLab: the ticket
   id, then a few English words from the quick add rewrite (`bay-40-readable-branch-names`), or else the first words
-  of the title. It is cut from the default branch of `origin` on GitHub, fetched at that moment, else from the local
-  one ([without GitHub](pull-requests.md#without-github)). A worktree or branch the ticket already has (its id, alone or followed by
+  of the title. It is cut from the default branch of `origin` on GitHub or GitLab, fetched at that moment, else from
+  the local one ([without them](pull-requests.md#without-github-or-gitlab)). A worktree or branch the ticket already has (its id, alone or followed by
   words) is taken as it is, whatever the title became.
   When the first folder of the app is in no git repository (several repositories side by side), the agent starts
   in that folder and makes its worktree where it works.

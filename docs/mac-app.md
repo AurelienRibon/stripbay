@@ -13,7 +13,7 @@ Stripbay.app is Stripbay as a Mac app: an icon in the menu bar that hosts the se
   stops it when you quit from the menu bar. One already running (`stripbay serve`, `stripbay open`) is taken as it is. The
   app starts the server the way the one that built it was started: same code, home, port and `STRIPBAY_*` settings.
   macOS gives an app a bare environment, so a server started outside a shell takes the `PATH` and the locale of
-  your interactive shell: the agents it launches find `stripbay`, `bun` and `gh` as in your terminal.
+  your interactive shell: the agents it launches find `stripbay`, `bun`, `gh` and `glab` as in your terminal.
   macOS keeps treating that server as a program of its own, so what you allowed it and its agents (folders,
   automation) is not asked again under the name of the app.
 - **The menu bar icon** tells how the server is doing: its dot blinks while the server starts or updates itself, a `!`
@@ -66,7 +66,7 @@ Stripbay.app runs on macOS 13.3 and later, on Apple Silicon.
 `bun run build:app` writes `build/Stripbay.app`, the app people download: the menu bar host in `Contents/MacOS`, the
 binary of Stripbay in `Contents/Helpers` (CLI, server, UI, skill). Copied alone into `/Applications`, it needs neither
 Bun nor Xcode. Its server installs the skill and links `~/.local/bin/stripbay` to its binary each time it starts, and
-the window opens on the UI, whose Settings page lists what else the machine needs (git, Claude Code) or may use (gh).
+the window opens on the UI, whose Settings page lists what else the machine needs (git, Claude Code) or may use (gh, glab).
 
 | Command                                         | Signed with                                       | For                                                                     |
 | ----------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------- |

@@ -1,6 +1,8 @@
 # Pull requests
 
-A pull request belongs to Stripbay from its first to its last minute. The agent keeps three gestures:
+A pull request belongs to Stripbay from its first to its last minute. So does a merge request of GitLab: Stripbay calls
+it a pull request too, and all of this page holds for both ([GitLab](#gitlab) has what differs). The agent keeps three
+gestures:
 
 | The agent                                | Stripbay                                                                |
 | ---------------------------------------- | ----------------------------------------------------------------------- |
@@ -11,9 +13,10 @@ A pull request belongs to Stripbay from its first to its last minute. The agent 
 A ticket has as many pull requests as it takes (a follow-up after a send back), and a pull request may cover
 several tickets: `stripbay done` handles the pull request of the branch it is run from, opening it or pushing to it.
 `stripbay pr <url> <id>...` links one opened elsewhere. The server reads their state, CI, reviews, threads and conflicts
-with the [GitHub CLI](https://cli.github.com) (`gh`, logged in), when a ticket is opened, every minute for open
-tickets, and on the refresh button. One about to change (a conflict to resolve, GitHub still checking for one, an
-approved ticket waiting for its merge) is read every 10 seconds, until nothing new was read of it for 15 minutes.
+with the [GitHub CLI](https://cli.github.com) (`gh`, logged in), or `glab` on GitLab, when a ticket is opened, every
+minute for open tickets, and on the refresh button. One about to change (a conflict to resolve, GitHub still checking
+for one, an approved ticket waiting for its merge) is read every 10 seconds, until nothing new was read of it for 15
+minutes.
 
 What an agent has to act on is journaled on the tickets of the pull request, once each and whole, and `stripbay claim`
 reports it: a red CI (per head commit, with the checks that failed and the end of their log as files), a conflict
@@ -73,6 +76,32 @@ A summary to review comes with a comment field: what you write there leaves with
 it tells the agent what to do next, once the pull request is merged (deploy it, check that the server starts). Send
 back needs one, Cancel and close takes it as the reason.
 
+## GitLab
+
+A repository is on GitLab when its `origin` is on a host the [GitLab CLI](https://docs.gitlab.com/cli/) (`glab`) is
+logged in to: gitlab.com or your own, whatever its name. `glab auth login --hostname <host>` is all there is to set up.
+
+| `origin` is on a GitLab, and `glab` | What `stripbay done` does                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| Is logged in to it                  | Pushes the branch and opens its merge request                                   |
+| Has a login that expired            | Refused, nothing pushed: the agent asks the owner to log in again               |
+| Is missing, or was never logged in  | Leaves the branch here: Stripbay [merges it locally](#without-github-or-gitlab) |
+
+Log `glab` in to a host, and the next `stripbay done` of its repositories opens merge requests. A ticket already waiting
+for its local merge keeps it, unless it is handed over again.
+
+What differs from GitHub:
+
+| On GitLab                                      | In Stripbay                                                                               |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `!12`                                          | PR #12. Only the title of the squash commit says `(!12)`, which GitLab links              |
+| The pipeline                                   | The CI. A job allowed to fail is left out, a pipeline waiting for a manual job runs still |
+| Several comments in a review                   | Told one by one: GitLab does not say which were sent together                             |
+| A project with merge commits                   | The squash commit, then the merge commit of GitLab on top                                 |
+| Unresolved threads, a rebase the project wants | The merge is tried, refused by GitLab, and its reason shown on the ticket                 |
+
+`$STRIPBAY_GLAB` overrides the `glab` binary.
+
 ## Without gh
 
 `gh` is optional. Only a repository on GitHub needs it, and only its owner hears of it:
@@ -84,9 +113,9 @@ back needs one, Cancel and close takes it as the reason.
 | `stripbay done` on a branch of a GitHub repository   | Refused, nothing pushed: the agent asks the owner to set `gh` up         |
 | Approve on a ticket whose pull request is still open | The ticket closes, the merge waits for `gh`: the pull request says why   |
 
-## Without GitHub
+## Without GitHub or GitLab
 
-A repository whose `origin` is not on GitHub (another host, a folder), or that has none, gets no pull request: the
+A repository whose `origin` is on neither (another host, a folder), or that has none, gets no pull request: the
 work goes straight into the default branch on this machine, so that it always holds the latest version, with no git
 to know.
 

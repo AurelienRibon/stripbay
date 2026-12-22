@@ -597,7 +597,8 @@
             <li>Stripbay is made for <strong>one person on one Mac</strong>. It has no sync.</li>
             <li>Agents run in auto mode. Stripbay is <strong>not a sandbox</strong>.</li>
             <li>
-              Pull requests need <strong>GitHub</strong>. Without it, Stripbay merges into the local default branch.
+              Pull requests need <strong>GitHub or GitLab</strong>. Without them, Stripbay merges into the local default
+              branch.
             </li>
           </ul>
         </div>
@@ -629,6 +630,10 @@
                 <td>Branches pushed, pull requests opened, squash-merged when you approve</td>
               </tr>
               <tr>
+                <td>GitLab, with your <code>glab</code></td>
+                <td>The same, with merge requests</td>
+              </tr>
+              <tr>
                 <td>The network</td>
                 <td>Its server listens on <code>127.0.0.1</code> only</td>
               </tr>
@@ -654,6 +659,10 @@
                 <td>Pull requests, and its own updates once a day</td>
               </tr>
               <tr>
+                <td>GitLab</td>
+                <td>Merge requests, only where <code>glab</code> is logged in</td>
+              </tr>
+              <tr>
                 <td>Mistral or OpenAI</td>
                 <td>Dictation, only if you add a key</td>
               </tr>
@@ -676,7 +685,7 @@
             <li><b>Download</b> the disk image and drag Stripbay to Applications. It asks before it updates itself.</li>
             <li>
               <b>Open it.</b> The welcome page checks your Mac and gives the command for anything missing: git or Claude
-              Code. The GitHub CLI is optional, for pull requests.
+              Code. The GitHub and GitLab CLIs are optional, for pull requests.
             </li>
             <li><b>Create an app</b> for each project, and give it a folder. It can hold code, or only documents.</li>
             <li><b>Add a ticket</b>, pick an agent and click Start.</li>
