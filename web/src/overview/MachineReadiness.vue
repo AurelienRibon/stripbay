@@ -17,7 +17,7 @@ const withoutGh = computed(() => doctor.data.value?.checks.some((check) => check
   <p v-else-if="!doctor.data.value">Stripbay is checking this Mac, it takes a few seconds.</p>
   <p v-else-if="!machineProblems.length">
     Everything Stripbay needs is in place, git and Claude Code included.
-    <template v-if="withoutGh">For a project on GitHub, add the GitHub CLI: it opens the pull requests.</template>
+    {{ withoutGh ? 'For pull requests on GitHub, add the GitHub CLI.' : '' }}
     <RouterLink to="/settings">See the checks in Settings</RouterLink>
   </p>
 

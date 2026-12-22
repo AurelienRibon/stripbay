@@ -40,11 +40,6 @@ function otherTickets(pr: PullRequest): string[] {
     .filter((id) => id !== props.ticket.id && visibleAppOfTicketId(id) !== undefined);
 }
 
-// Its merge waits for GitHub to be read.
-function isApproved(pr: PullRequest): boolean {
-  return isUnmerged(pr) && pr.links.some((link) => link.ticketId === props.ticket.id && link.approved);
-}
-
 watch(
   () => props.ticket.id,
   () => {
@@ -97,8 +92,7 @@ watch(
           Approved, not merged: {{ pr.mergeBlocker }}{{ pr.fixingSince ? ', an agent is fixing it' : '' }}
         </p>
         <p v-if="pr.refreshError" class="stale">
-          {{ isApproved(pr) ? 'Approved, not merged' : 'May be out of date' }}, Stripbay could not read GitHub:
-          {{ pr.refreshError }}
+          May be out of date, Stripbay cannot read GitHub: {{ pr.refreshError }}
         </p>
       </div>
     </article>
