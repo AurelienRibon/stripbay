@@ -164,7 +164,7 @@ function fieldsLine(detail: TicketDetail): string {
   return `app: ${detail.app} · branch: ${detail.branch ?? '-'} · tags: ${tags}${allowed}`;
 }
 
-// "scheduled: 2026-11-28 09:00 Europe/Paris, Opus 5.5 at xhigh effort": Stripbay launches that agent then.
+// "scheduled: 2026-11-28 09:00 Europe/Paris, Opus at xhigh effort": Stripbay launches that agent then.
 function scheduleLines(detail: TicketDetail): string[] {
   const label = scheduleLabel(detail);
   return label ? [`scheduled: ${label} (Stripbay launches it then, stripbay next leaves it)`] : [];

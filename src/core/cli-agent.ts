@@ -14,5 +14,5 @@ export function setCliAgent(home: string, agent: AgentLaunch): AgentLaunch {
 const CLI_AGENT: AgentSetting = {
   model: 'CLI_AGENT_MODEL',
   effort: 'CLI_AGENT_EFFORT',
-  fallback: { model: 'claude-opus-5-5', effort: 'xhigh' },
+  fallback: { model: 'opus', effort: 'xhigh' },
 };

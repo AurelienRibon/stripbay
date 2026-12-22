@@ -20,7 +20,7 @@ import { createTicket, getTicket, getTicketDetail, setStatus } from '../src/core
 import type { AgentLaunch } from '../src/core/types';
 import { agent, fakeLauncher, fakePrHost, liveMap, NO_LIVE, tempDir, testStore, type FakeLauncher } from './helpers';
 
-const OPUS: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
+const OPUS: AgentLaunch = { model: 'opus', effort: 'high' };
 
 // The test app, with a folder for agents to work in.
 function storeWithFolder(): { store: Store; folder: string } {
@@ -42,7 +42,7 @@ describe('launch', () => {
     const detail = getTicketDetail(store, id, NO_LIVE);
     expect(detail.sessions).toMatchObject([{ sessionId: 's1', cwd: folder, branch }]);
     expect(detail.events.slice(1)).toMatchObject([
-      { kind: 'system', author: 'user', title: 'Agent launched: Opus 5.5, high effort' },
+      { kind: 'system', author: 'user', title: 'Agent launched: Opus, high effort' },
       { kind: 'system', author: 'agent', title: 'Status: todo → doing', sessionId: 's1' },
     ]);
   });
@@ -166,7 +166,7 @@ describe('launch', () => {
 });
 
 describe('agent chosen with a new ticket', () => {
-  const SONNET: AgentLaunch = { model: 'claude-sonnet-5-5', effort: 'medium' };
+  const SONNET: AgentLaunch = { model: 'sonnet', effort: 'medium' };
 
   test('is due once the ticket is rewritten, until an agent is launched on it', async () => {
     const { store } = storeWithFolder();

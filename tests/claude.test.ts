@@ -50,7 +50,7 @@ exit "$code"
 
 function request(instructions = ''): LaunchRequest {
   const cwd = realpathSync(tempDir());
-  return { cwd, prompt: 'Work on STORM-1', model: 'claude-sonnet-5-5', effort: 'low', instructions };
+  return { cwd, prompt: 'Work on STORM-1', model: 'sonnet', effort: 'low', instructions };
 }
 
 describe('claude', () => {
@@ -59,7 +59,7 @@ describe('claude', () => {
     const asked = request();
     expect(await claudeLauncher(SERVER).launch(asked)).toBe(SESSION);
     expect(readFileSync(join(dir, 'args'), 'utf8')).toBe(
-      `--bg --model claude-sonnet-5-5 --effort low --permission-mode auto --settings ${sessionSettings(SERVER, '')} ` +
+      `--bg --model sonnet --effort low --permission-mode auto --settings ${sessionSettings(SERVER, '')} ` +
         '--disallowedTools AskUserQuestion ScheduleWakeup Workflow ReportFindings SendFeedback PushNotification ' +
         '-- Work on STORM-1\nagents --json\n',
     );
@@ -189,7 +189,7 @@ THEN
 
 function turnRequest(started: boolean): ChatTurnRequest {
   const home = realpathSync(tempDir());
-  const setup = { model: 'claude-sonnet-5-5', effort: 'medium' } as const;
+  const setup = { model: 'sonnet', effort: 'medium' } as const;
   return { ...setup, sessionId: SESSION, started, home, cwd: join(home, 'chat'), prompt: 'schedule this ticket' };
 }
 
@@ -214,7 +214,7 @@ describe('claude chat', () => {
 
     const args = readFileSync(join(dir, 'args'), 'utf8');
     expect(args).toStartWith(
-      '-p --output-format stream-json --verbose --include-partial-messages --model claude-sonnet-5-5 ' +
+      '-p --output-format stream-json --verbose --include-partial-messages --model sonnet ' +
         '--effort medium --permission-mode auto --permission-prompts none --append-system-prompt You are the assistant',
     );
     expect(args).toContain('Launch an agent on a ticket now: `stripbay launch <id>`');

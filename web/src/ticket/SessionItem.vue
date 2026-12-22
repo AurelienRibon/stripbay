@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { MessageSquareText, TriangleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { modelName } from '../../../src/core/agent-models';
 import { resumeCommand } from '../../../src/core/resume-rules';
 import type { TicketDetail, TicketSession } from '../../../src/core/types';
 import AgentDot from '../components/AgentDot.vue';
@@ -9,7 +10,7 @@ import RelTime from '../components/RelTime.vue';
 import { useOverlay } from '../composables/overlay';
 import { terminal } from '../composables/terminal';
 import { vTooltip } from '../composables/tooltip';
-import { contextColor, contextHint, contextLabel, effortLabel, modelName, modelTone } from '../lib/agent-setup';
+import { contextColor, contextHint, contextLabel, effortLabel, modelTone } from '../lib/agent-setup';
 import { liveStatus } from '../lib/live-status';
 import { sessionPresence } from '../lib/presence';
 import { useAgentTicker } from './agentTicker';

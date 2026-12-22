@@ -228,7 +228,7 @@ CREATE TABLE IF NOT EXISTS agent_presets (
   PRIMARY KEY (model, effort)
 );
 INSERT INTO agent_presets (model, effort)
-  VALUES ('claude-opus-5-5', 'high'), ('claude-opus-5-5', 'xhigh'), ('claude-fable-5-2', 'high');
+  VALUES ('opus', 'high'), ('opus', 'xhigh'), ('fable', 'high');
 
 -- The sessions Stripbay started itself: the only ones it removes from Claude Code's background sessions, once
 -- their work is over (launched.ts).

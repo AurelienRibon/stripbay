@@ -19,7 +19,7 @@ import { setWaiting, stopWaiting } from '../src/core/waiting';
 import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore } from './helpers';
 
 const AGENT = agent('s1');
-const OPUS: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
+const OPUS: AgentLaunch = { model: 'opus', effort: 'high' };
 const NOW = Date.now();
 
 describe("the owner's moves on an app", () => {
@@ -120,7 +120,7 @@ describe("the owner's moves on an app", () => {
   test('keep what he did on a ticket before approving it', () => {
     const store = testStore();
     const id = open(store, 'Chart', 90);
-    insertEvent(store, id, { kind: 'system', title: 'Agent launched: Opus 5.5, high effort' }, USER, at(90));
+    insertEvent(store, id, { kind: 'system', title: 'Agent launched: Opus, high effort' }, USER, at(90));
     ago(store, 60, () => {
       claimTicket(store, id, AGENT, NO_LIVE);
       addEntry(store, id, { kind: 'summary', title: 'Fixed' }, AGENT);
@@ -216,7 +216,7 @@ describe("the owner's moves on an app", () => {
       listOwnerMoves(store, 'storm', 10).map((move) => [move.kind, move.ticketId, move.about, move.words]),
     ).toEqual([
       ['moved', moved, `${elsewhere} (Pitch)`, ''],
-      ['scheduled', scheduled, `${formatStartAt(startAt)}: Opus 5.5, high effort`, ''],
+      ['scheduled', scheduled, `${formatStartAt(startAt)}: Opus, high effort`, ''],
       ['handled', asked, 'Delete the bucket', 'Done, it is gone'],
       ['took back', taken, '', ''],
       ['waiting', taken, '', ''],
@@ -237,7 +237,7 @@ describe("the owner's moves on an app", () => {
     await stopAgent(store, launcher, stopped, 's2', () => live);
     expect(listOwnerMoves(store, 'storm', 10).map((move) => [move.kind, move.ticketId, move.about])).toEqual([
       ['stopped', stopped, ''],
-      ['launched', launched, 'Opus 5.5, high effort'],
+      ['launched', launched, 'Opus, high effort'],
     ]);
   });
 

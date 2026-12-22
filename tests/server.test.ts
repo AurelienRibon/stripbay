@@ -567,8 +567,8 @@ describe('HTTP API', () => {
 
   test('keeps the agent presets set in Settings, refusing a model it does not offer', async () => {
     const path = '/api/settings/agent-presets';
-    const haiku = { model: 'claude-haiku-5-5', effort: 'low' };
-    const fable = { model: 'claude-fable-5-2', effort: 'max' };
+    const haiku = { model: 'haiku', effort: 'low' };
+    const fable = { model: 'fable', effort: 'max' };
     expect(await api('PUT', path, [fable, haiku])).toEqual([haiku, fable]);
     expect(await api('GET', path)).toEqual([haiku, fable]);
     const bad = await fetch(`${base}${path}`, {
@@ -588,28 +588,28 @@ describe('HTTP API', () => {
       body: JSON.stringify({ model: 'gpt', effort: 'low' }),
     });
     expect(bad.status).toBe(400);
-    const launched = await api<TicketDetail>('POST', agentPath, { model: 'claude-haiku-5-5', effort: 'low' });
+    const launched = await api<TicketDetail>('POST', agentPath, { model: 'haiku', effort: 'low' });
     expect(launched).toMatchObject({ status: 'doing', branch: `${id.toLowerCase()}-for-an-agent` });
     expect(launched.sessions).toHaveLength(1);
-    expect(launched.events.map((event) => event.title)).toContain('Agent launched: Haiku 5.5, low effort');
-    expect(launcher.requests.at(-1)).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' });
+    expect(launched.events.map((event) => event.title)).toContain('Agent launched: Haiku, low effort');
+    expect(launcher.requests.at(-1)).toMatchObject({ model: 'haiku', effort: 'low' });
     launcher.error = 'Workspace not trusted';
     const failed = await fetch(`${base}${agentPath}`, {
       method: 'POST',
-      body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
+      body: JSON.stringify({ model: 'opus', effort: 'max' }),
     });
     expect(failed.status).toBe(502);
     expect(await failed.json()).toEqual({ error: `Agent not launched on ${id}`, journal: expect.any(Number) });
     launcher.error = null;
     expect(journalOf(id)).toEqual([
       { kind: 'problem', title: `Agent not launched on ${id}`, detail: 'Workspace not trusted' },
-      { kind: 'action', title: `Agent launched on ${id}`, detail: 'Haiku 5.5, low effort' },
+      { kind: 'action', title: `Agent launched on ${id}`, detail: 'Haiku, low effort' },
     ]);
     const [gone] = updateApp(store, 'storm', { paths: [tempDir()] }).paths;
     rmSync(gone ?? '', { recursive: true });
     const refused = await fetch(`${base}${agentPath}`, {
       method: 'POST',
-      body: JSON.stringify({ model: 'claude-opus-5-5', effort: 'max' }),
+      body: JSON.stringify({ model: 'opus', effort: 'max' }),
     });
     expect(refused.status).toBe(400);
     expect(journalOf(id)).toHaveLength(2); // Stripbay's own refusal is the owner's to read, no news for the journal
@@ -617,13 +617,13 @@ describe('HTTP API', () => {
 
   test('launches the agent chosen with a new ticket once it is rewritten, or says why it could not', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
-    const agent = { model: 'claude-sonnet-5-5', effort: 'medium' };
+    const agent = { model: 'sonnet', effort: 'medium' };
     const typed = 'the chart flickers, an agent should fix it';
     const created = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: typed, agent });
     expect(created).toMatchObject({ title: typed, pendingAgent: agent });
     const launched = await waitForTicket(created.id, (ticket) => ticket.status === 'doing');
     expect(launched).toMatchObject({ title: 'Short title', pendingAgent: null });
-    expect(launched.events.map((event) => event.title)).toContain('Agent launched: Sonnet 5.5, medium effort');
+    expect(launched.events.map((event) => event.title)).toContain('Agent launched: Sonnet, medium effort');
     expect(launcher.requests.at(-1)).toMatchObject({ ...agent, prompt: expect.stringContaining('Short title') });
 
     launcher.error = 'Workspace not trusted';
@@ -642,7 +642,7 @@ describe('HTTP API', () => {
 
   test('launches the agent of a scheduled ticket at its time, by Stripbay', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
-    const agent = { model: 'claude-haiku-5-5', effort: 'low' };
+    const agent = { model: 'haiku', effort: 'low' };
     const { id } = await api<TicketDetail>('POST', '/api/tickets', {
       app: 'storm',
       title: 'Check at noon',
@@ -656,7 +656,7 @@ describe('HTTP API', () => {
     expect(launched).toMatchObject({ startAt: null, pendingAgent: null });
     expect(launched.events.find((event) => event.title.startsWith('Agent launched'))).toMatchObject({
       author: 'stripbay',
-      title: 'Agent launched by its schedule: Haiku 5.5, low effort',
+      title: 'Agent launched by its schedule: Haiku, low effort',
       body: '',
     });
     expect(journalOf(id).at(-1)).toMatchObject({
@@ -672,40 +672,40 @@ describe('HTTP API', () => {
     expect(removed.events.at(-1)?.title).toBe('Schedule removed');
   });
 
-  test('keeps the agent the CLI starts when it names none, Opus 5.5 at xhigh effort until one is set', async () => {
-    expect(await api('GET', '/api/settings/cli-agent')).toEqual({ model: 'claude-opus-5-5', effort: 'xhigh' });
-    const sonnet = { model: 'claude-sonnet-5-5', effort: 'high' };
+  test('keeps the agent the CLI starts when it names none, Opus at xhigh effort until one is set', async () => {
+    expect(await api('GET', '/api/settings/cli-agent')).toEqual({ model: 'opus', effort: 'xhigh' });
+    const sonnet = { model: 'sonnet', effort: 'high' };
     expect(await api('PUT', '/api/settings/cli-agent', sonnet)).toEqual(sonnet);
     expect(await api('GET', '/api/settings/cli-agent')).toEqual(sonnet);
-    await api('PUT', '/api/settings/cli-agent', { model: 'claude-opus-5-5', effort: 'xhigh' });
+    await api('PUT', '/api/settings/cli-agent', { model: 'opus', effort: 'xhigh' });
   });
 
   test('launches from the CLI the agent set in Settings for what it leaves out, signed by the session that asks', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
-    await api('PUT', '/api/settings/cli-agent', { model: 'claude-sonnet-5-5', effort: 'high' });
+    await api('PUT', '/api/settings/cli-agent', { model: 'sonnet', effort: 'high' });
     const launch = (args: string[], sessionId?: string) =>
       runCli(store.home, ['launch', ...args], { sessionId, env: { STRIPBAY_PORT: String(server.port) } });
     const owned = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Launched by the owner' });
     const asked = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Launched by a session' });
 
     const byOwner = await launch([owned.id]);
-    expect(byOwner.stdout).toStartWith(`Agent launched on ${owned.id}: Sonnet 5.5 at high effort http://`);
-    expect(launcher.requests.at(-1)).toMatchObject({ model: 'claude-sonnet-5-5', effort: 'high' });
+    expect(byOwner.stdout).toStartWith(`Agent launched on ${owned.id}: Sonnet at high effort http://`);
+    expect(launcher.requests.at(-1)).toMatchObject({ model: 'sonnet', effort: 'high' });
     await api('PATCH', `/api/tickets/${owned.id}`, { status: 'review' });
     expect((await launch([owned.id])).stderr).toBe(
       `stripbay: No agent launched on ${owned.id}: ${owned.id} is in review: an agent starts on a ticket still to do\n`,
     );
 
-    expect((await launch([asked.id, '--effort', 'max'], 'peer')).stdout).toContain('Sonnet 5.5 at max effort');
-    expect(launcher.requests.at(-1)).toMatchObject({ model: 'claude-sonnet-5-5', effort: 'max' });
+    expect((await launch([asked.id, '--effort', 'max'], 'peer')).stdout).toContain('Sonnet at max effort');
+    expect(launcher.requests.at(-1)).toMatchObject({ model: 'sonnet', effort: 'max' });
     const launched = await api<TicketDetail>('GET', `/api/tickets/${asked.id}`);
     expect(launched.events.find((event) => event.title.startsWith('Agent launched'))).toMatchObject({
       author: 'agent',
       sessionId: 'peer',
-      title: 'Agent launched: Sonnet 5.5, max effort',
+      title: 'Agent launched: Sonnet, max effort',
     });
     expect(launched.sessions.map((session) => session.sessionId)).not.toContain('peer');
-    await api('PUT', '/api/settings/cli-agent', { model: 'claude-opus-5-5', effort: 'xhigh' });
+    await api('PUT', '/api/settings/cli-agent', { model: 'opus', effort: 'xhigh' });
   });
 
   test('keeps the tint of the sidebar, a preset or a custom one, and refuses what is neither', async () => {
@@ -730,7 +730,7 @@ describe('HTTP API', () => {
   test('serves the conversation of a session that worked on the ticket', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Talkative' });
-    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const launch = { model: 'haiku', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const previous = process.env.CLAUDE_CONFIG_DIR;
     process.env.CLAUDE_CONFIG_DIR = tempDir();
@@ -753,7 +753,7 @@ describe('HTTP API', () => {
   test('stops the background agent of a ticket, which goes back to todo', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Launched by mistake' });
-    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const launch = { model: 'haiku', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const stopPath = `/api/tickets/${id}/sessions/${sessionId}/stop`;
     expect((await fetch(`${base}${stopPath}`, { method: 'POST' })).status).toBe(409);
@@ -773,7 +773,7 @@ describe('HTTP API', () => {
   test('deletes a ticket with its background agent, removed first, or keeps both when it resists', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Not wanted after all' });
-    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const launch = { model: 'haiku', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const previous = process.env.CLAUDE_CONFIG_DIR;
     process.env.CLAUDE_CONFIG_DIR = runningSession({ pid: process.pid, sessionId, jobId: 'job-unwanted' });
@@ -796,7 +796,7 @@ describe('HTTP API', () => {
   test('deletes the agent of a ticket once it stopped, which can then move', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'In the wrong app' });
-    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const launch = { model: 'haiku', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const deleted = await api<TicketDetail>('DELETE', `/api/tickets/${id}/sessions/${sessionId}`);
     expect(deleted).toMatchObject({ status: 'todo', sessions: [] });
@@ -808,7 +808,7 @@ describe('HTTP API', () => {
     const { checkout } = repos();
     updateApp(store, 'storm', { paths: [checkout] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Wrong description' });
-    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const launch = { model: 'haiku', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const branch = `${id.toLowerCase()}-wrong-description`;
     git(checkout, 'worktree', 'add', '--quiet', '-b', branch, join(checkout, '.claude', 'worktrees', branch));
@@ -848,7 +848,7 @@ describe('HTTP API', () => {
   test('resumes the session of a ticket that ended, once', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Left alone' });
-    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const launch = { model: 'haiku', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     const resumed = await api<TicketDetail>('POST', `/api/tickets/${id}/sessions/${sessionId}/resume`);
     expect(resumed.events.at(-1)?.title).toBe(`Agent resumed: ${sessionId}`);
@@ -863,7 +863,7 @@ describe('HTTP API', () => {
   test('wakes the agent of a ticket with the comment a session wrote there, never for that agent itself', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Handed over' });
-    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const launch = { model: 'haiku', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     await api('PATCH', `/api/tickets/${id}`, { status: 'review' });
     const by = agent('peer');
@@ -895,7 +895,7 @@ describe('HTTP API', () => {
   test('brings the owner words to a session sitting in the background, and leaves one in a terminal to its claim', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Waits for a go-ahead' });
-    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const launch = { model: 'haiku', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     await api('POST', `/api/tickets/${id}/events`, { kind: 'comment', title: 'Go ahead, deploy' });
     const wordsPath = `/api/tickets/${id}/sessions/${sessionId}/words`;
@@ -929,7 +929,7 @@ describe('HTTP API', () => {
     const url = 'https://github.com/acme/storm/pull/34';
     prHost.set(url, { mergeable: 'conflicting' });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Conflicting' });
-    const launch = { model: 'claude-haiku-5-5', effort: 'low' };
+    const launch = { model: 'haiku', effort: 'low' };
     const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
     handOver(id, url, sessionId);
     await api('PATCH', `/api/tickets/${id}`, { status: 'done' });

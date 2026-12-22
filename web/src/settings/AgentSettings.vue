@@ -16,7 +16,7 @@ import SettingsSection from './SettingsSection.vue';
 // The presets of the agent launcher: the cross removes one, the sliders and their button add one. Then the agent the
 // CLI launches or schedules when it names none. Each change saves at once.
 const presets = computed(() => agentPresets.data.value);
-const draft = ref<AgentLaunch>({ model: 'claude-opus-5-5', effort: 'high' });
+const draft = ref<AgentLaunch>({ model: 'opus', effort: 'high' });
 const saving = ref(false);
 
 const cliAgent = useResource(fetchCliAgent);

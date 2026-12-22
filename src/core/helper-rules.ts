@@ -14,8 +14,8 @@ export type HelperSetups = Record<Helper, AgentLaunch>;
 // What each helper does best with, for what it costs. The conclusion reads a whole timeline, where a deploy or a
 // file told once must not be missed: the other three read a few lines.
 export const RECOMMENDED_HELPERS: HelperSetups = {
-  rewrite: { model: 'claude-sonnet-5-5', effort: 'low' },
-  conclusion: { model: 'claude-opus-5-5', effort: 'medium' },
-  explanation: { model: 'claude-sonnet-5-5', effort: 'medium' },
-  branch: { model: 'claude-haiku-5-5', effort: 'low' },
+  rewrite: { model: 'sonnet', effort: 'low' },
+  conclusion: { model: 'opus', effort: 'medium' },
+  explanation: { model: 'sonnet', effort: 'medium' },
+  branch: { model: 'haiku', effort: 'low' },
 };

@@ -3,11 +3,11 @@ import { agentPresets, setAgentPresets } from '../src/core/agent-presets';
 import type { AgentLaunch } from '../src/core/types';
 import { testStore } from './helpers';
 
-const FABLE_MEDIUM: AgentLaunch = { model: 'claude-fable-5-2', effort: 'medium' };
-const FABLE_HIGH: AgentLaunch = { model: 'claude-fable-5-2', effort: 'high' };
-const OPUS_XHIGH: AgentLaunch = { model: 'claude-opus-5-5', effort: 'xhigh' };
-const OPUS_HIGH: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
-const HAIKU_LOW: AgentLaunch = { model: 'claude-haiku-5-5', effort: 'low' };
+const FABLE_MEDIUM: AgentLaunch = { model: 'fable', effort: 'medium' };
+const FABLE_HIGH: AgentLaunch = { model: 'fable', effort: 'high' };
+const OPUS_XHIGH: AgentLaunch = { model: 'opus', effort: 'xhigh' };
+const OPUS_HIGH: AgentLaunch = { model: 'opus', effort: 'high' };
+const HAIKU_LOW: AgentLaunch = { model: 'haiku', effort: 'low' };
 
 describe('agent presets', () => {
   test('start as Opus High, Opus X-High and Fable High', () => {
@@ -30,8 +30,8 @@ describe('agent presets', () => {
   test('leave out the models and efforts no longer offered', () => {
     const store = testStore();
     setAgentPresets(store, [FABLE_HIGH]);
-    store.db.run(`INSERT INTO agent_presets (model, effort) VALUES ('claude-opus-4', 'high')`);
-    store.db.run(`INSERT INTO agent_presets (model, effort) VALUES ('claude-fable-5-2', 'turbo')`);
+    store.db.run(`INSERT INTO agent_presets (model, effort) VALUES ('gone', 'high')`);
+    store.db.run(`INSERT INTO agent_presets (model, effort) VALUES ('fable', 'turbo')`);
     expect(agentPresets(store)).toEqual([FABLE_HIGH]);
   });
 });

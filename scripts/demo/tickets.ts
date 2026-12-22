@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type {
-  AgentLaunch,
+  AgentSetup,
   CallExplanation,
   ConclusionContent,
   EventKind,
@@ -32,7 +32,7 @@ export interface DemoSession {
   branch: string | null;
   live?: 'busy' | 'waiting' | 'shell' | 'idle'; // running right now, as Claude Code reports it
   listening?: true; // its `stripbay claim` runs: it hears the owner on its open tickets
-  setup?: AgentLaunch; // the model and effort a running session thinks with
+  setup?: AgentSetup; // the model and effort a running session thinks with
   context?: number; // the tokens its context held before the steps its transcript tells, when it worked long
   stoppedOn?: string; // the API error its last turn ended on: it sits there until it is resumed
   woken?: true; // busy since a notification woke it up a moment ago, after a rest: nothing done yet
@@ -143,7 +143,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     app: 'storm',
     branch: 'fix/mood-chart-flicker',
     live: 'shell',
-    setup: { model: 'claude-opus-5-5', effort: 'xhigh' },
+    setup: { model: 'claude-opus-5-6', effort: 'xhigh' },
     context: 210_000,
     listening: true,
     background: { command: 'bunx expo start --port 8081', description: 'Serve the Expo preview of the fix' },
@@ -174,7 +174,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     app: 'storm',
     branch: 'feat/journal-search',
     live: 'idle',
-    setup: { model: 'claude-opus-5-5', effort: 'high' },
+    setup: { model: 'claude-opus-5-6', effort: 'high' },
     context: 180_000,
     listening: true,
   },
@@ -184,7 +184,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     app: 'storm',
     branch: 'feat/icloud-sync',
     live: 'busy',
-    setup: { model: 'claude-opus-5-5', effort: 'xhigh' },
+    setup: { model: 'claude-opus-5-6', effort: 'xhigh' },
     context: 260_000,
     listening: true,
     says: 'The merge passes its 23 cases in the simulator. Now on two real devices: an iPhone 13 and an iPad, both offline, the same entry edited on each.',
@@ -194,7 +194,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     app: 'storm',
     branch: 'feat/face-id-lock',
     live: 'busy',
-    setup: { model: 'claude-sonnet-5-5', effort: 'medium' },
+    setup: { model: 'claude-sonnet-5-6', effort: 'medium' },
     context: 70_000,
     listening: true,
     says: 'The passcode fallback works. Left: the lock must not show over the share sheet when a photo is being added.',
@@ -204,7 +204,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     app: 'brickwise',
     branch: 'feat/energy-dashboard',
     live: 'idle',
-    setup: { model: 'claude-opus-5-5', effort: 'high' },
+    setup: { model: 'claude-opus-5-6', effort: 'high' },
     listening: true,
   },
   'brick-mail': {
@@ -212,7 +212,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     app: 'brickwise',
     branch: 'fix/duplicate-notifications',
     live: 'idle',
-    setup: { model: 'claude-opus-5-5', effort: 'high' },
+    setup: { model: 'claude-opus-5-6', effort: 'high' },
     context: 95_000,
     listening: true,
   },
@@ -221,7 +221,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     app: 'brickwise',
     branch: 'chore/tenant-uuids',
     live: 'shell',
-    setup: { model: 'claude-sonnet-5-5', effort: 'medium' },
+    setup: { model: 'claude-sonnet-5-6', effort: 'medium' },
     context: 120_000,
     listening: true,
     stoppedOn:
@@ -233,7 +233,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     app: 'brickwise',
     branch: 'feat/rent-receipts',
     live: 'busy',
-    setup: { model: 'claude-opus-5-5', effort: 'high' },
+    setup: { model: 'claude-opus-5-6', effort: 'high' },
     context: 150_000,
     listening: true,
     says: 'The dry run on staging is clean: 214 receipts, none sent. I now check the three tenants who pay in two instalments.',
@@ -243,7 +243,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     app: 'brickwise',
     branch: 'fix/payments-export-period',
     live: 'busy',
-    setup: { model: 'claude-sonnet-5-5', effort: 'medium' },
+    setup: { model: 'claude-sonnet-5-6', effort: 'medium' },
     context: 45_000,
     listening: true,
     says: 'The API reads the period from the query string, the page sends it in the body. Fixing the page, and adding the test that was missing.',
@@ -266,7 +266,7 @@ export const DEMO_SESSIONS: Record<string, DemoSession> = {
     app: 'craftly',
     branch: 'fix/shipping-quote',
     live: 'waiting',
-    setup: { model: 'claude-opus-5-5', effort: 'max' },
+    setup: { model: 'claude-opus-5-6', effort: 'max' },
     context: 420_000,
     says: 'Found it: the debounce of the address form cancels the quote request in flight. The fix is in, I need the dev server restarted to check it.',
   },

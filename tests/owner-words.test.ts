@@ -188,7 +188,7 @@ async function launched() {
   updateApp(store, 'storm', { paths: [tempDir()] });
   const launcher = fakeLauncher();
   const { id } = createTicket(store, { app: 'storm', title: 'Fix the chart' }, USER);
-  await launchAgent(store, launcher, id, { model: 'claude-opus-5-5', effort: 'high' }, () => NO_LIVE);
+  await launchAgent(store, launcher, id, { model: 'opus', effort: 'high' }, () => NO_LIVE);
   return { store, launcher, id };
 }
 

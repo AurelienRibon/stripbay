@@ -1,6 +1,7 @@
 import { join } from 'node:path';
+import { familyOf } from './agent-models';
 import { envFileValue, setEnvFileValue } from './config';
-import { AGENT_EFFORTS, AGENT_MODELS, type AgentLaunch } from './types';
+import { AGENT_EFFORTS, type AgentLaunch } from './types';
 
 // An agent the owner chooses in Settings, kept in <home>/.env with the other settings: the names of its two
 // lines there, and what runs until he chooses.
@@ -10,9 +11,10 @@ export interface AgentSetting {
   fallback: AgentLaunch;
 }
 
-// A model or an effort no longer offered falls back too.
+// A model kept as one version ("claude-opus-5-5") reads as its family. A model or an effort no longer offered falls
+// back too.
 export function readAgentSetting(home: string, setting: AgentSetting): AgentLaunch {
-  const model = AGENT_MODELS.find((known) => known === envFileValue(envFile(home), setting.model));
+  const model = familyOf(envFileValue(envFile(home), setting.model) ?? '');
   const effort = AGENT_EFFORTS.find((known) => known === envFileValue(envFile(home), setting.effort));
   return { model: model ?? setting.fallback.model, effort: effort ?? setting.fallback.effort };
 }

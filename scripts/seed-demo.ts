@@ -50,11 +50,11 @@ const NO_LIVE: LiveMap = new Map();
 
 // The presets of the launcher: more than a row of three.
 const DEMO_PRESETS: AgentLaunch[] = [
-  { model: 'claude-sonnet-5-5', effort: 'medium' },
-  { model: 'claude-opus-5-5', effort: 'high' },
-  { model: 'claude-opus-5-5', effort: 'xhigh' },
-  { model: 'claude-fable-5-2', effort: 'high' },
-  { model: 'claude-fable-5-2', effort: 'max' },
+  { model: 'sonnet', effort: 'medium' },
+  { model: 'opus', effort: 'high' },
+  { model: 'opus', effort: 'xhigh' },
+  { model: 'fable', effort: 'high' },
+  { model: 'fable', effort: 'max' },
 ];
 // What the owner kept on the pages of the apps, by artifact name: the latest of each, pinned as it was attached.
 const DEMO_PINS = ['anomaly-report.html', 'brick-anomaly.png', 'storm-chart-after.png', 'chart-fix.mp4', 'PR #214'];
@@ -369,7 +369,7 @@ function scheduleIn(days: number): TicketSchedule {
   const start = new Date();
   start.setDate(start.getDate() + days);
   start.setHours(9, 0, 0, 0);
-  return { startAt: start.toISOString(), agent: { model: 'claude-opus-5-5', effort: 'xhigh' } };
+  return { startAt: start.toISOString(), agent: { model: 'opus', effort: 'xhigh' } };
 }
 
 // Stable, UUID-shaped session ids, so links to sessions survive a reseed.

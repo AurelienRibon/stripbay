@@ -28,7 +28,7 @@ import { createTicket, deleteTicket, getTicket, getTicketDetail, updateTicket } 
 import { setWaiting } from '../src/core/waiting';
 import { agent, runCli, tempDir } from './helpers';
 
-const CURRENT_VERSION = 36;
+const CURRENT_VERSION = 37;
 const OLD_PR = 'https://github.com/acme/storm/pull/7';
 
 // A database as created by an older release, with a ticket in doing that has a pull request.
@@ -151,8 +151,8 @@ describe('schema upgrade', () => {
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(agentPresets(store)).toEqual([
-      { model: 'claude-opus-5-5', effort: 'xhigh' },
-      { model: 'claude-fable-5-2', effort: 'medium' },
+      { model: 'opus', effort: 'xhigh' },
+      { model: 'fable', effort: 'medium' },
     ]);
   });
 
@@ -463,9 +463,9 @@ describe('schema upgrade', () => {
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
     expect(agentPresets(store)).toEqual([
-      { model: 'claude-haiku-5-5', effort: 'low' },
-      { model: 'claude-opus-5-5', effort: 'xhigh' },
-      { model: 'claude-fable-5-2', effort: 'high' },
+      { model: 'haiku', effort: 'low' },
+      { model: 'opus', effort: 'xhigh' },
+      { model: 'fable', effort: 'high' },
     ]);
     const tables = store.db.query(`SELECT name FROM sqlite_master WHERE name = 'agent_launches'`).all();
     expect(tables).toEqual([]);
@@ -631,9 +631,9 @@ describe('schema upgrade', () => {
 
     const store = openStore(home);
     expect(userVersion(store)).toBe(CURRENT_VERSION);
-    expect(getTicket(store, 'STORM-1')).toMatchObject({ startAt: null, pendingAgent: { model: 'claude-opus-5-5' } });
+    expect(getTicket(store, 'STORM-1')).toMatchObject({ startAt: null, pendingAgent: { model: 'opus' } });
     expect(dueAgents(store)).toEqual([
-      { ticketId: 'STORM-1', agent: { model: 'claude-opus-5-5', effort: 'high' }, startAt: null },
+      { ticketId: 'STORM-1', agent: { model: 'opus', effort: 'high' }, startAt: null },
     ]);
   });
 
@@ -908,6 +908,30 @@ describe('schema upgrade', () => {
     const followUp = followUpAside(store, 1, { title: 'Since when?' });
     expect(followUp.aside).toMatchObject({ sessionId: 'latest', follows: 1 });
     expect(pendingAsides(store)).toMatchObject([{ eventId: followUp.id, followUp: true }]);
+  });
+
+  test('turns the versions chosen in a version 36 database into their family', () => {
+    const home = tempDir();
+    const old = new Database(join(home, 'stripbay.db'), { create: true });
+    old.run(readFileSync(join(import.meta.dir, 'fixtures/schema-v36.sql'), 'utf8'));
+    old.run('PRAGMA user_version = 36');
+    old.run(`INSERT INTO agent_presets (model, effort) VALUES ('claude-opus-4-8', 'high')`);
+    old.run(`INSERT INTO apps (key, name, prefix, color, next_seq, created_at)
+             VALUES ('storm', 'STORM', 'STORM', '#000000', 2, '2026-01-01T00:00:00Z')`);
+    old.run(`INSERT INTO tickets (id, app, seq, type, status, priority, title, created_by, created_at, updated_at,
+                                  pending_agent, start_at)
+             VALUES ('STORM-1', 'storm', 1, 'bug', 'todo', 'normal', 't', 'user', '2026-01-01T00:00:00Z',
+                     '2026-01-01T00:00:00Z', '{"model":"claude-sonnet-5-5","effort":"low"}', '2026-01-02T00:00:00Z')`);
+    old.close();
+
+    const store = openStore(home);
+    expect(userVersion(store)).toBe(CURRENT_VERSION);
+    expect(agentPresets(store)).toEqual([
+      { model: 'opus', effort: 'high' },
+      { model: 'opus', effort: 'xhigh' },
+      { model: 'fable', effort: 'high' },
+    ]);
+    expect(getTicket(store, 'STORM-1').pendingAgent).toEqual({ model: 'sonnet', effort: 'low' });
   });
 
   test.concurrent.each([1, 2, 3] as const)(

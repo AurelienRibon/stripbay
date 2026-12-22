@@ -95,7 +95,7 @@ function writeConversation(store: Store, folder: string, conversation: DemoConve
       record(sessionId, at, { type: 'user', message: { role: 'user', content: prompt } }),
       record(sessionId, at, {
         type: 'assistant',
-        message: { role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text', text: reply }] },
+        message: { role: 'assistant', model: 'claude-sonnet-5-6', content: [{ type: 'text', text: reply }] },
       }),
     ];
   });
