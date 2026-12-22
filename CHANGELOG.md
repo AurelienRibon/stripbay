@@ -4,7 +4,7 @@ The main changes of each version of Stripbay.app. Each section is the note of it
 
 ## 1.4.2
 
-Agents run on the new Claude models, Opus 5.6 and Sonnet 5.6.
+Agents run on the new Claude models, Opus 5.6 and Sonnet 5.6. The report of a done ticket is much shorter.
 
 ### Features
 
@@ -12,6 +12,8 @@ Agents run on the new Claude models, Opus 5.6 and Sonnet 5.6.
 - Your presets, your scheduled tickets and the helper models move to the latest versions by themselves. (#349)
 - The card of an agent names the exact version it runs on, such as Opus 5.6. (#349)
 - `--model` of the `stripbay` command takes `haiku`, `sonnet`, `opus` or `fable`, no longer the full id of a version. (#349)
+- The report at the top of a done ticket now lists only its side effects (a deploy, a restart, a setting changed in production, a message sent) and what is left to do. With neither, it is one line. (#348)
+- Reports written before this version no longer show. Write its conclusion, on the ticket, writes a new one. (#348)
 
 ### From 1.4.0
 
