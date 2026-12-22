@@ -116,7 +116,7 @@ const copyHint = computed(
       <ResumeAgent :session="session" :blocked="blockers.resume" />
       <span><StopAgent :session="session" :blocked="blockers.stop" /></span>
       <hr />
-      <span><DeleteAgent :session="session" :blocked="blockers.delete" /></span>
+      <span><DeleteAgent :session="session" :ticket="ticket" :blocked="blockers.delete" /></span>
     </div>
   </div>
 </template>

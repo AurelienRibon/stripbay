@@ -43,6 +43,12 @@ describe('what a summary, a question or a request answers', () => {
     expect(ids(events, 4)).toEqual([3]);
   });
 
+  test('the comment of an agent deleted since is no comment of a peer', () => {
+    const deleted = event(3, 'system', 'user', 'Agent deleted: storm - chart', 'former-session');
+    const events = [agent(1, 'summary'), comment(2, 'agent', 'former-session'), deleted, agent(4, 'summary')];
+    expect(ids(events, 4)).toEqual([]);
+  });
+
   test('what Stripbay read on a pull request counts when it calls for work, not a merge', () => {
     const events = [
       agent(1, 'summary'),

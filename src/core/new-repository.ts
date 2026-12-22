@@ -35,7 +35,7 @@ export function journalRepository(store: Store, ticketId: string, repository: Ne
   recordJournal(store, { source: 'checkouts', kind, title: event.title, detail: event.body, ticketId }, at);
 }
 
-function repositoryEvent(repository: NewRepository): Required<EventInput> {
+function repositoryEvent(repository: NewRepository): EventInput & { body: string } {
   const where = homePath(repository.folder);
   if (!repository.made) {
     const title = `No git repository created in ${where}: ${repository.why}`;
