@@ -91,8 +91,8 @@ watch(
         <p v-else-if="pr.mergeBlocker" :class="['blocker', pr.fixingSince ? 'tone-amber' : 'tone-red']">
           Approved, not merged: {{ pr.mergeBlocker }}{{ pr.fixingSince ? ', an agent is fixing it' : '' }}
         </p>
-        <p v-if="pr.refreshError" class="stale" v-tooltip="pr.refreshError">
-          Could not read GitHub, may be out of date
+        <p v-if="pr.refreshError" class="stale">
+          May be out of date, Stripbay cannot read GitHub: {{ pr.refreshError }}
         </p>
       </div>
     </article>

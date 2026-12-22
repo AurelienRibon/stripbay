@@ -254,7 +254,12 @@ describe('gh', () => {
     fakeGh('GraphQL: Could not resolve to a PullRequest with the number of 7.', 1);
     expect(ghHost().view(PR)).rejects.toThrow('Could not resolve to a PullRequest');
     process.env.STRIPBAY_GH = join(tempDir(), 'missing-gh');
-    expect(ghHost().view(PR)).rejects.toThrow();
+    expect(ghHost().view(PR)).rejects.toThrow('not installed (brew install gh, then gh auth login)');
+  });
+
+  test('says how to log in when gh wants a login', async () => {
+    fakeGh('To get started with GitHub CLI, please run:  gh auth login', 4);
+    expect(ghHost().view(PR)).rejects.toThrow('The GitHub CLI (gh) is not logged in (gh auth login)');
   });
 });
 

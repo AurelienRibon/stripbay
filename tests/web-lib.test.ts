@@ -157,6 +157,13 @@ describe('merge progress', () => {
     expect(mergeProgress(approvedPr('draft', '2026-01-01T10:00:00Z'), []).label).toBe('Fixing: draft');
   });
 
+  test('waits when GitHub cannot be read, whatever was last read of it', () => {
+    const unread: PullRequest = { ...approvedPr('', null), mergeBlocker: null, refreshError: 'gh is not installed' };
+    const waiting: Fact = { label: 'Waiting: Stripbay cannot read GitHub', tone: 'amber' };
+    expect(mergeProgress(unread, [])).toEqual(waiting);
+    expect(mergeProgress({ ...unread, mergeable: 'unknown' }, [])).toEqual(waiting);
+  });
+
   test('a ticket its agent follows up on stays in Doing, its row telling the merge; in review the owner acts first', () => {
     const approved = { ...approvedPr('', null), mergeBlocker: null };
     const at = (status: TicketStatus) => ({ ...summaryOf('STORM-1', status), prs: [approved] });

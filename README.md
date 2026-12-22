@@ -36,8 +36,9 @@
 3. **Create an app** for your project, and give it a folder. It can hold code, or only documents. That's it: type a
    ticket and click Start, or ask Claude to add tickets for you.
 
-It needs macOS 13.3 or later on Apple Silicon, with [Claude Code](https://claude.com/product/claude-code) and the
-[GitHub CLI](https://cli.github.com). Stripbay checks them when it opens, and gives the command for anything missing.
+It needs macOS 13.3 or later on Apple Silicon, with git and [Claude Code](https://claude.com/product/claude-code).
+Stripbay checks them when it opens, and gives the command for anything missing. The
+[GitHub CLI](https://cli.github.com) is optional, for pull requests on GitHub.
 
 ## Built for agents first
 

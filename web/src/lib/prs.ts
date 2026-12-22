@@ -101,6 +101,7 @@ export function mergeProgress(pr: PullRequest, otherTickets: string[]): Fact {
   if (pr.mergeBlocker && pr.fixingSince) return { label: fixingLabel(pr.mergeBlocker), tone: 'amber', working: true };
   if (pr.mergeBlocker) return blockerNote(pr);
   if (otherTickets.length) return { label: `Waiting for the approval of ${otherTickets.join(', ')}`, tone: 'amber' };
+  if (pr.refreshError) return { label: 'Waiting: Stripbay cannot read GitHub', tone: 'amber' };
   const verdict = mergeVerdict(pr);
   if (verdict.action === 'blocked') return { label: `Not merged: ${verdict.why}`, tone: 'red' };
   if (verdict.action === 'wait') return { label: `Waiting: ${verdict.why}`, tone: 'amber' };

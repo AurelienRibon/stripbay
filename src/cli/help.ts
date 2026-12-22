@@ -259,6 +259,7 @@ const ENTRIES: HelpEntry[] = [
       'A repository whose origin is not on GitHub, or that has none, gets no pull request: nothing is pushed, and',
       'Stripbay squashes the branch into the local default branch itself once the owner approves the ticket, then',
       'tidies up after it. --pr is optional there: its title names that commit, else the ticket title does.',
+      'With origin on GitHub, refused while gh is not installed or not logged in: nothing is pushed.',
     ],
   },
   {
@@ -406,9 +407,9 @@ const ENTRIES: HelpEntry[] = [
   {
     command: 'doctor',
     usage: ['stripbay doctor [--json]'],
-    about:
-      'Check what Stripbay needs on this machine: git, Claude Code and its login, gh, the skill, stripbay in PATH.',
+    about: 'Check what Stripbay needs on this machine: git, Claude Code and its login, the skill, stripbay in PATH.',
     notes: [
+      'gh is optional: a warning only when an app is on GitHub, or a pull request is still open.',
       'Each problem comes with the command that fixes it. Exit code 1 while a blocking one is left.',
       'The server runs the same checks every 10 minutes: its Settings page shows them.',
     ],
