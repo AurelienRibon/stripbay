@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isUnmerged, parsePrUrl, type PrRef } from '../core/pr-rules';
-import type { PrHost } from '../core/pr-sync';
+import { HostNotReady, type PrHost } from '../core/pr-sync';
 import type { PrSnapshot } from '../core/prs';
 import type {
   PrBrief,
@@ -96,7 +96,7 @@ export function glabHost(): PrHost {
         squash_commit_message: `${read.title} (!${pr.number})`,
         should_remove_source_branch: 'true',
       });
-      await merging.catch((error: unknown) => refuseWithStatus(pr, error));
+      await merging.catch((error: unknown) => refuseWithReason(pr, error));
     },
     // The branch stays, so the merge request can be reopened.
     async close(pr) {
@@ -334,14 +334,18 @@ async function readMergeRequest(pr: PrRef, query: string): Promise<unknown> {
 }
 
 // GitLab refuses a merge with "405 Method Not Allowed" and nothing else: what is missing is in the status of the
-// merge request ("discussions not resolved").
-async function refuseWithStatus(pr: PrRef, error: unknown): Promise<never> {
-  const read = await projectApi(pr, pathOf(pr)).catch(() => null);
-  const status = read === null ? undefined : MergeStatus.safeParse(JSON.parse(read)).data?.detailed_merge_status;
-  if (!(error instanceof Error) || !status || status === 'mergeable') {
+// merge request ("discussions not resolved"). And with the 401 of a login that expired when the account may not merge:
+// the login still reads the merge request then.
+async function refuseWithReason(pr: PrRef, error: unknown): Promise<never> {
+  const loggedOut = error instanceof HostNotReady;
+  if (!loggedOut && !(error instanceof Error && error.message.includes('(HTTP 405)'))) {
     throw error;
   }
-  throw new Error(`${status.replaceAll('_', ' ')}: ${error.message}`);
+  const read = MergeStatus.parse(JSON.parse(await projectApi(pr, pathOf(pr))));
+  if (loggedOut) {
+    throw new Error(`the account of glab may not merge into ${pr.repo}`);
+  }
+  throw new Error(`${read.detailed_merge_status.replaceAll('_', ' ')}: ${error.message}`);
 }
 
 function pathOf(pr: PrRef): string {

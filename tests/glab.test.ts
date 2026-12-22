@@ -5,7 +5,7 @@ import { DEMO_PRS, demoPrsFile } from '../scripts/demo/prs';
 import type { PrChecks } from '../src/core/types';
 import { glabKnows } from '../src/gitlab/cli';
 import { glabHost } from '../src/gitlab/glab';
-import { fakeGh, OPEN_PR, tempDir, type FakeGh } from './helpers';
+import { fakeGh, linkScript, OPEN_PR, tempDir, type FakeGh } from './helpers';
 
 const PR = {
   url: 'https://git.acme.dev/acme/web/storm/-/merge_requests/7',
@@ -216,6 +216,15 @@ describe('glab', () => {
     ]);
   });
 
+  test('tells an account that may not merge from a login that expired: GitLab says 401 of both', async () => {
+    const dir = tempDir();
+    linkScript(join(dir, 'glab'), MAY_NOT_MERGE);
+    process.env.STRIPBAY_GLAB = join(dir, 'glab');
+    expect(glabHost().merge(PR, OPEN_PR)).rejects.toThrow('the account of glab may not merge into acme/web/storm');
+    fakeGlab('glab: 401 Unauthorized (HTTP 401)', 1);
+    expect(glabHost().merge(PR, OPEN_PR)).rejects.toThrow('is not logged in to git.acme.dev');
+  });
+
   test('closes, answers in a discussion and resolves it', async () => {
     const glab = fakeGlab('{}');
     await glabHost().close(PR);
@@ -253,6 +262,8 @@ describe('glab', () => {
     expect(glabHost().view(PR)).rejects.toThrow('GitLab has no merge request acme/web/storm!7');
     fakeGlab('glab: 401 Unauthorized (HTTP 401)', 1);
     expect(glabHost().view(PR)).rejects.toThrow('is not logged in to git.acme.dev (glab auth login --hostname');
+    fakeGlab('Invalid token', 1);
+    expect(glabHost().view(PR)).rejects.toThrow('is not logged in to git.acme.dev (glab auth login --hostname');
     process.env.STRIPBAY_GLAB = join(tempDir(), 'missing-glab');
     expect(glabHost().view(PR)).rejects.toThrow('not installed (brew install glab, then glab auth login)');
   });
@@ -273,7 +284,7 @@ describe('glab', () => {
       const [answered] = (await glabHost().view(pr)).threads;
       expect(answered).toMatchObject({ resolved: true });
       expect(answered?.comments.at(-1)?.body).toBe('Done.');
-      expect(glabHost().merge(pr, draft)).rejects.toThrow('405 Method Not Allowed');
+      expect(glabHost().merge(pr, draft)).rejects.toThrow('draft status: 405 Method Not Allowed');
       await glabHost().close(pr);
       expect((await glabHost().view(pr)).state).toBe('closed');
     } finally {
@@ -292,3 +303,10 @@ describe('glab', () => {
     expect(await glabKnows('git.acme.dev')).toBe(false);
   });
 });
+
+const MAY_NOT_MERGE = `#!/bin/sh
+case "$*" in
+  *"/merge --method PUT"*) echo "glab: 401 Unauthorized (HTTP 401)" >&2; exit 1 ;;
+  *) echo '{"detailed_merge_status":"mergeable"}' ;;
+esac
+`;

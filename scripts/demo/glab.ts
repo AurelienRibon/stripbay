@@ -140,6 +140,7 @@ function view(pr: PrSnapshot) {
 }
 
 function mergeStatus(pr: PrSnapshot): string {
+  if (pr.state === 'draft') return 'DRAFT_STATUS';
   if (pr.mergeable !== 'mergeable') return pr.mergeable === 'conflicting' ? 'CONFLICT' : 'CHECKING';
   if (pr.review === 'changes_requested') return 'REQUESTED_CHANGES';
   return pr.review === 'review_required' ? 'NOT_APPROVED' : 'MERGEABLE';

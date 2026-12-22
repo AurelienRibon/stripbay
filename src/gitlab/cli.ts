@@ -46,7 +46,7 @@ export async function graphql(host: string, query: string, variables: Record<str
 // ------------------------------------------------------------------------------
 
 const NOT_INSTALLED = 'The GitLab CLI (glab) is not installed (brew install glab, then glab auth login)';
-const LOGGED_OUT = /Unauthenticated|\(HTTP 401\)/;
+const LOGGED_OUT = /Unauthenticated|Invalid token|\(HTTP 401\)/; // no login, then an expired one in GraphQL and in REST
 
 // glab answers for every host with the token of these, when they are set.
 const WITHOUT_TOKENS = { GITLAB_TOKEN: undefined, GITLAB_ACCESS_TOKEN: undefined, OAUTH_TOKEN: undefined };

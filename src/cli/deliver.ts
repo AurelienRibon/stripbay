@@ -6,8 +6,8 @@ import { pushBranch, readWorkBranch, uncommittedPaths, type WorkBranch } from '.
 import { mainCheckout } from '../git/tidy';
 
 // What `stripbay done` does with the work before it hands the ticket over. With origin on GitHub, or on a GitLab glab
-// is logged in to, the branch the agent stands on is pushed, and gets its pull request. Anywhere else, Stripbay merges it on this machine once the
-// owner approves (core/local-merges.ts).
+// is logged in to, the branch the agent stands on is pushed, and gets its pull request. Anywhere else, Stripbay merges
+// it on this machine once the owner approves (core/local-merges.ts).
 
 // What became of the work: the pull request to link to the ticket, the branch to merge here, or why there is none.
 export interface Delivery {
@@ -52,11 +52,10 @@ export async function deliver(
     return { url, local: null, said: `PR #${numberOf(url)} opened: ${url}` };
   }
   const pr = parsePrUrl(existing ?? '');
-  if (!pr)
-    throw new StripbayError(
-      'failed',
-      `${FORGE_NAMES[remote.forge]} gave no pull request URL for ${branch.name}: ${existing}`,
-    );
+  if (!pr) {
+    const forge = FORGE_NAMES[remote.forge];
+    throw new StripbayError('failed', `${forge} gave no pull request URL for ${branch.name}: ${existing}`);
+  }
   if (message) await host.edit(pr, message);
   return {
     url: pr.url,
