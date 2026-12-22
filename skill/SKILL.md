@@ -9,6 +9,8 @@ argument-hint: '[ticket id, app, or what to add]'
 Ticket ids look like `STORM-12`. `[app]` can be omitted inside the app's repo, `stripbay apps` lists them. The user
 reads tickets in a web UI, you never need it.
 
+A ticket is any task for a Claude session, not only code: research, an audit, a customer support case, a text to write.
+
 ## Adding tickets
 
 `stripbay add [app] "<title>" [-t bug|feature|idea|chore] [-p urgent|high|normal|low] [--body "<md>" | --body-file <path|->] [--tag <t>]...`
@@ -45,7 +47,8 @@ the claim of step 1 all the same, it prints nothing and listens.
    checkout (other sessions share it) unless the ticket asks for it:
    `git worktree add <repo>/.claude/worktrees/<name> -b <branch> <default-branch>`, the branch named after the
    ticket id then a few English words, whatever its language (`storm-12-chart-flicker-on-phones`). Run `stripbay`
-   from inside it: each call records your branch and session on the ticket.
+   from inside it: each call records your branch and session on the ticket. A ticket that changes no file of the app
+   needs no worktree: its result is what you attach and write on the ticket.
 4. Journal the major steps as they happen:
    `stripbay log <id> progress|problem|solution|decision "<title>" [--body "<md>"] [--attach <file>::<caption>]`
 5. Finish with `stripbay done <id> "<one-line result>" --body "<md>" [--attach ...] --pr "<title>\n\n<description>"`,

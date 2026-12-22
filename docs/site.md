@@ -37,7 +37,7 @@ The look comes from the mark, three strips. Each stop takes one in a color of th
 at the top of `site.css` (`--plate`): green for the work, amber where an agent waits for its owner, purple for the
 review, blue for the projects. Its capture lies on a strip of that color, offset down to the left, and its station in
 the rail takes it. The hero shows the three strips as tickets, and the end of the page brings them together into the
-mark. The step of a stop (`06 / 08`) is written by hand: a new stop numbers them again.
+mark. The step of a stop (`06 / 09`) is written by hand: a new stop numbers them again.
 
 The page is complete as it loads, and stays still with reduced motion. Otherwise `site.js` marks its details
 `waiting` until they come into view (`seen`), and they move then: the strip under a capture slides out from under it
