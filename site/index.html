@@ -48,15 +48,6 @@
         <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
         <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
       </symbol>
-      <symbol id="file-chart-column" viewBox="0 0 24 24">
-        <path
-          d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-        />
-        <path d="M14 2v5a1 1 0 0 0 1 1h5" />
-        <path d="M8 18v-1" />
-        <path d="M12 18v-6" />
-        <path d="M16 18v-3" />
-      </symbol>
       <symbol id="rocket" viewBox="0 0 24 24">
         <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
         <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
@@ -82,6 +73,15 @@
         <path
           d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"
         />
+      </symbol>
+      <symbol id="file-chart-column" viewBox="0 0 24 24">
+        <path
+          d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+        />
+        <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+        <path d="M8 18v-1" />
+        <path d="M12 18v-6" />
+        <path d="M16 18v-3" />
       </symbol>
       <symbol id="shield-alert" viewBox="0 0 24 24">
         <path
@@ -144,10 +144,6 @@
             <svg class="icon" aria-hidden="true"><use href="#layers" /></svg>
             <span>All your projects</span>
           </a>
-          <a href="#no-code">
-            <svg class="icon" aria-hidden="true"><use href="#file-chart-column" /></svg>
-            <span>Not only code</span>
-          </a>
           <a href="#launch">
             <svg class="icon" aria-hidden="true"><use href="#rocket" /></svg>
             <span>From launch to merge</span>
@@ -159,6 +155,10 @@
           <a href="#journal">
             <svg class="icon" aria-hidden="true"><use href="#scroll-text" /></svg>
             <span>The journal</span>
+          </a>
+          <a href="#no-code">
+            <svg class="icon" aria-hidden="true"><use href="#file-chart-column" /></svg>
+            <span>Not only code</span>
           </a>
           <a href="#requests">
             <svg class="icon" aria-hidden="true"><use href="#shield-alert" /></svg>
@@ -329,34 +329,10 @@
         </div>
       </section>
 
-      <section id="no-code" class="stop">
-        <div class="say">
-          <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#file-chart-column" /></svg>02 / 09</span
-          >
-          <h2>Not only code</h2>
-          <p>
-            A ticket can be <strong>any task you give Claude</strong>: a question to investigate, a reply to a customer,
-            an audit, a price comparison.
-          </p>
-          <p>The agent attaches its <strong>report</strong> to the ticket, or writes its answer there.</p>
-          <p>There is nothing to merge. <strong>Approve</strong> closes the ticket.</p>
-        </div>
-        <div class="frame">
-          <img
-            src="images/no-code.png"
-            width="1048"
-            height="838"
-            loading="lazy"
-            alt="A ticket ready for review with no code: people who cancel in their first week. The summary gives the reasons in numbers and what to change first, with a chart and a report attached, and the Approve button."
-          />
-        </div>
-      </section>
-
       <section id="launch" class="stop">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#rocket" /></svg>03 / 09</span
+            ><svg class="icon"><use href="#rocket" /></svg>02 / 09</span
           >
           <h2>From launch to merge</h2>
           <p>Type a task in the list of an app, pick an agent and click <strong>Start</strong>.</p>
@@ -384,7 +360,7 @@
       <section id="rewrite" class="stop">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#wand-sparkles" /></svg>04 / 09</span
+            ><svg class="icon"><use href="#wand-sparkles" /></svg>03 / 09</span
           >
           <h2>Claude rewrites your ticket</h2>
           <p>
@@ -415,7 +391,7 @@
       <section id="journal" class="stop">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#scroll-text" /></svg>05 / 09</span
+            ><svg class="icon"><use href="#scroll-text" /></svg>04 / 09</span
           >
           <h2>A journal on each ticket</h2>
           <p>
@@ -431,6 +407,30 @@
             height="1392"
             loading="lazy"
             alt="The timeline of a ticket of Stripbay itself: what the agent measured, in a table, the decision it took, a bug it fixed on its way and a problem it ran into, each in a few lines."
+          />
+        </div>
+      </section>
+
+      <section id="no-code" class="stop">
+        <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#file-chart-column" /></svg>05 / 09</span
+          >
+          <h2>Not only code</h2>
+          <p>
+            A ticket can be <strong>any task you give Claude</strong>: a question to investigate, a reply to a customer,
+            an audit, a price comparison.
+          </p>
+          <p>The agent attaches its <strong>report</strong> to the ticket, or writes its answer there.</p>
+          <p>There is nothing to merge. <strong>Approve</strong> closes the ticket.</p>
+        </div>
+        <div class="frame">
+          <img
+            src="images/no-code.png"
+            width="1048"
+            height="838"
+            loading="lazy"
+            alt="A ticket ready for review with no code: people who cancel in their first week. The summary gives the reasons in numbers and what to change first, with a chart and a report attached, and the Approve button."
           />
         </div>
       </section>
