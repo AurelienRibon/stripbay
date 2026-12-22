@@ -332,10 +332,10 @@ function glowing({ texture }: Picture, intensity: number): Material {
 function paper({ texture }: Picture): Material {
   return new MeshStandardMaterial({
     map: texture,
-    color: 0xb0b0b0,
+    color: 0xa8a8a8,
     roughness: 0.6,
     emissive: 0xffffff,
     emissiveMap: texture,
-    emissiveIntensity: 0.6,
+    emissiveIntensity: 0.64,
   });
 }

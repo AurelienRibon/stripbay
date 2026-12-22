@@ -72,7 +72,7 @@ export const main: LaunchFilmOf = async (url, home) => {
 };
 
 async function tour(desk: Desk, players: Players): Promise<void> {
-  await pass(desk.studio, 500);
+  await pass(desk.studio, 300);
   await dictate(desk);
   const id = await startAgent(desk, players.stage);
   const agent = await intoDoing(desk, players, id);
@@ -91,7 +91,7 @@ async function dictate(desk: Desk): Promise<void> {
   await turnCaption(desk, 'I <b>dictate</b> the next one');
   await click(studio, MICROPHONE);
   await glide(studio, await besideTheName(studio));
-  await desk.speak(SAID);
+  await desk.speak(SAID, 165);
   await click(studio, MICROPHONE);
   await pass(studio, WRITTEN_DOWN_MS + 300);
 }
@@ -118,16 +118,16 @@ async function intoDoing(desk: Desk, { stage, home }: Players, id: string): Prom
   await desk.zoomOn(await workToDo(studio), { wait: false });
   await desk.caption('It gets a <b>clear title</b>');
   await glide(studio, OFF_THE_DESK);
-  await pass(studio, 600);
+  await pass(studio, 300);
   stage.release('rewrite');
   await waitFor(studio, { css: rowIn('todo', id), text: TITLE });
-  await pass(studio, 1300);
+  await pass(studio, 1000);
   await desk.caption('An <b>agent</b> takes it');
   stage.release('launch');
   await waitFor(studio, rowIn('doing', id));
   stage.nameSession(id);
   const agent = agentOn(home, id, Date.now() - (await timeInApp(desk)));
-  await pass(studio, 1200);
+  await pass(studio, 900);
   return agent;
 }
 
@@ -136,16 +136,18 @@ async function openTicket(desk: Desk, id: string): Promise<void> {
   const { studio } = desk;
   await click(studio, rowIn('doing', id));
   await desk.caption('<b>Opus 5.6</b> works on it');
+  await desk.zoomOut({ ms: 700, wait: false });
   await waitFor(studio, '.timeline .divider');
   await glide(studio, await besideColumn(studio));
-  await pass(studio, 300);
+  await pass(studio, 400);
   await desk.zoomOn('.side .session .who', { wait: false });
-  await scroll(studio, await distanceToEnd(desk), 900);
+  await scrollToEnd(desk, 900);
   await pass(studio, 1100);
 }
 
 async function work(desk: Desk, stage: Stage, id: string): Promise<void> {
   const { studio } = desk;
+  await scrollToEnd(desk, 300);
   await desk.zoomOn(await endOfColumn(studio), { wait: false });
   await turnCaption(desk, 'It writes down <b>what it finds</b>');
   await log(studio, stage, id, FOUND);
@@ -167,7 +169,7 @@ async function question(desk: Desk, agent: TicketAgent): Promise<void> {
   await desk.caption('I answer, it <b>goes on</b>');
   await glide(studio, await besideColumn(studio));
   agent.takeBack();
-  await pass(studio, 1300);
+  await pass(studio, 1000);
 }
 
 async function handOver(desk: Desk, players: Players, agent: TicketAgent, id: string): Promise<void> {
@@ -199,7 +201,7 @@ async function approve(desk: Desk, stage: Stage, id: string): Promise<void> {
   await stage.passChecks(id);
   await waitForGone(studio, rowIn('merging', id));
   await waitFor(studio, rowIn('closed', id));
-  await pass(studio, 1200);
+  await pass(studio, 900);
   await desk.zoomOut();
 }
 
@@ -243,9 +245,15 @@ async function endOfColumn(studio: Studio): Promise<Rect> {
   return { x, y: FOOT - height, width, height };
 }
 
+// The page follows its end from there. It may have grown on the way: then a little more.
+async function scrollToEnd(desk: Desk, ms: number): Promise<void> {
+  for (let left = await distanceToEnd(desk); left > 1; left = await distanceToEnd(desk)) {
+    await scroll(desk.studio, Math.ceil(left) + 20, ms); // past the end: the wheel stops there
+  }
+}
+
 async function distanceToEnd(desk: Desk): Promise<number> {
-  const left = await desk.inApp('document.documentElement.scrollHeight - innerHeight - scrollY');
-  return Math.ceil(z.number().parse(left)) + 20; // past the end: the wheel stops there
+  return z.number().parse(await desk.inApp('document.documentElement.scrollHeight - innerHeight - scrollY'));
 }
 
 async function timeInApp(desk: Desk): Promise<number> {

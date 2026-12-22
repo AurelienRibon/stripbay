@@ -19,8 +19,8 @@ export type CameraMan = (t: number) => View;
 const FILLED_FOV = 32; // as the screen of the laptop fills the picture
 
 export function openingCamera(firstPane: Vector3, laptop: Laptop): CameraMan {
-  const near = path([0, 0.5, -0.16, 1.02], [0.9, 0.36, -0.1, 1.22], [1.7, 0.1, -0.62, 3.9], [BURST, 1.9, -1.3, 17.5]);
-  const nearTarget = path([0, 0.08, 0.03, 0], [0.9, 0.0, 0.0, 0], [1.7, -0.72, -0.48, 0], [BURST, 1.9, -1.2, 0]);
+  const near = path([0, 0.5, -0.16, 1.02], [0.9, 0.36, -0.1, 1.22], [1.7, 0.1, -0.62, 3.9], [BURST, 1.9, -1.5, 18.6]);
+  const nearTarget = path([0, 0.08, 0.03, 0], [0.9, 0.0, 0.0, 0], [1.7, -0.72, -0.48, 0], [BURST, 1.9, -2, 0]);
   // Around the laptop: once all the way round while the storm grows, and slowly as time stops.
   const angle = curve(
     [BURST - 0.6, 0],
@@ -33,13 +33,13 @@ export function openingCamera(firstPane: Vector3, laptop: Laptop): CameraMan {
     [DIVE + 0.6, 6.5],
   );
   const radius = curve(
-    [BURST - 0.6, 14],
+    [BURST - 0.6, 15.5],
     [STORM, 9.8],
     [5.6, 6.2],
     [FREEZE, 7.4],
     [WAVE + 0.6, 8.2],
-    [WALL + 0.9, 11.6],
-    [POUR, 10.8],
+    [WALL + 0.9, 11.2],
+    [POUR, 10.6],
     [DIVE + 0.6, 6.6],
   );
   const height = curve(
@@ -53,14 +53,14 @@ export function openingCamera(firstPane: Vector3, laptop: Laptop): CameraMan {
     [DIVE + 0.6, 3],
   );
   const targetHeight = curve(
-    [BURST - 0.6, 4],
-    [STORM, 3],
-    [5.6, 2.5],
-    [FREEZE, 2.1],
-    [WAVE + 0.6, 2.2],
-    [WALL + 0.9, 3.75],
-    [POUR, 3.6],
-    [DIVE + 0.6, 1.7],
+    [BURST - 0.6, 3.3],
+    [STORM, 2.6],
+    [5.6, 2.4],
+    [FREEZE, 1.8],
+    [WAVE + 0.6, 1.75],
+    [WALL + 0.9, 2.85],
+    [POUR, 2.85],
+    [DIVE + 0.6, 1.5],
   );
   const roll = curve(
     [0, 0.09],

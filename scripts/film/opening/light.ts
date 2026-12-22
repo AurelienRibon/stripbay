@@ -36,7 +36,7 @@ const DAY_GROUND = new Color('#05444d');
 const SOFT = 1.5; // how wide the lamp is: soft shadows
 
 const day = curve([WAVE, 0], [WAVE + 0.5, 0.7], [WALL + 0.8, 1]);
-const flash = curve([WAVE - 0.15, 0], [WAVE + 0.05, 1], [WAVE + 0.45, 0.45], [WAVE + 1.4, 0]);
+const flash = curve([WAVE - 0.15, 0], [WAVE + 0.05, 1], [WAVE + 0.4, 0.35], [WAVE + 0.9, 0]);
 
 export function lightUp(scene: Scene, renderer: WebGLRenderer, laptop: Laptop): Lights {
   RectAreaLightUniformsLib.init();

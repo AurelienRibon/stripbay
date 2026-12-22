@@ -195,7 +195,7 @@ async function deskFile(file: string): Promise<{ type: string; content: Uint8Arr
     const { outputs } = await Bun.build({ entrypoints: [OPENING], target: 'browser' });
     const script = outputs[0];
     if (!script) throw new Error('The opening was not built');
-    return { type: 'text/javascript', content: await script.bytes() };
+    return { type: 'text/javascript', content: new Uint8Array(await script.arrayBuffer()) };
   }
   const path = file.startsWith('fonts/') ? join(ROOT, 'site', file) : join(DESK_FILES, file);
   return { type: Bun.file(path).type, content: readFileSync(path) };

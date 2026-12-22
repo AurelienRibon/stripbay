@@ -1,6 +1,6 @@
 import { AdditiveBlending, Mesh, MeshBasicMaterial, PlaneGeometry, type Scene } from 'three';
 import { progress } from './curves';
-import { APP_AT } from './screen';
+import { appDownTo } from './screen';
 import type { Landing } from './flock';
 import { PICTURE, type Laptop } from './laptop';
 import type { Slot } from './types';
@@ -20,7 +20,7 @@ export function coverRows(
   const covers = rows.map((row) => {
     const cover = plate(laptop, row, 0.0015, new MeshBasicMaterial({ color: PAPER, fog: false }));
     const landing = landings.find(({ slot }) => slot.x === row.x && slot.y === row.y);
-    return { cover, until: landing?.at ?? 0 };
+    return { cover, foot: 1 - row.y - row.height, until: landing?.at ?? 0 };
   });
   const lit = landings.map(({ at, slot }) => {
     const material = new MeshBasicMaterial({
@@ -34,7 +34,7 @@ export function coverRows(
   scene.add(...covers.map(({ cover }) => cover), ...lit.map(({ light }) => light));
   return {
     update(t) {
-      for (const { cover, until } of covers) cover.visible = t > APP_AT + 0.1 && t < until;
+      for (const { cover, foot, until } of covers) cover.visible = appDownTo(t) < foot && t < until;
       for (const { at, light, material } of lit) {
         material.opacity = t < at ? 0 : 0.7 * (1 - progress(t, at, LIT_S));
         light.visible = material.opacity > 0;

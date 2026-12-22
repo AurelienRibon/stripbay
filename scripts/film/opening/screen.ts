@@ -1,5 +1,5 @@
 import { CanvasTexture, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Texture } from 'three';
-import { WAVE } from './beats';
+import { LANDED, WAVE } from './beats';
 import { curve, easeInOut, easeOut, progress, randomOf } from './curves';
 
 // What the screen of the laptop shows: terminals, then the mark of Stripbay, then the app.
@@ -11,8 +11,18 @@ export interface Screen {
 }
 
 const MARK_AT = WAVE - 0.12;
-export const APP_AT = WAVE + 1.25;
-const brightness = curve([0, 0.75], [WAVE - 0.3, 0.75], [WAVE + 0.05, 2], [WAVE + 0.6, 1.05], [WAVE + 1.2, 0.97]);
+const APP_AT = WAVE + 1.25;
+const brightness = curve(
+  [0, 0.75],
+  [WAVE - 0.3, 0.75],
+  [WAVE + 0.05, 2],
+  [WAVE + 0.6, 1.05],
+  [WAVE + 1.2, 0.96],
+  [LANDED - 0.6, 1],
+);
+
+// The app comes down over the mark: how far, from the foot of the screen (0) to its top.
+export const appDownTo = (t: number) => 1.02 - 1.06 * easeInOut(progress(t, APP_AT, 0.7));
 
 const VERTEX = `varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const FRAGMENT = `uniform sampler2D storm; uniform sampler2D mark; uniform sampler2D app;
@@ -21,7 +31,7 @@ const FRAGMENT = `uniform sampler2D storm; uniform sampler2D mark; uniform sampl
     vec3 color = texture2D(storm, vec2(at.x, fract(at.y * 0.5 - scrolled))).rgb;
     float out_ = length((at - 0.5) * vec2(1.78, 1.0));
     color = mix(color, texture2D(mark, at).rgb, smoothstep(marked, marked - 0.03, out_));
-    color = mix(color, texture2D(app, at).rgb, smoothstep(opened - 0.02, opened, at.y) * step(-0.5, opened));
+    color = mix(color, texture2D(app, at, -0.8).rgb, smoothstep(opened - 0.02, opened, at.y) * step(-0.5, opened));
     gl_FragColor = vec4(color * gain, 1.0);
   }`;
 
@@ -44,7 +54,7 @@ export function buildScreen(app: Texture): Screen {
     update(t) {
       uniforms.scrolled.value = (t * 0.35) % 1;
       uniforms.marked.value = 1.1 * easeOut(progress(t, MARK_AT, 0.4));
-      uniforms.opened.value = 1.02 - 1.06 * easeInOut(progress(t, APP_AT, 0.7));
+      uniforms.opened.value = appDownTo(t);
       uniforms.gain.value = brightness(t);
     },
   };
