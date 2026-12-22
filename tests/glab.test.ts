@@ -92,6 +92,15 @@ describe('glab', () => {
     expect(await glabHost().view(PR)).toMatchObject(expected);
   });
 
+  test('has GitLab check for conflicts again after a push, which it does not do by itself', async () => {
+    const glab = fakeGlab(reply({ conflicts: false, detailedMergeStatus: 'CONFLICT' }));
+    expect((await glabHost().view(PR)).mergeable).toBe('unknown');
+    expect(glab.calls()[1]).toBe(`api --hostname git.acme.dev ${PROJECT}/merge_requests/7 --method GET`);
+    const merged = fakeGlab(reply({ state: 'merged', detailedMergeStatus: 'UNCHECKED' }));
+    await glabHost().view(PR);
+    expect(merged.calls()).toHaveLength(1);
+  });
+
   test.each<[PrChecks, string]>([
     ['passing', 'SUCCESS'],
     ['passing', 'SKIPPED'],

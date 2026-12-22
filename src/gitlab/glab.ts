@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parsePrUrl, type PrRef } from '../core/pr-rules';
+import { isUnmerged, parsePrUrl, type PrRef } from '../core/pr-rules';
 import type { PrHost } from '../core/pr-sync';
 import type { PrSnapshot } from '../core/prs';
 import type {
@@ -75,8 +75,14 @@ export function glabHost(): PrHost {
     async edit(pr, message) {
       await projectApi(pr, pathOf(pr), 'PUT', { title: message.title, description: message.body });
     },
+    // After a push, GitLab checks for conflicts again only once the merge request is read through its REST API: it is,
+    // for the next read to say.
     async view(pr) {
-      return toSnapshot(pr, View.parse(await readMergeRequest(pr, VIEW_QUERY)));
+      const snapshot = toSnapshot(pr, View.parse(await readMergeRequest(pr, VIEW_QUERY)));
+      if (snapshot.mergeable === 'unknown' && isUnmerged(snapshot)) {
+        await projectApi(pr, pathOf(pr)).catch(() => null);
+      }
+      return snapshot;
     },
     async brief(pr) {
       return toBrief(pr, BriefView.parse(await readMergeRequest(pr, BRIEF_QUERY)));
@@ -185,7 +191,7 @@ const Read = z.object({
 const PASSED = new Set(['SUCCESS', 'SKIPPED']);
 const FAILED = new Set(['FAILED', 'CANCELED']);
 // GitLab has not said yet whether it conflicts.
-const CHECKING = new Set(['UNCHECKED', 'CHECKING', 'PREPARING', 'APPROVALS_SYNCING']);
+const CHECKING = new Set(['UNCHECKED', 'CHECKING', 'PREPARING', 'APPROVALS_SYNCING', 'CONFLICT']);
 // GitLab tells a review in the words of its system notes, which it never translates. Its comments are notes too.
 const VERDICTS: Record<string, PrVerdict> = {
   'approved this merge request': 'approved',
@@ -258,8 +264,9 @@ function reviewOf(view: z.infer<typeof Standing>): PrReview {
   return view.approvedBy?.nodes.length ? 'approved' : 'none';
 }
 
+// A conflict that `conflicts` denies is that of the commit before: GitLab has not checked the new one.
 function mergeableOf(view: z.infer<typeof Standing>): PrMergeable {
-  if (view.conflicts || view.detailedMergeStatus === 'CONFLICT') {
+  if (view.conflicts) {
     return 'conflicting';
   }
   return CHECKING.has(view.detailedMergeStatus ?? 'UNCHECKED') ? 'unknown' : 'mergeable';
