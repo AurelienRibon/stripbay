@@ -22,16 +22,6 @@ export const NEW_PR: PrSnapshot = {
 export const DEMO_PRS: Record<string, PrSnapshot> = {
   'https://github.com/storm-app/storm/pull/214': { ...NEW_PR, title: 'Keep the mood chart points between tabs' },
   'https://github.com/storm-app/storm/pull/209': { ...NEW_PR, title: 'Expo SDK 54', state: 'merged' },
-  'https://github.com/storm-app/storm/pull/216': {
-    ...NEW_PR,
-    title: 'Search the journal by word, mood and tag',
-    review: 'approved',
-  },
-  'https://github.com/storm-app/storm/pull/217': {
-    ...NEW_PR,
-    title: 'Give the mood colors a dark value',
-    checks: 'pending',
-  },
   'https://github.com/storm-app/storm/pull/218': {
     ...NEW_PR,
     title: 'Lock the journal behind Face ID',

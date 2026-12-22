@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  A free, open-source Mac app. Each Claude session is <b>a ticket</b>, and only <b>the important bits</b> are
-  fighting for your attention.
+  A free, open-source Mac app. Each Claude session is <b>a ticket</b>, whether it writes code or audits your costs.
+  Only <b>the important bits</b> reach you.
 </p>
 
 <p align="center">
@@ -33,7 +33,8 @@
 
 1. **Download** the [latest release](https://github.com/AurelienRibon/stripbay/releases/latest).
 2. **Install it**: open the disk image and drag Stripbay to Applications.
-3. **Create an app** for your project. That's it: type a ticket and click Start, or ask Claude to add tickets for you.
+3. **Create an app** for your project, and give it a folder. It can hold code, or only documents. That's it: type a
+   ticket and click Start, or ask Claude to add tickets for you.
 
 It needs macOS 13.3 or later on Apple Silicon, with [Claude Code](https://claude.com/product/claude-code) and the
 [GitHub CLI](https://cli.github.com). Stripbay checks them when it opens, and gives the command for anything missing.
@@ -52,7 +53,7 @@ Two things stay yours: approving the work, and allowing a command that auto mode
 
 ## What it does on your Mac
 
-Stripbay runs agents on your code. The tables list what it touches.
+Stripbay runs agents in the folders you give it. The tables list what it touches.
 
 | Where                       | What                                                                  |
 | --------------------------- | --------------------------------------------------------------------- |

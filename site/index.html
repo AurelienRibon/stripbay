@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Stripbay: keep dozens of tasks going with Claude agents</title>
+    <title>Stripbay: a Mac app to manage your Claude Code sessions</title>
     <meta
       name="description"
-      content="Stripbay is a free, open source Mac app. Each task is a ticket. The ticket shows what its agent did, what it produced and what it needs from you."
+      content="A free, open-source Mac app to keep dozens of tasks going with Claude Code: code, research, customer support, reports. Each task is a ticket you review."
     />
     <link rel="canonical" href="https://aurelienribon.github.io/stripbay/" />
     <meta property="og:type" content="website" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="Stripbay" />
     <meta
       property="og:description"
-      content="Keep dozens of tasks going with Claude agents. A free, open-source Mac app."
+      content="Keep dozens of tasks going with Claude agents: code, research, customer support, reports. A free, open-source Mac app."
     />
     <meta property="og:image" content="https://aurelienribon.github.io/stripbay/images/card.png" />
     <meta property="og:image:width" content="1200" />
@@ -30,6 +30,23 @@
       crossorigin
     />
     <link rel="stylesheet" href="site.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Stripbay",
+        "url": "https://aurelienribon.github.io/stripbay/",
+        "description": "A free, open-source Mac app to keep dozens of tasks going with Claude Code: code, research, customer support, reports. Each task is a ticket you review.",
+        "image": "https://aurelienribon.github.io/stripbay/images/card.png",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "macOS 13.3 or later, Apple Silicon",
+        "downloadUrl": "https://github.com/AurelienRibon/stripbay/releases/latest",
+        "sameAs": "https://github.com/AurelienRibon/stripbay",
+        "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "Aurelien Ribon", "url": "https://github.com/AurelienRibon" }
+      }
+    </script>
   </head>
   <body>
     <!-- The icons of the rail: Lucide (lucide.dev, ISC), the set of the app. -->
@@ -73,6 +90,15 @@
         <path
           d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"
         />
+      </symbol>
+      <symbol id="file-chart-column" viewBox="0 0 24 24">
+        <path
+          d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+        />
+        <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+        <path d="M8 18v-1" />
+        <path d="M12 18v-6" />
+        <path d="M16 18v-3" />
       </symbol>
       <symbol id="shield-alert" viewBox="0 0 24 24">
         <path
@@ -147,6 +173,10 @@
             <svg class="icon" aria-hidden="true"><use href="#scroll-text" /></svg>
             <span>The journal</span>
           </a>
+          <a href="#no-code">
+            <svg class="icon" aria-hidden="true"><use href="#file-chart-column" /></svg>
+            <span>Not only code</span>
+          </a>
           <a href="#requests">
             <svg class="icon" aria-hidden="true"><use href="#shield-alert" /></svg>
             <span>Risky commands</span>
@@ -203,8 +233,8 @@
             agents.
           </h1>
           <p class="lede">
-            A free, open-source Mac app. Each Claude session is <strong>a ticket</strong>, and only
-            <strong>the important bits</strong> are fighting for your attention.
+            A free, open-source Mac app. Each Claude session is <strong>a ticket</strong>, whether it writes code or
+            audits your costs. Only <strong>the important bits</strong> reach you.
           </p>
           <p class="actions">
             <a class="button primary" href="https://github.com/AurelienRibon/stripbay/releases/latest"
@@ -291,7 +321,7 @@
       <section id="projects" class="stop">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#layers" /></svg>01 / 08</span
+            ><svg class="icon"><use href="#layers" /></svg>01 / 09</span
           >
           <h2>All your projects in one window</h2>
           <p>Each project is an <strong>app</strong> with its own list of tickets. The sidebar lists all your apps.</p>
@@ -318,7 +348,7 @@
       <section id="launch" class="stop">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#rocket" /></svg>02 / 08</span
+            ><svg class="icon"><use href="#rocket" /></svg>02 / 09</span
           >
           <h2>From launch to merge</h2>
           <p>Type a task in the list of an app, pick an agent and click <strong>Start</strong>.</p>
@@ -346,7 +376,7 @@
       <section id="rewrite" class="stop">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#wand-sparkles" /></svg>03 / 08</span
+            ><svg class="icon"><use href="#wand-sparkles" /></svg>03 / 09</span
           >
           <h2>Claude rewrites your ticket</h2>
           <p>
@@ -377,7 +407,7 @@
       <section id="journal" class="stop">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#scroll-text" /></svg>04 / 08</span
+            ><svg class="icon"><use href="#scroll-text" /></svg>04 / 09</span
           >
           <h2>A journal on each ticket</h2>
           <p>
@@ -397,10 +427,34 @@
         </div>
       </section>
 
+      <section id="no-code" class="stop">
+        <div class="say">
+          <span class="step" aria-hidden="true"
+            ><svg class="icon"><use href="#file-chart-column" /></svg>05 / 09</span
+          >
+          <h2>Not only code</h2>
+          <p>
+            A ticket can be <strong>any task you give Claude</strong>: a question to investigate, a reply to a customer,
+            an audit, a price comparison.
+          </p>
+          <p>The agent attaches its <strong>report</strong> to the ticket, or writes its answer there.</p>
+          <p>There is nothing to merge. <strong>Approve</strong> closes the ticket.</p>
+        </div>
+        <div class="frame">
+          <img
+            src="images/no-code.png"
+            width="1048"
+            height="838"
+            loading="lazy"
+            alt="A ticket ready for review with no code: people who cancel in their first week. The summary gives the reasons in numbers and what to change first, with a chart and a report attached, and the Approve button."
+          />
+        </div>
+      </section>
+
       <section id="requests" class="stop">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#shield-alert" /></svg>05 / 08</span
+            ><svg class="icon"><use href="#shield-alert" /></svg>06 / 09</span
           >
           <h2>Allow or refuse risky commands</h2>
           <p>
@@ -427,7 +481,7 @@
       <section id="questions" class="stop">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#message-circle-question-mark" /></svg>06 / 08</span
+            ><svg class="icon"><use href="#message-circle-question-mark" /></svg>07 / 09</span
           >
           <h2>Answer an agent's question</h2>
           <p>
@@ -454,7 +508,7 @@
       <section id="review" class="stop">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#git-merge" /></svg>07 / 08</span
+            ><svg class="icon"><use href="#git-merge" /></svg>08 / 09</span
           >
           <h2>Review and merge</h2>
           <p>
@@ -484,7 +538,7 @@
       <section id="also" class="more">
         <div class="say">
           <span class="step" aria-hidden="true"
-            ><svg class="icon"><use href="#blocks" /></svg>08 / 08</span
+            ><svg class="icon"><use href="#blocks" /></svg>09 / 09</span
           >
           <h2>Also in Stripbay</h2>
         </div>
@@ -502,7 +556,7 @@
           <span class="step" aria-hidden="true"
             ><svg class="icon"><use href="#workflow" /></svg>01 / 03</span
           >
-          <h2>How it works</h2>
+          <h2>How Stripbay works</h2>
           <p>
             Agents work on tickets with the <strong><code>stripbay</code> command</strong>. Stripbay installs a skill
             that teaches Claude Code to use it.
@@ -536,8 +590,8 @@
           <span class="step" aria-hidden="true"
             ><svg class="icon"><use href="#laptop" /></svg>02 / 03</span
           >
-          <h2>What it does on your Mac</h2>
-          <p>Stripbay runs agents on your code. The tables list what it touches.</p>
+          <h2>What Stripbay does on your Mac</h2>
+          <p>Stripbay runs agents in the folders you give it. The tables list what it touches.</p>
           <ul class="also">
             <li>Agents use <strong>your own Claude plan</strong>.</li>
             <li>Stripbay is made for <strong>one person on one Mac</strong>. It has no sync.</li>
@@ -624,7 +678,7 @@
               <b>Open it.</b> The welcome page checks your Mac and gives the command for anything missing: git, Claude
               Code, the GitHub CLI.
             </li>
-            <li><b>Create an app</b> for each project, and give it the folder of its code.</li>
+            <li><b>Create an app</b> for each project, and give it a folder. It can hold code, or only documents.</li>
             <li><b>Add a ticket</b>, pick an agent and click Start.</li>
           </ol>
           <p class="actions">

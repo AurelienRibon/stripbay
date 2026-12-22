@@ -25,7 +25,7 @@ const LIFE: { status: TicketStatus; what: string }[] = [
   { status: 'todo', what: 'you write it' },
   { status: 'doing', what: 'an agent works on it' },
   { status: 'review', what: 'you check its work' },
-  { status: 'done', what: 'approved and merged' },
+  { status: 'done', what: 'you approved it' },
 ];
 const SESSION_PROMPT = 'Use the stripbay skill: take the next ticket.';
 </script>
@@ -55,7 +55,7 @@ const SESSION_PROMPT = 'Use the stripbay skill: take the next ticket.';
       </WelcomeStep>
 
       <WelcomeStep :number="2" title="Create your first app" state="now">
-        <p>An app is a project you work on: its tickets, and the folder of its code, where its agents work.</p>
+        <p>An app is a project, with code or not: its tickets, and the folder its agents work in.</p>
         <button type="button" class="btn btn-primary" @click="newApp.open()">
           <Plus />
           Create an app

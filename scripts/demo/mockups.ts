@@ -14,10 +14,19 @@ const BASE = `<meta charset="utf-8"><style>
 .muted{color:#7a828a}.row{display:flex;align-items:center;gap:10px}
 </style>`;
 
+// Why people cancel STORM in their first week, in people out of 214.
+const CANCELLATIONS: [string, number][] = [
+  ['Stopped writing after two days', 98],
+  ['Cancelled at once, before the trial ends', 58],
+  ['Lost their entries with a new phone', 34],
+  ['Other reasons', 24],
+];
+
 export const MOCKUPS = {
   'storm-chart-before.png': { size: '390,844', html: stormChart(true) },
   'storm-chart-after.png': { size: '390,844', html: stormChart(false) },
   'storm-export.png': { size: '390,844', html: stormExport() },
+  'cancellations.png': { size: '1200,640', html: cancellations() },
   'brick-dashboard.png': { size: '1440,900', html: brickDashboard() },
   'brick-anomaly.png': { size: '1200,640', html: brickAnomaly() },
   'card-scanner.png': { size: '960,640', html: cardScanner() },
@@ -75,6 +84,17 @@ function stormExport(): string {
   <h3 style="margin-top:22px;font-size:13px;color:#888;font-weight:600">PHOTOS</h3>
   ${option('Thumbnails', 'About 8 MB', true)}${option('Full size photos', 'About 80 MB', false)}${option('No photos', 'Under 1 MB', false)}
   <div style="position:fixed;left:20px;right:20px;bottom:40px;background:#7c6cf2;color:#fff;text-align:center;padding:16px;border-radius:14px;font-weight:600">Create the PDF</div></body>`;
+}
+
+function cancellations(): string {
+  const bars = CANCELLATIONS.map(
+    ([reason, people], index) => `<div class="row" style="margin-top:44px;font-size:22px">
+      <span style="width:420px">${reason}</span>
+      <div style="flex:1"><div style="width:${people}%;height:64px;border-radius:6px;background:${index === 0 ? '#5468ff' : '#c3caff'}"></div></div>
+      <b style="width:50px;text-align:right">${people}</b></div>`,
+  ).join('');
+  return `${BASE}<body style="background:#fff;padding:44px 52px"><h1 style="font-size:32px">Why people cancel in their first week</h1>
+  <p class="muted" style="font-size:20px;margin-top:6px">214 cancellations in 90 days</p>${bars}</body>`;
 }
 
 function brickDashboard(): string {
@@ -172,6 +192,19 @@ td,th{padding:8px 10px;border-bottom:1px solid #ddd;text-align:left}td.n{text-al
 <p>The rolling z-score catches almost every useful anomaly, stays explainable to managers ("4 times the usual spread") and runs in the existing SQL query. STL gains 4 points of recall for one more Python dependency: not worth it today.</p>
 <p class="note">The 2 anomalies the z-score misses are slow drifts over 3 weeks. A second trend indicator could cover them later.</p></html>`;
 
+const CANCELLATIONS_HTML = `<!doctype html><html lang="en"><meta charset="utf-8"><title>First week cancellations</title>
+<style>body{font:16px/1.6 Georgia,serif;max-width:760px;margin:48px auto;padding:0 24px;color:#222}
+h1{font-size:30px;line-height:1.2}table{border-collapse:collapse;width:100%;margin:20px 0;font:14px system-ui}
+td,th{padding:8px 10px;border-bottom:1px solid #ddd;text-align:left}td.n{text-align:right;font-variant-numeric:tabular-nums}</style>
+<h1>Why people cancel in their first week</h1>
+<p>Data: the 214 subscriptions cancelled within seven days over the last 90 days, and the 61 support emails of the same people.</p>
+<table><tr><th>Reason</th><th>People</th><th>Share</th></tr>
+${CANCELLATIONS.map(([reason, people]) => `<tr><td>${reason}</td><td class="n">${people}</td><td class="n">${Math.round((people / 214) * 100)}%</td></tr>`).join('\n')}</table>
+<h2>How they were sorted</h2>
+<p>The App Store gives a reason for 3 cancellations out of 10. The others are sorted by what people did before they left: the day of their last entry, and the time between the start of the trial and the cancellation.</p>
+<h2>What to change first</h2>
+<p>Offer the evening reminder right after the first entry. People who turned it on wrote for 11 days on average, the others for 3.</p></html>`;
+
 const EXPORT_CSV = `id,name,set,number,condition,price_eur
 1,Charizard ex,Obsidian Flames,199/165,NM,182.00
 2,Pikachu,Base Set,58/102,LP,14.50
@@ -181,6 +214,7 @@ const EXPORT_CSV = `id,name,set,number,condition,price_eur
 
 export const DOCUMENTS = {
   'anomaly-report.html': REPORT_HTML,
+  'cancellations-report.html': CANCELLATIONS_HTML,
   'export.csv': EXPORT_CSV,
   'pr-report.html': PR_REPORT_HTML,
   'agent-view.txt': AGENT_VIEW_TXT,

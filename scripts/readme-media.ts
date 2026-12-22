@@ -121,7 +121,7 @@ const UNCROWDED = `document.head.insertAdjacentHTML('beforeend', ${JSON.stringif
 // Stills first: they show the demo as it is seeded. Then the films, which change it. The card comes after the
 // tickets: it shows their list. The film of the sidebar comes first of the films, which each change one app: it shows
 // them all, as seeded.
-const MEDIA = { tickets, card, request, timeline, review, projects, life, answer, rewrite, hero };
+const MEDIA = { tickets, card, request, timeline, review, 'no-code': noCode, projects, life, answer, rewrite, hero };
 
 const names = Bun.argv.slice(2);
 const unknown = names.filter((name) => !(name in MEDIA));
@@ -186,11 +186,20 @@ async function timeline(demo: string): Promise<void> {
 // Work handed over for review: the summary, its evidence, the pull requests, and Approve. The window is wide enough
 // for the two screenshots of the summary to sit side by side.
 async function review(demo: string): Promise<void> {
+  await inReview(demo, 'BRICK-2', 'review.png');
+}
+
+// The same for a ticket with no code: its summary, a chart and a report, and Approve, with no pull request.
+async function noCode(demo: string): Promise<void> {
+  await inReview(demo, 'STORM-11', 'no-code.png');
+}
+
+async function inReview(demo: string, ticketId: string, name: string): Promise<void> {
   await inStudio(demo, { width: REVIEW_WIDTH, height: 3000 }, async (studio) => {
-    await visit(studio, '/t/BRICK-2', { scale: 2 });
+    await visit(studio, `/t/${ticketId}`, { scale: 2 });
     const banner = await boxOf(studio, '.banner', MARGIN);
     const side = await boxOf(studio, '.side', MARGIN);
-    await still(studio, file('review.png'), {
+    await still(studio, file(name), {
       x: banner.x,
       y: 0,
       width: right(side) - banner.x,
