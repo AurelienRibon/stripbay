@@ -220,9 +220,11 @@ describe('glab', () => {
     const dir = tempDir();
     linkScript(join(dir, 'glab'), MAY_NOT_MERGE);
     process.env.STRIPBAY_GLAB = join(dir, 'glab');
-    expect(glabHost().merge(PR, OPEN_PR)).rejects.toThrow('the account of glab may not merge into acme/web/storm');
+    await expect(glabHost().merge(PR, OPEN_PR)).rejects.toThrow(
+      'the account of glab may not merge into acme/web/storm',
+    );
     fakeGlab('glab: 401 Unauthorized (HTTP 401)', 1);
-    expect(glabHost().merge(PR, OPEN_PR)).rejects.toThrow('is not logged in to git.acme.dev');
+    await expect(glabHost().merge(PR, OPEN_PR)).rejects.toThrow('is not logged in to git.acme.dev');
   });
 
   test('closes, answers in a discussion and resolves it', async () => {
@@ -257,15 +259,15 @@ describe('glab', () => {
 
   test('fails with what GitLab says, how to log in, or that glab is missing', async () => {
     fakeGlab('glab: 404 Project Not Found (HTTP 404)', 1);
-    expect(glabHost().close(PR)).rejects.toThrow('404 Project Not Found (HTTP 404)');
+    await expect(glabHost().close(PR)).rejects.toThrow('404 Project Not Found (HTTP 404)');
     fakeGlab({ data: { project: null } });
-    expect(glabHost().view(PR)).rejects.toThrow('GitLab has no merge request acme/web/storm!7');
+    await expect(glabHost().view(PR)).rejects.toThrow('GitLab has no merge request acme/web/storm!7');
     fakeGlab('glab: 401 Unauthorized (HTTP 401)', 1);
-    expect(glabHost().view(PR)).rejects.toThrow('is not logged in to git.acme.dev (glab auth login --hostname');
+    await expect(glabHost().view(PR)).rejects.toThrow('is not logged in to git.acme.dev (glab auth login --hostname');
     fakeGlab('Invalid token', 1);
-    expect(glabHost().view(PR)).rejects.toThrow('is not logged in to git.acme.dev (glab auth login --hostname');
+    await expect(glabHost().view(PR)).rejects.toThrow('is not logged in to git.acme.dev (glab auth login --hostname');
     process.env.STRIPBAY_GLAB = join(tempDir(), 'missing-glab');
-    expect(glabHost().view(PR)).rejects.toThrow('not installed (brew install glab, then glab auth login)');
+    await expect(glabHost().view(PR)).rejects.toThrow('not installed (brew install glab, then glab auth login)');
   });
 
   test('is played by the glab of the demo: it reads, answers, merges and closes as GitLab does', async () => {
@@ -284,7 +286,7 @@ describe('glab', () => {
       const [answered] = (await glabHost().view(pr)).threads;
       expect(answered).toMatchObject({ resolved: true });
       expect(answered?.comments.at(-1)?.body).toBe('Done.');
-      expect(glabHost().merge(pr, draft)).rejects.toThrow('draft status: 405 Method Not Allowed');
+      await expect(glabHost().merge(pr, draft)).rejects.toThrow('draft status: 405 Method Not Allowed');
       await glabHost().close(pr);
       expect((await glabHost().view(pr)).state).toBe('closed');
     } finally {
