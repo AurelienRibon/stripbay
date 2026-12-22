@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Check, LoaderCircle, RefreshCw, Sparkles } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
-import type { TicketDetail } from '../../../src/core/types';
+import type { ConclusionContent, TicketDetail } from '../../../src/core/types';
 import { useContentGlide } from '../app/motion';
 import MarkdownView from '../components/MarkdownView.vue';
 import RelTime from '../components/RelTime.vue';
@@ -11,11 +11,11 @@ import { attempt } from '../composables/toast';
 import { vTooltip } from '../composables/tooltip';
 import { askConclusion } from '../lib/api';
 
-// What a ticket closed as done came to, at its top, for the owner who comes back to check one thing: two lists,
-// what it did and produced in the end (a result, a report, a server deployed, an app built) and what it left to
-// do, often nothing. The pull requests are not told again: the page lists them beside. A language model writes it
-// once the ticket is at rest, from its timeline and the last words of its agent, and again when something new is
-// told of it: the banner says one is on its way meanwhile.
+// What a ticket closed as done changed outside its code, at its top, for the owner who makes sure he forgets
+// nothing: two short lists, its side effects (a server deployed, a constant set in production, a service
+// restarted) and what it left to do, both empty for most tickets. A language model writes it once the ticket is
+// at rest, from its timeline and the last words of its agent, and again when something new is told of it: the
+// banner says one is on its way meanwhile.
 // A ticket closed before Stripbay wrote them offers to write its own. The owner asks for another whenever he
 // doubts the one he reads. The banner glides to its height as the conclusion comes or changes.
 const props = defineProps<{ ticket: TicketDetail }>();
@@ -25,6 +25,7 @@ const conclusion = computed(() => props.ticket.conclusion);
 const content = computed(() => conclusion.value?.content ?? null);
 const pending = computed(() => asking.value || (conclusion.value?.pending ?? false));
 const failure = computed(() => (pending.value ? null : (conclusion.value?.error ?? null)));
+const nothing = computed(() => (content.value ? nothingToReport(content.value) : ''));
 
 const banner = ref<HTMLElement>();
 const box = ref<HTMLElement>();
@@ -42,6 +43,13 @@ async function write(): Promise<void> {
 
 <script lang="ts">
 const WRITTEN_FROM = 'From its timeline and the last words of its agent';
+
+// What the byline says of an empty list, before "Written by a language model".
+function nothingToReport({ effects, left }: ConclusionContent): string {
+  if (!effects.length && !left.length) return 'No side effect, nothing left to do. ';
+  if (!effects.length) return 'No side effect. ';
+  return left.length ? '' : 'Nothing left to do. ';
+}
 </script>
 
 <template>
@@ -69,10 +77,10 @@ const WRITTEN_FROM = 'From its timeline and the last words of its agent';
 
       <Transition name="swap" mode="out-in">
         <div v-if="content" :key="conclusion?.writtenAt ?? ''" class="conclusion">
-          <section class="part">
-            <h3>What was done</h3>
+          <section v-if="content.effects.length" class="part">
+            <h3>Side effects</h3>
             <ul>
-              <li v-for="(item, index) in content.done" :key="index" class="item">
+              <li v-for="(item, index) in content.effects" :key="index" class="item">
                 <Check class="mark" aria-hidden="true" />
                 <MarkdownView :source="item" :ticket-id="ticket.id" small />
               </li>
@@ -88,7 +96,7 @@ const WRITTEN_FROM = 'From its timeline and the last words of its agent';
             </ul>
           </section>
           <p class="byline">
-            <template v-if="!content.left.length">Nothing left to do. </template>Written by a language model
+            {{ nothing }}Written by a language model
             <RelTime v-if="conclusion?.writtenAt" :at="conclusion.writtenAt" v-tooltip="WRITTEN_FROM" />
           </p>
         </div>

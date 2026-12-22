@@ -234,8 +234,8 @@ export interface TicketDetail extends Ticket {
   conclusion: Conclusion | null; // of a ticket closed as done: null while it is open, or when it was never asked one
 }
 
-// What a ticket closed as done came to, kept at its top: written by a language model from its timeline and from
-// what its agent said once it closed (conclusions.ts), and again when something new is told of it.
+// What a ticket closed as done changed outside its code, kept at its top: written by a language model from its
+// timeline and from what its agent said once it closed (conclusions.ts), and again when something new is told of it.
 export interface Conclusion {
   content: ConclusionContent | null; // null until a model wrote one
   writtenAt: string | null; // when the last try ended
@@ -243,10 +243,11 @@ export interface Conclusion {
   pending: boolean; // one is on its way: the first, or the one the owner asked for
 }
 
-// Two lists, each item a line of inline markdown. The pull requests are not told: the page lists them beside.
+// Two lists, each item a line of inline markdown, both empty for most tickets. The change of the code is not told:
+// the owner knows it, and the page lists its pull requests beside.
 export interface ConclusionContent {
-  done: string[]; // what the ticket did and produced, as it stands at the end: a result, a file, a server deployed
-  left: string[]; // what is left to do or still open, empty when nothing is
+  effects: string[]; // what was done for real outside the code: a server deployed, a secret set, a service restarted
+  left: string[]; // what the owner must still do or check, empty when nothing is
 }
 
 // The branch of a ticket Stripbay merges into the default branch on this machine once the owner approves the

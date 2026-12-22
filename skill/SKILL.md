@@ -112,6 +112,9 @@ The user judges the work from the timeline in one minute, without opening the co
   have made differently, how you answered a review of the PR (a `decision`: what you fixed or declined, and why),
   anything left undone: 3 to 8 entries on a normal ticket. Not file reads, routine commands, commits or the
   ticket restated.
+- Each side effect outside the code gets its entry as it happens, with where and whether you checked it: a deploy,
+  a restart, a constant or a secret set, data changed, a build sent, a message sent, a tool installed on the Mac.
+  The report written when the ticket closes lists only these, from the timeline: one told nowhere is forgotten.
 - Titles are short sentences with the fact in them ("Glitch comes from the tab transition replaying on resize"),
   not labels ("Investigation"). The body is optional: numbers, the why, no code dumps.
 - The summary (`done`) says what changed for the user, how it was verified, what is left or risky.
