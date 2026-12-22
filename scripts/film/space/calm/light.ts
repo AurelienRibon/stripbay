@@ -26,13 +26,13 @@ const SUN_FROM = new Vector3(-8.6, 6.4, 7.2);
 const SUN_WIDTH = 0.5;
 
 export function morningLight(scene: Scene): { update(t: number, spread: Vector2, round: Vector2): void } {
-  const sun = new DirectionalLight(0xffd9a3, 4.6);
+  const sun = new DirectionalLight(0xffd9a3, 3.8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 1, far: 40 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.015;
-  const sky = new DirectionalLight(0xe9f1ff, 3);
+  const sky = new DirectionalLight(0xfff1e0, 3.8);
   sky.castShadow = true;
   sky.shadow.mapSize.set(2048, 2048);
   Object.assign(sky.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });

@@ -258,7 +258,8 @@ async function allow(desk: Desk, home: string): Promise<void> {
   await desk.zoomOut();
   await click(studio, { css: '.page button, .page a', text: 'Back' });
   await waitFor(studio, rowIn('doing', id));
-  await pass(studio, 900);
+  await glide(studio, OFF_THE_DESK);
+  await pass(studio, 500);
 }
 
 // The camera just left: the caption turns once what it told is out of the way, and what comes next waits for both.

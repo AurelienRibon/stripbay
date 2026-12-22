@@ -16,7 +16,7 @@ export function buildCalm(renderer: WebGLRenderer, app: Texture): World {
   const scene = new Scene();
   const mirrored = reflections(renderer);
   scene.environment = mirrored;
-  scene.environmentIntensity = 0.42;
+  scene.environmentIntensity = 0.5;
   const laptop = buildLaptop(new MeshBasicMaterial({ map: app }));
   laptop.screenLight.intensity = 0.5;
   const cradle = buildCradle(mirrored);
@@ -40,7 +40,7 @@ export function buildCalm(renderer: WebGLRenderer, app: Texture): World {
   return {
     scene,
     cameraMan: calmCamera(laptop, new Vector3(0.12, 0.92, 0)),
-    bloom: curve([0, 0], [1.2, 0.14]),
+    bloom: curve([0, 0], [1.2, 0.07]),
     plain: curve([0, 1], [1, 0]),
     update(t, { camera, spread, round }) {
       cradle.update(t);

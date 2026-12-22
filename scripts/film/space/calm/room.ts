@@ -64,5 +64,5 @@ function plaster(): MeshStandardMaterial {
   );
   relief.wrapS = relief.wrapT = RepeatWrapping;
   relief.repeat.set(2, 2);
-  return new MeshStandardMaterial({ color: 0xe9e1d4, roughness: 0.95, bumpMap: relief, bumpScale: 0.6 });
+  return new MeshStandardMaterial({ color: 0xfbeed9, roughness: 0.95, bumpMap: relief, bumpScale: 0.6 });
 }
