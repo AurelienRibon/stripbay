@@ -69,6 +69,7 @@ const MARGIN = 28;
 const SPEECH_MS_PER_WORD = 190; // someone who talks fast
 const SIGN_OFF = '<b>Stripbay</b> is free and open source';
 const SIGN_OFF_MS = 2000;
+const CAPTION_IN_MS = 600; // more than a caption takes to come in
 const SETTLE_MS = 2500;
 const BUDGET_MS = 60 * 60_000;
 const BROWSER_BARS = 240; // as in readme/studio.ts
@@ -86,10 +87,13 @@ const PointSchema = z.object({ x: z.number(), y: z.number() });
 // Shoots the film and returns its length in seconds.
 export function shootLaunchFilm(film: LaunchFilm, { url, out, draft }: Print): Promise<number> {
   const { every, scale } = draft ? DRAFT : FINAL;
-  const flags = [`--window-size=${DESK.width},${DESK.height + BROWSER_BARS}`];
+  // At the scale of the film from its start: Chrome hovers again what is under a resting mouse when the page changes, and
+  // looks for it at the scale it started with.
+  const flags = [`--force-device-scale-factor=${scale}`, `--window-size=${DESK.width},${DESK.height + BROWSER_BARS}`];
   return withHeadlessPage(DESK, { label: 'Launch film', budgetMs: BUDGET_MS, flags }, async (page) => {
     const desk = await openDesk(page, url, film, scale);
     await film.prepare?.(desk);
+    await Bun.sleep(CAPTION_IN_MS); // the first frame is the poster of the film: its caption is there
     const beforeFrame = () => followCamera(desk.studio);
     return roll(desk.studio, { fps: FPS, every, size: OUT_SIZE, out, beforeFrame }, () => film.scene(desk));
   });

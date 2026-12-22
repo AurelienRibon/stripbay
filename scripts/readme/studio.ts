@@ -60,7 +60,7 @@ const UNEVEN = [0, -0.25, 0]; // where each key of three falls off the steady be
 const BROWSER_BARS = 240; // taken off the height of a headless window for bars it does not draw, and more
 const WAIT_STEP_MS = 50;
 const MARK_MARGIN = 8;
-const WAIT_MS = 15_000;
+const WAIT_MS = 90_000; // real time: a second of film may take ten to render
 const LATE_MS = 50;
 
 export function inStudio<T>(base: string, view: Size, work: (studio: Studio) => Promise<T>): Promise<T> {
@@ -68,9 +68,9 @@ export function inStudio<T>(base: string, view: Size, work: (studio: Studio) => 
   return withHeadlessPage(view, task, (page) => work({ page, base, view, scale: 1, ...atRest(view) }));
 }
 
-// A studio whose browser draws at `scale` device pixels per CSS pixel from its start, for a film recorded as the
-// browser paints (scripts/film/camera.ts): Chrome screencasts at the scale it started with, never at an emulated
-// one. Its window is taller than the view, so that no part of the view hides under its bars.
+// A studio whose browser draws at `scale` device pixels per CSS pixel from its start, for a film: Chrome looks for what
+// is under a resting mouse at the scale it started with. Its window is taller than the view, so that no part of the view
+// hides under its bars.
 export function inFilmStudio<T>(
   base: string,
   view: Size,
@@ -126,7 +126,7 @@ export async function film(
 ): Promise<void> {
   const shot = await render(studio, FPS, scene);
   const footage = loopMs === null ? shot : cutAt(shot, loopMs / 1000);
-  const print = { fps: FPS, frame: scaled(frame, studio.scale), poster: `${out}-poster.png`, maxMbps: null };
+  const print = { fps: FPS, frame: scaled(frame, studio.scale), poster: `${out}-poster.png` };
   await develop(footage, `${out}.mp4`, print);
 }
 

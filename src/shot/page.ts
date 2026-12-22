@@ -21,9 +21,6 @@ export interface CdpResults {
   'Page.navigate': { frameId: string; errorText?: string };
   'Page.getLayoutMetrics': { cssContentSize: { width: number; height: number } };
   'Page.captureScreenshot': { data: string };
-  'Page.startScreencast': object;
-  'Page.stopScreencast': object;
-  'Page.screencastFrameAck': object;
   'Emulation.setFocusEmulationEnabled': object;
   'Emulation.setDeviceMetricsOverride': object;
   'Emulation.setEmulatedMedia': object;

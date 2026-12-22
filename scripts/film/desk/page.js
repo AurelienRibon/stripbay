@@ -11,7 +11,7 @@ const REST = { x: 0, y: 0, zoom: 1 };
 let camera = REST; // the corner of the desk it shows first, and how close it is
 let move = null; // { from, to, start, ms }
 let level = null; // draws the level of the microphone, while someone speaks
-let spoken = ''; // what the microphone of the app heard last
+let spoken = ''; // what was said since the microphone of the app last wrote it down
 
 window.__studio = {
   // Opens the app on that page, at that scale.
@@ -64,8 +64,9 @@ window.__studio = {
     const speech = panel('speech', `<div class="levels">${'<i></i>'.repeat(7)}</div><p>${wordsOf(html)}</p>`);
     show(speech);
     const words = [...speech.querySelectorAll('.word')];
-    spoken = speech.querySelector('p').textContent;
-    const letters = spoken.length / words.length;
+    const said = speech.querySelector('p').textContent;
+    spoken = [spoken, said].filter(Boolean).join(' ');
+    const letters = said.length / words.length;
     let at = 0;
     for (const word of words) {
       const timing = { duration: 160, delay: at, easing: 'ease-out', fill: 'backwards' };
@@ -79,7 +80,12 @@ window.__studio = {
     return at;
   },
 
-  heard: () => spoken,
+  // All that was said since the microphone was last listened to.
+  heard() {
+    const all = spoken;
+    spoken = '';
+    return all;
+  },
 };
 
 // Once the film runs, the time of the app moves with the time of the desk (scripts/film/clock.ts).
@@ -163,7 +169,7 @@ function panel(kind, html) {
   return element;
 }
 
-// The one before leaves as the next comes in.
+// The one before leaves, then the next comes in: never two texts at once.
 function show(next) {
   level = null;
   for (const before of captions.children) {
@@ -180,7 +186,7 @@ function show(next) {
     { opacity: 0, transform: 'translateY(16px)' },
     { opacity: 1, transform: 'none' },
   ];
-  next.animate(keyframes, { duration: 300, delay: 80, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' });
+  next.animate(keyframes, { duration: 300, delay: 160, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' });
 }
 
 function wordsOf(html) {
