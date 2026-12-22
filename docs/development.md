@@ -83,6 +83,7 @@ half the pace. `--built` keeps the UI as last built, for several films at once.
  desk (scripts/film/desk/page.html)                      moved by
  ├── world ── the window of Stripbay: the app in a frame   the camera: zoomOn, zoomOut
  │         └─ the pointer, and what a film adds            the gestures of readme/studio.ts
+ ├── space ── the opening of `main`, over all of it          launch/main-opening.ts
  └── captions, over the picture                            caption, speak, signOff
 ```
 
@@ -91,6 +92,15 @@ half the pace. `--built` keeps the UI as last built, for several films at once.
 - A film dictates with a microphone of the desk: the app records and writes down what the captions say. No recording
   leaves the page.
 - `scripts/film/launch/` holds a file per film: what it tells, then its scene.
+
+`main` opens and ends in three dimensions, with three.js (`scripts/film/opening/`, called by `launch/main-opening.ts`): its
+canvas lies over the desk, and leaves once the screen of its laptop fills the picture, on the very pixels of the app.
+
+- All of it is a function of the time (`curves.ts`): `beats.ts` says when, `camera.ts` from where, `flock.ts` where each
+  session is.
+- Each frame is drawn 96 times while the shutter is open, from as many points of the lens, and added up (`lens.ts`):
+  that is the blur of what moves and of what is out of focus. It takes the graphics card of the Mac.
+- Its tickets are the open ones of the demo, and each goes to its place in the app, found on the page.
 
 ## Layout
 

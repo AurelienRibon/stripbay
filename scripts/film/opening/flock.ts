@@ -86,6 +86,18 @@ const swirled = travelled(
   13,
 );
 
+// None comes closer to the camera than this: near enough to rush past it in the storm, farther once time stops.
+const clearance = curve(
+  [BURST, 0],
+  [STORM, 1.5],
+  [FREEZE - 0.6, 1.7],
+  [FREEZE + 0.1, 3.4],
+  [WALL + 0.5, 3],
+  [WALL + 1.2, 0],
+);
+// None stands that close to the line from the camera to the laptop, once time stops.
+const sightRoom = curve([FREEZE - 0.9, 0], [FREEZE, 2.1], [WALL + 0.3, 2.1], [WALL + 1, 0]);
+
 export function buildFlock(scene: Scene, tickets: OpeningTicket[], slots: Slot[], laptop: Laptop): Flock {
   const windows = windowPoses(Math.ceil(tickets.length / PANES));
   const bars = windows.map((pose) => windowBar(pose));
@@ -204,16 +216,6 @@ function poseAt(member: Member, lidTurn: Quaternion, t: number): Pose {
   return { position, turn };
 }
 
-// None comes closer to the camera than this: near enough to rush past it in the storm, farther once time stops.
-const clearance = curve(
-  [BURST, 0],
-  [STORM, 1.5],
-  [FREEZE - 0.6, 1.7],
-  [FREEZE + 0.1, 3.4],
-  [WALL + 0.5, 3],
-  [WALL + 1.2, 0],
-);
-
 function awayFrom(camera: Vector3, position: Vector3, t: number): Vector3 {
   const away = position.clone().sub(camera);
   const distance = away.length();
@@ -221,15 +223,12 @@ function awayFrom(camera: Vector3, position: Vector3, t: number): Vector3 {
   return missing > 0 ? away.multiplyScalar(missing / distance) : away.set(0, 0, 0);
 }
 
-// Nor stands between it and the laptop, once time stops.
-const opening = curve([FREEZE - 0.9, 0], [FREEZE, 2.1], [WALL + 0.3, 2.1], [WALL + 1, 0]);
-
 function asideOf(camera: Vector3, laptop: Vector3, position: Vector3, t: number): Vector3 {
   const sight = laptop.clone().sub(camera);
   const along = position.clone().sub(camera).dot(sight) / sight.lengthSq();
   const aside = position.clone().sub(camera.clone().addScaledVector(sight, along));
   const distance = Math.max(0.01, aside.length());
-  const missing = along > 0 && along < 1.25 ? opening(t) * Math.min(1, (1.25 - along) * 4) - distance : 0;
+  const missing = along > 0 && along < 1.25 ? sightRoom(t) * Math.min(1, (1.25 - along) * 4) - distance : 0;
   return missing > 0 ? aside.multiplyScalar(missing / distance) : aside.set(0, 0, 0);
 }
 
