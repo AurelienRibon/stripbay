@@ -2,17 +2,17 @@ import { openStore } from '../../../src/core/db';
 import { evaluate } from '../../../src/shot/page';
 import { boxOf, pass, rowIn, type Rect, type Studio } from '../../readme/studio';
 import { DESK, SIGN_OFF, type Desk } from '../desk';
-import { CAPTIONS, LANDED } from '../opening/beats';
-import type { OpeningScene, OpeningTicket, Slot, TicketStatus } from '../opening/types';
+import { CAPTIONS, LANDED, type Caption } from '../space/storm/beats';
+import type { Slot, SpaceScene, SpaceTicket, TicketStatus } from '../space/types';
 
-// The two ends of the main film, in three dimensions (film/opening): about fifty sessions of Claude Code fly around a
-// laptop, become the tickets of the demo and go into its screen, and the camera with them. The film goes on in the app
-// from there, and comes out of the laptop at its end.
+// The two ends of the main film, in three dimensions (film/space). At first about fifty sessions of Claude Code fly
+// around a laptop, become the tickets of the demo and go into its screen, and the camera with them: the film goes on in
+// the app from there. At the end it comes out of the laptop, on a desk in the morning sun.
 
-export interface Opening {
-  ready(): Promise<void>; // its first picture is up, with its caption
-  play(desk: Desk): Promise<void>;
-  comeOut(desk: Desk): Promise<void>; // the end of the film
+export interface Space {
+  ready(): Promise<void>; // the first picture of the film is up, with its caption
+  storm(): Promise<void>;
+  calm(): Promise<void>;
 }
 
 interface DemoTicket {
@@ -25,57 +25,63 @@ interface DemoTicket {
 }
 
 const SAMPLES = 96; // drawn for each picture
-const COMES_OUT_S = 4;
+const CALM_S = 9;
+const CALM_CAPTIONS: Caption[] = [
+  { at: 0, html: 'I can keep up <b>again</b>' },
+  { at: 5, html: SIGN_OFF },
+];
 const SHOWN: TicketStatus[] = ['doing', 'review', 'todo', 'doing', 'blocked', 'doing', 'review', 'todo'];
 
-export async function openOpening(desk: Desk, home: string, app: string): Promise<Opening> {
+export async function openSpace(desk: Desk, home: string, app: string): Promise<Space> {
   const { studio } = desk;
   const { page } = studio;
-  await evaluate(page, `await import('/desk/opening.js')`);
+  await evaluate(page, `await import('/desk/space.js')`);
   const scene = await sceneOf(studio, home, app);
-  const canvas = `document.getElementById('space')`;
-  const size = `Object.assign(${canvas}, { width: ${DESK.width * studio.scale}, height: ${DESK.height * studio.scale} })`;
-  await evaluate(page, `await window.__opening.build(${size}, ${JSON.stringify(scene)})`);
+  const size = { width: DESK.width * studio.scale, height: DESK.height * studio.scale };
+  const canvas = `Object.assign(document.getElementById('space'), ${JSON.stringify(size)})`;
+  await evaluate(page, `await window.__space.build(${canvas}, ${JSON.stringify(scene)})`);
+  const play = async (world: 'storm' | 'calm', lasts: number, captions: Caption[]) => {
+    await evaluate(page, playing(world, lasts));
+    let at = 0;
+    for (const caption of captions) {
+      await pass(studio, (caption.at - at) * 1000);
+      await desk.caption(caption.html);
+      at = caption.at;
+    }
+    await pass(studio, (lasts - at) * 1000);
+  };
   return {
     async ready() {
-      await evaluate(page, `window.__opening.open(0, ${SAMPLES}); ${canvas}.hidden = false`);
+      await evaluate(page, `window.__space.draw('storm', 0, ${SAMPLES})`);
+      await evaluate(page, `document.getElementById('space').hidden = false`);
       await desk.caption(CAPTIONS[0]?.html ?? null);
     },
-    async play() {
-      await evaluate(page, play('open', LANDED, true));
-      let at = 0;
-      for (const caption of CAPTIONS.slice(1)) {
-        await pass(studio, (caption.at - at) * 1000);
-        await desk.caption(caption.html);
-        at = caption.at;
-      }
-      await pass(studio, (LANDED - at) * 1000 + 50);
+    async storm() {
+      await play('storm', LANDED, CAPTIONS.slice(1));
+      await evaluate(page, `document.getElementById('space').hidden = true`);
     },
-    async comeOut() {
-      await evaluate(page, `await window.__opening.showOnScreen(${JSON.stringify(await pictureOfDesk(studio))})`);
-      await desk.caption(SIGN_OFF);
-      await evaluate(page, play('close', COMES_OUT_S, false));
-      await pass(studio, COMES_OUT_S * 1000);
+    async calm() {
+      await evaluate(page, `await window.__space.showOnScreen(${JSON.stringify(await pictureOfDesk(studio))})`);
+      await play('calm', CALM_S, CALM_CAPTIONS);
     },
   };
 }
 
-// Draws one end of the film on each frame, on the clock of the page, then takes the canvas away or leaves it.
-function play(end: 'open' | 'close', lasts: number, leaves: boolean): string {
+// Draws a scene on each frame, on the clock of the page.
+function playing(world: 'storm' | 'calm', lasts: number): string {
   return `(() => {
-    const canvas = document.getElementById('space');
     const start = performance.now();
     const draw = (now) => {
       const t = (now - start) / 1000;
-      canvas.hidden = ${leaves} && t >= ${lasts};
-      if (t < ${lasts}) window.__opening.${end}(t, ${SAMPLES});
+      window.__space.draw('${world}', Math.min(t, ${lasts}), ${SAMPLES});
       if (t < ${lasts}) requestAnimationFrame(draw);
     };
     draw(start);
+    document.getElementById('space').hidden = false;
   })()`;
 }
 
-async function sceneOf(studio: Studio, home: string, app: string): Promise<OpeningScene> {
+async function sceneOf(studio: Studio, home: string, app: string): Promise<SpaceScene> {
   const tickets = shuffled(ticketsOf(home));
   const slots: Slot[] = [];
   const rows: Slot[] = [];
@@ -88,7 +94,7 @@ async function sceneOf(studio: Studio, home: string, app: string): Promise<Openi
     if (inList) rows.push(slot);
   }
   let noted = 0;
-  const shown = tickets.map(({ id, title, color, status }): OpeningTicket => ({
+  const shown = tickets.map(({ id, title, color, status }): SpaceTicket => ({
     id,
     title: title.replaceAll('`', ''),
     color,
@@ -119,7 +125,7 @@ function slotOf({ x, y, width, height }: Rect): Slot {
   return { x: x / DESK.width, y: y / DESK.height, width: width / DESK.width, height: height / DESK.height };
 }
 
-// The desk as the camera shows it, with no caption nor opening over it.
+// The desk as the camera shows it, with no caption nor scene over it.
 async function pictureOfDesk({ page }: Studio): Promise<string> {
   const over = `[document.getElementById('captions'), document.getElementById('space')]`;
   await evaluate(page, `for (const layer of ${over}) layer.style.visibility = 'hidden'`);

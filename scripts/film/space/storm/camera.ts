@@ -1,24 +1,11 @@
-import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { BURST, DIVE, FREEZE, LANDED, POUR, STORM, WALL, WAVE } from './beats';
-import { curve, easeInOut, path, progress } from './curves';
-import { PICTURE, type Laptop } from './laptop';
+import { curve, easeInOut, path, progress } from '../curves';
+import type { Laptop } from '../laptop';
+import { FILLED_FOV, filledFrom, type CameraMan } from '../view';
 
-// Where the camera is, and how its lens is set.
-
-export interface View {
-  position: Vector3;
-  target: Vector3;
-  roll: number;
-  fov: number; // up and down, in degrees
-  aperture: number; // the radius of the lens: what is out of focus blurs more
-  focus: number; // how far what is sharp is
-}
-
-export type CameraMan = (t: number) => View;
-
-const FILLED_FOV = 32; // as the screen of the laptop fills the picture
-
-export function openingCamera(firstPane: Vector3, laptop: Laptop): CameraMan {
+// Once around the laptop in the storm, before the wall of tickets, then into the screen.
+export function stormCamera(firstPane: Vector3, laptop: Laptop): CameraMan {
   const near = path([0, 0.5, -0.16, 1.02], [0.9, 0.36, -0.1, 1.22], [1.7, 0.1, -0.62, 3.9], [BURST, 1.9, -1.5, 18.6]);
   const nearTarget = path([0, 0.08, 0.03, 0], [0.9, 0.0, 0.0, 0], [1.7, -0.72, -0.48, 0], [BURST, 1.9, -2, 0]);
   // Around the laptop: once all the way round while the storm grows, and slowly as time stops.
@@ -95,7 +82,7 @@ export function openingCamera(firstPane: Vector3, laptop: Laptop): CameraMan {
     [DIVE + 0.6, 0.03],
     [LANDED - 0.4, 0],
   );
-  const filled = filledView(laptop);
+  const filled = filledFrom(laptop);
   return (t) => {
     const leaving = easeInOut(progress(t, 2.5, 1.3));
     const position = near(t).add(firstPane);
@@ -104,46 +91,12 @@ export function openingCamera(firstPane: Vector3, laptop: Laptop): CameraMan {
     position.lerp(around, leaving);
     target.lerp(new Vector3(0, targetHeight(t), 0), leaving);
     const diving = easeInOut(progress(t, DIVE, LANDED - DIVE));
-    position.lerp(filled.position, diving);
+    position.lerp(filled, diving);
     target.lerp(laptop.middle, easeInOut(progress(t, DIVE - 0.2, (LANDED - DIVE) * 0.7)));
     shake(position, t);
     const view = { position, target, roll: roll(t), fov: fov(t), aperture: aperture(t) };
     return { ...view, focus: focusOf(t, view.position, target, laptop) };
   };
-}
-
-// Out of the screen again, for the end of the film: `t` from 0.
-export function closingCamera(laptop: Laptop, lasts: number): CameraMan {
-  const filled = filledView(laptop);
-  const away = new Vector3(3.1, 2.75, 6.6);
-  const fov = curve([0, FILLED_FOV], [1.6, 36], [lasts, 34]);
-  const aperture = curve([0, 0], [1.4, 0.03], [lasts, 0.03]);
-  return (t) => {
-    const out = easeInOut(progress(t, 0, 1.9));
-    const drift = Math.max(0, t - 0.9) * 0.16;
-    const position = filled.position
-      .clone()
-      .lerp(away, out)
-      .applyAxisAngle(new Vector3(0, 1, 0), -drift * out);
-    const target = laptop.middle.clone().lerp(new Vector3(0, 0.62, 0), out);
-    const focus = position.distanceTo(laptop.middle);
-    return { position, target, roll: 0, fov: fov(t), aperture: aperture(t), focus };
-  };
-}
-
-// Where the screen of the laptop fills the picture to the pixel.
-function filledView(laptop: Laptop): { position: Vector3 } {
-  const distance = PICTURE.height / 2 / Math.tan((FILLED_FOV * Math.PI) / 360);
-  return { position: laptop.middle.clone().addScaledVector(laptop.facing, distance) };
-}
-
-export function aim(camera: PerspectiveCamera, view: View): void {
-  camera.position.copy(view.position);
-  camera.up.set(0, 1, 0);
-  camera.lookAt(view.target);
-  camera.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), view.roll));
-  camera.fov = view.fov;
-  camera.updateMatrixWorld(true);
 }
 
 const shaking = curve([STORM, 0], [FREEZE - 0.4, 0.07], [FREEZE + 0.1, 0]);

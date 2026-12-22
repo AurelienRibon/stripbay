@@ -1,8 +1,8 @@
-// What the opening is given to draw, by scripts/film/launch/main-opening.ts.
+// What the opening of the film is given to draw, by scripts/film/launch/main-space.ts.
 
 export type TicketStatus = 'review' | 'blocked' | 'doing' | 'todo';
 
-export interface OpeningTicket {
+export interface SpaceTicket {
   id: string;
   title: string;
   status: TicketStatus;
@@ -17,8 +17,8 @@ export interface Slot {
   height: number;
 }
 
-export interface OpeningScene {
-  tickets: OpeningTicket[];
+export interface SpaceScene {
+  tickets: SpaceTicket[];
   slots: Slot[]; // where each ticket goes in the app
   rows: Slot[]; // of its list, which fill as the tickets come
   app: string; // the URL of the picture of the app

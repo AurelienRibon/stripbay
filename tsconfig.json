@@ -17,5 +17,5 @@
     "types": ["bun"]
   },
   "include": ["src", "tests", "scripts"],
-  "exclude": ["scripts/film/opening"]
+  "exclude": ["scripts/film/space"]
 }

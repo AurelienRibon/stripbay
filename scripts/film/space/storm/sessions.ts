@@ -1,5 +1,5 @@
-import { randomOf } from './curves';
-import type { OpeningTicket } from './types';
+import { randomOf } from '../curves';
+import type { SpaceTicket } from '../types';
 
 // What a session of Claude Code prints in its terminal while it works on a ticket: made up, but of the kind one sees.
 
@@ -62,7 +62,7 @@ const QUESTIONS = [
 ];
 const BEFORE = 14; // lines already there as the film starts
 
-export function sessionOf(ticket: OpeningTicket, index: number): Session {
+export function sessionOf(ticket: SpaceTicket, index: number): Session {
   const random = randomOf(index * 7919 + 17);
   const pick = (from: string[]) => from[Math.floor(random() * from.length)] ?? '';
   const pace = 0.12 + random() * 0.3;

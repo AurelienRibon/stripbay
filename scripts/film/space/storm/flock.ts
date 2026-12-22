@@ -12,12 +12,12 @@ import {
   type Scene,
 } from 'three';
 import { BURST, FREEZE, POUR, STORM, WALL, WAVE } from './beats';
-import { clamp01, curve, easeIn, easeInOut, easeOutBack, mix, progress, randomOf, travelled } from './curves';
+import { clamp01, curve, easeIn, easeInOut, easeOutBack, mix, progress, randomOf, travelled } from '../curves';
 import { drawTerminal, drawTicket, terminalPicture, ticketPicture, type Picture } from './faces';
-import { PICTURE, type Laptop } from './laptop';
-import type { OpeningTicket, Slot } from './types';
+import { PICTURE, type Laptop } from '../laptop';
+import type { SpaceTicket, Slot } from '../types';
 import { sessionOf, type Session } from './sessions';
-import { face, slab } from './slab';
+import { face, slab } from '../slab';
 
 // The sessions, which are terminals first and tickets in the end. Each has four places: a quarter of a window, a turn
 // around the laptop, a spot on the wall of tickets, and its row in the app.
@@ -98,7 +98,7 @@ const clearance = curve(
 // None stands that close to the line from the camera to the laptop, once time stops.
 const sightRoom = curve([FREEZE - 0.9, 0], [FREEZE, 2.1], [WALL + 0.3, 2.1], [WALL + 1, 0]);
 
-export function buildFlock(scene: Scene, tickets: OpeningTicket[], slots: Slot[], laptop: Laptop): Flock {
+export function buildFlock(scene: Scene, tickets: SpaceTicket[], slots: Slot[], laptop: Laptop): Flock {
   const windows = windowPoses(Math.ceil(tickets.length / PANES));
   const bars = windows.map((pose) => windowBar(pose));
   scene.add(...bars);
@@ -137,7 +137,7 @@ function memberBuilder(windows: Pose[], count: number, laptop: Laptop) {
     face: face(TICKET.width - 0.006, TICKET.height - 0.006, 0.057),
   };
   const cardBody = new MeshStandardMaterial({ color: 0xe8eeee, roughness: 0.5 });
-  return (ticket: OpeningTicket, slot: Slot | undefined, index: number): Member => {
+  return (ticket: SpaceTicket, slot: Slot | undefined, index: number): Member => {
     const window = windows[Math.floor(index / PANES)];
     if (!window || !slot) throw new Error(`${ticket.id} has no place`);
     const screen = terminalPicture();

@@ -130,7 +130,7 @@ body {
   pointer-events: none;
 }
 
-/* The scene in three dimensions of an opening (scripts/film/opening), over the desk and under the captions. */
+/* The scene in three dimensions of an opening (scripts/film/space), over the desk and under the captions. */
 #space {
   position: fixed;
   inset: 0;

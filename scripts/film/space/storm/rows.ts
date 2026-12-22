@@ -1,9 +1,9 @@
 import { AdditiveBlending, Mesh, MeshBasicMaterial, PlaneGeometry, type Scene } from 'three';
-import { progress } from './curves';
+import { progress } from '../curves';
 import { appDownTo } from './screen';
 import type { Landing } from './flock';
-import { PICTURE, type Laptop } from './laptop';
-import type { Slot } from './types';
+import { PICTURE, type Laptop } from '../laptop';
+import type { Slot } from '../types';
 
 // The rows of the app stay hidden until their ticket is in, and light up as it lands. So does the row of an app in the
 // sidebar, for each of its tickets.

@@ -14,7 +14,7 @@ import {
 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { WAVE } from './beats';
-import { curve } from './curves';
+import { curve } from '../curves';
 
 // The ground: dark and polished, so that it mirrors what is over it, softer the higher it is. The light that turns the
 // sessions into tickets runs over it.

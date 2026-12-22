@@ -19,8 +19,8 @@ import {
 } from 'three';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { WALL, WAVE } from './beats';
-import { curve, randomOf } from './curves';
-import type { Laptop } from './laptop';
+import { curve, randomOf } from '../curves';
+import type { Laptop } from '../laptop';
 
 // The light of the scene: cold and low in the storm, then the colors of Stripbay once the tickets are there.
 

@@ -1,4 +1,5 @@
 import { NEW_PR } from '../../demo/prs';
+import type { Move } from '../cast';
 import type { Entry, Story } from '../stage';
 
 // What the main film tells, from the words said out loud to the merge: STORM, the mood journal app of the demo, loses
@@ -55,3 +56,11 @@ export const BUILT: Entry = { kind: 'progress', title: 'Deleted entries now go t
 export const QUESTION = 'How long should the trash keep an entry?';
 export const ANSWER = '30 days, then erase it';
 export const CHECKED: Entry = { kind: 'progress', title: 'The trash empties after 30 days' };
+
+// What other agents of STORM do meanwhile.
+export const FACE_ID_HANDED_OVER: Move = { id: 'STORM-13', to: 'review', by: 'agent' };
+export const SYNC_HANDED_OVER: Move = { id: 'STORM-12', to: 'review', by: 'agent' };
+
+// The ticket of the demo whose agent asks to run a command auto mode refused, and what it writes once it ran.
+export const WAITS_FOR_YES = { id: 'STORM-7' };
+export const SENT_TO_QA: Entry = { kind: 'progress', title: 'The preview build is with QA' };

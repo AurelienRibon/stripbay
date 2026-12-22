@@ -93,7 +93,7 @@ half the pace. `--built` keeps the UI as last built, for several films at once.
   leaves the page.
 - `scripts/film/launch/` holds a file per film: what it tells, then its scene.
 
-`main` opens and ends in three dimensions, with three.js (`scripts/film/opening/`, called by `launch/main-opening.ts`): its
+`main` opens and ends in three dimensions, with three.js (`scripts/film/space/`, called by `launch/main-opening.ts`): its
 canvas lies over the desk, and leaves once the screen of its laptop fills the picture, on the very pixels of the app.
 
 - All of it is a function of the time (`curves.ts`): `beats.ts` says when, `camera.ts` from where, `flock.ts` where each

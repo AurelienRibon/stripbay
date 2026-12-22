@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
-import type { OpeningTicket, TicketStatus } from './types';
+import type { SpaceTicket, TicketStatus } from '../types';
 import type { Line, LineKind, Session } from './sessions';
 
 // What is drawn on a terminal and on a ticket.
@@ -90,7 +90,7 @@ export function drawTerminal({ context, texture }: Picture, session: Session, t:
   texture.needsUpdate = true;
 }
 
-export function drawTicket({ context, texture }: Picture, ticket: OpeningTicket): void {
+export function drawTicket({ context, texture }: Picture, ticket: SpaceTicket): void {
   const { width, height } = TICKET;
   const color = STATUS_COLORS[ticket.status];
   context.fillStyle = STATUS_GROUNDS[ticket.status];

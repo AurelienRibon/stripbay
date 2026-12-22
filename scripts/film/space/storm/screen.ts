@@ -1,6 +1,6 @@
 import { CanvasTexture, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Texture } from 'three';
 import { LANDED, WAVE } from './beats';
-import { curve, easeInOut, easeOut, progress, randomOf } from './curves';
+import { curve, easeInOut, easeOut, progress, randomOf } from '../curves';
 
 // What the screen of the laptop shows: terminals, then the mark of Stripbay, then the app.
 

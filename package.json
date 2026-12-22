@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/film/opening",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/film/space",
     "check": "bun scripts/check.ts",
     "format": "prettier --write .",
     "serve": "bun src/server/main.ts",

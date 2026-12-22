@@ -45,7 +45,7 @@ interface Zoom {
 
 export interface LaunchFilm {
   opensOn: string; // the page of the app it starts on
-  gpu?: boolean; // for one that draws in three dimensions (film/opening)
+  gpu?: boolean; // for one that draws in three dimensions (film/space)
   appScale?: number; // under 1, the window holds more of the app, smaller: a long list. 1 when not given
   // What is done before the film starts, in real time.
   prepare?(desk: Desk): Promise<void>;
@@ -75,7 +75,7 @@ const SETTLE_MS = 2500;
 const BUDGET_MS = 60 * 60_000;
 const BROWSER_BARS = 240; // as in readme/studio.ts
 const DESK_FILES = join(ROOT, 'scripts/film/desk');
-const OPENING = join(ROOT, 'scripts/film/opening/page.ts'); // built as the page asks for it
+const SPACE = join(ROOT, 'scripts/film/space/page.ts'); // built as the page asks for it
 const UNDER_THE_DESK = { x: DESK.width * 0.62, y: DESK.height + 40 }; // where the pointer comes from
 // The browser underlines in red the words its dictionary lacks: not in a film.
 const NO_SPELLCHECK = `for (const field of document.querySelectorAll('textarea')) field.spellcheck = false`;
@@ -191,10 +191,10 @@ async function serveDesk(page: HeadlessPage): Promise<void> {
 }
 
 async function deskFile(file: string): Promise<{ type: string; content: Uint8Array }> {
-  if (file === 'opening.js') {
-    const { outputs } = await Bun.build({ entrypoints: [OPENING], target: 'browser' });
+  if (file === 'space.js') {
+    const { outputs } = await Bun.build({ entrypoints: [SPACE], target: 'browser' });
     const script = outputs[0];
-    if (!script) throw new Error('The opening was not built');
+    if (!script) throw new Error('The scenes in space were not built');
     return { type: 'text/javascript', content: new Uint8Array(await script.arrayBuffer()) };
   }
   const path = file.startsWith('fonts/') ? join(ROOT, 'site', file) : join(DESK_FILES, file);

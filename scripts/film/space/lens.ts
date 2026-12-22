@@ -15,25 +15,18 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { aim, type CameraMan } from './camera';
+import { aim } from './view';
+import type { World } from './world';
 
 // Takes one picture as a film camera does: the scene is drawn many times while the shutter is open, each time a little
 // later and from another point of the lens, and all are added up. What moves or is out of focus blurs, and no edge has
 // steps.
 
-export interface Exposure {
-  t: number; // the time of the picture, in seconds
-  samples: number;
-  cameraMan: CameraMan;
-  update(t: number, sample: LensSample): void; // puts the scene at that time
-  bloom: number;
-  plain: number; // 1: the colors as they are, with no look of film: the picture is the one of the app
-}
-
 export interface LensSample {
   camera: PerspectiveCamera;
   // Two numbers from 0 to 1, others on each sample: to spread the lights and the reflections.
   spread: Vector2;
+  round: Vector2; // two more
 }
 
 const SHUTTER_S = 0.6 / 60; // how long it stays open
@@ -98,9 +91,12 @@ export class Lens {
     this.sheetScene.add(this.sheet);
   }
 
-  expose(scene: Scene, exposure: Exposure): void {
+  // `t`: the time of the picture, in seconds.
+  expose(world: World, t: number, samples: number): void {
     const { renderer, sum, sample, add, print } = this;
-    const { t, samples, cameraMan, update, bloom, plain } = exposure;
+    const { scene, cameraMan } = world;
+    const bloom = world.bloom(t);
+    world.prepare?.(t);
     renderer.autoClear = false;
     renderer.setRenderTarget(sum);
     renderer.setClearColor(0x000000, 0);
@@ -111,7 +107,7 @@ export class Lens {
       const view = cameraMan(at);
       aim(this.camera, view);
       this.throughPoint(index, samples, view.aperture, view.focus);
-      update(at, { camera: this.camera, spread: spreadOf(index) });
+      world.update(at, { camera: this.camera, spread: spreadOf(index), round: roundOf(index) });
       renderer.setRenderTarget(sample);
       renderer.clear();
       renderer.render(scene, this.camera);
@@ -121,7 +117,7 @@ export class Lens {
       this.bloom.strength = bloom;
       this.bloom.render(renderer, sample, sum, 0, false);
     }
-    setUniform(print, 'plain', plain);
+    setUniform(print, 'plain', world.plain(t));
     setUniform(print, 't', t % 10);
     this.draw(print, null);
   }
@@ -161,4 +157,8 @@ function setUniform(material: ShaderMaterial, name: string, value: number): void
 // Points that fill a square evenly, however many are taken.
 function spreadOf(index: number): Vector2 {
   return new Vector2((0.5 + index * 0.7548776662) % 1, (0.5 + index * 0.569840291) % 1);
+}
+
+function roundOf(index: number): Vector2 {
+  return new Vector2((0.5 + index * 0.8191725134) % 1, (0.5 + index * 0.6710436067) % 1);
 }

@@ -8,6 +8,7 @@ import { listEvents } from '../../../src/core/events';
 import { addEntry } from '../../../src/core/journal';
 import { markSeen } from '../../../src/core/sessions';
 import { transcriptPath } from '../../../src/core/transcript-tail';
+import type { Entry } from '../stage';
 
 // The agent of the main film, for what the stage (stage.ts) leaves out: it asks the owner a question, takes the ticket
 // back with his answer, and hands it over with a screenshot. It writes in the database as `stripbay` does, and rests
@@ -53,7 +54,13 @@ export function agentOn(home: string, ticketId: string, lateMs: number): TicketA
   };
 }
 
-// The agent Stripbay launched on the ticket, as it signs what it writes.
+// `stripbay log`, from the agent at work on another ticket of the demo.
+export function writeAs(home: string, ticketId: string, entry: Entry): void {
+  const store = openStore(home);
+  addEntry(store, ticketId, entry, callerOn(store, ticketId));
+}
+
+// The agent at work on the ticket, as it signs what it writes.
 function callerOn(store: Store, ticketId: string): AgentCaller {
   const row = store.db
     .query<{ session_id: string; cwd: string; branch: string | null; name: string | null }, [string]>(
