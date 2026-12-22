@@ -43,7 +43,7 @@ describe('ticket text', () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const launcher = fakeLauncher();
     const { id } = createTicket(store, { app: 'storm', title: 'Fix the chart' }, USER);
-    await launchAgent(store, launcher, id, { model: 'claude-opus-5-5', effort: 'high' }, () => NO_LIVE);
+    await launchAgent(store, launcher, id, { model: 'opus', effort: 'high' }, () => NO_LIVE);
     addEntry(store, id, { kind: 'progress', title: 'Reproduced' }, agent('s1'));
     writeTx(store, () => linkPr(store, id, PR, agent('s1'), nowIso()));
     addEntry(store, id, { kind: 'summary', title: 'Fixed' }, agent('s1'));
@@ -65,7 +65,7 @@ describe('ticket text', () => {
     const all = said(timelineOf(store, id, 'all')).join('\n');
     for (const record of [
       'system (user) Created',
-      'system (user) Agent launched: Opus 5.5, high effort',
+      'system (user) Agent launched: Opus, high effort',
       'system (agent) Status: todo → doing',
       'system (agent) Linked PR #4',
       'system (user) Tags: none → charts',

@@ -11,7 +11,7 @@ export interface Store {
   home: string;
 }
 
-const SCHEMA_VERSION = 36;
+const SCHEMA_VERSION = 37;
 const WAL_ATTEMPTS = 20;
 
 // Only pull request URLs are kept, with nothing after the number: https://<host>/<owner>/<repo>/pull/<number>.
@@ -300,6 +300,12 @@ const UPGRADES: Record<number, string[]> = {
      )`,
   ],
   36: ['ALTER TABLE asides ADD COLUMN follows INTEGER REFERENCES asides(event_id) ON DELETE CASCADE'],
+  // An agent is chosen by the family of its model, no more by one version of it.
+  37: ['haiku', 'sonnet', 'opus', 'fable'].flatMap((family) => [
+    `UPDATE OR REPLACE agent_presets SET model = '${family}' WHERE model LIKE 'claude-${family}-%'`,
+    `UPDATE tickets SET pending_agent = json_set(pending_agent, '$.model', '${family}')
+       WHERE json_extract(pending_agent, '$.model') LIKE 'claude-${family}-%'`,
+  ]),
 };
 
 export function openStore(home: string = stripbayHome()): Store {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Folder, GitBranch, Layers } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { modelName } from '../../../src/core/agent-models';
 import type { Agent } from '../../../src/core/types';
 import { MS } from '../app/glide';
 import AgentDot from '../components/AgentDot.vue';
@@ -11,7 +12,7 @@ import RelTime from '../components/RelTime.vue';
 import StatusIcon from '../components/StatusIcon.vue';
 import { appsByKey } from '../composables/apps';
 import { vTooltip } from '../composables/tooltip';
-import { contextColor, contextHint, effortLabel, modelName, modelTone } from '../lib/agent-setup';
+import { contextColor, contextHint, effortLabel, modelTone } from '../lib/agent-setup';
 import { baseName, formatTokens, pathTail } from '../lib/format';
 import { CLOSED, KIND_META, STATUS_META, type Tone } from '../lib/meta';
 import type { Standing } from './standing';

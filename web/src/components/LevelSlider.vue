@@ -43,7 +43,7 @@ function onPress(): void {
   <div :class="['level-slider', { unset }]" :style="heat">
     <div class="row">
       <label class="name" :for="inputId">{{ label }}</label>
-      <span class="level">{{ current?.title ?? current?.name }}</span>
+      <span class="level">{{ current?.name }}</span>
       <slot name="aside" />
     </div>
     <input
@@ -54,7 +54,7 @@ function onPress(): void {
       min="0"
       :max="last"
       step="1"
-      :aria-valuetext="current?.title ?? current?.name ?? 'None'"
+      :aria-valuetext="current?.name ?? 'None'"
       @pointerdown="onPress"
     />
     <div class="stops">
@@ -78,7 +78,6 @@ function onPress(): void {
 export interface Level<T> {
   value: T;
   name: string; // under the track
-  title?: string; // above it once chosen, the name when not given
   color: string;
 }
 </script>

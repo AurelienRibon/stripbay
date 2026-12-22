@@ -14,7 +14,7 @@ describe.concurrent('CLI', () => {
     const env = { TZ: 'Europe/Paris' };
     const run = (args: string[]) => runCli(home, args, { env });
     await run(['app', 'add', 'storm', '--name', 'STORM', '--prefix', 'STORM']);
-    writeFileSync(join(home, '.env'), 'CLI_AGENT_MODEL=claude-sonnet-5-5\nCLI_AGENT_EFFORT=high\n');
+    writeFileSync(join(home, '.env'), 'CLI_AGENT_MODEL=sonnet\nCLI_AGENT_EFFORT=high\n');
 
     const added = await run([
       'add',
@@ -23,29 +23,23 @@ describe.concurrent('CLI', () => {
       '--start-at',
       '2099-11-30 18:00 America/New_York',
     ]);
-    expect(added.stdout.split('\n')[1]).toBe(
-      'Its agent starts 2099-12-01 00:00 Europe/Paris, Sonnet 5.5 at high effort',
-    );
+    expect(added.stdout.split('\n')[1]).toBe('Its agent starts 2099-12-01 00:00 Europe/Paris, Sonnet at high effort');
     expect((await run(['list', 'storm'])).stdout).toContain(
       'Check the T+1 decoding  starts 2099-12-01 00:00 Europe/Paris',
     );
     expect((await run(['show', 'STORM-1'])).stdout).toContain(
-      'scheduled: 2099-12-01 00:00 Europe/Paris, Sonnet 5.5 at high effort (Stripbay launches it then',
+      'scheduled: 2099-12-01 00:00 Europe/Paris, Sonnet at high effort (Stripbay launches it then',
     );
     expect((await run(['next', 'storm'])).stdout).toBe(
       'No todo ticket in storm. Not ready: STORM-1 (starts by itself 2099-12-01 00:00 Europe/Paris).\n',
     );
 
     const moved = await run(['edit', 'STORM-1', '--start-at', '2099-12-02 09:30']);
-    expect(moved.stdout.split('\n')[1]).toBe(
-      'Its agent starts 2099-12-02 09:30 Europe/Paris, Sonnet 5.5 at high effort',
-    );
+    expect(moved.stdout.split('\n')[1]).toBe('Its agent starts 2099-12-02 09:30 Europe/Paris, Sonnet at high effort');
     const fable = await run(['edit', 'STORM-1', '--start-at', '2099-12-02 10:00', '--model', 'fable']);
-    expect(fable.stdout.split('\n')[1]).toBe(
-      'Its agent starts 2099-12-02 10:00 Europe/Paris, Fable 5.2 at high effort',
-    );
+    expect(fable.stdout.split('\n')[1]).toBe('Its agent starts 2099-12-02 10:00 Europe/Paris, Fable at high effort');
     const kept = await run(['edit', 'STORM-1', '--start-at', '2099-12-03 10:00', '--effort', 'max']);
-    expect(kept.stdout.split('\n')[1]).toBe('Its agent starts 2099-12-03 10:00 Europe/Paris, Fable 5.2 at max effort');
+    expect(kept.stdout.split('\n')[1]).toBe('Its agent starts 2099-12-03 10:00 Europe/Paris, Fable at max effort');
     const timeless =
       'stripbay: --model and --effort go with --start-at "<time>": to start the agent now, stripbay launch <id>\n';
     expect((await run(['edit', 'STORM-1', '--model', 'haiku'])).stderr).toBe(timeless);
@@ -73,7 +67,7 @@ describe.concurrent('CLI', () => {
     expect((await run(['launch', 'STORM-1', '--effort', 'huge'])).stderr).toBe(
       'stripbay: Invalid effort "huge", expected one of: low, medium, high, xhigh, max\n',
     );
-    expect((await run(['launch', 'STORM-1', '--model', 'claude-haiku-5-5'])).stderr).toBe(
+    expect((await run(['launch', 'STORM-1', '--model', 'haiku'])).stderr).toBe(
       'stripbay: The Stripbay server, which launches agents, does not answer on 9\n',
     );
     expect((await run(['launch', 'STORM-2'])).stderr).toBe('stripbay: Ticket STORM-2 not found\n');

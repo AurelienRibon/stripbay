@@ -24,7 +24,7 @@ const NOTES: DemoNote[] = [
     source: 'agents',
     kind: 'action',
     title: 'Agent launched on BRICK-5',
-    detail: 'Sonnet 5.5, medium effort',
+    detail: 'Sonnet, medium effort',
     ticketId: 'BRICK-5',
   },
   {
@@ -129,7 +129,7 @@ const NOTES: DemoNote[] = [
     source: 'agents',
     kind: 'action',
     title: 'Agent launched on STORM-7',
-    detail: 'Fable 5.2, high effort',
+    detail: 'Fable, high effort',
     ticketId: 'STORM-7',
   },
   {

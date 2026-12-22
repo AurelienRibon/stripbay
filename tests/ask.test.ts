@@ -13,7 +13,7 @@ afterEach(() => {
 
 const Slug = z.object({ slug: z.string() });
 const QUESTION: ClaudeQuestion<z.infer<typeof Slug>> = {
-  model: 'claude-haiku-5-5',
+  model: 'haiku',
   effort: 'low',
   system: 'Name the branch.',
   content: [
@@ -38,7 +38,7 @@ describe('asking Claude through Claude Code', () => {
       'stream-json',
       '--verbose',
     ]);
-    expect(after(args, '--model')).toBe('claude-haiku-5-5');
+    expect(after(args, '--model')).toBe('haiku');
     expect(after(args, '--effort')).toBe('low');
     expect(after(args, '--system-prompt')).toBe('Name the branch.');
     expect(JSON.parse(after(args, '--json-schema'))).toMatchObject({ properties: { slug: { type: 'string' } } });

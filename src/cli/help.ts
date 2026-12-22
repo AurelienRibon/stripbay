@@ -1,6 +1,5 @@
 import { StripbayError } from '../core/errors';
-import { AGENT_EFFORTS } from '../core/types';
-import { MODEL_FAMILIES } from './agent-options';
+import { AGENT_EFFORTS, AGENT_MODELS } from '../core/types';
 import { uiUrl } from './format';
 
 // The canonical documentation agents read: `stripbay help` prints everything, `stripbay help <command>` one entry.
@@ -326,7 +325,7 @@ const ENTRIES: HelpEntry[] = [
   },
   {
     command: 'launch',
-    usage: [`stripbay launch <id> [--model ${MODEL_FAMILIES.join('|')}] [--effort ${AGENT_EFFORTS.join('|')}]`],
+    usage: [`stripbay launch <id> [--model ${AGENT_MODELS.join('|')}] [--effort ${AGENT_EFFORTS.join('|')}]`],
     about: 'Start an agent on the ticket now, in the background, as the owner does from its page.',
     notes: [
       'The agent set in Settings for what --model and --effort leave out: the owner changes it in the UI. On a ticket',

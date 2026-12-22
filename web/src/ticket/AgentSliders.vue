@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AGENT_EFFORTS, AGENT_MODEL_NAMES, AGENT_MODELS, type AgentLaunch } from '../../../src/core/types';
 import LevelSlider, { type Level } from '../components/LevelSlider.vue';
-import { EFFORT_COLORS, EFFORT_LABELS, modelColor, modelFamily } from '../lib/agent-setup';
+import { EFFORT_COLORS, EFFORT_LABELS, modelColor } from '../lib/agent-setup';
 
 // The model and the effort of an agent, each on a slider from the lightest to the most powerful.
 const choice = defineModel<AgentLaunch>({ required: true });
@@ -25,8 +25,7 @@ const choice = defineModel<AgentLaunch>({ required: true });
 <script lang="ts">
 const MODELS: Level<AgentLaunch['model']>[] = AGENT_MODELS.map((model) => ({
   value: model,
-  name: modelFamily(model),
-  title: AGENT_MODEL_NAMES[model],
+  name: AGENT_MODEL_NAMES[model],
   color: modelColor(model),
 }));
 

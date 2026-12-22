@@ -64,7 +64,7 @@ describe('resetting a ticket', () => {
     const store = testStore();
     const { id } = createTicket(store, { app: 'storm', title: 'Scheduled wrong' }, USER);
     const startAt = new Date(Date.now() + 3_600_000).toISOString();
-    scheduleTicket(store, id, { startAt, agent: { model: 'claude-opus-5-5', effort: 'high' } }, USER);
+    scheduleTicket(store, id, { startAt, agent: { model: 'opus', effort: 'high' } }, USER);
     expect(resetTicket(store, id, NO_LIVE)).toMatchObject({ startAt: null, pendingAgent: null });
 
     setStatus(store, id, 'doing', agent('s1', BRANCH));

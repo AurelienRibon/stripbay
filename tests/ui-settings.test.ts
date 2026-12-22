@@ -16,10 +16,10 @@ describe('what the pages remember of the owner', () => {
     const home = tempDir();
     writeFileSync(join(home, '.env'), 'TERMINAL_APP=ghostty\n');
     expect(setUiSettings(home, { theme: 'dark' })).toEqual({ ...DEFAULT_UI_SETTINGS, theme: 'dark' });
-    const agent = { model: 'claude-sonnet-5-5', effort: 'medium' } as const;
+    const agent = { model: 'sonnet', effort: 'medium' } as const;
     expect(setUiSettings(home, { hidePrivate: true, agent })).toEqual({ theme: 'dark', hidePrivate: true, agent });
     expect(await Bun.file(join(home, '.env')).text()).toBe(
-      'TERMINAL_APP=ghostty\nTHEME=dark\nHIDE_PRIVATE=true\nLAST_AGENT_MODEL=claude-sonnet-5-5\nLAST_AGENT_EFFORT=medium\n',
+      'TERMINAL_APP=ghostty\nTHEME=dark\nHIDE_PRIVATE=true\nLAST_AGENT_MODEL=sonnet\nLAST_AGENT_EFFORT=medium\n',
     );
   });
 
