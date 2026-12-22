@@ -19,7 +19,7 @@ import {
 export type Transcriber = (audio: File, vocabulary: string[]) => Promise<string>;
 
 // Fast, cheap and good at French.
-export const DEFAULT_VOICE_MODEL: VoiceModel = 'voxtral-mini-transcribe-3';
+export const DEFAULT_VOICE_MODEL: VoiceModel = 'voxtral-mini';
 
 const KEYS: Record<VoiceProvider, string> = { mistral: 'MISTRAL_API_KEY', openai: 'OPENAI_API_KEY' };
 const MODEL = 'TRANSCRIBE_MODEL';
@@ -64,10 +64,10 @@ export function voiceApiKey(home: string, provider: VoiceProvider): string | nul
   return envFileValue(envFile(home), KEYS[provider]);
 }
 
-// The model chosen, else the default, also when the one written by hand is unknown.
+// The model chosen, also when written with a version ("voxtral-small-transcribe-3"), else the default.
 export function voiceModel(home: string): VoiceModel {
   const written = envFileValue(envFile(home), MODEL) ?? envFileValue(envFile(home), MISTRAL_MODEL);
-  return VOICE_MODELS.find((model) => model === written) ?? DEFAULT_VOICE_MODEL;
+  return VOICE_MODELS.find((model) => written?.startsWith(model)) ?? DEFAULT_VOICE_MODEL;
 }
 
 // The terms the owner wants spelled right, in the order they were added.

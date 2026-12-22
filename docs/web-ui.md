@@ -93,8 +93,8 @@ adds the ticket, Shift+Enter starts a new line (the first line is the title, the
 Screenshots can be pasted or dropped wherever a ticket is written: the quick add bar, the
 description editor and the comments. They are stored with the ticket's other artifacts, and `stripbay show` gives agents
 their path.
-The same fields take dictation once the model chosen in Settings has its API key: Mistral's Voxtral (Mini or Small,
-version 3) or OpenAI's GPT Transcribe. A microphone shows next to them, a first press records, a second (or Enter)
+The same fields take dictation once the model chosen in Settings has its API key: Mistral's Voxtral (Mini or Small)
+or OpenAI's GPT Transcribe. A microphone shows next to them, a first press records, a second (or Enter)
 stops it and has the model write it down at the caret. The browser sends the recording to the server, which calls the
 provider with its key: the keys never reach the page. The names of the apps and their tags go along as vocabulary, so
 they come back spelled right. A recording stops by itself after 5 minutes.

@@ -1,11 +1,18 @@
 import { StripbayError } from '../core/errors';
-import { VOICE_MODEL_PROVIDERS, VOICE_PROVIDER_NAMES, type VoiceProvider } from '../core/types';
+import { VOICE_MODEL_PROVIDERS, VOICE_PROVIDER_NAMES, type VoiceModel, type VoiceProvider } from '../core/types';
 import { isRecord } from '../core/validate';
 import { voiceApiKey, voiceModel, type Transcriber } from '../core/voice';
 
 const BASE_URLS: Record<VoiceProvider, string> = {
   mistral: 'https://api.mistral.ai',
   openai: 'https://api.openai.com',
+};
+// The version of each model that runs, by its API id: the only place to change for a new one. Mistral has no id that
+// follows its latest version, its `-latest` ones stay generations behind.
+const API_IDS: Record<VoiceModel, string> = {
+  'voxtral-mini': 'voxtral-mini-transcribe-3-1',
+  'voxtral-small': 'voxtral-small-transcribe-3-1',
+  'gpt-transcribe': 'gpt-transcribe',
 };
 const TIMEOUT_MS = 60_000;
 const MAX_MISTRAL_TERMS = 100; // what Mistral documents
@@ -21,7 +28,7 @@ export function voiceTranscriber(home: string, baseUrls = BASE_URLS): Transcribe
     const apiKey = voiceApiKey(home, provider);
     if (!apiKey) throw new StripbayError('invalid', `Add your ${name} API key in Settings to dictate`);
     const form = new FormData();
-    form.set('model', model);
+    form.set('model', API_IDS[model]);
     form.set('file', audio);
     appendVocabulary(form, provider, vocabulary);
     const response = await post(`${baseUrls[provider]}/v1/audio/transcriptions`, apiKey, form, name);

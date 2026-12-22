@@ -29,7 +29,7 @@ describe('.env file writes', () => {
 describe('voice settings', () => {
   test('start without keys, on the light model, with Stripbay as the only keyword', () => {
     expect(voiceSettings(tempDir())).toEqual({
-      model: 'voxtral-mini-transcribe-3',
+      model: 'voxtral-mini',
       keyHints: { mistral: null, openai: null },
       keywords: ['Stripbay'],
     });
@@ -64,7 +64,13 @@ describe('voice settings', () => {
       'does not look like an API key from OpenAI',
     );
     writeFileSync(join(home, '.env'), 'TRANSCRIBE_MODEL=whisper\n');
-    expect(voiceSettings(home).model).toBe('voxtral-mini-transcribe-3');
+    expect(voiceSettings(home).model).toBe('voxtral-mini');
+  });
+
+  test('run the version of today for a model kept with the one of its time', () => {
+    const home = tempDir();
+    writeFileSync(join(home, '.env'), 'TRANSCRIBE_MODEL=voxtral-small-transcribe-3\n');
+    expect(voiceSettings(home).model).toBe('voxtral-small');
   });
 
   test('keep the keywords on one line, each once, a pasted list split into terms', () => {
@@ -89,7 +95,7 @@ describe('voice settings', () => {
   test('read the model where only Mistral kept it, until another one is chosen', () => {
     const home = tempDir();
     writeFileSync(join(home, '.env'), 'MISTRAL_API_KEY=abc\nMISTRAL_TRANSCRIBE_MODEL=voxtral-small-transcribe-3\n');
-    expect(voiceSettings(home).model).toBe('voxtral-small-transcribe-3');
+    expect(voiceSettings(home).model).toBe('voxtral-small');
     updateVoiceSettings(home, { model: 'gpt-transcribe' });
     expect(readFileSync(join(home, '.env'), 'utf8')).toBe('MISTRAL_API_KEY=abc\nTRANSCRIBE_MODEL=gpt-transcribe\n');
   });
@@ -146,19 +152,22 @@ describe('voice transcriber', () => {
   };
 
   test('sends the recording as it is to Mistral with its key, the vocabulary as context bias', async () => {
-    expect(await transcribe('voxtral-mini-transcribe-3', 'dictation.webm', ['STORM', 'Deckbook'])).toBe(
-      'Bonjour Stripbay.',
-    );
+    expect(await transcribe('voxtral-mini', 'dictation.webm', ['STORM', 'Deckbook'])).toBe('Bonjour Stripbay.');
     const last = received.at(-1);
-    expect(last).toMatchObject({ provider: 'mistral', auth: 'Bearer mistral-key', model: 'voxtral-mini-transcribe-3' });
+    expect(last).toMatchObject({
+      provider: 'mistral',
+      auth: 'Bearer mistral-key',
+      model: 'voxtral-mini-transcribe-3-1',
+    });
     expect(last).toMatchObject({ contextBias: ['STORM', 'Deckbook'], keywords: [] });
     expect(last?.file instanceof File && [last.file.name, await last.file.text()]).toEqual(['dictation.webm', 'OPUS']);
   });
 
   test('sends a hundred words of vocabulary to Mistral at most, what it takes', async () => {
     const vocabulary = Array.from({ length: 120 }, (_, index) => `word${index}`);
-    await transcribe('voxtral-small-transcribe-3', 'dictation.webm', vocabulary);
+    await transcribe('voxtral-small', 'dictation.webm', vocabulary);
     expect(received.at(-1)?.contextBias).toHaveLength(100);
+    expect(received.at(-1)?.model).toBe('voxtral-small-transcribe-3-1');
   });
 
   test('sends GPT Transcribe to OpenAI with its key, the vocabulary as keywords it accepts', async () => {
@@ -171,10 +180,10 @@ describe('voice transcriber', () => {
   });
 
   test("says why a provider turned the recording down, in the provider's words", async () => {
-    await expect(transcribe('voxtral-mini-transcribe-3', 'refused.webm')).rejects.toThrow(
+    await expect(transcribe('voxtral-mini', 'refused.webm')).rejects.toThrow(
       'Mistral refused the API key: check it in Settings',
     );
-    await expect(transcribe('voxtral-mini-transcribe-3', 'invalid.webm')).rejects.toThrow(
+    await expect(transcribe('voxtral-mini', 'invalid.webm')).rejects.toThrow(
       'Mistral could not transcribe (400): Audio file is corrupted',
     );
     await expect(transcribe('gpt-transcribe', 'refused.webm')).rejects.toThrow(
