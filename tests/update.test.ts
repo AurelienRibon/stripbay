@@ -244,6 +244,7 @@ describe.concurrent('self update of Stripbay.app', () => {
   test('holds its checkout while an app builds: the pull after the next merge waits, and its commit comes next', async () => {
     const { checkout, author } = repos();
     const { updater, calls, hold } = startApp(checkout, await headOf(checkout));
+    await updater.check(); // the one it starts with, over before the merge
     const first = await pushAsync(author, { 'src/server/a.ts': 'first merge' });
     const release = hold();
     const updating = updater.check();
