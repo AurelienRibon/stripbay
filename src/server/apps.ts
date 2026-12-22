@@ -19,7 +19,12 @@ export function appRoutes(ctx: ServerContext) {
     },
     '/api/apps': {
       GET: guarded(ctx, () => json(listAppsWithCounts(ctx.store, workingByApp(ctx.store, ctx.live())))),
-      POST: guarded(ctx, async (req) => json(createApp(ctx.store, parseNewApp(await req.json())), 201)),
+      // What this Mac needs depends on the apps: gh for one on GitHub.
+      POST: guarded(ctx, async (req) => {
+        const app = createApp(ctx.store, parseNewApp(await req.json()));
+        void ctx.doctor?.check();
+        return json(app, 201);
+      }),
     },
     '/api/apps/:key': {
       PATCH: guarded(ctx, async (req: AppRequest) =>

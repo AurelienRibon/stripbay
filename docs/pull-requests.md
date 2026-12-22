@@ -73,6 +73,17 @@ A summary to review comes with a comment field: what you write there leaves with
 it tells the agent what to do next, once the pull request is merged (deploy it, check that the server starts). Send
 back needs one, Cancel and close takes it as the reason.
 
+## Without gh
+
+`gh` is optional. Only a repository on GitHub needs it, and only its owner hears of it:
+
+| `gh` missing, or logged out                          | What Stripbay does                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------------ |
+| No app on GitHub, no pull request open               | Nothing: Settings lists it as optional                                   |
+| An app on GitHub, or a pull request still open       | A warning in the sidebar and in Settings, with the command that fixes it |
+| `stripbay done` on a branch of a GitHub repository   | Refused, nothing pushed: the agent asks the owner to set `gh` up         |
+| Approve on a ticket whose pull request is still open | The ticket closes, the merge waits for `gh`: the pull request says why   |
+
 ## Without GitHub
 
 A repository whose `origin` is not on GitHub (another host, a folder), or that has none, gets no pull request: the

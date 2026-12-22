@@ -60,6 +60,9 @@ const RESOLVE_MUTATION = `mutation($thread: ID!) {
   resolveReviewThread(input: { threadId: $thread }) { thread { id } }
 }`;
 
+// No call to gh works until the owner sets it up. The message says how.
+export class GhNotReady extends Error {}
+
 export function ghHost(): PrHost {
   return {
     async find(repo, branch) {
@@ -331,15 +334,19 @@ function messageOf(message: PrMessage): string[] {
   return ['--title', message.title, '--body', message.body];
 }
 
-// Runs outside any repository, so gh never touches a local checkout. Rejects with gh's own message.
 // The GitHub CLI Stripbay runs, null when none is installed.
 export function ghBinary(): string | null {
   return process.env.STRIPBAY_GH || Bun.which('gh') || HOMEBREW_PATHS.find((path) => existsSync(path)) || null;
 }
 
+const NOT_INSTALLED = 'The GitHub CLI (gh) is not installed (brew install gh, then gh auth login)';
+const NOT_LOGGED_IN = 'The GitHub CLI (gh) is not logged in (gh auth login)';
+const LOGGED_OUT_CODE = 4; // gh help exit-codes
+
+// Runs outside any repository, so gh never touches a local checkout. Rejects with gh's own message, or GhNotReady.
 async function gh(args: string[]): Promise<string> {
   const binary = ghBinary();
-  if (!binary) throw new Error('The GitHub CLI (gh) is not installed: Stripbay reads and merges pull requests with it');
+  if (!binary || !existsSync(binary)) throw new GhNotReady(NOT_INSTALLED);
   const child = Bun.spawn([binary, ...args], {
     cwd: tmpdir(),
     stdin: 'ignore',
@@ -353,6 +360,7 @@ async function gh(args: string[]): Promise<string> {
     new Response(child.stderr).text(),
     child.exited,
   ]);
+  if (code === LOGGED_OUT_CODE) throw new GhNotReady(NOT_LOGGED_IN);
   if (code !== 0) throw new Error(stderr.trim() || `gh ${args.slice(0, 2).join(' ')} failed with code ${code}`);
   return stdout;
 }

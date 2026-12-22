@@ -155,6 +155,20 @@ describe.concurrent('stripbay done', () => {
     expect(commitOf(store, second.id)?.subject).toBe('Legend (STORM-2)');
   }, 60_000);
 
+  test('on GitHub without gh, pushes nothing and says to ask the owner', async () => {
+    const { home, store, checkout, origin } = await workshop();
+    const { id } = ticket(store, 'Chart');
+    await gitAsync(checkout, 'checkout', '--quiet', '-b', 'storm-1-chart');
+    await commitAsync(checkout, { 'chart.ts': 'points' });
+
+    const refused = await doneWithoutGh(home, checkout, id, '--pr', MESSAGE);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain('The GitHub CLI (gh) is not installed (brew install gh, then gh auth login)');
+    expect(refused.stderr).toContain('ask with stripbay blocked');
+    expect(await gitAsync(origin, 'branch', '--list', 'storm-1-chart')).toBe('');
+    expect(show(store, id)).toMatchObject({ status: 'todo', prs: [], localMerge: null });
+  }, 60_000);
+
   test('hands a ticket over without a pull request when there is no branch of work, and says why', async () => {
     const { home, store, checkout } = await workshop();
     const { id } = ticket(store, 'Thinking');

@@ -16,13 +16,17 @@ export interface Target {
 }
 
 export async function readTarget(root: string): Promise<Target | null> {
-  const remote = parseRemoteUrl((await git(root, 'config', '--get', 'remote.origin.url').catch(() => null)) ?? '');
+  const github = await githubOrigin(root);
   const originHead = await defaultOfOrigin(root);
-  if (remote && isGitHubHost(remote.host)) {
-    return originHead ? { github: remote, base: originHead, branch: withoutOrigin(originHead) } : null;
-  }
+  if (github) return originHead ? { github, base: originHead, branch: withoutOrigin(originHead) } : null;
   const branch = await localDefault(root, originHead);
   return branch ? { github: null, base: branch, branch } : null;
+}
+
+// origin when it is on GitHub, null for a folder in no repository too.
+export async function githubOrigin(folder: string): Promise<RemoteRepo | null> {
+  const remote = parseRemoteUrl(await git(folder, 'config', '--get', 'remote.origin.url').catch(() => ''));
+  return remote && isGitHubHost(remote.host) ? remote : null;
 }
 
 // Reads https://github.com/acme/storm.git, git@github.com:acme/storm.git and ssh://git@github.com/acme/storm.

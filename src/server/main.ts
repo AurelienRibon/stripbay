@@ -29,6 +29,7 @@ import { packagedApp, updatedBySparkle } from '../desktop/app';
 import { FEED_URL } from '../desktop/product';
 import { feedReader, type ReleaseReader } from '../desktop/releases';
 import { environmentDoctor } from '../doctor/checks';
+import { worksOnGitHub } from '../doctor/on-github';
 import { ghHost } from '../github/gh';
 import { claudeBranchNamer } from '../llm/branch-namer';
 import { claudeConcluder } from '../llm/concluder';
@@ -356,7 +357,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     terminals: macTerminals(),
     finder: macFinder(),
     usage: claudeUsageReader(),
-    doctor: environmentDoctor(store.home, port),
+    doctor: environmentDoctor(store.home, port, () => worksOnGitHub(store)),
   });
 }
 

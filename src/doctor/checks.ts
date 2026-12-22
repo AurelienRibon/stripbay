@@ -20,13 +20,18 @@ import { findFfmpeg } from '../shot/mp4';
 
 // What Stripbay needs of the machine it runs on, checked for `stripbay doctor`, the server and its Settings page. The
 // binaries are the ones Stripbay runs: $STRIPBAY_CLAUDE and $STRIPBAY_GH stand in for Claude Code and gh. `port` is
-// the one the server of the home listens on.
-export function environmentDoctor(home: string, port: number = homePort(home)): Doctor {
+// the one the server of the home listens on. gh is optional, unless `needsGh` says that the owner's work needs it
+// (worksOnGitHub).
+export function environmentDoctor(
+  home: string,
+  port: number = homePort(home),
+  needsGh: () => Promise<boolean> = async () => false,
+): Doctor {
   return async () => {
     const checks = await Promise.all([
       gitCheck(),
       claudeChecks(),
-      ghCheck(),
+      ghCheck(needsGh),
       skillCheck(),
       stripbayPathCheck(),
       serviceCheck(home),
@@ -86,18 +91,19 @@ async function claudeLoginCheck(): Promise<DoctorCheck> {
   }
 }
 
-async function ghCheck(): Promise<DoctorCheck> {
+async function ghCheck(needsGh: () => Promise<boolean>): Promise<DoctorCheck> {
+  const absent = async (found: string, fix: string) =>
+    (await needsGh())
+      ? check('gh', 'warning', `${found}: your work on GitHub gets no pull request, and none is merged`, fix)
+      : check('gh', 'info', `${found}: optional, for pull requests on GitHub`, fix);
   const binary = ghBinary();
   if (!binary || !existsSync(binary)) {
-    const missing = binary
-      ? `not found at ${binary}`
-      : 'not installed: Stripbay opens and merges pull requests with it';
-    return check('gh', 'blocking', missing, 'brew install gh');
+    return absent(binary ? `not found at ${binary}` : 'not installed', 'brew install gh');
   }
   const ran = await run([binary, 'auth', 'status'], { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' });
   const account = /Logged in to \S+ (?:account|as) (\S+)/.exec(ran.output)?.[1];
   if (ran.code === 0) return check('gh', 'ok', account ? `logged in as ${account}` : 'logged in');
-  return check('gh', 'blocking', `not logged in: ${firstLine(ran.output)}`, 'gh auth login');
+  return absent('not logged in', 'gh auth login');
 }
 
 // The skill agents read to work with Stripbay, as this Stripbay has it. The owner's is a link to the checkout, a binary

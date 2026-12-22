@@ -4,6 +4,7 @@ import { parsePrMessage, parsePrUrl, type PrMessage } from '../core/pr-rules';
 import type { PrHost } from '../core/pr-sync';
 import { pushBranch, readWorkBranch, uncommittedPaths, type WorkBranch } from '../git/branch';
 import { mainCheckout } from '../git/tidy';
+import { GhNotReady } from '../github/gh';
 
 // What `stripbay done` does with the work before it hands the ticket over. With origin on GitHub, the branch the
 // agent stands on is pushed, and gets its pull request. Anywhere else, Stripbay merges it on this machine once the
@@ -43,7 +44,7 @@ export async function deliver(
   }
   refuseUncommitted(branch.root, await uncommittedPaths(branch.root));
   if (!branch.github) return deliverHere(branch, message);
-  const existing = await host.find(branch.github, branch.name);
+  const existing = await host.find(branch.github, branch.name).catch(refuseWithoutGh(branch.name));
   if (!existing && !message) throw new StripbayError('invalid', missingMessage(branch.name));
   await pushBranch(branch);
   if (!existing && message) {
@@ -106,6 +107,18 @@ function refuseUncommitted(root: string, paths: string[]): void {
     `Uncommitted changes in ${root}: ${named}${more}. Commit them, or remove what is not part of the work, ` +
       'then stripbay done again',
   );
+}
+
+// Nothing is pushed yet: once the owner set gh up, the same command delivers the work.
+function refuseWithoutGh(branch: string): (error: unknown) => never {
+  return (error) => {
+    if (!(error instanceof GhNotReady)) throw error;
+    throw new StripbayError(
+      'failed',
+      `${error.message}: ${branch} cannot get its pull request on GitHub. Nothing was pushed, the ticket stays yours. ` +
+        'Only the owner can set gh up: ask with stripbay blocked, and run stripbay done again once it is',
+    );
+  };
 }
 
 function missingMessage(branch: string): string {

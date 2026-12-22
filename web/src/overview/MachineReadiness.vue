@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { RefreshCw } from 'lucide-vue-next';
+import { computed } from 'vue';
 import { checkAgain, checking, doctor, machineProblems } from '../composables/doctor';
 import CommandLine from './CommandLine.vue';
 
 // What the checks of Settings leave to set up on this Mac, each with the command that does it: run in a terminal,
-// then checked again, it leaves the list. Once all is set, one line says so.
+// then checked again, it leaves the list. Once all is set, one line says so, and what gh would add when it is not.
+const withoutGh = computed(() => doctor.data.value?.checks.some((check) => check.id === 'gh' && check.state !== 'ok'));
 </script>
 
 <template>
@@ -14,14 +16,15 @@ import CommandLine from './CommandLine.vue';
   <div v-else-if="doctor.loading.value" class="skeleton block" />
   <p v-else-if="!doctor.data.value">Stripbay is checking this Mac, it takes a few seconds.</p>
   <p v-else-if="!machineProblems.length">
-    Everything Stripbay needs is in place, Claude Code and the GitHub CLI included.
+    Everything Stripbay needs is in place, git and Claude Code included.
+    <template v-if="withoutGh">For a project on GitHub, add the GitHub CLI: it opens the pull requests.</template>
     <RouterLink to="/settings">See the checks in Settings</RouterLink>
   </p>
 
   <template v-else>
     <p>
-      Stripbay launches Claude Code agents and opens their pull requests with the GitHub CLI. Run each command in a
-      terminal, then check again.
+      Stripbay launches Claude Code agents and keeps their work in git. Run each command in a terminal, then check
+      again.
     </p>
     <ul class="problems">
       <li v-for="problem in machineProblems" :key="problem.id" class="problem">

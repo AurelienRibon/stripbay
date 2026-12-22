@@ -1,14 +1,21 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { createApp } from '../src/core/apps';
+import { USER } from '../src/core/context';
+import { nowIso } from '../src/core/db';
 import { CLAUDE_MINIMUM, problemsLine, problemsOf } from '../src/core/doctor';
+import { linkPr } from '../src/core/prs';
 import { listJournal } from '../src/core/stripbay-journal';
+import { createTicket } from '../src/core/tickets';
 import type { DoctorCheck, DoctorCheckId, DoctorReport, JournalPage } from '../src/core/types';
 import { environmentDoctor } from '../src/doctor/checks';
+import { worksOnGitHub } from '../src/doctor/on-github';
 import type { ChangeHub } from '../src/server/changes';
 import { doctorState, watchDoctor } from '../src/server/doctor';
 import { startServer } from '../src/server/main';
 import { fakeGh, fakeStripbayApp, linkScript, runCli, tempDir, testStore, until } from './helpers';
+import { onGitHub, repos } from './repos';
 
 const SKILL = join(import.meta.dir, '../skill/SKILL.md');
 const LOGGED_IN = JSON.stringify({
@@ -97,14 +104,38 @@ describe('GitHub CLI', () => {
     expect(gh.calls()).toEqual(['auth status']);
   });
 
-  test('logged out, or missing', async () => {
+  test('logged out, or missing: optional, unless the work of the owner is on GitHub', async () => {
+    const ghChecks = async () => {
+      const optional = checksOf(await environmentDoctor(home)(), 'gh');
+      return [...optional, ...checksOf(await environmentDoctor(home, undefined, async () => true)(), 'gh')];
+    };
     process.env.STRIPBAY_GH = fakeGh(GH_LOGGED_OUT, 1).binary;
-    const [out] = checksOf(await environmentDoctor(home)(), 'gh');
-    expect(out).toMatchObject({ state: 'blocking', message: `not logged in: ${GH_LOGGED_OUT.trim()}` });
-    expect(out?.fix).toBe('gh auth login');
+    expect(await ghChecks()).toMatchObject([
+      { state: 'info', message: 'not logged in: optional, for pull requests on GitHub', fix: 'gh auth login' },
+      { state: 'warning', message: expect.stringMatching(/^not logged in: your work on GitHub/), fix: 'gh auth login' },
+    ]);
     process.env.STRIPBAY_GH = join(tempDir(), 'gh');
-    const [missing] = checksOf(await environmentDoctor(home)(), 'gh');
-    expect(missing).toMatchObject({ state: 'blocking', fix: 'brew install gh' });
+    expect(await ghChecks()).toMatchObject([
+      { state: 'info', fix: 'brew install gh' },
+      { state: 'warning', fix: 'brew install gh' },
+    ]);
+  });
+
+  test('needed by an app whose folder is on GitHub, or a pull request still open', async () => {
+    const store = testStore();
+    const checkout = repos().checkout;
+    createApp(store, { key: 'notes', name: 'Notes', prefix: 'NOTES', paths: [tempDir()] });
+    createApp(store, { key: 'lab', name: 'Lab', prefix: 'LAB', paths: [checkout] });
+    expect(await worksOnGitHub(store)).toBe(false);
+
+    const { id } = createTicket(store, { app: 'notes', title: 'Chart' }, USER);
+    linkPr(store, id, 'https://github.com/acme/storm/pull/7', USER, nowIso());
+    expect(await worksOnGitHub(store)).toBe(true);
+    store.db.run("UPDATE pull_requests SET state = 'merged'");
+    expect(await worksOnGitHub(store)).toBe(false);
+
+    await onGitHub(checkout, 'https://github.com/acme/storm');
+    expect(await worksOnGitHub(store)).toBe(true);
   });
 });
 
@@ -149,8 +180,9 @@ describe('stripbay doctor', () => {
     expect(stdout.trim().split('\n').at(-1)).toBe('2 problems: Claude Code version, Stripbay skill');
   });
 
-  test('exits with 0 when no problem blocks, and gives the report in JSON', async () => {
-    const { code, stdout } = await runCli(home, ['doctor', '--json'], { env: cliEnv(`${CLAUDE_MINIMUM} (Claude)`) });
+  test('exits with 0 when no problem blocks, gh missing included, and gives the report in JSON', async () => {
+    const env = { ...cliEnv(`${CLAUDE_MINIMUM} (Claude)`), STRIPBAY_GH: join(tempDir(), 'gh') };
+    const { code, stdout } = await runCli(home, ['doctor', '--json'], { env });
     expect(code).toBe(0);
     const report = JSON.parse(stdout) as DoctorReport;
     expect(report.checks.map((check) => check.id)).toEqual([
