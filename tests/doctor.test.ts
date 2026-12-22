@@ -112,7 +112,7 @@ describe('GitHub CLI', () => {
     process.env.STRIPBAY_GH = fakeGh(GH_LOGGED_OUT, 1).binary;
     expect(await ghChecks()).toMatchObject([
       { state: 'info', message: 'not logged in: optional, for pull requests on GitHub', fix: 'gh auth login' },
-      { state: 'warning', message: expect.stringMatching(/^not logged in: your work on GitHub/), fix: 'gh auth login' },
+      { state: 'warning', message: 'not logged in: needed for pull requests on GitHub', fix: 'gh auth login' },
     ]);
     process.env.STRIPBAY_GH = join(tempDir(), 'gh');
     expect(await ghChecks()).toMatchObject([

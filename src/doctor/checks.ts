@@ -94,7 +94,7 @@ async function claudeLoginCheck(): Promise<DoctorCheck> {
 async function ghCheck(needsGh: () => Promise<boolean>): Promise<DoctorCheck> {
   const absent = async (found: string, fix: string) =>
     (await needsGh())
-      ? check('gh', 'warning', `${found}: your work on GitHub gets no pull request, and none is merged`, fix)
+      ? check('gh', 'warning', `${found}: needed for pull requests on GitHub`, fix)
       : check('gh', 'info', `${found}: optional, for pull requests on GitHub`, fix);
   const binary = ghBinary();
   if (!binary || !existsSync(binary)) {
