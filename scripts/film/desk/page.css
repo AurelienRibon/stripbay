@@ -217,10 +217,10 @@ body {
 /* Out of the bubble, towards the microphone. */
 .speech .tail {
   position: absolute;
-  bottom: calc(100% - 1px);
+  bottom: 100%;
   width: 76px;
   height: 56px;
-  overflow: visible;
+  overflow: hidden; /* its two sides stop with the outline they go through */
 }
 
 .speech .levels {
