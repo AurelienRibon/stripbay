@@ -14,7 +14,7 @@ import { DEMO_APPS } from './demo/tickets';
 //                                          and on macOS the command that opens its Stripbay.app window
 //   bun scripts/preview.ts <name> --empty  the same without an app, as on a first launch
 //   bun scripts/preview.ts <name> --stop   stops it, and quits its Stripbay.app
-// <name> is the ticket (bay-7). The preview never reaches GitHub, starts no real agent, follows no branch,
+// <name> is the ticket (bay-7). The preview never reaches GitHub nor GitLab, starts no real agent, follows no branch,
 // notifies nobody.
 
 const FIRST_PORT = 7900;
@@ -48,6 +48,7 @@ async function start(): Promise<string> {
   const port = freePort();
   Object.assign(process.env, {
     STRIPBAY_GH: join(ROOT, 'scripts/demo/gh.ts'),
+    STRIPBAY_GLAB: join(ROOT, 'scripts/demo/glab.ts'),
     STRIPBAY_CLAUDE: join(ROOT, 'scripts/demo/claude.ts'),
     CLAUDE_CONFIG_DIR: join(home, 'claude'),
     STRIPBAY_SELF_UPDATE: 'off',
