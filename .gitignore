@@ -3,3 +3,4 @@ web/dist
 build
 .DS_Store
 .claude/
+no_git/
