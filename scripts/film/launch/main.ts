@@ -43,10 +43,10 @@ const MICROPHONE = '.quick-add .dictate';
 const OFF_THE_DESK = { x: 800, y: 770 }; // where the pointer waits, under the picture
 const WRITTEN_DOWN_MS = 700; // the time of a transcription (desk/microphone.js)
 const UNFOLDED_MS = 550; // an entry of a timeline takes its room (web/src/ticket/fold.ts)
-const GLIDE_TIMEOUT_MS = 90_000; // in real time: a row glides for 2 s of film, 20 s or more to render at full size
 const FOOT = 620; // of the window, on the desk
 const COLUMN = '.page .main'; // of the page of a ticket: its header, its timeline
 const ASKED = '.timeline .entry.kind-question.framed';
+const ANSWER_BUTTON = { css: `${ASKED} button`, text: 'Answer' };
 const HANDED_OVER = '.timeline .entry.kind-summary.framed';
 
 // What the scene plays with, beside the desk.
@@ -69,10 +69,7 @@ export const main: LaunchFilmOf = async (url, home) => {
   return {
     opensOn: `/a/${STORY.app}`,
     appScale: APP_SCALE,
-    async prepare(desk) {
-      await desk.caption('I run about <b>50 tasks</b> with Claude');
-      await pass(desk.studio, 600); // it is in, whole, on the first frame
-    },
+    prepare: (desk) => desk.caption('I run about <b>50 tasks</b> with Claude'),
     scene: (desk) => scene(desk, { stage, cast, home, screenshot }),
   };
 };
@@ -121,17 +118,17 @@ async function startAgent(desk: Desk, stage: Stage): Promise<string> {
 // The ticket gets its title in Todo and goes to Doing, in one picture. Then the whole window: others move.
 async function intoDoing(desk: Desk, { stage, cast, home }: Players, id: string): Promise<TicketAgent> {
   const { studio } = desk;
-  await waitFor(studio, rowIn('todo', id), GLIDE_TIMEOUT_MS);
+  await waitFor(studio, rowIn('todo', id));
   await desk.zoomOn(await workToDo(studio), { wait: false });
   await desk.caption('It gets a <b>clear title</b>');
   await glide(studio, OFF_THE_DESK);
   await pass(studio, 600);
   stage.release('rewrite');
-  await waitFor(studio, { css: rowIn('todo', id), text: TITLE }, GLIDE_TIMEOUT_MS);
+  await waitFor(studio, { css: rowIn('todo', id), text: TITLE });
   await pass(studio, 1600);
   await desk.caption('An <b>agent</b> takes it');
   stage.release('launch');
-  await waitFor(studio, rowIn('doing', id), GLIDE_TIMEOUT_MS);
+  await waitFor(studio, rowIn('doing', id));
   stage.nameSession(id);
   const agent = agentOn(home, id, Date.now() - (await timeInApp(desk)));
   await pass(studio, 1300);
@@ -175,8 +172,8 @@ async function question(desk: Desk, agent: TicketAgent): Promise<void> {
   await pass(studio, 1800);
   await click(studio, `${ASKED} textarea`);
   await type(studio, ANSWER, 55);
-  await pass(studio, 300);
-  await click(studio, { css: `${ASKED} button`, text: 'Answer' });
+  await glide(studio, await aboveAnswer(studio));
+  await click(studio, ANSWER_BUTTON);
   await desk.caption('I answer, it <b>goes on</b>');
   await glide(studio, await besideColumn(studio));
   agent.takeBack();
@@ -204,14 +201,14 @@ async function approve(desk: Desk, stage: Stage, id: string): Promise<void> {
   const { studio } = desk;
   await click(studio, { css: `${HANDED_OVER} button`, text: 'Approve & merge' });
   await desk.caption('I approve, Stripbay <b>merges</b>');
-  await waitFor(studio, rowIn('review', id), GLIDE_TIMEOUT_MS);
+  await waitFor(studio, rowIn('review', id));
   await desk.zoomOn(await fromBlockedToFoot(studio), { wait: false });
   await glide(studio, OFF_THE_DESK);
-  await waitFor(studio, rowIn('merging', id), GLIDE_TIMEOUT_MS);
+  await waitFor(studio, rowIn('merging', id));
   await pass(studio, 1200);
   await stage.passChecks(id);
-  await waitForGone(studio, rowIn('merging', id), GLIDE_TIMEOUT_MS);
-  await waitFor(studio, rowIn('closed', id), GLIDE_TIMEOUT_MS);
+  await waitForGone(studio, rowIn('merging', id));
+  await waitFor(studio, rowIn('closed', id));
   await pass(studio, 1500);
 }
 
@@ -262,6 +259,12 @@ async function distanceToEnd(desk: Desk): Promise<number> {
 
 async function timeInApp(desk: Desk): Promise<number> {
   return z.number().parse(await desk.inApp('Date.now()'));
+}
+
+// In the box still, right over the button: the way down to it crosses no other, whose tooltip would open.
+async function aboveAnswer(studio: Studio): Promise<Point> {
+  const button = await boxOf(studio, ANSWER_BUTTON);
+  return { x: button.x + button.width / 2, y: studio.pointer.y };
 }
 
 // In the gap between the timeline and the agent, over nothing.
