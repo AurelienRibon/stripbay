@@ -184,24 +184,25 @@ recommended runs until you choose, and the menus mark it:
 | Helper              | What it does                                  | Recommended    |
 | ------------------- | --------------------------------------------- | -------------- |
 | Ticket rewrite      | Turns the line you type into a ticket         | Sonnet, low    |
-| Conclusion          | Says what a closed ticket did and left to do  | Opus, medium   |
+| Conclusion          | Lists the side effects of a closed ticket     | Opus, medium   |
 | Command explanation | Explains a command an agent asks you to allow | Sonnet, medium |
 | Branch name         | Names the branch of a ticket, in English      | Haiku, low     |
 
 Any model your agents run on, at low, medium or high effort: more would cost much for a few lines, and outlast the
 time a helper is given. A choice holds from the next question on. The conclusion reads a whole timeline, where a
-smaller model misses a file or a deploy told once: it is the one to keep strong.
+smaller model misses a deploy or a setting told once: it is the one to keep strong.
 
-A ticket closed as done says what it came to at its top, for the day you come back to check one thing: a
-conclusion in two lists, written by a model on your Claude login (Claude Opus, unless you set another).
+A ticket closed as done says at its top what it changed outside the code, so that you forget nothing: a
+conclusion in two short lists, written by a model on your Claude login (Claude Opus, unless you set another).
 
-| It shows      | What it tells                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| What was done | What works now, what was produced (a report, a file, a build), what was deployed, sent or run for real |
-| Left to do    | What was asked and that nothing tells was done, a step left to you, a check nobody made. Often nothing |
+| It shows     | What it tells                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| Side effects | A server deployed or restarted, a constant or a secret set, data changed, an app sent, a message sent  |
+| Left to do   | A side effect the change needs and nothing tells happened, a step left to you, a deploy nobody checked |
 
-Only the final state: what was tried or replaced on the way is left out. The pull requests are not told again,
-they are listed beside.
+One line per place touched (a machine, a service, a store), with whether it was checked. The change of the code is
+not told, nor the pull requests, listed beside. Most tickets have neither list: "No side effect, nothing left to
+do". Only the final state: what was tried or replaced on the way is left out.
 
 - The model reads the whole ticket, and what its agent wrote in its conversation once the ticket closed: an agent
   often goes on then (it checks the merge, waits for a deploy, publishes a release) and tells it there only. A line
@@ -213,7 +214,7 @@ they are listed beside.
   changes state, another close after a follow-up, more words of its agent in the twenty minutes that follow. The
   one it had stays until the next comes. A status change, a tag or a side question change nothing.
 - Write again asks for another whenever you doubt the one you read. A ticket closed before Stripbay wrote
-  conclusions has none until you ask: Write its conclusion.
+  conclusions, or before they told side effects, has none until you ask: Write its conclusion.
 - A ticket taken up again shows where its agent stands instead, and its conclusion comes back, written again, once
   you close it.
 - One call to the model for each, a few seconds. A ticket closed with nothing written on it has none.

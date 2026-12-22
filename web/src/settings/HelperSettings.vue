@@ -48,7 +48,7 @@ function recommended(label: string, is: boolean): string {
 // What each helper does, on one line.
 const ABOUT: Record<Helper, { title: string; does: string }> = {
   rewrite: { title: 'Ticket rewrite', does: 'Turns the line you type into a ticket.' },
-  conclusion: { title: 'Conclusion', does: 'Says what a closed ticket came to.' },
+  conclusion: { title: 'Conclusion', does: 'Lists the side effects of a closed ticket.' },
   explanation: { title: 'Command explanation', does: 'Explains a command before you allow it.' },
   branch: { title: 'Branch name', does: "Names a ticket's branch, in English." },
 };

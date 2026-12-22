@@ -573,12 +573,8 @@ export const DEMO_TICKETS: DemoTicket[] = [
       },
       status('done'),
       conclude({
-        done: [
-          'STORM runs on Expo SDK 54, with 3 native dependencies updated {summary}',
-          "Profile gradients drawn by Expo's `LinearGradient`, since `react-native-svg` 15 broke them",
-          'iOS and Android builds green, the 4 main screens tested on both, bundle 6% lighter {summary}',
-        ],
-        left: ['Nothing tells a build went to TestFlight or to the Play internal track: no real device ran it'],
+        effects: [],
+        left: ['Phones: nothing tells a build went to TestFlight or to the Play internal track {summary}'],
       }),
     ],
   },
@@ -1165,6 +1161,10 @@ export const DEMO_TICKETS: DemoTicket[] = [
         body: 'Checked at 00:30 in Paris and in Honolulu. Deployed to production, the 2 400 draw pages regenerated.',
       },
       status('done'),
+      conclude({
+        effects: ['Production: the fix deployed, the 2 400 draw pages regenerated {summary}'],
+        left: [],
+      }),
     ],
   },
   {
