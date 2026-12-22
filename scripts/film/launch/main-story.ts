@@ -1,5 +1,4 @@
 import { NEW_PR } from '../../demo/prs';
-import type { Move } from '../cast';
 import type { Entry, Story } from '../stage';
 
 // What the main film tells, from the words said out loud to the merge: STORM, the mood journal app of the demo, loses
@@ -8,7 +7,7 @@ import type { Entry, Story } from '../stage';
 
 const PR_URL = 'https://github.com/storm-app/storm/pull/221';
 
-export const SAID = "um so when I delete an entry by mistake it's just gone, there should be a way to get it back";
+export const SAID = "um so when I delete an entry it's just gone, there should be a way to get it back";
 
 export const TITLE = 'Let people restore a deleted entry';
 
@@ -56,7 +55,3 @@ export const BUILT: Entry = { kind: 'progress', title: 'Deleted entries now go t
 export const QUESTION = 'How long should the trash keep an entry?';
 export const ANSWER = '30 days, then erase it';
 export const CHECKED: Entry = { kind: 'progress', title: 'The trash empties after 30 days' };
-
-// What the other agents of STORM do meanwhile, as the ticket is on its way.
-export const FACE_ID_HANDED_OVER: Move = { id: 'STORM-13', to: 'review', by: 'agent' };
-export const SYNC_HANDED_OVER: Move = { id: 'STORM-12', to: 'review', by: 'agent' };

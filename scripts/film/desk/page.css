@@ -130,6 +130,18 @@ body {
   pointer-events: none;
 }
 
+/* The scene in three dimensions of an opening (scripts/film/opening), over the desk and under the captions. */
+#space {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#space[hidden] {
+  display: none;
+}
+
 /* A pixel that never rests, too faint to see: Chrome draws no frame of a page at rest, and a capture waits for one. */
 #keeper {
   position: fixed;

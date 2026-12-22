@@ -25,7 +25,7 @@ export interface Desk {
   // The owner says it out loud: the words show as they come, and the microphone of the app hears them. Waits until all
   // is said.
   speak(html: string, msPerWord?: number): Promise<void>;
-  signOff(): Promise<void>; // the end of every launch film: the whole desk again, and what Stripbay is
+  signOff(): Promise<void>; // the end of a launch film: the whole desk again, and what Stripbay is
   inApp(script: string): Promise<unknown>; // runs in the page of the app, to set a scene
 }
 
@@ -45,6 +45,7 @@ interface Zoom {
 
 export interface LaunchFilm {
   opensOn: string; // the page of the app it starts on
+  gpu?: boolean; // for one that draws in three dimensions (film/opening)
   appScale?: number; // under 1, the window holds more of the app, smaller: a long list. 1 when not given
   // What is done before the film starts, in real time.
   prepare?(desk: Desk): Promise<void>;
@@ -67,13 +68,14 @@ const ZOOM_MS = 1000;
 const CLOSEST = 2.4;
 const MARGIN = 28;
 const SPEECH_MS_PER_WORD = 190; // someone who talks fast
-const SIGN_OFF = '<b>Stripbay</b> is free and open source';
+export const SIGN_OFF = '<b>Stripbay</b> is free and open source';
 const SIGN_OFF_MS = 2000;
 const CAPTION_IN_MS = 600; // more than a caption takes to come in
 const SETTLE_MS = 2500;
 const BUDGET_MS = 60 * 60_000;
 const BROWSER_BARS = 240; // as in readme/studio.ts
 const DESK_FILES = join(ROOT, 'scripts/film/desk');
+const OPENING = join(ROOT, 'scripts/film/opening/page.ts'); // built as the page asks for it
 const UNDER_THE_DESK = { x: DESK.width * 0.62, y: DESK.height + 40 }; // where the pointer comes from
 // The browser underlines in red the words its dictionary lacks: not in a film.
 const NO_SPELLCHECK = `for (const field of document.querySelectorAll('textarea')) field.spellcheck = false`;
@@ -90,7 +92,7 @@ export function shootLaunchFilm(film: LaunchFilm, { url, out, draft }: Print): P
   // At the scale of the film from its start: Chrome hovers again what is under a resting mouse when the page changes, and
   // looks for it at the scale it started with.
   const flags = [`--force-device-scale-factor=${scale}`, `--window-size=${DESK.width},${DESK.height + BROWSER_BARS}`];
-  return withHeadlessPage(DESK, { label: 'Launch film', budgetMs: BUDGET_MS, flags }, async (page) => {
+  return withHeadlessPage(DESK, { label: 'Launch film', budgetMs: BUDGET_MS, flags, gpu: film.gpu }, async (page) => {
     const desk = await openDesk(page, url, film, scale);
     await film.prepare?.(desk);
     await Bun.sleep(CAPTION_IN_MS); // the first frame is the poster of the film: its caption is there
@@ -179,13 +181,24 @@ async function followCamera(studio: Studio): Promise<void> {
 async function serveDesk(page: HeadlessPage): Promise<void> {
   page.listen('Fetch.requestPaused', (params) => {
     const { requestId, request } = PausedRequest.parse(params);
-    const file = new URL(request.url).pathname.replace('/desk/', '');
-    const path = file.startsWith('fonts/') ? join(ROOT, 'site', file) : join(DESK_FILES, file);
-    const responseHeaders = [{ name: 'content-type', value: Bun.file(path).type }];
-    const body = readFileSync(path).toString('base64');
-    void page.send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders, body });
+    void deskFile(new URL(request.url).pathname.replace('/desk/', '')).then(({ type, content }) => {
+      const responseHeaders = [{ name: 'content-type', value: type }];
+      const body = Buffer.from(content).toString('base64');
+      return page.send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders, body });
+    });
   });
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/desk/*' }] });
+}
+
+async function deskFile(file: string): Promise<{ type: string; content: Uint8Array }> {
+  if (file === 'opening.js') {
+    const { outputs } = await Bun.build({ entrypoints: [OPENING], target: 'browser' });
+    const script = outputs[0];
+    if (!script) throw new Error('The opening was not built');
+    return { type: 'text/javascript', content: await script.bytes() };
+  }
+  const path = file.startsWith('fonts/') ? join(ROOT, 'site', file) : join(DESK_FILES, file);
+  return { type: Bun.file(path).type, content: readFileSync(path) };
 }
 
 // The microphone shows once a voice model has its key. This one opens nothing: no recording leaves the page.

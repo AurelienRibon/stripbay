@@ -15,27 +15,17 @@ import {
   type Rect,
   type Studio,
 } from '../../readme/studio';
-import { openCast, type Cast } from '../cast';
 import type { Desk } from '../desk';
 import { openStage, type Entry, type Stage } from '../stage';
 import { agentOn, type TicketAgent } from './main-agent';
+import { openOpening, type Opening } from './main-opening';
 import { renderTrash } from './main-screenshot';
-import {
-  ANSWER,
-  BUILT,
-  CHECKED,
-  FACE_ID_HANDED_OVER,
-  FOUND,
-  QUESTION,
-  SAID,
-  STORY,
-  SYNC_HANDED_OVER,
-  TITLE,
-} from './main-story';
+import { ANSWER, BUILT, CHECKED, FOUND, QUESTION, SAID, STORY, TITLE } from './main-story';
 import { noteTasks } from './main-tasks';
 
-// The full tour, for someone who never heard of Stripbay: a ticket said out loud, an agent on it, its question, its
-// work handed over, and the merge. The other tickets of the app move meanwhile.
+// The full tour, for someone who never heard of Stripbay: about fifty sessions of Claude Code become tickets around a
+// laptop (main-opening.ts), then in the app, a ticket said out loud, an agent on it, its question, its work handed over,
+// and the merge.
 
 const APP_SCALE = 0.75; // the whole list of the app in the window, down to Closed
 const BAR = '.quick-add';
@@ -52,7 +42,6 @@ const HANDED_OVER = '.timeline .entry.kind-summary.framed';
 // What the scene plays with, beside the desk.
 interface Players {
   stage: Stage;
-  cast: Cast;
   home: string;
   screenshot: string; // of the summary
 }
@@ -63,19 +52,27 @@ export const main: LaunchFilmOf = async (url, home) => {
   await stage.setTheScene();
   noteTasks(home);
   const screenshot = await renderTrash(join(home, 'film-assets'));
-  const cast = openCast(home, STORY.app);
   stage.hold('rewrite');
   stage.hold('launch');
+  let opening: Opening;
   return {
     opensOn: `/a/${STORY.app}`,
+    gpu: true,
     appScale: APP_SCALE,
-    prepare: (desk) => desk.caption('I run about <b>50 tasks</b> with Claude'),
-    scene: (desk) => scene(desk, { stage, cast, home, screenshot }),
+    async prepare(desk) {
+      opening = await openOpening(desk, home, STORY.app);
+      await opening.ready();
+    },
+    async scene(desk) {
+      await opening.play(desk);
+      await tour(desk, { stage, home, screenshot });
+      await opening.comeOut(desk);
+    },
   };
 };
 
-async function scene(desk: Desk, players: Players): Promise<void> {
-  await pass(desk.studio, 2000);
+async function tour(desk: Desk, players: Players): Promise<void> {
+  await pass(desk.studio, 500);
   await dictate(desk);
   const id = await startAgent(desk, players.stage);
   const agent = await intoDoing(desk, players, id);
@@ -84,7 +81,6 @@ async function scene(desk: Desk, players: Players): Promise<void> {
   await question(desk, agent);
   await handOver(desk, players, agent, id);
   await approve(desk, players.stage, id);
-  await desk.signOff();
 }
 
 // The pointer leaves the microphone while the owner talks, and comes back to stop it: the text lands in the bar.
@@ -97,7 +93,7 @@ async function dictate(desk: Desk): Promise<void> {
   await glide(studio, await besideTheName(studio));
   await desk.speak(SAID);
   await click(studio, MICROPHONE);
-  await pass(studio, WRITTEN_DOWN_MS + 500);
+  await pass(studio, WRITTEN_DOWN_MS + 300);
 }
 
 // The camera goes to the end of the bar and the room under it, where the card of the agents opens.
@@ -115,8 +111,8 @@ async function startAgent(desk: Desk, stage: Stage): Promise<string> {
   return stage.newTicket();
 }
 
-// The ticket gets its title in Todo and goes to Doing, in one picture. Then the whole window: others move.
-async function intoDoing(desk: Desk, { stage, cast, home }: Players, id: string): Promise<TicketAgent> {
+// The ticket gets its title in Todo and goes to Doing, in one picture.
+async function intoDoing(desk: Desk, { stage, home }: Players, id: string): Promise<TicketAgent> {
   const { studio } = desk;
   await waitFor(studio, rowIn('todo', id));
   await desk.zoomOn(await workToDo(studio), { wait: false });
@@ -125,19 +121,13 @@ async function intoDoing(desk: Desk, { stage, cast, home }: Players, id: string)
   await pass(studio, 600);
   stage.release('rewrite');
   await waitFor(studio, { css: rowIn('todo', id), text: TITLE });
-  await pass(studio, 1600);
+  await pass(studio, 1300);
   await desk.caption('An <b>agent</b> takes it');
   stage.release('launch');
   await waitFor(studio, rowIn('doing', id));
   stage.nameSession(id);
   const agent = agentOn(home, id, Date.now() - (await timeInApp(desk)));
-  await pass(studio, 1300);
-  await desk.zoomOut({ wait: false });
-  await turnCaption(desk, 'Other agents <b>hand over</b> their work');
-  cast.move([FACE_ID_HANDED_OVER]);
-  await pass(studio, 900);
-  cast.move([SYNC_HANDED_OVER]);
-  await pass(studio, 1400);
+  await pass(studio, 1200);
   return agent;
 }
 
@@ -151,7 +141,7 @@ async function openTicket(desk: Desk, id: string): Promise<void> {
   await pass(studio, 300);
   await desk.zoomOn('.side .session .who', { wait: false });
   await scroll(studio, await distanceToEnd(desk), 900);
-  await pass(studio, 1700);
+  await pass(studio, 1100);
 }
 
 async function work(desk: Desk, stage: Stage, id: string): Promise<void> {
@@ -169,7 +159,7 @@ async function question(desk: Desk, agent: TicketAgent): Promise<void> {
   agent.ask(QUESTION);
   await waitFor(studio, { css: ASKED, text: QUESTION });
   await desk.caption('It has a <b>question</b> for me');
-  await pass(studio, 1800);
+  await pass(studio, 1500);
   await click(studio, `${ASKED} textarea`);
   await type(studio, ANSWER, 55);
   await glide(studio, await aboveAnswer(studio));
@@ -193,7 +183,7 @@ async function handOver(desk: Desk, players: Players, agent: TicketAgent, id: st
   await desk.caption('It hands over a <b>pull request</b>');
   await pass(studio, UNFOLDED_MS);
   await desk.zoomOn(`${HANDED_OVER} > .content`, { margin: 16 });
-  await pass(studio, 1900);
+  await pass(studio, 1600);
 }
 
 // Back on the list by itself, the ticket waits for its CI in Merging, under Blocked, and goes to Closed.
@@ -205,18 +195,19 @@ async function approve(desk: Desk, stage: Stage, id: string): Promise<void> {
   await desk.zoomOn(await fromBlockedToFoot(studio), { wait: false });
   await glide(studio, OFF_THE_DESK);
   await waitFor(studio, rowIn('merging', id));
-  await pass(studio, 1200);
+  await pass(studio, 900);
   await stage.passChecks(id);
   await waitForGone(studio, rowIn('merging', id));
   await waitFor(studio, rowIn('closed', id));
-  await pass(studio, 1500);
+  await pass(studio, 1200);
+  await desk.zoomOut();
 }
 
 // The camera just left: the caption turns once what it told is out of the way, and what comes next waits for both.
 async function turnCaption({ studio, caption }: Desk, html: string): Promise<void> {
-  await pass(studio, 400);
+  await pass(studio, 300);
   await caption(html);
-  await pass(studio, 900);
+  await pass(studio, 700);
 }
 
 // What the agent writes, once the page shows it.
