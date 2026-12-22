@@ -209,7 +209,7 @@ function plain(text: string): string {
       </header>
 
       <p v-if="firstApp" class="intro">
-        An app is a project, with or without code: its tickets, and the folder where its agents work.
+        An app is a project, with code or not: its tickets, and the folder its agents work in.
       </p>
 
       <div class="segmented tabs" role="group" aria-label="Settings shown">
