@@ -100,7 +100,7 @@ export function setChatAgent(home: string, agent: AgentLaunch): AgentLaunch {
 const CHAT_AGENT: AgentSetting = {
   model: 'CHAT_AGENT_MODEL',
   effort: 'CHAT_AGENT_EFFORT',
-  fallback: { model: 'claude-sonnet-5-5', effort: 'medium' },
+  fallback: { model: 'sonnet', effort: 'medium' },
 };
 
 const SELECTION_MAX = 4000;

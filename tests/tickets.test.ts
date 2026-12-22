@@ -32,7 +32,7 @@ describe('tickets', () => {
     expect(ticket).toMatchObject({ type: 'feature', priority: 'normal', status: 'todo', title: 'Do it', tags: ['ui'] });
     expect(ticket.createdBy).toBe('agent');
     expect(createTicket(store, { app: 'storm', title: 'x', type: 'idea' }, USER).status).toBe('backlog');
-    const launched = { model: 'claude-opus-5-5', effort: 'high' } as const;
+    const launched = { model: 'opus', effort: 'high' } as const;
     const withAgent = { app: 'storm', title: 'y', type: 'idea', status: 'backlog', agent: launched } as const;
     expect(createTicket(store, withAgent, USER).status).toBe('todo');
     expect(() => createTicket(store, { app: 'storm', title: ' ' }, USER)).toThrow('Title must not be empty');

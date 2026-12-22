@@ -67,7 +67,7 @@ export function prReviewTimeline(): string {
     ${system('PR #92: review from copilot-pull-request-reviewer (commented, 1 comment)', 'just now')}
     ${thread}
   </main>
-  <aside style="left:1092px;width:310px">${agentCard('craftly-checkout', 'Opus 5.5', 'Max effort', 'fix/shipping-quote', '#92 Keep the shipping quote when the address changes', 'Draft · CI failed', true)}</aside>
+  <aside style="left:1092px;width:310px">${agentCard('craftly-checkout', 'Opus 5.6', 'Max effort', 'fix/shipping-quote', '#92 Keep the shipping quote when the address changes', 'Draft · CI failed', true)}</aside>
   </div></body>`;
 }
 
@@ -355,7 +355,7 @@ function ticketBar(bar: 'back' | 'close', color: string, app: string, id: string
 function storyAgent(): string {
   return agentCard(
     'storm-chart-flicker',
-    'Opus 5.5',
+    'Opus 5.6',
     'X-High effort',
     'fix/mood-chart-flicker',
     '#214 Keep the mood chart points between tabs',

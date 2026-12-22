@@ -66,10 +66,15 @@ async function start(): Promise<void> {
   // pid 1 always exists, so Stripbay reads the session as alive (see seed-demo.ts).
   const session = { pid: 1, sessionId, cwd: process.cwd(), name: `demo agent ${id}`, status: 'busy', jobId: id };
   writeFileSync(join(sessions, `agent-${id}.json`), JSON.stringify({ ...session, updatedAt: Date.now() }));
-  const setup = { model: option('--model'), effort: option('--effort') };
+  const setup = { model: latestOf(option('--model')), effort: option('--effort') };
   writeLaunchTranscript(join(config, 'projects'), sessionId, session.cwd, setup, promptArg());
   writeFileSync(agentsFile, JSON.stringify([...agents(), { id, sessionId, cwd: session.cwd }]));
   console.log(`backgrounded · ${id} · demo agent`);
+}
+
+// The version an alias runs, as the transcript of a real session names it.
+function latestOf(alias: string): string {
+  return `claude-${alias}-${alias === 'fable' ? '5-2' : alias === 'haiku' ? '5-5' : '5-6'}`;
 }
 
 // A session that is not running anymore: under the job id it had, or one made of its session id as for a

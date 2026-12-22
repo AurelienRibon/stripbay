@@ -36,7 +36,7 @@ export function unscheduleTicket(store: Store, ref: string, caller: Caller): Tic
   });
 }
 
-// "2026-11-28 09:00 Europe/Paris, Opus 5.5 at xhigh effort": when the scheduled ticket starts, and with what.
+// "2026-11-28 09:00 Europe/Paris, Opus at xhigh effort": when the scheduled ticket starts, and with what.
 export function scheduleLabel(ticket: Pick<Ticket, 'startAt' | 'pendingAgent'>): string | null {
   if (!ticket.startAt || !ticket.pendingAgent) return null;
   const { model, effort } = ticket.pendingAgent;

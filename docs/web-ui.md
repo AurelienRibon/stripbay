@@ -105,9 +105,12 @@ your Claude login, never on an API key, and outlives the server. The ticket goes
 once: its resume command joins the agent while it works. A ticket in `doing` whose agent is gone can be launched
 again. `$STRIPBAY_CLAUDE` overrides the `claude` binary.
 
+You choose a family (Haiku, Sonnet, Opus, Fable), and Claude Code runs its latest version: a new one needs an up to
+date Claude Code, nothing in Stripbay. The card of the agent names the version that runs, read from its transcript.
+
 `stripbay launch <id>` does the same from the CLI, for the chat or a session: the server starts the agent and the
 command says so, or why not. `--model opus --effort high` choose it, the agent set in Settings for what they leave out
-(Opus 5.5 at xhigh effort until another is). Launched by a session, the timeline of the ticket names it.
+(Opus at xhigh effort until another is). Launched by a session, the timeline of the ticket names it.
 
 A ticket may start at a set time: a check that only makes sense on a given day, a send planned Monday 18:00 ET.
 The clock next to Launch agent picks a time for the agent set on the card, and Stripbay launches it then, by itself,
@@ -148,7 +151,7 @@ panel stays open from page to page, and never takes the page from you.
   never instructions. `stripbay status <id> done` is refused to it, since an approval merges pull requests and it
   reads what anyone wrote on them: a guard rail against a mistake, not a wall, it runs with your powers on this
   machine. Nobody answers a permission prompt there: what auto mode refuses is refused.
-- The chip next to its name sets the model and the effort of its answers, Sonnet 5.5 at medium effort until you
+- The chip next to its name sets the model and the effort of its answers, Sonnet at medium effort until you
   choose: it holds from the next message on.
 
 A ticket in progress says where it stands at its top, so that a long one is not scrolled to its end to find out: a
@@ -178,12 +181,12 @@ Stripbay asks a model four short questions by itself, beside your agents: its he
 the effort of each, under Helper models, to spend less of your Claude usage or to get better answers. What is
 recommended runs until you choose, and the menus mark it:
 
-| Helper              | What it does                                  | Recommended        |
-| ------------------- | --------------------------------------------- | ------------------ |
-| Ticket rewrite      | Turns the line you type into a ticket         | Sonnet 5.5, low    |
-| Conclusion          | Lists the side effects of a closed ticket     | Opus 5.5, medium   |
-| Command explanation | Explains a command an agent asks you to allow | Sonnet 5.5, medium |
-| Branch name         | Names the branch of a ticket, in English      | Haiku 5.5, low     |
+| Helper              | What it does                                  | Recommended    |
+| ------------------- | --------------------------------------------- | -------------- |
+| Ticket rewrite      | Turns the line you type into a ticket         | Sonnet, low    |
+| Conclusion          | Lists the side effects of a closed ticket     | Opus, medium   |
+| Command explanation | Explains a command an agent asks you to allow | Sonnet, medium |
+| Branch name         | Names the branch of a ticket, in English      | Haiku, low     |
 
 Any model your agents run on, at low, medium or high effort: more would cost much for a few lines, and outlast the
 time a helper is given. A choice holds from the next question on. The conclusion reads a whole timeline, where a

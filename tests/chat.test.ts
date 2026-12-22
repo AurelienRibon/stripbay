@@ -154,9 +154,9 @@ describe('chat session', () => {
 
   test('answers with the agent the owner chose, Sonnet at medium effort until then', () => {
     const { home } = testStore();
-    expect(chatAgent(home)).toEqual({ model: 'claude-sonnet-5-5', effort: 'medium' });
-    expect(setChatAgent(home, { model: 'claude-opus-5-5', effort: 'low' })).toEqual(chatAgent(home));
-    expect(readFileSync(join(home, '.env'), 'utf8')).toContain('CHAT_AGENT_MODEL=claude-opus-5-5');
+    expect(chatAgent(home)).toEqual({ model: 'sonnet', effort: 'medium' });
+    expect(setChatAgent(home, { model: 'opus', effort: 'low' })).toEqual(chatAgent(home));
+    expect(readFileSync(join(home, '.env'), 'utf8')).toContain('CHAT_AGENT_MODEL=opus');
   });
 
   test('writes with stripbay as the owner, is no agent of the tickets it touches, and approves none', async () => {
@@ -340,7 +340,7 @@ describe('chat over HTTP', () => {
     form.append('files', new File([new Uint8Array([7])], 'shot.png', { type: 'image/png' }));
     const sent = await api<ChatPrompt>('POST', '/api/chat/messages', form);
     expect(sent).toMatchObject({ kind: 'prompt', text: 'schedule this ticket', about: 'STORM-1' });
-    expect(agent.request).toMatchObject({ started: false, model: 'claude-sonnet-5-5', home: store.home });
+    expect(agent.request).toMatchObject({ started: false, model: 'sonnet', home: store.home });
     expect(agent.request?.prompt).toContain('# STORM-1 [feature · normal · todo] A ticket');
 
     const file = await fetch(`${base}/api/chat/files/${sent.files[0]}`);
@@ -371,9 +371,9 @@ describe('chat over HTTP', () => {
 
   test('the next message continues the conversation shown, on the agent chosen meanwhile', async () => {
     const sessionId = firstSession;
-    await api('PUT', '/api/chat/agent', JSON.stringify({ model: 'claude-opus-5-5', effort: 'low' }));
+    await api('PUT', '/api/chat/agent', JSON.stringify({ model: 'opus', effort: 'low' }));
     await api('POST', '/api/chat/messages', textForm('and now?', { page: 'ticket', ticketId: 'STORM-1' }, sessionId));
-    expect(agent.request).toMatchObject({ sessionId, started: true, model: 'claude-opus-5-5', effort: 'low' });
+    expect(agent.request).toMatchObject({ sessionId, started: true, model: 'opus', effort: 'low' });
     expect(agent.request?.prompt).toContain('He is still on the ticket STORM-1');
     agent.end(null);
     await until(() => !agent.running());
@@ -599,7 +599,7 @@ function stream(event: object, parent: string | null = null): Record<string, unk
   return { type: 'stream_event', parent_tool_use_id: parent, event };
 }
 
-function assistant(block: object, model = 'claude-sonnet-5-5'): Record<string, unknown> {
+function assistant(block: object, model = 'sonnet'): Record<string, unknown> {
   return { type: 'assistant', parent_tool_use_id: null, message: { role: 'assistant', model, content: [block] } };
 }
 

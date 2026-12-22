@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { contextColor, contextHint, contextLabel, effortLabel, modelName, modelTone } from '../web/src/lib/agent-setup';
+import { contextColor, contextHint, contextLabel, effortLabel, modelTone } from '../web/src/lib/agent-setup';
 import { injectNonBreakingSpaces } from '../web/src/lib/format';
 import { liveStatus } from '../web/src/lib/live-status';
 import { isOnWay, pointerWay } from '../web/src/lib/pointer-way';
@@ -38,6 +38,7 @@ import {
   type Fact,
 } from '../web/src/lib/prs';
 import { deliveries, sessionToWake, workingSession } from '../web/src/ticket/sessions';
+import { modelName } from '../src/core/agent-models';
 import { resumeCommand } from '../src/core/resume-rules';
 
 describe('web helpers', () => {
@@ -218,7 +219,7 @@ describe('merge progress', () => {
   });
 
   test('a scheduled ticket sits under Todo in a group of its own, the soonest start first', () => {
-    const agent: AgentLaunch = { model: 'claude-opus-5-5', effort: 'high' };
+    const agent: AgentLaunch = { model: 'opus', effort: 'high' };
     const at = (id: string, startAt: string) => ({ ...summaryOf(id, 'todo'), pendingAgent: agent, startAt });
     const later = at('STORM-1', '2027-10-01T07:00:00.000Z');
     const sooner = at('STORM-2', '2026-12-29T08:00:00.000Z');
@@ -311,11 +312,14 @@ describe('agent presence', () => {
 });
 
 describe('agent setup', () => {
-  test('name the models and efforts the launcher offers, and show any other as Claude Code names it', () => {
-    expect(modelName('claude-opus-5-5')).toBe('Opus 5.5');
-    expect(modelName('claude-opus-4-7')).toBe('opus-4-7');
-    expect(modelTone('claude-fable-5-2')).toBe('tone-violet');
-    expect(modelTone('claude-opus-4-7')).toBe('tone-neutral');
+  test('name any version of a model, the ones to come too, and show the rest as Claude Code names it', () => {
+    expect(modelName('claude-opus-5-6')).toBe('Opus 5.6');
+    expect(modelName('claude-sonnet-7')).toBe('Sonnet 7');
+    expect(modelName('claude-haiku-4-5-20251001')).toBe('Haiku 4.5');
+    expect(modelName('opus')).toBe('Opus');
+    expect(modelName('claude-new-1')).toBe('new-1');
+    expect(modelTone('claude-fable-6-1')).toBe('tone-violet');
+    expect(modelTone('claude-new-1')).toBe('tone-neutral');
     expect(effortLabel('xhigh')).toBe('X-High');
     expect(effortLabel('ultra')).toBe('ultra');
   });

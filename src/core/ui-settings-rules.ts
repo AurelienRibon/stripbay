@@ -15,7 +15,7 @@ export type ThemeChoice = (typeof THEMES)[number];
 export const DEFAULT_UI_SETTINGS: UiSettings = {
   theme: 'system',
   hidePrivate: false,
-  agent: { model: 'claude-opus-5-5', effort: 'high' },
+  agent: { model: 'opus', effort: 'high' },
 };
 
 // What a page needs before it draws, so that it opens in its theme and color, private apps hidden if they are.

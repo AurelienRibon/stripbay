@@ -16,8 +16,8 @@ import type { AgentLaunch } from '../src/core/types';
 import { startServer } from '../src/server/main';
 import { agent, fakeLauncher, liveMap, NO_LIVE, tempDir, testStore } from './helpers';
 
-const OPUS: AgentLaunch = { model: 'claude-opus-5-5', effort: 'xhigh' };
-const SONNET: AgentLaunch = { model: 'claude-sonnet-5-5', effort: 'medium' };
+const OPUS: AgentLaunch = { model: 'opus', effort: 'xhigh' };
+const SONNET: AgentLaunch = { model: 'sonnet', effort: 'medium' };
 
 function inMinutes(minutes: number): string {
   return new Date(Date.now() + minutes * 60_000).toISOString();
@@ -66,10 +66,10 @@ describe('schedule', () => {
     const startAt = inMinutes(120);
     const ticket = scheduleTicket(store, id, { startAt, agent: OPUS }, USER);
     expect(ticket).toMatchObject({ status: 'todo', startAt, pendingAgent: OPUS });
-    expect(scheduleLabel(ticket)).toBe(`${formatStartAt(startAt)}, Opus 5.5 at xhigh effort`);
+    expect(scheduleLabel(ticket)).toBe(`${formatStartAt(startAt)}, Opus at xhigh effort`);
     expect(getTicketDetail(store, id, NO_LIVE).events.at(-1)).toMatchObject({
       author: 'user',
-      title: `Agent scheduled for ${formatStartAt(startAt)}: Opus 5.5, xhigh effort`,
+      title: `Agent scheduled for ${formatStartAt(startAt)}: Opus, xhigh effort`,
     });
   });
 
@@ -110,7 +110,7 @@ describe('schedule', () => {
     expect(nextStartAt(store, inMinutes(3))).toBeNull();
   });
 
-  test('takes the agent set in Settings, Opus 5.5 at xhigh effort until one is', () => {
+  test('takes the agent set in Settings, Opus at xhigh effort until one is', () => {
     const home = tempDir();
     expect(cliAgent(home)).toEqual(OPUS);
     expect(setCliAgent(home, SONNET)).toEqual(SONNET);
@@ -130,7 +130,7 @@ describe('scheduled launch', () => {
     const events = getTicketDetail(store, id, NO_LIVE).events;
     expect(events.find((event) => event.title.startsWith('Agent launched'))).toMatchObject({
       author: 'stripbay',
-      title: 'Agent launched by its schedule: Sonnet 5.5, medium effort',
+      title: 'Agent launched by its schedule: Sonnet, medium effort',
       body: '',
     });
     expect(events.map((event) => event.title)).not.toContain('Schedule removed');
@@ -185,7 +185,7 @@ describe('across a restart of the server', () => {
       expect(launched).toBe(true);
       expect(launcher.requests).toMatchObject([SONNET]);
       expect(getTicketDetail(store, id, NO_LIVE).events.find((event) => event.author === 'stripbay')).toMatchObject({
-        title: 'Agent launched by its schedule: Sonnet 5.5, medium effort',
+        title: 'Agent launched by its schedule: Sonnet, medium effort',
         body: `It was due ${formatStartAt(startAt)}: Stripbay was not running then.`,
       });
     } finally {

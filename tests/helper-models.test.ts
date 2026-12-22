@@ -17,20 +17,26 @@ describe('the model and the effort of a helper', () => {
   test('are the recommended ones until the owner sets others, each helper its own', () => {
     const home = tempDir();
     expect(helperSetups(home)).toEqual(RECOMMENDED_HELPERS);
-    expect(helperSetup(home, 'conclusion')).toEqual({ model: 'claude-opus-5-5', effort: 'medium' });
+    expect(helperSetup(home, 'conclusion')).toEqual({ model: 'opus', effort: 'medium' });
 
-    const haiku = { model: 'claude-haiku-5-5', effort: 'low' } as const;
+    const haiku = { model: 'haiku', effort: 'low' } as const;
     expect(setHelperSetup(home, 'conclusion', haiku)).toEqual({ ...RECOMMENDED_HELPERS, conclusion: haiku });
     expect(helperSetup(home, 'rewrite')).toEqual(RECOMMENDED_HELPERS.rewrite);
     expect(readFileSync(join(home, '.env'), 'utf8')).toBe(
-      'HELPER_CONCLUSION_MODEL=claude-haiku-5-5\nHELPER_CONCLUSION_EFFORT=low\n',
+      'HELPER_CONCLUSION_MODEL=haiku\nHELPER_CONCLUSION_EFFORT=low\n',
     );
   });
 
   test('fall back to the recommended ones when what is kept is no longer offered', () => {
     const home = tempDir();
-    writeFileSync(join(home, '.env'), 'HELPER_REWRITE_MODEL=claude-sonnet-3\nHELPER_REWRITE_EFFORT=high\n');
-    expect(helperSetup(home, 'rewrite')).toEqual({ model: 'claude-sonnet-5-5', effort: 'high' });
+    writeFileSync(join(home, '.env'), 'HELPER_REWRITE_MODEL=claude-gone-3\nHELPER_REWRITE_EFFORT=high\n');
+    expect(helperSetup(home, 'rewrite')).toEqual({ model: 'sonnet', effort: 'high' });
+  });
+
+  test('run the latest version of a model kept as one version', () => {
+    const home = tempDir();
+    writeFileSync(join(home, '.env'), 'HELPER_REWRITE_MODEL=claude-opus-5-5\nHELPER_REWRITE_EFFORT=high\n');
+    expect(helperSetup(home, 'rewrite')).toEqual({ model: 'opus', effort: 'high' });
   });
 
   test('are what the helper asks with, from its next question on', async () => {
@@ -41,10 +47,10 @@ describe('the model and the effort of a helper', () => {
     const name = claudeBranchNamer(home);
 
     expect(await name({ title: 'Le graphique clignote', body: '' })).toBe('chart-flicker');
-    expect(asked(dir)).toEqual({ model: 'claude-haiku-5-5', effort: 'low' });
-    setHelperSetup(home, 'branch', { model: 'claude-sonnet-5-5', effort: 'medium' });
+    expect(asked(dir)).toEqual({ model: 'haiku', effort: 'low' });
+    setHelperSetup(home, 'branch', { model: 'sonnet', effort: 'medium' });
     await name({ title: 'Le graphique clignote', body: '' });
-    expect(asked(dir)).toEqual({ model: 'claude-sonnet-5-5', effort: 'medium' });
+    expect(asked(dir)).toEqual({ model: 'sonnet', effort: 'medium' });
   });
 });
 
@@ -60,17 +66,17 @@ describe('the server', () => {
 
   test('keeps the setup of each helper, set one at a time from Settings', async () => {
     expect(await (await fetch(`${base}/api/settings/helpers`)).json()).toEqual(RECOMMENDED_HELPERS);
-    const opus = { model: 'claude-opus-5-5', effort: 'high' };
+    const opus = { model: 'opus', effort: 'high' };
     const saved = await put('rewrite', opus);
     expect(await saved.json()).toEqual({ ...RECOMMENDED_HELPERS, rewrite: opus });
     expect(await (await fetch(`${base}/api/settings/helpers`)).json()).toMatchObject({ rewrite: opus });
   });
 
   test('refuses an effort a short answer is not offered, and a helper it does not have', async () => {
-    const tooMuch = await put('rewrite', { model: 'claude-opus-5-5', effort: 'max' });
+    const tooMuch = await put('rewrite', { model: 'opus', effort: 'max' });
     expect(tooMuch.status).toBe(400);
     expect(await tooMuch.json()).toMatchObject({ error: 'Invalid effort "max", expected one of: low, medium, high' });
-    expect((await put('chat', { model: 'claude-opus-5-5', effort: 'low' })).status).toBe(400);
+    expect((await put('chat', { model: 'opus', effort: 'low' })).status).toBe(400);
   });
 
   function put(helper: string, setup: object): Promise<Response> {

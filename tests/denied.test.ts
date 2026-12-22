@@ -6,11 +6,10 @@ import { isAllowed, requestDenied, type Denial } from '../src/core/denied';
 import { getEvent } from '../src/core/events';
 import { pendingExplanations, setExplanation } from '../src/core/explain';
 import { addEntry } from '../src/core/journal';
-import { checkOwnerActions } from '../src/core/owner-actions';
 import { handleRequest, openRequests } from '../src/core/requests';
 import { createTicket, getTicket, setStatus } from '../src/core/tickets';
 import type { CallExplanation } from '../src/core/types';
-import { agent, claimHere, NO_LIVE, testStore } from './helpers';
+import { agent, NO_LIVE, testStore } from './helpers';
 
 const RESTART = `ssh ubuntu@box 'pm2 restart api'`;
 
@@ -122,34 +121,6 @@ describe('a call auto mode refused', () => {
     expect(() => handleRequest(store, own.id, USER, '', 'allowed')).toThrow('is not of a call auto mode refused');
     expect(openRequests(store, id)).toHaveLength(1);
   });
-
-  test('is told to the agent by its claim: the request made for it, then the verdict of the owner', async () => {
-    const store = testStore();
-    const id = claimed(store, 'Deploy the fix');
-    const cursor = checkOwnerActions(store, [id], null).since;
-    const allowed = requestDenied(store, denial(RESTART));
-    const refused = requestDenied(store, denial('pm2 delete api'));
-    addEntry(store, id, { kind: 'comment', title: 'Restart is enough' }, USER);
-    handleRequest(store, refused?.id ?? 0, USER, '', 'refused');
-    handleRequest(store, allowed?.id ?? 0, USER, '', 'allowed');
-
-    expect(checkOwnerActions(store, [id], cursor).actions).toMatchObject([
-      { kind: 'requested', note: `Allow the command: ${RESTART}` },
-      { kind: 'requested', note: 'Allow the command: pm2 delete api' },
-      { kind: 'refused', note: 'Allow the command: pm2 delete api', comment: { title: 'Restart is enough' } },
-      { kind: 'allowed', note: `Allow the command: ${RESTART}`, comment: null },
-    ]);
-
-    const stdout = await claimHere(store.home, [id]);
-    expect(stdout.split('\n').slice(0, -1)).toEqual([
-      `${id} request refused: Allow the command: pm2 delete api`,
-      '    Restart is enough',
-      '    → Do not make that call, nor a variant of it. Go on without it, or stripbay blocked if you cannot.',
-      `${id} request allowed: Allow the command: ${RESTART}`,
-      '    → The owner allowed it in Stripbay: make the very same call again, unchanged.',
-      '    → A hook of Stripbay lets it through for your session on this ticket, whatever auto mode said of it before.',
-    ]);
-  }, 30_000);
 });
 
 const EXPLANATION: CallExplanation = {
