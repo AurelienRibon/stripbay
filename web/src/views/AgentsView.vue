@@ -277,6 +277,13 @@ function lineKey(line: Line): string {
   font-size: var(--text-sm);
 }
 
+/* A large screen: the table takes it whole. */
+@media (min-width: 2560px) {
+  .page {
+    max-width: none;
+  }
+}
+
 @media (max-width: 1240px) {
   .agents {
     grid-template-columns: 176px minmax(0, 2fr) minmax(0, 5fr) 100px;

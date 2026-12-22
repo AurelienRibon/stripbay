@@ -314,6 +314,14 @@ const journalData = pageData(fetchJournal);
   }
 }
 
+/* A large screen: the journal takes it whole, what runs in the background a part of it. */
+@media (min-width: 2560px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr) 15%;
+    max-width: none;
+  }
+}
+
 @media (max-width: 1100px) {
   .page {
     grid-template-columns: minmax(0, 1fr);

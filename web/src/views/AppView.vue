@@ -10,7 +10,15 @@ import FlightLayer from '../app/FlightLayer.vue';
 import { useGlide, type GlideGroup } from '../app/glide';
 import { GROUP_BY_KEY, GROUPS, groupOf, inGroup, isMerge, isStuck, type GroupKey } from '../app/groups';
 import { growIn, shrinkOut } from '../app/motion';
-import { PLACE_PARAM, PLACE_QUERY, PLACE_SCROLLER, PLACED_TICKET, placedTicketOf, withoutPlace } from '../app/place';
+import {
+  PLACE_PARAM,
+  PLACE_QUERY,
+  PLACE_SCROLLER,
+  PLACE_SPREAD_QUERY,
+  PLACED_TICKET,
+  placedTicketOf,
+  withoutPlace,
+} from '../app/place';
 import { appMoves, RAIL_QUERY } from '../app/rail';
 import StatusGroup from '../app/StatusGroup.vue';
 import AppDot from '../components/AppDot.vue';
@@ -55,6 +63,7 @@ const railed = useMediaQuery(RAIL_QUERY);
 
 // A wider one gives a ticket picked in the list its place there too, instead of the column (place.ts).
 const roomy = useMediaQuery(PLACE_QUERY);
+const spread = useMediaQuery(PLACE_SPREAD_QUERY);
 const route = useRoute();
 const router = useRouter();
 const place = useOverlay(PLACE_PARAM);
@@ -193,7 +202,7 @@ async function prefetch(to: RouteLocationNormalized, from: RouteLocationNormaliz
 </script>
 
 <template>
-  <div :class="['page', { railed }]">
+  <div :class="['page', { railed, spread }]">
     <StateMessage v-if="unknownApp" title="This app does not exist" tone="error">
       There is no app with the key <code>{{ appKey }}</code>. <code>stripbay apps</code> lists them.
     </StateMessage>
@@ -317,13 +326,18 @@ async function prefetch(to: RouteLocationNormalized, from: RouteLocationNormaliz
   max-width: 360px;
 }
 
+/* A large screen is shared whole: a third for the list, from its 1160 px, the rest for the ticket. The list keeps
+   that width without a ticket, for nothing to move when one opens. */
+.railed.spread {
+  grid-template-columns: minmax(1160px, 1fr) minmax(360px, 2fr);
+}
+
 /* The place of a ticket: as tall as the window, over the margins of the page, and scrolling on its own. A rule
    parts it from the list, in the middle of their gap. */
 .place {
   position: sticky;
   top: 0;
   height: 100vh;
-  max-width: calc(820px + 360px + var(--s12) * 1.5);
   margin: calc(-1 * var(--page-top)) 0 calc(-1 * var(--s12)) calc(var(--s12) / -2);
   padding-left: calc(var(--s12) / 2);
   border-left: 1px solid var(--line);
@@ -469,6 +483,12 @@ h1 {
   gap: 24px;
   height: 40px;
   padding: 0 12px 0 40px;
+}
+
+@media (min-width: 2560px) {
+  .rail {
+    max-width: none;
+  }
 }
 
 @media (max-width: 1000px) {
