@@ -54,11 +54,14 @@ GitHub Pages, see `docs/site.md`): the tour in images, a main feature per stop.
   into `docs/images/`.
 - Public images show a feature in the timeline of a ticket or in the list of an app, not cut out of the Overview.
 
-## Checks before each commit
+## Checks
 
-`bun run check` installs the dependencies (root and `web/`, nothing to install before it in a fresh worktree),
-then runs the four of them (`bun test`, `bun run typecheck`, `bun run typecheck:web`, `bunx prettier --check .`)
-and prints only what failed.
+While working, run only the tests of what you changed. Run `bun run check` once at the end, before `stripbay done` or
+a push.
+
+It installs the dependencies (root and `web/`, nothing to install before it in a fresh worktree), then runs the four
+of them (`bun test`, `bun run typecheck`, `bun run typecheck:web`, `bunx prettier --check .`) and prints only what
+failed.
 
 ## After a PR is merged
 
