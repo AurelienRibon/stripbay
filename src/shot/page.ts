@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { StripbayError } from '../core/errors';
-import { findBrowser } from './browser';
+import { findBrowser, NO_APP_COPY } from './browser';
 
 // One page of a headless browser started for the occasion with a throwaway profile, driven through the
 // Chrome DevTools Protocol.
@@ -165,6 +165,7 @@ function browserCommand(
     '--disable-extensions',
     '--hide-scrollbars',
     '--mute-audio',
+    NO_APP_COPY,
     ...flags,
     'about:blank',
   ];

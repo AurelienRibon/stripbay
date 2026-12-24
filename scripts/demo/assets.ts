@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { NO_APP_COPY } from '../../src/shot/browser';
 import { STRIP } from './island-mockups';
 import { DOCUMENTS, MOCKUPS } from './mockups';
 
@@ -73,6 +74,7 @@ async function screenshot(chrome: string, html: string, out: string, size: strin
     '--headless',
     '--disable-gpu',
     '--hide-scrollbars',
+    NO_APP_COPY,
     '--force-device-scale-factor=1',
     `--window-size=${size}`,
     `--screenshot=${out}`,

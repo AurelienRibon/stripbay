@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { findBrowser, type BrowserSearch } from '../src/shot/browser';
+import { findBrowser, NO_APP_COPY, type BrowserSearch } from '../src/shot/browser';
 import { runCli, tempDir } from './helpers';
 
 describe('browser discovery', () => {
@@ -32,6 +32,14 @@ describe('browser discovery', () => {
     expect(findBrowser({ ...search, override: custom })).toBe(custom);
     expect(() => findBrowser({ ...search, override: join(root, 'missing') })).toThrow('STRIPBAY_BROWSER points to');
   });
+});
+
+test('keeps the browser from leaving a copy of its app on the disk', async () => {
+  const dir = tempDir();
+  const browser = join(dir, 'browser');
+  writeFileSync(browser, `#!/bin/sh\nprintf '%s\\n' "$@" > '${dir}/args'\n`, { mode: 0o755 });
+  await runCli(dir, ['shot', '127.0.0.1:1', 'page.png'], { env: { STRIPBAY_BROWSER: browser } });
+  expect(readFileSync(join(dir, 'args'), 'utf8').split('\n')).toContain(NO_APP_COPY);
 });
 
 describe.skipIf(!hasBrowser())('stripbay shot', () => {
