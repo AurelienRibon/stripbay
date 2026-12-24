@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { RELEASES_URL, REPO, REPO_URL } from '../src/desktop/product';
 import { appcastProblems, readAppcast, type Expected } from '../src/release/appcast';
@@ -232,6 +233,12 @@ describe.skipIf(!CAN_BUILD)('scripts/release.ts --dry-run', () => {
     expect(appcastProblems(readAppcast(xml), expected)).toEqual([]);
     expect(readAppcast(xml).files.map((file) => file.url)).toEqual([`${prefix}Stripbay-${version}.dmg`]);
     expect(xml).toContain(committedNotes().html.trim());
+  });
+
+  test('leaves no unpacked copy of the app in the cache of generate_appcast', () => {
+    const image = readFileSync(join(out, `archives/Stripbay-${version}.dmg`));
+    const copy = new Bun.CryptoHasher('sha256').update(image).digest('hex');
+    expect(existsSync(join(homedir(), 'Library/Caches/Sparkle_generate_appcast', copy))).toBe(false);
   });
 
   test('only reads from GitHub, and leaves the draft it found', () => {
