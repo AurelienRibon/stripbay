@@ -30,11 +30,18 @@ const CLI = join(import.meta.dir, '../src/cli/main.ts');
 
 export const NO_LIVE: LiveMap = new Map();
 
-// The folders of a run go in one folder of its own, removed by a later run once this one is over (tests/setup.ts):
+// The folders of a run go in one folder of its own, removed once the run is over (tests/setup.ts):
 // Bun reads the folders above the one it starts in, and a system temp folder filled with test folders would slow
 // down every process a test starts.
 const RUN_DIR = mkdtempSync(join(tmpdir(), `stripbay-tests-${process.pid}-`));
 
+// Bun tells a test run nothing when it ends. A process of its own finds out, however the run ends: its input closes.
+export function removeRunOnceOver(): void {
+  const command = ['sh', '-c', 'trap "" INT TERM HUP; cat > /dev/null; rm -rf "$1"', 'sh', RUN_DIR];
+  Bun.spawn(command, { stdin: 'pipe', stdout: 'ignore', stderr: 'ignore' }).unref();
+}
+
+// What a run left when that process was killed with it.
 export function removeFinishedRuns(): void {
   for (const name of readdirSync(tmpdir())) {
     const pid = Number(/^stripbay-tests-(\d+)-/.exec(name)?.[1]);

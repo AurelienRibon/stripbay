@@ -10,6 +10,10 @@ export interface BrowserSearch {
   applications: string;
 }
 
+// Chrome, Brave and the like copy their whole app (2,000 files) to a system temp folder at each start, and leave it
+// there: macOS empties that one when the Mac starts, which then takes minutes.
+export const NO_APP_COPY = '--disable-features=MacAppCodeSignClone';
+
 const APP_BINARIES = [
   'Google Chrome.app/Contents/MacOS/Google Chrome',
   'Chromium.app/Contents/MacOS/Chromium',
