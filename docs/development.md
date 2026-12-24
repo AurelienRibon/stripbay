@@ -72,11 +72,37 @@ until the film shows them (`scripts/demo/holds.ts`).
 The hero film moves the tickets of its app as their agents and their owner would, and brings each one back as it found
 it (`scripts/film/cast.ts`): it loops.
 
-`bun scripts/film-demo.ts [out.mp4]` shoots the 30 second film of a post, silent and readable on a phone: a ticket
-typed in the bar of an app, its agent at work, a command allowed, the work handed over, approved and merged. It starts
-and stops a demo of its own, plays the agent and GitHub on it (`scripts/film/stage.ts`), and films the browser as it
-paints, at 1920 x 1080 and 30 fps. The MP4 goes to `/tmp/stripbay-film/stripbay-demo.mp4` unless named, never into
-the repository. It needs `ffmpeg` (`$FFMPEG`, else Homebrew's) and the same browser.
+## The films of the launch
+
+`bun scripts/launch-films.ts [main | dictate | focus | agents] [--draft] [--out <dir>]` shoots the films of the posts,
+silent, with captions, at 1920 x 1080 and 60 frames a second. They go to `/tmp/stripbay-launch` unless told, never into
+the repository. Each has a demo of its own. A minute of film takes about 10 minutes, a `--draft` about 3: smaller, at
+half the pace. `--built` keeps the UI as last built, for several films at once.
+
+```
+ desk (scripts/film/desk/page.html)                      moved by
+ ├── world ── the window of Stripbay: the app in a frame   the camera: zoomOn, zoomOut
+ │         └─ the pointer, and what a film adds            the gestures of readme/studio.ts
+ ├── space ── the two ends of `main`, over all of it         launch/main-space.ts
+ └── captions, over the picture                            caption, speak, signOff
+```
+
+- The app is laid out once and never knows that it is zoomed on. Its text is drawn again at each zoom, so it stays sharp.
+- The frame and the desk keep their time on the same clock (`scripts/film/clock.ts`), one frame at a time.
+- A film dictates with a microphone of the desk: the app records and writes down what the captions say. No recording
+  leaves the page.
+- `scripts/film/launch/` holds a file per film: what it tells, then its scene.
+
+`main` opens and ends in three dimensions, with three.js (`scripts/film/space/`, called by `launch/main-space.ts`): its
+canvas lies over the desk, and comes and goes while the screen of its laptop fills the picture, on the very pixels of
+the app.
+
+- It has two scenes: `storm/`, the opening, and `calm/`, the desk in the morning sun the film ends on.
+- All of it is a function of the time (`curves.ts`). In the storm, `beats.ts` says when, `camera.ts` from where,
+  `flock.ts` where each session is.
+- Each frame is drawn 96 times while the shutter is open, from as many points of the lens, and added up (`lens.ts`):
+  that is the blur of what moves and of what is out of focus. It takes the graphics card of the Mac.
+- The tickets of the storm are the open ones of the demo, and each goes to its place in the app, found on the page.
 
 ## Layout
 

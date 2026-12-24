@@ -14,9 +14,9 @@ const LAUNCH_APPS = ['brickwise', 'deckbook', 'craftly', 'storm']; // the apps t
 // What is read of the checks of the machine (GET /api/doctor).
 const DoctorSchema = z.object({ checks: z.array(z.object({ id: z.string(), state: z.string() })) }).nullable();
 
-// Starts it and returns its URL.
-export async function startDemo(name = README_MEDIA): Promise<string> {
-  const output = await preview(name, []);
+// Starts it and returns its URL. `built`: on the UI as last built, sooner.
+export async function startDemo(name = README_MEDIA, { built = false } = {}): Promise<string> {
+  const output = await preview(name, built ? ['--data'] : []);
   const url = /^Preview: (\S+)$/m.exec(output)?.[1];
   if (!url) throw new Error(`The preview gave no URL:\n${output}`);
   await installSkill(name, url);

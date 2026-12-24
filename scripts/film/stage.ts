@@ -1,21 +1,18 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { Attachment } from '../../src/core/artifacts';
 import { USER, type AgentCaller } from '../../src/core/context';
-import { nowIso, openStore, writeTx, type Store } from '../../src/core/db';
-import { requestDenied } from '../../src/core/denied';
-import { setExplanation } from '../../src/core/explain';
+import { nowIso, openStore, type Store } from '../../src/core/db';
 import { addEntry } from '../../src/core/journal';
+import { startListening } from '../../src/core/listeners';
 import { appPins, unpin } from '../../src/core/pins';
 import { linkPr, type PrSnapshot } from '../../src/core/prs';
 import type { TicketRewrite } from '../../src/core/rewrite';
 import { createTicket } from '../../src/core/tickets';
-import type { CallExplanation, EventKind, TicketStatus } from '../../src/core/types';
+import type { EventKind, TicketStatus } from '../../src/core/types';
 import { demoPrsFile } from '../demo/prs';
 import { holdAnswer, releaseAnswer, type HeldAnswer } from '../demo/holds';
 import { planRewrite } from '../demo/rewrites';
-import { renderScreenshot } from './mockup';
 
 // Plays, while a scene is filmed, all that is not the owner: the language model that rewrites the new ticket, the
 // agent launched on it, and GitHub. The agent writes in the database as `stripbay` would, and the server shows it
@@ -30,7 +27,6 @@ export interface Stage {
   release(answer: HeldAnswer): void;
   nameSession(ticketId: string): void;
   log(ticketId: string, entry: Entry): void;
-  askToRun(ticketId: string, command: DeniedCommand): void;
   openPr(ticketId: string): Promise<void>;
   handOver(ticketId: string): void;
   passChecks(ticketId: string): Promise<void>;
@@ -61,7 +57,6 @@ interface Delivery {
 interface Summary {
   title: string;
   body: string;
-  screenshot: string | null; // the name of the image of the film attached to it (mockup.ts)
 }
 
 interface PullRequestOf {
@@ -72,13 +67,6 @@ interface PullRequestOf {
 export interface Entry {
   kind: Extract<EventKind, 'progress' | 'problem' | 'solution'>;
   title: string;
-}
-
-// A command auto mode refuses the agent, and what a language model tells the owner of it.
-export interface DeniedCommand {
-  command: string;
-  reason: string;
-  explanation: CallExplanation;
 }
 
 const POLL_MS = 50;
@@ -96,15 +84,12 @@ const SessionFile = z.looseObject({ sessionId: z.string() });
 export function openStage(home: string, url: string, story: Story): Stage {
   const store = openStore(home);
   const agentOf = (ticketId: string) => launchedAgent(store, ticketId, story.sessionName);
-  let screenshot: string | null = null;
   return {
     async setTheScene() {
       if (story.mergedOnGitHub) await mergeOnGitHub(home, url, story.mergedOnGitHub);
       for (const { id, status } of story.closedBefore) await setStatus(url, id, status);
       if (story.pinsCleared) for (const pin of appPins(store, story.app)) unpin(store, pin.id);
       planRewrite(home, story.typed, story.rewrite);
-      const name = story.delivery?.summary.screenshot;
-      if (name) screenshot = await renderScreenshot(join(home, 'film-assets'), name);
     },
     // A film that loops starts where it ends, and it ends on the ticket it typed: rewritten, with its pull request,
     // in review until the owner approves it.
@@ -121,15 +106,15 @@ export function openStage(home: string, url: string, story: Story): Stage {
     newTicket: () => newTicket(store, story.app, story.typed),
     hold: (answer) => holdAnswer(join(home, 'claude'), answer),
     release: (answer) => releaseAnswer(join(home, 'claude'), answer),
-    // Claude Code titles a session after its first prompt: the claude of the demo gives it a plain name.
+    // Claude Code titles a session after its first prompt: the claude of the demo gives it a plain name. And a real
+    // agent listens on its ticket once its `stripbay claim` runs.
     nameSession(ticketId) {
-      changeSession(home, agentOf(ticketId).sessionId, { name: story.sessionName });
+      const { sessionId } = agentOf(ticketId);
+      changeSession(home, sessionId, { name: story.sessionName });
+      startListening(store, [ticketId], sessionId, 1, nowIso()); // pid 1 always lives (scripts/seed-demo.ts)
     },
     log(ticketId, entry) {
       addEntry(store, ticketId, entry, agentOf(ticketId));
-    },
-    askToRun(ticketId, command) {
-      askToRun(store, agentOf(ticketId).sessionId, command);
     },
     async openPr(ticketId) {
       const { prUrl, pr } = deliveryOf(story);
@@ -141,8 +126,7 @@ export function openStage(home: string, url: string, story: Story): Stage {
     handOver(ticketId) {
       const agent = agentOf(ticketId);
       const { title, body } = deliveryOf(story).summary;
-      const attachments: Attachment[] = screenshot ? [{ type: 'file', path: screenshot, caption: '' }] : [];
-      addEntry(store, ticketId, { kind: 'summary', title, body, attachments }, agent);
+      addEntry(store, ticketId, { kind: 'summary', title, body }, agent);
       changeSession(home, agent.sessionId, { status: 'idle' });
     },
     // The CI of its pull request is over, and green.
@@ -186,16 +170,6 @@ async function newTicket(store: Store, app: string, title: string): Promise<stri
     await Bun.sleep(POLL_MS);
   }
   throw new Error(`"${title}" was not added in ${NEW_TICKET_TIMEOUT_MS} ms`);
-}
-
-// Auto mode refuses the command to the session, and a language model explains it to the owner: both at once, so that
-// the server never sees the request waiting for an explanation of its own.
-function askToRun(store: Store, sessionId: string, { command, reason, explanation }: DeniedCommand): void {
-  writeTx(store, () => {
-    const request = requestDenied(store, { sessionId, tool: 'Bash', input: { command }, reason });
-    if (!request) throw new Error('The command was not requested on the ticket');
-    setExplanation(store, request.id, explanation);
-  });
 }
 
 // The pull request was merged on GitHub: the server reads it at once.

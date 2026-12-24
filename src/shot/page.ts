@@ -21,12 +21,12 @@ export interface CdpResults {
   'Page.navigate': { frameId: string; errorText?: string };
   'Page.getLayoutMetrics': { cssContentSize: { width: number; height: number } };
   'Page.captureScreenshot': { data: string };
-  'Page.startScreencast': object;
-  'Page.stopScreencast': object;
-  'Page.screencastFrameAck': object;
   'Emulation.setFocusEmulationEnabled': object;
   'Emulation.setDeviceMetricsOverride': object;
   'Emulation.setEmulatedMedia': object;
+  'Fetch.enable': object;
+  'Fetch.continueRequest': object;
+  'Fetch.fulfillRequest': object;
   'Input.dispatchMouseEvent': object;
   'Input.dispatchKeyEvent': object;
   'Input.insertText': object;
@@ -50,6 +50,7 @@ export interface BrowserTask {
   label: string; // names the task in the error: "Screenshot timed out after 21s"
   budgetMs: number;
   flags?: string[]; // switches for the browser, after its own: the last of a switch given twice wins
+  gpu?: boolean; // draws with the graphics card, for a page in WebGL. Without it, one has no WebGL at all
 }
 
 interface CdpMessage {
@@ -82,7 +83,7 @@ export async function withHeadlessPage<T>(
   work: (page: HeadlessPage) => Promise<T>,
 ): Promise<T> {
   const binary = findBrowser();
-  const page = await openHeadlessPage(binary, size, task.flags ?? []);
+  const page = await openHeadlessPage(binary, size, [...(task.gpu ? [] : ['--disable-gpu']), ...(task.flags ?? [])]);
   let timer: Timer | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(timedOut(task, binary)), task.budgetMs);
@@ -161,7 +162,6 @@ function browserCommand(
     `--window-size=${size.width},${size.height}`,
     '--no-first-run',
     '--no-default-browser-check',
-    '--disable-gpu',
     '--disable-extensions',
     '--hide-scrollbars',
     '--mute-audio',

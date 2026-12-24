@@ -16,5 +16,6 @@
     "noImplicitOverride": true,
     "types": ["bun"]
   },
-  "include": ["src", "tests", "scripts"]
+  "include": ["src", "tests", "scripts"],
+  "exclude": ["scripts/film/space"]
 }
