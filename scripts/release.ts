@@ -11,7 +11,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
@@ -262,8 +262,23 @@ async function generateAppcast(archives: string, version: string, signing: strin
   const generate = join(await sparkle(), 'bin', 'generate_appcast');
   const options = ['--download-url-prefix', downloadPrefix(version), '--full-release-notes-url', RELEASES_URL];
   const limits = ['--maximum-versions', '1', '--maximum-deltas', String(DELTAS)];
-  await runLong([generate, ...signing, ...options, ...limits, archives], ROOT);
+  const unpacked = unpackedCopies(archives);
+  try {
+    await runLong([generate, ...signing, ...options, ...limits, archives], ROOT);
+  } finally {
+    for (const copy of unpacked) rmSync(copy, { recursive: true, force: true });
+  }
   return readAppcast(readFileSync(join(archives, 'appcast.xml'), 'utf8'));
+}
+
+// generate_appcast unpacks each disk image in a cache it never empties, 64 MB in a folder named after its SHA-256.
+function unpackedCopies(archives: string): string[] {
+  const cache = join(homedir(), 'Library/Caches/Sparkle_generate_appcast');
+  const images = readdirSync(archives).filter((name) => name.endsWith('.dmg'));
+  return images.map((name) => {
+    const image = readFileSync(join(archives, name));
+    return join(cache, new Bun.CryptoHasher('sha256').update(image).digest('hex'));
+  });
 }
 
 // GitHub serves the latest release a moment after it is published.
