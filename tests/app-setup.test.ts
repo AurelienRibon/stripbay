@@ -10,7 +10,7 @@ import type { TerminalHost } from '../src/core/terminal';
 import type { ListedApp } from '../src/core/types';
 import { makeRepository } from '../src/git/repository';
 import { startServer } from '../src/server/main';
-import { fakeLauncher, tempDir, testStore, until } from './helpers';
+import { fakeLauncher, tempDir, testStore } from './helpers';
 import { gitAsync } from './repos';
 
 // Claude Code's state and git's configuration, of the test's own.
@@ -121,7 +121,7 @@ describe('setup of an app', () => {
     };
     expect(await openToTrust(store, launcher, host, 'storm')).toBe('terminal');
     expect(opened).toEqual([`cd ${folder} && claude`]);
-    expect(listJournal(store).entries[0]).toMatchObject({ source: 'checkouts', ticketId: null });
+    expect(listJournal(store, { limit: 1 })[0]).toMatchObject({ source: 'checkouts', ticketId: null });
     await expect(openToTrust(store, launcher, null, 'storm')).rejects.toThrow('opens no terminal');
   });
 
@@ -131,14 +131,17 @@ describe('setup of an app', () => {
     launcher.folderTrust = 'untrusted';
     const server = startServer({ store, port: 0, webDist: tempDir(), launcher, changesEveryMs: 10 });
     const setupOf = async (key: string) => {
-      const listed: ListedApp[] = await fetch(`${server.url}/api/apps`).then((response) => response.json());
+      const response = await fetch(`${server.url}/api/apps`);
+      const listed = (await response.json()) as ListedApp[];
       return listed.find((app) => app.key === key)?.setup;
     };
     const app = { key: 'atelier', name: 'Atelier', prefix: 'ATEL', paths: [tempDir()] };
     await fetch(`${server.url}/api/apps`, { method: 'POST', body: JSON.stringify(app) });
     expect(await setupOf('atelier')).toMatchObject({ left: 'trust' });
     launcher.folderTrust = 'trusted';
-    await until(async () => (await setupOf('atelier')) === null);
+    const deadline = Date.now() + 4000;
+    while ((await setupOf('atelier')) && Date.now() < deadline) await Bun.sleep(50);
+    expect(await setupOf('atelier')).toBeNull();
     await server.stop();
   });
 });

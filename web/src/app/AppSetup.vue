@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { ListedApp } from '../../../src/core/types';
 import SetupButton from '../components/SetupButton.vue';
 import { useSetupHelp } from '../composables/appSetup';
-import { growIn, shrinkOut, useContentGlide } from './motion';
+import { growIn, shrinkOut, useHeightGlide } from './motion';
 
 // Above the tickets of an app where no agent can start yet: what is done, what is left, and the button for it. It
 // follows what the owner does elsewhere (his answer in a terminal), shows all is done for a moment, then goes.
@@ -16,14 +16,10 @@ const help = useSetupHelp(() => props.app);
 const left = computed(() => props.app.setup?.left ?? null);
 const shown = ref(left.value !== null);
 const folder = ref(props.app.setup?.folder ?? null); // kept once all is done
-const room = ref<HTMLElement>();
 const card = ref<HTMLElement>();
 let leaving: ReturnType<typeof setTimeout> | undefined;
 
-useContentGlide(
-  () => room.value,
-  () => card.value,
-);
+useHeightGlide(() => card.value, help.waiting); // its words change, on more lines or fewer
 
 const steps = computed((): Step[] => [
   { title: 'Folder', state: left.value && left.value !== 'trust' ? 'now' : 'done' },
@@ -54,7 +50,7 @@ interface Step {
 
 <template>
   <Transition :css="false" @enter="growIn" @leave="shrinkOut">
-    <div v-if="shown" ref="room" class="room">
+    <div v-if="shown" class="room">
       <section ref="card" :class="['setup', { ready: !left }]" aria-labelledby="setup-title" aria-live="polite">
         <h2 id="setup-title">
           {{ left ? `Agents cannot start in ${app.name} yet` : `Agents can start in ${app.name}` }}
@@ -70,8 +66,12 @@ interface Step {
               <span class="visually-hidden">{{ step.state === 'done' ? '(done)' : '(to do)' }}</span>
               <code v-if="index === 0 && folder">{{ folder }}</code>
             </p>
-            <p v-if="step.state === 'now'" class="why">{{ help.why.value }}</p>
-            <SetupButton v-if="step.state === 'now'" :app="app" :help="help" class="action" />
+            <Transition :css="false" @enter="growIn" @leave="shrinkOut">
+              <div v-if="step.state === 'now'" class="help">
+                <p class="why">{{ help.why.value }}</p>
+                <SetupButton :app="app" :help="help" />
+              </div>
+            </Transition>
           </li>
         </ol>
       </section>
@@ -80,9 +80,9 @@ interface Step {
 </template>
 
 <style scoped>
-/* The space below goes with the card: the bar under it glides all the way. */
+/* Holds the space below the card too, as a margin of the card: folded, the room is nothing at all. */
 .room {
-  padding-bottom: var(--s4);
+  display: flow-root;
   container-type: inline-size;
 }
 
@@ -94,6 +94,7 @@ interface Step {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
+  margin-bottom: var(--s4);
   padding: var(--s4) var(--s5);
   border: 1px solid var(--amber-line);
   border-radius: var(--radius-md);
@@ -123,7 +124,7 @@ h2 {
 
 .step {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
 }
@@ -185,26 +186,24 @@ h2 {
   color: var(--ink-3);
 }
 
-.why {
+.help {
+  display: flex;
   grid-column: 2;
-  grid-row: 2;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+}
+
+.why {
   max-width: 84ch;
   color: var(--ink-2);
   text-wrap: pretty;
 }
 
-.action {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-  margin-left: var(--s3);
-}
-
 @container (max-width: 560px) {
-  .action {
-    grid-column: 2;
-    grid-row: 3;
-    justify-self: start;
-    margin: var(--s2) 0 0;
+  .help {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 

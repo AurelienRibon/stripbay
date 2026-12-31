@@ -32,6 +32,21 @@ comes down the rack to it, and the strip joins it once it is there.
 Apps are created from the `+` next to Apps in the sidebar and edited from their page header, or with `stripbay app`.
 The eye at the bottom of the sidebar hides private apps (`--private`, or Private in the app dialog), for screenshots.
 
+Claude Code starts no agent in a folder you have not trusted, and asks you only in a terminal. Until an agent can start
+in an app, a card above its tickets lists what is done and what is left, the launcher of its tickets says the same, and
+the sidebar marks the app:
+
+| Left                       | What the card offers                                                             |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| No folder                  | The form of the app, to choose one                                               |
+| The home folder            | The same: Claude Code trusts it for one session at a time, never for an agent    |
+| Not trusted by Claude Code | Open in Ghostty (or Terminal): `claude` starts in the folder, and you answer Yes |
+
+The card follows your answer within 2 seconds, then goes. Stripbay reads what you trust in Claude Code's own
+`.claude.json` and never writes it. A repository needs a trust of its own, even inside a folder you trust: a folder that
+is in none is made one ([without GitHub](pull-requests.md#without-github)) before the terminal opens, or the first agent
+would be refused.
+
 The Agents tab of the app dialog holds the instructions of its agents, like a CLAUDE.md kept out of the repository,
 what they may do without asking included ("You may deploy to staging with `bun run deploy:staging`"):
 
