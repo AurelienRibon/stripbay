@@ -156,7 +156,7 @@ describe('claude', () => {
   test('fails with what Claude Code says, or that it is missing', async () => {
     fakeClaude('Workspace not trusted. Run `claude` in /tmp/app once and accept the trust prompt, then retry.', 1);
     expect(claudeLauncher(SERVER).launch(request())).rejects.toThrow(
-      'Workspace not trusted. Run `claude` in /tmp/app once',
+      'Claude Code does not trust the folder of this app yet',
     );
     fakeClaude('Nothing to see here');
     expect(claudeLauncher(SERVER).launch(request())).rejects.toThrow(

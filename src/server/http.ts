@@ -13,6 +13,7 @@ import type { PrHost } from '../core/pr-sync';
 import type { TicketRewriter } from '../core/rewrite';
 import type { TerminalHost } from '../core/terminal';
 import type { Transcriber } from '../core/voice';
+import type { SetupWatch } from './app-setup';
 import type { WebUi } from './web-ui';
 import type { ChangeHub } from './changes';
 import type { ChatDesk } from './chat';
@@ -42,6 +43,7 @@ export interface ServerContext {
   prHost: PrHost | null; // null reads no pull request for the tooltip of its link
   localMerges: LocalMerges; // the branches merged on this machine, where there is no GitHub
   launcher: AgentLauncher | null; // null launches no agent
+  setups: SetupWatch | null; // null knows nothing of what an app has left before an agent can start
   launching: Set<string>; // ids of the tickets an agent is being launched on: a second launch would start another one
   namer: BranchNamer | null; // null names the branches of tickets without a slug after their title
   resuming: Set<string>; // ids of the sessions being resumed: a second resume would start a copy

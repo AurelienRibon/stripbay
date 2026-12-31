@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs';
-import { getApp } from './apps';
+import type { FolderTrust } from './app-setup';
+import { appFolder, getApp } from './apps';
 import { branchName } from './branch-name';
 import { claimedSession, claimTicket, runningHolder } from './claim';
 import { STRIPBAY, USER, type AgentCaller, type Caller } from './context';
@@ -22,6 +22,8 @@ export interface AgentLauncher {
   // Makes `folder` a git repository when it is in none and holds none (git/repository.ts). Null when there was
   // nothing to do.
   repository(folder: string): Promise<NewRepository | null>;
+  // Whether Claude Code starts agents in `folder` (claude/trust.ts). Null when it cannot be told.
+  trust(folder: string): Promise<FolderTrust | null>;
   // A git worktree for a session to work on the ticket `id` (bay-40) in, when `folder` is in a repository: the
   // one the ticket already has, else a new one named `name`. Null when there is no repository.
   worktree(folder: string, id: string, name: string): Promise<Worktree | null>;
@@ -81,7 +83,7 @@ export async function launchAgent(
   const ticket = getTicket(store, ref);
   checkLaunchable(store, ticket, readLive(), origin);
   const event = launchEvent(options, origin);
-  const folder = appFolder(store, ticket);
+  const folder = workFolder(store, ticket);
   const repository = await launcher.repository(folder);
   if (repository) journalRepository(store, ticket.id, repository);
   const worktree = await launcher.worktree(folder, ticket.id.toLowerCase(), branchName(ticket));
@@ -183,9 +185,9 @@ function launcherOf(origin: LaunchOrigin): Caller {
   return origin.by === 'owner' ? USER : STRIPBAY;
 }
 
-function appFolder(store: Store, ticket: Ticket): string {
+function workFolder(store: Store, ticket: Ticket): string {
   const app = getApp(store, ticket.app);
-  const folder = app.paths.find((path) => existsSync(path));
+  const folder = appFolder(app);
   if (folder) return folder;
   throw new StripbayError(
     'invalid',

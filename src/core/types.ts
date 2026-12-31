@@ -107,6 +107,20 @@ export interface AppWithCounts extends App {
   pullsUrl: string | null; // "https://github.com/<owner>/<repo>/pull", from its latest linked PR: #12 links there
 }
 
+// An app as the server lists it. `setup`: what is left before an agent can start in it, null when nothing is.
+export interface ListedApp extends AppWithCounts {
+  setup: AppSetup | null;
+}
+
+export interface AppSetup {
+  left: SetupStep;
+  folder: string | null; // as the owner reads it: ~/Dev/storm
+}
+
+// The first thing left, each needs the one before. folder: the app has none. project-folder: it has the home folder,
+// where Claude Code starts no agent. trust: Claude Code has not asked the owner whether he trusts the folder.
+export type SetupStep = 'folder' | 'project-folder' | 'trust';
+
 // Body of POST /api/apps.
 export interface NewApp {
   key: string;

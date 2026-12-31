@@ -14,7 +14,8 @@ import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 // `claude -p`, Stripbay's own questions to the model (left unanswered, the rewrite of a new ticket after the time a
 // model takes, but for the rewrite of a ticket a film typed, as a model would write it, and the conclusion of a
 // closed ticket, made of what the ticket says), a side question to a session (answered the same whatever it asks)
-// and a turn of the chat (chat.ts) without starting any agent. A launched session is a file in
+// and a turn of the chat (chat.ts) without starting any agent. Alone in a terminal, `claude` asks whether the folder is
+// trusted, as the real one does the first time, and keeps the answer in the config of the demo. A launched session is a file in
 // $CLAUDE_CONFIG_DIR/sessions, so the demo shows it as running, and does nothing; stopping or removing it deletes the
 // file. Its transcript holds its prompt and one answer, on the model and at the effort it was launched with. A resumed
 // session gets its file back, the prompt and an answer in its transcript, and listens on its open tickets as a real
@@ -44,7 +45,8 @@ const config =
 const agentsFile = join(config, 'demo-agents.json');
 const sessions = join(config, 'sessions');
 
-if (args[0] === '--bg' && args[1] === '--resume' && args[2]) resume(args[2]);
+if (!args.length) askTrust();
+else if (args[0] === '--bg' && args[1] === '--resume' && args[2]) resume(args[2]);
 else if (args[0] === '--bg') await start();
 else if (args[0] === 'agents' && args[1] === '--json') console.log(JSON.stringify(agents()));
 else if (args[0] === 'stop' && args[1]) stop(args[1]);
@@ -57,6 +59,17 @@ else if (args[0] === '-p' && args.includes('--no-session-persistence')) usage();
 else if (args[0] === '-p') await chat();
 else if (args[0] === '--version') console.log(`${CLAUDE_MINIMUM} (Claude Code)`);
 else fail(`unknown command "${args.join(' ')}"`);
+
+// Kept under the repository the folder is in, as the real one does: here, always the folder itself.
+function askTrust(): void {
+  const folder = process.cwd();
+  if (!confirm(`\n${folder}\n\nDo you trust the files in this folder? (demo)`)) return;
+  const file = join(config, '.claude.json');
+  const state = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  const projects = { ...state.projects, [folder]: { hasTrustDialogAccepted: true } };
+  writeFileSync(file, JSON.stringify({ ...state, projects }));
+  console.log('Trusted. You can close this terminal.');
+}
 
 async function start(): Promise<void> {
   await released(config, 'launch');

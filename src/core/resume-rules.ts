@@ -46,6 +46,6 @@ export function runsInTerminal(session: Pick<TicketSession, 'live'>): boolean {
   return Boolean(session.live && !session.live.jobId);
 }
 
-function shellQuote(value: string): string {
+export function shellQuote(value: string): string {
   return /^[\w@%+=:,./~-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
 }

@@ -2,6 +2,7 @@
 import { CalendarClock, Play } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import type { AgentLaunch, Ticket } from '../../../src/core/types';
+import { appOfTicketId } from '../composables/apps';
 import { requestRefresh } from '../composables/live';
 import { endLaunch, isLaunching, startLaunch } from '../composables/launches';
 import { vTooltip } from '../composables/tooltip';
@@ -10,19 +11,22 @@ import { lastAgent, rememberAgent } from '../composables/ui-settings';
 import { launchAgent, scheduleTicket, unscheduleTicket } from '../lib/api';
 import { localInputValue, startTime } from '../lib/time';
 import AgentSetup from './AgentSetup.vue';
+import { foldAway, unfold } from './fold';
 import ScheduledStart from './ScheduledStart.vue';
+import SetupNotice from './SetupNotice.vue';
 import StartAtField from './StartAtField.vue';
 
 // Starts a Claude Code agent on the ticket, on the model and at the effort set here: the card says all of
 // what will run. The choice is kept for the next ticket. The clock next to Launch schedules that agent instead, at a
 // time picked on the card: Stripbay launches it then, by itself. A scheduled ticket shows when, and with what, in
-// place of the card, which comes back to change either.
+// place of the card, which comes back to change either. Where no agent can start yet, the card says what to do first.
 // `leave`: launching ends the visit of where the card is shown (the ticket's page, the popover of the list).
 const props = defineProps<{
   ticket: Pick<Ticket, 'id' | 'pendingAgent' | 'startAt'>;
   leave: () => void | Promise<void>;
 }>();
 
+const app = computed(() => appOfTicketId(props.ticket.id));
 const choice = ref(lastAgent());
 const later = ref(false); // the card schedules the agent instead of launching it
 const editing = ref(false); // the card is open on the schedule of the ticket, to change it
@@ -109,6 +113,9 @@ async function busy<T>(call: () => Promise<T>): Promise<T | null> {
     @launch="launch(schedule.agent)"
   />
   <AgentSetup v-else v-model="choice">
+    <Transition :css="false" @enter="unfold" @leave="foldAway">
+      <SetupNotice v-if="app?.setup" :app="app" />
+    </Transition>
     <StartAtField v-if="later" v-model="startAt" />
     <div v-if="later" class="actions">
       <button type="button" class="btn" @click="back">Cancel</button>
@@ -117,7 +124,7 @@ async function busy<T>(call: () => Promise<T>): Promise<T | null> {
       </button>
     </div>
     <div v-else class="actions">
-      <button type="button" class="btn btn-primary grow" :disabled="launching" @click="launch()">
+      <button type="button" class="btn btn-primary grow" :disabled="launching || !!app?.setup" @click="launch()">
         <Play />
         {{ launching ? 'Launching…' : 'Launch agent' }}
       </button>

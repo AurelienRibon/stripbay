@@ -5,7 +5,6 @@ import type {
   AgentLaunch,
   App,
   AppPatch,
-  AppWithCounts,
   ChatConversation,
   ChatPrompt,
   ChatState,
@@ -15,6 +14,7 @@ import type {
   DoctorReport,
   EventBrief,
   JournalPage,
+  ListedApp,
   LiveSession,
   LoginPatch,
   LoginSettings,
@@ -62,7 +62,7 @@ export interface TicketQuery {
 
 export type NewEntry = Pick<TicketEvent, 'kind' | 'title' | 'body'>;
 
-export function fetchApps(): Promise<AppWithCounts[]> {
+export function fetchApps(): Promise<ListedApp[]> {
   return request('GET', '/api/apps');
 }
 
@@ -72,6 +72,11 @@ export function createApp(input: NewApp): Promise<App> {
 
 export function updateApp(key: string, patch: AppPatch): Promise<App> {
   return request('PATCH', `/api/apps/${encodeURIComponent(key)}`, JSON.stringify(patch));
+}
+
+// Opens a terminal where Claude Code asks whether the folder of the app is trusted. Waits as openTerminal does.
+export function openToTrust(key: string): Promise<{ opened: TerminalApp }> {
+  return request('POST', `/api/apps/${encodeURIComponent(key)}/trust`, undefined, OPEN_TERMINAL_TIMEOUT_MS);
 }
 
 export function deleteApp(key: string): Promise<{ ok: boolean }> {

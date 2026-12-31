@@ -26,11 +26,11 @@ export interface LargeFile {
   bytes: number;
 }
 
-// Said on the ticket and in Stripbay's journal.
-export function journalRepository(store: Store, ticketId: string, repository: NewRepository): void {
+// Said in Stripbay's journal, and on the ticket when an agent launched on one made it.
+export function journalRepository(store: Store, ticketId: string | null, repository: NewRepository): void {
   const event = repositoryEvent(repository);
   const at = nowIso();
-  writeTx(store, () => insertEvent(store, ticketId, event, STRIPBAY, at));
+  if (ticketId) writeTx(store, () => insertEvent(store, ticketId, event, STRIPBAY, at));
   const kind = repository.made ? 'action' : 'problem';
   recordJournal(store, { source: 'checkouts', kind, title: event.title, detail: event.body, ticketId }, at);
 }

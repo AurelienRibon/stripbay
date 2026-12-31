@@ -18,6 +18,7 @@ import { createApp } from '../src/core/apps';
 import type { AgentCaller } from '../src/core/context';
 import { openStore, type Store } from '../src/core/db';
 import { StripbayError } from '../src/core/errors';
+import type { FolderTrust } from '../src/core/app-setup';
 import type { AgentLauncher, LaunchRequest, ResumeRequest } from '../src/core/launch';
 import { isAlive, readLiveSessions, type LiveMap, type RunningSession } from '../src/core/live';
 import type { NewRepository } from '../src/core/new-repository';
@@ -241,6 +242,7 @@ export interface FakeLauncher extends AgentLauncher {
   error: string | null; // when set, every launch, stop, resume and removal fails with it
   inRepository: boolean; // whether the folders are in a git repository: a session then gets a worktree
   newRepository: NewRepository | null; // what Stripbay makes of the folder before a launch
+  folderTrust: FolderTrust | null; // what Claude Code says of every folder
 }
 
 export function fakeLauncher(): FakeLauncher {
@@ -252,8 +254,12 @@ export function fakeLauncher(): FakeLauncher {
     error: null,
     inRepository: true,
     newRepository: null,
+    folderTrust: 'trusted',
     async repository() {
       return launcher.newRepository;
+    },
+    async trust() {
+      return launcher.folderTrust;
     },
     async worktree(folder, _id, name) {
       return launcher.inRepository ? { cwd: join(folder, 'worktrees', name), branch: name } : null;

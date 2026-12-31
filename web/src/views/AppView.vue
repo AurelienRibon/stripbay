@@ -5,6 +5,7 @@ import { useRoute, useRouter, type RouteLocationNormalized } from 'vue-router';
 import type { TicketSummary, TicketType } from '../../../src/core/types';
 import QuickAdd from '../components/QuickAdd.vue';
 import AppRail from '../app/AppRail.vue';
+import AppSetup from '../app/AppSetup.vue';
 import DeleteApp from '../app/DeleteApp.vue';
 import FlightLayer from '../app/FlightLayer.vue';
 import { useGlide, type GlideGroup } from '../app/glide';
@@ -222,6 +223,7 @@ async function prefetch(to: RouteLocationNormalized, from: RouteLocationNormaliz
         </header>
 
         <PinShelf v-if="app && !railed" :key="app.key" :app="app" />
+        <AppSetup v-if="app" :key="app.key" :app="app" />
         <QuickAdd :app-key="appKey" />
 
         <div class="filters">
