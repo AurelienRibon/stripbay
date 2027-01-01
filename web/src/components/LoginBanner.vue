@@ -55,19 +55,42 @@ async function logIn(): Promise<void> {
 }
 
 // Followed on its way in and out too: what is under the banner moves along with it.
-const sizes = new ResizeObserver(([entry]) => setHeight(entry?.contentRect.height ?? 0));
+const sizes = new ResizeObserver(([entry]) => {
+  setHeight(entry?.contentRect.height ?? 0);
+  holdPage();
+});
 
 function enter(el: Element, done: () => void): void {
   sizes.observe(el);
-  growIn(el, done);
-}
-
-function leave(el: Element, done: () => void): void {
-  shrinkOut(el, () => {
-    sizes.disconnect();
-    setHeight(0);
+  growIn(el, () => {
+    held = null;
     done();
   });
+}
+
+function left(): void {
+  sizes.disconnect();
+  setHeight(0);
+  holdPage();
+  held = null;
+}
+
+// A scrolled page stays as it is on screen, the banner comes and goes over it. Browsers hold it by themselves (scroll
+// anchoring), but WebKit does it a second later on some pages, all at once.
+let held: { el: Element; top: number } | null = null;
+watch(shown, () => (held = window.scrollY > 0 ? inSight() : null), { flush: 'pre' });
+
+function holdPage(): void {
+  if (!held?.el.isConnected) return;
+  const moved = held.el.getBoundingClientRect().top - held.top;
+  if (Math.abs(moved) >= 0.5) window.scrollBy({ top: moved, behavior: 'instant' });
+}
+
+// Something of the page, in the middle of the window.
+function inSight(): { el: Element; top: number } | null {
+  const page = document.querySelector('main')?.getBoundingClientRect();
+  const el = page && document.elementFromPoint(page.left + page.width / 3, window.innerHeight / 2);
+  return el ? { el, top: el.getBoundingClientRect().top } : null;
 }
 
 function setHeight(px: number): void {
@@ -82,20 +105,26 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Transition :css="false" appear @enter="enter" @leave="leave">
+  <Transition :css="false" appear @enter="enter" @leave="shrinkOut" @after-leave="left">
     <div v-if="shown" class="room">
       <section ref="card" :class="['banner', { back: !loggedOut }]" role="alert">
-        <component :is="loggedOut ? TriangleAlert : Check" class="icon" aria-hidden="true" />
-        <div class="words">
-          <h2>{{ title }}</h2>
-          <p>{{ what }}</p>
-        </div>
-        <template v-if="loggedOut">
-          <button v-if="terminalName" type="button" class="btn log-in" :disabled="opening" @click="logIn">
-            <LogIn />{{ label }}
-          </button>
-          <CommandLine v-else :text="LOG_IN" hint="Copy the command, to run in a terminal" class="by-hand" />
-        </template>
+        <Transition name="turn" mode="out-in">
+          <div :key="title" class="said">
+            <component :is="loggedOut ? TriangleAlert : Check" class="icon" aria-hidden="true" />
+            <div>
+              <h2>{{ title }}</h2>
+              <p>{{ what }}</p>
+            </div>
+          </div>
+        </Transition>
+        <Transition name="turn">
+          <div v-if="loggedOut" class="log-in">
+            <button v-if="terminalName" type="button" class="btn" :disabled="opening" @click="logIn">
+              <LogIn />{{ label }}
+            </button>
+            <CommandLine v-else :text="LOG_IN" hint="Copy the command, to run in a terminal" />
+          </div>
+        </Transition>
       </section>
     </div>
   </Transition>
@@ -121,11 +150,19 @@ onBeforeUnmount(() => {
   padding: var(--s4) var(--s10);
   background: #b93420; /* a deep red in both themes: the pale one of the dark theme is for text */
   color: #fff;
-  transition: background-color 300ms var(--ease-out);
+  transition: background-color 400ms ease;
 }
 
 .banner.back {
   background: #0b7a50;
+}
+
+.said {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s4);
+  min-width: 0;
 }
 
 .icon {
@@ -134,46 +171,52 @@ onBeforeUnmount(() => {
   height: 26px;
 }
 
-.words {
-  flex: 1;
-  min-width: 0;
-}
-
 h2 {
   font-size: var(--text-xl);
   font-weight: 700;
 }
 
-.words p {
+.said p {
   font-size: var(--text-md);
   text-wrap: pretty;
 }
 
 .log-in {
   flex: none;
+  color: var(--ink);
+}
+
+.log-in .btn {
   border-color: transparent;
   background: #fff;
   color: #a32b19;
   font-weight: 600;
 }
 
-.log-in:hover {
+.log-in .btn:hover {
   background: #fdecea;
 }
 
-.by-hand {
-  flex: none;
-  color: var(--ink);
+.turn-enter-active,
+.turn-leave-active {
+  transition: opacity 180ms ease;
+}
+
+.turn-enter-from,
+.turn-leave-to {
+  opacity: 0;
 }
 
 @container (max-width: 640px) {
   .banner {
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s3);
     padding: var(--s3) var(--s5);
   }
 
-  .words {
-    flex-basis: calc(100% - 26px - var(--s4));
+  .log-in {
+    align-self: flex-end;
   }
 }
 </style>

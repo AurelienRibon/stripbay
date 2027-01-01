@@ -44,7 +44,8 @@ never another preview that took its port since.
 `/tmp/stripbay-demo/demo-prs.json`, so approving a demo ticket merges them there. Edit that file to play GitHub (a CI
 turning green, a conflict fixed). `scripts/demo/claude.ts` stands in for Claude Code: Launch agent starts no agent
 there, the session it shows as running is a file, and Stop removes it. A new app is not trusted there either: its card
-opens the stand-in, which asks and keeps the answer in the demo. A new ticket shows being rewritten for the
+opens the stand-in, which asks and keeps the answer in the demo. `CLAUDE_CONFIG_DIR=/tmp/stripbay-demo/claude
+scripts/demo/claude.ts auth logout` logs it out, and the button of the banner logs it in again. A new ticket shows being rewritten for the
 time a model takes, and stays as typed, but for one a film types: it gets the rewrite a model would give
 (`scripts/demo/rewrites.ts`). In the chat it answers what a real agent would have been told, and changes
 nothing.
