@@ -62,16 +62,30 @@ export function makeRepository(folder: string): Promise<NewRepository | null> {
   return made;
 }
 
+// Whether makeRepository would make the folder one.
+export async function becomesRepository(folder: string): Promise<boolean> {
+  const found = await survey(folder);
+  return found !== null && 'largeFiles' in found;
+}
+
 async function repositoryFor(folder: string): Promise<NewRepository | null> {
+  const found = await survey(folder);
+  if (!found) return null;
+  if ('why' in found) return { made: false, folder, why: found.why };
+  const { commit, identity } = await initialize(folder, found.largeFiles);
+  return { made: true, folder, commit, largeFiles: found.largeFiles, identity };
+}
+
+// What to keep out of the first commit of the folder, or why it gets none. Null when it is in a repository already, or
+// holds some.
+async function survey(folder: string): Promise<{ largeFiles: LargeFile[] } | { why: string } | null> {
   if (!(await outsideRepositories(folder))) return null;
   const home = homeRefusal(folder);
-  if (home) return { made: false, folder, why: home };
+  if (home) return { why: home };
   const content = await contentOf(folder);
   if (content.holdsRepositories) return null;
   const heavy = heaviness(content);
-  if (heavy) return { made: false, folder, why: heavy };
-  const { commit, identity } = await initialize(folder, content.largeFiles);
-  return { made: true, folder, commit, largeFiles: content.largeFiles, identity };
+  return heavy ? { why: heavy } : { largeFiles: content.largeFiles };
 }
 
 interface Content {

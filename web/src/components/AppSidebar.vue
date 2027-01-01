@@ -112,6 +112,9 @@ const SHOWN = 'active scheme-page';
             <span class="strip scheme-page" />
             <AppDot :color="app.color" :size="16" :working="app.working" class="item-icon" />
             <span class="item-name truncate">{{ app.name }}</span>
+            <Transition name="mark">
+              <TriangleAlert v-if="app.setup" class="warning setup" v-tooltip="'No agent can start here yet'" />
+            </Transition>
             <span v-if="app.counts.doing" class="marker doing" v-tooltip="`${app.counts.doing} in progress`" />
             <span v-if="stuckCount(app)" class="marker" v-tooltip="`${stuckCount(app)} need you`" />
             <span
@@ -360,6 +363,24 @@ const SHOWN = 'active scheme-page';
 .warning {
   width: 14px;
   height: 14px;
+}
+
+/* An app where no agent can start yet. */
+.setup {
+  color: var(--amber);
+}
+
+.mark-enter-active,
+.mark-leave-active {
+  transition:
+    opacity 200ms var(--ease-out),
+    scale 200ms var(--ease-out);
+}
+
+.mark-enter-from,
+.mark-leave-to {
+  opacity: 0;
+  scale: 0.4;
 }
 
 .item-name {

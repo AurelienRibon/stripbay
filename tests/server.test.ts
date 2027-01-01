@@ -489,6 +489,7 @@ describe('HTTP API', () => {
     expect(page.loops.map((loop) => loop.name)).toEqual([
       'Pull requests',
       'Local merges',
+      'Setup of the apps',
       'Database backup',
       'Agents stopped on an error',
       'Session cleanup',

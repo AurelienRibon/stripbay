@@ -106,7 +106,8 @@ stripbay done ─▶ branch kept here, nothing pushed ─▶ review ─▶ Appro
 
 Worktrees there are cut from the local default branch, where the work lands.
 
-A folder in no git repository becomes one at the first agent launched in it, so that it works the same way:
+A folder in no git repository becomes one at the first agent launched in it, or as you open a terminal to have Claude
+Code trust it, so that it works the same way:
 
 | The folder of the app                       | At the launch                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------- |

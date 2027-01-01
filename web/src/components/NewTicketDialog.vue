@@ -61,7 +61,12 @@ function onTab(event: KeyboardEvent): void {
 function onCreated(ticket: TicketDetail): void {
   chosenApp.value = null;
   overlay.close();
-  showTicketToast(ticket.id, ticket.pendingAgent ? 'added, its agent starts once rewritten' : 'added');
+  showTicketToast(ticket.id, ticket.pendingAgent ? agentNews(ticket) : 'added');
+}
+
+function agentNews(ticket: TicketDetail): string {
+  if (!visibleAppsByKey.value.get(ticket.app)?.setup) return 'added, its agent starts once rewritten';
+  return 'added without its agent: none can start in this app yet';
 }
 
 function appOnScreen(): string {

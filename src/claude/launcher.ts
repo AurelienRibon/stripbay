@@ -8,6 +8,7 @@ import { makeRepository } from '../git/repository';
 import { agentWorktree } from '../git/worktree';
 import { claudeBinary, claudeEnv } from './binary';
 import { sessionSettings } from './session-settings';
+import { trustReader } from './trust';
 
 // Starts agents as Claude Code background sessions (`claude --bg`): they run on the owner's Claude login,
 // outlive this server, and `claude attach <id>` or `claude --resume <session id>` joins one while it works.
@@ -41,6 +42,7 @@ export function claudeLauncher(serverUrl: string): AgentLauncher {
   const unattended = (instructions: string) => [...AUTO_MODE, '--settings', sessionSettings(serverUrl, instructions)];
   return {
     repository: makeRepository,
+    trust: trustReader(),
     worktree: agentWorktree,
     async launch(request) {
       const options = ['--model', request.model, '--effort', request.effort, ...unattended(request.instructions)];
@@ -124,7 +126,8 @@ async function listAgents(options: string[], cwd: string): Promise<Agent[]> {
 const Agents = z.array(z.object({ id: z.string().optional(), sessionId: z.string(), cwd: z.string() }));
 type Agent = z.infer<typeof Agents>[number];
 
-// Rejects with Claude Code's own message ("Workspace not trusted. Run `claude` in ... once").
+// Rejects with Claude Code's own message, but for a folder the owner has not trusted yet: Claude Code names the
+// worktree of the agent there, while the owner answers for the app.
 async function claude(args: string[], cwd: string): Promise<string> {
   const child = Bun.spawn([claudeBinary(), ...args], {
     cwd,
@@ -141,10 +144,14 @@ async function claude(args: string[], cwd: string): Promise<string> {
   ]);
   if (code !== 0) {
     const said = firstLine(stderr) || firstLine(stdout) || `claude failed with code ${code}`;
+    if (said.startsWith('Workspace not trusted')) throw new StripbayError('conflict', NOT_TRUSTED);
     throw new StripbayError('failed', said, `${stdout}\n${stderr}`.trim());
   }
   return stdout;
 }
+
+const NOT_TRUSTED =
+  'Claude Code does not trust the folder of this app yet: the page of the app in Stripbay shows how to allow it';
 
 function firstLine(text: string): string {
   return text.trim().split('\n')[0] ?? '';

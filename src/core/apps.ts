@@ -124,6 +124,11 @@ export function inferApp(store: Store, cwd: string): App | null {
   return best?.app ?? null;
 }
 
+// The folder the agents of the app work in: its first one still there. Null when none is.
+export function appFolder(app: App): string | null {
+  return app.paths.find((path) => existsSync(path)) ?? null;
+}
+
 export function createApp(store: Store, input: NewApp): App {
   const prefix = checkPrefix(input.prefix);
   const key = checkKey(input.key);

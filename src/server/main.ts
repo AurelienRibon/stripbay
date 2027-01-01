@@ -42,6 +42,7 @@ import { PREFLIGHT, updateSteps } from '../update/steps';
 import { appDeployment, appUpdateSteps } from '../update/app-update';
 import { sourcesDeployment, startUpdater, UPDATE_EVERY_MS, type Deployment, type Updater } from '../update/updater';
 import { agentRoutes, launchChosenAgents, resumeOnBlockedMerge } from './agents';
+import { SETUP_EVERY_MS, watchSetups } from './app-setup';
 import { appRoutes } from './apps';
 import { answerAsides, asideRoutes } from './asides';
 import { watchChanges } from './changes';
@@ -158,6 +159,9 @@ export function startServer(options: ServerOptions): RunningServer {
       onRun: loops.add('Local merges', LOCAL_MERGES_EVERY_MS),
     }),
     launcher: options.launcher ?? null,
+    setups: options.launcher
+      ? watchSetups(store, options.launcher, changes, loops.add('Setup of the apps', SETUP_EVERY_MS))
+      : null,
     launching: new Set(),
     namer: options.namer ?? null,
     resuming: new Set(),
@@ -275,6 +279,7 @@ export function startServer(options: ServerOptions): RunningServer {
       ctx.usage?.stop();
       ctx.releases?.stop();
       ctx.doctor?.stop();
+      ctx.setups?.stop();
       ctx.chat?.stop();
       ctx.changes.stop();
       await Promise.all(servers.map((server) => server.stop(true)));

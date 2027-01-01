@@ -60,6 +60,11 @@ export function claudeSkillsDir(): string {
   return join(claudeConfigDir(), 'skills');
 }
 
+// Where Claude Code keeps what it knows of each folder, whether its owner trusts it included.
+export function claudeStateFile(): string {
+  return join(process.env.CLAUDE_CONFIG_DIR || homedir(), '.claude.json');
+}
+
 // Where Stripbay.app links the stripbay command agents call by name: where the installer of Claude Code puts claude.
 export function commandLink(): string {
   return join(homedir(), '.local', 'bin', 'stripbay');
