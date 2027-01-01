@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import { isUnmerged } from '../../../src/core/pr-rules';
 import type { TicketDetail, TicketPatch, TicketSession } from '../../../src/core/types';
 import { appsByKey } from '../composables/apps';
+import { loggedOut } from '../composables/claudeLogin';
 import { KEYS, type Shortcut } from '../composables/keyTip';
 import { SETTLE_MS } from '../composables/leave';
 import { requestRefresh } from '../composables/live';
@@ -120,7 +121,7 @@ function patchOf(written: boolean, leaveOpen: boolean): TicketPatch {
     <button
       type="button"
       class="btn btn-sm btn-approve"
-      :disabled="approving || (byHand && !leavesOpen)"
+      :disabled="approving || (byHand && !leavesOpen) || (followUp && loggedOut)"
       @click="approve"
     >
       <component :is="look.icon" />

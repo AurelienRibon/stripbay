@@ -47,6 +47,20 @@ The card follows your answer within 2 seconds, then goes. Stripbay reads what yo
 is in none is made one ([without GitHub](pull-requests.md#without-github)) before the terminal opens, or the first agent
 would be refused.
 
+Agents, chat and helper models all run on your Claude Code login. When it expires, or Claude refuses it, a red banner
+stays at the top of every page, with a button that opens `claude auth login` in Ghostty (or Terminal):
+
+| Meanwhile                | What                                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| Refused, nothing written | New tickets, launches, comments, answers, side questions, chat. What you typed stays     |
+| Waits for the login      | What agents add with the CLI (its rewrite), scheduled launches, conclusions              |
+| Works as usual           | Reading, sorting, approving without a comment, merging, Settings, `stripbay` in sessions |
+
+The server reads the login every minute and right before each of these, with `claude auth status`. Logged out, it reads
+it every 2 seconds: once you are back in, wherever you did it, the banner goes and what waited starts. An API key, or
+a login through a cloud provider, has no end date: only its absence shows. So does a claude.ai login before Claude Code
+2.1.318, until Claude refuses it.
+
 The Agents tab of the app dialog holds the instructions of its agents, like a CLAUDE.md kept out of the repository,
 what they may do without asking included ("You may deploy to staging with `bun run deploy:staging`"):
 

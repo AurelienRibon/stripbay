@@ -91,6 +91,22 @@ describe('Claude Code', () => {
     expect(login).toMatchObject({ state: 'blocking', fix: 'claude auth login' });
     expect(login?.message).toContain('Not logged in');
   });
+
+  test('logged out while the usage answers without a plan, as it does on an expired login', async () => {
+    const noPlan = {
+      subtype: 'success',
+      request_id: 'usage',
+      response: { subscription_type: null, rate_limits: null },
+    };
+    const answer = JSON.stringify({ type: 'control_response', response: noPlan });
+    fakeClaude(`${CLAUDE_MINIMUM} (Claude Code)`, answer, 0, false);
+    const [login] = checksOf(await environmentDoctor(home)(), 'claude-login');
+    expect(login).toMatchObject({
+      state: 'blocking',
+      message: 'logged out: no agent can work',
+      fix: 'claude auth login',
+    });
+  });
 });
 
 describe('GitHub CLI', () => {
@@ -354,10 +370,12 @@ function checksOf(report: DoctorReport, ...ids: DoctorCheckId[]): DoctorCheck[] 
   return report.checks.filter((check) => ids.includes(check.id));
 }
 
-// Claude Code answering `--version` with `version`, and the usage request with `output` (on stderr when it fails).
-function fakeClaude(version: string, output: string, code = 0): string {
+// Claude Code answering `--version` with `version`, the usage request with `output` (on stderr when it fails), and
+// `auth status` with whether it is `loggedIn`.
+function fakeClaude(version: string, output: string, code = 0, loggedIn = true): string {
   const dir = tempDir();
   writeFileSync(join(dir, 'version'), version);
+  writeFileSync(join(dir, 'auth'), JSON.stringify({ loggedIn }));
   writeFileSync(join(dir, 'output'), output);
   writeFileSync(join(dir, 'code'), `${code}\n`);
   linkScript(join(dir, 'claude'), CLAUDE);
@@ -387,6 +405,7 @@ function cliEnv(version: string): Record<string, string> {
 const CLAUDE = `#!/bin/sh
 dir="\${0%/*}"
 if [ "$1" = --version ]; then cat "$dir/version"; exit 0; fi
+if [ "$1" = auth ]; then cat "$dir/auth"; exit 0; fi
 cat > /dev/null
 read -r code < "$dir/code"
 if [ "$code" = 0 ]; then cat "$dir/output"; else cat "$dir/output" >&2; fi

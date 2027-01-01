@@ -4,6 +4,7 @@ import { claudeLauncher } from '../claude/launcher';
 import type { AsideAnswerer } from '../core/asides';
 import { BACKUP_EVERY_MS, scheduleBackups } from '../core/backup';
 import type { BranchNamer } from '../core/branch-name';
+import type { ClaudeLoginReader } from '../core/claude-login';
 import type { ChatAgent } from '../core/chat';
 import type { Concluder } from '../core/conclude';
 import { withoutChatSession } from '../core/chat-conversations';
@@ -22,6 +23,7 @@ import type { TerminalHost } from '../core/terminal';
 import type { UpdateStatus } from '../core/types';
 import type { UsageReader } from '../core/usage';
 import type { Transcriber } from '../core/voice';
+import { claudeLoginReader } from '../claude/login';
 import { claudeUsageReader } from '../claude/usage';
 import { setUpMachine } from '../cli/setup';
 import { embeddedFiles } from '../binary/embedded';
@@ -47,6 +49,7 @@ import { appRoutes } from './apps';
 import { answerAsides, asideRoutes } from './asides';
 import { watchChanges } from './changes';
 import { chatRoutes, openChatDesk } from './chat';
+import { CLAUDE_LOGIN_EVERY_MS, claudeLoginRoutes, claudeLoginState, watchClaudeLogin } from './claude-login';
 import { CLEANUP_EVERY_MS, cleanUpSessions } from './cleanup';
 import { CONCLUDE_EVERY_MS, conclusionRoutes, writeConclusions } from './conclusions';
 import { DOCTOR_EVERY_MS, doctorRoutes, doctorState, watchDoctor } from './doctor';
@@ -100,6 +103,7 @@ export interface ServerOptions {
   transcriber?: Transcriber | null; // turns voice dictation into text, off when absent
   terminals?: TerminalHost | null; // opens an agent's session in a terminal, off when absent
   finder?: Finder | null; // shows the file of an artifact in the Finder, off when absent
+  claudeLogin?: ClaudeLoginReader | null; // reads whether Claude Code is logged in, off when absent
   usage?: UsageReader | null; // reads how much of the owner's Claude plan is used, off when absent
   doctor?: Doctor | null; // checks what Stripbay needs of the machine, off when absent
   chat?: ChatAgent | null; // runs the agent the owner chats with, off when absent
@@ -177,6 +181,14 @@ export function startServer(options: ServerOptions): RunningServer {
     transcriber: options.transcriber ?? null,
     terminals: options.terminals ?? null,
     finder: options.finder ?? null,
+    claudeLogin: options.claudeLogin
+      ? watchClaudeLogin(store, options.claudeLogin, changes, {
+          onRun: loops.add('Claude Code login', CLAUDE_LOGIN_EVERY_MS, () =>
+            claudeLoginState(ctx.claudeLogin?.latest() ?? null),
+          ),
+          onTurn: () => void ctx.doctor?.check(),
+        })
+      : null,
     usage: options.usage
       ? watchUsage(
           store,
@@ -214,6 +226,7 @@ export function startServer(options: ServerOptions): RunningServer {
     ...loginRoutes(ctx),
     ...feedRoutes(ctx),
     ...journalRoutes(ctx),
+    ...claudeLoginRoutes(ctx),
     ...usageRoutes(ctx),
     ...doctorRoutes(ctx),
     ...chatRoutes(ctx),
@@ -276,6 +289,7 @@ export function startServer(options: ServerOptions): RunningServer {
       updater?.stop();
       ctx.prs?.stop();
       ctx.localMerges.stop();
+      ctx.claudeLogin?.stop();
       ctx.usage?.stop();
       ctx.releases?.stop();
       ctx.doctor?.stop();
@@ -361,6 +375,7 @@ export async function startStripbay(store: Store, port: number): Promise<Running
     transcriber: voiceTranscriber(store.home),
     terminals: macTerminals(),
     finder: macFinder(),
+    claudeLogin: claudeLoginReader(),
     usage: claudeUsageReader(),
     doctor: environmentDoctor(store.home, port, () => worksOnGitHub(store)),
   });

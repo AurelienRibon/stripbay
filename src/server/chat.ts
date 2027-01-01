@@ -26,6 +26,7 @@ import { recordJournal } from '../core/stripbay-journal';
 import { StripbayError } from '../core/errors';
 import type { LiveMap } from '../core/live';
 import type { ChatEntry, ChatEvent, ChatPrompt, ChatState } from '../core/types';
+import { requireClaudeLogin } from './claude-login';
 import { storedFile } from './files';
 import { guarded, json, type ServerContext } from './http';
 import { parseAgentLaunch, parseChatMessage, parseChatResume } from './input';
@@ -49,7 +50,15 @@ export function chatRoutes(ctx: ServerContext) {
       DELETE: guarded(ctx, () => json(desk().startOver()), QUIET),
     },
     '/api/chat/messages': {
-      POST: guarded(ctx, async (req) => json(desk().send(await parseChatMessage(req)), 201), QUIET),
+      POST: guarded(
+        ctx,
+        async (req) => {
+          const message = await parseChatMessage(req);
+          await requireClaudeLogin(ctx);
+          return json(desk().send(message), 201);
+        },
+        QUIET,
+      ),
     },
     // The conversations to pick up again, latest first.
     '/api/chat/conversations': { GET: guarded(ctx, () => json(listConversations(ctx.store.home))) },

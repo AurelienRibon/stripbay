@@ -10,7 +10,7 @@ import { cannedRewrite } from './rewrites';
 import { appendResumeTranscript, writeLaunchTranscript } from './transcripts';
 
 // The Claude Code of the demo: answers `claude --bg ...`, `claude --bg --resume <session id> ...`,
-// `claude agents --json`, `claude stop <id>`, `claude rm <id>`, `claude --version`, the usage request of
+// `claude agents --json`, `claude stop <id>`, `claude rm <id>`, `claude --version`, `claude auth`, the usage request of
 // `claude -p`, Stripbay's own questions to the model (left unanswered, the rewrite of a new ticket after the time a
 // model takes, but for the rewrite of a ticket a film typed, as a model would write it, and the conclusion of a
 // closed ticket, made of what the ticket says), a side question to a session (answered the same whatever it asks)
@@ -57,6 +57,7 @@ else if (args[0] === '-p' && args.includes('--json-schema')) noAnswer();
 else if (args[0] === '-p' && args.includes('--fork-session')) await aside();
 else if (args[0] === '-p' && args.includes('--no-session-persistence')) usage();
 else if (args[0] === '-p') await chat();
+else if (args[0] === 'auth') auth(args[1]);
 else if (args[0] === '--version') console.log(`${CLAUDE_MINIMUM} (Claude Code)`);
 else fail(`unknown command "${args.join(' ')}"`);
 
@@ -69,6 +70,15 @@ function askTrust(): void {
   const projects = { ...state.projects, [folder]: { hasTrustDialogAccepted: true } };
   writeFileSync(file, JSON.stringify({ ...state, projects }));
   console.log('Trusted. You can close this terminal.');
+}
+
+// Logged in until `claude auth logout`, run with the CLAUDE_CONFIG_DIR of the demo.
+function auth(command: string | undefined): void {
+  const loggedOut = join(config, 'demo-logged-out');
+  if (command === 'logout') writeFileSync(loggedOut, '');
+  else if (command === 'login') rmSync(loggedOut, { force: true });
+  else return console.log(JSON.stringify({ loggedIn: !existsSync(loggedOut) }));
+  console.log(command === 'login' ? 'Logged in (demo). You can close this terminal.' : 'Logged out (demo).');
 }
 
 async function start(): Promise<void> {

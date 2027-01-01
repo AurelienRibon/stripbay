@@ -6,6 +6,7 @@ import { StripbayError } from '../core/errors';
 import { failureDetail, recordJournal } from '../core/stripbay-journal';
 import { getTicketDetail } from '../core/tickets';
 import type { JournalKind } from '../core/types';
+import { requireClaudeLogin, startWaiting } from './claude-login';
 import { guarded, json, type ServerContext } from './http';
 
 export const CONCLUDE_EVERY_MS = 15_000;
@@ -17,8 +18,9 @@ const AT_ONCE = 2;
 export function conclusionRoutes(ctx: ServerContext) {
   return {
     '/api/tickets/:id/conclusion': {
-      POST: guarded(ctx, (req: BunRequest<'/api/tickets/:id/conclusion'>) => {
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/conclusion'>) => {
         if (!ctx.concluder) throw new StripbayError('invalid', 'This server runs no model to write conclusions');
+        await requireClaudeLogin(ctx);
         askConclusion(ctx.store, req.params.id);
         return json(getTicketDetail(ctx.store, req.params.id, ctx.live()));
       }),
@@ -29,11 +31,10 @@ export function conclusionRoutes(ctx: ServerContext) {
 // The server writes the conclusions that are due (core/conclude.ts): at start and every few seconds, since a ticket
 // comes to rest with time alone, and at once the one the owner asks for. Returns how to stop.
 export function writeConclusions(ctx: ServerContext, concluder: Concluder, onRun: () => void = () => {}): () => void {
+  const due = () =>
+    conclusionsToWrite(ctx.store, ctx.live(), ctx.concluding).slice(0, Math.max(0, AT_ONCE - ctx.concluding.size));
   const writeDue = () => {
-    const due = conclusionsToWrite(ctx.store, ctx.live(), ctx.concluding);
-    for (const conclusion of due.slice(0, Math.max(0, AT_ONCE - ctx.concluding.size))) {
-      concludeInBackground(ctx, concluder, conclusion);
-    }
+    void startWaiting(ctx, due, (conclusion) => concludeInBackground(ctx, concluder, conclusion));
     onRun();
   };
   writeDue();

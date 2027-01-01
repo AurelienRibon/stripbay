@@ -17,6 +17,7 @@ import type { SetupWatch } from './app-setup';
 import type { WebUi } from './web-ui';
 import type { ChangeHub } from './changes';
 import type { ChatDesk } from './chat';
+import type { ClaudeLoginWatch } from './claude-login';
 import type { DoctorWatch } from './doctor';
 import type { LoopBoard } from './loops';
 import type { Updater } from '../update/updater';
@@ -53,6 +54,7 @@ export interface ServerContext {
   transcriber: Transcriber | null; // null turns no dictation into text
   terminals: TerminalHost | null; // null opens no terminal
   finder: Finder | null; // null shows no file in the Finder
+  claudeLogin: ClaudeLoginWatch | null; // null does not know whether Claude Code is logged in, and stops nothing
   usage: UsageWatch | null; // null reads no usage of the owner's Claude plan
   doctor: DoctorWatch | null; // null checks nothing of the machine
   chat: ChatDesk | null; // null runs no agent to chat with

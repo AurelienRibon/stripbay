@@ -201,7 +201,7 @@ const journalData = pageData(fetchJournal);
 
 .tools {
   position: sticky;
-  top: 0;
+  top: var(--banner-height);
   z-index: 2;
   display: flex;
   box-sizing: border-box;
@@ -249,7 +249,7 @@ const journalData = pageData(fetchJournal);
 
 .day {
   position: sticky;
-  top: var(--tools-height);
+  top: calc(var(--banner-height) + var(--tools-height));
   z-index: 1;
   margin: 0;
   padding: 6px 16px;
@@ -279,7 +279,7 @@ const journalData = pageData(fetchJournal);
 
 .aside {
   position: sticky;
-  top: var(--page-top);
+  top: calc(var(--banner-height) + var(--page-top));
   align-self: start;
   margin-top: calc(var(--head-height) + 23px);
 }

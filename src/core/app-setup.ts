@@ -5,7 +5,7 @@ import type { AgentLauncher } from './launch';
 import { journalRepository } from './new-repository';
 import { shellQuote } from './resume-rules';
 import { homePath } from './stripbay-journal';
-import { terminalSettings, type TerminalHost } from './terminal';
+import { claudeInTerminal, terminalSettings, type TerminalHost } from './terminal';
 import type { App, AppSetup, TerminalApp } from './types';
 
 // What the owner has left to do before an agent can start in an app: give it a folder, then have Claude Code trust it.
@@ -45,13 +45,6 @@ export async function openToTrust(
   if (!host || !terminal) throw new StripbayError('invalid', 'Stripbay opens no terminal on this machine');
   const repository = await launcher.repository(folder);
   if (repository) journalRepository(store, null, repository);
-  await host.open(terminal, folder, trustCommand(folder));
+  await host.open(terminal, folder, `cd ${shellQuote(folder)} && ${claudeInTerminal()}`);
   return terminal;
-}
-
-// The stand-in of a demo asks in the place of Claude Code, for the config of the demo.
-function trustCommand(folder: string): string {
-  const { STRIPBAY_CLAUDE: standIn, CLAUDE_CONFIG_DIR: config } = process.env;
-  const settings = standIn && config ? `CLAUDE_CONFIG_DIR=${shellQuote(config)} ` : '';
-  return `cd ${shellQuote(folder)} && ${settings}${standIn ? shellQuote(standIn) : 'claude'}`;
 }

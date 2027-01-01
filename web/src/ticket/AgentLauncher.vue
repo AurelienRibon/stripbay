@@ -3,6 +3,7 @@ import { CalendarClock, Play } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import type { AgentLaunch, Ticket } from '../../../src/core/types';
 import { appOfTicketId } from '../composables/apps';
+import { loggedOut } from '../composables/claudeLogin';
 import { requestRefresh } from '../composables/live';
 import { endLaunch, isLaunching, startLaunch } from '../composables/launches';
 import { vTooltip } from '../composables/tooltip';
@@ -13,6 +14,7 @@ import { localInputValue, startTime } from '../lib/time';
 import AgentSetup from './AgentSetup.vue';
 import { foldAway, unfold } from './fold';
 import ScheduledStart from './ScheduledStart.vue';
+import LoggedOutNote from '../components/LoggedOutNote.vue';
 import SetupNotice from './SetupNotice.vue';
 import StartAtField from './StartAtField.vue';
 
@@ -116,6 +118,7 @@ async function busy<T>(call: () => Promise<T>): Promise<T | null> {
     <Transition :css="false" @enter="unfold" @leave="foldAway">
       <SetupNotice v-if="app?.setup" :app="app" />
     </Transition>
+    <LoggedOutNote v-if="!later" />
     <StartAtField v-if="later" v-model="startAt" />
     <div v-if="later" class="actions">
       <button type="button" class="btn" @click="back">Cancel</button>
@@ -124,7 +127,12 @@ async function busy<T>(call: () => Promise<T>): Promise<T | null> {
       </button>
     </div>
     <div v-else class="actions">
-      <button type="button" class="btn btn-primary grow" :disabled="launching || !!app?.setup" @click="launch()">
+      <button
+        type="button"
+        class="btn btn-primary grow"
+        :disabled="launching || loggedOut || !!app?.setup"
+        @click="launch()"
+      >
         <Play />
         {{ launching ? 'Launching…' : 'Launch agent' }}
       </button>

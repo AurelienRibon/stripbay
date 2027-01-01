@@ -6,9 +6,11 @@ import AgentPicker from './AgentPicker.vue';
 import AttachButton from './AttachButton.vue';
 import ClassifyPicker from './ClassifyPicker.vue';
 import DictateButton from './DictateButton.vue';
+import LoggedOutNote from './LoggedOutNote.vue';
 import PendingFiles from './PendingFiles.vue';
 import SteadyLabel from './SteadyLabel.vue';
 import { useAttachments } from '../composables/attachments';
+import { loggedOut } from '../composables/claudeLogin';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
@@ -42,7 +44,7 @@ const dictation = useDictation(field);
 const attachments = useAttachments();
 const { pending, files, dragging } = attachments;
 const written = computed(() => text.value.trim() !== '' || pending.value.length > 0);
-const ready = computed(() => written.value && !saving.value && dictation.state.value === 'idle');
+const ready = computed(() => written.value && !saving.value && !loggedOut.value && dictation.state.value === 'idle');
 
 async function add(): Promise<void> {
   const submitted = text.value;
@@ -123,6 +125,7 @@ function onEnter(event: KeyboardEvent): void {
       </button>
     </div>
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
+    <LoggedOutNote class="logged-out" />
   </form>
 </template>
 
@@ -130,7 +133,7 @@ function onEnter(event: KeyboardEvent): void {
 /* Beside the text, the controls stay level with its first line. Below it, they close the field after the files. */
 .quick-add {
   display: grid;
-  grid-template: 'text controls' 'files files' / minmax(0, 1fr) auto;
+  grid-template: 'text controls' 'files files' 'note note' / minmax(0, 1fr) auto;
   column-gap: 6px;
   padding: 7px 7px 7px 14px;
   border: 1px solid var(--line);
@@ -154,7 +157,7 @@ function onEnter(event: KeyboardEvent): void {
 }
 
 .quick-add.stacked {
-  grid-template: 'text' 'files' 'controls' / minmax(0, 1fr);
+  grid-template: 'text' 'files' 'note' 'controls' / minmax(0, 1fr);
 }
 
 .controls {
@@ -190,6 +193,11 @@ function onEnter(event: KeyboardEvent): void {
 
 .text::placeholder {
   color: var(--ink-3);
+}
+
+.logged-out {
+  grid-area: note;
+  padding: 6px 1px 0 0;
 }
 
 .quick-add .pending {

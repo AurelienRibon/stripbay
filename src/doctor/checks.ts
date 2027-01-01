@@ -4,8 +4,10 @@ import { dirname, join } from 'node:path';
 import SKILL from '../../skill/SKILL.md' with { type: 'text' };
 import { embeddedFiles } from '../binary/embedded';
 import { claudeBinary, claudeEnv } from '../claude/binary';
+import { claudeLoginReader } from '../claude/login';
 import { claudeUsageReader } from '../claude/usage';
 import { shellWord } from '../cli/args';
+import { LOG_IN } from '../core/claude-login-rules';
 import { claudeSkillsDir, commandLink, DEFAULT_PORT, homePort, movedPort } from '../core/config';
 import { nowIso } from '../core/db';
 import { CLAUDE_MINIMUM, type Doctor } from '../core/doctor';
@@ -44,6 +46,7 @@ export function environmentDoctor(
 }
 
 const TIMEOUT_MS = 30_000;
+const LOGGED_OUT = 'logged out: no agent can work';
 const INSTALL_CLAUDE = 'curl -fsSL https://claude.ai/install.sh | bash';
 const SKILL_SOURCE = join(ROOT, 'skill');
 const SETUP = 'stripbay setup';
@@ -81,13 +84,15 @@ async function claudeVersionCheck(): Promise<DoctorCheck> {
   return check('claude-version', 'blocking', `${version}, Stripbay needs ${CLAUDE_MINIMUM} or later`, 'claude update');
 }
 
-// The probe of the usage: it answers only on a login that works.
+// The usage is read first: it has Claude Code renew its login, and drop one that Claude refuses. It tells the plan, and
+// no more: logged out, there is no plan either.
 async function claudeLoginCheck(): Promise<DoctorCheck> {
   try {
     const usage = await claudeUsageReader()();
+    if ((await claudeLoginReader()()) === 'out') return check('claude-login', 'blocking', LOGGED_OUT, LOG_IN);
     return check('claude-login', 'ok', usage?.plan ? `logged in, ${usage.plan} plan` : 'logged in, no plan limits');
   } catch (error) {
-    return check('claude-login', 'blocking', messageOf(error), 'claude auth login');
+    return check('claude-login', 'blocking', messageOf(error), LOG_IN);
   }
 }
 

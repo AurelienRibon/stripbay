@@ -21,6 +21,7 @@ import {
 import { scheduleTicket, unscheduleTicket } from '../core/schedule';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type JournalKind, type Ticket } from '../core/types';
+import { requireClaudeLogin, startWaiting } from './claude-login';
 import { guarded, json, type ServerContext } from './http';
 import { parseAgentLaunch, parseAgentPresets, parseLaunchCall, parsePeerWake, parseTicketSchedule } from './input';
 
@@ -84,6 +85,7 @@ export function agentRoutes(ctx: ServerContext) {
         const ticket = getTicket(ctx.store, req.params.id);
         const { sessionId } = sessionToWake(ctx.store, ticket, wake.by.sessionId, ctx.readLive());
         const work = { done: `Agent woken by a session on ${ticket.id}`, failed: `Agent not woken on ${ticket.id}` };
+        await requireClaudeLogin(ctx);
         await journaled(ctx, ticket.id, work, () =>
           onceAtATime(ctx, sessionId, (launcher) => wakeForPeer(ctx.store, launcher, ticket.id, wake, ctx.readLive)),
         );
@@ -99,6 +101,7 @@ export function agentRoutes(ctx: ServerContext) {
           done: `Owner's words brought to the agent on ${id}`,
           failed: `Owner's words not brought on ${id}`,
         };
+        await requireClaudeLogin(ctx);
         await journaled(ctx, id, work, () =>
           onceAtATime(ctx, req.params.sessionId, (launcher) =>
             deliverWords(ctx.store, launcher, id, req.params.sessionId, ctx.readLive),
@@ -143,16 +146,16 @@ export async function removeTicketAgents(ctx: ServerContext, ref: string): Promi
 export function launchChosenAgents(ctx: ServerContext): () => void {
   if (!ctx.launcher) return () => {};
   const starting = new Set<string>(); // until the launch, or its failure, is written
+  const waiting = () => dueAgents(ctx.store).filter(({ ticketId }) => !starting.has(ticketId));
   let timer: Timer | undefined;
   const launchDue = () => {
-    for (const due of dueAgents(ctx.store)) {
-      if (starting.has(due.ticketId)) continue;
+    void startWaiting(ctx, waiting, (due) => {
       starting.add(due.ticketId);
       launchChosen(ctx, due).finally(() => {
         starting.delete(due.ticketId);
         ctx.changes.notify();
       });
-    }
+    });
     clearTimeout(timer);
     const next = nextStartAt(ctx.store);
     if (next) timer = setTimeout(launchDue, Math.min(Math.max(Date.parse(next) - Date.now(), 0), RECHECK_MS));
@@ -245,6 +248,7 @@ async function launchOnce(
 ): Promise<Ticket> {
   if (!ctx.launcher) throw new StripbayError('invalid', 'This server launches no agent');
   const { id } = getTicket(ctx.store, ref);
+  await requireClaudeLogin(ctx);
   if (ctx.launching.has(id)) throw new StripbayError('conflict', `An agent is already being launched on ${id}`);
   ctx.launching.add(id);
   try {
@@ -256,7 +260,8 @@ async function launchOnce(
 }
 
 // A session already being resumed is not resumed again meanwhile: the second one would be a copy.
-function resumeOnce(ctx: ServerContext, ticketId: string, sessionId: string, caller: Caller): Promise<Ticket> {
+async function resumeOnce(ctx: ServerContext, ticketId: string, sessionId: string, caller: Caller): Promise<Ticket> {
+  await requireClaudeLogin(ctx);
   return onceAtATime(ctx, sessionId, (launcher) =>
     resumeAgent(ctx.store, launcher, ticketId, sessionId, ctx.readLive, caller).catch((error: unknown) => {
       journalUnheardAnswer(ctx.store, ticketId, sessionId, errorMessage(error), ctx.readLive());

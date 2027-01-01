@@ -10,17 +10,15 @@ import {
   type PendingRewrite,
 } from '../core/rewrite';
 import type { JournalKind } from '../core/types';
+import { startWaiting } from './claude-login';
 import type { ServerContext } from './http';
 
 // Every new ticket goes through the rewrite, from the quick add bar or from `stripbay add`, which writes to the
 // database directly: the server rewrites what waits, at start (tickets added while it was down) and after each
 // change. Returns how to stop.
 export function rewriteNewTickets(ctx: ServerContext): () => void {
-  const rewriteWaiting = () => {
-    for (const pending of pendingRewrites(ctx.store)) {
-      if (!ctx.rewriting.has(pending.ticket.id)) rewriteInBackground(ctx, pending);
-    }
-  };
+  const waiting = () => pendingRewrites(ctx.store).filter(({ ticket }) => !ctx.rewriting.has(ticket.id));
+  const rewriteWaiting = () => void startWaiting(ctx, waiting, (pending) => rewriteInBackground(ctx, pending));
   rewriteWaiting();
   return ctx.changes.subscribe(rewriteWaiting);
 }
