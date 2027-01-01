@@ -40,7 +40,6 @@ export const HERO: Story = {
     summary: {
       title: 'Entries written before 4 AM count for the day before',
       body: `The streak holds for a night owl: [PR #219](${PR_URL})`,
-      screenshot: null,
     },
   },
 };

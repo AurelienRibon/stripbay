@@ -19,7 +19,13 @@ export interface Studio {
   scale: number; // device pixels per CSS pixel of the page it shows
   pointer: Point; // where the pointer is, in CSS pixels of the viewport
   clock: Clock; // the time the gestures take: real, or the time of the film being rendered frame by frame
+  // When a camera looks at the page (film/desk.ts): draws the pointer at that point, and says where the picture shows it.
+  lens?: Lens;
 }
+
+type Lens = (point: Point) => Promise<Point>;
+
+type MouseGesture = 'mouseMoved' | 'mousePressed' | 'mouseReleased';
 
 // An element of the page: a selector, or the first match of it that holds the text.
 export type Target = string | { css: string; text: string };
@@ -54,7 +60,7 @@ const UNEVEN = [0, -0.25, 0]; // where each key of three falls off the steady be
 const BROWSER_BARS = 240; // taken off the height of a headless window for bars it does not draw, and more
 const WAIT_STEP_MS = 50;
 const MARK_MARGIN = 8;
-const WAIT_MS = 15_000;
+const WAIT_MS = 90_000; // real time: a second of film may take ten to render
 const LATE_MS = 50;
 
 export function inStudio<T>(base: string, view: Size, work: (studio: Studio) => Promise<T>): Promise<T> {
@@ -62,9 +68,9 @@ export function inStudio<T>(base: string, view: Size, work: (studio: Studio) => 
   return withHeadlessPage(view, task, (page) => work({ page, base, view, scale: 1, ...atRest(view) }));
 }
 
-// A studio whose browser draws at `scale` device pixels per CSS pixel from its start, for a film recorded as the
-// browser paints (scripts/film/camera.ts): Chrome screencasts at the scale it started with, never at an emulated
-// one. Its window is taller than the view, so that no part of the view hides under its bars.
+// A studio whose browser draws at `scale` device pixels per CSS pixel from its start, for a film: Chrome looks for what
+// is under a resting mouse at the scale it started with. Its window is taller than the view, so that no part of the view
+// hides under its bars.
 export function inFilmStudio<T>(
   base: string,
   view: Size,
@@ -120,7 +126,7 @@ export async function film(
 ): Promise<void> {
   const shot = await render(studio, FPS, scene);
   const footage = loopMs === null ? shot : cutAt(shot, loopMs / 1000);
-  const print = { fps: FPS, frame: scaled(frame, studio.scale), poster: `${out}-poster.png`, maxMbps: null };
+  const print = { fps: FPS, frame: scaled(frame, studio.scale), poster: `${out}-poster.png` };
   await develop(footage, `${out}.mp4`, print);
 }
 
@@ -211,6 +217,11 @@ export async function circle(studio: Studio, target: Target): Promise<void> {
   await pass(studio, MARK_MS);
 }
 
+// The mouse where the pointer is, again: what is under it changed as the camera moved.
+export function hover(studio: Studio): Promise<void> {
+  return mouse(studio, 'mouseMoved');
+}
+
 // Glides the pointer to the middle of the element.
 export async function point(studio: Studio, target: Target): Promise<void> {
   const box = await boxOf(studio, target);
@@ -240,7 +251,8 @@ export async function scroll(studio: Studio, dy: number, ms = 600): Promise<void
   let done = 0;
   for (let step = 1; step <= steps; step++) {
     const to = Math.round(dy * easeOut(step / steps));
-    const wheel = { type: 'mouseWheel', ...studio.pointer, deltaX: 0, deltaY: to - done };
+    const at = studio.lens ? await studio.lens(studio.pointer) : studio.pointer;
+    const wheel = { type: 'mouseWheel', ...at, deltaX: 0, deltaY: to - done };
     await studio.page.send('Input.dispatchMouseEvent', wheel);
     done = to;
     await pass(studio, MOVE_STEP_MS);
@@ -299,7 +311,8 @@ function scaled(frame: Rect, scale: number): Rect {
 
 // Out of the viewport, the browser takes no move of the mouse: the pointer is drawn there all the same, and glides in
 // and out of the frame. The mouse stays at its last place in the viewport.
-async function mouse(studio: Studio, type: 'mouseMoved' | 'mousePressed' | 'mouseReleased'): Promise<void> {
+async function mouse(studio: Studio, type: MouseGesture): Promise<void> {
+  if (studio.lens) return mouseUnderLens(studio, studio.lens, type);
   const { x, y } = studio.pointer;
   if (type === 'mouseMoved' && !isInView(studio.pointer, studio.view)) {
     await evaluate(studio.page, `window.__studio.place(${x}, ${y})`);
@@ -307,6 +320,14 @@ async function mouse(studio: Studio, type: 'mouseMoved' | 'mousePressed' | 'mous
   }
   const button = type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 };
   await studio.page.send('Input.dispatchMouseEvent', { type, ...studio.pointer, ...button });
+}
+
+// Where a camera looks, the pointer may be out of the picture: the mouse waits in its corner then, over nothing.
+async function mouseUnderLens(studio: Studio, lens: Lens, type: MouseGesture): Promise<void> {
+  const at = await lens(studio.pointer);
+  const button = type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 };
+  const seen = isInView(at, studio.view) ? at : { x: 0, y: 0 };
+  await studio.page.send('Input.dispatchMouseEvent', { type, ...seen, ...button });
 }
 
 function isInView({ x, y }: Point, view: Size): boolean {

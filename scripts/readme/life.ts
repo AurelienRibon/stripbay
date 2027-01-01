@@ -41,7 +41,6 @@ export const LIFE: Story = {
     summary: {
       title: 'Foil cards get a price of their own',
       body: `Priced per finish: [PR #94](${PR_URL})`,
-      screenshot: null,
     },
   },
 };

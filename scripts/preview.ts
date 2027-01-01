@@ -13,6 +13,8 @@ import { DEMO_APPS } from './demo/tickets';
 //                                          page of a demo app is printed too, as one to look at or capture,
 //                                          and on macOS the command that opens its Stripbay.app window
 //   bun scripts/preview.ts <name> --empty  the same without an app, as on a first launch
+//   bun scripts/preview.ts <name> --data   new data and server only, on the UI as last built and without
+//                                          Stripbay.app: for a film shot again and again
 //   bun scripts/preview.ts <name> --stop   stops it, and quits its Stripbay.app
 // <name> is the ticket (bay-7). The preview never reaches GitHub, starts no real agent, follows no branch,
 // notifies nobody.
@@ -27,11 +29,12 @@ interface Preview {
 }
 
 const [name, flag] = Bun.argv.slice(2);
-if (!name || !/^[a-z0-9-]+$/i.test(name) || (flag !== undefined && flag !== '--stop' && flag !== '--empty')) {
-  console.error('Usage: bun scripts/preview.ts <name> [--empty | --stop]');
+if (!name || !/^[a-z0-9-]+$/i.test(name) || (flag && !['--stop', '--empty', '--data'].includes(flag))) {
+  console.error('Usage: bun scripts/preview.ts <name> [--empty | --data | --stop]');
   process.exit(1);
 }
 const empty = flag === '--empty';
+const dataOnly = flag === '--data';
 const home = `/tmp/stripbay-preview-${name.toLowerCase()}`;
 const stateFile = join(home, 'preview.json');
 
@@ -41,9 +44,7 @@ else console.log(await start());
 
 async function start(): Promise<string> {
   const bun = process.execPath;
-  await run([bun, 'install', '--frozen-lockfile'], ROOT);
-  await run([bun, 'install', '--frozen-lockfile'], join(ROOT, 'web'));
-  await run([bun, 'run', 'build:web'], ROOT);
+  if (!dataOnly) await build(bun);
   await run([bun, 'scripts/seed-demo.ts', ...(empty ? ['--empty'] : [])], ROOT, { STRIPBAY_HOME: home }); // wipes the previous one
   const port = freePort();
   Object.assign(process.env, {
@@ -62,9 +63,15 @@ async function start(): Promise<string> {
   return [`Preview: ${url}`, ...demoAppLine(url), ...(await desktopAppLine(port))].join('\n');
 }
 
+async function build(bun: string): Promise<void> {
+  await run([bun, 'install', '--frozen-lockfile'], ROOT);
+  await run([bun, 'install', '--frozen-lockfile'], join(ROOT, 'web'));
+  await run([bun, 'run', 'build:web'], ROOT);
+}
+
 // Stripbay.app of the preview, on its server, under a name and an identifier of its own. macOS only.
 async function desktopAppLine(port: number): Promise<string[]> {
-  if (process.platform !== 'darwin') return [];
+  if (process.platform !== 'darwin' || dataOnly) return [];
   await installDesktopApp(home, port);
   return [`Window: open -a ${JSON.stringify(appPlace(home).bundle)}`];
 }

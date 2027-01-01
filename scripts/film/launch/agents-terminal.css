@@ -1,0 +1,130 @@
+/* A plain terminal on the desk of the launch films, over the window of the app: the title bar of that window, and a
+   dark screen of 45 columns. */
+
+#terminal {
+  position: absolute;
+  left: 766px;
+  top: 236px;
+  z-index: 5;
+  width: 410px;
+  height: 384px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #101a1d;
+  box-shadow:
+    0 0 0 1px #0000004d,
+    0 24px 50px -8px #000000a6;
+}
+
+#terminal .bar {
+  position: relative;
+  height: 28px;
+  background: #eceeee;
+  color: #344f54;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 27px;
+  text-align: center;
+}
+
+#terminal .bar::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 8px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ff5f57;
+  box-shadow:
+    20px 0 #febc2e,
+    40px 0 #28c840;
+}
+
+#terminal .screen {
+  position: absolute;
+  inset: 28px 0 0;
+  overflow: hidden;
+  color: #eef5f4;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  mask-image: linear-gradient(transparent 2px, #000 14px); /* what slides out at the top fades, never cut in a line */
+}
+
+/* What was printed, which slides up as more comes. */
+#terminal .lines {
+  padding: 12px 15px 14px;
+}
+
+#terminal .lines > * + * {
+  margin-top: 12px;
+}
+
+/* What the owner asks, on a ground of its own once sent. */
+#terminal .prompt {
+  margin-inline: -7px;
+  padding: 2px 7px 2px 24px;
+  border-radius: 4px;
+  text-indent: -17px;
+  transition: background 200ms;
+}
+
+#terminal .prompt.sent {
+  background: #ffffff1f;
+}
+
+#terminal .cursor {
+  display: inline-block;
+  width: 8px;
+  height: 17px;
+  margin-right: -8px;
+  background: #eef5f4;
+  vertical-align: -3px;
+  text-indent: 0;
+}
+
+#terminal .to-come {
+  visibility: hidden;
+}
+
+/* A command: a dot, green once it is done, and what it printed under it. */
+#terminal .call {
+  position: relative;
+  padding-left: 17px;
+}
+
+#terminal .call::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8fa5a5;
+  transition: background 200ms;
+}
+
+#terminal .call.done::before {
+  background: #3ddc84;
+}
+
+#terminal .answer {
+  position: relative;
+  padding-left: 17px;
+  color: #b4c6c5;
+}
+
+#terminal .answer::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 1px;
+  width: 7px;
+  height: 10px;
+  border: solid #8fa5a5;
+  border-width: 0 0 1.5px 1.5px;
+}
