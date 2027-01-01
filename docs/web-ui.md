@@ -299,6 +299,9 @@ morning for instance: the session that worked on it last is resumed with it, and
 An answer to a question, Continue or Merge & continue in review and a request handled wake it by themselves.
 Under the timeline, a comment may as well be a note that waits: Comment & wake agent sits next to Comment, on an
 approved ticket too, days later. Cancel and close wakes nobody.
+It resumes from the folder it last worked in, or from the folder of the app when that one is not there: a folder its
+branch adds, not merged yet, or a scratch folder removed since. When it cannot be resumed, the timeline says your answer
+did not reach it, and why: your words wait for the next time it is.
 
 Each of your words keeps a receipt under it: a spinner and "Delivering to" the sessions listening while none has it
 yet, then a check and "Delivered to" the sessions that have it. None is skipped: a claim passes on everything written

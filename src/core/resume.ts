@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { getApp } from './apps';
 import { readBackgroundShells } from './background-shells';
 import { claudeProjectsDir } from './config';
-import { USER, type AgentCaller, type Caller } from './context';
+import { STRIPBAY, USER, type AgentCaller, type Caller } from './context';
 import { nowIso, writeTx, type Store } from './db';
 import { StripbayError } from './errors';
 import { eventRef } from './event-refs';
@@ -44,6 +44,24 @@ export async function resumeAgent(
   await resumeWithNews(store, launcher, ticket, session, readLive, { prompt: resumePrompt, event });
   return getTicket(store, ticket.id);
 }
+
+// The resume failed, and the owner's answer on the ticket waits with nobody to hear it: the timeline says so, and why.
+// The error he gets in the web UI is gone in seconds, and the ticket may stay in doing with nobody at work.
+export function journalUnheardAnswer(
+  store: Store,
+  ref: string,
+  sessionId: string,
+  reason: string,
+  live: LiveMap,
+): void {
+  const { id } = getTicket(store, ref);
+  const heard = ticketSessions(store, id, live).some((session) => session.listening);
+  if (heard || !checkOwnerActions(store, [id], null, sessionId).actions.some(isAnswer)) return;
+  const event = { kind: 'system' as const, title: NOT_RESUMED, body: reason };
+  writeTx(store, () => insertEvent(store, id, event, STRIPBAY, nowIso()));
+}
+
+const NOT_RESUMED = 'Agent not resumed: your answer did not reach it';
 
 // A session wakes the agent of a ticket with the comment it wrote there (`stripbay comment --wake`).
 export interface PeerWake {
@@ -246,6 +264,11 @@ function deliveryBlocker(running: RunningSession | undefined, projectsDir: strin
 function hasWords(store: Store, ticketId: string, sessionId: string): boolean {
   const ids = openTickets(store, sessionId, ticketId);
   return checkOwnerActions(store, ids, null, sessionId).actions.some((action) => action.comment !== null);
+}
+
+// What the owner tells the agent: words, or his verdict on a call auto mode refused, which goes without.
+function isAnswer({ comment, kind }: OwnerAction): boolean {
+  return comment !== null || kind === 'allowed' || kind === 'refused';
 }
 
 // Words written less than WORDS_WAIT_MS ago, which may still wait for the end of the turn.

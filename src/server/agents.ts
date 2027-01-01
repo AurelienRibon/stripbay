@@ -10,7 +10,14 @@ import { StripbayError, JournaledError } from '../core/errors';
 import { launchAgent, removeAgents, stopAgent, type AgentLauncher, type LaunchOrigin } from '../core/launch';
 import { STRIPBAY, USER, type Caller } from '../core/context';
 import { dueAgents, failPendingAgent, nextStartAt, type DueAgent } from '../core/pending-agent';
-import { deliverWords, resumeAgent, sessionsToResumeOnBlockedMerge, sessionToWake, wakeForPeer } from '../core/resume';
+import {
+  deliverWords,
+  journalUnheardAnswer,
+  resumeAgent,
+  sessionsToResumeOnBlockedMerge,
+  sessionToWake,
+  wakeForPeer,
+} from '../core/resume';
 import { scheduleTicket, unscheduleTicket } from '../core/schedule';
 import { getTicket, getTicketDetail } from '../core/tickets';
 import { AGENT_MODEL_NAMES, type AgentLaunch, type JournalKind, type Ticket } from '../core/types';
@@ -251,7 +258,10 @@ async function launchOnce(
 // A session already being resumed is not resumed again meanwhile: the second one would be a copy.
 function resumeOnce(ctx: ServerContext, ticketId: string, sessionId: string, caller: Caller): Promise<Ticket> {
   return onceAtATime(ctx, sessionId, (launcher) =>
-    resumeAgent(ctx.store, launcher, ticketId, sessionId, ctx.readLive, caller),
+    resumeAgent(ctx.store, launcher, ticketId, sessionId, ctx.readLive, caller).catch((error: unknown) => {
+      journalUnheardAnswer(ctx.store, ticketId, sessionId, errorMessage(error), ctx.readLive());
+      throw error;
+    }),
   );
 }
 
