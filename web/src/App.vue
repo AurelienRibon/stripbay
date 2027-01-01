@@ -5,6 +5,7 @@ import ChatDock from './chat/ChatDock.vue';
 import AppDialog from './components/AppDialog.vue';
 import AppSidebar from './components/AppSidebar.vue';
 import IdCompleter from './components/IdCompleter.vue';
+import LoginBanner from './components/LoginBanner.vue';
 import NewTicketDialog from './components/NewTicketDialog.vue';
 import StateMessage from './components/StateMessage.vue';
 import ToastStack from './components/ToastStack.vue';
@@ -53,16 +54,20 @@ function back(): boolean {
 <template>
   <div class="shell">
     <AppSidebar />
-    <main class="main">
-      <!-- Every page needs the apps: without them, say so rather than show an empty Stripbay. -->
-      <div v-if="apps.error.value && !apps.data.value" class="unreachable">
-        <StateMessage title="Could not load Stripbay" tone="error">
-          {{ apps.error.value }}
-          <button type="button" class="btn btn-sm" @click="apps.reload()">Retry</button>
-        </StateMessage>
-      </div>
-      <RouterView v-else />
-    </main>
+    <!-- The banner stays put while pages come and go: only main moves (pageTransition.ts). -->
+    <div class="column">
+      <LoginBanner />
+      <main class="main">
+        <!-- Every page needs the apps: without them, say so rather than show an empty Stripbay. -->
+        <div v-if="apps.error.value && !apps.data.value" class="unreachable">
+          <StateMessage title="Could not load Stripbay" tone="error">
+            {{ apps.error.value }}
+            <button type="button" class="btn btn-sm" @click="apps.reload()">Retry</button>
+          </StateMessage>
+        </div>
+        <RouterView v-else />
+      </main>
+    </div>
   </div>
   <NewTicketDialog />
   <AppDialog />
@@ -80,8 +85,14 @@ function back(): boolean {
   min-height: 100vh;
 }
 
-.main {
+.column {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+}
+
+.main {
+  flex: 1;
 }
 
 /* The page shown, which stops at its own max width: the toasts center on it. A page with a column on its right

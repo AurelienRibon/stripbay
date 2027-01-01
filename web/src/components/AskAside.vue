@@ -2,6 +2,7 @@
 import { MessageSquareDashed } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { TicketSession } from '../../../src/core/types';
+import { claudeBlocker } from '../composables/claudeLogin';
 import { requestRefresh } from '../composables/live';
 import { usePlaceGlide } from '../composables/place';
 import { attempt } from '../composables/toast';
@@ -37,6 +38,7 @@ const hint = computed(() => {
   return `Asks what you wrote as a side question: ${copy} answers in the timeline, from what it knows. The agent itself is told nothing, and the ticket stays as it is.`;
 });
 const reason = computed(() => {
+  if (claudeBlocker.value) return claudeBlocker.value;
   if (!words.value) return 'Write your question first.';
   return words.value.files.length ? 'A side question takes no file: remove it first.' : null;
 });

@@ -182,14 +182,12 @@ export function startServer(options: ServerOptions): RunningServer {
     terminals: options.terminals ?? null,
     finder: options.finder ?? null,
     claudeLogin: options.claudeLogin
-      ? watchClaudeLogin(
-          store,
-          options.claudeLogin,
-          changes,
-          loops.add('Claude Code login', CLAUDE_LOGIN_EVERY_MS, () =>
+      ? watchClaudeLogin(store, options.claudeLogin, changes, {
+          onRun: loops.add('Claude Code login', CLAUDE_LOGIN_EVERY_MS, () =>
             claudeLoginState(ctx.claudeLogin?.latest() ?? null),
           ),
-        )
+          onTurn: () => void ctx.doctor?.check(),
+        })
       : null,
     usage: options.usage
       ? watchUsage(

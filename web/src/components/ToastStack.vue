@@ -116,7 +116,7 @@ function staying(box: HTMLElement): number {
    through, only the island takes them. */
 .band {
   position: fixed;
-  top: var(--s3);
+  top: calc(var(--banner-height) + var(--s3));
   right: 0;
   left: var(--sidebar-width);
   right: anchor(--page right, 0px);

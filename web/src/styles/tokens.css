@@ -50,6 +50,10 @@
   --page-top: 24px;
   --head-height: 32px;
 
+  /* How tall the banner over the pages is, none most of the time (LoginBanner.vue sets it). What sticks to the top of
+     the window sticks under it. */
+  --banner-height: 0px;
+
   /* How far the page shown sticks out of the sidebar, like the strip pulled out of the mark. */
   --strip-out: 10px;
 

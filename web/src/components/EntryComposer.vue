@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { runsInTerminal } from '../../../src/core/resume-rules';
 import type { RequestVerdict, TicketDetail, TicketStatus } from '../../../src/core/types';
 import { useAttachments } from '../composables/attachments';
+import { loggedOut } from '../composables/claudeLogin';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
 import { requestRefresh } from '../composables/live';
@@ -16,6 +17,7 @@ import { sessionToWake } from '../ticket/sessions';
 import AskAside from './AskAside.vue';
 import AttachButton from './AttachButton.vue';
 import DictateButton from './DictateButton.vue';
+import LoggedOutNote from './LoggedOutNote.vue';
 import PendingFiles from './PendingFiles.vue';
 import WakeRing from './WakeRing.vue';
 
@@ -77,7 +79,9 @@ const wakeHint = computed(() => (reopens.value ? 'Sends it, and moves the ticket
 
 const written = computed(() => text.value.trim() !== '' || (!props.requireText && files.value.length > 0));
 // A verdict on a call auto mode refused goes without words. Anything else the agent waits for needs some.
-const canSend = computed(() => !sending.value && (written.value || props.refuseLabel !== undefined));
+const canSend = computed(
+  () => !sending.value && !loggedOut.value && (written.value || props.refuseLabel !== undefined),
+);
 
 onMounted(() => {
   if (props.autofocus) field.value?.focus();
@@ -147,6 +151,8 @@ function empty(): void {
     <p v-if="wakeNote" :class="['wake-note', { terminal: wakeNote === NOTE_TERMINAL }]">
       <SquareTerminal v-if="wakeNote === NOTE_TERMINAL" />{{ wakeNote }}
     </p>
+
+    <LoggedOutNote class="logged-out" />
 
     <div class="bar">
       <span class="tools">
@@ -263,6 +269,10 @@ function empty(): void {
 .hint::before {
   content: '';
   height: 1lh;
+}
+
+.logged-out {
+  padding: 4px 10px 0;
 }
 
 .wake-note {

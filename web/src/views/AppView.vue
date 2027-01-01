@@ -323,14 +323,19 @@ async function prefetch(to: RouteLocationNormalized, from: RouteLocationNormaliz
    parts it from the list, in the middle of their gap. */
 .place {
   position: sticky;
-  top: 0;
-  height: 100vh;
+  top: var(--banner-height);
+  height: calc(100vh - var(--banner-height));
   max-width: calc(820px + 360px + var(--s12) * 1.5);
   margin: calc(-1 * var(--page-top)) 0 calc(-1 * var(--s12)) calc(var(--s12) / -2);
   padding-left: calc(var(--s12) / 2);
   border-left: 1px solid var(--line);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* It scrolls on its own, under the banner already: what sticks in it sticks to its top. */
+.place > :deep(*) {
+  --banner-height: 0px;
 }
 
 /* The ticket keeps no margin of a page there, the list has them. The toasts stay centered on the list. */

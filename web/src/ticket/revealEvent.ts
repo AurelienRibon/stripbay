@@ -40,9 +40,10 @@ function keepInPlace(entry: HTMLElement, behavior: ScrollBehavior): void {
   place();
 }
 
-// In the middle of what the header leaves of the window, or from its top when it is taller than that.
+// In the middle of what the header, and the banner over the page if any, leave of the window, or from its top when it is taller than that.
 function restingY(entry: HTMLElement): number {
-  const covered = document.getElementById(TICKET_HEADER_ID)?.offsetHeight ?? 0;
+  const banner = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--banner-height')) || 0;
+  const covered = banner + (document.getElementById(TICKET_HEADER_ID)?.offsetHeight ?? 0);
   const box = entry.getBoundingClientRect();
   const spare = window.innerHeight - covered - box.height;
   return window.scrollY + box.top - covered - Math.max(GAP_PX, spare / 2);

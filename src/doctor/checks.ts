@@ -7,7 +7,7 @@ import { claudeBinary, claudeEnv } from '../claude/binary';
 import { claudeLoginReader } from '../claude/login';
 import { claudeUsageReader } from '../claude/usage';
 import { shellWord } from '../cli/args';
-import { LOG_IN } from '../core/claude-login';
+import { LOG_IN } from '../core/claude-login-rules';
 import { claudeSkillsDir, commandLink, DEFAULT_PORT, homePort, movedPort } from '../core/config';
 import { nowIso } from '../core/db';
 import { CLAUDE_MINIMUM, type Doctor } from '../core/doctor';

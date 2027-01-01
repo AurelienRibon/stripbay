@@ -71,7 +71,7 @@ test('the watch tells the pages and the journal when the login goes and comes ba
     if (next instanceof Error) throw next;
     return next;
   };
-  const watch = watchClaudeLogin(store, read, changes, () => {}, { everyMs: 60_000, outEveryMs: 60_000 });
+  const watch = watchClaudeLogin(store, read, changes, {}, { everyMs: 60_000, outEveryMs: 60_000 });
   try {
     expect(watch.latest()).toBeNull();
     await until(() => watch.latest() === 'in');

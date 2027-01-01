@@ -3,9 +3,11 @@ import { ArrowUp, Eye, EyeOff, Square, TextQuote, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AttachButton from '../components/AttachButton.vue';
 import DictateButton from '../components/DictateButton.vue';
+import LoggedOutNote from '../components/LoggedOutNote.vue';
 import PendingFiles from '../components/PendingFiles.vue';
 import { useAttachments } from '../composables/attachments';
 import { chat } from '../composables/chat';
+import { loggedOut } from '../composables/claudeLogin';
 import { useDictation } from '../composables/dictation';
 import { useDraft } from '../composables/drafts';
 import { KEYS, keyTip } from '../composables/keyTip';
@@ -44,7 +46,7 @@ const sending = ref(false);
 const busy = chat.busy;
 const written = computed(() => text.value.trim() !== '' || files.value.length > 0);
 // A message may leave: the agent is on none, and no dictation is still to be written into this one.
-const free = computed(() => !busy.value && !sending.value && dictation.state.value === 'idle');
+const free = computed(() => !busy.value && !sending.value && !loggedOut.value && dictation.state.value === 'idle');
 const ready = computed(() => written.value && free.value);
 const quoted = computed(() => {
   const line = props.selection.replace(/\s+/g, ' ');
@@ -131,6 +133,8 @@ function onEnter(event: KeyboardEvent): void {
     />
 
     <PendingFiles :items="pending" class="pending" @remove="attachments.remove" />
+
+    <LoggedOutNote class="logged-out" />
 
     <div class="bar">
       <AttachButton @pick="attachments.add" />
@@ -270,6 +274,10 @@ button.tag:hover {
 
 .composer .pending {
   padding: 6px 8px 0;
+}
+
+.logged-out {
+  padding: 4px 10px 0;
 }
 
 .bar {

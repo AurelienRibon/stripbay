@@ -15,12 +15,13 @@ export function sessionBlockers(
   ticket: ResumedTicket,
   session: TicketSession,
   terminal: TerminalSettings | undefined,
+  claude: string | null = null, // why Claude Code can work on nothing now
 ): SessionBlockers {
   const resume = resumeBlocker(ticket, session);
   return {
     terminal: terminalBlocker(session, terminal),
-    resume: resume && `It ${resume}.`,
-    retry: retryBlocker(session),
+    resume: claude ?? (resume && `It ${resume}.`),
+    retry: claude ?? retryBlocker(session),
     stop: stopBlocker(session),
     delete: deleteBlocker(session),
   };

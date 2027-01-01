@@ -1,4 +1,5 @@
 import { homedir } from 'node:os';
+import { LOG_IN } from './claude-login-rules';
 import type { Store } from './db';
 import { StripbayError } from './errors';
 import { claudeInTerminal, terminalSettings, type TerminalHost } from './terminal';
@@ -8,8 +9,6 @@ import type { ClaudeLogin, TerminalApp } from './types';
 
 // Reads it from Claude Code. Throws a StripbayError that says why it could not.
 export type ClaudeLoginReader = () => Promise<ClaudeLogin>;
-
-export const LOG_IN = 'claude auth login';
 
 // Opens the terminal chosen in Settings on the login of Claude Code, which goes on in the owner's browser. Returns the
 // terminal it opened.

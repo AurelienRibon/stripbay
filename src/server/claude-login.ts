@@ -43,12 +43,12 @@ export const CLAUDE_LOGIN_EVERY_MS = 60_000;
 const OUT_EVERY_MS = 2000;
 
 // Reads the login now, then every minute, and every 2 seconds while it is out. A reading that fails is journaled and
-// leaves the last one in place: what Stripbay does not know stops nobody.
+// leaves the last one in place: what Stripbay does not know stops nobody. `onTurn`: the login went or came back.
 export function watchClaudeLogin(
   store: Store,
   read: ClaudeLoginReader,
   changes: ChangeHub,
-  onRun: () => void = () => {},
+  { onRun = () => {}, onTurn = () => {} }: { onRun?: () => void; onTurn?: () => void } = {},
   { everyMs = CLAUDE_LOGIN_EVERY_MS, outEveryMs = OUT_EVERY_MS } = {},
 ): ClaudeLoginWatch {
   let latest: ClaudeLogin | null = null;
@@ -63,6 +63,7 @@ export function watchClaudeLogin(
       if (turned) {
         if (login === 'out') note('problem', WENT_OUT);
         else note('action', CAME_BACK);
+        onTurn();
         changes.notify();
       }
     } catch (error) {

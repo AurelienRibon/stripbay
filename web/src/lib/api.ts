@@ -9,6 +9,7 @@ import type {
   ChatPrompt,
   ChatState,
   ChatView,
+  ClaudeLogin,
   ClaudeUsage,
   ConversationEntry,
   DoctorReport,
@@ -81,6 +82,16 @@ export function openToTrust(key: string): Promise<{ opened: TerminalApp }> {
 
 export function deleteApp(key: string): Promise<{ ok: boolean }> {
   return request('DELETE', `/api/apps/${encodeURIComponent(key)}`);
+}
+
+// Null when the server does not know.
+export function fetchClaudeLogin(): Promise<ClaudeLogin | null> {
+  return request('GET', '/api/claude-login');
+}
+
+// Opens a terminal on the login of Claude Code. Waits as openTerminal does.
+export function openToLogIn(): Promise<{ opened: TerminalApp }> {
+  return request('POST', '/api/claude-login', undefined, OPEN_TERMINAL_TIMEOUT_MS);
 }
 
 export function fetchTickets(query: TicketQuery): Promise<TicketSummary[]> {

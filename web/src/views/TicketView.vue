@@ -338,7 +338,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
    Its bottom padding and margin add up to the 24px that parts every block of the page. */
 .header {
   position: sticky;
-  top: 0;
+  top: var(--banner-height);
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -377,7 +377,7 @@ function prefetch(to: RouteLocationNormalized): Promise<void> {
   grid-area: side;
   align-self: start;
   position: sticky;
-  top: 0;
+  top: var(--banner-height);
   max-width: 360px;
   padding-top: calc(var(--page-top) + (var(--head-height) - var(--text-xs) * 1.45) / 2);
   container-type: inline-size;

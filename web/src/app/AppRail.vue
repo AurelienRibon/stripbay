@@ -72,10 +72,10 @@ function feedOf(moves: OwnerMove[], at: number): Entry[] {
 /* Stuck where the page starts, as tall as the window leaves it. */
 .rail {
   position: sticky;
-  top: var(--page-top);
+  top: calc(var(--banner-height) + var(--page-top));
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--page-top) - var(--s12));
+  height: calc(100vh - var(--banner-height) - var(--page-top) - var(--s12));
   min-width: 0;
 }
 
