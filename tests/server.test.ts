@@ -861,6 +861,31 @@ describe('HTTP API', () => {
     expect(journalOf(id)[0]?.title).toBe(`Agent resumed on ${id}`);
   });
 
+  test('says on the ticket that an answer of the owner woke no agent, and why', async () => {
+    updateApp(store, 'storm', { paths: [tempDir()] });
+    const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Asks something' });
+    const launch = { model: 'haiku', effort: 'low' };
+    const sessionId = (await api<TicketDetail>('POST', `/api/tickets/${id}/agent`, launch)).sessions[0]?.sessionId;
+    const resume = `/api/tickets/${id}/sessions/${sessionId}/resume`;
+    const unheard = async () =>
+      (await api<TicketDetail>('GET', `/api/tickets/${id}`)).events.filter((event) => event.author === 'stripbay');
+    launcher.error = 'Claude Code does not answer';
+    try {
+      expect((await fetch(`${base}${resume}`, { method: 'POST' })).ok).toBe(false);
+      expect(await unheard()).toEqual([]); // nothing of his waits
+
+      await api('POST', `/api/tickets/${id}/events`, { kind: 'comment', title: 'Go ahead' });
+      expect((await fetch(`${base}${resume}`, { method: 'POST' })).ok).toBe(false);
+      expect(await unheard()).toMatchObject([
+        { title: 'Agent not resumed: your answer did not reach it', body: 'Claude Code does not answer' },
+      ]);
+    } finally {
+      launcher.error = null;
+    }
+    await api('POST', resume);
+    expect(launcher.resumed.at(-1)).toMatchObject({ sessionId, prompt: expect.stringContaining('comment: Go ahead') });
+  });
+
   test('wakes the agent of a ticket with the comment a session wrote there, never for that agent itself', async () => {
     updateApp(store, 'storm', { paths: [tempDir()] });
     const { id } = await api<TicketDetail>('POST', '/api/tickets', { app: 'storm', title: 'Handed over' });

@@ -397,6 +397,18 @@ describe('resume', () => {
     expect(launcher.resumed).toEqual([]);
   });
 
+  test('goes on from the folder of the app when the one it last ran stripbay from is not there', async () => {
+    const { store, launcher, id, folder } = await launched();
+    const inNewFolder = { ...agent('s1'), cwd: join(folder, 'added-on-its-branch') };
+    addEntry(store, id, { kind: 'question', title: 'Blue or red?' }, inNewFolder);
+    addEntry(store, id, { kind: 'comment', title: 'Blue' }, USER);
+    setStatus(store, id, 'todo', USER);
+
+    expect(getTicketDetail(store, id, NO_LIVE).sessions).toMatchObject([{ sessionId: 's1', cwd: folder }]);
+    await resumeAgent(store, launcher, id, 's1', () => NO_LIVE);
+    expect(launcher.resumed).toMatchObject([{ cwd: folder, prompt: expect.stringContaining(`${id} answered: Blue`) }]);
+  });
+
   test('is refused on a dropped ticket, for a session that never worked on it or whose folder is gone', async () => {
     const { store, launcher, id, folder } = await launched();
     expect(resumeAgent(store, launcher, id, 's9', () => NO_LIVE)).rejects.toThrow(`No session s9 worked on ${id}`);

@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs';
 import type { Caller } from './context';
 import { writeTx, type Store } from './db';
 import { StripbayError } from './errors';
 import { hearsOwner } from './listeners';
 import type { LiveMap, RunningSession } from './live';
 import type { LiveSession, LiveState, TicketSession } from './types';
+import { parseStringList } from './validate';
 
 const MAIN_BRANCHES = new Set(['main', 'master']);
 
@@ -72,10 +74,10 @@ export function workedOn(store: Store, ticketId: string, sessionId: string): boo
 export function sessionsByTicket(store: Store, ticketIds: string[], live: LiveMap): Map<string, TicketSession[]> {
   const rows = store.db
     .query<SessionRow, [string]>(
-      `SELECT sessions.*, tickets.claimed_session IS sessions.session_id AS claimed,
+      `SELECT sessions.*, apps.paths AS app_paths, tickets.claimed_session IS sessions.session_id AS claimed,
          EXISTS (SELECT 1 FROM tickets other
            WHERE other.claimed_session = sessions.session_id AND other.id != sessions.ticket_id) AS claimed_elsewhere
-       FROM sessions JOIN tickets ON tickets.id = sessions.ticket_id
+       FROM sessions JOIN tickets ON tickets.id = sessions.ticket_id JOIN apps ON apps.key = tickets.app
        WHERE ticket_id IN (SELECT value FROM json_each(?))
        ORDER BY last_seen_at DESC, sessions.rowid DESC`,
     )
@@ -140,6 +142,7 @@ interface SessionRow {
   ticket_id: string;
   session_id: string;
   cwd: string;
+  app_paths: string; // JSON, the folders of the app of the ticket
   branch: string | null;
   name: string | null;
   first_seen_at: string;
@@ -156,7 +159,7 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
   return {
     ticketId: row.ticket_id,
     sessionId: row.session_id,
-    cwd: row.cwd,
+    cwd: resumeFolder(row),
     branch: row.branch,
     name: row.name,
     firstSeenAt: row.first_seen_at,
@@ -167,6 +170,14 @@ function toSession(row: SessionRow, live: LiveMap): TicketSession {
     claimedElsewhere: row.claimed_elsewhere === 1,
     live: running ? liveState(running) : null,
   };
+}
+
+// Where the session resumes from: the folder it last ran stripbay from, else the one agents of the app start from. The
+// first may not exist: a folder its branch adds is in the main checkout after the merge only (context.ts), and a
+// scratch folder goes with its session.
+function resumeFolder({ cwd, app_paths }: SessionRow): string {
+  if (existsSync(cwd)) return cwd;
+  return parseStringList(app_paths).find((path) => existsSync(path)) ?? cwd;
 }
 
 function liveState(running: RunningSession): LiveState {
