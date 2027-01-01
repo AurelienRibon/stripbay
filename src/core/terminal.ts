@@ -7,7 +7,7 @@ import { StripbayError } from './errors';
 import type { AgentLauncher } from './launch';
 import { recordLaunchedSession } from './launched';
 import type { LiveMap } from './live';
-import { attachCommand, runsInTerminal } from './resume-rules';
+import { attachCommand, runsInTerminal, shellQuote } from './resume-rules';
 import { ticketSession } from './sessions';
 import { getTicket } from './tickets';
 import {
@@ -49,6 +49,13 @@ export function updateTerminalSettings(
   }
   setEnvFileValue(envFile(home), CHOSEN, patch.chosen);
   return terminalSettings(home, host);
+}
+
+// The command that runs Claude Code in a terminal. The stand-in of a demo runs in its place, on the config of the demo.
+export function claudeInTerminal(args = ''): string {
+  const { STRIPBAY_CLAUDE: standIn, CLAUDE_CONFIG_DIR: config } = process.env;
+  const settings = standIn && config ? `CLAUDE_CONFIG_DIR=${shellQuote(config)} ` : '';
+  return `${settings}${standIn ? shellQuote(standIn) : 'claude'} ${args}`.trimEnd();
 }
 
 // Opens the session of the ticket in the chosen terminal, from its folder, attached to it in the background: closing

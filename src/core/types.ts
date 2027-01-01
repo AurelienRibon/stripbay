@@ -919,6 +919,9 @@ export interface JournalPage {
   loops: BackgroundLoop[];
 }
 
+// Whether Claude Code is logged in. out: it has no login, or one that expired or that Claude refused.
+export type ClaudeLogin = 'in' | 'out';
+
 // How much of the owner's Claude subscription is used, as Claude Code reports it: the limits of the plan, each
 // over a window of time that resets when it ends.
 export interface ClaudeUsage {

@@ -31,6 +31,7 @@ import {
 import { parseEnum } from '../core/validate';
 import { setWaiting, stopWaiting } from '../core/waiting';
 import { removeTicketAgents } from './agents';
+import { requireClaudeLogin } from './claude-login';
 import { resetTicketWork } from './reset';
 import { guarded, json, type ServerContext } from './http';
 import { parseNewEntry, parseNewTicketRequest, parseTicketMove, parseTicketPatch, parseWaiting } from './input';
@@ -48,6 +49,7 @@ export function ticketRoutes(ctx: ServerContext) {
       POST: guarded(ctx, async (req) => {
         const { ticket: input, attachments } = await parseNewTicketRequest(req);
         if (input.agent && !ctx.launcher) throw new StripbayError('invalid', 'This server launches no agent');
+        await requireClaudeLogin(ctx);
         const ticket = createTicket(store, input, USER, attachments);
         return json(getTicketDetail(store, ticket.id, ctx.live()), 201);
       }),
@@ -99,10 +101,13 @@ export function ticketRoutes(ctx: ServerContext) {
         json(await resetTicketWork(ctx, req.params.id)),
       ),
     },
+    // What the owner writes on a ticket is for its agent, which hears it at once or is woken up with it.
     '/api/tickets/:id/events': {
-      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/events'>) =>
-        json(addEntry(store, req.params.id, await parseNewEntry(req), USER), 201),
-      ),
+      POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/events'>) => {
+        const entry = await parseNewEntry(req);
+        await requireClaudeLogin(ctx);
+        return json(addEntry(store, req.params.id, entry, USER), 201);
+      }),
     },
     // The owner answers what an agent requested: he did it, it may go ahead, or not. The body is the comment he
     // leaves with it, as for an entry, its title empty when he has nothing to say on a call auto mode refused.
@@ -111,7 +116,9 @@ export function ticketRoutes(ctx: ServerContext) {
       POST: guarded(ctx, async (req: BunRequest<'/api/requests/:id/handle'>) => {
         const verdict = new URL(req.url).searchParams.get('verdict');
         const parsed = verdict === null ? null : parseEnum(verdict, REQUEST_VERDICTS, 'verdict');
-        return json(handleAsOwner(store, Number(req.params.id), await parseNewEntry(req), parsed));
+        const words = await parseNewEntry(req);
+        await requireClaudeLogin(ctx);
+        return json(handleAsOwner(store, Number(req.params.id), words, parsed));
       }),
     },
   };

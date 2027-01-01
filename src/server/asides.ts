@@ -11,33 +11,35 @@ import {
 } from '../core/asides';
 import { StripbayError } from '../core/errors';
 import { failureDetail, recordJournal } from '../core/stripbay-journal';
+import { requireClaudeLogin, startWaiting } from './claude-login';
 import { guarded, json, numericId, type ServerContext } from './http';
 import { parseNewAside } from './input';
 
 // The side questions of the owner to the agents of his tickets (core/asides.ts), served: he asks from the page of a
 // ticket, and the answer joins the timeline when it comes.
 export function asideRoutes(ctx: ServerContext) {
-  const requireAnswerer = () => {
+  const requireAnswerer = async () => {
     if (!ctx.asides) throw new StripbayError('invalid', 'This server runs no agent to ask');
+    await requireClaudeLogin(ctx);
   };
   return {
     '/api/tickets/:id/asides': {
       POST: guarded(ctx, async (req: BunRequest<'/api/tickets/:id/asides'>) => {
-        requireAnswerer();
+        await requireAnswerer();
         return json(askAside(ctx.store, req.params.id, parseNewAside(await req.json())), 201);
       }),
     },
     // Follows up on the answer of a question, in its thread.
     '/api/asides/:id/follow-ups': {
       POST: guarded(ctx, async (req: BunRequest<'/api/asides/:id/follow-ups'>) => {
-        requireAnswerer();
+        await requireAnswerer();
         return json(followUpAside(ctx.store, numericId(req.params.id), parseNewAside(await req.json())), 201);
       }),
     },
     // Asks again a question that got no answer.
     '/api/asides/:id/ask': {
-      POST: guarded(ctx, (req: BunRequest<'/api/asides/:id/ask'>) => {
-        requireAnswerer();
+      POST: guarded(ctx, async (req: BunRequest<'/api/asides/:id/ask'>) => {
+        await requireAnswerer();
         return json(askAgain(ctx.store, numericId(req.params.id)));
       }),
     },
@@ -49,11 +51,8 @@ export function asideRoutes(ctx: ServerContext) {
 export function answerAsides(ctx: ServerContext): () => void {
   const answerer = ctx.asides;
   if (!answerer) return () => {};
-  const answerWaiting = () => {
-    for (const pending of pendingAsides(ctx.store)) {
-      if (!ctx.asking.has(pending.eventId)) answerInBackground(ctx, answerer, pending);
-    }
-  };
+  const waiting = () => pendingAsides(ctx.store).filter(({ eventId }) => !ctx.asking.has(eventId));
+  const answerWaiting = () => void startWaiting(ctx, waiting, (pending) => answerInBackground(ctx, answerer, pending));
   answerWaiting();
   return ctx.changes.subscribe(answerWaiting);
 }
